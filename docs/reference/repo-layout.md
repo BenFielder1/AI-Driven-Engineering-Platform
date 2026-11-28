@@ -16,7 +16,9 @@ backend/
   src/Tevrin.Engine.Runtime/  YAML loader, registry, job queue, LLM, artifact store, gates, run log, AgentStageRunner
   src/Tevrin.Engine.Api/      generic endpoints and hub events
   src/Tevrin.Pack.Sdlc/       the SDLC pack: sdlc.pipeline.yaml, key constants, SdlcPack
-  tests/                    Tevrin.UnitTests, Tevrin.Engine.Tests, Tevrin.IntegrationTests (Testcontainers)
+  src/Tevrin.Pack.Coach/      the Impulse coaching pack: definition, schemas, prompts, Velocity guard, CoachPack
+  tests/                    Tevrin.UnitTests, Tevrin.Engine.Tests (with fixture pipelines), Tevrin.Pack.Coach.Tests,
+                            Tevrin.IntegrationTests (Testcontainers)
   openapi/api.json          GENERATED contract (committed)
 frontend/
   src/api/generated/        GENERATED client
@@ -33,7 +35,7 @@ deploy/
 .railway/                   Railway infrastructure as code (railway.ts)
 .github/workflows/          ci.yml, deploy.yml, docs.yml (GitHub Pages)
 docs/                       this site: index, getting-started, guides, operations, reference, history, brand;
-                            plus the frozen docs/0.1.0 ... docs/0.7.0 specs and build logs
+                            plus the frozen docs/0.1.0 ... docs/0.8.0 specs and build logs
 scripts/ci, scripts/perf    generated-file check, E2E seed for CI, perf scripts
 docker-compose.yml          dev-loop database only
 SPEC.md, PROGRESS.md        the spec and build log of the version in development (none between versions)

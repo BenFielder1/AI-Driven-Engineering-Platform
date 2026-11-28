@@ -29,7 +29,7 @@ The pipeline is `impulse-coach`. The engine controls it, and it has four stages.
 - by a signed webhook whose body is the `session_log`;
 - by a schedule, for example a weekly plan.
 
-A webhook call or schedule fire while a run is active is skipped.
+A webhook call or schedule fire while a run is active is skipped. [Triggers and webhooks](triggers-and-webhooks.md) covers run control, schedules and signing in full.
 
 ## Artifacts and schemas
 

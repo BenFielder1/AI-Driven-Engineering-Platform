@@ -1,6 +1,6 @@
 # Build progress (0.8.0)
 
-Spec: `SPEC.md` (0.8.0; 0.1.0–0.7.0 in `docs/`) · Build notes: `docs/0.8.0/session-notes.md` · Stack: `STACK.md` · Branch: `build/tevrin-0.8.0` · Started: 2026-11-23
+Spec: [`SPEC.md`](SPEC.md) (0.8.0; 0.1.0–0.7.0 in `docs/`) · Build notes: `docs/0.8.0/session-notes.md` · Stack: `STACK.md` · Branch: `build/tevrin-0.8.0` · Started: 2026-11-23
 
 **Gate:** GitHub Actions CI on the pushed head commit, after a static `stack-reviewer` pass (CLAUDE.md "Commit gate").
 Agents never run the full gate, Docker, Testcontainers or E2E locally.
@@ -60,7 +60,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-364 | New gate cards | 3.8 | frontend | M72 | done | 04b940b + f441ee1, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46134930061) |
 | FR-365 | Scores and feedback UI | 3.8 | frontend | M72 | done | 04b940b + f441ee1 + a767ea4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46134930061) |
 | FR-366 | Triggers UI | 3.8 | frontend | M72 | done | 04b940b + f441ee1, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46134930061) |
-| FR-367 | Version 0.8.0, changelog, guides, release docs | 3.9 | frontend + docs | M65 (bump) / M73 | partial | build part done (version 0.8.0 in the three sources, changelog `date: null`, 9a79474); release part (history page, date, guides, spec move) in M73 |
+| FR-367 | Version 0.8.0, changelog, guides, release docs | 3.9 | frontend + docs | M65 (bump) / M73 | done | build part: version 0.8.0 in the three sources, changelog `date: null` (9a79474); release part in the release PR (M73): changelog date 2026-11-28, `docs/history/0.8.0.md`, Triggers and webhooks guide, construct reference, error codes, SPEC/PROGRESS to docs/0.8.0 |
 
 ## Phases
 - [x] M65 Rename (base: d1301d2) — FR-323–FR-329; version bump to 0.8.0 (FR-367)
@@ -115,7 +115,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] d. Spec and docs cleanup from the audit: §6 routes, acceptance headings, §10 order, CLAUDE.md/STACK.md coach pack, coach guide "From the UI"; release-PR docs (Triggers and webhooks guide, construct reference, error-codes reference) stay in M73
   - [x] b2. Frontend: lanes, map progress, variants, transcripts, follow-ups, veto/route entries (FR-363); gate cards with payloads (FR-364); `{artifact}` in `SOURCE_ARTIFACT_MISSING`. `DEF_*` codes have no copy (none do; the parity test reads `ErrorCodes.cs` only)
 - **Build PR [#66](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/66)** opened 2026-11-28 after Ben ran the rename runbook steps 1–3 on preview; all CI checks green on d50098b (test credential vectors assembled at run time after GitGuardian flagged two fake values in 9ea5306).
-- [ ] M73 Release 0.8.0 — FR-367 (on Ben's confirmation)
+- [x] M73 Release 0.8.0 — FR-367, after Ben confirmed on preview (2026-11-28): the release PR (`release/0.8.0`) sets the changelog date (2026-11-28), moves SPEC and PROGRESS to `docs/0.8.0/`, and adds the CLAUDE.md row, `docs/history/0.8.0.md`, the Triggers and webhooks guide, the construct reference in Pipelines and packs, and the new error codes; the root-`SPEC.md` entry leaves the FR-329 allowlist
 
 ## Decisions
 - 2026-11-23 — The 0.8.0 spec moved from `docs/0.8.0/` to the root `SPEC.md` after 0.7.0 was released (PR #63) — CLAUDE.md version workflow — SPEC updated: yes (header)

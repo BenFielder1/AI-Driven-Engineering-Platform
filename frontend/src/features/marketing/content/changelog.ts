@@ -24,7 +24,7 @@ export const IN_PREVIEW = 'In preview'
 export const changelog: readonly ChangelogEntry[] = [
   {
     version: '0.8.0',
-    date: null,
+    date: '2026-11-28',
     title: 'Coaching pack and engine features',
     asAide: false,
     highlights: [

@@ -14,12 +14,13 @@ Since 0.7.0 Tevrin runs on a reusable **pipeline engine**. The engine owns the s
 | --- | --- | --- |
 | Engine domain | `Tevrin.Engine.Domain` | Definition model, validator, hash, state machine, cascade. Pure: no EF Core, ASP.NET Core or Npgsql |
 | Engine runtime | `Tevrin.Engine.Runtime` | YAML loader, registry, job queue, LLM providers, artifact store, gates, notifications, run log, agent stage runner |
-| Engine API | `Tevrin.Engine.Api` | The generic read endpoints, gate decisions and the SignalR events |
+| Engine API | `Tevrin.Engine.Api` | The generic endpoints (reads, gate decisions, run control, triggers, feedback, outcomes) and the SignalR events |
 | SDLC pack | `Tevrin.Pack.Sdlc` | `sdlc.pipeline.yaml`, key constants, guard names, `SdlcPack` |
-| Host | `Tevrin.Api`, `Tevrin.Domain`, `Tevrin.Infrastructure`` | Composes the pack: guard implementations, settings, start selector, project permissions |
+| Coach pack | `Tevrin.Pack.Coach` | `impulse-coach.pipeline.yaml`, schemas, prompts, the Velocity guard, `CoachPack` (0.8.0) |
+| Host | `Tevrin.Api`, `Tevrin.Domain`, `Tevrin.Infrastructure` | Composes the pack: guard implementations, settings, start selector, project permissions |
 | Engine UI | `frontend/src/engine/` | Pipeline views that render any definition |
 
-**The dependency rule:** no `Tevrin.Engine.*` assembly references the host projects (`Tevrin.Api`, `Domain`, `Infrastructure`) or `Tevrin.Pack.*`, and a pack references only the engine. An architecture test in `Tevrin.Engine.Tests` fails the build if that changes. A second test fails if an engine source file contains an SDLC key. The frontend has the same rule: an ESLint rule stops `src/engine/` importing `src/features/` or `src/app/`.
+**The dependency rule:** no `Tevrin.Engine.*` assembly references the host projects (`Tevrin.Api`, `Domain`, `Infrastructure`) or `Tevrin.Pack.*`, and a pack references only the engine. An architecture test in `Tevrin.Engine.Tests` fails the build if that changes. A second test fails if an engine source file contains an SDLC key. A pack may not reference another pack or a host assembly either. The frontend has the same rule: an ESLint rule stops `src/engine/` importing `src/features/` or `src/app/`.
 
 ## A definition
 
@@ -53,7 +54,8 @@ stages:
 | `pipeline` | Id, kebab-case, unique across packs |
 | `version` | Integer |
 | `title` | Display title |
-| `trigger` | `{ kind: manual }`. `schedule` and `webhook` parse but are refused |
+| `trigger` | `{ kind: manual \| schedule \| webhook, input?, on_active? }` (below) |
+| `triggers` | A list of triggers, instead of `trigger` (below) |
 | `approval_modes` | Modes the pipeline offers: `strict`, `advisory`, `autonomous` |
 | `default_approval_mode` | The mode a new run uses |
 | `start` | Stage ids a run can start in. The first is the default. A pack's start selector may pick another |
@@ -62,7 +64,9 @@ stages:
 | `statuses` | The pack's own statuses, each mapped to a generic run status |
 | `status_changes` | Named status-only moves (below) |
 | `rollback_status` | Status a rollback sets. Without it, the target stage's status is used |
-| `concurrency` | `exclusive: [{ job_type, scope: project }]`. A second active job of that type in the same project is refused. `scope: run` is refused by the validator in 0.7.0 (`DEF_PARSE`, D-0.7.0-37) |
+| `concurrency` | `exclusive: [{ job_type, scope: project }]`: a second active job of that type in the same project is refused. `scope: run` is refused (`DEF_PARSE`, D-0.7.0-37). Since 0.8.0 also `runs: one \| many` (below) |
+| `limits` | `{ revisions, then }`: a cap on backward transitions in a run (below) |
+| `followups` | Stages that run after the run completes (below) |
 | `stages` | The stages, in order |
 
 ### Artifacts
@@ -74,6 +78,8 @@ stages:
 | `schema` | Optional JSON Schema file the pack embeds. Agent output is checked against it before it is stored |
 | `approval` | `required` (default: a person approves) or `auto_lock` |
 | `cascade` | `downstream` (default), `self_and_downstream` or `none`: what approving a new version invalidates |
+| `input` | `true` marks an artifact a person or trigger supplies (0.8.0, below) |
+| `scope` | `run` (default) or `project`: a source-of-truth artifact shared by the project's runs (0.8.0, below) |
 
 Dependencies come from stage `inputs`. Artifact A depends on B when the stage that outputs A lists B as an input, directly or through other artifacts.
 
@@ -105,8 +111,8 @@ A stage is an **agent stage** (`agent`), a **code stage** (`handler`) or a **man
 | `handler` | `<pack>.<name>`, an `IStageHandler` |
 | `inputs` | Artifact keys the stage reads |
 | `output` | The artifact key the stage writes |
-| `requires` | Checks before entering, evaluated in order, all unmet reasons returned together. Entries: `{ artifact_locked: key }`, `{ no_pending_gates: { except: [gate] } }`, `{ guard: pack.name }` |
-| `validate` | Guards run on the stage's output, as `{ guard: pack.name }` |
+| `requires` | Checks before entering, evaluated in order, all unmet reasons returned together. Entries: `{ artifact_locked: key }`, `{ no_pending_gates: { except: [gate] } }`, `{ guard: pack.name }`, `{ input: key }` (0.8.0) |
+| `validate` | Guards run on the stage's output, as `{ guard: pack.name }`. Since 0.8.0 also `{ agent: key }`, a validator agent |
 | `on_invalid` | `{ retry_with_feedback, max_attempts (1-10), then: escalate or fail }` |
 | `gate` | `{ type, modes, approves?, approval_links? }`. The gate must be approved to enter the stage in the listed modes |
 | `on_success` | The stage that follows. Without it, the next stage in the list |
@@ -118,6 +124,287 @@ A `loop` goes back to an earlier stage when the stage's outcome equals `on`. `ma
 
 An `on_reject` that points backwards is also a loop, so it needs `max_iterations`.
 
+## Constructs added in 0.8.0
+
+0.8.0 adds definition syntax for runs the engine drives itself, for triggers and for the flow shapes other packs need. Each field is optional, and a definition that doesn't use one hashes as before. The [fixture pipelines](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/tree/main/backend/tests/Tevrin.Engine.Tests/Fixtures) run each construct end to end on the Fake provider. The engine UI renders them all with no code per pipeline.
+
+A stage uses at most one of `parallel`, `fan_out`, `map`, `conversation` and `variants`.
+
+### Run control and concurrency
+
+The pack declares in C# whether the host or the engine drives a pipeline's runs (`RunControl.Host` or `RunControl.Engine`, the default). The SDLC is `Host`, so its pages and endpoints still move its runs. For an engine-controlled pipeline, the generic API starts, cancels, rolls back and retries runs and takes inputs, and the `stage.run` job moves a run one stage at a time. See [Triggers and webhooks](triggers-and-webhooks.md).
+
+A project may have one active run of a pipeline at a time. To allow more, set `concurrency.runs`:
+
+```yaml
+concurrency: { runs: many }   # default: one
+```
+
+### Triggers
+
+A `trigger` is `manual` (the default), `schedule` or `webhook`. `schedule` and `webhook` run since 0.8.0.
+
+```yaml
+trigger: { kind: webhook, input: session_log, on_active: submit }
+```
+
+| Option | Meaning |
+| --- | --- |
+| `input` | The artifact the webhook body (or the schedule's inputs) is stored as. It must be declared `input: true`. A webhook needs it |
+| `on_active` | `skip` (default) or `submit`. With `skip`, a schedule fire is skipped and recorded, and a webhook call is refused with `RUN_ALREADY_ACTIVE`. With `submit`, the payload becomes a new version of `input` on the active run |
+
+A pipeline that takes more than one trigger lists them in `triggers:` instead of `trigger:`, with at most one `webhook` and one `schedule`:
+
+```yaml
+triggers:
+  - { kind: manual }
+  - { kind: webhook, input: session_log }
+  - { kind: schedule }
+```
+
+The cron expression and timezone are never in the definition. An Owner sets them per project.
+
+### Input artifacts and `requires`
+
+`input: true` marks an artifact that a person, a webhook or a schedule supplies. A stage that needs it lists it under `requires`. The driver waits there with run status `waiting_on_input`, and continues when a version arrives.
+
+```yaml
+artifacts:
+  session_log: { title: Session log, format: json, schema: session-log.schema.json, approval: auto_lock, input: true }
+stages:
+  - id: analyse
+    requires:
+      - { input: session_log }
+```
+
+Input versions are checked against the artifact's `schema`. `INPUT_INVALID` lists the failing paths.
+
+### Source-of-truth artifacts
+
+`scope: project` gives an artifact one version history per project, shared by every run of the pipelines that declare it. People edit and lock it through the artifact endpoints, so no stage may output it.
+
+```yaml
+artifacts:
+  athlete_profile: { title: Athlete profile, format: json, approval: required, scope: project }
+```
+
+A run **pins** the newest locked version when it starts and reads that version throughout. A newer version doesn't change a run in progress. Without a locked version the run can't start (409 `SOURCE_ARTIFACT_MISSING`). A project-scope artifact can't also be `input: true`.
+
+### Parallel stages
+
+`parallel` groups branches of ordinary stages. The driver starts every branch at once, and the group completes when each branch has finished (`join: all`).
+
+```yaml
+- id: analysts
+  title: Analysts
+  status: analysing
+  parallel:
+    id: analysts
+    join: all
+    on_branch_failure: fail     # or continue
+    branches:
+      - - { id: bull, title: Bull analyst, status: analysing, agent: { key: bull-analyst, prompt: flow.bull }, inputs: [ticker], output: bull_case }
+      - - { id: bear, title: Bear analyst, status: analysing, agent: { key: bear-analyst, prompt: flow.bear }, inputs: [ticker], output: bear_case }
+```
+
+A branch can't read another branch's output (`DEF_BRANCH_INPUT`). It can't declare `veto`, gates, routes, aggregates, nested groups, `map` or `conversation`. With `on_branch_failure: fail` a failed branch fails the group. With `continue`, downstream stages see only the successful outputs.
+
+### Veto
+
+`veto` lists guards or agents that can stop a stage's output. A veto is stronger than `validate`: there is no retry. `on_veto` either routes back to an earlier stage or ends the run.
+
+```yaml
+- id: size
+  agent: { key: sizer, prompt: flow.size }
+  agents:
+    - { key: risk-manager, job_type: flow.risk-review, prompt: flow.risk }
+  veto:
+    - { guard: flow.position-limit }
+    - { agent: risk-manager }
+  on_veto: { to: propose }      # or { end: vetoed }
+```
+
+`on_veto` is required with `veto`. A veto agent answers `{"findings":[...]}` or `{"approve":true}`. An `end: vetoed` run is `completed` with outcome `vetoed`. The findings are kept on the stage execution.
+
+### Fan-out and aggregation
+
+`fan_out` runs one branch per entry, in parallel, each with isolated context. Name different agents (each bound under `agents:` with its own prompt and model), or give a `count` of samples from one agent (2 to 10).
+
+```yaml
+agents:
+  - { key: forecaster-base-rate, job_type: flow.forecast-base-rate, prompt: flow.forecast-base-rate }
+  - { key: forecaster-trend, job_type: flow.forecast-trend, prompt: flow.forecast-trend }
+fan_out: { agents: [forecaster-base-rate, forecaster-trend] }   # or { count: 3 }
+```
+
+A branch's prompt holds only the stage's declared inputs and its own context. If a branch's input contains a sibling's output (32 characters or more), the branch fails with `FANOUT_ISOLATION_BROKEN`. A fan-out stage can't declare `routes` or `on_invalid.then: escalate`.
+
+A later stage reads every branch with `aggregate`. It gets a labelled list. An optional guard flags strong disagreement without failing the stage:
+
+```yaml
+aggregate:
+  from: forecast                           # a fan-out, parallel or map stage
+  disagreement: { guard: flow.forecast-spread }
+```
+
+### Routes and the revision cap
+
+An agent stage with `routes` may send the run back to an earlier stage. Its output then carries a top-level `route` field: `continue` or one of the listed ids. A missing or invalid route fails the stage with `VALIDATION`. The cascade invalidates downstream artifacts, as `on_reject` does.
+
+```yaml
+limits: { revisions: 3, then: escalate }   # then: escalate or fail
+stages:
+  - id: edit
+    agent: { key: editor, prompt: flow.edit }
+    routes: [research, write]
+```
+
+`limits.revisions` (1 to 100) counts every backward transition in a run: loops, `on_reject`, routes and veto `to:`. The transition that would exceed it is refused, and `then` applies. Approving an escalation re-runs the stage, and further backward moves are refused again, so each needs a decision.
+
+### Variants
+
+`variants` produces 2 to 5 outputs of one stage, stored as versions labelled `v1` to `vn`. A person picks one at a `variant_select` gate, or a selector agent does.
+
+```yaml
+variants: { count: 3, select: gate }                      # a person picks
+variants: { count: 2, select: { agent: tagline-judge } }  # an agent picks: { choice, reason }
+```
+
+Only the chosen variant moves downstream. The rest stay, read-only. A choice outside `v1` to `vn` fails with `VARIANT_CHOICE_INVALID`.
+
+### Validator agents
+
+`validate` accepts agents next to guards. The validator agent must be bound under `agents:`.
+
+```yaml
+agents:
+  - { key: fact-checker, job_type: flow.fact-check, prompt: flow.fact-check }
+validate:
+  - { agent: fact-checker }
+on_invalid: { retry_with_feedback: true, max_attempts: 2, then: fail }
+```
+
+The validator returns `{ verdict: pass | reject, findings: [{ path?, claim?, reason, severity: error | warning }] }`. `error` findings reject the output, and `on_invalid` handles them like guard findings. `warning` findings are kept. A validator that returns invalid JSON fails the attempt with `VALIDATOR_INVALID_OUTPUT`. Each validator run is recorded as its own agent run.
+
+### Feedback store
+
+Each agent key in a project has a list of feedback entries. People add them in the UI or API, and a stage can write them. Another stage injects the newest ones into its prompt.
+
+```yaml
+- id: work
+  agent: { key: worker, prompt: flow.pm-work }
+  feedback: { inject: true, limit: 10 }             # newest first; at most 50
+- id: review
+  agent: { key: reviewer, prompt: flow.pm-review }
+  writes_feedback: { agent: worker, from: lessons } # one entry per string in output.lessons
+```
+
+The prompt placeholder is optional, so a first run with no entries renders it empty. The agent run records which entries it used.
+
+### Follow-up stages
+
+`followups` queue a stage some time after the run completes. The stage is declared like any other, but the main flow never reaches it.
+
+```yaml
+followups:
+  - { stage: grade, after: [1d, 5d, 20d] }
+```
+
+Durations are `<n>d`, `<n>h` or `<n>m`, counted in absolute time from `completed_at` (`1d` is 24 hours). Each follow-up stores its output with the label `followup:<duration>`. The run stays `completed`. Cancelling a completed run cancels its pending follow-ups. A follow-up stage is a plain agent stage with an output, and it can't offer destructive or external tools (`DEF_FOLLOWUP_STAGE`).
+
+### Outcome scores
+
+Scores aren't definition syntax. A Contributor, session or API token posts to `POST /api/pipeline-runs/{runId}/outcomes` with a target (an agent run, or an artifact version), a metric and a value. The `probability_brier` kind needs a `prediction` from 0 to 1 and a `value` of 0 or 1, and the engine stores (prediction minus value) squared. The prompt comparison shows the mean score per metric for each agent key and prompt version. A follow-up prompt can read the scores.
+
+### Map-reduce
+
+`map` runs one isolated agent or handler execution per element of an array in a JSON artifact. An optional `reduce` stage gets every item output.
+
+```yaml
+- id: score
+  output: scores
+  agents:
+    - { key: qa-scorer, job_type: flow.qa-score, prompt: flow.qa-score }
+    - { key: qa-summariser, job_type: flow.qa-summarise, prompt: flow.qa-summarise }
+  map: { over: transcripts.items, agent: qa-scorer, max_parallel: 8, max_items: 1000, on_item_failure: skip, max_failed: 5% }
+  reduce: { agent: qa-summariser }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `over` | `<artifact key>.<array path>`, or a bare key when the artifact is the array. The artifact must be JSON and readable by the stage |
+| `max_parallel` | 1 to 100 items at a time (default 8) |
+| `max_items` | 1 to 1000 (default 1000). More elements fail the stage with `MAP_TOO_MANY_ITEMS`, and no item runs |
+| `on_item_failure` | `skip` (default) or `fail` |
+| `max_failed` | A count or a percentage of the total, rounded down (default 5%). More failures fail the stage |
+
+A map stage has no `agent:` or `handler:` of its own and needs an `output`. Items run in index order. The UI shows a progress bar and a paged item list.
+
+### Conversation
+
+`conversation` runs a turn-based exchange between two to six agents. Each turn is one agent run, given its own prompt and the transcript so far. The output artifact is the transcript.
+
+```yaml
+- id: call
+  output: transcript
+  agents:
+    - { key: customer-sim, job_type: flow.callsim-customer, prompt: flow.callsim-customer }
+    - { key: support-sim, job_type: flow.callsim-support, prompt: flow.callsim-support }
+  conversation:
+    participants:
+      - { agent: customer-sim, role: customer }
+      - { agent: support-sim, role: agent }
+    opener: customer
+    max_turns: 6
+    stop: { phrase: goodbye }       # or { guard: pack.name }
+```
+
+Turns go in order from the opener, cycling. After each turn the engine checks the stop phrase (case-insensitive), then the stop guard, then `max_turns` (1 to 100). A role or an agent can't repeat (`DEF_CONVERSATION_PARTICIPANTS`).
+
+### Windowed inputs over runs
+
+An input of `from_runs` collects an artifact from the project's earlier runs of a pipeline. With a schedule trigger it gives weekly reports.
+
+```yaml
+inputs:
+  - from_runs: { pipeline: fixture-qa, artifact: scores, window: 7d, status: completed }
+```
+
+It takes the newest version of the artifact from each matching run that ended in the window, newest first, up to 1,000 runs. `status` is `completed` (default), `failed` or `cancelled`. The current run is excluded, and a version that fails its integrity check drops out.
+
+### Tool tiers and external actions
+
+A pack registers every tool with a tier: `read`, `write` or `destructive`. A tool registered without one is `write`. A stage offers tools up to its `tool_policy.max_tier`, which defaults to `write`. The SDLC's repo tools are `read`.
+
+```yaml
+agent: { key: executor, prompt: flow.oncall-execute, tools: [flow.read-logs, flow.restart-pod] }
+tool_policy: { max_tier: destructive }
+```
+
+A listed tool above `max_tier` is `DEF_TOOL_TIER`. At call time the runner also refuses a tool the stage wasn't offered. A binding under `agents:` sets its own `tool_policy`, with no inheritance.
+
+Two kinds of call always wait for an Owner's approved gate, in every approval mode, autonomous included:
+
+| Case | Gate | Reject, or no decision in 24 hours |
+| --- | --- | --- |
+| The model calls a `destructive` tool | `tool_approval`, raised mid-stage with the tool, its redacted arguments and the agent's reason. The loop state is saved and resumes after the decision | The model receives `denied by <user>: <comment>` and carries on |
+| A handler or tool registered `external: true` (it sends, publishes, submits or pays outside Tevrin) | `external_action`, raised just before it, showing the exact payload | The stage fails with `EXTERNAL_ACTION_REJECTED`, or follows its `on_reject` |
+
+`external` and the tier are registration flags in pack code, not YAML. The tier is only as honest as the pack's registration, so register anything that changes outside state as `destructive` or `external`.
+
+### Prompt placeholders
+
+{% raw %}
+| Placeholder | Available to | Holds |
+| --- | --- | --- |
+| `{{<KEY>_ALL}}` | Aggregate and reduce agents | Every branch or item output, labelled |
+| `{{AGENT_FEEDBACK?}}` | Stages with `feedback` | The injected feedback entries, one per line |
+| `{{MAP_ITEM}}`, `{{MAP_INDEX}}` | Map item agents | The element and its 0-based index |
+| `{{TRANSCRIPT}}`, `{{ROLE}}` | Conversation participants | The turns so far, and this participant's role |
+| `{{<ARTIFACT>_RUNS}}` | Stages with `from_runs` | The collected versions, one per run |
+| `{{OUTCOME_SCORES}}`, `{{VARIANT}}` | Follow-up stages | The run's scores, and the follow-up label |
+{% endraw %}
+
 ## Validator codes
 
 The validator reports every problem at once, each with a code and the YAML path, for example `DEF_UNKNOWN_GUARD at stages[1].validate[0].guard`.
@@ -128,15 +415,23 @@ The validator reports every problem at once, each with a code and the YAML path,
 | `DEF_DUPLICATE_ID` | Two stages, artifacts, statuses or status changes share an id |
 | `DEF_UNKNOWN_STAGE`, `DEF_UNKNOWN_ARTIFACT`, `DEF_UNKNOWN_STATUS` | A reference names something not declared |
 | `DEF_UNKNOWN_GUARD`, `DEF_UNKNOWN_HANDLER`, `DEF_UNKNOWN_TOOL`, `DEF_UNKNOWN_JOB_TYPE` | No pack registered that name |
-| `DEF_UNKNOWN_PROMPT` | An agent stage's prompt isn't one its pack registered, doesn't parse, requires `{{FEEDBACK}}`, or needs a placeholder that is neither a stage input nor a registered context name. Checked only for a pack that registers prompts |
-| `DEF_STAGE_KIND` | A stage has both `agent` and `handler` |
+| `DEF_UNKNOWN_PROMPT` | An agent stage's prompt isn't one its pack registered, doesn't parse, requires `{% raw %}{{FEEDBACK}}{% endraw %}`, or needs a placeholder that is neither a stage input nor a registered context name. Checked only for a pack that registers prompts |
+| `DEF_STAGE_KIND` | A stage has both `agent` and `handler`, or combines more than one of `parallel`, `fan_out`, `map`, `conversation` and `variants`, or uses a construct on the wrong kind of stage (for example `routes` on a fan-out stage, `reduce` without `map`) |
 | `DEF_UNREACHABLE_STAGE` | No path from a start stage reaches it |
 | `DEF_UNCAPPED_LOOP` | A loop, a backward `on_reject` or a backward `on_success` has no `max_iterations` |
 | `DEF_LOOP_FORWARD` | `loop.to` isn't an earlier stage |
 | `DEF_SCHEMA_NOT_FOUND` | `schema` names a file the pack doesn't embed, or it isn't valid JSON Schema |
 | `DEF_ARTIFACT_NO_PRODUCER` | An artifact is read but no stage outputs it and no pack declares a producer |
 | `DEF_UNKNOWN_SETTING` | `{ setting: x }` names a setting not in `settings` |
-| `DEF_TRIGGER_NOT_SUPPORTED` | `trigger.kind` is `schedule` or `webhook` |
+| `DEF_TRIGGER_NOT_SUPPORTED` | A trigger option its kind doesn't take, such as `cron` in a definition (cron belongs to the per-project schedule) or any option on a `manual` trigger. Since 0.8.0 `schedule` and `webhook` themselves are supported |
+| `DEF_BRANCH_INPUT` | A stage in one branch of a `parallel` group reads an artifact another branch produces |
+| `DEF_ROUTE_TARGET` | A `routes` entry or `on_veto.to` is unknown, the stage itself or a later stage |
+| `DEF_TOOL_TIER` | A listed tool's tier is above the stage's `tool_policy.max_tier` (default `write`) |
+| `DEF_FANOUT_AGENT` | An agent key used by `fan_out`, `veto`, `variants`, `validate`, `map`, `reduce` or `conversation` isn't bound under `agents:`, or a `writes_feedback` agent isn't declared by any stage |
+| `DEF_MAP_SOURCE` | `map.over` isn't `<artifact key>.<array path>`, names an undeclared or non-JSON artifact, or one the stage can't read |
+| `DEF_CONVERSATION_PARTICIPANTS` | A conversation has too few or too many participants, a repeated role or agent, or an unknown `opener` |
+| `DEF_FOLLOWUP_STAGE` | A `followups` stage isn't top-level, is listed twice, is reached by the main flow, offers a destructive or external tool, or has a bad `after` duration |
+| `DEF_SCOPE_INPUT` | A `scope: project` artifact is produced by a stage, gate or handler, is also `input: true`, or two pipelines declare the same key differently |
 
 These are start-up and readiness errors, not API errors. See [Pipeline definitions](../operations/pipeline-definitions.md).
 
@@ -157,21 +452,22 @@ A pack implements `IPipelinePack` (an `Id` and `Register(IPackRegistry)`). Regis
 | Definition, schema, prompt | `AddDefinition`, `AddSchema`, `AddPrompt` | Embedded YAML, JSON Schema and prompt templates |
 | `IGuard` | `AddGuard("pack.name")`, then `AddPipelineGuard<T>("pack.name")` | `requires` and `validate` checks. Returns pass, or the reasons it failed |
 | `IStageHandler` | `AddStageHandler`, then `AddPipelineStageHandler<T>` | Code stages |
-| `IAgentTool` | `AddTool`, then `AddPipelineTool<T>` | Tools an agent stage lists in `agent.tools` |
+| `IAgentTool` | `AddTool` (with a tier: `read`, `write` or `destructive`, and `external`), then `AddPipelineTool<T>` | Tools an agent stage lists in `agent.tools` |
 | Job types | `AddJobType` | Types the pack's job handlers process |
 | Settings | `AddSetting`, plus an `IRunSettingsProvider` | Per-project values for `{ setting: x }` |
 | Artifact producers | `AddArtifactProducer` | A key that a job (not a stage) writes |
 | `IAgentContextProvider` | `AddContextName` plus a DI service | Extra prompt context |
 | `IInvalidationHook` | A DI service | Pack effects when an approval invalidates artifacts (the SDLC resets steps) |
 | `IRunStartSelector` | A DI service | Choosing among several `start` stages |
+| `RunControlOf` | A member of `IPipelinePack` | `RunControl.Engine` (default) or `RunControl.Host` per pipeline |
 
 Guard, handler and tool names start with the pack id (`sdlc.plan-has-steps`). A malformed or wrongly namespaced name throws when the pack registers. The host calls `AddPipelineRegistry()` and `AddPipelinePack<T>()` once.
 
 ### Writing a guard
 
-1. Add the name in your pack's `Register`: `registry.AddGuard("velocity.load-rules")`.
+1. Add the name in your pack's `Register`: `registry.AddGuard("coach.velocity-load-rules")`.
 2. Implement `IGuard`. `EvaluateAsync` returns `GuardResult.Pass`, or `GuardResult.Fail(...)` with user-facing reasons.
-3. Bind it in the host: `services.AddPipelineGuard<LoadRulesGuard>("velocity.load-rules")`.
+3. Bind it in the host: `services.AddPipelineGuard<VelocityLoadRulesGuard>("coach.velocity-load-rules")`.
 4. Use it in the definition under `requires` or `validate`.
 
 A `validate` guard receives the stage's output as a `StageOutputFact` in `context.Facts`. Without step 1 the validator reports `DEF_UNKNOWN_GUARD`.
@@ -188,11 +484,11 @@ In 0.7.0 the SDLC runs on the engine runner. All eight SDLC agents run as agent 
 
 ## Not supported yet
 
-- Schedule and webhook triggers: modelled and validated, but refused at load.
-- Starting, advancing, cancelling or rolling back a run through the generic API. SDLC runs still use the project endpoints. The generic API reads runs and decides gates.
-- Parallel stages, fan-out, agent-to-agent conversation, tool permission tiers, outcome scoring and a per-agent feedback store.
+- Changing the SDLC's runs: they stay host-controlled through the project endpoints.
+- Product packs other than the SDLC and the coach pack. The other constructs are proven on fixture pipelines only, and no pack ships a destructive tool.
+- Unordered many-agent conversations and a shared environment (the "agent economy"). Conversations are turn-based, with two to six participants.
 - Uploading or editing definitions at runtime. Definitions ship inside pack assemblies.
-- Any pack other than SDLC, and packaging (NuGet and npm packages, a pack template, command-line tooling).
+- Packaging (NuGet and npm packages, a pack template, command-line tooling).
 - Re-running a recorded run against a new prompt version. Replay is read-only.
 
 ## Packages
@@ -203,4 +499,4 @@ See also [Architecture](../reference/architecture.md) and [Pipeline definitions]
 
 ## Other packs
 
-Since 0.8.0 a second pack, `coach`, runs the `impulse-coach` pipeline. See the [Impulse coaching pack](impulse-coaching-pack.md) guide.
+Since 0.8.0 a second pack, `coach` (`Tevrin.Pack.Coach`), runs the `impulse-coach` pipeline. It holds only YAML, schemas, prompts and its Velocity guard, and it references only `Tevrin.Engine.Domain`. See the [Impulse coaching pack](impulse-coaching-pack.md) guide. To start runs, schedule them or call them from another system, see [Triggers and webhooks](triggers-and-webhooks.md).

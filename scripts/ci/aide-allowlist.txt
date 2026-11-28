@@ -4,7 +4,6 @@
 # An entry no hit uses fails the check, so remove entries as names go.
 
 # --- History and the rename itself ---
-SPEC\.md|PROGRESS\.md	.*	never	the 0.8.0 spec and build log describe the rename and its compatibility rules
 docs/operations/rename-to-tevrin\.md	.*	never	Ben's runbook for renaming the aide deployments
 docs/operations/postgres-18-upgrade\.md	.*	never	0.5.0 runbook for clusters from before 0.8.0, which use the aide names
 docs/reference/retired-cli\.md	.*	never	archived source and docs of the aide CLI, retired in 0.7.0
