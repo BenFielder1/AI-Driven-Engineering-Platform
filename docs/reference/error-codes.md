@@ -6,7 +6,7 @@ nav_order: 5
 
 # Error codes
 
-API errors are RFC 9457 problem details with an `errorCode` extension. The backend defines the codes in [`ErrorCodes.cs`](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/blob/main/backend/src/Tevrin.Domain/Common/ErrorCodes.cs). The frontend maps them to user copy in one place, `frontend/src/lib/errors.ts`. Each spec lists the codes it introduced with their status and copy.
+API errors are RFC 9457 problem details with an `errorCode` extension. The backend defines the codes in [`ErrorCodes.cs`](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/blob/main/backend/src/Tevrin.Domain/Common/ErrorCodes.cs), with the engine's own in `EngineErrorCodes.cs` under `Tevrin.Engine.Domain`. The frontend maps them to user copy in one place, `frontend/src/lib/errors.ts`. Each spec lists the codes it introduced with their status and copy.
 
 ## Common codes
 
@@ -22,6 +22,36 @@ API errors are RFC 9457 problem details with an `errorCode` extension. The backe
 | `UPSTREAM_ERROR` | 502 | An external service failed or was unreachable |
 | `DEFINITION_UNAVAILABLE` | 409 | The run's pinned pipeline definition names guards, handlers or tools this build doesn't register |
 
+## Codes added in 0.8.0
+
+HTTP errors of the engine's run control, triggers and gates. [Triggers and webhooks](../guides/triggers-and-webhooks.md) shows where each appears.
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `RUN_CONTROLLED_BY_HOST` | 409 | This pipeline's runs are started and moved from its own pages, not the generic API |
+| `RUN_ALREADY_ACTIVE` | 409 | The project already has an active run of this pipeline |
+| `RUN_NOT_ACTIVE` | 409 | The run has finished |
+| `INVALID_TARGET_VERSION` | 400 | The rollback checkpoint isn't valid. Not new, but now also used by engine runs |
+| `INPUT_INVALID` | 400 | An input doesn't match its schema. The details list the failing paths |
+| `SOURCE_ARTIFACT_MISSING` | 409 | A project-wide artifact the run needs has no locked version |
+| `SCHEDULE_INVALID` | 400 | The cron expression or timezone is invalid |
+| `TRIGGER_NOT_SUPPORTED` | 409 | The pipeline doesn't declare that trigger |
+| `WEBHOOK_SIGNATURE_INVALID` | 401 | The signature is bad, missing or stale, or the webhook is unknown. API only |
+| `WEBHOOK_REPLAY` | 409 | The delivery id was already received in the last 24 hours. API only |
+| `VARIANT_CHOICE_INVALID` | 400 | A variant choice is outside `v1` to `vn` |
+
+These codes aren't HTTP errors. They appear on stage executions and in the run timeline:
+
+| Code | Meaning |
+| --- | --- |
+| `VALIDATOR_INVALID_OUTPUT` | A validator agent didn't return valid JSON in the expected shape |
+| `FANOUT_ISOLATION_BROKEN` | A fan-out or map branch's input contained a sibling's output |
+| `MAP_TOO_MANY_ITEMS` | A map stage's array is longer than `max_items` |
+| `TOOL_STATE_TOO_LARGE` | A paused tool loop's saved state is over 1 MB |
+| `EXTERNAL_ACTION_REJECTED` | An external action's gate was rejected, or timed out |
+
+Definition problems use `DEF_*` codes (such as `DEF_TOOL_TIER`). Those are start-up errors, not API errors: see [Pipelines and packs](../guides/pipelines-and-packs.md#validator-codes).
+
 ## Families
 
 | Family | Examples |
@@ -34,6 +64,8 @@ API errors are RFC 9457 problem details with an `errorCode` extension. The backe
 | Issue trackers | `TRACKER_NOT_CONNECTED`, `TRACKER_QUERY_INVALID`, `SOURCE_ITEMS_TOO_LARGE` |
 | Stacks and analysis | `STACK_INCOMPATIBLE`, `STACK_LOCKED`, `STACK_INFER_NO_CODE`, `STACK_PROFILE_INCOMPLETE`, `DEPLOYMENT_GROUP_INVALID` |
 | Agent runs (recorded on the run) | `MISSING_INPUT`, `INVALID_PLAN`, `MISSING_SECTIONS`, `MISSING_REQUIREMENT_IDS` |
+| Pipeline runs and triggers (0.8.0) | `RUN_CONTROLLED_BY_HOST`, `RUN_ALREADY_ACTIVE`, `INPUT_INVALID`, `SCHEDULE_INVALID`, `WEBHOOK_SIGNATURE_INVALID` |
+| Engine run failures (0.8.0, recorded on the run) | `VALIDATOR_INVALID_OUTPUT`, `FANOUT_ISOLATION_BROKEN`, `MAP_TOO_MANY_ITEMS`, `TOOL_STATE_TOO_LARGE`, `EXTERNAL_ACTION_REJECTED` |
 
 The retired command-line tool mapped some of these to exit codes: see [Retired CLI](retired-cli.md).
 
@@ -45,3 +77,4 @@ The retired command-line tool mapped some of these to exit codes: see [Retired C
 | 0.6.0 | No new codes. Copy that names the product now says Tevrin |
 | 0.6.1 | No new codes. An out-of-range `maxBuildFixAttempts` is `VALIDATION`. `BUILD_ERRORS_SUPPRESSED` is a Guardian violation on a build-fix step, not an API error ([0.6.1](../0.6.1/SPEC.md)) |
 | 0.7.0 | New code `DEFINITION_UNAVAILABLE` (409). Every other error keeps its code and status ([0.7.0](../0.7.0/SPEC.md)) |
+| 0.8.0 | Section 6, Error codes, in [0.8.0](../0.8.0/SPEC.md): run control, schedule and webhook codes, and the engine run failure codes. Definition validator codes are in section 4.49 |
