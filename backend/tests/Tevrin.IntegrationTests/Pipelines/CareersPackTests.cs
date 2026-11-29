@@ -246,7 +246,14 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
 
         // Attempt 2: the guard passed and the fact-checker rejected "Led" with an error finding.
         Assert.Contains("cv-fact-checker: experience[0].bullets[1]: 'Led' overstates 'contributed to'", attempts[1].Error, StringComparison.Ordinal);
-        Assert.Contains("\"severity\":\"error\"", attempts[1].ValidatorFindings, StringComparison.Ordinal);
+        // validator_findings is jsonb, so it's compared as JSON, not as text.
+        using (var stored = JsonDocument.Parse(attempts[1].ValidatorFindings!))
+        {
+            var finding = Assert.Single(stored.RootElement.EnumerateArray());
+            Assert.Equal(
+                (CareersAgents.CvFactChecker, "experience[0].bullets[1]", "error"),
+                (finding.GetProperty("agent").GetString(), finding.GetProperty("path").GetString(), finding.GetProperty("severity").GetString()));
+        }
 
         // Attempt 3 passed both.
         Assert.Null(attempts[2].Error);
@@ -275,7 +282,9 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
         Assert.Contains("The source credits GitHub Actions; name it.", pack.Content, StringComparison.Ordinal);
         var gate = await PendingGateAsync(app, runId);
         Assert.Equal(CareersGates.ApplicationApproval, gate.Type);
-        Assert.Equal((GenericRunStatus.WaitingOnGate, "review"), ((await RowAsync(app, runId)).Status, (await RowAsync(app, runId)).CurrentStage));
+        // WaitingOnGate is derived on read (§4.57): the API's run, not the stored row, says it.
+        var shown = await ProjectApi.ReadAsync<PipelineRunDto>(await fixture.Owner.Client.GetAsync($"/api/pipeline-runs/{runId}", Ct));
+        Assert.Equal((GenericRunStatus.WaitingOnGate, "review"), (shown.Status, shown.CurrentStage));
     }
 
     [Fact]
@@ -526,7 +535,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
                 };
                 db.PipelineRuns.Add(run);
                 var content = ApplicationRecord(company, fit, sentAt, run.Id);
-                db.Artifacts.Add(new Artifact
+                var record = new Artifact
                 {
                     ProjectId = projectId,
                     PipelineRunId = run.Id,
@@ -537,31 +546,35 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
                     Status = ArtifactStatus.Locked,
                     CheckpointAtCreation = 8,
                     CreatedAt = completedAt,
-                });
+                };
+                db.Artifacts.Add(record);
                 if (interview is { } i)
                 {
                     var p = InterviewPrediction(company);
                     if (company == "A")
                     {
                         // Recorded wrong first, then corrected: only the current score counts (FR-376, D-0.9.0-10).
-                        db.OutcomeScores.Add(Score(run, "interview", 0, p, completedAt, superseded: true));
+                        db.OutcomeScores.Add(Score(run, record, "interview", 0, p, completedAt, superseded: true));
                     }
 
-                    db.OutcomeScores.Add(Score(run, "interview", i, p, completedAt.AddDays(1)));
+                    db.OutcomeScores.Add(Score(run, record, "interview", i, p, completedAt.AddDays(1)));
                 }
 
                 if (offer is { } o)
                 {
-                    db.OutcomeScores.Add(Score(run, "offer", o, 0.5, completedAt.AddDays(2)));
+                    db.OutcomeScores.Add(Score(run, record, "offer", o, 0.5, completedAt.AddDays(2)));
                 }
             }
 
             await db.SaveChangesAsync(Ct);
         });
 
-    private static OutcomeScore Score(PipelineRun run, string metric, double value, double prediction, DateTimeOffset at, bool superseded = false) => new()
+    /// <summary>A declared score; its target is the record artifact (a score has exactly one target, agent run or artifact,
+    /// ck_outcome_scores_one_target), since the seeded runs have no agent runs.</summary>
+    private static OutcomeScore Score(PipelineRun run, Artifact target, string metric, double value, double prediction, DateTimeOffset at, bool superseded = false) => new()
     {
         PipelineRunId = run.Id,
+        ArtifactId = target.Id,
         Metric = metric,
         Kind = OutcomeScoreKind.ProbabilityBrier,
         Value = value,

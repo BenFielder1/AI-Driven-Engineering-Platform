@@ -148,6 +148,10 @@ public sealed class HandlerOutputTests(TevrinApiFactory factory)
         return run.Id;
     }
 
+    /// <summary>The run as the API shows it: <c>waiting_on_gate</c> is derived on read (§4.57), never stored.</summary>
+    private static async Task<PipelineRunDto> ShownAsync(ProjectFixture fixture, Guid runId) =>
+        await ProjectApi.ReadAsync<PipelineRunDto>(await fixture.Owner.Client.GetAsync($"/api/pipeline-runs/{runId}", Ct));
+
     private static Task<PipelineRun> RunAsync(WebApplicationFactory<Program> app, Guid runId) =>
         ProjectApi.WithDbAsync(app, db => db.PipelineRuns.AsNoTracking().SingleAsync(r => r.Id == runId, Ct));
 
@@ -163,7 +167,7 @@ public sealed class HandlerOutputTests(TevrinApiFactory factory)
         var runId = await StartAsync(app, fixture);
 
         // tally (auto_lock) is locked at once; report (approval required) is the draft the gate waits on.
-        var waiting = await RunAsync(app, runId);
+        var waiting = await ShownAsync(fixture, runId);
         Assert.Equal((GenericRunStatus.WaitingOnGate, "approve"), (waiting.Status, waiting.CurrentStage));
         var stored = await ArtifactsAsync(app, runId);
         var tally = Assert.Single(stored, a => a.Type == "tally");
@@ -276,6 +280,6 @@ public sealed class HandlerOutputTests(TevrinApiFactory factory)
         Assert.Equal(reports[0].CreatedAt, reports[1].CreatedAt);
         Assert.Equal((ArtifactStatus.Superseded, ArtifactStatus.Draft), (reports[0].Status, reports[1].Status));
         Assert.Equal(script.Report, reports[1].Content);
-        Assert.Equal(GenericRunStatus.WaitingOnGate, (await RunAsync(app, runId)).Status);
+        Assert.Equal(GenericRunStatus.WaitingOnGate, (await ShownAsync(fixture, runId)).Status);
     }
 }

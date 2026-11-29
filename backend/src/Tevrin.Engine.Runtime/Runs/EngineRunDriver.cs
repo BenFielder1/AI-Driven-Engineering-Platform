@@ -680,7 +680,11 @@ public static class EngineRunMoves
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(run);
-        var cancelled = await db.ApprovalGates.Where(g => g.PipelineRunId == run.Id && g.Status == GateStatus.Pending).ToListAsync(cancellationToken);
+        // The stored status is filtered in SQL, then the tracked one: a gate this save already decided (a rejection that
+        // fails the run) keeps its decision instead of being recorded as cancelled (0.9.0 fix).
+        var cancelled = (await db.ApprovalGates.Where(g => g.PipelineRunId == run.Id && g.Status == GateStatus.Pending).ToListAsync(cancellationToken))
+            .Where(g => g.Status == GateStatus.Pending)
+            .ToList();
         foreach (var gate in cancelled)
         {
             gate.Status = GateStatus.Cancelled;

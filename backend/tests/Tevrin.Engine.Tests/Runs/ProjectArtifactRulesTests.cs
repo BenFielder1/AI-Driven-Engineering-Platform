@@ -26,11 +26,11 @@ public class ProjectArtifactRulesTests
         }
     }
 
-    private static ProjectArtifactVersion Version(Guid id, int version, ArtifactStatus status) => new("master_cv", id, version, status);
+    private static ProjectArtifactVersion Version(Guid id, int version, ArtifactStatus status) => new("fixture_cv_master", id, version, status);
 
     [Fact]
-    public void FR352_the_project_scoped_artifacts_of_fixture_cv_are_master_cv() =>
-        Assert.Equal(["master_cv"], ProjectArtifactRules.ProjectScoped(Definition).Select(a => a.Key));
+    public void FR352_the_project_scoped_artifacts_of_fixture_cv_are_fixture_cv_master() =>
+        Assert.Equal(["fixture_cv_master"], ProjectArtifactRules.ProjectScoped(Definition).Select(a => a.Key));
 
     [Fact]
     public void FR352_a_run_pins_the_newest_locked_version()
@@ -45,10 +45,10 @@ public class ProjectArtifactRulesTests
     public void FR352_a_newer_draft_or_rejected_version_is_ignored()
     {
         var pins = ProjectArtifactRules.Pins(Definition, [Version(V1, 1, ArtifactStatus.Locked), Version(V2, 2, ArtifactStatus.Locked), Version(V3, 3, ArtifactStatus.Draft)]);
-        Assert.Equal(new PinnedArtifact(V2, 2), pins.Value["master_cv"]);
+        Assert.Equal(new PinnedArtifact(V2, 2), pins.Value["fixture_cv_master"]);
 
         var rejected = ProjectArtifactRules.Pins(Definition, [Version(V1, 1, ArtifactStatus.Locked), Version(V2, 2, ArtifactStatus.Rejected)]);
-        Assert.Equal(new PinnedArtifact(V1, 1), rejected.Value["master_cv"]);
+        Assert.Equal(new PinnedArtifact(V1, 1), rejected.Value["fixture_cv_master"]);
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class ProjectArtifactRulesTests
         Assert.True(pins.IsFailure);
         Assert.Equal(EngineErrorCodes.SourceArtifactMissing, pins.Error!.Code);
         Assert.Equal("Master CV", pins.Error.Reason);
-        Assert.Equal(["master_cv"], pins.Error.Details);
+        Assert.Equal(["fixture_cv_master"], pins.Error.Details);
         Assert.Equal(EngineErrorCodes.SourceArtifactMissing, ProjectArtifactRules.Pins(Definition, []).Error!.Code);
     }
 
