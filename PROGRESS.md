@@ -26,20 +26,20 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-375 | Outcomes panel | 3.2 | frontend | M75 | done | cbf9fab + f1b8093, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454) |
 | FR-376 | `from_runs` `with_outcomes` | 3.2 | backend | M75 | done | cbf9fab + f1b8093, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454) |
 | FR-377 | Guards before validator agents | 3.2 | backend | M75 | done | cbf9fab + f1b8093, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454) |
-| FR-378 | `Tevrin.Pack.Careers` project, host registration, architecture tests, test project | 3.3 | backend | M76 | todo | |
-| FR-379 | Careers artifacts and schemas | 3.3, 5.1 | backend | M76 | todo | |
-| FR-380 | `job-application` pipeline definition | 3.3 | backend | M76 | todo | |
-| FR-381 | `careers.master-cv-valid` guard | 3.3, 4.80 | backend | M76 | todo | |
-| FR-382 | `careers.duplicate-posting` veto | 3.3, 4.78 | backend | M76 | todo | |
-| FR-383 | Fit evidence guard, fit score handler, threshold veto | 3.3, 4.79 | backend | M76 | todo | |
-| FR-384 | `careers.cv-traceability` guard (T1–T7) | 3.3, 4.80 | backend | M76 | todo | |
-| FR-385 | Fact-checker validator agent | 3.3 | backend | M76 | todo | |
-| FR-386 | `careers.letter-traceability` guard (L1–L4) | 3.3, 4.81 | backend | M76 | todo | |
-| FR-387 | `careers.render-application` handler | 3.3, 4.82 | backend | M76 | todo | |
-| FR-388 | Review gate loop; no tools or external handlers | 3.3 | backend | M76 | todo | |
-| FR-389 | `careers.track` handler, Mark sent | 3.3 | backend | M76 | todo | |
-| FR-390 | `job-digest` pipeline + `careers.digest-stats` | 3.3, 4.84 | backend | M77 | todo | |
-| FR-391 | Job applications pack guide | 3.3 | docs | M77 | todo | |
+| FR-378 | `Tevrin.Pack.Careers` project, host registration, architecture tests, test project | 3.3 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-379 | Careers artifacts and schemas | 3.3, 5.1 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-380 | `job-application` pipeline definition | 3.3 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-381 | `careers.master-cv-valid` guard | 3.3, 4.80 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-382 | `careers.duplicate-posting` veto | 3.3, 4.78 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-383 | Fit evidence guard, fit score handler, threshold veto | 3.3, 4.79 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-384 | `careers.cv-traceability` guard (T1–T7) | 3.3, 4.80 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-385 | Fact-checker validator agent | 3.3 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-386 | `careers.letter-traceability` guard (L1–L4) | 3.3, 4.81 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-387 | `careers.render-application` handler | 3.3, 4.82 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-388 | Review gate loop; no tools or external handlers | 3.3 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-389 | `careers.track` handler, Mark sent | 3.3 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-390 | `job-digest` pipeline + `careers.digest-stats` | 3.3, 4.84 | backend | M77 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
+| FR-391 | Job applications pack guide | 3.3 | docs | M77 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
 | FR-392 | Version 0.9.0, changelog, guides, release docs | 3.4 | frontend + docs | M74 (bump) / M78 | in progress | build part: version 0.9.0 + changelog `date: null` (c9ac65e) |
 
 ## Phases
@@ -49,8 +49,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] c. Frontend storage keys and tests (FR-368)
   - [x] d. Railway IaC, upgrade page, Breaking list (FR-371) — all in c9ac65e ([CI 46268583997](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46268583997))
 - [x] M75 Engine additions — FR-372–FR-377 — cbf9fab + fix f1b8093 ([CI 46280547454](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454); cbf9fab's run 46278029412 failed one test, fixed in f1b8093)
-- [ ] M76 Careers pack: job application — FR-378–FR-389
-- [ ] M77 Careers pack: digest and docs — FR-390, FR-391
+- [x] M76 Careers pack: job application — FR-378–FR-389 — M76a pure core + M76b wiring in 88b8f50, CI fixes ac90d51 ([CI 46294330570](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570); 88b8f50's run 46290666516 failed: image restore, fixture-cv key clash, a rejected gate re-cancelled on run failure)
+- [x] M77 Careers pack: digest and docs — FR-390, FR-391 — in 88b8f50 + ac90d51 (same CI)
 - [ ] M78 Release 0.9.0 — FR-392 (on Ben's confirmation)
 
 ## Decisions
