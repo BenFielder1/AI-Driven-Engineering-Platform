@@ -56,6 +56,41 @@ public class GuardBeforeValidatorTests
         Assert.Equal(second.Id, Assert.Single(harness.Store.Artifacts).AgentRunId);
     }
 
+    /// <summary>§8 (0.9.0): each attempt's span counts its guard findings, and its validator findings only when the
+    /// validator agents ran.</summary>
+    [Fact]
+    public async Task Section8_attempt_spans_count_guard_findings_and_validator_findings_where_validators_ran()
+    {
+        var stopped = new System.Collections.Concurrent.ConcurrentQueue<System.Diagnostics.Activity>();
+        using var listener = new System.Diagnostics.ActivityListener
+        {
+            ShouldListenTo = source => source.Name == Tevrin.Engine.Runtime.EngineTelemetry.SourceName,
+            Sample = (ref System.Diagnostics.ActivityCreationOptions<System.Diagnostics.ActivityContext> _) => System.Diagnostics.ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = stopped.Enqueue,
+        };
+        System.Diagnostics.ActivitySource.AddActivityListener(listener);
+        var checker = new ScriptedResponder("checker", Inconsistent, AgentStageHarness.ValidReport);
+        var verifier = new ScriptedResponder(Verifier, """{ "verdict": "pass", "findings": [{ "reason": "Name the source.", "severity": "warning" }] }""");
+        using var harness = new AgentStageHarness([checker, verifier], WithVerifier);
+
+        Assert.Equal(AgentStageEnd.Stored, (await harness.RunStageAsync("check")).End);
+
+        var attempts = stopped
+            .Where(a => Equals(a.GetTagItem(Tevrin.Engine.Runtime.EngineTelemetry.PipelineRunIdTag), harness.Run.Id.ToString())
+                && Equals(a.GetTagItem(Tevrin.Engine.Runtime.EngineTelemetry.AgentTag), "checker"))
+            .OrderBy(a => a.GetTagItem(Tevrin.Engine.Runtime.EngineTelemetry.AttemptTag))
+            .ToList();
+        Assert.True(attempts.Count >= 2, $"{attempts.Count} checker spans");
+
+        // Attempt 1: the guard found one problem, so the verifier didn't run (no validator tag).
+        Assert.Equal(1, attempts[0].GetTagItem(Tevrin.Engine.Runtime.EngineTelemetry.GuardFindingsTag));
+        Assert.Null(attempts[0].GetTagItem(Tevrin.Engine.Runtime.EngineTelemetry.ValidatorFindingsTag));
+
+        // Attempt 2: the guard passed and the verifier's one (warning) finding is counted.
+        Assert.Equal(0, attempts[1].GetTagItem(Tevrin.Engine.Runtime.EngineTelemetry.GuardFindingsTag));
+        Assert.Equal(1, attempts[1].GetTagItem(Tevrin.Engine.Runtime.EngineTelemetry.ValidatorFindingsTag));
+    }
+
     [Fact]
     public async Task FR377_validator_findings_join_the_feedback_when_every_guard_passes()
     {

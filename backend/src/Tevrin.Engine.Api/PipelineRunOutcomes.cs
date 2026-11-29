@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Outcomes;
@@ -103,7 +104,7 @@ public sealed record OutcomeScoreDto(
 public sealed record PromptOutcomeDto(string Metric, double MeanScore, int Count);
 
 /// <summary>FR-353: stores and lists a run's outcome scores. Targets resolve within the run only (404 otherwise).</summary>
-public sealed partial class PipelineRunOutcomes(IEngineDbContext db, PipelineDefinitionResolver definitions, TimeProvider time)
+public sealed partial class PipelineRunOutcomes(IEngineDbContext db, PipelineDefinitionResolver definitions, TimeProvider time, ILogger<PipelineRunOutcomes> logger)
 {
     private static DomainError TargetNotFound() => new(EngineErrorCodes.NotFound, "The score target was not found in this run.") { Field = "target" };
 

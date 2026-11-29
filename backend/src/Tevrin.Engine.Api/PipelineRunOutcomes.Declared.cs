@@ -1,5 +1,7 @@
 using System.Data.Common;
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
@@ -69,6 +71,7 @@ public sealed partial class PipelineRunOutcomes
             Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
         };
 
+        var superseded = false;
         try
         {
             // The earlier score is superseded first, so the partial unique index (one current declared score per run and
@@ -85,6 +88,7 @@ public sealed partial class PipelineRunOutcomes
             if (current.Count > 0)
             {
                 await db.SaveChangesAsync(cancellationToken);
+                superseded = true;
             }
 
             db.OutcomeScores.Add(row);
@@ -98,8 +102,14 @@ public sealed partial class PipelineRunOutcomes
             { Field = "metric" });
         }
 
+        // §8: one line per declared record (ids and the metric, never the note), and the request's span names the metric.
+        Activity.Current?.SetTag(Runtime.EngineTelemetry.MetricTag, outcome.Metric);
+        LogDeclaredRecorded(logger, run.Id, outcome.Metric, superseded);
         return Result.Success(ToDto(row, null));
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run {PipelineRunId} recorded declared outcome {Metric} (superseded previous: {SupersededPrevious})")]
+    private static partial void LogDeclaredRecorded(ILogger logger, Guid pipelineRunId, string metric, bool supersededPrevious);
 
     /// <summary>§4.83: the agent run that produced the newest current output of the outcome's target stage, and that
     /// output's content; <c>OUTCOME_TARGET_MISSING</c> when the stage has none (or it fails its integrity check, FR-20).</summary>

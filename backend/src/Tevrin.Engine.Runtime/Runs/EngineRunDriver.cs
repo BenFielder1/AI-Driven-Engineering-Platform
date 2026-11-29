@@ -429,9 +429,12 @@ public sealed partial class EngineRunDriver(
     private async Task VetoAsync(
         PipelineRun run, StageExecution execution, PipelineDefinition definition, IReadOnlyList<string> findings, CancellationToken cancellationToken)
     {
-        LogVetoed(logger, run.Id, run.CurrentStage, findings.Count);
         execution.VetoFindings = JsonSerializer.Serialize(findings);
-        switch (RunDriverRules.OnVetoed(definition, State(run), run.Revisions))
+        var next = RunDriverRules.OnVetoed(definition, State(run), run.Revisions);
+        // §8: one line per veto (ids and counts; the stage execution's span carries tevrin.veto once it closes).
+        var vetoes = string.Join(",", EngineTelemetry.VetoNames(findings));
+        LogVetoed(logger, run.Id, run.CurrentStage, vetoes, findings.Count, next is VetoNext.EndVetoed ? "end" : "route");
+        switch (next)
         {
             case VetoNext.Move move:
                 await BackAsync(run, definition, move.Back, cancellationToken);
@@ -548,8 +551,8 @@ public sealed partial class EngineRunDriver(
     [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run {PipelineRunId} stage {StageId} routes back to {Target}")]
     private static partial void LogRoute(ILogger logger, Guid pipelineRunId, string stageId, string target);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run {PipelineRunId} stage {StageId} vetoed ({FindingCount} findings)")]
-    private static partial void LogVetoed(ILogger logger, Guid pipelineRunId, string stageId, int findingCount);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run {PipelineRunId} stage {StageId} vetoed by {Veto} ({FindingCount} findings): {VetoAction}")]
+    private static partial void LogVetoed(ILogger logger, Guid pipelineRunId, string stageId, string veto, int findingCount, string vetoAction);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run {PipelineRunId} completed")]
     private static partial void LogCompleted(ILogger logger, Guid pipelineRunId);

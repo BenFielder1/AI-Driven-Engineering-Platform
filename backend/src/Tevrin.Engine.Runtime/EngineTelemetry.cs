@@ -18,6 +18,22 @@ public static class EngineTelemetry
     public const string AgentTag = "tevrin.agent";
     public const string AttemptTag = "tevrin.attempt";
 
+    /// <summary>§8 (0.9.0): on an agent stage attempt's span, how many findings its <c>validate:</c> guards returned.</summary>
+    public const string GuardFindingsTag = "tevrin.guard_findings";
+
+    /// <summary>§8 (0.9.0): on an agent stage attempt's span, how many findings its validator agents returned (set only
+    /// when they ran, FR-377).</summary>
+    public const string ValidatorFindingsTag = "tevrin.validator_findings";
+
+    /// <summary>§8 (0.9.0): on a vetoed stage execution's span, the veto guards (or agents) that vetoed, comma-separated.</summary>
+    public const string VetoTag = "tevrin.veto";
+
+    /// <summary>§8 (0.9.0): on a vetoed stage execution's span, the number of veto findings.</summary>
+    public const string VetoFindingsTag = "tevrin.veto_findings";
+
+    /// <summary>§8 (0.9.0): the declared outcome metric a request records.</summary>
+    public const string MetricTag = "tevrin.metric";
+
     public static readonly ActivitySource Source = new(SourceName);
 
     /// <summary>The error code (or exception type name) of a failed span; also its status description.</summary>
@@ -70,11 +86,57 @@ public static class EngineTelemetry
             activity.SetTag(StageTag, execution.StageId);
             activity.SetTag(IterationTag, execution.Iteration);
             activity.SetTag(OutcomeTag, execution.Outcome);
+            if (VetoFindings(execution.VetoFindings) is { Count: > 0 } findings)
+            {
+                activity.SetTag(VetoTag, string.Join(",", VetoNames(findings)));
+                activity.SetTag(VetoFindingsTag, findings.Count);
+            }
+
             activity.SetEndTime(exited.UtcDateTime);
         }
         finally
         {
             Activity.Current = current;
+        }
+    }
+
+    /// <summary>
+    /// §8: the names that vetoed, from the stored findings (FR-344 stores each as <c>&lt;guard or agent&gt;: &lt;reason&gt;</c>,
+    /// or <c>&lt;guard&gt; vetoed the stage.</c>), distinct, in order. Only the names, never the reasons.
+    /// </summary>
+    public static IReadOnlyList<string> VetoNames(IEnumerable<string> findings)
+    {
+        ArgumentNullException.ThrowIfNull(findings);
+        return [.. findings
+            .Select(f => f.IndexOf(": ", StringComparison.Ordinal) is var colon and > 0 ? f[..colon] : f.Split(' ', 2)[0])
+            .Where(n => n.Length > 0)
+            .Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <summary>Tags <see cref="Activity.Current"/> with <paramref name="tag"/> when it is an agent stage attempt's span (this
+    /// source's <c>agent stage …</c>); nothing otherwise.</summary>
+    public static void TagAgentStage(string tag, int value)
+    {
+        if (Activity.Current is { } current && current.Source == Source && current.OperationName.StartsWith("agent stage ", StringComparison.Ordinal))
+        {
+            current.SetTag(tag, value);
+        }
+    }
+
+    private static List<string>? VetoFindings(string? stored)
+    {
+        if (string.IsNullOrEmpty(stored))
+        {
+            return null;
+        }
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(stored);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
         }
     }
 

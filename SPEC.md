@@ -74,7 +74,7 @@ Auth is unchanged, apart from the retired legacy forms (FR-368): only `tevrin_pa
 | FR-368 | **Stop reading the retired names** (§4.85, "removed" rows):<br>- `aide_pat_…` API tokens no longer authenticate (401 `UNAUTHENTICATED`);<br>- `aide.*` cookies and sign-in properties, and the `aide:token_id` claim, are ignored;<br>- `aide-approval-link/v1` links fail verification;<br>- the Git host OAuth state names from before 0.8.0 are no longer read;<br>- `aide_merges` input gives 400 `VALIDATION`;<br>- `.aide-fake/fail-*` and `aide-fake:fail` markers are ignored;<br>- browser storage keys `aide.*` are no longer migrated;<br>- outgoing webhooks stop sending `X-AIDE-*` headers;<br>- commits stop carrying the `AIDE-Step-Id` trailer.<br>**Config:** `ConnectionStrings:Aide`, `AIDE_DATA_DIR`, `AIDE_IMPORT_ROOT` and `AIDE_E2E` are no longer read. If one of them is set and its Tevrin name isn't, the API **fails to start** with one log line naming the old and new names, so a missed rename can't quietly lose the database | backend + frontend + deploy |
 | FR-369 | **Keep reading names held in data Tevrin can't rewrite** (§4.85, "kept" rows): `aide-plan` and `aide-stack-profile` blocks in stored artifacts; `AIDE-Step-Id` in existing commits; the `aide-system` actor in audit records; `aide_merges` inside stored event payloads; `aideDeploymentId` Vercel metadata; and `aide-preview` Railway environments in users' accounts. These readers are kept, with tests | backend |
 | FR-370 | **Allowlist cleanup.** Every allowlist entry with removal `0.9.0` is deleted or changed to `never` with a reason (§4.85). The tests-folder entry narrows to the kept names. Tests of old forms being *read* become tests of them being *refused* (FR-368) or still read (FR-369). `check-aide-names.py` fails when an entry's removal version is at or below the version in `Directory.Build.props` | backend + CI |
-| FR-371 | **Upgrade notes.** `.railway/railway.ts` drops the old variable it still listed. A docs page, **Upgrading to 0.9.0**, lists what stops working and what to do (recreate API tokens, sign in again, rename `ConnectionStrings__Aide`, update webhook receivers that check `X-AIDE-*`). The changelog entry has a **Breaking** list | deploy + docs |
+| FR-371 | **Upgrade notes.** `.railway/railway.ts` drops the old variable it still listed. A docs page, **Upgrading to 0.9.0**, lists what stops working and what to do (recreate API tokens, sign in again, rename `ConnectionStrings__Aide`, update webhook receivers that check `X-AIDE-*`). The changelog entry has a **Breaking** highlight that names what stops working and links the upgrade page (D-0.9.0-15) | deploy + docs |
 
 **FR-368–FR-371 acceptance**
 - Given a token starting `aide_pat_`, when it calls `/api/me`, then 401. Given a `tevrin_pat_` token, then 200.
@@ -161,7 +161,7 @@ A posting's identity is its normalised `url` when present, else `lower(trim(comp
 - drop the fragment, the query parameters `utm_*`, `ref`, `source` and `trk`, and a trailing `/`;
 - sort the remaining query parameters.
 
-The veto compares with every other non-cancelled run in the project started within 180 days of this run's start. Runs that were vetoed count too, so a repeat of a poor fit is caught as well.
+The veto compares with every other non-cancelled run in the project that started before this one (ties broken by run id), within 180 days of this run's start, so the first of two concurrent runs isn't vetoed by the second. Runs that were vetoed count too, so a repeat of a poor fit is caught as well.
 
 Example: `https://www.Example.com/jobs/123/?utm_source=li&b=2&a=1#apply` and `https://example.com/jobs/123?a=1&b=2` have the same identity → `D1: same posting as run <id> started 2026-11-20`.
 
@@ -318,7 +318,7 @@ There are no new routes. The contract and client are regenerated for the additiv
 
 | Method | Route | Change | Errors | Auth |
 | --- | --- | --- | --- | --- |
-| POST | `/api/pipeline-runs/{runId}/outcomes` | Also takes `{ metric, value, observedAt?, note? }` for declared metrics (FR-374) | `VALIDATION → 400`, `OUTCOME_TARGET_MISSING → 409`, `NOT_FOUND → 404` | Contributor |
+| POST | `/api/pipeline-runs/{runId}/outcomes` | Also takes `{ metric, value, observedAt?, note? }` for declared metrics (FR-374) | `VALIDATION → 400`, `OUTCOME_TARGET_MISSING → 409`, `CONFLICT → 409` (a concurrent record), `DEFINITION_UNAVAILABLE → 409`, `NOT_FOUND → 404` | Contributor |
 | GET | `/api/pipeline-runs/{runId}/outcomes` | Items add `supersededAt` and `declared` | as 0.8.0 | Viewer |
 | GET | definition DTO | Adds `outcomes` | | Viewer |
 | (all) | legacy auth and inputs | Retired forms refused (FR-368) | `UNAUTHENTICATED → 401`, `VALIDATION → 400` | |
@@ -337,7 +337,7 @@ New validator codes: `DEF_OUTCOME_TARGET`, `DEF_OUTCOME_KIND` and `DEF_OUTCOME_M
 
 | Route | Change | States |
 | --- | --- | --- |
-| `/projects/[projectId]/pipeline` | **Project artifacts** section (FR-372); the **Outcomes** panel on a run (FR-375); `submission` as **Mark sent**, from the input's `title` (FR-362) | loading · empty ("Add your master CV to start") · error · forbidden (actions hidden by role) |
+| `/projects/[projectId]/pipeline` | **Project artifacts** section (FR-372); the **Outcomes** panel on a run (FR-375); `submission` as **Mark sent**, from the input's `title` (FR-362) | loading · empty ("Add a version of {artifact} to start runs", from the definition's title) · error · forbidden (actions hidden by role) |
 | `/gates` | `application_approval` renders `application_pack` Markdown with the existing viewer | as 0.8.0 |
 | Account → API tokens | No `aide_pat_` handling | as today |
 
@@ -388,6 +388,7 @@ Before the 0.9.0 production deploy, Ben confirms that neither Railway environmen
 | D-0.9.0-11 | Duplicates are looked for over 180 days, and `no_response` starts after 21 days | Claude | assumed (Q2) |
 | D-0.9.0-13 | The CV and letter fact-checkers are two agent keys sharing one prompt, not one key bound twice: the engine requires unique agent keys per pipeline, and a pack-side split needs no engine change. Top-level handler stages store `StageHandlerResult.Output` as a version of the stage's `output` artifact (an engine gap found by the pack; 0.8.0 stored it for map and reduce items only) | Claude (M76a) | assumed |
 | D-0.9.0-14 | L3 checks only the phrases that name the company being applied to, so a past employer named as where the candidate worked passes | Claude (M76a) | assumed |
+| D-0.9.0-15 | The changelog has one Breaking highlight linking the Upgrading to 0.9.0 page, which holds the full list (the changelog allows 3–6 highlights) | Claude (audit) | assumed |
 | D-0.9.0-12 | The root SPEC/PROGRESS describe 0.9.0, on branch `build/tevrin-0.9.0`. CLAUDE.md's "no version is being built" line is updated when the build starts | Claude | assumed |
 
 ## 11. Open questions
