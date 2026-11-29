@@ -51,6 +51,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M75 Engine additions — FR-372–FR-377 — cbf9fab + fix f1b8093 ([CI 46280547454](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454); cbf9fab's run 46278029412 failed one test, fixed in f1b8093)
 - [x] M76 Careers pack: job application — FR-378–FR-389 — M76a pure core + M76b wiring in 88b8f50, CI fixes ac90d51 ([CI 46294330570](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570); 88b8f50's run 46290666516 failed: image restore, fixture-cv key clash, a rejected gate re-cancelled on run failure)
 - [x] M77 Careers pack: digest and docs — FR-390, FR-391 — in 88b8f50 + ac90d51 (same CI)
+- [x] Audit fixes — 7e1b6e0 ([CI 46300914131](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46300914131)): CI runs the careers tests, §8 observability, docs/spec sync
+- [ ] Build PR to main (code only; changelog `date: null`)
 - [ ] M78 Release 0.9.0 — FR-392 (on Ben's confirmation)
 
 ## Decisions
