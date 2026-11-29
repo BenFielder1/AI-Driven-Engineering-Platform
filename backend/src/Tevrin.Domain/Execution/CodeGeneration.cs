@@ -46,11 +46,12 @@ public static class CodeGeneration
 {
     /// <summary>
     /// The trailer that keys a commit to its step (D17): a redelivered job finds the step's commit by it and never commits
-    /// twice. FR-326 (§4.77): written as <c>Tevrin-Step-Id</c> from 0.8.0.
+    /// twice. FR-326 (§4.77): written as <c>Tevrin-Step-Id</c> from 0.8.0; FR-368 (§4.85): it is the only trailer written.
     /// </summary>
     public const string StepTrailer = "Tevrin-Step-Id";
 
-    /// <summary>FR-326: the pre-0.8.0 trailer, still matched when finding a step's commit (commits keep their messages).</summary>
+    /// <summary>FR-369 (§4.85): the pre-0.8.0 trailer, never written but matched for good when finding a step's commit
+    /// (commits in users' repositories keep their messages).</summary>
     public const string LegacyStepTrailer = "AIDE-Step-Id";
 
     /// <summary>A declared file larger than this (UTF-8 bytes) isn't included in the prompt.</summary>
@@ -285,7 +286,7 @@ public static class CodeGeneration
     /// <summary>The trailer line that keys a commit to <paramref name="stepId"/>.</summary>
     public static string StepTrailerLine(Guid stepId) => $"{StepTrailer}: {stepId:D}";
 
-    /// <summary>FR-326: every trailer line that keys a commit to <paramref name="stepId"/>, the current one first.</summary>
+    /// <summary>FR-369: every trailer line that finds a commit of <paramref name="stepId"/>, the written one first.</summary>
     public static IReadOnlyList<string> StepTrailerLines(Guid stepId) => [StepTrailerLine(stepId), $"{LegacyStepTrailer}: {stepId:D}"];
 
     /// <summary>

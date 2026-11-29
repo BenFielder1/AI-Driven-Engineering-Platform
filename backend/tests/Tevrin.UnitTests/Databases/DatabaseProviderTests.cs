@@ -27,7 +27,7 @@ public class DatabaseProviderTests
     // ------------------------------------------------------------------ Supabase
 
     [Fact]
-    public async Task FR152_Supabase_create_posts_region_selection_with_the_AIDE_password_in_the_organisation()
+    public async Task FR152_Supabase_create_posts_region_selection_with_the_Tevrin_password_in_the_organisation()
     {
         var stub = new PlatformStub()
             .On("GET", "organizations/acme/projects", "[]")
@@ -58,7 +58,7 @@ public class DatabaseProviderTests
     }
 
     [Fact]
-    public async Task FR152_Linking_a_Supabase_project_resets_the_password_AIDE_doesnt_hold()
+    public async Task FR152_Linking_a_Supabase_project_resets_the_password_Tevrin_doesnt_hold()
     {
         var stub = new PlatformStub()
             .On("GET", "projects/abcd", """{"ref":"abcd","name":"legacy","region":"us-east-1"}""")

@@ -121,7 +121,7 @@ describe('Refinement → Source items (FR-171, FR-173)', () => {
     expect(screen.queryByRole('button', { name: 'Edit as new draft' })).not.toBeInTheDocument()
   })
 
-  it('FR170_a_rate_limited_import_says_aide_will_retry', async () => {
+  it('FR170_a_rate_limited_import_says_tevrin_will_retry', async () => {
     const project = seed('owner', (p) => {
       seedSourceImport(p.id, { provider: 'linear', status: 'queued', errorCode: 'TRACKER_RATE_LIMITED', items: [], itemCount: 0, completedAt: null })
     })

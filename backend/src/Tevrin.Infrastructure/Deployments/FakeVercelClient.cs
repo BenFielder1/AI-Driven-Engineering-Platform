@@ -13,7 +13,7 @@ namespace Tevrin.Infrastructure.Deployments;
 /// any non-empty token is accepted (tokens starting <c>fake_invalid</c> are rejected; <c>fake_team</c> ones are
 /// team-scoped to <c>fake-team</c>), projects are created or linked as named, env writes get stable ids. A deployment is
 /// <c>READY</c> after 2 polls at <c>https://fake-&lt;sha8&gt;.vercel.test</c>, or <c>ERROR</c> when the deployed commit contains
-/// <c>.aide-fake/fail-build</c> (read from the project's working copy). The outcome is encoded in the deployment id, so it
+/// <c>.tevrin-fake/fail-build</c> (read from the project's working copy). The outcome is encoded in the deployment id, so it
 /// survives a restart; the poll count is kept in memory (a restart polls twice more).
 /// </summary>
 public sealed class FakeVercelClient(IWorkingCopies workingCopies) : IVercelClient

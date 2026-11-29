@@ -21,6 +21,14 @@ export const engineKeys = {
   artifactDiff: (runId: string, key: string, from: number, to: number) =>
     [...engineKeys.artifacts(runId), 'diff', key, from, to] as const,
   gates: (runId: string) => [...engineKeys.run(runId), 'gates'] as const,
+  /** FR-375: the run's outcome scores (declared and free-form, with superseded ones). */
+  outcomes: (runId: string) => [...engineKeys.run(runId), 'outcomes'] as const,
+  /** FR-372: a project's source-of-truth (`scope: project`) artifacts; one history per key, shared by its pipelines. */
+  projectArtifacts: (projectId: string) => [...engineKeys.all, 'project', projectId, 'project-artifacts'] as const,
+  projectArtifact: (projectId: string, key: string) => [...engineKeys.projectArtifacts(projectId), key] as const,
+  /** The versions as read through one declaring pipeline (the section reads each key through one pipeline). */
+  projectArtifactVersions: (projectId: string, key: string, pipelineId: string) =>
+    [...engineKeys.projectArtifact(projectId, key), pipelineId] as const,
   /** FR-363: a map execution's item lists (every status filter), refreshed together by a live `mapProgress`. */
   mapItemsAll: (runId: string, executionId: string) => [...engineKeys.run(runId), 'map-items', executionId] as const,
   /** FR-363: a map execution's items, per status filter. */

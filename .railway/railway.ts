@@ -37,10 +37,6 @@ const operatorSetApiVariables = [
   // preview. Set per environment because the custom domains differ and IaC is one definition for both. It replaces the
   // reference https://${{web.RAILWAY_PUBLIC_DOMAIN}}, which depended on a generated domain (production has none).
   'App__PublicBaseUrl',
-  // FR-327 (0.8.x only): the pre-0.8.0 connection string name, which a 0.7.0 deployment reads. Listed so that
-  // `railway config apply` never deletes it while an environment still runs 0.7.0; Ben removes it by hand once 0.8.0
-  // runs there (docs/operations/rename-to-tevrin.md), and 0.9.0 drops it from this list.
-  'ConnectionStrings__Aide',
   // Required secret: one-click approval links (FR-48), 64 random characters, different per environment.
   'Approvals__SigningKey',
   // Optional: system LLM keys (FR-79). No Ollama base URL: Ollama is disabled on Railway (FR-157, env below).

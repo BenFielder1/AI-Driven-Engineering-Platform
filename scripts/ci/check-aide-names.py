@@ -14,6 +14,10 @@ scripts/ci/aide-allowlist.txt. An entry is one line of four tab-separated fields
 Both regexes must match in full (the path is repo-relative, with forward slashes). Lines starting with `#` and blank
 lines are ignored. Entries no hit uses are reported too, so the allowlist shrinks with the code.
 
+FR-370 (0.9.0): the removal version is `never`, `next pack version` or a semver `x.y.z`. An entry whose semver removal
+version is at or below `<Version>` in backend/Directory.Build.props has expired: the check fails and names the entry, so
+a scheduled removal can't be forgotten.
+
 Usage: python3 scripts/ci/check-aide-names.py              (from the repo root)
        python3 scripts/ci/check-aide-names.py --self-test  (tests of the matcher)
 """
@@ -22,6 +26,9 @@ import subprocess
 import sys
 
 ALLOWLIST = 'scripts/ci/aide-allowlist.txt'
+BUILD_PROPS = 'backend/Directory.Build.props'
+SEMVER = re.compile(r'^(\d+)\.(\d+)\.(\d+)$')
+VERSION = re.compile(r'<Version>\s*([^<\s]+)\s*</Version>')
 NAME = re.compile(r'(?<![A-Za-z])(aide|Aide|AIDE)(?![a-z])|(?<=[a-z0-9])(Aide|AIDE)(?![a-z])|(?<![A-Za-z])AIDEs(?![a-z])')
 TOKEN_CHARS = re.compile(r'[A-Za-z0-9_.@+/:~$#-]')
 SKIP = re.compile(r'^docs/(0\.[^/]+|history)/')
@@ -59,6 +66,25 @@ def parse_allowlist(text):
     return entries
 
 
+def semver(text):
+    """The (major, minor, patch) of `x.y.z`, else None (`never`, `next pack version`)."""
+    match = SEMVER.match(text.strip())
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def current_version(props_text):
+    """The release version in Directory.Build.props (FR-229)."""
+    match = VERSION.search(props_text)
+    if not match or semver(match.group(1)) is None:
+        raise SystemExit(f'{BUILD_PROPS}: no semver <Version>')
+    return semver(match.group(1))
+
+
+def expired(entries, version):
+    """FR-370: the entries whose removal version is a semver at or below `version`."""
+    return [e for e in entries if semver(e['removal']) is not None and semver(e['removal']) <= version]
+
+
 def allowed(entries, path, token):
     for entry in entries:
         if entry['path'].fullmatch(path) and entry['token'].fullmatch(token):
@@ -74,6 +100,8 @@ def tracked_files():
 
 def main():
     entries = parse_allowlist(open(ALLOWLIST, encoding='utf-8').read())
+    version = current_version(open(BUILD_PROPS, encoding='utf-8').read())
+    stale = expired(entries, version)
     bad = []
     for path in tracked_files():
         if path == ALLOWLIST:
@@ -90,8 +118,11 @@ def main():
     unused = [e for e in entries if e['used'] == 0]
     for entry in unused:
         print(f'::error file={ALLOWLIST},line={entry["line"]}::Allowlist entry matches nothing any more: remove it (FR-329).')
-    if bad or unused:
-        print(f'{len(bad)} leftover aide name(s), {len(unused)} unused allowlist entr(ies) (FR-329).', file=sys.stderr)
+    shown = '.'.join(str(part) for part in version)
+    for entry in stale:
+        print(f'::error file={ALLOWLIST},line={entry["line"]}::Allowlist entry expired: its removal version {entry["removal"]} is at or below {shown} ({BUILD_PROPS}). Remove the name and the entry, or change the removal to "never" with a reason (FR-370). Entry: {entry["path"].pattern} {entry["token"].pattern}')
+    if bad or unused or stale:
+        print(f'{len(bad)} leftover aide name(s), {len(unused)} unused allowlist entr(ies), {len(stale)} expired allowlist entr(ies) (FR-329, FR-370).', file=sys.stderr)
         return 1
     print(f'No leftover aide names: every hit is allowed by one of {len(entries)} entries in {ALLOWLIST} (FR-329)')
     return 0
@@ -121,6 +152,20 @@ def self_test():
     check('a token must match in full', allowed(entries, 'backend/a.cs', 'aide_merges_x'), False)
     check('frozen docs are skipped', bool(SKIP.match('docs/0.7.0/SPEC.md')) and bool(SKIP.match('docs/history/0.6.0.md')), True)
     check('live docs are scanned', bool(SKIP.match('docs/guides/a.md')), False)
+    dated = parse_allowlist('a\taide_pat_.*\t0.9.0\told tokens\nb\tAIDE-Step-Id\tnever\tcommits\n'
+                            'c\t\\+aide\tnext pack version\tcatalog\nd\tx\t0.10.0\tlater\n')
+    check('FR-370: an entry with removal 0.9.0 has expired at version 0.9.0, and is named',
+          [(e['line'], e['token'].pattern) for e in expired(dated, (0, 9, 0))], [(1, 'aide_pat_.*')])
+    check('FR-370: an entry with a removal below the version has expired', [e['line'] for e in expired(dated, (1, 0, 0))], [1, 4])
+    check('FR-370: never, next pack version and later versions have not expired', expired(dated, (0, 8, 0)), [])
+    check('FR-370: versions compare numerically, not as text', semver('0.10.0') > semver('0.9.0'), True)
+    check('FR-370: the version is read from Directory.Build.props',
+          current_version('<PropertyGroup>\n  <Version>0.9.0</Version>\n</PropertyGroup>'), (0, 9, 0))
+    try:
+        current_version('<Version>next</Version>')
+        check('FR-370: a non-semver <Version> fails', False, True)
+    except SystemExit:
+        check('FR-370: a non-semver <Version> fails', True, True)
     try:
         parse_allowlist('only\ttwo\n')
         check('a malformed entry fails', False, True)

@@ -73,7 +73,7 @@ beforeAll(async () => {
       seen.push({ method: req.method, url: req.url, headers: req.headers, bodyBytes: body.length, body: body.toString('utf8') })
       res.writeHead(201, 'Created', {
         'content-type': 'application/json',
-        'set-cookie': ['aide.auth=abc; Path=/; HttpOnly; SameSite=Lax', 'XSRF-TOKEN=x1; Path=/'],
+        'set-cookie': ['tevrin.auth=abc; Path=/; HttpOnly; SameSite=Lax', 'XSRF-TOKEN=x1; Path=/'],
         'x-api': '1',
       })
       res.end(JSON.stringify({ ok: true }))
@@ -222,7 +222,7 @@ describe('FR-98 api proxy (http)', () => {
         path: '/api/projects/1?x=1&y=%2F',
         headers: {
           'content-type': 'application/json',
-          cookie: 'aide.auth=abc; XSRF-TOKEN=x1',
+          cookie: 'tevrin.auth=abc; XSRF-TOKEN=x1',
           authorization: 'Bearer tevrin_pat_1',
           'x-xsrf-token': 'x1',
           'x-forwarded-for': '203.0.113.9',
@@ -233,7 +233,7 @@ describe('FR-98 api proxy (http)', () => {
     const got = seen.at(-1)
     expect(got).toMatchObject({ method: 'PUT', url: '/api/projects/1?x=1&y=%2F', body: '{"name":"A"}' })
     expect(got?.headers).toMatchObject({
-      cookie: 'aide.auth=abc; XSRF-TOKEN=x1',
+      cookie: 'tevrin.auth=abc; XSRF-TOKEN=x1',
       authorization: 'Bearer tevrin_pat_1',
       'x-xsrf-token': 'x1',
       'x-forwarded-for': '203.0.113.9, 127.0.0.1',
@@ -243,7 +243,7 @@ describe('FR-98 api proxy (http)', () => {
     })
     expect(reply.status).toBe(201)
     expect(reply.body).toBe('{"ok":true}')
-    expect(reply.headers['set-cookie']).toEqual(['aide.auth=abc; Path=/; HttpOnly; SameSite=Lax', 'XSRF-TOKEN=x1; Path=/'])
+    expect(reply.headers['set-cookie']).toEqual(['tevrin.auth=abc; Path=/; HttpOnly; SameSite=Lax', 'XSRF-TOKEN=x1; Path=/'])
     expect(reply.headers['x-api']).toBe('1')
     expect(reply.headers['x-content-type-options']).toBe('nosniff')
   })
@@ -312,7 +312,7 @@ function upgrade(path: string, targetPort = proxyPort): Promise<{ socket: Socket
         upgrade: 'websocket',
         'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',
         'sec-websocket-version': '13',
-        cookie: 'aide.auth=abc',
+        cookie: 'tevrin.auth=abc',
       },
     })
     req.on('upgrade', (res, socket) => {
@@ -337,7 +337,7 @@ describe('FR-98 api proxy (WebSocket upgrades on /api/hubs/)', () => {
     const { socket, res } = result
     expect(res.statusCode).toBe(101)
     expect(res.headers['sec-websocket-accept']).toBe('stub')
-    expect(seen.at(-1)?.headers).toMatchObject({ upgrade: 'websocket', connection: 'Upgrade', cookie: 'aide.auth=abc' })
+    expect(seen.at(-1)?.headers).toMatchObject({ upgrade: 'websocket', connection: 'Upgrade', cookie: 'tevrin.auth=abc' })
     expect(seen.at(-1)?.url).toBe('/api/hubs/projects?id=abc')
     socket.write('ping')
     const [data] = (await once(socket, 'data')) as [Buffer]

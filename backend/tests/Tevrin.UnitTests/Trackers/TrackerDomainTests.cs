@@ -160,8 +160,8 @@ public class TrackerDomainTests
         Assert.Equal(ErrorCodes.TrackerQueryInvalid, query.Code);
         Assert.Contains("Field 'x' does not exist", query.Message, StringComparison.Ordinal);
 
-        var permission = TrackerRules.ToError(TrackerProvider.Github, TrackerFailure.AppPermissionMissing, link: "https://github.com/apps/aide");
-        Assert.Equal((ErrorCodes.TrackerPermissionMissing, "https://github.com/apps/aide"), (permission.Code, permission.Reason));
+        var permission = TrackerRules.ToError(TrackerProvider.Github, TrackerFailure.AppPermissionMissing, link: "https://github.com/apps/tevrin");
+        Assert.Equal((ErrorCodes.TrackerPermissionMissing, "https://github.com/apps/tevrin"), (permission.Code, permission.Reason));
         Assert.Contains("Issues permission missing: update the App's permissions in GitHub, then accept them on each installation", permission.Message, StringComparison.Ordinal);
     }
 

@@ -131,9 +131,9 @@ public sealed class LlmCredentialMigrationTests(TevrinApiFactory factory)
         """
         INSERT INTO users (id, user_name, normalized_user_name, email, normalized_email, email_confirmed, name, system_role, created_at,
                            phone_number_confirmed, two_factor_enabled, lockout_enabled, access_failed_count)
-        VALUES ('01990000-0000-7000-8000-0000000001e1', 'early@aide.test', 'EARLY@AIDE.TEST', 'early@aide.test', 'EARLY@AIDE.TEST', true, 'Early', 'user', @t0, false, false, false, 0),
-               ('01990000-0000-7000-8000-0000000001e2', 'late@aide.test', 'LATE@AIDE.TEST', 'late@aide.test', 'LATE@AIDE.TEST', true, 'Late', 'user', @t0, false, false, false, 0),
-               ('01990000-0000-7000-8000-0000000001e3', 'contrib@aide.test', 'CONTRIB@AIDE.TEST', 'contrib@aide.test', 'CONTRIB@AIDE.TEST', true, 'Contrib', 'user', @t0, false, false, false, 0);
+        VALUES ('01990000-0000-7000-8000-0000000001e1', 'early@tevrin.test', 'EARLY@TEVRIN.TEST', 'early@tevrin.test', 'EARLY@TEVRIN.TEST', true, 'Early', 'user', @t0, false, false, false, 0),
+               ('01990000-0000-7000-8000-0000000001e2', 'late@tevrin.test', 'LATE@TEVRIN.TEST', 'late@tevrin.test', 'LATE@TEVRIN.TEST', true, 'Late', 'user', @t0, false, false, false, 0),
+               ('01990000-0000-7000-8000-0000000001e3', 'contrib@tevrin.test', 'CONTRIB@TEVRIN.TEST', 'contrib@tevrin.test', 'CONTRIB@TEVRIN.TEST', true, 'Contrib', 'user', @t0, false, false, false, 0);
         INSERT INTO projects (id, name, slug, idea, current_phase, status, checkpoint, approval_mode, compliance_threshold,
                               max_files_per_step, max_review_cycles, tokens_used, execution_paused, created_at, updated_at)
         VALUES ('01990000-0000-7000-8000-0000000001a0', 'Keyed', 'keyed', 'i', 'refinement', 'active', 1, 'advisory', 0.9, 20, 3, 0, false, @t0, @t0),

@@ -27,10 +27,11 @@ public static class NetlifyRules
     /// <summary>The build title Tevrin sets (<c>tevrin:&lt;deployment id&gt;</c>), so a retry finds what an earlier attempt made.</summary>
     public const string TitlePrefix = "tevrin:";
 
-    /// <summary>FR-326 (§4.77): the title prefix before 0.8.0, still matched when finding a build.</summary>
+    /// <summary>FR-369 (§4.85): the title prefix before 0.8.0. Builds on users' Netlify sites keep their titles, so it is
+    /// matched for good when finding a build (never written).</summary>
     public const string LegacyTitlePrefix = "aide:";
 
-    /// <summary>FR-326: the build titles of <paramref name="deploymentId"/> Tevrin recognises (current first).</summary>
+    /// <summary>FR-369: the build titles of <paramref name="deploymentId"/> Tevrin recognises (current first).</summary>
     public static IReadOnlyList<string> BuildTitles(Guid deploymentId) =>
         [TitlePrefix + deploymentId.ToString("D"), LegacyTitlePrefix + deploymentId.ToString("D")];
 
@@ -91,7 +92,8 @@ public static class NetlifyRules
     /// <summary>The title of Tevrin's preview build hook of a branch.</summary>
     public const string HookTitlePrefix = "tevrin previews ";
 
-    /// <summary>FR-326 (§4.77): the hook title before 0.8.0; an existing hook with it is reused, not duplicated.</summary>
+    /// <summary>FR-369 (§4.85): the hook title before 0.8.0. Hooks on users' Netlify sites keep it, so an existing hook
+    /// with it is reused for good, not duplicated.</summary>
     public const string LegacyHookTitlePrefix = "aide previews ";
 
     /// <summary>
@@ -121,7 +123,7 @@ public static class NetlifyRules
     /// <summary>The deploy title Tevrin gives a build-hook build of <paramref name="sha"/> (to find it again).</summary>
     public static string HookDeployTitle(string sha) => $"{TitlePrefix}hook:{sha}";
 
-    /// <summary>FR-326 (§4.77): the hook build titles of <paramref name="sha"/> Tevrin recognises, current first.</summary>
+    /// <summary>FR-369: the hook build titles of <paramref name="sha"/> Tevrin recognises, current first.</summary>
     public static IReadOnlyList<string> HookDeployTitles(string sha) => [HookDeployTitle(sha), $"{LegacyTitlePrefix}hook:{sha}"];
 
     /// <summary>

@@ -59,8 +59,8 @@ describe('FR-98 api proxy headers', () => {
   it('FR-98: cookies, auth and XSRF pass through; XFF gets the peer appended; proto/host set when absent', () => {
     const headers = upstreamRequestHeaders(
       {
-        host: 'aide.example',
-        cookie: 'aide.auth=x',
+        host: 'tevrin.example',
+        cookie: 'tevrin.auth=x',
         authorization: 'Bearer t',
         'x-xsrf-token': 'tok',
         connection: 'keep-alive, x-drop',
@@ -71,13 +71,13 @@ describe('FR-98 api proxy headers', () => {
       false,
     )
     expect(headers).toMatchObject({
-      host: 'aide.example',
-      cookie: 'aide.auth=x',
+      host: 'tevrin.example',
+      cookie: 'tevrin.auth=x',
       authorization: 'Bearer t',
       'x-xsrf-token': 'tok',
       'x-forwarded-for': '10.0.0.7',
       'x-forwarded-proto': 'http',
-      'x-forwarded-host': 'aide.example',
+      'x-forwarded-host': 'tevrin.example',
     })
     expect(headers).not.toHaveProperty('connection')
     expect(headers).not.toHaveProperty('keep-alive')
@@ -86,7 +86,7 @@ describe('FR-98 api proxy headers', () => {
 
   it('FR-98: with TRUST_EDGE_FORWARDED the edge values are kept and the peer appended to its X-Forwarded-For', () => {
     const headers = upstreamRequestHeaders(
-      { host: 'web', 'x-forwarded-for': '203.0.113.9', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'aide.up.railway.app' },
+      { host: 'web', 'x-forwarded-for': '203.0.113.9', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'tevrin.up.railway.app' },
       '10.0.0.7',
       false,
       false,
@@ -94,7 +94,7 @@ describe('FR-98 api proxy headers', () => {
     )
     expect(headers['x-forwarded-for']).toBe('203.0.113.9, 10.0.0.7')
     expect(headers['x-forwarded-proto']).toBe('https')
-    expect(headers['x-forwarded-host']).toBe('aide.up.railway.app')
+    expect(headers['x-forwarded-host']).toBe('tevrin.up.railway.app')
   })
 
   it('FR-98: without TRUST_EDGE_FORWARDED client-sent X-Forwarded-Proto/Host are overwritten from the connection', () => {
@@ -147,7 +147,7 @@ describe('FR-98 api proxy headers', () => {
 describe('FR-100 request log', () => {
   it('FR-100: one JSON line with method, redacted path and Referer, status and duration', () => {
     const line = requestLogLine(
-      { method: 'GET', url: '/approvals/abc123', status: 200, durationMs: 12.345, referer: 'https://aide.example/approvals/abc123#top' },
+      { method: 'GET', url: '/approvals/abc123', status: 200, durationMs: 12.345, referer: 'https://tevrin.example/approvals/abc123#top' },
       new Date('2026-10-23T00:00:00Z'),
     )
     expect(JSON.parse(line)).toEqual({
@@ -158,7 +158,7 @@ describe('FR-100 request log', () => {
       path: '/approvals/[redacted]',
       status: 200,
       durationMs: 12.3,
-      referer: 'https://aide.example/approvals/[redacted]#top',
+      referer: 'https://tevrin.example/approvals/[redacted]#top',
     })
     expect(line).not.toContain('abc123')
   })
@@ -173,7 +173,7 @@ describe('FR-100 request log', () => {
       url: '/api/auth/github/login?returnUrl=%2Fapprovals%2Fabc123',
       status: 302,
       durationMs: 1,
-      referer: 'https://aide.example/login?returnUrl=%2Fapprovals%2Fabc123',
+      referer: 'https://tevrin.example/login?returnUrl=%2Fapprovals%2Fabc123',
     })
     expect(line).not.toContain('abc123')
   })

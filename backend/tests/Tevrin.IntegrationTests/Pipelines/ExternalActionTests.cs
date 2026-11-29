@@ -37,7 +37,7 @@ public sealed partial class ExternalActionTests(TevrinApiFactory factory)
 
     private static async Task<PipelineRunDto> StartAsync(ProjectFixture fixture, string mode = "advisory")
     {
-        var path = $"{fixture.Path}/pipelines/{FixtureCvPack.PipelineId}/artifacts/master_cv/versions";
+        var path = $"{fixture.Path}/pipelines/{FixtureCvPack.PipelineId}/artifacts/fixture_cv_master/versions";
         var added = await ProjectApi.ReadAsync<PipelineArtifactVersionDto>(
             await fixture.Contributor.Client.PostAsJsonAsync(path, new { content = "CV v1" }, Ct), HttpStatusCode.Created);
         await ProjectApi.ReadAsync<PipelineArtifactVersionDto>(await fixture.Owner.Client.PostAsync($"{path}/{added.Version}/lock", null, Ct));

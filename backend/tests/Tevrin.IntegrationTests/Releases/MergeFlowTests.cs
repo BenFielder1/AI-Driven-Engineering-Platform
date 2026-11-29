@@ -391,7 +391,7 @@ public sealed class MergeFlowTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR65_Under_aide_merges_a_PR_a_human_already_merged_is_tagged_and_recorded_as_merged_externally()
+    public async Task FR65_Under_tevrin_merges_a_PR_a_human_already_merged_is_tagged_and_recorded_as_merged_externally()
     {
         using var remote = await BareRemote.CreateAsync(Ct);
         var github = new GitHubState(remote);
@@ -450,7 +450,7 @@ public sealed class MergeFlowTests(TevrinApiFactory factory)
     // ---------- FR-153, §4.21: readiness not passed: production isn't migrated, and AIDE doesn't call the merge ----------
 
     [Fact]
-    public async Task FR153_S4_21_Review_required_under_aide_merges_awaits_without_migrating_or_merging_then_the_poll_migrates_once_approved()
+    public async Task FR153_S4_21_Review_required_under_tevrin_merges_awaits_without_migrating_or_merging_then_the_poll_migrates_once_approved()
     {
         using var remote = await BareRemote.CreateAsync(Ct);
         var github = new GitHubState(remote) { ReviewDecision = "REVIEW_REQUIRED", MergeStateStatus = "BLOCKED", RequiredApprovals = 1 };

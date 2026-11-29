@@ -4,7 +4,7 @@ namespace Tevrin.Engine.Tests.Pipelines;
 
 /// <summary>
 /// FR-352 (M67): the <c>fixture-cv</c> pack: agent <c>score</c> (fit-scorer) → agent <c>tailor</c> (cv-tailor),
-/// engine-controlled, both reading the project-scope artifact <c>master_cv</c> (§4.76); FR-360 (M71d): then the external
+/// engine-controlled, both reading the project-scope artifact <c>fixture_cv_master</c> (§4.76); FR-360 (M71d): then the external
 /// handler stage <c>submit</c>.
 /// </summary>
 public sealed class FixtureCvPack : IPipelinePack
@@ -25,7 +25,7 @@ public sealed class FixtureCvPack : IPipelinePack
             ---
             You score how well a CV fits a job.
             <!-- user -->
-            <cv>{{MASTER_CV?}}</cv>
+            <cv>{{FIXTURE_CV_MASTER?}}</cv>
             <job>{{JOB?}}</job>
             """;
 
@@ -35,7 +35,7 @@ public sealed class FixtureCvPack : IPipelinePack
             ---
             You tailor CVs.
             <!-- user -->
-            <cv>{{MASTER_CV?}}</cv>
+            <cv>{{FIXTURE_CV_MASTER?}}</cv>
             <fit>{{FIT?}}</fit>
             """;
 

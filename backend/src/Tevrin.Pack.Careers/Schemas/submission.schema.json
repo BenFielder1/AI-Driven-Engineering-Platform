@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mark sent",
+  "description": "Whether you sent the application yourself, and how. Tevrin sends nothing.",
+  "type": "object",
+  "properties": {
+    "status": {
+      "title": "Status",
+      "description": "Sent, or not sent.",
+      "enum": [
+        "sent",
+        "not_sent"
+      ]
+    },
+    "sentAt": {
+      "title": "Sent at",
+      "description": "When you sent it (required when sent).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "channel": {
+      "title": "Channel",
+      "description": "How you sent it.",
+      "enum": [
+        "email",
+        "portal",
+        "recruiter",
+        "referral",
+        "other"
+      ]
+    },
+    "notes": {
+      "title": "Notes",
+      "description": "Anything worth remembering.",
+      "type": "string",
+      "maxLength": 2000
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "if": {
+    "properties": {
+      "status": {
+        "const": "sent"
+      }
+    },
+    "required": [
+      "status"
+    ]
+  },
+  "then": {
+    "required": [
+      "sentAt"
+    ]
+  }
+}

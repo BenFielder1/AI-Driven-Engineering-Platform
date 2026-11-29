@@ -54,6 +54,7 @@ public sealed partial class AgentStageRunner
         }
 
         agentRun.ValidatorFindings = ValidatorAgentRules.StoredFindings(findings);
+        EngineTelemetry.TagAgentStage(EngineTelemetry.ValidatorFindingsTag, findings.Count);
         return reasons;
     }
 

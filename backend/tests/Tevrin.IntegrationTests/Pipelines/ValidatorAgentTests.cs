@@ -118,6 +118,33 @@ public sealed class ValidatorAgentTests(TevrinApiFactory factory)
     }
 
     [Fact]
+    public async Task FR377_a_guard_rejection_on_attempt_1_records_no_fact_checker_run_and_attempt_2_runs_it()
+    {
+        var writer = new Writer("TODO: find the boiling point.", Right);
+        var checker = new ScriptedResponder("fact-checker", Pass);
+        await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), writer, checker);
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var runId = await StartAsync(fixture);
+
+        await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
+
+        Assert.Equal(GenericRunStatus.Completed, (await RunAsync(app, runId)).Status);
+        Assert.Equal(Right, Assert.Single(await ArticlesAsync(app, fixture.Project.Id, runId)).Content.Trim());
+
+        // Attempt 1 was rejected by the guard alone: its finding is the retry's feedback, and the fact-checker wasn't called.
+        Assert.Equal(2, writer.Prompts.Count);
+        Assert.Contains(ArticleCompleteGuard.Reason, writer.Prompts[1], StringComparison.Ordinal);
+        var writes = await AgentRunsAsync(app, fixture.Project.Id, runId, "writer");
+        var rejected = Assert.Single(writes, r => r.Error is not null);
+        Assert.Contains(ArticleCompleteGuard.Reason, rejected.Error, StringComparison.Ordinal);
+        Assert.Null(rejected.ValidatorFindings);
+
+        // Attempt 2 passed the guard, so the fact-checker ran once, for it.
+        Assert.Equal(1, checker.Calls);
+        Assert.Single(await AgentRunsAsync(app, fixture.Project.Id, runId, "fact-checker"));
+    }
+
+    [Fact]
     public async Task FR350_warning_only_findings_pass_and_are_stored_on_the_run()
     {
         var writer = new Writer(Right);

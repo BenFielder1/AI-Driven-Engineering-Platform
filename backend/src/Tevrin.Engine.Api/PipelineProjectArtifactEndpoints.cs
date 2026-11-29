@@ -63,7 +63,8 @@ public static partial class PipelineRunEndpoints
         }
 
         var (definition, versions) = listed.Value;
-        return TypedResults.Ok<IReadOnlyList<PipelineArtifactVersionDto>>([.. versions.Select(v => ToVersionDto(definition, v))]);
+        var names = await CreatorNamesAsync(access, versions, cancellationToken);
+        return TypedResults.Ok<IReadOnlyList<PipelineArtifactVersionDto>>([.. versions.Select(v => ToVersionDto(definition, v, names))]);
     }
 
     private static async Task<Results<Created<PipelineArtifactVersionDto>, ProblemHttpResult>> CreateProjectArtifactVersion(
@@ -86,7 +87,7 @@ public static partial class PipelineRunEndpoints
             return problems.FromError(created.Error!);
         }
 
-        var dto = ToVersionDto(artifacts.Find(pipelineId, key).Value.Artifact, created.Value);
+        var dto = ToVersionDto(artifacts.Find(pipelineId, key).Value.Artifact, created.Value, await CreatorNamesAsync(access, [created.Value], cancellationToken));
         return TypedResults.Created($"/api/projects/{id}/pipelines/{pipelineId}/artifacts/{key}", dto);
     }
 
@@ -105,11 +106,29 @@ public static partial class PipelineRunEndpoints
             return problems.FromError(locked.Error!);
         }
 
-        return TypedResults.Ok(ToVersionDto(artifacts.Find(pipelineId, key).Value.Artifact, locked.Value));
+        return TypedResults.Ok(ToVersionDto(artifacts.Find(pipelineId, key).Value.Artifact, locked.Value, await CreatorNamesAsync(access, [locked.Value], cancellationToken)));
     }
 
-    private static PipelineArtifactVersionDto ToVersionDto(ArtifactDefinition definition, Artifact artifact) =>
-        new(artifact.Id, artifact.Type, definition.Title, artifact.Version, artifact.ParentVersion, artifact.Status,
+    /// <summary>FR-372: the display names of the people who created <paramref name="versions"/>.</summary>
+    private static async Task<IReadOnlyDictionary<Guid, string>> CreatorNamesAsync(
+        IRunControlAccess access, IEnumerable<Artifact> versions, CancellationToken cancellationToken)
+    {
+        var ids = versions.Select(v => v.CreatedByUserId).OfType<Guid>().Distinct().ToList();
+        return ids.Count == 0 ? new Dictionary<Guid, string>() : await access.UserNamesAsync(ids, cancellationToken);
+    }
+
+    /// <summary>FR-352: a project-scope artifact version; FR-372: with the person who created it, <c>null</c> for a version
+    /// an agent or the system created, or whose user <paramref name="names"/> doesn't know (deleted).</summary>
+    public static PipelineArtifactVersionDto ToVersionDto(ArtifactDefinition definition, Artifact artifact, IReadOnlyDictionary<Guid, string> names)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(artifact);
+        ArgumentNullException.ThrowIfNull(names);
+        return new(artifact.Id, artifact.Type, definition.Title, artifact.Version, artifact.ParentVersion, artifact.Status,
             artifact.ContentHash, ContentHash.Matches(artifact.Content, artifact.ContentHash), artifact.Content, artifact.AgentRunId,
-            artifact.CreatedAt, artifact.ApprovedAt);
+            artifact.CreatedAt, artifact.ApprovedAt)
+        {
+            CreatedBy = artifact.CreatedByUserId is { } id && names.TryGetValue(id, out var name) ? new PipelineArtifactUserDto(id, name) : null,
+        };
+    }
 }

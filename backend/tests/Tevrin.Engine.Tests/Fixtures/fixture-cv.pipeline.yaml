@@ -13,7 +13,7 @@ default_approval_mode: advisory
 start: [score]
 
 artifacts:
-  master_cv:   { title: Master CV, format: markdown, approval: required, cascade: none, scope: project }
+  fixture_cv_master:   { title: Master CV, format: markdown, approval: required, cascade: none, scope: project }
   job:         { title: Job, format: markdown, approval: auto_lock, cascade: none, input: true }
   fit:         { title: Fit score, format: markdown, approval: auto_lock, cascade: downstream }
   tailored_cv: { title: Tailored CV, format: markdown, approval: auto_lock, cascade: none }
@@ -29,7 +29,7 @@ stages:
     title: Score fit
     status: scoring
     agent: { key: fit-scorer, prompt: cv.score }
-    inputs: [master_cv, job]
+    inputs: [fixture_cv_master, job]
     output: fit
     requires:
       - { input: job }
@@ -38,7 +38,7 @@ stages:
     title: Tailor CV
     status: tailoring
     agent: { key: cv-tailor, prompt: cv.tailor }
-    inputs: [master_cv, fit]
+    inputs: [fixture_cv_master, fit]
     output: tailored_cv
 
   - id: submit

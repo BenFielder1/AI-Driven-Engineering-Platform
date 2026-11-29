@@ -18,7 +18,7 @@ export interface StoredGitHubConnection {
   accessExpiresAt: string
 }
 
-export const INSTALL_URL = 'https://github.com/apps/aide-localhost/installations/new'
+export const INSTALL_URL = 'https://github.com/apps/tevrin-localhost/installations/new'
 
 /** The §4.14 permissions the Tevrin App manifest asks for (GitHub's own names). */
 export const manifestPermissions: Record<string, string> = {
@@ -85,11 +85,11 @@ export function configureGitHubApp(overrides: Partial<App> = {}): App {
     status: 'configured',
     source: 'database',
     appId: 123456,
-    slug: 'aide-localhost',
+    slug: 'tevrin-localhost',
     ownerLogin: 'acme',
     ownerType: 'organization',
     installUrl: INSTALL_URL,
-    htmlUrl: 'https://github.com/apps/aide-localhost',
+    htmlUrl: 'https://github.com/apps/tevrin-localhost',
     permissions: { ...manifestPermissions },
     canCreateRepositories: true,
     pagesPermission: 'granted',

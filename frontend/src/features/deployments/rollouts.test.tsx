@@ -66,7 +66,7 @@ describe('Review page → preview rollout panel (FR-147)', () => {
           state: 'succeeded',
           gitSha: SHA,
           steps: [
-            makeRolloutStep('frontend', { state: 'succeeded', provider: 'netlify', status: 'ready', url: 'https://aide-v0-1-0--inventory-web.netlify.app', canRedeploy: true, deploymentId: 'fe1' }),
+            makeRolloutStep('frontend', { state: 'succeeded', provider: 'netlify', status: 'ready', url: 'https://tevrin-v0-1-0--inventory-web.netlify.app', canRedeploy: true, deploymentId: 'fe1' }),
             makeRolloutStep('migrations', { state: 'succeeded', migrationRunId: RUN_ID }),
             makeRolloutStep('backend', { state: 'succeeded', provider: 'render', status: 'ready', url: 'https://inventory-api-preview.onrender.com', canRedeploy: true, deploymentId: 'be1' }),
           ],

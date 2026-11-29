@@ -16,4 +16,5 @@ How to run Tevrin yourself and keep it healthy.
 | [PostgreSQL 17 to 18 upgrade](postgres-18-upgrade.md) | Move local data to the new major version |
 | [CI and the commit gate](ci.md) | What CI checks, and how changes reach `main` |
 | [Releases](releases.md) | Version numbers, tags, GitHub releases and the production deploy they start |
+| [Upgrading to 0.9.0](upgrading-to-0.9.0.md) | What stops working when the old product names are removed, and what to do |
 | [Pipeline definitions](pipeline-definitions.md) | Definition pinning, the readiness check and the run backfill |

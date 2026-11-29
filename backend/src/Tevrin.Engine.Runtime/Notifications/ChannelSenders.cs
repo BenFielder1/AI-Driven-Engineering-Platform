@@ -289,8 +289,8 @@ public sealed class TeamsChannelSender(IHttpClientFactory clients, ISecretProtec
 
 /// <summary>
 /// FR-47 generic webhook: a JSON body signed with the channel secret (<see cref="WebhookSignature"/>), with
-/// <c>X-Tevrin-Timestamp</c>, <c>X-Tevrin-Delivery</c> / <c>Idempotency-Key</c> (stable across retries) and <c>X-Tevrin-Event</c>,
-/// each also sent under its pre-0.8.0 <c>X-AIDE-*</c> name (FR-326).
+/// <c>X-Tevrin-Timestamp</c>, <c>X-Tevrin-Delivery</c> / <c>Idempotency-Key</c> (stable across retries) and <c>X-Tevrin-Event</c>
+/// (FR-368: no pre-0.8.0 header names).
 /// </summary>
 public sealed class WebhookChannelSender(IHttpClientFactory clients, ISecretProtector secrets) : HttpChannelSender(clients, secrets)
 {
@@ -339,12 +339,6 @@ public sealed class WebhookChannelSender(IHttpClientFactory clients, ISecretProt
                 headers.Add(WebhookSignature.IdempotencyHeaderName, message.DeliveryId.ToString("D"));
                 headers.Add(WebhookSignature.EventHeaderName, message.Type);
                 headers.Add(WebhookSignature.HeaderName, signature);
-
-                // FR-326 (§4.77): the pre-0.8.0 X-AIDE-* names too, same values, until 0.9.0.
-                headers.Add(WebhookSignature.LegacyTimestampHeaderName, timestamp);
-                headers.Add(WebhookSignature.LegacyDeliveryHeaderName, message.DeliveryId.ToString("D"));
-                headers.Add(WebhookSignature.LegacyEventHeaderName, message.Type);
-                headers.Add(WebhookSignature.LegacyHeaderName, signature);
             },
             cancellationToken);
     }

@@ -82,9 +82,9 @@ public sealed class GitHubAppGitFlowTests(TevrinApiFactory factory)
         var workingCopy = Path.Combine(factory.WorkspacesRoot, id.ToString("D"));
         Assert.Equal(await TestGit.RunAsync(workingCopy, Ct, "rev-parse", branch), await TestGit.RunAsync(remote.BarePath, Ct, "rev-parse", $"refs/heads/{branch}"));
         Assert.Equal(
-            $"aide-test[bot] <{GitHubAppHarness.BotUserId}+aide-test[bot]@users.noreply.github.com>",
+            $"tevrin-test[bot] <{GitHubAppHarness.BotUserId}+tevrin-test[bot]@users.noreply.github.com>",
             await TestGit.RunAsync(remote.BarePath, Ct, "log", "-1", "--format=%an <%ae>", $"refs/heads/{branch}"));
-        Assert.Equal("aide-test[bot]", await TestGit.RunAsync(remote.BarePath, Ct, "log", "-1", "--format=%cn", $"refs/heads/{branch}"));
+        Assert.Equal("tevrin-test[bot]", await TestGit.RunAsync(remote.BarePath, Ct, "log", "-1", "--format=%cn", $"refs/heads/{branch}"));
 
         // The installation token travels only in the per-command extraHeader environment.
         var push = git.Calls.First(c => c.Arguments.Contains("push"));

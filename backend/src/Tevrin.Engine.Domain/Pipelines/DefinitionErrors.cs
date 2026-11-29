@@ -69,13 +69,25 @@ public static class DefinitionErrorCodes
     /// whose <c>opener</c> isn't one of the roles.</summary>
     public const string ConversationParticipants = "DEF_CONVERSATION_PARTICIPANTS";
 
+    /// <summary>FR-373 (0.9.0): an <c>outcomes:</c> entry whose <c>target.stage</c> isn't an agent stage with an output (no
+    /// fan-out, variants, map or conversation), or whose <c>prediction.artifact</c> isn't that stage's (JSON) output or whose
+    /// <c>prediction.path</c> isn't a dot-separated path.</summary>
+    public const string OutcomeTarget = "DEF_OUTCOME_TARGET";
+
+    /// <summary>FR-373 (0.9.0): a <c>probability_brier</c> outcome without <c>prediction</c>, or a <c>number</c> outcome
+    /// with one.</summary>
+    public const string OutcomeKind = "DEF_OUTCOME_KIND";
+
+    /// <summary>FR-373 (0.9.0): an outcome metric name that is missing, not a lower-case name or declared twice.</summary>
+    public const string OutcomeMetric = "DEF_OUTCOME_METRIC";
+
     /// <summary>Every code, in §4.49 table order.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         Parse, DuplicateId, UnknownStage, UnknownArtifact, UnknownStatus, UnknownGuard, UnknownHandler, UnknownTool,
         UnknownJobType, StageKind, UnreachableStage, UncappedLoop, LoopForward, SchemaNotFound, ArtifactNoProducer,
         UnknownSetting, TriggerNotSupported, UnknownPrompt, ScopeInput, BranchInput, RouteTarget, ToolTier,
-        FanOutAgent, FollowUpStage, MapSource, ConversationParticipants,
+        FanOutAgent, FollowUpStage, MapSource, ConversationParticipants, OutcomeTarget, OutcomeKind, OutcomeMetric,
     ];
 
     /// <summary>

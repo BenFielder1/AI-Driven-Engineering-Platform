@@ -29,7 +29,7 @@ public class ProductionMigrationRulesTests
     [InlineData(MergeReadinessReasonCode.ManualStrategy)]
     [InlineData(MergeReadinessReasonCode.NoPermission)]
     [InlineData(MergeReadinessReasonCode.MergeMethodNotAllowed)]
-    public void FR153_A_reason_about_AIDEs_own_merge_doesnt_hold_the_migrations_back(MergeReadinessReasonCode code) =>
+    public void FR153_A_reason_about_Tevrins_own_merge_doesnt_hold_the_migrations_back(MergeReadinessReasonCode code) =>
         Assert.Null(ProductionMigrationRules.BlockingReason([code]));
 
     [Fact]

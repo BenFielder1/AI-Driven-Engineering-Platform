@@ -35,7 +35,7 @@ const LOCK_WAIT_MS = REGISTER_BUDGET_MS - 90_000
 
 function lockPath(): string {
   const target = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/[^a-z0-9]+/gi, '_')
-  return join(tmpdir(), `aide-e2e-register-${target}.lock`)
+  return join(tmpdir(), `tevrin-e2e-register-${target}.lock`)
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

@@ -50,7 +50,7 @@ public class ManagedDatabaseRulesTests
     [InlineData("INIT_FAILED", ManagedDatabaseStatus.Error, true)]
     [InlineData("REMOVED", ManagedDatabaseStatus.Removed, true)]
     [InlineData(null, ManagedDatabaseStatus.Provisioning, false)]
-    public void FR152_Supabase_project_status_maps_to_AIDE_states(string? status, ManagedDatabaseStatus expected, bool terminal) =>
+    public void FR152_Supabase_project_status_maps_to_Tevrin_states(string? status, ManagedDatabaseStatus expected, bool terminal) =>
         Assert.Equal(new DatabaseStateMapping(expected, terminal), ManagedDatabaseRules.SupabaseState(status));
 
     [Fact]

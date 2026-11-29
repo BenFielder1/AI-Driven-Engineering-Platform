@@ -17,7 +17,7 @@ namespace Tevrin.IntegrationTests.Pipelines;
 [Collection(ApiTestGroup.Name)]
 public sealed class SourceOfTruthTests(TevrinApiFactory factory)
 {
-    private const string MasterCv = "master_cv";
+    private const string MasterCv = "fixture_cv_master";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -74,7 +74,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR352_SOURCE_ARTIFACT_MISSING_when_the_master_cv_has_no_locked_version()
+    public async Task FR352_SOURCE_ARTIFACT_MISSING_when_the_fixture_cv_master_has_no_locked_version()
     {
         await using var app = FixtureCvApp.Create(factory);
         using var fixture = await ProjectApi.FixtureAsync(app);

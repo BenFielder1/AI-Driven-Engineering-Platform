@@ -20,7 +20,7 @@ Server settings use Tevrin names since 0.8.0 (for example `ConnectionStrings__Te
 
 | Key (env var form) | Purpose | Default | Secret |
 | --- | --- | --- | --- |
-| `ConnectionStrings:Tevrin` (`ConnectionStrings__Tevrin`; `ConnectionStrings:Aide` still read) | PostgreSQL connection | none (required) | yes |
+| `ConnectionStrings:Tevrin` (`ConnectionStrings__Tevrin`; the old-named setting stops the API at startup if set without it) | PostgreSQL connection | none (required) | yes |
 | `POSTGRES_PASSWORD` | Password for the Postgres container (first init only) | none | yes |
 | `POSTGRES_DB`, `POSTGRES_USER` | Compose / StatefulSet database name and user | `aide` in the dev loop (kept), `tevrin` on Kubernetes and Railway | no |
 | `DataProtection:ApplicationName` | Data Protection app name (keep stable) | `aide` | no |

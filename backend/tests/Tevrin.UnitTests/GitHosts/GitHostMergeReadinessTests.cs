@@ -31,7 +31,7 @@ public class GitHostMergeReadinessTests
     }
 
     [Fact]
-    public void FR138_GitLab_mergeable_can_merge_and_auto_merges_with_aide_merges()
+    public void FR138_GitLab_mergeable_can_merge_and_auto_merges_with_tevrin_merges()
     {
         var readiness = GitLabMergeReadiness.Map(Mergeable, MergeStrategy.TevrinMerges);
 
@@ -208,7 +208,7 @@ public class GitHostMergeReadinessTests
     }
 
     [Fact]
-    public void FR138_FR65_The_draft_AIDE_opened_the_MR_as_does_not_block_AIDE_but_what_draft_status_hides_still_does()
+    public void FR138_FR65_The_draft_Tevrin_opened_the_MR_as_does_not_block_Tevrin_but_what_draft_status_hides_still_does()
     {
         var draft = Mergeable with { DetailedMergeStatus = "draft_status", Draft = true };
 
@@ -224,7 +224,7 @@ public class GitHostMergeReadinessTests
     [Theory]
     [InlineData(MergeStrategy.Manual)]
     [InlineData(MergeStrategy.TevrinMerges)]
-    public void FR138_Once_AIDE_marked_the_MR_ready_a_draft_blocks_again(MergeStrategy strategy)
+    public void FR138_Once_Tevrin_marked_the_MR_ready_a_draft_blocks_again(MergeStrategy strategy)
     {
         var draft = Mergeable with { DetailedMergeStatus = "draft_status", Draft = true };
 

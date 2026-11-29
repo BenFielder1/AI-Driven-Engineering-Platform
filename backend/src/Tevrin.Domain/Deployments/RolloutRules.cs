@@ -147,7 +147,7 @@ public static class RolloutRules
 
     /// <summary>
     /// FR-154: whether a failed deployment failed in its pre-deploy (the platform-run ORM migration): Render's
-    /// <c>pre_deploy_failed</c>, the Fake's <c>.tevrin-fake/fail-migration</c> or <c>.aide-fake/fail-migration</c> (FR-326), or any message naming the pre-deploy step.
+    /// <c>pre_deploy_failed</c>, the Fake's <c>.tevrin-fake/fail-migration</c> (FR-368: not the pre-0.8.0 marker), or any message naming the pre-deploy step.
     /// </summary>
     public static bool IsPreDeployFailure(string? errorMessage) =>
         errorMessage is { Length: > 0 } message

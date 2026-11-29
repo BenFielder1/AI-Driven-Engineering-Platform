@@ -131,7 +131,7 @@ public class DeploymentOriginAndEnvTests
     [InlineData("proxy", "same-origin")]
     [InlineData("cross-origin", "cross-origin")]
     [InlineData(null, null)]
-    public void FR146_AIDE_origin_models_map_to_the_stack_packs_vocabulary(string? model, string? pack)
+    public void FR146_Tevrin_origin_models_map_to_the_stack_packs_vocabulary(string? model, string? pack)
     {
         Assert.Equal(pack, OriginModels.ToPackVocabulary(model));
         Assert.Equal(model is null, OriginModels.Explanation(model) is null);

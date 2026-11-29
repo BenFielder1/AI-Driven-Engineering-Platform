@@ -2974,10 +2974,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-353: the run's outcome scores, oldest first, optionally only those about one agent run (agentRunId) or one artifact (artifactKey, with version and variant). 400 VALIDATION for a bad filter. */
+        /** FR-353: the run's outcome scores (FR-374: with declared and supersededAt), oldest first, optionally only those about one agent run (agentRunId) or one artifact (artifactKey, with version and variant). 400 VALIDATION for a bad filter. */
         get: operations["ListPipelineRunOutcomes"];
         put?: never;
-        /** FR-353: store an external outcome score for an agent run or artifact version of this run (Contributor). probability_brier scores are (prediction − value)² (§4.74). 400 VALIDATION, 403 FORBIDDEN, 404 NOT_FOUND for a target not in this run. */
+        /** FR-353: store an external outcome score for an agent run or artifact version of this run (Contributor). probability_brier scores are (prediction − value)² (§4.74). FR-374: the declared form { metric, value, observedAt?, note? } records a metric the run's definition declares; the engine resolves its target and prediction (§4.83) and supersedes the run's earlier score for it. Active and completed runs accept both. 400 VALIDATION (also an undeclared metric, or a probability_brier value other than 0 or 1), 403 FORBIDDEN, 404 NOT_FOUND for a target not in this run, 409 OUTCOME_TARGET_MISSING (no current output of the target stage, e.g. not yet run or invalidated by a rollback, or its prediction is missing or outside [0, 1]), DEFINITION_UNAVAILABLE (the run's pinned definition can't be read) or CONFLICT (recorded at the same time). A free-form body with note is 400 VALIDATION. */
         post: operations["CreatePipelineRunOutcome"];
         delete?: never;
         options?: never;
@@ -4415,11 +4415,18 @@ export interface components {
             /** @description The resource name; defaults to the project's name (Render preview: `&lt;name&gt;-preview`). */
             name?: null | string;
         };
-        /** @description FR-353: an external outcome score for a run. */
+        /**
+         * @description FR-353, FR-374: an outcome score for a run, in one of two forms. The 0.8.0 free-form body
+         *     `{ target, metric, kind, value, prediction?, observedAt, source }` stores a score as given (§4.74). The 0.9.0
+         *     declared form `{ metric, value, observedAt?, note? }` (no `target`, `kind`, `prediction` or
+         *     `source`) records a metric the run's definition declares (FR-373): the engine resolves the target and prediction
+         *     (§4.83) and supersedes the run's earlier score for the metric. A body with any of the free-form-only fields is the
+         *     free-form body, so 0.8.0 clients are unchanged.
+         */
         CreateOutcomeScoreRequest: {
-            target: null | components["schemas"]["OutcomeTargetDto"];
+            target?: null | components["schemas"]["OutcomeTargetDto"];
             metric: null | string;
-            kind: null | components["schemas"]["OutcomeScoreKind"];
+            kind?: null | components["schemas"]["OutcomeScoreKind"];
             /**
              * Format: double
              * @description The observed value; for `probability_brier` the outcome, 0 or 1.
@@ -4427,13 +4434,23 @@ export interface components {
             value: null | number;
             /**
              * Format: double
-             * @description The predicted probability in [0, 1] (`probability_brier` only).
+             * @description Free-form only: the predicted probability in [0, 1] (`probability_brier` only). A declared metric's
+             *                 prediction is read from its target's output.
              */
             prediction?: null | number;
-            /** Format: date-time */
-            observedAt: null | string;
-            /** @description Who or what reported the outcome (e.g. a system name). */
-            source: null | string;
+            /**
+             * Format: date-time
+             * @description When the outcome was observed: required for the free-form body; the time of the request when a declared
+             *                 metric leaves it out.
+             */
+            observedAt?: null | string;
+            /**
+             * @description Free-form only (required there): who or what reported the outcome (e.g. a system name). A declared metric
+             *                 is stored with `user:&lt;id&gt;`.
+             */
+            source?: null | string;
+            /** @description FR-374: declared form only, an optional note about the outcome (at most 2,000 characters), stored and returned with the score. */
+            note?: null | string;
         };
         /** @description FR-336: schedule a pipeline that declares `trigger: { kind: schedule }`. */
         CreatePipelineScheduleRequest: {
@@ -6082,8 +6099,8 @@ export interface components {
         /**
          * @description FR-65 merge strategy. Wire values: `tevrin_merges`, `manual`; FR-140 (Bitbucket only): `fast_forward` and
          *     `squash`, which are `tevrin_merges` with Bitbucket's `merge_strategy` of that name (`tevrin_merges`
-         *     sends `merge_commit`). FR-326, D-0.8.0-10: `aide_merges` (0.7.0 and earlier) is still read as
-         *     `tevrin_merges` until 0.9.0.
+         *     sends `merge_commit`). FR-369 (§4.85): `aide_merges` (0.7.0 and earlier) is read as `tevrin_merges`
+         *     for good in stored payloads (EnumStrings); FR-368: as API input it is a 400 `VALIDATION`.
          * @enum {unknown}
          */
         MergeStrategy: "tevrin_merges" | "manual" | "fast_forward" | "squash";
@@ -6227,7 +6244,10 @@ export interface components {
          * @enum {unknown}
          */
         NotificationType: "gate_required" | "gate_overdue" | "gate_reminder" | "artifact_ready" | "step_blocked" | "run_failed" | "budget_exceeded" | "review_completed" | "release_completed" | "release_failed" | "rollback" | "release_awaiting_merge" | "deployment_failed" | "preview_ready" | "connection_invalid" | "llm_binding_cleared" | "git_binding_cleared" | "database_provisioning_failed" | "database_expiring" | "migration_failed" | "deployment_target_attention" | "stack_profile_ready" | "tracker_import_failed";
-        /** @description FR-353: a stored outcome score. `score` is the value for `number`, the Brier score for `probability_brier`. */
+        /**
+         * @description FR-353: a stored outcome score. `score` is the value for `number`, the Brier score for `probability_brier`.
+         *                 FR-374: `declared` when it records a declared metric, and `supersededAt` once a later record replaced it.
+         */
         OutcomeScoreDto: {
             /** Format: uuid */
             id: string;
@@ -6249,6 +6269,16 @@ export interface components {
             createdBy: null | string;
             /** Format: date-time */
             createdAt: string;
+            /** @description FR-374: whether the score records a metric the run's definition declares (FR-373). */
+            declared?: boolean;
+            /**
+             * Format: date-time
+             * @description FR-374, §4.83: when a later record of the same declared metric replaced this score; `null` while
+             *                 current (always for free-form scores).
+             */
+            supersededAt?: null | string;
+            /** @description FR-374: the note recorded with a declared outcome, or `null`. */
+            note?: null | string;
         };
         /**
          * @description FR-353, §4.74: how an outcome score is computed. Wire values: `number`, `probability_brier`.
@@ -6365,6 +6395,12 @@ export interface components {
             title: string;
             versions: components["schemas"]["PipelineArtifactVersionSummaryDto"][];
         };
+        /** @description FR-372: a user shown beside an artifact version: id and display name. */
+        PipelineArtifactUserDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         /**
          * @description FR-301: one artifact version with its content. `intact` is false when the content no longer matches its
          *                 hash (FR-20).
@@ -6388,6 +6424,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             approvedAt: null | string;
+            createdBy?: null | components["schemas"]["PipelineArtifactUserDto"];
         };
         /** @description One artifact version in a run's artifact list. */
         PipelineArtifactVersionSummaryDto: {
@@ -6444,6 +6481,8 @@ export interface components {
             triggers?: components["schemas"]["PipelineTriggerDefinitionDto"][];
             /** @description FR-354, FR-363: the follow-up stages and when they run after completion. */
             followUps?: components["schemas"]["PipelineFollowUpDefinitionDto"][];
+            /** @description FR-373, FR-375: the declared outcomes a run can record (empty when none). */
+            outcomes?: components["schemas"]["PipelineOutcomeDefinitionDto"][];
         };
         /** @description A line of an artifact diff (FR-21); `skipped` counts the unchanged lines a `skipped` entry stands for. */
         PipelineDiffLineDto: {
@@ -6683,6 +6722,26 @@ export interface components {
                 /** Format: int32 */
                 failed: number;
             };
+        };
+        /**
+         * @description FR-373, FR-375: a declared outcome: its metric, title and kind, the stage whose output it scores, and (for
+         *                 `probability_brier`) where the prediction is read from.
+         */
+        PipelineOutcomeDefinitionDto: {
+            metric: string;
+            title: string;
+            kind: components["schemas"]["OutcomeScoreKind"];
+            target: components["schemas"]["PipelineOutcomeTargetDto"];
+            prediction: null | components["schemas"]["PipelineOutcomePredictionDto"];
+        };
+        /** @description FR-373: an outcome's prediction, `{ artifact, path }` (a dot-separated JSON path in the artifact). */
+        PipelineOutcomePredictionDto: {
+            artifact: string;
+            path: string;
+        };
+        /** @description FR-373: an outcome's target, `{ stage }`. */
+        PipelineOutcomeTargetDto: {
+            stage: string;
         };
         /**
          * @description FR-300: a pipeline run. `status` is the generic status derived on read (§4.57); `packStatus` the pack's own.
@@ -20483,6 +20542,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,0 +1,53 @@
+# Fixture pipeline (0.9.0, D-0.9.0-13): top-level handler stages that declare an output store what they return as a
+# version of it, like an agent stage's output. tally (JSON, schema-checked, auto_lock) is read by the stage's own veto;
+# report (Markdown, approval required) is what the gate approves (a reject re-enters report); close declares no output, so what it returns is ignored.
+pipeline: fixture-handler-output
+version: 1
+title: Fixture handler output
+trigger: { kind: manual }
+approval_modes: [strict, advisory]
+default_approval_mode: advisory
+start: [tally]
+
+artifacts:
+  brief:  { title: Brief, format: json, schema: brief.schema.json, approval: auto_lock, cascade: downstream, input: true }
+  tally:  { title: Tally, format: json, schema: tally.schema.json, approval: auto_lock, cascade: downstream }
+  report: { title: Report, format: markdown, approval: required, cascade: none }
+
+statuses:
+  tallying:  { generic: active }
+  reporting: { generic: active }
+  approving: { generic: active }
+  closing:   { generic: active }
+  closed:    { generic: completed }
+
+stages:
+  - id: tally
+    title: Tally
+    status: tallying
+    handler: fixture-handler-output.tally
+    inputs: [brief]
+    output: tally
+    requires:
+      - { input: brief }
+    veto:
+      - { guard: fixture-handler-output.tally-limit }
+    on_veto: { end: vetoed }
+
+  - id: report
+    title: Report
+    status: reporting
+    handler: fixture-handler-output.report
+    inputs: [tally]
+    output: report
+
+  - id: approve
+    title: Approve
+    status: approving
+    gate: { type: report_approval, modes: [strict, advisory], approves: report }
+    on_reject: { to: report, max_iterations: 3 }
+
+  - id: close
+    title: Close
+    status: closing
+    handler: fixture-handler-output.close

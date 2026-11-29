@@ -18,9 +18,6 @@ public sealed class BitbucketOAuthStates(IDataProtectionProvider dataProtection,
     /// <summary>The browser-binding cookie (path <c>/api/auth/bitbucket</c>).</summary>
     public const string CookieName = "tevrin.bitbucket.oauth";
 
-    /// <summary>FR-326: the pre-0.8.0 name, read for a flow in flight across the upgrade (until 0.9.0).</summary>
-    public const string LegacyCookieName = "aide.bitbucket.oauth";
-
     private const string Purpose = "Aide.Bitbucket.OAuthState.v1";
 
     /// <summary>Starts a flow: the <c>state</c> parameter and the cookie value; <c>null</c> when too many flows are held.</summary>
@@ -46,9 +43,6 @@ public sealed class BitbucketPendingLinks(IDataProtectionProvider dataProtection
     : GitPendingLinkStore<BitbucketPendingLink>(dataProtection, time, Purpose)
 {
     public const string CookieName = "tevrin.bitbucket.link";
-
-    /// <summary>FR-326: the pre-0.8.0 name, read for a flow in flight across the upgrade (until 0.9.0).</summary>
-    public const string LegacyCookieName = "aide.bitbucket.link";
 
     private const string Purpose = "Aide.Bitbucket.PendingLink.v1";
 

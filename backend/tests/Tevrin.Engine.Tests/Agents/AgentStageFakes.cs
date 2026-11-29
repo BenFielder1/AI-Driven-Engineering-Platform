@@ -89,8 +89,18 @@ internal sealed class InMemoryAgentStageStore : IAgentStageStore
             {
                 ArtifactStatus = x.Final.Status,
                 ContentHash = x.Final.ContentHash,
+                Outcomes = input.WithOutcomes ? CurrentDeclaredOutcomes(x.Run.Id) : [],
             })]);
     }
+
+    /// <summary>FR-376: the outcome scores (as the <c>outcome_scores</c> table).</summary>
+    public List<OutcomeScore> OutcomeScores { get; } = [];
+
+    /// <summary>FR-376: as the database store, a run's current (not superseded) declared scores.</summary>
+    private List<RunOutcome> CurrentDeclaredOutcomes(Guid runId) =>
+        [.. OutcomeScores
+            .Where(s => s.PipelineRunId == runId && s.MetricDeclared && s.SupersededAt is null)
+            .Select(s => new RunOutcome(s.Metric, s.Value, s.Prediction, s.Score, s.ObservedAt))];
 
     /// <summary>FR-346: as the database store, the run's newest non-superseded plain version of each key (integrity unchecked).</summary>
     public Task<IReadOnlyList<Artifact>> RunLatestAsync(PipelineRun run, IReadOnlyCollection<string> keys, CancellationToken cancellationToken) =>

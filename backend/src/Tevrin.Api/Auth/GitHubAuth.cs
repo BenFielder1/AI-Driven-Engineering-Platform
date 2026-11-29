@@ -35,8 +35,8 @@ public static partial class GitHubAuth
     public const string LoginClaim = "urn:github:login";
     public const string AvatarClaim = "urn:github:avatar";
 
-    /// <summary>Authentication-property items (stored in the protected OAuth state). FR-326: a state issued before 0.8.0
-    /// carries the <c>aide.*</c> names (<see cref="LegacyItems"/>), read through <see cref="TryGetItem"/> until 0.9.0.</summary>
+    /// <summary>Authentication-property items (stored in the protected OAuth state), read through <see cref="TryGetItem"/>.
+    /// FR-368 (§4.85): a state issued under the pre-0.8.0 item names is no longer read.</summary>
     public const string ModeItem = "tevrin.mode";
     public const string LinkUserItem = "tevrin.link_user";
     public const string LinkMode = "link";
@@ -54,31 +54,11 @@ public static partial class GitHubAuth
     /// <summary>Placeholder OAuth client when only an App is configured (the handler then always uses the App's).</summary>
     private const string UnconfiguredClient = "tevrin-oauth-app-not-configured";
 
-    /// <summary>FR-326 (§4.77): the pre-0.8.0 names of the protected-state items, for OAuth flows in flight across the
-    /// upgrade. Read until 0.9.0, never written.</summary>
-    public static readonly IReadOnlyDictionary<string, string> LegacyItems = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        [ModeItem] = "aide.mode",
-        [LinkUserItem] = "aide.link_user",
-        [AppClientItem] = "aide.github_app",
-    };
-
-    /// <summary>Reads a protected-state item by its name, or by its pre-0.8.0 name (FR-326).</summary>
+    /// <summary>Reads a protected-state item by its name (FR-368: only the current names).</summary>
     public static bool TryGetItem(AuthenticationProperties properties, string item, out string? value)
     {
         ArgumentNullException.ThrowIfNull(properties);
-        if (properties.Items.TryGetValue(item, out value))
-        {
-            return true;
-        }
-
-        if (LegacyItems.TryGetValue(item, out var legacy) && properties.Items.TryGetValue(legacy, out value))
-        {
-            return true;
-        }
-
-        value = null;
-        return false;
+        return properties.Items.TryGetValue(item, out value);
     }
 
     public const string LoginPath = "/login";

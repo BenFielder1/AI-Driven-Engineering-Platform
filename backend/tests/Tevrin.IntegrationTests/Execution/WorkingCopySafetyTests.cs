@@ -31,7 +31,7 @@ public sealed class WorkingCopySafetyTests(TevrinApiFactory factory)
         "../outside.txt",
         "src/../../outside.txt",
         "CON",
-        Path.Combine(Path.GetTempPath(), "aide-absolute-escape.txt"),
+        Path.Combine(Path.GetTempPath(), "tevrin-absolute-escape.txt"),
     ];
 
     [Theory]
@@ -47,7 +47,7 @@ public sealed class WorkingCopySafetyTests(TevrinApiFactory factory)
         Assert.Equal(configBefore, await File.ReadAllTextAsync(Path.Combine(WorkingCopies.PathFor(id), ".git", "config"), Ct));
         Assert.Equal(headBefore, await RevParseAsync(id, "HEAD"));
         Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(WorkingCopies.PathFor(id))!, "outside.txt")));
-        Assert.False(File.Exists(Path.Combine(Path.GetTempPath(), "aide-absolute-escape.txt")));
+        Assert.False(File.Exists(Path.Combine(Path.GetTempPath(), "tevrin-absolute-escape.txt")));
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class WorkingCopySafetyTests(TevrinApiFactory factory)
     public async Task FR35_Git_runs_with_an_allow_listed_environment_without_the_API_secrets()
     {
         var id = await NewRepositoryAsync();
-        const string Name = "AIDE_TEST_SECRET_FOR_GIT";
+        const string Name = "TEVRIN_TEST_SECRET_FOR_GIT";
         Environment.SetEnvironmentVariable(Name, "do-not-leak");
         Environment.SetEnvironmentVariable("GIT_DIR", "/tmp/not-this-repo");
         try

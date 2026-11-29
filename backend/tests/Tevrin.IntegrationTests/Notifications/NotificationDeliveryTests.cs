@@ -288,7 +288,7 @@ public sealed class NotificationDeliveryTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR326_Webhook_deliveries_send_the_X_Tevrin_headers_and_the_old_X_AIDE_headers_with_the_same_values()
+    public async Task FR368_Webhook_deliveries_send_the_X_Tevrin_headers_and_no_X_AIDE_headers()
     {
         var app = Test.Factory;
         using var fixture = await ProjectApi.FixtureAsync(app);
@@ -305,17 +305,15 @@ public sealed class NotificationDeliveryTests(TevrinApiFactory factory)
         await NotificationJobs.RunQueuedAsync(app, id);
 
         var request = Assert.Single(Test.Http.To(url));
-        Assert.Equal("X-Tevrin-Signature", WebhookSignature.HeaderName);
-        Assert.Equal(4, WebhookSignature.LegacyHeaders.Count);
-        foreach (var (name, legacyName) in WebhookSignature.LegacyHeaders)
+        foreach (var name in new[] { WebhookSignature.HeaderName, WebhookSignature.TimestampHeaderName, WebhookSignature.DeliveryHeaderName, WebhookSignature.EventHeaderName })
         {
             Assert.StartsWith("X-Tevrin-", name, StringComparison.Ordinal);
-            Assert.StartsWith("X-AIDE-", legacyName, StringComparison.Ordinal);
             Assert.False(string.IsNullOrEmpty(request.Headers[name]));
-            Assert.Equal(request.Headers[name], request.Headers[legacyName]);
         }
 
-        Assert.True(WebhookSignature.Verify(secret, request.Body, request.Headers[WebhookSignature.LegacyHeaderName]));
+        // FR-368 (§4.85): the pre-0.8.0 twins sent through 0.8.x are gone.
+        Assert.DoesNotContain(request.Headers.Keys, h => h.StartsWith("X-AIDE-", StringComparison.OrdinalIgnoreCase));
+        Assert.True(WebhookSignature.Verify(secret, request.Body, request.Headers[WebhookSignature.HeaderName]));
     }
 
     [Fact]

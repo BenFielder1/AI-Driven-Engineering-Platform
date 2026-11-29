@@ -34,6 +34,13 @@ public sealed class FlowFixturePack(string pipelineId) : IPipelinePack
     /// <c>tool_policy</c> allows the destructive <c>restart-pod</c>.</summary>
     public const string OnCall = "fixture-oncall";
 
+    /// <summary>FR-373, FR-374 (M75): a scout (vetoed by <see cref="PostingDuplicateGuard"/>, ending the run), then an assessor
+    /// whose run the declared outcomes <c>interview</c> (probability_brier) and <c>salary</c> (number) score.</summary>
+    public const string Outcomes = "fixture-outcomes";
+
+    /// <summary>FR-374: <c>fixture-outcomes</c>' veto guard on the scout (it reads the run's posting input).</summary>
+    public const string PostingDuplicateGuard = "flow.posting-duplicate";
+
     /// <summary>FR-358: the investigator's log reader, <c>read</c>.</summary>
     public const string ReadLogsTool = "flow.read-logs";
 
@@ -49,7 +56,10 @@ public sealed class FlowFixturePack(string pipelineId) : IPipelinePack
     public const string PositionLimitGuard = "flow.position-limit";
     public const string ForecastSpreadGuard = "flow.forecast-spread";
 
-    public static IReadOnlyList<string> All { get; } = [Parallel, Veto, Forecast, Editorial, Variants, FactCheck, Postmortem, Qa, CallSim, Trends, OnCall];
+    /// <summary>FR-377 (M75): <c>fixture-factcheck</c>'s guard, run before the fact-checker validator agent.</summary>
+    public const string ArticleCompleteGuard = "flow.article-complete";
+
+    public static IReadOnlyList<string> All { get; } = [Parallel, Veto, Forecast, Editorial, Variants, FactCheck, Postmortem, Qa, CallSim, Trends, OnCall, Outcomes];
 
     public static IReadOnlyList<string> Prompts { get; } =
     [
@@ -61,7 +71,7 @@ public sealed class FlowFixturePack(string pipelineId) : IPipelinePack
         "flow.factwrite", "flow.fact-check",
         "flow.pm-work", "flow.pm-review", "flow.pm-grade",
         "flow.qa-score", "flow.qa-summarise", "flow.callsim-customer", "flow.callsim-support", "flow.trends",
-        "flow.oncall-investigate", "flow.oncall-execute",
+        "flow.oncall-investigate", "flow.oncall-execute", "flow.outcome-scout", "flow.outcome-assess",
     ];
 
     public static IReadOnlyList<string> JobTypes { get; } =
@@ -73,7 +83,7 @@ public sealed class FlowFixturePack(string pipelineId) : IPipelinePack
     /// <summary>The catalog the fixtures validate against (prompts unchecked), for the invalid-case tests.</summary>
     public static PackCatalog Catalog { get; } = new()
     {
-        Guards = [PositionLimitGuard, ForecastSpreadGuard, CallResolvedGuard],
+        Guards = [PositionLimitGuard, ForecastSpreadGuard, CallResolvedGuard, ArticleCompleteGuard, PostingDuplicateGuard],
         Handlers = [QaTallyHandler],
         JobTypes = JobTypes,
         Tools = [ReadLogsTool, RestartPodTool],
@@ -148,6 +158,8 @@ public sealed class FlowFixturePack(string pipelineId) : IPipelinePack
         registry.AddGuard(PositionLimitGuard);
         registry.AddGuard(ForecastSpreadGuard);
         registry.AddGuard(CallResolvedGuard);
+        registry.AddGuard(ArticleCompleteGuard);
+        registry.AddGuard(PostingDuplicateGuard);
         registry.AddStageHandler(QaTallyHandler);
 
         // FR-358: the on-call tools with their tiers.

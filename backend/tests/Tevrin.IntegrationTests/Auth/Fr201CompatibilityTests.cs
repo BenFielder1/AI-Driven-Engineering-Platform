@@ -19,16 +19,15 @@ public sealed class Fr201CompatibilityTests(TevrinApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void FR201_The_aide_cookie_names_users_hold_are_still_read()
+    public void FR368_Only_the_tevrin_cookie_names_are_read()
     {
-        // FR-326 (§4.77) renames the cookies to tevrin.*; the aide.* names are read (and moved) until 0.9.0.
+        // FR-368 (§4.85, amends FR-201 and FR-326): the pre-0.8.0 cookie names are no longer read or moved.
         Assert.Equal(
-            ["aide.auth", "aide.external", "aide.af", "XSRF-TOKEN"],
-            [AuthConstants.LegacyAuthCookieName, AuthConstants.LegacyExternalCookieName, AuthConstants.LegacyAntiforgeryCookieName, AuthConstants.XsrfCookieName]);
+            ["tevrin.auth", "tevrin.external", "tevrin.af", "XSRF-TOKEN"],
+            [AuthConstants.AuthCookieName, AuthConstants.ExternalCookieName, AuthConstants.AntiforgeryCookieName, AuthConstants.XsrfCookieName]);
         Assert.Equal(
-            ["aide.bitbucket.oauth", "aide.bitbucket.link", "aide.gitlab.oauth", "aide.gitlab.link"],
-            [BitbucketOAuthStates.LegacyCookieName, BitbucketPendingLinks.LegacyCookieName, GitLabOAuthStates.LegacyCookieName, GitLabPendingLinks.LegacyCookieName]);
-        Assert.All(LegacyCookies.Renames, r => Assert.StartsWith("aide.", r.Legacy, StringComparison.Ordinal));
+            ["tevrin.bitbucket.oauth", "tevrin.bitbucket.link", "tevrin.gitlab.oauth", "tevrin.gitlab.link"],
+            [BitbucketOAuthStates.CookieName, BitbucketPendingLinks.CookieName, GitLabOAuthStates.CookieName, GitLabPendingLinks.CookieName]);
     }
 
     [Fact]
@@ -41,7 +40,7 @@ public sealed class Fr201CompatibilityTests(TevrinApiFactory factory)
 
         var setCookies = response.Headers.GetValues("Set-Cookie").ToList();
         Assert.Contains(setCookies, c => c.StartsWith("tevrin.auth=", StringComparison.Ordinal));
-        Assert.DoesNotContain(setCookies, c => c.StartsWith("aide.auth=", StringComparison.Ordinal));
+        Assert.DoesNotContain(setCookies, c => !c.StartsWith("tevrin.", StringComparison.Ordinal) && c.Contains(".auth=", StringComparison.Ordinal));
     }
 
     [Fact]

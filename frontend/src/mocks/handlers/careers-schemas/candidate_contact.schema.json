@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Contact details",
+  "description": "How employers reach you. Only the render step reads this: it never goes into an agent prompt.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "title": "Name",
+      "description": "Your name as the application shows it.",
+      "type": "string",
+      "minLength": 1
+    },
+    "email": {
+      "title": "Email",
+      "description": "Your email address.",
+      "type": "string",
+      "format": "email"
+    },
+    "phone": {
+      "title": "Phone",
+      "description": "Your phone number.",
+      "type": "string"
+    },
+    "location": {
+      "title": "Location",
+      "description": "Where you're based.",
+      "type": "string"
+    },
+    "links": {
+      "title": "Links",
+      "description": "Profile or portfolio links.",
+      "type": "array",
+      "items": {
+        "title": "Link",
+        "description": "A URL.",
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "email"
+      ]
+    },
+    {
+      "required": [
+        "phone"
+      ]
+    }
+  ]
+}

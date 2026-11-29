@@ -64,6 +64,9 @@ public static class PipelineDefinitionLoader
             "pipeline", "version", "title", "trigger", "triggers", "approval_modes", "default_approval_mode", "start", "artifacts",
             "stages", "statuses", "status_changes", "concurrency", "settings", "rollback_status",
             "limits", "followups",
+
+            // FR-373 (0.9.0): declared outcomes.
+            "outcomes",
         ];
 
         private static readonly string[] StageKeys =
@@ -105,6 +108,7 @@ public static class PipelineDefinitionLoader
                 Stages = obj.List("stages", Stage).OfType<StageDefinition>().ToList(),
                 Limits = Limits(obj),
                 FollowUps = FollowUps(obj),
+                Outcomes = Outcomes(obj),
             };
         }
 
@@ -314,11 +318,12 @@ public static class PipelineDefinitionLoader
                     continue;
                 }
 
-                var obj = Object(runs.Map, runs.Path, ["pipeline", "artifact", "window", "status"]);
+                var obj = Object(runs.Map, runs.Path, ["pipeline", "artifact", "window", "status", "with_outcomes"]);
                 fromRuns.Add(new RunsInputDefinition(obj.String("pipeline"), obj.String("artifact"), obj.String("window"))
                 {
                     Status = obj.Enum<GenericRunStatus>("status") ?? GenericRunStatus.Completed,
                     Position = i,
+                    WithOutcomes = obj.Bool("with_outcomes") ?? false,
                 });
             }
 
@@ -420,6 +425,43 @@ public static class PipelineDefinitionLoader
 
                 return new FollowUpDefinition(obj.String("stage"), obj.StringList("after", allowSingle: true));
             }).OfType<FollowUpDefinition>(),
+        ];
+
+        /// <summary>FR-373: <c>outcomes: [ { metric, title, kind, target: { stage }, prediction?: { artifact, path } } ]</c>;
+        /// <c>kind</c> and <c>target</c> are required (the rest is checked by the validator).</summary>
+        private List<OutcomeDefinition> Outcomes(Obj top) =>
+        [
+            .. top.List("outcomes", (node, path) =>
+            {
+                if (node is not YamlMapping map)
+                {
+                    Error(path, "Expected a mapping.");
+                    return null;
+                }
+
+                var obj = Object(map, path, ["metric", "title", "kind", "target", "prediction"]);
+                var stage = string.Empty;
+                if (obj.Mapping("target") is { } target)
+                {
+                    stage = Object(target.Map, target.Path, ["stage"]).String("stage");
+                }
+                else if (obj.Get("target") is null)
+                {
+                    Error(Join(path, "target"), "'target: { stage }' is required.");
+                }
+
+                OutcomePredictionDefinition? prediction = null;
+                if (obj.Mapping("prediction") is { } p)
+                {
+                    var predictionObj = Object(p.Map, p.Path, ["artifact", "path"]);
+                    prediction = new OutcomePredictionDefinition(predictionObj.String("artifact"), predictionObj.String("path"));
+                }
+
+                return new OutcomeDefinition(obj.String("metric"), obj.String("title"), obj.Enum<Domain.Entities.OutcomeScoreKind>("kind", required: true), stage)
+                {
+                    Prediction = prediction,
+                };
+            }).OfType<OutcomeDefinition>(),
         ];
 
         /// <summary>FR-348: <c>limits: { revisions, then }</c>; both required.</summary>

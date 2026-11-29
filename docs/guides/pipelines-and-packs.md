@@ -17,6 +17,7 @@ Since 0.7.0 Tevrin runs on a reusable **pipeline engine**. The engine owns the s
 | Engine API | `Tevrin.Engine.Api` | The generic endpoints (reads, gate decisions, run control, triggers, feedback, outcomes) and the SignalR events |
 | SDLC pack | `Tevrin.Pack.Sdlc` | `sdlc.pipeline.yaml`, key constants, guard names, `SdlcPack` |
 | Coach pack | `Tevrin.Pack.Coach` | `impulse-coach.pipeline.yaml`, schemas, prompts, the Velocity guard, `CoachPack` (0.8.0) |
+| Careers pack | `Tevrin.Pack.Careers` | `job-application.pipeline.yaml`, `job-digest.pipeline.yaml`, schemas, prompts, its guards and handlers, `CareersPack` (0.9.0) |
 | Host | `Tevrin.Api`, `Tevrin.Domain`, `Tevrin.Infrastructure` | Composes the pack: guard implementations, settings, start selector, project permissions |
 | Engine UI | `frontend/src/engine/` | Pipeline views that render any definition |
 
@@ -67,6 +68,7 @@ stages:
 | `concurrency` | `exclusive: [{ job_type, scope: project }]`: a second active job of that type in the same project is refused. `scope: run` is refused (`DEF_PARSE`, D-0.7.0-37). Since 0.8.0 also `runs: one \| many` (below) |
 | `limits` | `{ revisions, then }`: a cap on backward transitions in a run (below) |
 | `followups` | Stages that run after the run completes (below) |
+| `outcomes` | Metrics a person records after the run, scored against a stage's output (0.9.0, below) |
 | `stages` | The stages, in order |
 
 ### Artifacts
@@ -123,6 +125,12 @@ A stage is an **agent stage** (`agent`), a **code stage** (`handler`) or a **man
 A `loop` goes back to an earlier stage when the stage's outcome equals `on`. `max_iterations` is 1 to 100, or `{ setting: <name> }` to read a per-project value. `requires` is the loop's own entry check (a loop never checks the target stage's `requires` or gate). `title` names the loop in transition reasons and errors, and defaults to "Loop".
 
 An `on_reject` that points backwards is also a loop, so it needs `max_iterations`.
+
+**Reject comments reach the agent (0.9.0).** When a stage's entry gate is rejected and its `on_reject` re-enters an agent stage, the engine gives that agent the gate's comment as feedback, for every engine-run pipeline. Gates raised in the middle of a stage (`external_action`, `tool_approval`) keep their 0.8.0 behaviour. The agent sees it in its feedback, with any validation findings. The careers pack relies on it: a comment on `application_approval` goes back to `tailor`.
+
+**Handler output is stored (0.9.0).** A top-level handler stage with an `output` stores `StageHandlerResult.Output` as a new version of that artifact. Before 0.9.0 the engine stored handler output for map and reduce items only.
+
+**Guards before validator agents (0.9.0).** See [Validator agents](#validator-agents).
 
 ## Constructs added in 0.8.0
 
@@ -286,6 +294,8 @@ on_invalid: { retry_with_feedback: true, max_attempts: 2, then: fail }
 
 The validator returns `{ verdict: pass | reject, findings: [{ path?, claim?, reason, severity: error | warning }] }`. `error` findings reject the output, and `on_invalid` handles them like guard findings. `warning` findings are kept. A validator that returns invalid JSON fails the attempt with `VALIDATOR_INVALID_OUTPUT`. Each validator run is recorded as its own agent run.
 
+**Guards run first (0.9.0).** On each attempt the stage's `validate:` guards run in declared order. If any guard returns findings, the attempt is rejected with those findings, and the validator agents aren't called for it, so no model call is spent on output the rules already refuse. The validator agents run, in declared order, only when every guard passes. Their findings join the same feedback.
+
 ### Feedback store
 
 Each agent key in a project has a list of feedback entries. People add them in the UI or API, and a stage can write them. Another stage injects the newest ones into its prompt.
@@ -314,7 +324,56 @@ Durations are `<n>d`, `<n>h` or `<n>m`, counted in absolute time from `completed
 
 ### Outcome scores
 
-Scores aren't definition syntax. A Contributor, session or API token posts to `POST /api/pipeline-runs/{runId}/outcomes` with a target (an agent run, or an artifact version), a metric and a value. The `probability_brier` kind needs a `prediction` from 0 to 1 and a `value` of 0 or 1, and the engine stores (prediction minus value) squared. The prompt comparison shows the mean score per metric for each agent key and prompt version. A follow-up prompt can read the scores.
+Scores can be free-form or declared. A **free-form** score is posted to `POST /api/pipeline-runs/{runId}/outcomes` with a target (an agent run, or an artifact version), a metric and a value. The `probability_brier` kind needs a `prediction` from 0 to 1 and a `value` of 0 or 1, and the engine stores (prediction minus value) squared. The prompt comparison shows the mean score per metric for each agent key and prompt version. A follow-up prompt can read the scores.
+
+#### Declared outcomes (0.9.0)
+
+A definition can declare the metrics a person records later, so the engine finds the target and the prediction itself. The block is top-level:
+
+```yaml
+outcomes:
+  - metric: interview
+    title: Got an interview
+    kind: probability_brier
+    target: { stage: assess }
+    prediction: { artifact: fit_assessment, path: interviewProbability }
+  - metric: offer_count
+    title: Offers received
+    kind: number
+    target: { stage: assess }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `metric` | The name. Letters, digits, `_` or `-`, in lower case, at most 100 characters. Unique in the definition |
+| `title` | The label the Outcomes panel shows |
+| `kind` | `probability_brier` or `number` |
+| `target.stage` | The stage whose output is scored |
+| `prediction` | `{ artifact, path }`: the value to score, read at a dot-separated path in the target stage's output. Required for `probability_brier`, and not allowed for `number` |
+
+A `number` outcome stores the value as given, with no prediction. The definition's DTO carries the block. A definition with no `outcomes:` hashes as before.
+
+**Validator codes.**
+
+| Code | When |
+| --- | --- |
+| `DEF_OUTCOME_TARGET` | `target.stage` is missing or isn't a stage, or isn't an agent stage with an output. A handler, manual, fan-out, variants, map or conversation stage is not allowed. Also when `prediction.artifact` isn't that stage's output or isn't a JSON artifact, or `prediction.path` isn't a dot-separated path |
+| `DEF_OUTCOME_KIND` | `probability_brier` has no `prediction`, or `number` has one |
+| `DEF_OUTCOME_METRIC` | A metric name is missing, malformed, too long or declared twice |
+
+**Record one.** A Contributor posts the declared form to the same route:
+
+```json
+{ "metric": "interview", "value": 1, "observedAt": "2026-12-08T00:00:00Z", "note": "Phone screen booked" }
+```
+
+`observedAt` and `note` (at most 2,000 characters) are optional. The engine takes the target as the agent run that produced the newest current output of `target.stage` in the run: not superseded, invalidated, rejected or corrupted. It reads the prediction from that output and stores the score with source `user:<id>`. Active and completed runs both accept outcomes.
+
+- **Superseding.** Recording a metric again supersedes the run's earlier score for it. The old score is kept, with a `supersededAt` time, so a correction doesn't average with the mistake. Prompt comparison, `with_outcomes` and follow-up `{{OUTCOME_SCORES}}` use only current scores.
+- **Example.** With `interviewProbability` 0.7, recording `interview = 1` stores 0.09. Recording `interview = 0` afterwards stores 0.49 and supersedes the first.
+- **Errors.** An undeclared metric, or a value other than 0 or 1 for `probability_brier`, gives 400 `VALIDATION`. A run with no current output of the target stage gives 409 `OUTCOME_TARGET_MISSING`. So does a missing prediction, or one outside 0 to 1. After a rollback invalidates the output, recording gives 409 until the stage runs again. Two records at the same moment can give 409 `CONFLICT`.
+
+`GET /api/pipeline-runs/{runId}/outcomes` lists the scores, each with `supersededAt` and `declared`. A run of a pipeline with declared outcomes shows an **Outcomes** panel in the engine UI, with the metric's title, its value (yes, no or not recorded) and a change control for Contributors.
 
 ### Map-reduce
 
@@ -371,6 +430,15 @@ inputs:
 ```
 
 It takes the newest version of the artifact from each matching run that ended in the window, newest first, up to 1,000 runs. `status` is `completed` (default), `failed` or `cancelled`. The current run is excluded, and a version that fails its integrity check drops out.
+
+**`with_outcomes` (0.9.0).** Add `with_outcomes: true` to also collect each run's recorded outcomes:
+
+```yaml
+inputs:
+  - from_runs: { pipeline: job-application, artifact: application_record, window: 30d, status: completed, with_outcomes: true }
+```
+
+Each list item then carries `outcomes: [{ metric, value, prediction?, score, observedAt }]`: the current (not superseded) declared score for each metric. It reads the declared scores stored for each run, not that run's definition. A handler gets the list in `RunsInputFact`, and an agent gets it in `{{<ARTIFACT>_RUNS}}`. Without the flag, items carry no outcomes, and the definition hash doesn't change.
 
 ### Tool tiers and external actions
 
@@ -432,6 +500,7 @@ The validator reports every problem at once, each with a code and the YAML path,
 | `DEF_CONVERSATION_PARTICIPANTS` | A conversation has too few or too many participants, a repeated role or agent, or an unknown `opener` |
 | `DEF_FOLLOWUP_STAGE` | A `followups` stage isn't top-level, is listed twice, is reached by the main flow, offers a destructive or external tool, or has a bad `after` duration |
 | `DEF_SCOPE_INPUT` | A `scope: project` artifact is produced by a stage, gate or handler, is also `input: true`, or two pipelines declare the same key differently |
+| `DEF_OUTCOME_TARGET`, `DEF_OUTCOME_KIND`, `DEF_OUTCOME_METRIC` | An `outcomes:` entry has a bad target, kind or metric (0.9.0, see [Declared outcomes](#declared-outcomes-090)) |
 
 These are start-up and readiness errors, not API errors. See [Pipeline definitions](../operations/pipeline-definitions.md).
 
@@ -485,7 +554,7 @@ In 0.7.0 the SDLC runs on the engine runner. All eight SDLC agents run as agent 
 ## Not supported yet
 
 - Changing the SDLC's runs: they stay host-controlled through the project endpoints.
-- Product packs other than the SDLC and the coach pack. The other constructs are proven on fixture pipelines only, and no pack ships a destructive tool.
+- Product packs other than the SDLC, the coach pack and the careers pack. The other constructs are proven on fixture pipelines only, and no pack ships a destructive tool.
 - Unordered many-agent conversations and a shared environment (the "agent economy"). Conversations are turn-based, with two to six participants.
 - Uploading or editing definitions at runtime. Definitions ship inside pack assemblies.
 - Packaging (NuGet and npm packages, a pack template, command-line tooling).
@@ -500,3 +569,5 @@ See also [Architecture](../reference/architecture.md) and [Pipeline definitions]
 ## Other packs
 
 Since 0.8.0 a second pack, `coach` (`Tevrin.Pack.Coach`), runs the `impulse-coach` pipeline. It holds only YAML, schemas, prompts and its Velocity guard, and it references only `Tevrin.Engine.Domain`. See the [Impulse coaching pack](impulse-coaching-pack.md) guide. To start runs, schedule them or call them from another system, see [Triggers and webhooks](triggers-and-webhooks.md).
+
+Since 0.9.0 a third pack, `careers` (`Tevrin.Pack.Careers`), runs the `job-application` and `job-digest` pipelines. It holds YAML, schemas, prompts, and its guards and handlers as pure code, and it references only `Tevrin.Engine.Domain`. It needed the engine additions above: declared outcomes, `with_outcomes`, guards before validator agents, reject comments as feedback and stored handler output. See the [Job applications pack](job-applications-pack.md) guide.

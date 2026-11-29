@@ -1,5 +1,6 @@
 # Fixture pipeline (M69, FR-350): the writer drafts an article and a fact-checker validator agent checks it. Its error
 # findings reject the draft (retried with the findings as feedback, then the run fails); warnings are kept only.
+# FR-377 (M75): the article-complete guard runs first; when it rejects an attempt, the fact-checker isn't called for it.
 pipeline: fixture-factcheck
 version: 1
 title: Fixture fact-check
@@ -27,5 +28,6 @@ stages:
     agents:
       - { key: fact-checker, job_type: flow.fact-check, prompt: flow.fact-check }
     validate:
+      - { guard: flow.article-complete }
       - { agent: fact-checker }
     on_invalid: { retry_with_feedback: true, max_attempts: 2, then: fail }

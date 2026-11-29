@@ -15,4 +15,12 @@ public class EngineErrorCodesTests
         Assert.Equal(ErrorCodes.Validation, EngineErrorCodes.Validation);
         Assert.Equal(ErrorCodes.Conflict, EngineErrorCodes.Conflict);
     }
+
+    [Fact]
+    public void FR374_OUTCOME_TARGET_MISSING_is_in_the_host_error_table_as_409()
+    {
+        Assert.Equal("OUTCOME_TARGET_MISSING", EngineErrorCodes.OutcomeTargetMissing);
+        Assert.Equal(ErrorCodes.OutcomeTargetMissing, EngineErrorCodes.OutcomeTargetMissing);
+        Assert.Equal(409, ErrorCodes.StatusCodeFor(ErrorCodes.OutcomeTargetMissing));
+    }
 }

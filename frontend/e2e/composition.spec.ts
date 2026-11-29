@@ -188,7 +188,7 @@ test('FR90_preview_build_failure: a failed preview build is a critical "Vercel p
   const specDraft = await driveToSpecDraft(context, projectId)
   await apiJson(context, 'POST', `/api/projects/${projectId}/artifacts/${specDraft.id}/approve`, {})
   await driveSpecToPlanDraft(context, projectId)
-  // §4.15: an Owner-edited plan makes the last step write .aide-fake/fail-build, so the Fake preview build fails.
+  // §4.15: an Owner-edited plan makes the last step write .tevrin-fake/fail-build, so the Fake preview build fails.
   const edited = await addFailBuildMarkerToPlan(context, projectId)
   await apiJson(context, 'POST', `/api/projects/${projectId}/artifacts/${edited}/approve`, {})
   await drivePlanToExecutionStarted(context, projectId)

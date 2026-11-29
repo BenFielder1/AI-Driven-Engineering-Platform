@@ -146,7 +146,7 @@ public sealed class GitConnectionTestTests(TevrinApiFactory factory)
     public async Task FR10_Local_provider_unwritable_workspace_reason_hides_the_server_path()
     {
         // A file where the workspace folder should be: creating the folder fails.
-        var blocked = Path.Combine(Path.GetTempPath(), "aide-tests-blocked", Guid.NewGuid().ToString("N"));
+        var blocked = Path.Combine(Path.GetTempPath(), "tevrin-tests-blocked", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.GetDirectoryName(blocked)!);
         await File.WriteAllTextAsync(blocked, "not a folder", Ct);
         try
@@ -159,7 +159,7 @@ public sealed class GitConnectionTestTests(TevrinApiFactory factory)
             Assert.Equal((false, false), (result.Ok, result.Writable));
             Assert.Contains("isn't writable", result.Reason, StringComparison.Ordinal);
             Assert.DoesNotContain(blocked, result.Reason, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("aide-tests-blocked", result.Reason, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("tevrin-tests-blocked", result.Reason, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(factory.Logs.Entries, e => e.AllText.Contains(blocked, StringComparison.OrdinalIgnoreCase));
         }
         finally

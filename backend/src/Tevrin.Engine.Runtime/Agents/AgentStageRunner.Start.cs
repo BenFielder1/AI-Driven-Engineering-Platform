@@ -122,7 +122,7 @@ public sealed partial class AgentStageRunner
         {
             foreach (var list in await RunsInputs.LoadAsync(store, run, stage, time.GetUtcNow(), cancellationToken, runsUsed))
             {
-                values[list.Placeholder] = FanOutRules.RenderList(list.Items);
+                values[list.Placeholder] = RunsInputRules.RenderList(list.Items);
             }
         }
 

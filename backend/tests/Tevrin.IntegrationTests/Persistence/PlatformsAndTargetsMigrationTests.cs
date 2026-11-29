@@ -150,8 +150,8 @@ public sealed class PlatformsAndTargetsMigrationTests(TevrinApiFactory factory)
         """
         INSERT INTO users (id, user_name, normalized_user_name, email, normalized_email, email_confirmed, name, system_role, created_at,
                            phone_number_confirmed, two_factor_enabled, lockout_enabled, access_failed_count)
-        VALUES ('01990000-0000-7000-8000-0000000003e1', 'ana@aide.test', 'ANA@AIDE.TEST', 'ana@aide.test', 'ANA@AIDE.TEST', true, 'Ana', 'user', @t0, false, false, false, 0),
-               ('01990000-0000-7000-8000-0000000003e2', 'ben@aide.test', 'BEN@AIDE.TEST', 'ben@aide.test', 'BEN@AIDE.TEST', true, 'Ben', 'user', @t0, false, false, false, 0);
+        VALUES ('01990000-0000-7000-8000-0000000003e1', 'ana@tevrin.test', 'ANA@TEVRIN.TEST', 'ana@tevrin.test', 'ANA@TEVRIN.TEST', true, 'Ana', 'user', @t0, false, false, false, 0),
+               ('01990000-0000-7000-8000-0000000003e2', 'ben@tevrin.test', 'BEN@TEVRIN.TEST', 'ben@tevrin.test', 'BEN@TEVRIN.TEST', true, 'Ben', 'user', @t0, false, false, false, 0);
         INSERT INTO projects (id, name, slug, idea, current_phase, status, checkpoint, approval_mode, compliance_threshold,
                               max_files_per_step, max_review_cycles, tokens_used, execution_paused, created_at, updated_at)
         VALUES ('01990000-0000-7000-8000-0000000003a1', 'Bound', 'bound', 'i', 'refinement', 'active', 1, 'advisory', 0.9, 20, 3, 0, false, @t0, @t0),

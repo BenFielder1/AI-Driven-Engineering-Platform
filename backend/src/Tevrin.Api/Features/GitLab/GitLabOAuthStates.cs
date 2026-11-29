@@ -30,9 +30,6 @@ public sealed class GitLabOAuthStates(IDataProtectionProvider dataProtection, Ti
     /// <summary>The browser-binding cookie (path <c>/api/auth/gitlab</c>).</summary>
     public const string CookieName = "tevrin.gitlab.oauth";
 
-    /// <summary>FR-326: the pre-0.8.0 name, read for a flow in flight across the upgrade (until 0.9.0).</summary>
-    public const string LegacyCookieName = "aide.gitlab.oauth";
-
     private const string Purpose = "Aide.GitLab.OAuthState.v1";
 
     /// <summary>
@@ -65,9 +62,6 @@ public sealed class GitLabPendingLinks(IDataProtectionProvider dataProtection, T
     public static readonly TimeSpan Lifetime = GitOAuthLimits.Lifetime;
 
     public const string CookieName = "tevrin.gitlab.link";
-
-    /// <summary>FR-326: the pre-0.8.0 name, read for a flow in flight across the upgrade (until 0.9.0).</summary>
-    public const string LegacyCookieName = "aide.gitlab.link";
 
     private const string Purpose = "Aide.GitLab.PendingLink.v1";
 

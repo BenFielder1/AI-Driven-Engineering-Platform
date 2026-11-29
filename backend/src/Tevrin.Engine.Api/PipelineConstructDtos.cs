@@ -1,3 +1,4 @@
+using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Engine.Api;
@@ -36,6 +37,17 @@ public sealed record PipelineTriggerDefinitionDto(TriggerKind Kind, string? Inpu
 
 /// <summary>FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. <c>7d</c>).</summary>
 public sealed record PipelineFollowUpDefinitionDto(string Stage, IReadOnlyList<string> After);
+
+/// <summary>FR-373, FR-375: a declared outcome: its metric, title and kind, the stage whose output it scores, and (for
+/// <c>probability_brier</c>) where the prediction is read from.</summary>
+public sealed record PipelineOutcomeDefinitionDto(
+    string Metric, string Title, OutcomeScoreKind Kind, PipelineOutcomeTargetDto Target, PipelineOutcomePredictionDto? Prediction);
+
+/// <summary>FR-373: an outcome's target, <c>{ stage }</c>.</summary>
+public sealed record PipelineOutcomeTargetDto(string Stage);
+
+/// <summary>FR-373: an outcome's prediction, <c>{ artifact, path }</c> (a dot-separated JSON path in the artifact).</summary>
+public sealed record PipelineOutcomePredictionDto(string Artifact, string Path);
 
 /// <summary>
 /// FR-354, FR-363: one follow-up of a run: its stage and label (<c>followup:&lt;duration&gt;</c>), when it is due

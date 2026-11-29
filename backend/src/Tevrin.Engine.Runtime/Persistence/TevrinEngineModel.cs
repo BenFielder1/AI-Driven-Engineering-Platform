@@ -471,6 +471,14 @@ public static class TevrinEngineModel
             // FR-353, FR-298: the prompt comparison's mean per metric joins agent_runs (agent key, prompt version) on
             // agent_run_id and groups by metric.
             b.HasIndex(o => new { o.AgentRunId, o.Metric });
+
+            // FR-374, §5 (0.9.0): one current declared score per run and metric; a later record supersedes the earlier.
+            b.Property(o => o.MetricDeclared).HasDefaultValue(false).IsRequired();
+            b.Property(o => o.Note).HasMaxLength(Tevrin.Engine.Domain.Outcomes.DeclaredOutcomeRules.NoteMaxLength);
+            b.HasIndex(o => new { o.PipelineRunId, o.Metric })
+                .IsUnique()
+                .HasFilter("metric_declared AND superseded_at IS NULL")
+                .HasDatabaseName("ux_outcome_scores_pipeline_run_id_metric_current");
         });
 
         builder.Entity<WebhookDelivery>(b =>

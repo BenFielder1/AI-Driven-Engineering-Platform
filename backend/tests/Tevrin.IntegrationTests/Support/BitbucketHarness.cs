@@ -20,7 +20,7 @@ public static class BitbucketHarness
 {
     public const string ClientId = "bitbucket-consumer-key";
     public const string ClientSecret = "bitbucket-consumer-secret-0123456789";
-    public const string PublicBaseUrl = "https://aide.test";
+    public const string PublicBaseUrl = "https://tevrin.test";
     public const string CallbackUrl = PublicBaseUrl + "/api/auth/bitbucket/callback";
 
     /// <summary>Every scope an API token needs (FR-134).</summary>

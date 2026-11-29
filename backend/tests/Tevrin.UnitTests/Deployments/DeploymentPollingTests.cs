@@ -322,10 +322,10 @@ public class DeploymentPollingTests
     }
 
     [Fact]
-    public void S4_15_The_Fake_build_fails_when_the_commit_has_aide_fake_fail_build()
+    public void S4_15_The_Fake_build_fails_when_the_commit_has_tevrin_fake_fail_build()
     {
-        Assert.True(FakeDeploymentRules.FailsBuild(["README.md", ".aide-fake/fail-build"]));
-        Assert.False(FakeDeploymentRules.FailsBuild(["README.md", "src/.aide-fake/fail-build"]));
+        Assert.True(FakeDeploymentRules.FailsBuild(["README.md", ".tevrin-fake/fail-build"]));
+        Assert.False(FakeDeploymentRules.FailsBuild(["README.md", "src/.tevrin-fake/fail-build"]));
         Assert.False(FakeDeploymentRules.FailsBuild(null));
     }
 

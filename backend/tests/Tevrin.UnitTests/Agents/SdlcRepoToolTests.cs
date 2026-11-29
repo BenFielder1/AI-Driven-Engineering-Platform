@@ -18,7 +18,7 @@ namespace Tevrin.UnitTests.Agents;
 /// </summary>
 public sealed class SdlcRepoToolTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "aide-sdlc-tools-tests", Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "tevrin-sdlc-tools-tests", Guid.NewGuid().ToString("N"));
 
     public SdlcRepoToolTests()
     {

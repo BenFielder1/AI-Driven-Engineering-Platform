@@ -29,8 +29,8 @@ public class ValidatorAgentRulesTests
     {
         var write = PipelineDefinitionLoader.Parse(Yaml).Definition!.FindStage("write")!;
 
-        var validation = Assert.Single(write.Validate);
-        Assert.Equal((null, Checker), (validation.Guard, validation.Agent));
+        // FR-377 (M75): the article-complete guard is declared first, then the validator agent.
+        Assert.Equal([(FlowFixturePack.ArticleCompleteGuard, null), (null, Checker)], write.Validate.Select(v => (v.Guard, v.Agent)));
         Assert.Empty(Errors(Yaml, FlowFixturePack.Catalog));
     }
 
@@ -39,7 +39,7 @@ public class ValidatorAgentRulesTests
     {
         var errors = FactCheckErrors("- { agent: fact-checker }", "- { agent: copy-editor }");
 
-        Assert.Contains((DefinitionErrorCodes.FanOutAgent, "stages[0].validate[0].agent"), errors);
+        Assert.Contains((DefinitionErrorCodes.FanOutAgent, "stages[0].validate[1].agent"), errors);
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public class ValidatorAgentRulesTests
     {
         var errors = FactCheckErrors("- { agent: fact-checker }", "- { agent: fact-checker, guard: flow.position-limit }");
 
-        Assert.Contains((DefinitionErrorCodes.Parse, "stages[0].validate[0]"), errors);
+        Assert.Contains((DefinitionErrorCodes.Parse, "stages[0].validate[1]"), errors);
     }
 
     [Fact]

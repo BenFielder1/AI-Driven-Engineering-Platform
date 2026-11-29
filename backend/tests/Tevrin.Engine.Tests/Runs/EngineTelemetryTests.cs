@@ -76,6 +76,69 @@ public sealed class EngineTelemetryTests : IDisposable
     }
 
     [Fact]
+    public void Section8_a_vetoed_stage_execution_span_names_the_vetoes_and_counts_the_findings_without_reasons()
+    {
+        var entered = new DateTimeOffset(2026, 11, 19, 9, 0, 0, TimeSpan.Zero);
+        var execution = new StageExecution
+        {
+            PipelineRunId = Guid.NewGuid(),
+            StageId = "scout",
+            Iteration = 1,
+            EnteredAt = entered,
+            ExitedAt = entered.AddMinutes(1),
+            Outcome = "completed",
+            VetoFindings = """["careers.duplicate-posting: D1: same posting as run x", "careers.duplicate-posting: D1: again", "risk-manager: too big"]""",
+        };
+
+        EngineTelemetry.TraceStageExecution(execution);
+
+        var span = Stopped(execution.PipelineRunId);
+        Assert.Equal(("careers.duplicate-posting,risk-manager", 3), (span.GetTagItem(EngineTelemetry.VetoTag), span.GetTagItem(EngineTelemetry.VetoFindingsTag)));
+        Assert.DoesNotContain(span.Tags, t => t.Value?.Contains("D1", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public void Section8_a_stage_execution_that_was_not_vetoed_has_no_veto_tags()
+    {
+        var entered = new DateTimeOffset(2026, 11, 19, 9, 0, 0, TimeSpan.Zero);
+        var execution = new StageExecution { PipelineRunId = Guid.NewGuid(), StageId = "draft", Iteration = 1, EnteredAt = entered, ExitedAt = entered.AddMinutes(1) };
+
+        EngineTelemetry.TraceStageExecution(execution);
+
+        var span = Stopped(execution.PipelineRunId);
+        Assert.Null(span.GetTagItem(EngineTelemetry.VetoTag));
+        Assert.Null(span.GetTagItem(EngineTelemetry.VetoFindingsTag));
+    }
+
+    [Fact]
+    public void Section8_veto_names_come_from_the_finding_prefixes_in_order()
+    {
+        Assert.Equal(
+            ["flow.position-limit", "risk-manager"],
+            EngineTelemetry.VetoNames(["flow.position-limit vetoed the stage.", "risk-manager: too big", "flow.position-limit: again"]));
+        Assert.Empty(EngineTelemetry.VetoNames([]));
+    }
+
+    [Fact]
+    public void Section8_finding_counts_tag_only_the_current_agent_stage_span()
+    {
+        var runId = Guid.NewGuid();
+        using (EngineTelemetry.StartAgentStage(runId, "tailor", "cv-tailor", 1))
+        {
+            EngineTelemetry.TagAgentStage(EngineTelemetry.GuardFindingsTag, 2);
+            EngineTelemetry.TagAgentStage(EngineTelemetry.ValidatorFindingsTag, 1);
+        }
+
+        var span = Stopped(runId);
+        Assert.Equal((2, 1), (span.GetTagItem(EngineTelemetry.GuardFindingsTag), span.GetTagItem(EngineTelemetry.ValidatorFindingsTag)));
+
+        // Outside an agent stage span (here: none, or another span of the source), nothing is tagged.
+        using var other = EngineTelemetry.Source.StartActivity("something else");
+        EngineTelemetry.TagAgentStage(EngineTelemetry.GuardFindingsTag, 5);
+        Assert.Null(other?.GetTagItem(EngineTelemetry.GuardFindingsTag));
+    }
+
+    [Fact]
     public void Section8_the_validation_retry_log_counts_findings_one_per_line() =>
         Assert.Equal(
             (2, 1, 0),

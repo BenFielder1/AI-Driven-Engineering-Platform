@@ -14,7 +14,7 @@ const HMAC = 'hmac-signing-key-123'
 const webhookChannel: StoredChannel = {
   id: '00000000-0000-7000-8000-00000000c001',
   type: 'webhook',
-  target: 'https://example.com/hooks/aide',
+  target: 'https://example.com/hooks/tevrin',
   secret: 'old-hmac-key',
   events: ['gate_required'],
 }

@@ -44,6 +44,12 @@ public static class PipelineDtoMapper
             DefaultApprovalMode = definition.DefaultApprovalMode,
             Triggers = [.. definition.DeclaredTriggers.Select(t => new PipelineTriggerDefinitionDto(t.Kind, t.Input))],
             FollowUps = [.. definition.FollowUps.Select(f => new PipelineFollowUpDefinitionDto(f.Stage, f.After))],
+            Outcomes = [.. definition.Outcomes.Select(o => new PipelineOutcomeDefinitionDto(
+                o.Metric,
+                o.Title,
+                o.Kind ?? OutcomeScoreKind.Number,
+                new PipelineOutcomeTargetDto(o.TargetStage),
+                o.Prediction is { } p ? new PipelineOutcomePredictionDto(p.Artifact, p.Path) : null))],
         };
     }
 

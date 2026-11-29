@@ -20,6 +20,11 @@ export type RunArtifactVersionSummary = Schemas['PipelineArtifactVersionSummaryD
 export type RunArtifactVersion = Schemas['PipelineArtifactVersionDto']
 export type RunArtifactDiff = Schemas['PipelineArtifactDiffDto']
 export type RunGate = Schemas['PipelineGateDto']
+/** FR-352, FR-372: a version of a project-scope (source-of-truth) artifact, with its content. */
+export type ProjectArtifactVersion = Schemas['PipelineArtifactVersionDto']
+/** FR-373, FR-375: a declared outcome of a definition, and a recorded outcome score (FR-353, FR-374). */
+export type OutcomeDefinition = Schemas['PipelineOutcomeDefinitionDto']
+export type OutcomeScore = Schemas['OutcomeScoreDto']
 /** FR-298: one (agent key, prompt version) group. */
 export type PromptStats = Schemas['PromptStatsDto']
 

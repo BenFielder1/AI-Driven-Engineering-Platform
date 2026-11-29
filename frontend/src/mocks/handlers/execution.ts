@@ -92,7 +92,7 @@ export function isProtectedPath(path: string): boolean {
   );
 }
 
-// FR-326: both the tevrin-plan and the legacy aide-plan fence are read.
+// FR-326, FR-369: both the tevrin-plan and the stored aide-plan fence are read.
 const blockPattern = /^```(?:tevrin|aide)-plan[ \t]*\n([\s\S]*?)\n```[ \t]*$/gm;
 
 /**

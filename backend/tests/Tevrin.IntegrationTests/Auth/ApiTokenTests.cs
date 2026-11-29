@@ -156,11 +156,12 @@ public sealed class ApiTokenTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR326_A_pre_0_8_0_aide_pat_token_still_authenticates()
+    public async Task FR368_A_pre_0_8_0_aide_pat_token_no_longer_authenticates()
     {
-        // §4.77: a token created on 0.7.0 is aide_pat_ + 43 base64url characters, stored as the hash of the whole value.
+        // §4.85, D-0.9.0-8: a token created on 0.7.0 is aide_pat_ + 43 base64url characters, stored as the hash of the whole
+        // value. Its row is still there (nothing revokes it), but the prefix is refused: 401, and the owner recreates it.
         using var owner = await ApiSession.RegisterAsync(factory);
-        var plain = ApiTokenRules.LegacyPrefix + Base64Url(RandomNumberGenerator.GetBytes(ApiTokenRules.SecretBytes));
+        var plain = "aide_pat_" + Base64Url(RandomNumberGenerator.GetBytes(ApiTokenRules.SecretBytes));
         await WithDbAsync(async db =>
         {
             db.ApiTokens.Add(new ApiToken
@@ -173,6 +174,18 @@ public sealed class ApiTokenTests(TevrinApiFactory factory)
             return await db.SaveChangesAsync(Ct);
         });
         using var cli = ApiSession.BearerClient(factory, plain);
+
+        var response = await cli.GetAsync(new Uri("/api/auth/me", UriKind.Relative), Ct);
+
+        await Problems.AssertAsync(response, HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
+    }
+
+    [Fact]
+    public async Task FR368_A_tevrin_pat_token_authenticates()
+    {
+        using var owner = await ApiSession.RegisterAsync(factory);
+        var token = await CreateTokenAsync(owner, "cli");
+        using var cli = ApiSession.BearerClient(factory, token.Token);
 
         var response = await cli.GetAsync(new Uri("/api/auth/me", UriKind.Relative), Ct);
 
@@ -237,7 +250,7 @@ public sealed class ApiTokenTests(TevrinApiFactory factory)
     {
         using var session = await ApiSession.RegisterAsync(factory);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
-        request.Headers.TryAddWithoutValidation("Authorization", "Bearer aide_pat_invalid");
+        request.Headers.TryAddWithoutValidation("Authorization", "Bearer tevrin_pat_invalid");
 
         var response = await session.Client.SendAsync(request, Ct);
 

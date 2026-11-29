@@ -45,6 +45,9 @@ public sealed class FlowFixturePack : IPipelinePack
     /// <summary>FR-350: a writer stage with a fact-checker validator agent (retry with feedback, 2 attempts, then fail).</summary>
     public const string FactCheck = "fixture-factcheck";
 
+    /// <summary>FR-377: <c>fixture-factcheck</c>'s guard (<see cref="ArticleCompleteGuard"/>), run before the fact-checker.</summary>
+    public const string ArticleCompleteGuard = "flow.article-complete";
+
     /// <summary>FR-351: a worker with its agent feedback injected, then a reviewer whose lessons become worker feedback.</summary>
     public const string Postmortem = "fixture-postmortem";
 
@@ -88,6 +91,14 @@ public sealed class FlowFixturePack : IPipelinePack
     /// <summary>FR-357: <c>fixture-trends</c> with the <see cref="TrendTallyHandler"/> instead of the analyst.</summary>
     public const string TrendsHandler = "fixture-trends-handler";
     public const string TrendTallyHandler = "flow.trend-tally";
+
+    /// <summary>FR-376: <c>fixture-trends</c> with <c>with_outcomes: true</c> on its <c>from_runs</c> input.</summary>
+    public const string TrendsOutcomes = "fixture-trends-outcomes";
+
+    /// <summary>FR-373, FR-374: a scout (vetoed by <see cref="PostingDuplicateGuard"/>, ending the run), then an assessor whose
+    /// run the declared outcomes <c>interview</c> (probability_brier) and <c>salary</c> (number) score.</summary>
+    public const string Outcomes = "fixture-outcomes";
+    public const string PostingDuplicateGuard = "flow.posting-duplicate";
 
     /// <summary>FR-357: the analyst's prompt (the same as the engine tests', which check that it validates).</summary>
     public const string TrendsPrompt =
@@ -145,6 +156,9 @@ public sealed class FlowFixturePack : IPipelinePack
         registry.AddDefinition(Trends + ".pipeline.yaml", Read(Trends + ".pipeline.yaml"));
         registry.AddDefinition(TrendsRecap + ".pipeline.yaml", TrendsRecapYaml());
         registry.AddDefinition(TrendsHandler + ".pipeline.yaml", TrendsHandlerYaml());
+        registry.AddDefinition(TrendsOutcomes + ".pipeline.yaml", TrendsOutcomesYaml());
+        registry.AddDefinition(Outcomes + ".pipeline.yaml", Read(Outcomes + ".pipeline.yaml"));
+        registry.AddGuard(PostingDuplicateGuard);
         registry.AddPrompt("flow.trends", TrendsPrompt);
         registry.AddPrompt("flow.trends-recap", TrendsRecapPrompt);
         registry.AddStageHandler(TrendTallyHandler);
@@ -160,6 +174,7 @@ public sealed class FlowFixturePack : IPipelinePack
         registry.AddPrompt("flow.factwrite", "---\nversion: flow.factwrite-1\n---\nYou write articles.\n<!-- user -->\nTopic: {{TOPIC}}\n");
         registry.AddPrompt("flow.fact-check", "---\nversion: flow.fact-check-1\n---\nYou check facts.\n<!-- user -->\nArticle:\n{{OUTPUT}}\n");
         registry.AddJobType("flow.fact-check");
+        registry.AddGuard(ArticleCompleteGuard);
         registry.AddPrompt("flow.headline", "---\nversion: flow.headline-1\n---\nYou write headlines.\n<!-- user -->\nProduct: {{PRODUCT}}\nWrite variant {{VARIANT}}.\n");
         registry.AddPrompt("flow.tagline", "---\nversion: flow.tagline-1\n---\nYou write taglines.\n<!-- user -->\nProduct: {{PRODUCT}}\nHeadline: {{HEADLINE}}\nWrite variant {{VARIANT}}.\n");
         registry.AddPrompt("flow.judge", "---\nversion: flow.judge-1\n---\nYou pick the best tagline.\n<!-- user -->\nTaglines:\n{{TAGLINE_ALL?}}\n");
@@ -179,6 +194,7 @@ public sealed class FlowFixturePack : IPipelinePack
         [
             "flow.trade", "flow.size", "flow.risk", "flow.order", "flow.research", "flow.write", "flow.edit",
             "flow.bull", "flow.bull-review", "flow.bear", "flow.decide",
+            "flow.outcome-scout", "flow.outcome-assess",
         ];
         foreach (var prompt in prompts)
         {
@@ -279,6 +295,19 @@ public sealed class FlowFixturePack : IPipelinePack
         return yaml.Replace(lines[0], "pipeline: " + TrendsHandler + "\n", StringComparison.Ordinal)
             .Replace(lines[1], "    handler: " + TrendTallyHandler + "\n", StringComparison.Ordinal)
             .Replace(lines[2], string.Empty, StringComparison.Ordinal);
+    }
+
+    private static string TrendsOutcomesYaml()
+    {
+        var yaml = Read(Trends + ".pipeline.yaml");
+        string[] lines = ["pipeline: " + Trends + "\n", "window: 7d, status: completed }"];
+        if (lines.Any(l => !yaml.Contains(l, StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException("fixture-trends no longer has the lines fixture-trends-outcomes replaces.");
+        }
+
+        return yaml.Replace(lines[0], "pipeline: " + TrendsOutcomes + "\n", StringComparison.Ordinal)
+            .Replace(lines[1], "window: 7d, status: completed, with_outcomes: true }", StringComparison.Ordinal);
     }
 
     private static string QaEscalateYaml()
@@ -470,6 +499,33 @@ public sealed class QaScoreItem(QaLog log) : IStageHandler
     }
 }
 
+/// <summary>FR-374: <c>flow.posting-duplicate</c>, vetoing the scout when the run's <c>posting</c> input is marked
+/// <c>DUPLICATE</c>. A veto guard gets no facts (the engine evaluates <c>veto:</c> guards with an empty fact bag), so it reads
+/// the input from the run, as a real duplicate check reads the project's data.</summary>
+public sealed class PostingDuplicateGuard(Tevrin.Engine.Runtime.Persistence.IEngineDbContext db) : IGuard
+{
+    public async Task<GuardResult> EvaluateAsync(GuardContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var postings = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
+            db.Artifacts.Where(a => a.PipelineRunId == context.RunId && a.Type == "posting").Select(a => a.Content), cancellationToken);
+        return postings.Any(p => p.Contains("DUPLICATE", StringComparison.Ordinal)) ? GuardResult.Fail("The posting was already seen.") : GuardResult.Pass;
+    }
+}
+
+/// <summary>FR-377: <c>flow.article-complete</c>, rejecting an article that still holds a <c>TODO</c>.</summary>
+public sealed class ArticleCompleteGuard : IGuard
+{
+    public const string Reason = "The article still has a TODO.";
+
+    public Task<GuardResult> EvaluateAsync(GuardContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var output = context.Facts.Get<StageOutputFact>()?.Content ?? string.Empty;
+        return Task.FromResult(output.Contains("TODO", StringComparison.Ordinal) ? GuardResult.Fail(Reason) : GuardResult.Pass);
+    }
+}
+
 /// <summary>FR-355: the <c>flow.qa-score-valid</c> guard: a zero score is refused (so the scorer escalates).</summary>
 public sealed class QaScoreGuard : IGuard
 {
@@ -629,6 +685,8 @@ public static class FixtureFlowApp
             s.AddPipelineStageHandler<QaTally>(FlowFixturePack.QaTallyHandler);
             s.AddPipelineGuard<QaScoreGuard>(FlowFixturePack.QaScoreGuard);
             s.AddPipelineGuard<CallResolvedGuard>(FlowFixturePack.CallResolvedGuard);
+            s.AddPipelineGuard<ArticleCompleteGuard>(FlowFixturePack.ArticleCompleteGuard);
+            s.AddPipelineGuard<PostingDuplicateGuard>(FlowFixturePack.PostingDuplicateGuard);
             s.AddSingleton<TrendLog>();
             s.AddPipelineStageHandler<TrendTally>(FlowFixturePack.TrendTallyHandler);
             s.AddSingleton<OnCallLog>();

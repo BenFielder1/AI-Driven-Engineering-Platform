@@ -1,0 +1,138 @@
+# FR-380 (M76): one job application per run, engine-controlled, many runs at once (D-0.9.0-3). The job scout structures
+# the posting (a duplicate is vetoed, §4.78); the fit scorer maps requirements to master CV evidence (§4.79 E1–E3); a
+# deterministic score and threshold veto end poor fits; the CV tailor and the cover letter writer are checked by the
+# traceability rules first, then a fact-checker (FR-377; cv-fact-checker and letter-fact-checker share one prompt, D-0.9.0-13), with retry with feedback, capped at 3 attempts, then
+# escalation; a person reviews the rendered application, sends it themselves and marks it sent; the tracker records it.
+# Nothing leaves Tevrin: no stage lists tools, and no handler is external (FR-388).
+pipeline: job-application
+version: 1
+title: Job application
+triggers:
+  - { kind: manual }
+  - { kind: webhook, input: job_posting }
+approval_modes: [strict, advisory]
+default_approval_mode: advisory
+start: [scout]
+concurrency: { runs: many }
+
+artifacts:
+  master_cv:          { title: Master CV, format: json, schema: master_cv.schema.json, approval: required, cascade: none, scope: project }
+  candidate_contact:  { title: Contact details, format: json, schema: candidate_contact.schema.json, approval: required, cascade: none, scope: project }
+  search_profile:     { title: Search profile, format: json, schema: search_profile.schema.json, approval: required, cascade: none, scope: project }
+  job_posting:        { title: Job posting, format: json, schema: job_posting.schema.json, approval: auto_lock, cascade: downstream, input: true }
+  submission:         { title: Mark sent, format: json, schema: submission.schema.json, approval: auto_lock, cascade: none, input: true }
+  job:                { title: Job, format: json, schema: job.schema.json, approval: auto_lock, cascade: downstream }
+  fit_assessment:     { title: Fit assessment, format: json, schema: fit_assessment.schema.json, approval: auto_lock, cascade: downstream }
+  fit:                { title: Fit, format: json, schema: fit.schema.json, approval: auto_lock, cascade: downstream }
+  tailored_cv:        { title: Tailored CV, format: json, schema: tailored_cv.schema.json, approval: auto_lock, cascade: downstream }
+  cover_letter:       { title: Cover letter, format: json, schema: cover_letter.schema.json, approval: auto_lock, cascade: downstream }
+  application_pack:   { title: Application pack, format: markdown, approval: required, cascade: downstream }
+  application_record: { title: Application record, format: json, schema: application_record.schema.json, approval: auto_lock, cascade: none }
+
+statuses:
+  scouting:   { generic: active }
+  assessing:  { generic: active }
+  scoring:    { generic: active }
+  tailoring:  { generic: active }
+  writing:    { generic: active }
+  rendering:  { generic: active }
+  reviewing:  { generic: active }
+  tracking:   { generic: active }
+  tracked:    { generic: completed }
+
+stages:
+  - id: scout
+    title: Scout the posting
+    status: scouting
+    agent: { key: job-scout, prompt: careers.job-scout }
+    inputs: [job_posting, search_profile]
+    output: job
+    requires:
+      - { input: job_posting }
+      - { guard: careers.master-cv-valid }
+    veto:
+      - { guard: careers.duplicate-posting }
+    on_veto: { end: vetoed }
+
+  - id: assess
+    title: Assess the fit
+    status: assessing
+    agent: { key: fit-scorer, prompt: careers.fit-scorer }
+    inputs: [job, master_cv, search_profile]
+    output: fit_assessment
+    validate:
+      - { guard: careers.fit-evidence }
+    on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
+
+  - id: score
+    title: Score the fit
+    status: scoring
+    handler: careers.fit-score
+    inputs: [job, fit_assessment, search_profile]
+    output: fit
+    veto:
+      - { guard: careers.fit-threshold }
+    on_veto: { end: vetoed }
+
+  - id: tailor
+    title: Tailor the CV
+    status: tailoring
+    agent: { key: cv-tailor, prompt: careers.cv-tailor }
+    inputs: [master_cv, job, fit, search_profile]
+    output: tailored_cv
+    agents:
+      - { key: cv-fact-checker, job_type: careers.cv-fact-check, prompt: careers.fact-checker, inputs: [master_cv, job] }
+    validate:
+      - { guard: careers.cv-traceability }
+      - { agent: cv-fact-checker }
+    on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
+    feedback: { inject: true, limit: 20 }
+
+  - id: letter
+    title: Write the cover letter
+    status: writing
+    agent: { key: cover-letter-writer, prompt: careers.cover-letter-writer }
+    inputs: [master_cv, job, fit, tailored_cv, search_profile]
+    output: cover_letter
+    agents:
+      - { key: letter-fact-checker, job_type: careers.letter-fact-check, prompt: careers.fact-checker, inputs: [master_cv, job] }
+    validate:
+      - { guard: careers.letter-traceability }
+      - { agent: letter-fact-checker }
+    on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
+    feedback: { inject: true, limit: 20 }
+
+  - id: render
+    title: Render the application
+    status: rendering
+    handler: careers.render-application
+    inputs: [tailored_cv, cover_letter, candidate_contact, job, fit]
+    output: application_pack
+
+  - id: review
+    title: Review and send it yourself
+    status: reviewing
+    gate: { type: application_approval, modes: [strict, advisory], approves: application_pack }
+    # max_iterations counts tailor's entries: the first tailoring plus three rejections; a fourth rejection fails the run.
+    on_reject: { to: tailor, max_iterations: 4 }
+
+  - id: track
+    title: Track the application
+    status: tracking
+    handler: careers.track
+    inputs: [job, fit, job_posting, submission]
+    output: application_record
+    requires:
+      - { input: submission }
+
+outcomes:
+  - metric: interview
+    title: Got an interview
+    kind: probability_brier
+    target: { stage: assess }
+    prediction: { artifact: fit_assessment, path: interviewProbability }
+  - metric: offer
+    title: Got an offer
+    kind: probability_brier
+    target: { stage: assess }
+    prediction: { artifact: fit_assessment, path: offerProbability }

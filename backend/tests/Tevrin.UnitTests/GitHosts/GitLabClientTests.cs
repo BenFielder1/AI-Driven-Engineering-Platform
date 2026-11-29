@@ -120,7 +120,7 @@ public class GitLabClientTests
         var (client, handler) = Client((_, _) => Json(HttpStatusCode.OK,
             """{"access_token":"gla-access","token_type":"Bearer","expires_in":7200,"refresh_token":"glr-refresh","scope":"api write_repository openid profile email","created_at":1}"""));
 
-        var tokens = await client.ExchangeCodeAsync("app-id", "app-secret", "the-code", "https://aide.example/api/auth/gitlab/callback", "verifier-123", Ct);
+        var tokens = await client.ExchangeCodeAsync("app-id", "app-secret", "the-code", "https://tevrin.example/api/auth/gitlab/callback", "verifier-123", Ct);
 
         Assert.Equal(("gla-access", "glr-refresh", 7200L), (tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresIn!.Value));
         Assert.Contains("write_repository", tokens.Scopes);
@@ -137,7 +137,7 @@ public class GitLabClientTests
     {
         var (client, _) = Client((_, _) => Json(HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"The provided authorization grant is invalid"}"""));
 
-        var ex = await Assert.ThrowsAsync<GitLabApiException>(() => client.RefreshAsync("id", "secret", "old-refresh", "https://aide.example/cb", Ct));
+        var ex = await Assert.ThrowsAsync<GitLabApiException>(() => client.RefreshAsync("id", "secret", "old-refresh", "https://tevrin.example/cb", Ct));
 
         Assert.Equal((400, "invalid_grant"), (ex.Status, ex.OauthError));
     }
@@ -147,7 +147,7 @@ public class GitLabClientTests
     {
         var (client, _) = Client((_, _) => Json(HttpStatusCode.OK, "{}"));
 
-        var url = client.AuthorizeUrl("app-id", "https://aide.example/api/auth/gitlab/callback", "st", "challenge");
+        var url = client.AuthorizeUrl("app-id", "https://tevrin.example/api/auth/gitlab/callback", "st", "challenge");
 
         Assert.StartsWith("https://gitlab.acme.example/gitlab/oauth/authorize?", url.AbsoluteUri, StringComparison.Ordinal);
         var query = Uri.UnescapeDataString(url.Query);

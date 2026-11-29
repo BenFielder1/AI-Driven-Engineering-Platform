@@ -58,7 +58,7 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
         var status = JsonSerializer.Deserialize<AdminGitHubAppDto>(text, ApiSession.Json)!;
 
         Assert.Equal((GitHubAppStatus.Configured, GitHubAppSource.Configuration, GitHubAppHarness.AppId, GitHubAppHarness.Slug), (status.Status, status.Source, status.AppId, status.Slug));
-        Assert.Equal("https://github.com/apps/aide-test/installations/new", status.InstallUrl);
+        Assert.Equal("https://github.com/apps/tevrin-test/installations/new", status.InstallUrl);
         Assert.Equal(("acme", GitHubOwnerType.Organization, true), (status.OwnerLogin, status.OwnerType, status.CanCreateRepositories));
         Assert.Equal("write", status.Permissions["contents"]);
         Assert.DoesNotContain(GitHubAppHarness.ClientSecret, text, StringComparison.Ordinal);
@@ -96,12 +96,12 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
         harness.Api.On(HttpMethod.Post, "/app-manifests/manifest-code/conversions", HttpStatusCode.Created, JsonSerializer.Serialize(new
         {
             id = 777001,
-            slug = "aide-localhost",
+            slug = "tevrin-localhost",
             owner = new { login = "ben", type = "User" },
             client_id = "Iv23manifestClient",
             client_secret = secret,
             pem,
-            html_url = "https://github.com/apps/aide-localhost",
+            html_url = "https://github.com/apps/tevrin-localhost",
             permissions = new { contents = "write", administration = "write", metadata = "read" },
         }));
 
@@ -110,8 +110,8 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
         Assert.Equal("/admin/integrations?github=configured", callback.Headers.Location?.OriginalString);
         var status = await ProjectApi.ReadAsync<AdminGitHubAppDto>(await admin.Client.GetAsync(U("/api/admin/integrations/github"), Ct));
-        Assert.Equal((GitHubAppStatus.Configured, GitHubAppSource.Database, 777001L, "aide-localhost", "ben"), (status.Status, status.Source, status.AppId, status.Slug, status.OwnerLogin));
-        Assert.Equal(("https://github.com/apps/aide-localhost/installations/new", true), (status.InstallUrl, status.CanCreateRepositories));
+        Assert.Equal((GitHubAppStatus.Configured, GitHubAppSource.Database, 777001L, "tevrin-localhost", "ben"), (status.Status, status.Source, status.AppId, status.Slug, status.OwnerLogin));
+        Assert.Equal(("https://github.com/apps/tevrin-localhost/installations/new", true), (status.InstallUrl, status.CanCreateRepositories));
 
         // Stored encrypted (per-purpose Data Protection), never in clear text.
         var row = await ProjectApi.WithDbAsync(harness.App, db => db.GitHubApps.AsNoTracking().SingleAsync(Ct));
@@ -184,16 +184,16 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
         harness.Api.On(HttpMethod.Post, "/app-manifests/manifest-code/conversions", HttpStatusCode.Created, JsonSerializer.Serialize(new
         {
             id = GitHubAppHarness.AppId,
-            slug = "aide-localhost",
+            slug = "tevrin-localhost",
             owner = new { login = "ben", type = "User" },
             client_id = "Iv23manifestClient",
             client_secret = "manifest-client-secret-abcdef",
             pem = harness.Key.ExportRSAPrivateKeyPem(),
-            html_url = "https://github.com/apps/aide-localhost",
+            html_url = "https://github.com/apps/tevrin-localhost",
             permissions = new { contents = "write", administration = "write", metadata = "read" },
         }));
 
-        // Registered as aide-localhost, renamed on GitHub since: GET /app reports the new slug.
+        // Registered as tevrin-localhost, renamed on GitHub since: GET /app reports the new slug.
         harness.Api.On(HttpMethod.Get, "/app", HttpStatusCode.OK, AppJson(GitHubAppHarness.AppId, "tevrin-localhost"));
         var callback = await admin.Client.GetAsync(U($"/api/admin/integrations/github/callback?code=manifest-code&state={Uri.EscapeDataString(started.State)}"), Ct);
         Assert.Equal("/admin/integrations?github=configured", callback.Headers.Location?.OriginalString);
@@ -217,7 +217,7 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
 
             var status = await ProjectApi.ReadAsync<AdminGitHubAppDto>(await admin.Client.GetAsync(U("/api/admin/integrations/github"), Ct));
 
-            Assert.Equal((GitHubAppHarness.Slug, "https://github.com/apps/aide-test/installations/new"), (status.Slug, status.InstallUrl));
+            Assert.Equal((GitHubAppHarness.Slug, "https://github.com/apps/tevrin-test/installations/new"), (status.Slug, status.InstallUrl));
         }
 
         await using var other = GitHubAppHarness.Create(factory);
@@ -329,7 +329,7 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
         var connection = JsonSerializer.Deserialize<GitHubConnectionDto>(text, ApiSession.Json)!;
 
         Assert.Equal((true, "octo", githubId, GitHubConnectionStatus.Valid), (connection.Connected, connection.Login, connection.GithubUserId, connection.Status));
-        Assert.Equal("https://github.com/apps/aide-test/installations/new", connection.InstallUrl);
+        Assert.Equal("https://github.com/apps/tevrin-test/installations/new", connection.InstallUrl);
         Assert.Equal(
             [
                 new GitHubInstallationDto(UserInstallation, new GitHubAccountDto("octo", GitHubOwnerType.User), GitHubRepositorySelection.Selected, "https://github.com/settings/installations/2001", GitHubPagesAccess.Missing),
@@ -572,7 +572,7 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
         var body = await Problems.AssertAsync(
             await harness.User.Client.GetAsync(U("/api/me/github/repos/acme/secret/refs"), Ct), HttpStatusCode.Conflict, ErrorCodes.GitHubAppNotInstalled);
 
-        Assert.Equal("https://github.com/apps/aide-test/installations/new", body.GetProperty("installUrl").GetString());
+        Assert.Equal("https://github.com/apps/tevrin-test/installations/new", body.GetProperty("installUrl").GetString());
     }
 
     // ---------------------------------------------------------------- FR-81 create repository
@@ -634,7 +634,7 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
         var body = await Problems.AssertAsync(
             await harness.User.Client.PostAsJsonAsync("/api/me/github/repos", new { owner = "globex", name = "todo-app", @private = true }, Ct), HttpStatusCode.Conflict, ErrorCodes.GitHubAppNotInstalled);
 
-        Assert.Equal("https://github.com/apps/aide-test/installations/new", body.GetProperty("installUrl").GetString());
+        Assert.Equal("https://github.com/apps/tevrin-test/installations/new", body.GetProperty("installUrl").GetString());
         Assert.DoesNotContain(harness.Harness.Api.Requests, r => r.Method == "POST" && r.Path.EndsWith("/repos", StringComparison.Ordinal));
     }
 
@@ -745,7 +745,7 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
             HttpStatusCode.Conflict,
             ErrorCodes.GitHubAppNotInstalled);
 
-        Assert.Equal("https://github.com/apps/aide-test/installations/new", body.GetProperty("installUrl").GetString());
+        Assert.Equal("https://github.com/apps/tevrin-test/installations/new", body.GetProperty("installUrl").GetString());
         Assert.False(await ProjectApi.WithDbAsync(harness.Harness.App, db => db.Projects.AnyAsync(p => p.Name == name, Ct)));
     }
 
@@ -843,7 +843,7 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
 
         var body = await Problems.AssertAsync(
             await owner.Client.PostAsync(U($"/api/projects/{project.Id}/settings/git/switch-to-app"), null, Ct), HttpStatusCode.Conflict, ErrorCodes.GitHubAppNotInstalled);
-        Assert.Equal("https://github.com/apps/aide-test/installations/new", body.GetProperty("installUrl").GetString());
+        Assert.Equal("https://github.com/apps/tevrin-test/installations/new", body.GetProperty("installUrl").GetString());
         Assert.Equal(GitProvider.GithubPat, (await ProjectApi.WithDbAsync(harness.App, db => db.ProjectGitSettings.AsNoTracking().SingleAsync(s => s.ProjectId == project.Id, Ct))).Provider);
     }
 

@@ -100,8 +100,8 @@ public class RolloutRulesTests
 
     [Theory]
     [InlineData("Render: the pre-deploy command failed (pre_deploy_failed).", true)]
-    [InlineData("The Fake pre-deploy migration failed: the commit contains .aide-fake/fail-migration.", true)]
-    [InlineData("The Fake build failed: the commit contains .aide-fake/fail-build.", false)]
+    [InlineData("The Fake pre-deploy migration failed: the commit contains .tevrin-fake/fail-migration.", true)]
+    [InlineData("The Fake build failed: the commit contains .tevrin-fake/fail-build.", false)]
     [InlineData(null, false)]
     public void FR154_A_pre_deploy_failure_is_recognised(string? message, bool expected) =>
         Assert.Equal(expected, RolloutRules.IsPreDeployFailure(message));

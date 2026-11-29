@@ -12,8 +12,8 @@ namespace Tevrin.Infrastructure.Deployments;
 /// Setup creates <c>fake_&lt;platform&gt;_&lt;name&gt;</c> (or links the id given) with production URL
 /// <c>https://&lt;name&gt;-&lt;component&gt;.&lt;platform&gt;.test</c> and, where the platform has previews, a stable preview
 /// URL. A deployment is <c>ready</c> after 2 polls at <c>https://fake-&lt;sha8&gt;-&lt;component&gt;.&lt;platform&gt;.test</c>;
-/// it fails when the deployed commit contains <c>.aide-fake/fail-build</c>, and a backend's pre-deploy fails on
-/// <c>.aide-fake/fail-migration</c>. The outcome is encoded in the deployment id (survives a restart); polls are counted in
+/// it fails when the deployed commit contains <c>.tevrin-fake/fail-build</c>, and a backend's pre-deploy fails on
+/// <c>.tevrin-fake/fail-migration</c>. The outcome is encoded in the deployment id (survives a restart); polls are counted in
 /// memory. Deployments are recorded with provider <c>fake</c>. Groups (§4.28): one shared id,
 /// <c>fake_&lt;platform&gt;_project_&lt;name&gt;</c>; a name starting <c>fake-exists</c> already exists; a token containing
 /// <c>no_access</c> reaches no project; a token starting <c>fake_fail_web</c> fails to create a <c>-web</c> part.

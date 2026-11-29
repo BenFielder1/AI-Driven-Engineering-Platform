@@ -8,7 +8,12 @@ namespace Tevrin.Engine.Domain.Pipelines;
 public sealed record FanOutBranch(string Label, string? AgentKey);
 
 /// <summary>FR-346: one branch output given to an aggregate stage, labelled with its branch or variant.</summary>
-public sealed record AggregateItem(string Label, string Content);
+public sealed record AggregateItem(string Label, string Content)
+{
+    /// <summary>FR-376 (0.9.0): a <c>from_runs</c> item's run's current declared outcomes, when the input has
+    /// <c>with_outcomes: true</c>; <c>null</c> otherwise (and for every other list).</summary>
+    public IReadOnlyList<RunOutcome>? Outcomes { get; init; }
+}
 
 /// <summary>FR-346: the typed list an aggregate stage's handler, and its <c>disagreement</c> guard, receive as a fact.</summary>
 public sealed record AggregateListFact(IReadOnlyList<AggregateItem> Items);

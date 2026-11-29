@@ -82,7 +82,8 @@ describe('FR-362: Start run and Submit input', () => {
     await waitFor(() => {
       expect(runControlDb.lastStart).toEqual({ pipelineId: 'impulse-coach', approvalMode: null, inputs: null })
     })
-    expect(await screen.findByRole('button', { name: 'Submit input' })).toBeInTheDocument()
+    // FR-389: the run waits on its one missing input, so the control takes that input's title.
+    expect(await screen.findByRole('button', { name: 'Session log' })).toBeInTheDocument()
   })
 
   it('FR362_flat_schema_gets_a_generated_form_validated_from_the_schema', async () => {

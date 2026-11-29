@@ -29,12 +29,23 @@ export const pipelinesDb = {
   promptStats: [] as (Schemas['PromptStatsDto'] & { pipelineId: string; projectId: string })[],
   /** FR-301 test knob: runs whose pinned definition this build can't run (decisions answer DEFINITION_UNAVAILABLE). */
   unavailableRuns: new Set<string>(),
+  /**
+   * FR-352, FR-372: project-scope artifact versions by `projectArtifactKey(projectId, key)`, oldest first (one history
+   * per project and key, shared by every pipeline declaring the key, D-0.8.0-19).
+   */
+  projectArtifacts: new Map<string, Schemas['PipelineArtifactVersionDto'][]>(),
+  /** FR-353, FR-374: outcome scores of every run, oldest first. */
+  outcomes: [] as Schemas['OutcomeScoreDto'][],
 }
+
+export const projectArtifactKey = (projectId: string, key: string) => `${projectId}:${key}`
 
 export function resetPipelinesDb() {
   pipelinesDb.runs = []
   pipelinesDb.promptStats = []
   pipelinesDb.unavailableRuns = new Set()
+  pipelinesDb.projectArtifacts = new Map()
+  pipelinesDb.outcomes = []
 }
 
 let clock = Date.parse('2026-11-01T09:00:00Z')

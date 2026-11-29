@@ -258,7 +258,7 @@ public sealed class DeploymentFlowTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR90_FR91_A_Fake_build_with_aide_fake_fail_build_is_a_critical_finding_and_a_failed_production_deployment_keeps_the_release()
+    public async Task FR90_FR91_A_Fake_build_with_tevrin_fake_fail_build_is_a_critical_finding_and_a_failed_production_deployment_keeps_the_release()
     {
         // A high agent score: the decision can still be release_eligible when the score clears the threshold (FR-90).
         var app = FakeApp(score: 0.99m);
@@ -412,8 +412,8 @@ public sealed class DeploymentFlowTests(TevrinApiFactory factory)
     public async Task FR90_A_Vercel_preview_build_error_records_the_build_log_tail()
     {
         var vercel = new FakeGitHubApi()
-            .On(HttpMethod.Post, "/v13/deployments", HttpStatusCode.OK, """{"id":"dpl_1","url":"todo-git-aide.vercel.app","readyState":"QUEUED","inspectorUrl":"https://vercel.com/acme/todo/dpl_1"}""")
-            .On(HttpMethod.Get, "/v13/deployments/dpl_1", HttpStatusCode.OK, """{"id":"dpl_1","url":"todo-git-aide.vercel.app","readyState":"ERROR","errorMessage":"Command \"npm run build\" exited with 1"}""")
+            .On(HttpMethod.Post, "/v13/deployments", HttpStatusCode.OK, """{"id":"dpl_1","url":"todo-git-tevrin.vercel.app","readyState":"QUEUED","inspectorUrl":"https://vercel.com/acme/todo/dpl_1"}""")
+            .On(HttpMethod.Get, "/v13/deployments/dpl_1", HttpStatusCode.OK, """{"id":"dpl_1","url":"todo-git-tevrin.vercel.app","readyState":"ERROR","errorMessage":"Command \"npm run build\" exited with 1"}""")
             .On(HttpMethod.Get, "/v3/deployments/dpl_1/events", HttpStatusCode.OK,
                 """[{"type":"stderr","created":3,"payload":{"text":"Type error: Type 'number' is not assignable to type 'string'."}},{"type":"stdout","created":1,"payload":{"text":"Running \"npm run build\""}},{"type":"stdout","created":2,"text":"Failed to compile."},{"type":"stdout","created":4,"text":"debug: key=build-secret-0123456789"}]""");
         var (app, owner, project, versionId) = await VercelBoundAsync(vercel);
@@ -427,7 +427,7 @@ public sealed class DeploymentFlowTests(TevrinApiFactory factory)
         await DeploymentHarness.SettleAsync(app, (await DeploymentHarness.JobOfAsync(app, project.Id, deployment.Id)).Id);
 
         var failed = await DeploymentHarness.DeploymentAsync(app, deployment.Id);
-        Assert.Equal((DeploymentStatus.Error, ErrorCodes.PlatformError, "https://todo-git-aide.vercel.app", "dpl_1"), (failed.Status, failed.ErrorCode, failed.Url, failed.ProviderDeploymentId));
+        Assert.Equal((DeploymentStatus.Error, ErrorCodes.PlatformError, "https://todo-git-tevrin.vercel.app", "dpl_1"), (failed.Status, failed.ErrorCode, failed.Url, failed.ProviderDeploymentId));
         Assert.StartsWith("Running \"npm run build\"\nFailed to compile.\nType error: Type 'number' is not assignable to type 'string'.\n", failed.BuildLogTail, StringComparison.Ordinal);
         Assert.DoesNotContain("build-secret-0123456789", failed.BuildLogTail, StringComparison.Ordinal);
         var create = JsonDocument.Parse(Assert.Single(vercel.Requests, r => r.Method == "POST" && r.Path == "/v13/deployments").Body).RootElement;
@@ -470,7 +470,7 @@ public sealed class DeploymentFlowTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR91_Without_Vercels_own_deployment_AIDE_creates_production_after_the_adoption_window()
+    public async Task FR91_Without_Vercels_own_deployment_Tevrin_creates_production_after_the_adoption_window()
     {
         var vercel = new FakeGitHubApi()
             .On(HttpMethod.Get, "/v6/deployments", HttpStatusCode.OK, """{"deployments":[]}""")

@@ -101,7 +101,7 @@ public class SourceOfTruthDefinitionTests
         Assert.Contains(Errors(WithSource.Replace("scope: project", "scope: team", StringComparison.Ordinal)), e => e.Code == DefinitionErrorCodes.Parse);
 
     [Fact]
-    public void FR352_fixture_cv_is_valid_engine_controlled_and_declares_master_cv_project_scope()
+    public void FR352_fixture_cv_is_valid_engine_controlled_and_declares_fixture_cv_master_project_scope()
     {
         var registry = new PipelineRegistry([new FixtureCvPack()], [], Array.Empty<JobHandlerRegistration>());
 
@@ -110,7 +110,26 @@ public class SourceOfTruthDefinitionTests
         Assert.Equal(RunControl.Engine, registry.RunControlOf(FixtureCvPack.PipelineId));
         // FR-360 (M71d): fixture-cv gained the external submit stage.
         Assert.Equal(["score", "tailor", "submit"], loaded.Definition!.Stages.Select(s => s.Id));
-        Assert.Equal(ArtifactScope.Project, loaded.Definition.FindArtifact("master_cv")!.Scope);
+        Assert.Equal(ArtifactScope.Project, loaded.Definition.FindArtifact("fixture_cv_master")!.Scope);
+    }
+
+    /// <summary>
+    /// FR-352, D-0.8.0-19: project-scope keys are project-wide, so the shipped packs and the fixture packs the integration
+    /// host adds beside them must never declare one key two ways (the later pipeline would be refused). fixture-cv's key is
+    /// <c>fixture_cv_master</c> since the careers pack's JSON <c>master_cv</c> (0.9.0).
+    /// </summary>
+    [Fact]
+    public void FR352_the_shipped_packs_and_fixture_cv_register_together_with_no_project_scope_clash()
+    {
+        var registry = new PipelineRegistry(
+            [new SdlcPack(), new Tevrin.Pack.Coach.CoachPack(), new Tevrin.Pack.Careers.CareersPack(), new FixtureCvPack()], [], Array.Empty<JobHandlerRegistration>());
+
+        Assert.Empty(registry.Errors.Select(e => e.Error.ToString()));
+        Assert.Empty(registry.Definitions.SelectMany(d => d.Errors).Select(e => e.ToString()));
+        foreach (var pipeline in new[] { FixtureCvPack.PipelineId, Tevrin.Pack.Careers.CareersPack.ApplicationPipelineId, Tevrin.Pack.Coach.CoachPack.PipelineId })
+        {
+            Assert.True(registry.TryGet(pipeline, out _), pipeline);
+        }
     }
 
     [Fact]
@@ -135,7 +154,7 @@ public class SourceOfTruthDefinitionTests
         var mismatch = new PipelineRegistry([new FixtureCvPack(), new SharedCvPack("fixture-cv-json", "json")], [], Array.Empty<JobHandlerRegistration>());
         Assert.Empty(mismatch.Errors.Where(e => e.Error.Code != DefinitionErrorCodes.ScopeInput).Select(e => e.Error.ToString()));
         var error = Assert.Single(mismatch.Errors);
-        Assert.Equal(("fixture-cv-json", DefinitionErrorCodes.ScopeInput, "artifacts.master_cv"),
+        Assert.Equal(("fixture-cv-json", DefinitionErrorCodes.ScopeInput, "artifacts.fixture_cv_master"),
             (error.Source.Definition!.Pipeline, error.Error.Code, error.Error.Path));
         Assert.Contains("'fixture-cv'", error.Error.Message, StringComparison.Ordinal);
         Assert.Contains("'fixture-cv-json'", error.Error.Message, StringComparison.Ordinal);
@@ -146,7 +165,7 @@ public class SourceOfTruthDefinitionTests
         Assert.Empty(same.Errors.Select(e => e.Error.ToString()));
     }
 
-    /// <summary>A second pipeline declaring the project-scope <c>master_cv</c> with <paramref name="format"/>.</summary>
+    /// <summary>A second pipeline declaring the project-scope <c>fixture_cv_master</c> with <paramref name="format"/>.</summary>
     private sealed class SharedCvPack(string id, string format) : IPipelinePack
     {
         public string Id => id;
@@ -162,7 +181,7 @@ public class SourceOfTruthDefinitionTests
                 default_approval_mode: advisory
                 start: [score]
                 artifacts:
-                  master_cv: { title: Master CV, format: {{format}}, approval: required, cascade: none, scope: project }
+                  fixture_cv_master: { title: Master CV, format: {{format}}, approval: required, cascade: none, scope: project }
                   out: { title: Out, format: markdown, approval: auto_lock, cascade: none }
                 statuses:
                   scoring: { generic: active }
@@ -172,10 +191,10 @@ public class SourceOfTruthDefinitionTests
                     title: Score
                     status: scoring
                     agent: { key: scorer, prompt: {{id}}.score }
-                    inputs: [master_cv]
+                    inputs: [fixture_cv_master]
                     output: out
                 """);
-            registry.AddPrompt(id + ".score", "---\nversion: s1\n---\nYou score.\n<!-- user -->\n<cv>{{MASTER_CV?}}</cv>\n");
+            registry.AddPrompt(id + ".score", "---\nversion: s1\n---\nYou score.\n<!-- user -->\n<cv>{{FIXTURE_CV_MASTER?}}</cv>\n");
         }
     }
 }

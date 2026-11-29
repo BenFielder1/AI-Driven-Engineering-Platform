@@ -190,3 +190,5 @@ kubectl --context docker-desktop delete namespace aide
 
 Rollback: the old namespace is untouched until you delete it. Tear down the new one with `teardown-local.sh`, then scale
 the old one back up and recreate its `web` service (`kubectl apply -k` on the 0.7.0 manifests).
+
+Next: [upgrading to 0.9.0](upgrading-to-0.9.0.md), which removes the old names this runbook renames.

@@ -222,4 +222,57 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
 
     /// <summary>The final score of a seeded run as it appears in a prompt (its v2).</summary>
     private static string Final(string score) => $"{{\"mean\": \"{score}\"}}";
+
+    /// <summary>FR-376: an outcome score row on the seeded <c>fixture-qa</c> run started at <paramref name="startedAt"/>
+    /// (about its final scores version).</summary>
+    private static Task<bool> SeedOutcomeAsync(
+        WebApplicationFactory<Program> app, Guid projectId, DateTimeOffset startedAt, string metric, double value, double? prediction, double score,
+        bool declared = true, DateTimeOffset? superseded = null) =>
+        ProjectApi.WithDbAsync(app, async db =>
+        {
+            var run = await db.PipelineRuns.AsNoTracking().SingleAsync(r => r.ProjectId == projectId && r.PipelineId == FlowFixturePack.Qa && r.StartedAt == startedAt, Ct);
+            var final = await db.Artifacts.AsNoTracking().SingleAsync(a => a.PipelineRunId == run.Id && a.Version == 2, Ct);
+            db.OutcomeScores.Add(new OutcomeScore
+            {
+                PipelineRunId = run.Id,
+                ArtifactId = final.Id,
+                Metric = metric,
+                Kind = prediction is null ? OutcomeScoreKind.Number : OutcomeScoreKind.ProbabilityBrier,
+                Value = value,
+                Prediction = prediction,
+                Score = score,
+                ObservedAt = Six.AddDays(-1),
+                Source = "user:test",
+                CreatedAt = Six.AddDays(-1),
+                MetricDeclared = declared,
+                SupersededAt = superseded,
+            });
+            await db.SaveChangesAsync(Ct);
+            return true;
+        });
+
+    [Fact]
+    public async Task FR376_fixture_trends_with_outcomes_gives_each_list_item_its_runs_current_outcomes()
+    {
+        var clock = new TriggerClock(Six);
+        var analyst = new RecordingResponder("trend-analyst", "Interviews are up.");
+        await using var app = Create(factory, clock, analyst);
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var id = fixture.Project.Id;
+        var scored = await SeedQaRunAsync(app, id, TimeSpan.FromHours(2), "scored");
+        await SeedQaRunAsync(app, id, TimeSpan.FromDays(2), "unscored");
+        await SeedOutcomeAsync(app, id, scored, "interview", 0, 0.7, 0.49, superseded: Six.AddHours(-3));
+        await SeedOutcomeAsync(app, id, scored, "interview", 1, 0.7, 0.09);
+        await SeedOutcomeAsync(app, id, scored, "won", 1, 0.4, 0.36, declared: false);
+
+        var runId = await StartAsync(fixture, FlowFixturePack.TrendsOutcomes);
+        await FixtureLinearApp.DriveAsync(app, id);
+
+        Assert.Equal(GenericRunStatus.Completed, (await RunAsync(app, runId)).Status);
+        var prompt = Assert.Single(analyst.Prompts);
+        Assert.Contains($"{Final("scored")}\nOutcomes:\n- interview: value 1, prediction 0.7, score 0.09, observed {RunsInputRules.Label(Six.AddDays(-1))}", prompt, StringComparison.Ordinal);
+        Assert.Contains($"{Final("unscored")}\nOutcomes: none recorded", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("score 0.49", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("won:", prompt, StringComparison.Ordinal);
+    }
 }

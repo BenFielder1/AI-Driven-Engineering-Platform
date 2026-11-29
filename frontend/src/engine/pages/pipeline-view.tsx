@@ -9,6 +9,8 @@ import { usePipelineDefinition, usePipelineRun, usePipelineRuns, useRunGates, us
 import type { PipelineRun } from '../api/types'
 import { PromptComparison } from '../components/prompt-comparison'
 import { PipelineFeedback } from '../feedback/pipeline-feedback'
+import { OutcomesPanel } from '../outcomes/outcomes-panel'
+import { ProjectArtifactsSection } from '../project-artifacts/project-artifacts-section'
 import { canManageTriggers, noAccess, type PipelineAccess } from '../run-control/access'
 import { StartRunAction, SubmitInputAction } from '../run-control/run-control-actions'
 import { TriggersSection } from '../triggers/triggers-section'
@@ -79,6 +81,7 @@ function RunDetail({
       >
         <RunSummary run={run} definition={definition.data} />
       </Section>
+      <OutcomesPanel run={run} definition={definition.data} access={access} />
       <Section id="pipeline-stages" title="Stages">
         {stages.isPending ? (
           <LoadingState label="Loading stages…" />
@@ -107,7 +110,8 @@ function RunDetail({
  * FR-306 Pipeline tab: a run picker (newest first), the run summary, its stage list, timeline and artifacts, and the
  * pipeline's prompt versions. Everything is rendered from the run's definition and data (FR-305), so any pipeline
  * renders here unchanged. States: loading, empty ("No runs yet"), error and not found. 0.8.0: Start run and Submit
- * input (FR-362), Feedback (FR-365) and Triggers (FR-366), each shown only to the roles `access` allows.
+ * input (FR-362), Feedback (FR-365) and Triggers (FR-366), each shown only to the roles `access` allows. 0.9.0: Project
+ * artifacts (FR-372), for the source-of-truth artifacts the pipelines declare.
  */
 export function PipelineView({
   projectId,
@@ -174,6 +178,7 @@ export function PipelineView({
         <StartRunAction projectId={projectId} access={access} onStarted={onRunChange} />
       </div>
       {body}
+      <ProjectArtifactsSection projectId={projectId} access={access} />
       <Section id="pipeline-feedback" title="Feedback">
         <PipelineFeedback projectId={projectId} access={access} defaultPipelineId={shownPipelineId} />
       </Section>

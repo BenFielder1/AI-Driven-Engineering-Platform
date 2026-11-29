@@ -50,8 +50,8 @@ public enum ReleaseVersionStatus
 /// <summary>
 /// FR-65 merge strategy. Wire values: <c>tevrin_merges</c>, <c>manual</c>; FR-140 (Bitbucket only): <c>fast_forward</c> and
 /// <c>squash</c>, which are <c>tevrin_merges</c> with Bitbucket's <c>merge_strategy</c> of that name (<c>tevrin_merges</c>
-/// sends <c>merge_commit</c>). FR-326, D-0.8.0-10: <c>aide_merges</c> (0.7.0 and earlier) is still read as
-/// <c>tevrin_merges</c> until 0.9.0.
+/// sends <c>merge_commit</c>). FR-369 (§4.85): <c>aide_merges</c> (0.7.0 and earlier) is read as <c>tevrin_merges</c>
+/// for good in stored payloads (<see cref="EnumStrings"/>); FR-368: as API input it is a 400 <c>VALIDATION</c>.
 /// </summary>
 public enum MergeStrategy
 {

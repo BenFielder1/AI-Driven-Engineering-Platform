@@ -119,7 +119,7 @@ public class SharedProjectProviderTests
     }
 
     [Fact]
-    public async Task FR192_Two_AIDE_projects_with_one_name_dont_share_a_Railway_project()
+    public async Task FR192_Two_Tevrin_projects_with_one_name_dont_share_a_Railway_project()
     {
         var stub = Graphql(("projects(workspaceId", TakenProject));
 

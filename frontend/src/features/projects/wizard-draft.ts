@@ -7,8 +7,6 @@ import { hostSecretFields } from './wizard-host-fields'
  * connection strings are never stored.
  */
 export const WIZARD_DRAFT_KEY = 'tevrin.new-project-wizard.draft'
-/** FR-326: the pre-0.8.0 key, read when WIZARD_DRAFT_KEY is missing; saving or clearing removes it. */
-export const LEGACY_WIZARD_DRAFT_KEY = 'aide.new-project-wizard.draft'
 
 export interface WizardDraft {
   values: WizardValues
@@ -27,7 +25,7 @@ function storage(): Storage | null {
 function read(): string | null {
   try {
     const s = storage()
-    return s?.getItem(WIZARD_DRAFT_KEY) ?? s?.getItem(LEGACY_WIZARD_DRAFT_KEY) ?? null
+    return s?.getItem(WIZARD_DRAFT_KEY) ?? null
   } catch {
     return null
   }
@@ -44,7 +42,6 @@ export function saveWizardDraft(values: WizardValues, step: number): void {
   try {
     const s = storage()
     s?.setItem(WIZARD_DRAFT_KEY, JSON.stringify({ values: withoutSecrets(values), step }))
-    s?.removeItem(LEGACY_WIZARD_DRAFT_KEY)
   } catch {
     // Quota or blocked storage: nothing is kept.
   }
@@ -58,7 +55,6 @@ export function clearWizardDraft(): void {
   try {
     const s = storage()
     s?.removeItem(WIZARD_DRAFT_KEY)
-    s?.removeItem(LEGACY_WIZARD_DRAFT_KEY)
   } catch {
     // Blocked storage: nothing to remove.
   }

@@ -89,7 +89,7 @@ public sealed class GitHubPagesEnvPushTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR145_S8_A_saved_public_database_url_never_leaves_AIDE_and_one_sent_earlier_is_removed()
+    public async Task FR145_S8_A_saved_public_database_url_never_leaves_Tevrin_and_one_sent_earlier_is_removed()
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var access = scope.ServiceProvider.GetRequiredService<DeploymentAccess>();

@@ -133,7 +133,8 @@ export function resetRunControlDb() {
   runControlDb.lastSubmit = null
 }
 
-const allDefinitions = (): Definition[] => [
+/** Every definition the 0.8.0 registry mocks serve (the 0.7.0 ones, replaced by their run-control versions). */
+export const allDefinitions = (): Definition[] => [
   ...pipelineDefinitions.filter((d) => !runControlDb.definitions.some((r) => r.pipelineId === d.pipelineId)),
   ...runControlDb.definitions,
 ]

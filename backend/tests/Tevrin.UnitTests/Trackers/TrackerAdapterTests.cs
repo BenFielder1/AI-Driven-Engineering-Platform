@@ -532,7 +532,7 @@ public class TrackerAdapterTests
     private static GitHubAppCredentials App()
     {
         using var rsa = RSA.Create(2048);
-        return new GitHubAppCredentials(7, "aide-app", "cid", "secret", rsa.ExportRSAPrivateKeyPem(), GitHubAppSource.Database, null, null, "https://github.com/apps/aide-app", null);
+        return new GitHubAppCredentials(7, "tevrin-app", "cid", "secret", rsa.ExportRSAPrivateKeyPem(), GitHubAppSource.Database, null, null, "https://github.com/apps/tevrin-app", null);
     }
 
     private static TrackerStub GitHubAccessStub() => new TrackerStub()
@@ -555,7 +555,7 @@ public class TrackerAdapterTests
 
         var ex = await Assert.ThrowsAsync<TrackerApiException>(() => access.ReadTokenAsync("ghu_user", App(), "o", "r", Ct));
 
-        Assert.Equal((TrackerFailure.AppPermissionMissing, "https://github.com/apps/aide-app"), (ex.Failure, ex.Link));
+        Assert.Equal((TrackerFailure.AppPermissionMissing, "https://github.com/apps/tevrin-app"), (ex.Failure, ex.Link));
     }
 
     [Fact]

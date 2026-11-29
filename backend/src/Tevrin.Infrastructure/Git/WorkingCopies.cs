@@ -1079,7 +1079,7 @@ internal sealed partial class WorkingCopies(IWorkspaceStore workspaces, IGitCli 
 
         var log = await RunAsync(
             root,
-            // FR-326: either trailer (several --grep patterns match any); a pre-0.8.0 commit carries AIDE-Step-Id.
+            // FR-369: either trailer (several --grep patterns match any); a pre-0.8.0 commit carries AIDE-Step-Id.
             ["log", $"refs/heads/{branch}", "--fixed-strings", .. Domain.Execution.CodeGeneration.StepTrailerLines(stepId).Select(line => $"--grep={line}"), "--format=%H", "--"],
             cancellationToken);
         var sha = log.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();

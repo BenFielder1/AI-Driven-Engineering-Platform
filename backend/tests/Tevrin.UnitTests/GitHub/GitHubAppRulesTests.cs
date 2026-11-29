@@ -41,7 +41,7 @@ public class GitHubAppRulesTests
 
     [Theory]
     [InlineData("localhost", "Tevrin (localhost)")]
-    [InlineData("aide.internal.example.com", "Tevrin (aide.internal.example.com)")]
+    [InlineData("app.internal.example.com", "Tevrin (app.internal.example.com)")]
     [InlineData("a-very-long-host-name.example.internal", "Tevrin (a-very-long-host-name.exa)")]
     public void FR80_The_App_is_named_after_the_public_host_within_GitHubs_34_characters(string host, string expected)
     {
@@ -54,7 +54,7 @@ public class GitHubAppRulesTests
     [Fact]
     public void FR80_The_install_and_manage_links_are_on_github_com()
     {
-        Assert.Equal("https://github.com/apps/aide-local/installations/new", GitHubRules.InstallUrl("aide-local"));
+        Assert.Equal("https://github.com/apps/tevrin-local/installations/new", GitHubRules.InstallUrl("tevrin-local"));
         Assert.Equal("https://github.com/settings/installations/7", GitHubRules.ManageInstallationUrl(7, "octo", GitHubOwnerType.User));
         Assert.Equal("https://github.com/organizations/acme/settings/installations/8", GitHubRules.ManageInstallationUrl(8, "acme", GitHubOwnerType.Organization));
     }
@@ -139,8 +139,8 @@ public class GitHubAppRulesTests
     [Fact]
     public void FR82_Commits_are_attributed_to_the_App_bot_with_its_noreply_email()
     {
-        Assert.Equal("aide-local[bot]", GitHubRules.BotLogin("aide-local"));
-        Assert.Equal("9001+aide-local[bot]@users.noreply.github.com", GitHubRules.BotEmail(9001, "aide-local"));
+        Assert.Equal("tevrin-local[bot]", GitHubRules.BotLogin("tevrin-local"));
+        Assert.Equal("9001+tevrin-local[bot]@users.noreply.github.com", GitHubRules.BotEmail(9001, "tevrin-local"));
     }
 
     // ---------------------------------------------------------------- §4.14 rate limits

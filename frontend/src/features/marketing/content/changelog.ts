@@ -23,6 +23,19 @@ export const IN_PREVIEW = 'In preview'
 
 export const changelog: readonly ChangelogEntry[] = [
   {
+    version: '0.9.0',
+    date: null,
+    title: 'Job applications pack',
+    asAide: false,
+    highlights: [
+      'The job applications pack writes a tailored CV and cover letter for a role. Every claim traces back to your master CV and is checked before you review it. Tevrin sends nothing.',
+      'Record what happened to an application, and the outcomes grade the fit predictions. A weekly digest sums them up.',
+      'Project-wide artifacts, such as your master CV, can be added and edited in the pipeline view.',
+      'Breaking: API tokens and sign-ins from before 0.8.0, and the old aide configuration names, stop working. See Upgrading to 0.9.0 in the docs.',
+    ],
+    specHref: docsUrl('history/0.9.0/'),
+  },
+  {
     version: '0.8.0',
     date: '2026-11-28',
     title: 'Coaching pack and engine features',

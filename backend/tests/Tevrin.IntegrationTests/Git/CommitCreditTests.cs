@@ -364,7 +364,7 @@ public sealed class CommitCreditTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR326_A_step_commit_made_before_0_8_0_with_the_AIDE_Step_Id_trailer_is_still_found()
+    public async Task FR369_A_step_commit_made_before_0_8_0_with_the_AIDE_Step_Id_trailer_is_still_found()
     {
         var workingCopies = factory.Services.GetRequiredService<IWorkingCopies>();
         var id = Guid.CreateVersion7();

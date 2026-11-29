@@ -23,7 +23,7 @@ namespace Tevrin.IntegrationTests;
 public sealed class TevrinApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string PostgresImage = "postgres:18";
-    public const string AdminEmail = "bootstrap-admin@aide.test";
+    public const string AdminEmail = "bootstrap-admin@tevrin.test";
     public const string Password = "Passw0rd-test";
 
     /// <summary>Approvals:SigningKey in tests (FR-48).</summary>
@@ -33,10 +33,10 @@ public sealed class TevrinApiFactory : WebApplicationFactory<Program>, IAsyncLif
     public static readonly Uri BaseUri = new("https://localhost");
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder(PostgresImage).Build();
-    private readonly string _keysPath = Path.Combine(Path.GetTempPath(), "aide-tests-keys", Guid.NewGuid().ToString("N"));
+    private readonly string _keysPath = Path.Combine(Path.GetTempPath(), "tevrin-tests-keys", Guid.NewGuid().ToString("N"));
 
     /// <summary>Git working copies (<c>Workspaces:Root</c>) for this factory, deleted with it.</summary>
-    public string WorkspacesRoot { get; } = Path.Combine(Path.GetTempPath(), "aide-tests-workspaces", Guid.NewGuid().ToString("N"));
+    public string WorkspacesRoot { get; } = Path.Combine(Path.GetTempPath(), "tevrin-tests-workspaces", Guid.NewGuid().ToString("N"));
 
     /// <summary>GitHub API base address for tests: unresolvable, so no test can reach the real GitHub. Tests that
     /// need GitHub swap the <c>github</c> HttpClient's handler for a fake.</summary>
@@ -158,7 +158,7 @@ public sealed class TevrinApiFactory : WebApplicationFactory<Program>, IAsyncLif
     /// <summary>A new database on the same server with no migrations applied (every migration is pending).</summary>
     public async Task<string> CreateEmptyDatabaseAsync(CancellationToken cancellationToken)
     {
-        var name = $"aide_{Guid.NewGuid():N}";
+        var name = $"tevrin_{Guid.NewGuid():N}";
         await using (var connection = new NpgsqlConnection(ConnectionString))
         {
             await connection.OpenAsync(cancellationToken);

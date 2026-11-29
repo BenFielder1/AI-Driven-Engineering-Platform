@@ -15487,7 +15487,7 @@
         "tags": [
           "Pipeline runs"
         ],
-        "summary": "FR-353: the run's outcome scores, oldest first, optionally only those about one agent run (agentRunId) or one artifact (artifactKey, with version and variant). 400 VALIDATION for a bad filter.",
+        "summary": "FR-353: the run's outcome scores (FR-374: with declared and supersededAt), oldest first, optionally only those about one agent run (agentRunId) or one artifact (artifactKey, with version and variant). 400 VALIDATION for a bad filter.",
         "operationId": "ListPipelineRunOutcomes",
         "parameters": [
           {
@@ -15580,7 +15580,7 @@
         "tags": [
           "Pipeline runs"
         ],
-        "summary": "FR-353: store an external outcome score for an agent run or artifact version of this run (Contributor). probability_brier scores are (prediction − value)² (§4.74). 400 VALIDATION, 403 FORBIDDEN, 404 NOT_FOUND for a target not in this run.",
+        "summary": "FR-353: store an external outcome score for an agent run or artifact version of this run (Contributor). probability_brier scores are (prediction − value)² (§4.74). FR-374: the declared form { metric, value, observedAt?, note? } records a metric the run's definition declares; the engine resolves its target and prediction (§4.83) and supersedes the run's earlier score for it. Active and completed runs accept both. 400 VALIDATION (also an undeclared metric, or a probability_brier value other than 0 or 1), 403 FORBIDDEN, 404 NOT_FOUND for a target not in this run, 409 OUTCOME_TARGET_MISSING (no current output of the target stage, e.g. not yet run or invalidated by a rollback, or its prediction is missing or outside [0, 1]), DEFINITION_UNAVAILABLE (the run's pinned definition can't be read) or CONFLICT (recorded at the same time). A free-form body with note is 400 VALIDATION.",
         "operationId": "CreatePipelineRunOutcome",
         "parameters": [
           {
@@ -15652,6 +15652,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20424,12 +20434,8 @@
       },
       "CreateOutcomeScoreRequest": {
         "required": [
-          "target",
           "metric",
-          "kind",
-          "value",
-          "observedAt",
-          "source"
+          "value"
         ],
         "type": "object",
         "properties": {
@@ -20439,6 +20445,7 @@
                 "type": "null"
               },
               {
+                "description": "Free-form only (required there): what the score is about.",
                 "$ref": "#/components/schemas/OutcomeTargetDto"
               }
             ]
@@ -20456,6 +20463,7 @@
                 "type": "null"
               },
               {
+                "description": "Free-form only (required there): `number` or `probability_brier`. A declared metric's kind comes\n            from its declaration.",
                 "$ref": "#/components/schemas/OutcomeScoreKind"
               }
             ]
@@ -20473,7 +20481,7 @@
               "null",
               "number"
             ],
-            "description": "The predicted probability in [0, 1] (`probability_brier` only).",
+            "description": "Free-form only: the predicted probability in [0, 1] (`probability_brier` only). A declared metric's\n            prediction is read from its target's output.",
             "format": "double"
           },
           "observedAt": {
@@ -20481,6 +20489,7 @@
               "null",
               "string"
             ],
+            "description": "When the outcome was observed: required for the free-form body; the time of the request when a declared\n            metric leaves it out.",
             "format": "date-time"
           },
           "source": {
@@ -20489,10 +20498,18 @@
               "null",
               "string"
             ],
-            "description": "Who or what reported the outcome (e.g. a system name)."
+            "description": "Free-form only (required there): who or what reported the outcome (e.g. a system name). A declared metric\n            is stored with `user:&lt;id&gt;`."
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-374: declared form only, an optional note about the outcome (at most 2,000 characters), stored and returned with the score."
           }
         },
-        "description": "FR-353: an external outcome score for a run."
+        "description": "FR-353, FR-374: an outcome score for a run, in one of two forms. The 0.8.0 free-form body\n`{ target, metric, kind, value, prediction?, observedAt, source }` stores a score as given (§4.74). The 0.9.0\ndeclared form `{ metric, value, observedAt?, note? }` (no `target`, `kind`, `prediction` or\n`source`) records a metric the run's definition declares (FR-373): the engine resolves the target and prediction\n(§4.83) and supersedes the run's earlier score for the metric. A body with any of the free-form-only fields is the\nfree-form body, so 0.8.0 clients are unchanged."
       },
       "CreatePipelineScheduleRequest": {
         "type": "object",
@@ -25157,7 +25174,7 @@
           "fast_forward",
           "squash"
         ],
-        "description": "FR-65 merge strategy. Wire values: `tevrin_merges`, `manual`; FR-140 (Bitbucket only): `fast_forward` and\n`squash`, which are `tevrin_merges` with Bitbucket's `merge_strategy` of that name (`tevrin_merges`\nsends `merge_commit`). FR-326, D-0.8.0-10: `aide_merges` (0.7.0 and earlier) is still read as\n`tevrin_merges` until 0.9.0."
+        "description": "FR-65 merge strategy. Wire values: `tevrin_merges`, `manual`; FR-140 (Bitbucket only): `fast_forward` and\n`squash`, which are `tevrin_merges` with Bitbucket's `merge_strategy` of that name (`tevrin_merges`\nsends `merge_commit`). FR-369 (§4.85): `aide_merges` (0.7.0 and earlier) is read as `tevrin_merges`\nfor good in stored payloads (EnumStrings); FR-368: as API input it is a 400 `VALIDATION`."
       },
       "MigrationFileDto": {
         "required": [
@@ -25609,9 +25626,28 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "declared": {
+            "type": "boolean",
+            "description": "FR-374: whether the score records a metric the run's definition declares (FR-373)."
+          },
+          "supersededAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-374, §4.83: when a later record of the same declared metric replaced this score; `null` while\n            current (always for free-form scores).",
+            "format": "date-time"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-374: the note recorded with a declared outcome, or `null`."
           }
         },
-        "description": "FR-353: a stored outcome score. `score` is the value for `number`, the Brier score for `probability_brier`."
+        "description": "FR-353: a stored outcome score. `score` is the value for `number`, the Brier score for `probability_brier`.\n            FR-374: `declared` when it records a declared metric, and `supersededAt` once a later record replaced it."
       },
       "OutcomeScoreKind": {
         "enum": [
@@ -25945,6 +25981,23 @@
         },
         "description": "FR-301: an artifact key of a run with its versions (newest first)."
       },
+      "PipelineArtifactUserDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "FR-372: a user shown beside an artifact version: id and display name."
+      },
       "PipelineArtifactVersionDto": {
         "required": [
           "id",
@@ -26012,6 +26065,17 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "createdBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "FR-372 (0.9.0): the person who added the version, on the project-artifact routes; `null` for a version\n            an agent, handler or the system created (or whose user was deleted).",
+                "$ref": "#/components/schemas/PipelineArtifactUserDto"
+              }
+            ]
           }
         },
         "description": "FR-301: one artifact version with its content. `intact` is false when the content no longer matches its\n            hash (FR-20)."
@@ -26205,6 +26269,13 @@
               "$ref": "#/components/schemas/PipelineFollowUpDefinitionDto"
             },
             "description": "FR-354, FR-363: the follow-up stages and when they run after completion."
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineOutcomeDefinitionDto"
+            },
+            "description": "FR-373, FR-375: the declared outcomes a run can record (empty when none)."
           }
         },
         "description": "FR-299: a pipeline definition by hash: its stages, artifacts and statuses."
@@ -26924,6 +26995,69 @@
           }
         },
         "description": "FR-363 live (§6 hub events): a map execution's progress changed (items opened or ended), counted from its item rows\n(D-0.8.0-24). Throttled per map execution (at most one a second, then a trailing one with the latest counts)."
+      },
+      "PipelineOutcomeDefinitionDto": {
+        "required": [
+          "metric",
+          "title",
+          "kind",
+          "target",
+          "prediction"
+        ],
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OutcomeScoreKind"
+          },
+          "target": {
+            "$ref": "#/components/schemas/PipelineOutcomeTargetDto"
+          },
+          "prediction": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PipelineOutcomePredictionDto"
+              }
+            ]
+          }
+        },
+        "description": "FR-373, FR-375: a declared outcome: its metric, title and kind, the stage whose output it scores, and (for\n            `probability_brier`) where the prediction is read from."
+      },
+      "PipelineOutcomePredictionDto": {
+        "required": [
+          "artifact",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "artifact": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "description": "FR-373: an outcome's prediction, `{ artifact, path }` (a dot-separated JSON path in the artifact)."
+      },
+      "PipelineOutcomeTargetDto": {
+        "required": [
+          "stage"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          }
+        },
+        "description": "FR-373: an outcome's target, `{ stage }`."
       },
       "PipelineRunDto": {
         "required": [
@@ -33630,7 +33764,7 @@
                 "type": "null"
               },
               {
-                "description": "FR-65: `tevrin_merges` (Tevrin merges the PR on release) or `manual` (Tevrin never merges; the release\n    marks the PR ready for review and waits for the merge on the Git host). FR-140, Bitbucket projects only (else 400\n    `VALIDATION`): `fast_forward` or `squash`, Tevrin merging with that Bitbucket merge strategy\n    (`tevrin_merges` merges with `merge_commit`); a project that leaves Bitbucket goes back to `tevrin_merges`.\n    Applies to the next release attempt. FR-326 (D-0.8.0-10): `aide_merges`, the 0.7.0 name, is still accepted\n    as `tevrin_merges` until 0.9.0.",
+                "description": "FR-65: `tevrin_merges` (Tevrin merges the PR on release) or `manual` (Tevrin never merges; the release\n    marks the PR ready for review and waits for the merge on the Git host). FR-140, Bitbucket projects only (else 400\n    `VALIDATION`): `fast_forward` or `squash`, Tevrin merging with that Bitbucket merge strategy\n    (`tevrin_merges` merges with `merge_commit`); a project that leaves Bitbucket goes back to `tevrin_merges`.\n    Applies to the next release attempt. FR-368 (§4.85): any other value, including the 0.7.0 name `aide_merges`,\n    is 400 `VALIDATION`.",
                 "$ref": "#/components/schemas/MergeStrategy"
               }
             ]

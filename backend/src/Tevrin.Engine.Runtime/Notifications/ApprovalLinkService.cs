@@ -101,7 +101,7 @@ public sealed partial class ApprovalLinkService(
     }
 
     // FR-326: a link created before 0.8.0 keeps its pre-0.8.0 token (its stored hash is of that nonce).
-    private string Url(ApprovalLink link) => app.Value.Absolute($"/approvals/{ApprovalTokens.Create(_key!, link.Id, link.NonceHash)}");
+    private string Url(ApprovalLink link) => app.Value.Absolute($"/approvals/{ApprovalTokens.Create(_key!, link.Id)}");
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No one-click approval links for gate {GateId}: Approvals:SigningKey is not set (or shorter than 32 characters).")]
     private static partial void LogNoSigningKey(ILogger logger, Guid gateId);

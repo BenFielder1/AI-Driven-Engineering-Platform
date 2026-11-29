@@ -74,7 +74,30 @@ public static class DefinitionHash
                 .ToList();
         }
 
+        // FR-373: omitted unless declared, so existing hashes are unchanged.
+        if (d.Outcomes.Count > 0)
+        {
+            root["outcomes"] = d.Outcomes.Select(o => (object?)Outcome(o)).ToList();
+        }
+
         return root;
+    }
+
+    private static Obj Outcome(OutcomeDefinition o)
+    {
+        var obj = new Obj
+        {
+            ["metric"] = o.Metric,
+            ["title"] = o.Title,
+            ["target"] = new Obj { ["stage"] = o.TargetStage },
+        };
+        obj.AddIfSet("kind", o.Kind?.ToWire());
+        if (o.Prediction is { } prediction)
+        {
+            obj["prediction"] = new Obj { ["artifact"] = prediction.Artifact, ["path"] = prediction.Path };
+        }
+
+        return obj;
     }
 
     private static Obj Trigger(PipelineTrigger trigger)
@@ -327,6 +350,13 @@ public static class DefinitionHash
                 ["window"] = runs.Window,
                 ["status"] = runs.Status.ToWire(),
             };
+
+            // FR-376: omitted when false, so an input without it hashes as before.
+            if (runs.WithOutcomes)
+            {
+                from["with_outcomes"] = true;
+            }
+
             list.Insert(Math.Clamp(runs.Position, 0, list.Count), new Obj { ["from_runs"] = from });
         }
 

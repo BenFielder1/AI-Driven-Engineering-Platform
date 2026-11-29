@@ -6,6 +6,7 @@
     <Project Path="src/Tevrin.Engine.Api/Tevrin.Engine.Api.csproj" />
     <Project Path="src/Tevrin.Engine.Domain/Tevrin.Engine.Domain.csproj" />
     <Project Path="src/Tevrin.Engine.Runtime/Tevrin.Engine.Runtime.csproj" />
+    <Project Path="src/Tevrin.Pack.Careers/Tevrin.Pack.Careers.csproj" />
     <Project Path="src/Tevrin.Pack.Coach/Tevrin.Pack.Coach.csproj" />
     <Project Path="src/Tevrin.Pack.Sdlc/Tevrin.Pack.Sdlc.csproj" />
   </Folder>
@@ -14,5 +15,6 @@
     <Project Path="tests/Tevrin.UnitTests/Tevrin.UnitTests.csproj" />
     <Project Path="tests/Tevrin.Engine.Tests/Tevrin.Engine.Tests.csproj" />
     <Project Path="tests/Tevrin.Pack.Coach.Tests/Tevrin.Pack.Coach.Tests.csproj" />
+    <Project Path="tests/Tevrin.Pack.Careers.Tests/Tevrin.Pack.Careers.Tests.csproj" />
   </Folder>
 </Solution>

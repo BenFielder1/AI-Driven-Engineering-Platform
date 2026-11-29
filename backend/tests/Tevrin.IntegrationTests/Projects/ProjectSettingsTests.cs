@@ -172,7 +172,7 @@ public sealed class ProjectSettingsTests(TevrinApiFactory factory)
             channels = new object[]
             {
                 new { type = "email", target = "team@example.com", events = (string[])["gate_required", "gate_required", "release_completed"] },
-                new { type = "webhook", target = "https://hooks.example.com/aide", secret = HmacSecret, events = (string[])["run_failed"] },
+                new { type = "webhook", target = "https://hooks.example.com/tevrin", secret = HmacSecret, events = (string[])["run_failed"] },
             },
         }));
         var webhook = first.Channels.Single(c => c.Type == NotificationChannelType.Webhook);

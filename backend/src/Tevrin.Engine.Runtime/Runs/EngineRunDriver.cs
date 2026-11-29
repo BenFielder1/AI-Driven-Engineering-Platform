@@ -53,8 +53,9 @@ public sealed record StageRunPayload(Guid RunId, Guid StageExecutionId)
 /// FR-332, §4.62: the run driver. One <c>stage.run</c> job moves an engine-controlled run (<see cref="RunControl.Engine"/>)
 /// through the stage of its payload's execution: stop when the run is final or the execution finished (idempotent on
 /// redelivery); wait on a missing input; fail the stage on any other unmet requirement; raise or wait on the entry gate;
-/// run the stage by kind (agent → <see cref="AgentStageCoordinator"/>, handler → <see cref="StageHandlerRunner"/>, manual →
-/// stop, or pass a gate-only stage once approved); then advance and queue itself for the next stage, or complete the run.
+/// run the stage by kind (agent → <see cref="AgentStageCoordinator"/>, handler → <see cref="StageHandlerRunner"/>, its
+/// output stored when the stage declares one (D-0.9.0-13), manual → stop, or pass a gate-only stage once approved); then
+/// advance and queue itself for the next stage, or complete the run.
 /// Host-controlled runs (the SDLC) are never driven. The decisions are <see cref="RunDriverRules"/>.
 /// </summary>
 public sealed partial class EngineRunDriver(
@@ -64,6 +65,8 @@ public sealed partial class EngineRunDriver(
     AgentStageCoordinator agents,
     StageHandlerRunner handlers,
     JobEnqueuer jobs,
+    ArtifactSchemas schemas,
+    IAgentStageHooks hooks,
     IServiceProvider services,
     TimeProvider time,
     ILogger<EngineRunDriver> logger)
@@ -233,8 +236,10 @@ public sealed partial class EngineRunDriver(
                 return (false, null);
 
             case DriverStep.RunAgent:
+                // D-0.9.0-9: re-entered by a rejected gate's on_reject, the agent gets the reviewer's comment as feedback.
+                var rejection = await GateRejectionFeedbackAsync(run, stage, execution, definition, cancellationToken);
                 var result = await agents.RunAsync(
-                    new AgentStageRequest(run.Id, stage.Id, JobTriggers.StageEntered)
+                    new AgentStageRequest(run.Id, stage.Id, rejection is null ? JobTriggers.StageEntered : JobTriggers.GateRejected, rejection)
                     {
                         AgentRunId = AgentRunRules.RunId(job.Id, AgentRunKey),
                         JobAttempt = job.Attempt,
@@ -275,6 +280,14 @@ public sealed partial class EngineRunDriver(
                 if (handled.Outcome == StageHandlerOutcome.Waiting)
                 {
                     return (false, null);
+                }
+
+                // D-0.9.0-13: a handler stage that declares an output stores what it returned as a version of it (as an
+                // agent stage's output is); without an output, or with no result text, nothing is stored (as before).
+                if (handled.Output is { } produced && definition.FindArtifact(stage.Output) is { } produces)
+                {
+                    await StoreHandlerOutputAsync(run, stage, execution, produces, produced, cancellationToken);
+                    output = produced;
                 }
 
                 break;
@@ -416,9 +429,12 @@ public sealed partial class EngineRunDriver(
     private async Task VetoAsync(
         PipelineRun run, StageExecution execution, PipelineDefinition definition, IReadOnlyList<string> findings, CancellationToken cancellationToken)
     {
-        LogVetoed(logger, run.Id, run.CurrentStage, findings.Count);
         execution.VetoFindings = JsonSerializer.Serialize(findings);
-        switch (RunDriverRules.OnVetoed(definition, State(run), run.Revisions))
+        var next = RunDriverRules.OnVetoed(definition, State(run), run.Revisions);
+        // §8: one line per veto (ids and counts; the stage execution's span carries tevrin.veto once it closes).
+        var vetoes = string.Join(",", EngineTelemetry.VetoNames(findings));
+        LogVetoed(logger, run.Id, run.CurrentStage, vetoes, findings.Count, next is VetoNext.EndVetoed ? "end" : "route");
+        switch (next)
         {
             case VetoNext.Move move:
                 await BackAsync(run, definition, move.Back, cancellationToken);
@@ -535,8 +551,8 @@ public sealed partial class EngineRunDriver(
     [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run {PipelineRunId} stage {StageId} routes back to {Target}")]
     private static partial void LogRoute(ILogger logger, Guid pipelineRunId, string stageId, string target);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run {PipelineRunId} stage {StageId} vetoed ({FindingCount} findings)")]
-    private static partial void LogVetoed(ILogger logger, Guid pipelineRunId, string stageId, int findingCount);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run {PipelineRunId} stage {StageId} vetoed by {Veto} ({FindingCount} findings): {VetoAction}")]
+    private static partial void LogVetoed(ILogger logger, Guid pipelineRunId, string stageId, string veto, int findingCount, string vetoAction);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run {PipelineRunId} completed")]
     private static partial void LogCompleted(ILogger logger, Guid pipelineRunId);
@@ -667,7 +683,11 @@ public static class EngineRunMoves
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(run);
-        var cancelled = await db.ApprovalGates.Where(g => g.PipelineRunId == run.Id && g.Status == GateStatus.Pending).ToListAsync(cancellationToken);
+        // The stored status is filtered in SQL, then the tracked one: a gate this save already decided (a rejection that
+        // fails the run) keeps its decision instead of being recorded as cancelled (0.9.0 fix).
+        var cancelled = (await db.ApprovalGates.Where(g => g.PipelineRunId == run.Id && g.Status == GateStatus.Pending).ToListAsync(cancellationToken))
+            .Where(g => g.Status == GateStatus.Pending)
+            .ToList();
         foreach (var gate in cancelled)
         {
             gate.Status = GateStatus.Cancelled;

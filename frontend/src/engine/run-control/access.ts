@@ -28,3 +28,12 @@ export function canDeleteFeedback(access: PipelineAccess, createdBy: string | nu
 
 /** SPEC §2: create, change and delete schedules and webhooks (Owner, FR-366). */
 export const canManageTriggers = (access: PipelineAccess) => access.role === 'owner'
+
+/** SPEC §2, D-0.8.0-19: add a version of a project-scope artifact (Contributor and up, FR-372). */
+export const canAddArtifactVersions = (access: PipelineAccess) => isWriter(access.role)
+
+/** SPEC §2, D-0.8.0-19: lock a version of a project-scope artifact (Owner, FR-372). */
+export const canLockArtifactVersions = (access: PipelineAccess) => access.role === 'owner'
+
+/** SPEC §2: record or change a declared outcome of a run (Contributor and up, FR-374, FR-375). */
+export const canRecordOutcomes = (access: PipelineAccess) => isWriter(access.role)

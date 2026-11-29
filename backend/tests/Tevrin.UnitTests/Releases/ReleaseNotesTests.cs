@@ -9,7 +9,7 @@ public class ReleaseNotesTests
     private const string Sha1 = "0123456789abcdef0123456789abcdef01234567";
 
     [Fact]
-    public void FR64_S4_14_Notes_have_the_version_changes_plan_steps_with_commit_links_review_score_and_AIDE_link()
+    public void FR64_S4_14_Notes_have_the_version_changes_plan_steps_with_commit_links_review_score_and_Tevrin_link()
     {
         var notes = ReleaseNotes.Build(new ReleaseNotesInput(
             "Todo API",

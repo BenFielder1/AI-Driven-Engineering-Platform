@@ -238,7 +238,7 @@ public sealed class EngineAgentStageStore(IEngineDbContext db) : IAgentStageStor
         ArgumentNullException.ThrowIfNull(run);
         var runId = run.Id;
         var rows = await db.OutcomeScores.AsNoTracking()
-            .Where(s => s.PipelineRunId == runId)
+            .Where(s => s.PipelineRunId == runId && s.SupersededAt == null)
             .OrderBy(s => s.ObservedAt).ThenBy(s => s.Id)
             .Select(s => new { s.Metric, s.Score })
             .ToListAsync(cancellationToken);
@@ -287,11 +287,33 @@ public sealed class EngineAgentStageStore(IEngineDbContext db) : IAgentStageStor
                     .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
+        var outcomes = input.WithOutcomes
+            ? await CurrentDeclaredOutcomesAsync([.. rows.Where(r => r.Final is not null).Select(r => r.Id)], cancellationToken)
+            : null;
         return [.. rows.Where(r => r.Final is not null).Select(r => new RunsInputCandidate(r.Id, pipelineId, status, r.StartedAt, r.CompletedAt, r.Final!.Content)
         {
             ArtifactStatus = r.Final.Status,
             ContentHash = r.Final.ContentHash,
+            Outcomes = outcomes is not null && outcomes.TryGetValue(r.Id, out var current) ? current : [],
         })];
+    }
+
+    /// <summary>FR-376: the current (not superseded) declared outcome scores of <paramref name="runIds"/>, per run. A
+    /// declared score is one of the metrics its run's pinned definition declares (FR-374 stores no other).</summary>
+    private async Task<Dictionary<Guid, IReadOnlyList<RunOutcome>>> CurrentDeclaredOutcomesAsync(List<Guid> runIds, CancellationToken cancellationToken)
+    {
+        if (runIds.Count == 0)
+        {
+            return [];
+        }
+
+        var scores = await db.OutcomeScores.AsNoTracking()
+            .Where(s => runIds.Contains(s.PipelineRunId) && s.MetricDeclared && s.SupersededAt == null)
+            .Select(s => new { s.PipelineRunId, s.Metric, s.Value, s.Prediction, s.Score, s.ObservedAt })
+            .ToListAsync(cancellationToken);
+        return scores.GroupBy(s => s.PipelineRunId).ToDictionary(
+            g => g.Key,
+            g => (IReadOnlyList<RunOutcome>)[.. g.Select(s => new RunOutcome(s.Metric, s.Value, s.Prediction, s.Score, s.ObservedAt))]);
     }
 
     public void Touch(PipelineRun run) => Runs.EngineRunMoves.Touch(db, run);

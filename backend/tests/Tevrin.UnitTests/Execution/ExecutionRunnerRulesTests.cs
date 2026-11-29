@@ -214,7 +214,7 @@ public class ExecutionRunnerRulesTests
     }
 
     [Fact]
-    public void FR34_A_step_commit_has_the_AIDE_subject_and_a_body_listing_the_files_with_the_step_trailer()
+    public void FR34_A_step_commit_has_the_Tevrin_subject_and_a_body_listing_the_files_with_the_step_trailer()
     {
         var stepId = Guid.Parse("0199a1b2-0000-7000-8000-000000000004");
 

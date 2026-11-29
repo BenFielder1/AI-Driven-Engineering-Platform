@@ -67,6 +67,7 @@ public static partial class PipelineDefinitionValidator
             ValidateStart();
             ValidateReachability();
             ValidateFollowUps();
+            ValidateOutcomes();
             ValidateProducers();
             return _errors;
         }

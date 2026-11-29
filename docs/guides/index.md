@@ -23,3 +23,4 @@ Task-based guides for connecting Tevrin to the services it works with. Start wit
 | [Pipelines and packs](pipelines-and-packs.md) | Understand the pipeline engine, definitions and packs |
 | [Impulse coaching pack](impulse-coaching-pack.md) | Run the coaching pipeline, its Velocity rules, webhooks and schedules |
 | [Triggers and webhooks](triggers-and-webhooks.md) | Start, cancel and retry runs, schedule them and call them with signed webhooks |
+| [Job applications pack](job-applications-pack.md) | Turn job postings into reviewed, fact-checked applications that you send yourself |

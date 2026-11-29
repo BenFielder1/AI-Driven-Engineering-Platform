@@ -36,7 +36,7 @@ export type StoredVercelConnection = StoredPlatformConnection
 export const VERCEL_INSTALL_URL = 'https://github.com/apps/vercel/installations/new'
 export const NETLIFY_INSTALL_URL = 'https://github.com/apps/netlify/installations/new'
 /** FR-143: the Tevrin GitHub App's settings page (PLATFORM_PERMISSION_MISSING `installUrl`). */
-export const GITHUB_APP_SETTINGS_URL = 'https://github.com/settings/apps/aide-test'
+export const GITHUB_APP_SETTINGS_URL = 'https://github.com/settings/apps/tevrin-test'
 
 /** In-memory deployment platforms for tests (reset after each test by src/test/setup.ts). */
 export const deploymentDb = {

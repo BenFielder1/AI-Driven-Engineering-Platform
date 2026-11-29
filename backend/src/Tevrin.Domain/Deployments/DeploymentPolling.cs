@@ -525,29 +525,24 @@ public static class FakeDeploymentRules
     /// <summary>FR-326 (§4.77): the Fake build-failure marker from 0.8.0.</summary>
     public const string TevrinFailBuildMarker = ".tevrin-fake/fail-build";
 
-    /// <summary>FR-326: the pre-0.8.0 Fake build-failure marker, still detected (E2E plans and seeded repos write it).</summary>
-    public const string LegacyFailBuildMarker = ".aide-fake/fail-build";
-
-    /// <summary>A file whose presence on the deployed branch makes the Fake build fail. <see cref="FailsBuild"/> detects both markers.</summary>
+    /// <summary>A file whose presence on the deployed branch makes the Fake build fail. <see cref="FailsBuild"/> detects it
+    /// (FR-368: the pre-0.8.0 marker is ignored).</summary>
     public const string FailBuildMarker = TevrinFailBuildMarker;
 
     /// <summary>FR-326 (§4.77): the Fake pre-deploy failure marker from 0.8.0.</summary>
     public const string TevrinFailMigrationMarker = ".tevrin-fake/fail-migration";
 
-    /// <summary>FR-326: the pre-0.8.0 Fake pre-deploy failure marker, still detected.</summary>
-    public const string LegacyFailMigrationMarker = ".aide-fake/fail-migration";
-
     /// <summary>
     /// A file whose presence on the deployed branch makes a Fake backend pre-deploy (migration) fail (§4.20); the Fake's
-    /// failure messages name it. <see cref="FailsMigration"/> detects both markers.
+    /// failure messages name it. <see cref="FailsMigration"/> detects it (FR-368: the pre-0.8.0 marker is ignored).
     /// </summary>
     public const string FailMigrationMarker = TevrinFailMigrationMarker;
 
-    /// <summary>FR-326: both build-failure markers.</summary>
-    public static IReadOnlyList<string> FailBuildMarkers { get; } = [TevrinFailBuildMarker, LegacyFailBuildMarker];
+    /// <summary>FR-368: the build-failure markers detected (only the Tevrin one).</summary>
+    public static IReadOnlyList<string> FailBuildMarkers { get; } = [TevrinFailBuildMarker];
 
-    /// <summary>FR-326: both pre-deploy failure markers.</summary>
-    public static IReadOnlyList<string> FailMigrationMarkers { get; } = [TevrinFailMigrationMarker, LegacyFailMigrationMarker];
+    /// <summary>FR-368: the pre-deploy failure markers detected (only the Tevrin one).</summary>
+    public static IReadOnlyList<string> FailMigrationMarkers { get; } = [TevrinFailMigrationMarker];
 
     /// <summary>Polls before the Fake deployment finishes.</summary>
     public const int PollsToFinish = 2;
@@ -577,11 +572,11 @@ public static class FakeDeploymentRules
         "==> Running pre-deploy command\nApplying migration 0002_add_items...\nerror: relation \"items\" already exists\n"
         + "The Fake deployment provider fails backend pre-deploys of commits containing " + FailMigrationMarker + ".\n==> Pre-deploy command failed (exit 1)";
 
-    /// <summary>Whether a commit with <paramref name="paths"/> fails the Fake build (either marker, FR-326).</summary>
+    /// <summary>Whether a commit with <paramref name="paths"/> fails the Fake build (FR-368: the Tevrin marker only).</summary>
     public static bool FailsBuild(IEnumerable<string>? paths) =>
         paths?.Any(p => IsMarker(p, FailBuildMarkers)) ?? false;
 
-    /// <summary>FR-326: whether <paramref name="message"/> names a pre-deploy failure marker (either name).</summary>
+    /// <summary>Whether <paramref name="message"/> names the pre-deploy failure marker.</summary>
     public static bool NamesFailMigrationMarker(string message) =>
         FailMigrationMarkers.Any(marker => message.Contains(marker, StringComparison.Ordinal));
 

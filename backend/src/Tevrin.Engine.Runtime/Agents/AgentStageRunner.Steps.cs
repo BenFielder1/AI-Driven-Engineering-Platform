@@ -212,8 +212,16 @@ public sealed partial class AgentStageRunner
             }
         }
 
-        // FR-350: validator agents' rejecting findings count as the guards' reasons do (none declared: no call).
-        reasons.AddRange(await RunValidatorAgentsAsync(attempt, content, cancellationToken));
+        // §8: the attempt's span counts the guards' findings (ids and counts only).
+        EngineTelemetry.TagAgentStage(EngineTelemetry.GuardFindingsTag, reasons.Count);
+
+        // FR-350: validator agents' rejecting findings count as the guards' reasons do (none declared: no call). FR-377: the
+        // guards run first, in declared order, and a guard rejection skips the validator agents for this attempt (no
+        // validator run is recorded), so they only ever check an output every guard passed.
+        if (reasons.Count == 0)
+        {
+            reasons.AddRange(await RunValidatorAgentsAsync(attempt, content, cancellationToken));
+        }
 
         // FR-314: the host's own checks come after the guards' reasons.
         reasons.AddRange(await extension.ValidateOutputAsync(attempt, content, cancellationToken));

@@ -16,7 +16,7 @@ public sealed class RepoToolSessionTests : IDisposable
     private static readonly string AwsKey = "AKIA" + "IOSFODNN7EXAMPLE";
     private static readonly string GitHubToken = "ghp" + "_" + new string('a', 20) + new string('B', 16);
 
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "aide-repotools-tests", Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "tevrin-repotools-tests", Guid.NewGuid().ToString("N"));
 
     public RepoToolSessionTests()
     {
@@ -25,7 +25,7 @@ public sealed class RepoToolSessionTests : IDisposable
         Write("src/nested/deep/more/file.ts", "deep\n");
         Write("config/settings.env.sample", $"AWS_ACCESS_KEY_ID={AwsKey}\nGITHUB_TOKEN={GitHubToken}\nREGION=eu-west-1\n");
         Write(".git/config", "[remote \"origin\"]\n\turl = https://github.com/acme/widgets.git\n\tTODO-in-git\n");
-        Write(".aide/rules.md", "Only humans edit this. TODO-in-aide\n");
+        Write(".aide/rules.md", "Only humans edit this. TODO-in-tevrin\n");
         Write("vendor/sub/.git/HEAD", "ref: refs/heads/main\n");
     }
 
@@ -103,7 +103,7 @@ public sealed class RepoToolSessionTests : IDisposable
     [Fact]
     public async Task FR71_a_symlink_escaping_the_snapshot_is_UNSAFE_PATH()
     {
-        var outside = Path.Combine(Path.GetTempPath(), "aide-repotools-tests", "outside-" + Guid.NewGuid().ToString("N"));
+        var outside = Path.Combine(Path.GetTempPath(), "tevrin-repotools-tests", "outside-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outside);
         File.WriteAllText(Path.Combine(outside, "secret.txt"), "outside the repo");
         try
@@ -149,7 +149,7 @@ public sealed class RepoToolSessionTests : IDisposable
         Assert.DoesNotContain(".aide", list.Content, StringComparison.Ordinal);
         Assert.Contains("src/app.ts:2:", search.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("TODO-in-git", search.Content, StringComparison.Ordinal);
-        Assert.DoesNotContain("TODO-in-aide", search.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("TODO-in-tevrin", search.Content, StringComparison.Ordinal);
         Assert.StartsWith("NOT_FOUND:", readLegacyRules.Content, StringComparison.Ordinal);
         Assert.StartsWith("NOT_FOUND:", listLegacyRules.Content, StringComparison.Ordinal);
         Assert.StartsWith("UNSAFE_PATH:", readGit.Content, StringComparison.Ordinal);

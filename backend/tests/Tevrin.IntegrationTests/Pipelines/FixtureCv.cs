@@ -24,8 +24,8 @@ public sealed class FixtureCvPack : IPipelinePack
         ArgumentNullException.ThrowIfNull(registry);
         registry.AddDefinition("fixture-cv.pipeline.yaml",
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Pipelines", "Fixtures", "fixture-cv.pipeline.yaml")));
-        registry.AddPrompt("cv.score", "---\nversion: cs1\n---\nYou score how well a CV fits a job.\n<!-- user -->\n<cv>{{MASTER_CV?}}</cv>\n<job>{{JOB?}}</job>\n");
-        registry.AddPrompt("cv.tailor", "---\nversion: ct1\n---\nYou tailor CVs.\n<!-- user -->\n<cv>{{MASTER_CV?}}</cv>\n<fit>{{FIT?}}</fit>\n");
+        registry.AddPrompt("cv.score", "---\nversion: cs1\n---\nYou score how well a CV fits a job.\n<!-- user -->\n<cv>{{FIXTURE_CV_MASTER?}}</cv>\n<job>{{JOB?}}</job>\n");
+        registry.AddPrompt("cv.tailor", "---\nversion: ct1\n---\nYou tailor CVs.\n<!-- user -->\n<cv>{{FIXTURE_CV_MASTER?}}</cv>\n<fit>{{FIT?}}</fit>\n");
         registry.AddStageHandler(SubmitApplicationHandler.Name, external: true);
     }
 }

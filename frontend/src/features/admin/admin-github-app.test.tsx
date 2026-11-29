@@ -85,7 +85,7 @@ describe('Admin → Integrations → GitHub App (FR-80)', () => {
 
     expect(await within(panel).findByTestId('github-app-status')).toHaveTextContent('Configured')
     expect(panel).toHaveTextContent('Set in secrets.env (GitHub__App__* configuration)')
-    expect(within(panel).getByRole('link', { name: /aide-localhost/ })).toHaveAttribute('href', 'https://github.com/apps/aide-localhost')
+    expect(within(panel).getByRole('link', { name: /tevrin-localhost/ })).toHaveAttribute('href', 'https://github.com/apps/tevrin-localhost')
     expect(panel).toHaveTextContent('acme (organisation)')
     const list = within(panel).getByRole('list', { name: 'GitHub App permissions' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
@@ -134,7 +134,7 @@ describe('Admin → Integrations → GitHub App: Pages permission (FR-143)', () 
     )
     expect(within(panel).getByRole('link', { name: /Open the App on GitHub/ })).toHaveAttribute(
       'href',
-      'https://github.com/apps/aide-localhost',
+      'https://github.com/apps/tevrin-localhost',
     )
   })
 

@@ -1,0 +1,50 @@
+# Fixture pipeline (M75, FR-373, FR-374): a scout structures a posting (the duplicate guard can veto it, ending the run),
+# then an assessor predicts an interview as a probability. The declared outcomes score the assessor's run: `interview`
+# by its Brier score against assessment.interviewProbability, `salary` as a plain number.
+pipeline: fixture-outcomes
+version: 1
+title: Fixture outcomes
+trigger: { kind: manual }
+approval_modes: [strict, advisory, autonomous]
+default_approval_mode: advisory
+start: [scout]
+
+artifacts:
+  posting:    { title: Posting, format: markdown, approval: auto_lock, cascade: none, input: true }
+  job:        { title: Job, format: json, approval: auto_lock, cascade: downstream }
+  assessment: { title: Assessment, format: json, approval: auto_lock, cascade: none }
+
+statuses:
+  scouting:  { generic: active }
+  assessing: { generic: active }
+
+stages:
+  - id: scout
+    title: Scout
+    status: scouting
+    agent: { key: scout, prompt: flow.outcome-scout }
+    inputs: [posting]
+    output: job
+    requires:
+      - { input: posting }
+    veto:
+      - { guard: flow.posting-duplicate }
+    on_veto: { end: vetoed }
+
+  - id: assess
+    title: Assess
+    status: assessing
+    agent: { key: assessor, prompt: flow.outcome-assess }
+    inputs: [job]
+    output: assessment
+
+outcomes:
+  - metric: interview
+    title: Got an interview
+    kind: probability_brier
+    target: { stage: assess }
+    prediction: { artifact: assessment, path: interviewProbability }
+  - metric: salary
+    title: Salary offered
+    kind: number
+    target: { stage: assess }
