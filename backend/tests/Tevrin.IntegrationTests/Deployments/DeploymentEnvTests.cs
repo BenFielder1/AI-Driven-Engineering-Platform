@@ -148,7 +148,7 @@ public sealed class DeploymentEnvTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR88_Without_a_bound_connection_the_value_is_saved_in_AIDE_only()
+    public async Task FR88_Without_a_bound_connection_the_value_is_saved_in_Tevrin_only()
     {
         using var owner = await ApiSession.RegisterAsync(factory);
         var project = await ProjectApi.CreateAsync(owner.Client, git: PatGit);

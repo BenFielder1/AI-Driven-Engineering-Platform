@@ -208,7 +208,7 @@ public class BitbucketClientTests
     }
 
     [Fact]
-    public async Task S4_19_FR134_Token_checks_take_from_a_budget_per_AIDE_user_so_repeated_saves_are_throttled()
+    public async Task S4_19_FR134_Token_checks_take_from_a_budget_per_Tevrin_user_so_repeated_saves_are_throttled()
     {
         var (clients, handler, _, _) = Create((_, _) => Json(HttpStatusCode.OK, """{"uuid":"{u-1}"}"""));
         var userId = Guid.NewGuid();

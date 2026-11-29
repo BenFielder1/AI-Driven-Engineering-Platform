@@ -7,7 +7,7 @@ describe('FR-100 approval-token redaction', () => {
   it.each([
     ['/approvals/abc123', '/approvals/[redacted]'],
     ['/api/approvals/abc123?x=1', '/api/approvals/[redacted]?x=1'],
-    ['https://aide.example/approvals/abc123#top', 'https://aide.example/approvals/[redacted]#top'],
+    ['https://tevrin.example/approvals/abc123#top', 'https://tevrin.example/approvals/[redacted]#top'],
     ['/approvals/', '/approvals/'],
     ['/projects/1', '/projects/1'],
   ])('FR-100: SPEC §4 %s is logged as %s', (input, expected) => {
@@ -45,12 +45,12 @@ describe('FR-100 approval-token redaction', () => {
   })
 
   it.each([
-    ['https://aide.example/api/approvals/abc123?x=1', 'https://aide.example/api/approvals/[redacted]?x=1'],
-    ['https://aide.example/approvals/', 'https://aide.example/approvals/'],
-    ['https://aide.example/projects?next=/approvals/abc', 'https://aide.example/projects?next=/approvals/[redacted]'],
-    ['https://aide.example/login?returnUrl=%2Fapprovals%2Fabc123', 'https://aide.example/login?returnUrl=%2Fapprovals%2F[redacted]'],
-    ['https://aide.example/login?returnUrl=%2Fapprovals%2Fabc123#top', 'https://aide.example/login?returnUrl=%2Fapprovals%2F[redacted]#top'],
-    ['https://aide.example/approvals/abc123?_rsc=a1', 'https://aide.example/approvals/[redacted]?_rsc=a1'],
+    ['https://tevrin.example/api/approvals/abc123?x=1', 'https://tevrin.example/api/approvals/[redacted]?x=1'],
+    ['https://tevrin.example/approvals/', 'https://tevrin.example/approvals/'],
+    ['https://tevrin.example/projects?next=/approvals/abc', 'https://tevrin.example/projects?next=/approvals/[redacted]'],
+    ['https://tevrin.example/login?returnUrl=%2Fapprovals%2Fabc123', 'https://tevrin.example/login?returnUrl=%2Fapprovals%2F[redacted]'],
+    ['https://tevrin.example/login?returnUrl=%2Fapprovals%2Fabc123#top', 'https://tevrin.example/login?returnUrl=%2Fapprovals%2F[redacted]#top'],
+    ['https://tevrin.example/approvals/abc123?_rsc=a1', 'https://tevrin.example/approvals/[redacted]?_rsc=a1'],
   ])('FR-100: Referer %s is logged as %s', (input, expected) => {
     expect(redactReferer(input)).toBe(expected)
   })

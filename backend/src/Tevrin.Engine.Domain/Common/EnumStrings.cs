@@ -7,7 +7,7 @@ namespace Tevrin.Engine.Domain.Common;
 /// Stable string form of domain enums: the snake_case names used in SPEC.md, the database and the API
 /// (e.g. <c>StepStatus.InProgress</c> ⇄ <c>"in_progress"</c>). Renaming an enum member changes its stored
 /// value, so member names are part of the contract. A renamed member can keep reading its old value through
-/// <see cref="WireAliasAttribute"/> (FR-326: <c>aide_merges</c> is read as <c>tevrin_merges</c>).
+/// <see cref="WireAliasAttribute"/> (FR-369: <c>aide_merges</c> in stored payloads is read as <c>tevrin_merges</c>).
 /// </summary>
 public static class EnumStrings
 {

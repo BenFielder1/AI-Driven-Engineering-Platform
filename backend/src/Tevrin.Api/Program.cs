@@ -124,7 +124,6 @@ builder.Services.AddOpenApi(options =>
     });
     options.AddSchemaTransformer<ProblemDetailsSchemaTransformer>();
     options.AddSchemaTransformer<WireEnumSchemaTransformer>();
-    options.AddSchemaTransformer<WireAliasEnumSchemaTransformer>();
     options.AddSchemaTransformer<FreeFormObjectSchemaTransformer>();
     // SignalR message schemas (FR-46) aren't reachable from any operation; add them to components.
     options.AddDocumentTransformer<LiveContractDocumentTransformer>();
@@ -230,8 +229,16 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
-// FR-325 (§4.77): one warning per pre-0.8.0 config name still set (ConnectionStrings:Aide), read until 0.9.0.
-LegacyConfigNames.LogWarnings(app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Tevrin.Api.Configuration"));
+// FR-368 (§4.85): a pre-0.8.0 config name set without its Tevrin name (e.g. ConnectionStrings__Tevrin) stops the API:
+// one error line naming both, then exit code 1, so a missed rename can't quietly lose the database.
+if (!LegacyConfigNames.CheckAtStartup(app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Tevrin.Api.Configuration")))
+{
+    // The JSON console logger writes from a background queue: dispose the app so the line is flushed, and write the same
+    // text to stderr so it is never lost.
+    await Console.Error.WriteLineAsync(LegacyConfigNames.RefusalMessage(app.Configuration));
+    await app.DisposeAsync();
+    return 1;
+}
 
 app.UseRequestLogScope();
 app.UseExceptionHandler();
@@ -287,6 +294,7 @@ app.MapPipelineHookEndpoint().SkipAntiforgery().RequireRateLimiting(AuthConstant
 app.MapLiveEndpoints();
 
 await app.RunAsync();
+return 0;
 
 /// <summary>Entry point; public so <c>WebApplicationFactory&lt;Program&gt;</c> can reach it.</summary>
 public partial class Program;

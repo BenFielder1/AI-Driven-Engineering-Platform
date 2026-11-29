@@ -143,7 +143,8 @@ public static partial class SecretScanner
     [GeneratedRegex(@"\b(?:sk|rk)_live_[0-9A-Za-z]{24,}\b", RegexOptions.None, TimeoutMs)]
     private static partial Regex StripeLiveKey();
 
-    // FR-326: Tevrin API tokens, the 0.8.0 tevrin_pat_ prefix and the older aide_pat_ one.
+    // Tevrin API tokens: tevrin_pat_, and the pre-0.8.0 aide_pat_. This instance no longer accepts aide_pat_ (FR-368), but
+    // a token from another instance still on 0.8.x is live, so detecting it in generated code and logs stays (never).
     [GeneratedRegex(@"\b(?:tevrin|aide)_pat_[A-Za-z0-9_\-]{20,}", RegexOptions.None, TimeoutMs)]
     private static partial Regex TevrinToken();
 }

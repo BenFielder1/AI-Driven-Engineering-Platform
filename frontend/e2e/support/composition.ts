@@ -209,7 +209,7 @@ export async function waitForGateOrEscalation(context: BrowserContext, projectId
   }
 }
 
-// FR-326: both the tevrin-plan and the legacy aide-plan fence are read; a rewrite keeps the matched tag.
+// FR-326, FR-369: both the tevrin-plan and the stored aide-plan fence are read; a rewrite keeps the matched tag.
 const PLAN_BLOCK = /^```((?:tevrin|aide)-plan)[ \t]*\n([\s\S]*?)\n```[ \t]*$/m
 
 interface PlanStep {
@@ -229,7 +229,7 @@ export async function planAgents(context: BrowserContext, projectId: string): Pr
 
 /**
  * §4.15 failure path: an Owner edit of the plan draft (FR-18, POST …/artifacts/implementation_plan with baseVersion) that
- * makes the last step also create `.aide-fake/fail-build`, so the Fake provider fails the preview build. Only the
+ * makes the last step also create `.tevrin-fake/fail-build`, so the Fake provider fails the preview build. Only the
  * plan block is changed; the server re-renders the document from it. Returns the new draft's id.
  */
 export async function addFailBuildMarkerToPlan(context: BrowserContext, projectId: string): Promise<string> {
@@ -244,8 +244,8 @@ export async function addFailBuildMarkerToPlan(context: BrowserContext, projectI
   const doc = JSON.parse(match?.[2] ?? '{}') as { steps?: PlanStep[] } | PlanStep[]
   const steps = Array.isArray(doc) ? doc : (doc.steps ?? [])
   expect(steps.length).toBeGreaterThan(0)
-  steps[steps.length - 1]?.files.push({ path: '.aide-fake/fail-build', action: 'create' })
-  const tag = match?.[1] ?? 'aide-plan'
+  steps[steps.length - 1]?.files.push({ path: '.tevrin-fake/fail-build', action: 'create' })
+  const tag = match?.[1] ?? 'tevrin-plan'
   const content = plan.content.replace(PLAN_BLOCK, () => `\`\`\`${tag}\n${JSON.stringify(doc, null, 2)}\n\`\`\``)
   const edited = await apiJson<{ id: string; status: string; content: string }>(
     context,
@@ -254,6 +254,6 @@ export async function addFailBuildMarkerToPlan(context: BrowserContext, projectI
     { content, baseVersion: plan.version },
   )
   expect(edited.status).toBe('draft')
-  expect(edited.content).toContain('.aide-fake/fail-build')
+  expect(edited.content).toContain('.tevrin-fake/fail-build')
   return edited.id
 }

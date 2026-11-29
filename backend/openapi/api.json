@@ -25157,7 +25157,7 @@
           "fast_forward",
           "squash"
         ],
-        "description": "FR-65 merge strategy. Wire values: `tevrin_merges`, `manual`; FR-140 (Bitbucket only): `fast_forward` and\n`squash`, which are `tevrin_merges` with Bitbucket's `merge_strategy` of that name (`tevrin_merges`\nsends `merge_commit`). FR-326, D-0.8.0-10: `aide_merges` (0.7.0 and earlier) is still read as\n`tevrin_merges` until 0.9.0."
+        "description": "FR-65 merge strategy. Wire values: `tevrin_merges`, `manual`; FR-140 (Bitbucket only): `fast_forward` and\n`squash`, which are `tevrin_merges` with Bitbucket's `merge_strategy` of that name (`tevrin_merges`\nsends `merge_commit`). FR-369 (§4.85): `aide_merges` (0.7.0 and earlier) is read as `tevrin_merges`\nfor good in stored payloads (EnumStrings); FR-368: as API input it is a 400 `VALIDATION`."
       },
       "MigrationFileDto": {
         "required": [
@@ -33630,7 +33630,7 @@
                 "type": "null"
               },
               {
-                "description": "FR-65: `tevrin_merges` (Tevrin merges the PR on release) or `manual` (Tevrin never merges; the release\n    marks the PR ready for review and waits for the merge on the Git host). FR-140, Bitbucket projects only (else 400\n    `VALIDATION`): `fast_forward` or `squash`, Tevrin merging with that Bitbucket merge strategy\n    (`tevrin_merges` merges with `merge_commit`); a project that leaves Bitbucket goes back to `tevrin_merges`.\n    Applies to the next release attempt. FR-326 (D-0.8.0-10): `aide_merges`, the 0.7.0 name, is still accepted\n    as `tevrin_merges` until 0.9.0.",
+                "description": "FR-65: `tevrin_merges` (Tevrin merges the PR on release) or `manual` (Tevrin never merges; the release\n    marks the PR ready for review and waits for the merge on the Git host). FR-140, Bitbucket projects only (else 400\n    `VALIDATION`): `fast_forward` or `squash`, Tevrin merging with that Bitbucket merge strategy\n    (`tevrin_merges` merges with `merge_commit`); a project that leaves Bitbucket goes back to `tevrin_merges`.\n    Applies to the next release attempt. FR-368 (§4.85): any other value, including the 0.7.0 name `aide_merges`,\n    is 400 `VALIDATION`.",
                 "$ref": "#/components/schemas/MergeStrategy"
               }
             ]

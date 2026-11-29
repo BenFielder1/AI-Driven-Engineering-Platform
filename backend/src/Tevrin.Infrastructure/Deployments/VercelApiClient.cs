@@ -54,7 +54,7 @@ public sealed class VercelApiClient(IHttpClientFactory clients, VercelEnvWriteLi
     /// <summary>The deployment <c>meta</c> key carrying the Tevrin row id (idempotency key).</summary>
     public const string TevrinDeploymentIdMeta = "tevrinDeploymentId";
 
-    /// <summary>FR-326 (§4.77): the <c>meta</c> key deployments made before 0.8.0 carry; still matched when finding one.</summary>
+    /// <summary>FR-369 (§4.85): the <c>meta</c> key deployments made before 0.8.0 carry; matched for good when finding one.</summary>
     public const string LegacyDeploymentIdMeta = "aideDeploymentId";
 
     /// <summary>§8: the only Vercel host Tevrin talks to.</summary>
@@ -563,7 +563,7 @@ public sealed class VercelApiClient(IHttpClientFactory clients, VercelEnvWriteLi
     }
 
     /// <summary>
-    /// FR-326: the Tevrin row id in a deployment's <c>meta</c>, under <see cref="TevrinDeploymentIdMeta"/> or, for a deployment
+    /// FR-369 (§4.85): the Tevrin row id in a deployment's <c>meta</c>, under <see cref="TevrinDeploymentIdMeta"/> or, for a deployment
     /// made before 0.8.0, <see cref="LegacyDeploymentIdMeta"/>.
     /// </summary>
     public static string? MetaDeploymentId(JsonElement meta) => Text(meta, TevrinDeploymentIdMeta) ?? Text(meta, LegacyDeploymentIdMeta);

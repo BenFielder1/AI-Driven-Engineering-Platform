@@ -47,7 +47,7 @@ public class HealthEndpointsTests(TevrinApiFactory factory)
     [Fact]
     public async Task NFR_OBS_ready_returns_503_when_migrations_are_pending()
     {
-        var unmigrated = await CreateEmptyDatabaseAsync($"aide_unmigrated_{Guid.NewGuid():N}");
+        var unmigrated = await CreateEmptyDatabaseAsync($"tevrin_unmigrated_{Guid.NewGuid():N}");
         await using var unmigratedFactory = factory.WithWebHostBuilder(b =>
             b.UseSetting($"ConnectionStrings:{DependencyInjection.ConnectionStringName}", unmigrated));
         using var client = unmigratedFactory.CreateClient();

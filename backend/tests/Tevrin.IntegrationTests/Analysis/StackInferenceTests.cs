@@ -27,7 +27,7 @@ namespace Tevrin.IntegrationTests.Analysis;
 [Collection(ApiTestGroup.Name)]
 public sealed class StackInferenceTests(TevrinApiFactory factory) : IAsyncLifetime
 {
-    private readonly string _importRoot = Path.Combine(Path.GetTempPath(), "aide-tests-infer", Guid.NewGuid().ToString("N"));
+    private readonly string _importRoot = Path.Combine(Path.GetTempPath(), "tevrin-tests-infer", Guid.NewGuid().ToString("N"));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

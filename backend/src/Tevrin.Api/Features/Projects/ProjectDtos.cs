@@ -595,8 +595,8 @@ public sealed record UpdateGitSettingsRequest
     /// marks the PR ready for review and waits for the merge on the Git host). FR-140, Bitbucket projects only (else 400
     /// <c>VALIDATION</c>): <c>fast_forward</c> or <c>squash</c>, Tevrin merging with that Bitbucket merge strategy
     /// (<c>tevrin_merges</c> merges with <c>merge_commit</c>); a project that leaves Bitbucket goes back to <c>tevrin_merges</c>.
-    /// Applies to the next release attempt. FR-326 (D-0.8.0-10): <c>aide_merges</c>, the 0.7.0 name, is still accepted
-    /// as <c>tevrin_merges</c> until 0.9.0.</summary>
+    /// Applies to the next release attempt. FR-368 (§4.85): any other value, including the 0.7.0 name <c>aide_merges</c>,
+    /// is 400 <c>VALIDATION</c>.</summary>
     public MergeStrategy? MergeStrategy { get; init; }
 
     /// <summary>§4.10, FR-64: the tag prefix (<c>^[A-Za-z0-9._/-]{0,20}$</c>, not starting with <c>.</c>, <c>/</c> or

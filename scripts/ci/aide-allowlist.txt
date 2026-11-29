@@ -1,9 +1,12 @@
-# FR-329 (0.8.0): the `aide` names Tevrin keeps, checked by scripts/ci/check-aide-names.py.
+# FR-329 (0.8.0), FR-370 (0.9.0): the `aide` names Tevrin keeps, checked by scripts/ci/check-aide-names.py.
 # One entry per line, four TAB-separated fields: <path regex> <token regex> <removal version> <reason>.
 # Both regexes must match in full. "never" = kept for good; a version = remove the entry (and the name) then.
+# FR-370: an entry whose removal version is at or below <Version> in backend/Directory.Build.props fails the check.
 # An entry no hit uses fails the check, so remove entries as names go.
 
 # --- History and the rename itself ---
+SPEC\.md|PROGRESS\.md	.*	never	the 0.9.0 spec and build log name the names retired in 0.9.0 (FR-368, §4.85); they move to the frozen docs/0.9.0/ at release, and the release PR deletes this entry
+docs/operations/upgrading-to-0\.9\.0\.md	.*	never	the 0.9.0 upgrade page lists the retired names and what to use instead (FR-371)
 docs/operations/rename-to-tevrin\.md	.*	never	Ben's runbook for renaming the aide deployments
 docs/operations/postgres-18-upgrade\.md	.*	never	0.5.0 runbook for clusters from before 0.8.0, which use the aide names
 docs/reference/retired-cli\.md	.*	never	archived source and docs of the aide CLI, retired in 0.7.0
@@ -11,26 +14,31 @@ backend/src/Tevrin\.Infrastructure/Migrations/.*	.*	never	committed migrations a
 scripts/ci/check-(migrations-renamed|snapshots-rebaseline)(\.test)?\.sh|scripts/ci/check-aide-names\.py	.*	never	the rename checks map between the old and new names
 CLAUDE\.md|STACK\.md|README\.md|docs/index\.md|frontend/src/features/marketing/.*	AIDE|AS_AIDE|(entry\.)?asAide|aide|build/aide-v5	never	the product was called AIDE for 0.1.0-0.5.0 (FR-219 changelog, FAQ, history lines)
 
-# --- Tests ---
-backend/tests/.*|frontend/e2e/.*|frontend/src/test/.*|frontend/src/mocks/.*|frontend/src/.*\.test\.tsx?|frontend/src/server/.*\.test\.ts	.*	0.9.0	tests of the old names still read (FR-325, FR-326) and of the product-name rules (FR-197-FR-201), and test names and fixtures from before the rename; trim with the legacy reads in 0.9.0
+# --- Tests (FR-370: narrowed to the kept names, the refused names and the product-name rules) ---
+backend/tests/Tevrin\.UnitTests/Common/Fr198To201RenameTests\.cs|frontend/src/test/fr197-no-aide\.test\.tsx|frontend/src/features/marketing/content/content-truthfulness\.test\.ts	.*	never	tests of the product-name rules (FR-197-FR-201): they name the old forms to check they are not shown
+backend/tests/.*|frontend/e2e/.*|frontend/src/test/.*|frontend/src/mocks/.*|frontend/src/.*\.test\.tsx?	AIDE|Aide|aide	never	the old product name as a word: tests of the product-name rules (FR-197-FR-201), the architecture rule refusing the pre-0.8.0 Aide.* assemblies, comments naming old forms, and fixture values in faked platform replies
+backend/tests/.*|frontend/e2e/.*|frontend/src/test/.*|frontend/src/mocks/.*|frontend/src/.*\.test\.tsx?	[A-Za-z0-9]+(_[A-Za-z0-9]+)*_(aide|Aide|AIDE)(_[A-Za-z0-9]+)*	never	test names about a kept form (aide/ branches, aide-plan, aide_merges, aide-preview, the .aide folder, AIDE-Step-Id, AIDE_RUN_MIGRATIONS; FR-369) or a refused one (FR-368)
+backend/tests/.*|frontend/e2e/.*|frontend/src/test/.*|frontend/src/mocks/.*|frontend/src/.*\.test\.tsx?	aide_pat_.*|tevrin_aide_pat_.*|aide_merges?|aide\.(auth|af|mode)|aide-approval-link/v1|X-AIDE-.*|\.aide-fake/fail-(build|migration)|aide-fake:fail|ConnectionStrings(__|:)Aide|AIDE_(DATA_DIR|IMPORT_ROOT|E2E)|aide\.(theme|sidebar|home\.checklist-dismissed|new-project-wizard\.draft)	never	tests that the names retired in 0.9.0 are refused or ignored (FR-368)
+backend/tests/.*|frontend/e2e/.*|frontend/src/test/.*|frontend/src/mocks/.*|frontend/src/.*\.test\.tsx?	(src/)?\.(AIDE|Aide|aide)(/[A-Za-z0-9._-]+)?|\.git/\.tevrin/\.aide|Aide/shop|BRANCH#aide/|aide:hook:[0-9a-f]+	never	tests of the kept readers (FR-369): the .aide folder in any case, the aide/ branch prefix, Netlify titles
+backend/tests/.*|frontend/e2e/.*|frontend/src/test/.*|frontend/src/mocks/.*|frontend/src/.*\.test\.tsx?	@1\.0\.0\+aide\.\d+	next pack version	bundled catalog pack versions in catalog tests
+backend/tests/Tevrin\.IntegrationTests/Characterisation/README\.md|backend/tests/Tevrin\.IntegrationTests/Pipelines/Fixtures/sdlc-v[12]\.pipeline\.yaml	.*	never	the frozen snapshots' aide-to-tevrin mapping, and pinned definition fixtures whose text is part of the pinned definition
 
-# --- Old names still read until 0.9.0 (FR-325, FR-326) ---
-.*	aide_pat_.*|tevrin_aide_pat_.*	0.9.0	API tokens issued before 0.8.0 still authenticate
-.*	aide\.(auth|authC\d+|af|external|mode|link_user|github_app)|aide\.(gitlab|bitbucket)\.(oauth|link)	0.9.0	cookies and sign-in properties from before 0.8.0 are still read
-.*	aide-plan|aide-stack-profile|```aide-plan	0.9.0	plan blocks and stack profiles stored before 0.8.0 are still parsed
-.*	aide_merges	0.9.0	merge strategy accepted as input and in stored payloads (D-0.8.0-10)
-.*	X-AIDE-.*|X-Aide-.*	0.9.0	webhook receivers check the old headers; both sets are sent through 0.8.x
-.*	AIDE-Step-Id	0.9.0	step trailer: commits made before 0.8.0 carry it, and it is still written beside Tevrin-Step-Id
-.*	aide-preview|https://[a-z0-9-]*aide-preview[a-z0-9.-]*	0.9.0	Railway preview environments created before 0.8.0 are still found
-.*	aide-system	0.9.0	the system actor of stored audit records
+# --- Names held in data Tevrin can't rewrite: kept for good (FR-369, §4.85) ---
+.*	aide-plan|aide-stack-profile|```aide-plan	never	plan blocks and stack profiles in stored (locked) artifacts are parsed for good
+.*	aide_merges	never	merge strategy in stored event and job payloads is read for good (as API input it is a 400, FR-368)
+.*	AIDE-Step-Id	never	step trailer of commits made before 0.8.0 in users' repositories, matched for good (never written)
+.*	aide-preview|https://[a-z0-9-]*aide-preview[a-z0-9.-]*	never	Railway preview environments created before 0.8.0 in users' accounts are still found
+.*	aide-system	never	the system actor of stored audit records
 .*	\.aide(/.*)?	never	the project rules folder in users' repositories: still protected and read beside .tevrin/
-.*	\.aide-fake/fail-(build|migration)|aide-fake:fail	0.9.0	Fake failure markers in plans and repositories from before 0.8.0
-.*	aide-approval-link/v1	0.9.0	approval links emailed before 0.8.0 still verify
-.*	aide:token_id	0.9.0	API-token claim of sessions issued before 0.8.0
-.*	aideDeploymentId	0.9.0	Vercel deployment metadata written before 0.8.0
-.*	aide\.(theme|sidebar|home\.checklist-dismissed|new-project-wizard\.draft)	0.9.0	browser storage keys from before 0.8.0, migrated on read
-.*	ConnectionStrings(__|:)Aide|\$?AIDE_(DATA_DIR|IMPORT_ROOT|E2E)(:-.*)?	0.9.0	config names from before 0.8.0, read with a warning (FR-325)
+.*	aideDeploymentId	never	Vercel deployment metadata written before 0.8.0
 .*	1\.0\.0\+aide\.\d+|[a-z-]+@1\.0\.0\+aide\.\d+|\+aide|\+aide\..*	next pack version	bundled catalog pack versions; +aide.<n> is still read, new versions use +tevrin.<n>
+
+# --- Refusals of the names retired in 0.9.0 (FR-368) ---
+backend/src/Tevrin\.Domain/Execution/SecretScanner\.cs|backend/tests/Tevrin\.UnitTests/Execution/ExecutionGuardianTests\.cs	aide|aide_pat_.*	never	the secret scanner still detects aide_pat_ tokens in generated code and logs: a token of another instance still on 0.8.x is live (detecting is not accepting, FR-368)
+backend/src/Tevrin\.Infrastructure/Configuration/LegacyConfigNames\.cs	Aide|ConnectionStrings:Aide|AIDE_(DATA_DIR|IMPORT_ROOT|E2E)	never	the startup check names the retired config names so the API refuses to start when one is set without its Tevrin name
+backend/entrypoint\.sh	AIDE_DATA_DIR(:-)?	never	the container refuses to start when AIDE_DATA_DIR is set without TEVRIN_DATA_DIR
+deploy/scripts/deploy-local\.sh	ConnectionStrings__Aide|\$?AIDE_E2E(:-.*)?|.*AIDE_E2E.*	never	deploy-local.sh refuses a pre-0.8.0 secrets.env key and a stray AIDE_E2E
+frontend/src/features/deployments/rollout-format\.ts	\.aide-fake	never	comment on the refused pre-0.8.0 Fake marker
 
 # --- Kept for good ---
 .*	\$?AIDE_RUN_MIGRATIONS	never	D-0.8.0-16: the variable generated projects' own scripts read
@@ -43,7 +51,8 @@ backend/tests/.*|frontend/e2e/.*|frontend/src/test/.*|frontend/src/mocks/.*|fron
 docker-compose\.yml|\.env\.example	.*	never	the dev loop is unchanged (existing dev database volume, project, database and user)
 
 # --- Readers of the old names, and where the kept names are set or explained ---
-backend/src/Tevrin\.Api/Auth/(GitHubAuth|LegacyCookies)\.cs|backend/src/Tevrin\.Domain/Deployments/NetlifyRules\.cs|backend/src/Tevrin\.Domain/Execution/(PlanDocument|SecretScanner)\.cs|backend/src/Tevrin\.Domain/Stack/StackCatalogLoader\.cs|backend/src/Tevrin\.Infrastructure/Configuration/LegacyConfigNames\.cs|backend/src/Tevrin\.Infrastructure/DependencyInjection\.cs|frontend/src/features/artifacts/plan-block\.ts|frontend/src/features/home/home-page\.tsx	aide|Aide	0.9.0	readers of the names renamed in 0.8.0 (FR-325, FR-326)
+backend/src/Tevrin\.Domain/Deployments/NetlifyRules\.cs|backend/src/Tevrin\.Domain/Execution/PlanDocument\.cs|frontend/src/features/artifacts/plan-block\.ts	aide|Aide	never	readers of names held in data Tevrin can't rewrite (FR-369): Netlify build and hook titles on users' sites, stored aide-plan blocks
+backend/src/Tevrin\.Domain/Stack/StackCatalogLoader\.cs	aide|Aide	next pack version	reads the +aide.<n> build metadata of bundled catalog pack versions
 backend/src/Tevrin\.Api/Auth/AccountService\.cs|backend/src/Tevrin\.Api/Features/Trackers/TrackerConnectionExpirySweep\.cs	AIDE	never	advisory lock keys are the bytes of "AIDE"; changing them would let old and new instances take the same lock work at once
 \.railway/railway\.ts|deploy/k8s/overlays/local/secrets\.env\.example|deploy/railway/variables\.md|backend/src/Tevrin\.Infrastructure/(Security/DataProtectionSetup|Git/Workspaces)\.cs|docs/reference/configuration\.md	aide|/aide/keys|/aide/workspaces|~/\.local/share/aide/keys	never	the data-protection application name (D-0.8.0-16) and the dev loop's local data folders beside its key ring
 deploy/scripts/deploy-local\.sh|deploy/railway/README\.md|docs/getting-started/(dev-loop|prerequisites)\.md|docs/operations/local-kubernetes\.md|docs/reference/(architecture|configuration)\.md	aide	never	the pre-0.8.0 namespace and Railway project, and the dev loop's database and user, named where the docs and deploy script handle them

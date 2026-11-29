@@ -16,7 +16,7 @@ namespace Tevrin.UnitTests.RepoTools;
 /// </summary>
 public sealed class RepoSnapshotTests : IDisposable
 {
-    private readonly string _workspaces = Path.Combine(Path.GetTempPath(), "aide-snapshot-tests", Guid.NewGuid().ToString("N"));
+    private readonly string _workspaces = Path.Combine(Path.GetTempPath(), "tevrin-snapshot-tests", Guid.NewGuid().ToString("N"));
     private readonly ServiceProvider _services;
     private readonly IGitCli _git;
     private readonly IWorkingCopies _workingCopies;

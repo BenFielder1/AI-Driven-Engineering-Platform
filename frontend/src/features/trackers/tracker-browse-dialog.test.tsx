@@ -125,11 +125,11 @@ describe('Import from tracker dialog (FR-169)', () => {
 
   it('FR167_a_missing_issues_permission_shows_the_spec_copy_and_the_settings_link', async () => {
     seedTrackerStatus('github', { ready: true, reason: null, connections: [{ id: 'g1', label: 'ada', status: 'valid', accountName: 'ada', detail: null }] })
-    trackersDb.permissionMissing = 'https://github.com/apps/aide'
+    trackersDb.permissionMissing = 'https://github.com/apps/tevrin'
     signInAs({ systemRole: 'user' })
     renderWithProviders(<TrackerBrowseDialog capacity={200} onClose={vi.fn()} onAdd={vi.fn()} />)
     expect(await screen.findByText('The Tevrin GitHub App needs the Issues permission. Update it in GitHub settings.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open the GitHub App settings/ })).toHaveAttribute('href', 'https://github.com/apps/aide')
+    expect(screen.getByRole('link', { name: /Open the GitHub App settings/ })).toHaveAttribute('href', 'https://github.com/apps/tevrin')
   })
 
   it('FR169_item_links_open_safely_in_a_new_tab_and_unsafe_urls_stay_text', async () => {

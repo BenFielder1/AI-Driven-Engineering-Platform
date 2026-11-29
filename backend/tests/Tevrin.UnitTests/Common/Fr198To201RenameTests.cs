@@ -47,7 +47,7 @@ public sealed partial class Fr198To201RenameTests
 
     [Fact]
     public void FR198_A_new_GitHub_App_is_named_Tevrin_host() =>
-        Assert.Equal("Tevrin (aide.example.com)", GitHubRules.ManifestAppName("aide.example.com"));
+        Assert.Equal("Tevrin (tevrin.example.com)", GitHubRules.ManifestAppName("tevrin.example.com"));
 
     [Fact]
     public void FR198_Pull_request_merge_and_tag_text_name_Tevrin()
@@ -124,23 +124,21 @@ public sealed partial class Fr198To201RenameTests
     // ---------- FR-201: identifiers users already hold keep their names ----------
 
     [Fact]
-    public void FR201_API_tokens_issued_with_the_aide_pat_prefix_stay_valid()
+    public void FR368_API_tokens_with_the_aide_pat_prefix_are_no_longer_valid()
     {
-        // FR-326 (§4.77) moves new tokens to tevrin_pat_; the aide_pat_ tokens users hold keep working until 0.9.0.
-        Assert.Equal("aide_pat_", ApiTokenRules.LegacyPrefix);
-        Assert.True(ApiTokenRules.IsWellFormed("aide_pat_" + new string('A', 43)));
+        // FR-368 (§4.85, amends FR-201 and FR-326): only tevrin_pat_ tokens are well formed; users recreate older tokens.
+        Assert.Equal("tevrin_pat_", ApiTokenRules.Prefix);
+        Assert.False(ApiTokenRules.IsWellFormed("aide_pat_" + new string('A', 43)));
+        Assert.True(ApiTokenRules.IsWellFormed("tevrin_pat_" + new string('A', 43)));
     }
 
     [Fact]
-    public void FR326_Webhook_deliveries_send_the_X_Tevrin_headers_and_still_the_X_AIDE_ones()
+    public void FR368_Webhook_deliveries_send_only_the_X_Tevrin_headers()
     {
-        // FR-201 kept the X-AIDE-* headers; FR-326 (§4.77) adds X-Tevrin-* and sends both through 0.8.x.
+        // FR-201 kept the old headers; FR-326 sent both sets through 0.8.x; FR-368 (§4.85) sends only X-Tevrin-*.
         Assert.Equal(
             ["X-Tevrin-Signature", "X-Tevrin-Timestamp", "X-Tevrin-Delivery", "X-Tevrin-Event"],
             [WebhookSignature.HeaderName, WebhookSignature.TimestampHeaderName, WebhookSignature.DeliveryHeaderName, WebhookSignature.EventHeaderName]);
-        Assert.Equal(
-            ["X-AIDE-Signature", "X-AIDE-Timestamp", "X-AIDE-Delivery", "X-AIDE-Event"],
-            [WebhookSignature.LegacyHeaderName, WebhookSignature.LegacyTimestampHeaderName, WebhookSignature.LegacyDeliveryHeaderName, WebhookSignature.LegacyEventHeaderName]);
     }
 
     [Fact]
@@ -156,9 +154,9 @@ public sealed partial class Fr198To201RenameTests
         Assert.Equal("aide-plan", PlanDocument.LegacyBlockLanguage);
         Assert.Equal("aide-stack-profile", StackProfile.LegacyFenceTag);
         Assert.Contains("aide-stack-profile", StackProfile.FenceTags);
-        // FR-326, D-0.8.0-10: the merge strategy is written as tevrin_merges; aide_merges is still read until 0.9.0.
+        // FR-369 (§4.85): stored payloads still read aide_merges as tevrin_merges (API input refuses it, FR-368).
         Assert.Equal(MergeStrategy.TevrinMerges, EnumStrings.Parse<MergeStrategy>("aide_merges"));
-        // FR-326: commits carry the Tevrin-Step-Id trailer and still the AIDE-Step-Id one.
+        // FR-368, FR-369: commits are written with Tevrin-Step-Id only; AIDE-Step-Id is still matched in existing commits.
         Assert.Equal("Tevrin-Step-Id", CodeGeneration.StepTrailer);
         Assert.Equal("AIDE-Step-Id", CodeGeneration.LegacyStepTrailer);
         Assert.Equal("AIDE_RUN_MIGRATIONS", DerivedEnvRules.RunMigrations);
@@ -168,7 +166,7 @@ public sealed partial class Fr198To201RenameTests
     public void FR201_Server_identifiers_keep_their_aide_names()
     {
         Assert.Equal("aide", DataProtectionSetup.DefaultApplicationName);
-        // FR-325 (D-0.8.0-7) renames the connection string to ConnectionStrings:Tevrin; the old name is still read until 0.9.0.
-        Assert.Equal("Aide", DependencyInjection.LegacyConnectionStringName);
+        // FR-368 (§4.85): the connection string is ConnectionStrings:Tevrin only.
+        Assert.Equal("Tevrin", DependencyInjection.ConnectionStringName);
     }
 }

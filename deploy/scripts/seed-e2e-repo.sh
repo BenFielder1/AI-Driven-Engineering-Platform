@@ -7,7 +7,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-IMPORT_ROOT="${TEVRIN_IMPORT_ROOT:-${AIDE_IMPORT_ROOT:-/data/import}}"  # AIDE_IMPORT_ROOT: pre-0.8.0 name, still read
+IMPORT_ROOT="${TEVRIN_IMPORT_ROOT:-/data/import}"
 REPO="$IMPORT_ROOT/existing-app"
 
 require_context

@@ -121,7 +121,7 @@ public class MigrationPlanningTests
     }
 
     [Fact]
-    public void FR153_AIDE_records_the_whole_file_as_its_statement()
+    public void FR153_Tevrin_records_the_whole_file_as_its_statement()
     {
         var file = MigrationPlanning.Parse("supabase/migrations/0003_orders.sql", Orders)!;
 

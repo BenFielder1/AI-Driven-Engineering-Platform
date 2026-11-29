@@ -31,7 +31,7 @@ public static partial class PlanDocument
     /// <summary>FR-326 (D-0.8.0-5): the block language new plans are written with.</summary>
     public const string TevrinBlockLanguage = "tevrin-plan";
 
-    /// <summary>FR-326: the pre-0.8.0 block language. Stored plans keep it, so it is always read (§4.77).</summary>
+    /// <summary>FR-369 (§4.85): the pre-0.8.0 block language. Stored plans keep it, so it is read for good.</summary>
     public const string LegacyBlockLanguage = "aide-plan";
 
     /// <summary>The block language <see cref="Render"/> writes and messages name. The parser reads both.</summary>
@@ -422,7 +422,7 @@ public static partial class PlanDocument
     private static Result<IReadOnlyList<PlanStep>> Invalid(string reason) =>
         Result.Failure<IReadOnlyList<PlanStep>>(new DomainError(ErrorCodes.InvalidPlan, $"The plan is invalid: {reason}") { Details = [reason] });
 
-    // FR-326: a plan block is ```tevrin-plan or (stored before 0.8.0) ```aide-plan; a document still holds exactly one.
+    // FR-369: a plan block is ```tevrin-plan or (stored before 0.8.0) ```aide-plan; a document still holds exactly one.
     [GeneratedRegex(@"^```(?:tevrin|aide)-plan[ \t]*\n(?<json>.*?)\n```[ \t]*$", RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Singleline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex BlockPattern();
 

@@ -8,8 +8,8 @@ import { renderRoute } from './render'
 
 /**
  * FR-197: every top-level page names the product Tevrin. The old name ("AIDE") appears nowhere in the rendered DOM text,
- * aria-labels, alt text, titles or `document.title`. Internal identifiers (`aide.*` storage keys, cookies, `aide_pat_`)
- * aren't copy and stay (§4.29, FR-201).
+ * aria-labels, alt text, titles or `document.title`. Internal identifiers aren't copy (§4.29, FR-201); the pre-0.8.0
+ * storage keys, cookies and token prefix are no longer read since 0.9.0 (FR-368).
  */
 
 vi.mock('next/headers', () => ({

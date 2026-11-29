@@ -28,7 +28,8 @@ public static class RailwayRules
     /// <summary>FR-326 (§4.77): the preview environment Tevrin creates from 0.8.0.</summary>
     public const string PreviewEnvironmentName = "tevrin-preview";
 
-    /// <summary>FR-326: the preview environment created before 0.8.0. Projects keep it, so it is still found and used.</summary>
+    /// <summary>FR-369 (§4.85): the preview environment created before 0.8.0. Users' Railway projects keep it, so it is
+    /// found and used for good.</summary>
     public const string LegacyPreviewEnvironmentName = "aide-preview";
     public const string ProductionEnvironmentName = "production";
 

@@ -15,7 +15,7 @@ namespace Tevrin.IntegrationTests.Stack;
 [Collection(ApiTestGroup.Name)]
 public sealed class StackDetectTests(TevrinApiFactory factory) : IAsyncLifetime
 {
-    private readonly string _importRoot = Path.Combine(Path.GetTempPath(), "aide-tests-detect", Guid.NewGuid().ToString("N"));
+    private readonly string _importRoot = Path.Combine(Path.GetTempPath(), "tevrin-tests-detect", Guid.NewGuid().ToString("N"));
     private string _first = string.Empty;
     private string _head = string.Empty;
 

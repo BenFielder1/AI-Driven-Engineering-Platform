@@ -356,7 +356,7 @@ public class SecretScannerTests
     [InlineData("google_api_key", "AIzaSyA-abcdefghijklmnopqrstuvwxyz01234")]
     [InlineData("stripe_live_key", "sk_" + "live_abcdefghijklmnopqrstuvwx")] // split so secret scanners skip this fake key
     [InlineData("tevrin_api_token", "tevrin_pat_abcdefghijklmnopqrstuvwxyz")]
-    [InlineData("tevrin_api_token", "aide_pat_abcdefghijklmnopqrstuvwxyz")] // FR-326: pre-0.8.0 tokens are still detected
+    [InlineData("tevrin_api_token", "aide_pat_abcdefghijklmnopqrstuvwxyz")] // FR-368: still detected (a 0.8.x instance's token is live)
     public void D18_Known_secret_patterns_are_detected(string pattern, string text)
     {
         var findings = SecretScanner.Scan($"const x = {text};", "f.ts");

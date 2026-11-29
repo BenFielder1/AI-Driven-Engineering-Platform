@@ -10,10 +10,11 @@
 set -eu
 
 APP_UID="${APP_UID:-1654}"
-# FR-325 (§4.77): TEVRIN_DATA_DIR, else the pre-0.8.0 AIDE_DATA_DIR (read until 0.9.0, with a warning), else /data.
+# FR-368 (§4.85): TEVRIN_DATA_DIR, else /data. The pre-0.8.0 AIDE_DATA_DIR is no longer read: set without
+# TEVRIN_DATA_DIR it stops the container (one error line), so a missed rename can't move the data folder.
 if [ -z "${TEVRIN_DATA_DIR:-}" ] && [ -n "${AIDE_DATA_DIR:-}" ]; then
-    echo "warning: config name AIDE_DATA_DIR is deprecated; use TEVRIN_DATA_DIR. It is read until 0.9.0." >&2
-    TEVRIN_DATA_DIR="$AIDE_DATA_DIR"
+    echo "error: config name AIDE_DATA_DIR is no longer read since 0.9.0 and TEVRIN_DATA_DIR isn't set; rename it to TEVRIN_DATA_DIR." >&2
+    exit 1
 elif [ -n "${TEVRIN_DATA_DIR:-}" ] && [ -n "${AIDE_DATA_DIR:-}" ]; then
     echo "warning: config name AIDE_DATA_DIR is ignored because TEVRIN_DATA_DIR is set; remove the old name." >&2
 fi

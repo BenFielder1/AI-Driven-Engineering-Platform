@@ -29,7 +29,7 @@ namespace Tevrin.IntegrationTests.Projects;
 [Collection(ApiTestGroup.Name)]
 public sealed class ProjectImportTests(TevrinApiFactory factory) : IAsyncLifetime
 {
-    private readonly string _importRoot = Path.Combine(Path.GetTempPath(), "aide-tests-imports", Guid.NewGuid().ToString("N"));
+    private readonly string _importRoot = Path.Combine(Path.GetTempPath(), "tevrin-tests-imports", Guid.NewGuid().ToString("N"));
     private string _v230 = string.Empty;
     private string _head = string.Empty;
 

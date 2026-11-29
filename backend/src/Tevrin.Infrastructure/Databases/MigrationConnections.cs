@@ -89,11 +89,8 @@ public sealed class FakeAwareMigrationSqlExecutor(NpgsqlMigrationSqlExecutor npg
     /// <summary>SQL containing this makes the Fake migration fail (FR-326: from 0.8.0).</summary>
     public const string FailMarker = "tevrin-fake:fail";
 
-    /// <summary>FR-326 (§4.77): the pre-0.8.0 marker, still detected.</summary>
-    public const string LegacyFailMarker = "aide-fake:fail";
-
-    /// <summary>FR-326: both markers.</summary>
-    public static IReadOnlyList<string> FailMarkers { get; } = [FailMarker, LegacyFailMarker];
+    /// <summary>FR-368 (§4.85): the markers detected, only <see cref="FailMarker"/> (the pre-0.8.0 one is ignored).</summary>
+    public static IReadOnlyList<string> FailMarkers { get; } = [FailMarker];
 
     private readonly ConcurrentDictionary<string, List<RecordedMigration>> _fake = new(StringComparer.Ordinal);
 

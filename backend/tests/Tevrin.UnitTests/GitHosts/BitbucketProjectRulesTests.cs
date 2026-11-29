@@ -89,7 +89,7 @@ public class BitbucketProjectRulesTests
     }
 
     [Fact]
-    public void FR140_AIDE_merges_under_every_strategy_but_manual()
+    public void FR140_Tevrin_merges_under_every_strategy_but_manual()
     {
         Assert.True(MergeReadinessRules.WillAutoMerge(MergeStrategy.FastForward, true));
         Assert.True(MergeReadinessRules.WillAutoMerge(MergeStrategy.Squash, true));
@@ -131,7 +131,7 @@ public class BitbucketProjectRulesTests
     }
 
     [Fact]
-    public void FR138_AIDEs_own_draft_is_ignored_until_AIDE_marked_it_ready()
+    public void FR138_Tevrins_own_draft_is_ignored_until_Tevrin_marked_it_ready()
     {
         MergeabilityCheck[] checks = [new("standard_merge_check", "pull_request_draft", "FAILED", true, true)];
         Assert.True(MergeabilityChecks.Map(MergeabilityChecks.IgnoringTevrinDraft(checks), MergeStrategy.TevrinMerges).Verdict!.CanMerge);

@@ -207,7 +207,7 @@ public class BitbucketRulesTests
     [InlineData(429, null, ErrorCodes.UpstreamRateLimited)]
     [InlineData(400, "project: invalid key", ErrorCodes.Validation)]
     [InlineData(500, null, ErrorCodes.UpstreamError)]
-    public void FR135_Create_repository_errors_map_to_AIDE_codes(int status, string? message, string code) =>
+    public void FR135_Create_repository_errors_map_to_Tevrin_codes(int status, string? message, string code) =>
         Assert.Equal(code, BitbucketRules.CreateRepoErrorCode(status, message));
 
     [Fact]

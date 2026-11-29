@@ -203,7 +203,7 @@ public sealed class BitbucketReleaseTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR140_A_202_merge_still_pending_blocks_rollback_then_the_retry_completes_it_as_AIDEs_own_merge()
+    public async Task FR140_A_202_merge_still_pending_blocks_rollback_then_the_retry_completes_it_as_Tevrins_own_merge()
     {
         using var remote = await BareRemote.CreateAsync(Ct);
         var bitbucket = new BitbucketState(remote) { Asynchronous = true, PendingPolls = 10 };
@@ -238,7 +238,7 @@ public sealed class BitbucketReleaseTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR140_A_merge_task_pending_for_over_an_hour_hands_the_release_to_the_merge_poll_which_completes_it_as_AIDEs_merge()
+    public async Task FR140_A_merge_task_pending_for_over_an_hour_hands_the_release_to_the_merge_poll_which_completes_it_as_Tevrins_merge()
     {
         using var remote = await BareRemote.CreateAsync(Ct);
         var bitbucket = new BitbucketState(remote) { Asynchronous = true, PendingPolls = 20 };

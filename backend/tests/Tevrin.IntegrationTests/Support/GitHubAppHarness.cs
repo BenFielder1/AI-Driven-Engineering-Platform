@@ -25,14 +25,14 @@ public sealed class GitHubAppHarness : IAsyncDisposable
     public const long AppId = 424242;
     public const string ClientId = "Iv23liTestAppClient";
     public const string ClientSecret = "test-app-client-secret-0123456789";
-    public const string Slug = "aide-test";
+    public const string Slug = "tevrin-test";
     public const string Code = "app-auth-code";
     public const string UserToken = "ghu_testUserAccessToken0123456789";
     public const string RefreshToken = "ghr_testUserRefreshToken0123456789";
     public const string RefreshedToken = "ghu_refreshedUserAccessToken9876543";
     public const string InstallationToken = "ghs_testInstallationToken0123456789";
 
-    /// <summary>The bot user id GitHub reports for <c>aide-test[bot]</c>.</summary>
+    /// <summary>The bot user id GitHub reports for <c>tevrin-test[bot]</c>.</summary>
     public const long BotUserId = 9001;
 
     private GitHubAppHarness(RSA key, FakeGitHubApi api, WebApplicationFactory<Program> app)
@@ -83,7 +83,7 @@ public sealed class GitHubAppHarness : IAsyncDisposable
         var harness = new GitHubAppHarness(key, api, app);
         harness.OnTokenEndpoint();
         api.On(HttpMethod.Get, "/app", HttpStatusCode.OK, AppJson(administration: true));
-        api.On(HttpMethod.Get, "/users/aide-test%5Bbot%5D", HttpStatusCode.OK, $$"""{"id":{{BotUserId}},"login":"aide-test[bot]","type":"Bot"}""");
+        api.On(HttpMethod.Get, "/users/tevrin-test%5Bbot%5D", HttpStatusCode.OK, $$"""{"id":{{BotUserId}},"login":"tevrin-test[bot]","type":"Bot"}""");
         return harness;
     }
 

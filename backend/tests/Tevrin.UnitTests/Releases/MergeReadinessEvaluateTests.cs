@@ -31,7 +31,7 @@ public class MergeReadinessEvaluateTests
     }
 
     [Fact]
-    public void FR84_A_clean_PR_with_permission_merges_automatically_under_aide_merges()
+    public void FR84_A_clean_PR_with_permission_merges_automatically_under_tevrin_merges()
     {
         var verdict = MergeReadinessRules.Evaluate(Clean, MergeStrategy.TevrinMerges);
 

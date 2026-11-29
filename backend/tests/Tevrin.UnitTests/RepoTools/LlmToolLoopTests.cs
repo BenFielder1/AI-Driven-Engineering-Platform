@@ -18,7 +18,7 @@ namespace Tevrin.UnitTests.RepoTools;
 /// </summary>
 public sealed class LlmToolLoopTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "aide-toolloop-tests", Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "tevrin-toolloop-tests", Guid.NewGuid().ToString("N"));
 
     public LlmToolLoopTests()
     {

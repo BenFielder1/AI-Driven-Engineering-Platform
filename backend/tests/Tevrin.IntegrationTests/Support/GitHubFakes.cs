@@ -156,7 +156,7 @@ public sealed class BareRemote : IDisposable
     /// <summary>A bare repository whose <c>main</c> has one commit adding README.md.</summary>
     public static async Task<BareRemote> CreateAsync(CancellationToken cancellationToken)
     {
-        var remote = new BareRemote(Path.Combine(Path.GetTempPath(), "aide-tests-remotes", Guid.NewGuid().ToString("N")));
+        var remote = new BareRemote(Path.Combine(Path.GetTempPath(), "tevrin-tests-remotes", Guid.NewGuid().ToString("N")));
         var seed = Path.Combine(remote.Root, "seed");
         Directory.CreateDirectory(seed);
         await TestGit.RunAsync(seed, cancellationToken, "init", "-q", "-b", "main");

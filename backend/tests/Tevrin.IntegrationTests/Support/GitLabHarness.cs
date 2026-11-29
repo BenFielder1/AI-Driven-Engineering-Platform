@@ -41,7 +41,7 @@ public static class GitLabHarness
 {
     public const string ClientId = "gitlab-app-id";
     public const string ClientSecret = "gitlab-app-secret-0123456789";
-    public const string PublicBaseUrl = "https://aide.test";
+    public const string PublicBaseUrl = "https://tevrin.test";
     public const string CallbackUrl = PublicBaseUrl + "/api/auth/gitlab/callback";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

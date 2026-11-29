@@ -313,7 +313,7 @@ public sealed class SdlcCharacterisationTests(TevrinApiFactory factory)
     [Fact]
     public async Task FR260_stack_inference_analysis_then_refinement()
     {
-        var importRoot = Path.Combine(Path.GetTempPath(), "aide-tests-characterisation", Guid.NewGuid().ToString("N"));
+        var importRoot = Path.Combine(Path.GetTempPath(), "tevrin-tests-characterisation", Guid.NewGuid().ToString("N"));
         try
         {
             await CreateVueSupabaseRepositoryAsync(Path.Combine(importRoot, "vue-supabase"));

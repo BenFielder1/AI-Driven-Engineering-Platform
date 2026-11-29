@@ -6082,8 +6082,8 @@ export interface components {
         /**
          * @description FR-65 merge strategy. Wire values: `tevrin_merges`, `manual`; FR-140 (Bitbucket only): `fast_forward` and
          *     `squash`, which are `tevrin_merges` with Bitbucket's `merge_strategy` of that name (`tevrin_merges`
-         *     sends `merge_commit`). FR-326, D-0.8.0-10: `aide_merges` (0.7.0 and earlier) is still read as
-         *     `tevrin_merges` until 0.9.0.
+         *     sends `merge_commit`). FR-369 (§4.85): `aide_merges` (0.7.0 and earlier) is read as `tevrin_merges`
+         *     for good in stored payloads (EnumStrings); FR-368: as API input it is a 400 `VALIDATION`.
          * @enum {unknown}
          */
         MergeStrategy: "tevrin_merges" | "manual" | "fast_forward" | "squash";

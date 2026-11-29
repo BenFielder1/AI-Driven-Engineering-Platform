@@ -90,7 +90,7 @@ public sealed class DeploymentSafeguardTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task S4_15_A_create_that_timed_out_is_found_by_its_AIDE_id_on_retry_without_a_second_build()
+    public async Task S4_15_A_create_that_timed_out_is_found_by_its_Tevrin_id_on_retry_without_a_second_build()
     {
         Guid? tevrinId = null;
         var vercel = new FakeGitHubApi()

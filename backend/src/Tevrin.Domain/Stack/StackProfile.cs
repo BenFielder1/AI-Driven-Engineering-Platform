@@ -180,7 +180,7 @@ public static class StackProfile
     /// <summary>FR-326 (§4.77): the fence tag profiles are written with from 0.8.0 (<see cref="FenceTag"/>).</summary>
     public const string TevrinFenceTag = "tevrin-stack-profile";
 
-    /// <summary>FR-326: the pre-0.8.0 fence tag. Stored profiles keep it, so it is always read.</summary>
+    /// <summary>FR-369 (§4.85): the pre-0.8.0 fence tag. Stored profiles keep it, so it is read for good.</summary>
     public const string LegacyFenceTag = "aide-stack-profile";
 
     /// <summary>The fence tag <see cref="Render"/> writes and messages name. <see cref="Parse"/> reads both tags.</summary>

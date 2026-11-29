@@ -130,8 +130,8 @@ public sealed class ForwardedHeadersTests(TevrinApiFactory factory)
 
         // Two hops: the right-most two X-Forwarded-Host entries are applied, so the browser's host wins. Only the
         // middleware resolves a list (the origin check's raw-header fallback refuses one), so this proves it ran.
-        var own = await NegotiateAsync(session.Client, "https://aide.example.com", "aide.example.com, web.internal:8080");
-        var foreign = await NegotiateAsync(session.Client, "https://evil.example.com", "aide.example.com, web.internal:8080");
+        var own = await NegotiateAsync(session.Client, "https://tevrin.example.com", "tevrin.example.com, web.internal:8080");
+        var foreign = await NegotiateAsync(session.Client, "https://evil.example.com", "tevrin.example.com, web.internal:8080");
 
         Assert.Equal(HttpStatusCode.OK, own.StatusCode);
         await Problems.AssertAsync(foreign, HttpStatusCode.Forbidden, ErrorCodes.Forbidden);

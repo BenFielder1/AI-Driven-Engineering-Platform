@@ -93,7 +93,7 @@ public sealed class BitbucketRepoTests(TevrinApiFactory factory)
     [Fact]
     public async Task FR135_Given_a_user_creates_acme_todo_app_in_project_TODO_then_main_holds_a_README()
     {
-        var root = Path.Combine(Path.GetTempPath(), "aide-tests-bitbucket", Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(Path.GetTempPath(), "tevrin-tests-bitbucket", Guid.NewGuid().ToString("N"));
         var bare = Path.Combine(root, "acme", "todo-app.git");
         Directory.CreateDirectory(Path.GetDirectoryName(bare)!);
         await TestGit.RunAsync(Path.GetDirectoryName(bare)!, Ct, "init", "-q", "--bare", bare);
@@ -135,7 +135,7 @@ public sealed class BitbucketRepoTests(TevrinApiFactory factory)
     [Fact]
     public async Task FR174_The_README_commit_credits_the_creator_with_their_Bitbucket_email_never_the_sign_in_email()
     {
-        var root = Path.Combine(Path.GetTempPath(), "aide-tests-bitbucket", Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(Path.GetTempPath(), "tevrin-tests-bitbucket", Guid.NewGuid().ToString("N"));
         var bare = Path.Combine(root, "acme", "todo-app.git");
         Directory.CreateDirectory(Path.GetDirectoryName(bare)!);
         await TestGit.RunAsync(Path.GetDirectoryName(bare)!, Ct, "init", "-q", "--bare", bare);

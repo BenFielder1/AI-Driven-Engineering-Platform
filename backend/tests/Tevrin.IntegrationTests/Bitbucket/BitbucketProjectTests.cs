@@ -342,7 +342,7 @@ public sealed class BitbucketProjectTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR140_A_project_leaving_Bitbucket_goes_back_to_aide_merges()
+    public async Task FR140_A_project_leaving_Bitbucket_goes_back_to_tevrin_merges()
     {
         var app = App(BitbucketApi());
         using var ana = await ApiSession.RegisterAsync(app);

@@ -193,7 +193,7 @@ public sealed class GitLabReleaseTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR140_Given_aide_merges_when_the_release_job_succeeds_then_the_MR_is_merged_a_GitLab_Release_v0_1_0_exists_on_the_merged_commit_and_it_reads_Released_0_1_0()
+    public async Task FR140_Given_tevrin_merges_when_the_release_job_succeeds_then_the_MR_is_merged_a_GitLab_Release_v0_1_0_exists_on_the_merged_commit_and_it_reads_Released_0_1_0()
     {
         using var remote = await BareRemote.CreateAsync(Ct);
         var gitlab = new GitLabState(remote);

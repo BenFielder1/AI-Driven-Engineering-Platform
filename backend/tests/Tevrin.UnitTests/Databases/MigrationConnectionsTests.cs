@@ -12,10 +12,10 @@ public class MigrationConnectionsTests
     [Fact]
     public void FR153_A_postgres_uri_becomes_an_npgsql_keyword_string()
     {
-        var text = MigrationConnections.ToNpgsql("postgresql://aide:p%40ss@db.example.com:6543/app");
+        var text = MigrationConnections.ToNpgsql("postgresql://app_user:p%40ss@db.example.com:6543/app");
         var builder = new NpgsqlConnectionStringBuilder(text);
 
-        Assert.Equal(("db.example.com", 6543, "aide", "p@ss", "app"), (builder.Host, builder.Port, builder.Username, builder.Password, builder.Database));
+        Assert.Equal(("db.example.com", 6543, "app_user", "p@ss", "app"), (builder.Host, builder.Port, builder.Username, builder.Password, builder.Database));
         Assert.False(builder.Pooling);
         Assert.Null(MigrationConnections.ToNpgsql(null));
         Assert.Equal("Host=x;Database=y", MigrationConnections.ToNpgsql("Host=x;Database=y"));
@@ -24,7 +24,7 @@ public class MigrationConnectionsTests
     [Fact]
     public void FR153_Fake_hosts_are_recognised()
     {
-        Assert.True(MigrationConnections.IsFake(MigrationConnections.ToNpgsql("postgresql://aide:fake@fake-db-preview.test:5432/app")!));
+        Assert.True(MigrationConnections.IsFake(MigrationConnections.ToNpgsql("postgresql://app:fake@fake-db-preview.test:5432/app")!));
         Assert.False(MigrationConnections.IsFake("Host=db.example.com;Database=app"));
     }
 
@@ -32,13 +32,13 @@ public class MigrationConnectionsTests
     public async Task FR148_FR153_The_Fake_executor_records_history_fails_on_the_marker_and_resets()
     {
         var executor = new FakeAwareMigrationSqlExecutor(new NpgsqlMigrationSqlExecutor());
-        var connection = MigrationConnections.ToNpgsql("postgresql://aide:fake@fake-db-preview.test:5432/app")!;
+        var connection = MigrationConnections.ToNpgsql("postgresql://app:fake@fake-db-preview.test:5432/app")!;
 
         await using (var session = await executor.OpenAsync(connection, Ct))
         {
             await session.ApplyAsync(new MigrationFile("supabase/migrations/0001_init.sql", "0001", "init", "create table a();"), ["create table a();"], Ct);
             await Assert.ThrowsAsync<FakeMigrationException>(() => session.ApplyAsync(
-                new MigrationFile("supabase/migrations/0002_bad.sql", "0002", "bad", "-- aide-fake:fail"), [], Ct));
+                new MigrationFile("supabase/migrations/0002_bad.sql", "0002", "bad", "-- tevrin-fake:fail"), [], Ct));
             Assert.Equal(["0001"], (await session.EnsureHistoryAsync(Ct)).Select(r => r.Version));
         }
 

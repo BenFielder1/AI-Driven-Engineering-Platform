@@ -121,11 +121,11 @@ describe('/connections → Issue trackers (FR-165–FR-168)', () => {
   })
 
   it('FR167_github_issues_names_the_missing_permission_with_the_app_settings_link', async () => {
-    seedTrackerStatus('github', { ready: false, reason: 'issues_permission_missing', settingsUrl: 'https://github.com/apps/aide' })
+    seedTrackerStatus('github', { ready: false, reason: 'issues_permission_missing', settingsUrl: 'https://github.com/apps/tevrin' })
     await openConnections()
     const github = await within(section()).findByRole('region', { name: 'GitHub Issues' })
     expect(await within(github).findByText("Issues permission missing: update the App's permissions in GitHub, then accept them on each installation")).toBeInTheDocument()
-    expect(within(github).getByRole('link', { name: /Open the GitHub App settings/ })).toHaveAttribute('href', 'https://github.com/apps/aide')
+    expect(within(github).getByRole('link', { name: /Open the GitHub App settings/ })).toHaveAttribute('href', 'https://github.com/apps/tevrin')
     expect(within(github).getByText('Not ready')).toBeInTheDocument()
   })
 

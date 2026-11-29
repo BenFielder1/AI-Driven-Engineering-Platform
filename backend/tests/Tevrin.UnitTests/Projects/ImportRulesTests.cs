@@ -77,7 +77,7 @@ public class ImportRulesTests
     [Fact]
     public void FR73_A_local_import_source_must_resolve_under_the_configured_root()
     {
-        var root = Path.Combine(Path.GetTempPath(), "aide-import-root");
+        var root = Path.Combine(Path.GetTempPath(), "tevrin-import-root");
 
         Assert.Equal(Path.Combine(root, "demo"), ImportRules.ResolveLocalSource(root, "demo").Value);
         Assert.Equal(Path.Combine(root, "demo"), ImportRules.ResolveLocalSource(root + Path.DirectorySeparatorChar, Path.Combine(root, "demo") + Path.DirectorySeparatorChar).Value);
@@ -90,7 +90,7 @@ public class ImportRulesTests
     [Fact]
     public async Task FR73_A_link_or_junction_under_the_import_root_that_points_outside_it_is_refused()
     {
-        var baseDir = Path.Combine(Path.GetTempPath(), "aide-import-links", Guid.NewGuid().ToString("N"));
+        var baseDir = Path.Combine(Path.GetTempPath(), "tevrin-import-links", Guid.NewGuid().ToString("N"));
         var root = Path.Combine(baseDir, "root");
         var outside = Path.Combine(baseDir, "outside");
         Directory.CreateDirectory(Path.Combine(root, "inner"));

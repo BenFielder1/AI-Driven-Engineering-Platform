@@ -27,6 +27,22 @@ public sealed class MergeContractTests(TevrinApiFactory factory)
     // ---------- FR-65 / §4.10: Git settings ----------
 
     [Fact]
+    public async Task FR368_Setting_the_0_7_0_merge_strategy_name_aide_merges_is_400_VALIDATION()
+    {
+        using var fixture = await ProjectApi.FixtureAsync(factory);
+
+        // §4.85: the old name is no longer accepted as input (stored payloads still read it, FR-369).
+        await Problems.AssertAsync(
+            await ProjectApi.PatchAsync(fixture.Owner.Client, $"{fixture.Path}/settings/git", new { mergeStrategy = "aide_merges" }),
+            HttpStatusCode.BadRequest,
+            ErrorCodes.Validation);
+
+        var settings = await ProjectApi.ReadAsync<GitSettingsDto>(
+            await ProjectApi.PatchAsync(fixture.Owner.Client, $"{fixture.Path}/settings/git", new { mergeStrategy = "tevrin_merges" }));
+        Assert.Equal(MergeStrategy.TevrinMerges, settings.MergeStrategy);
+    }
+
+    [Fact]
     public async Task FR65_Owner_sets_merge_strategy_and_tag_prefix_which_also_applies_to_the_version_in_development()
     {
         using var fixture = await ProjectApi.FixtureAsync(factory);

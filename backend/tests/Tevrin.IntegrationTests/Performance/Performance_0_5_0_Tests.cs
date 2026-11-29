@@ -18,7 +18,7 @@ public sealed class Performance_0_5_0_Tests(TevrinApiFactory factory) : IAsyncLi
     private const int Samples = 40;
     private const int WarmUp = 5;
 
-    private readonly string _importRoot = Path.Combine(Path.GetTempPath(), "aide-tests-perf5", Guid.NewGuid().ToString("N"));
+    private readonly string _importRoot = Path.Combine(Path.GetTempPath(), "tevrin-tests-perf5", Guid.NewGuid().ToString("N"));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

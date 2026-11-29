@@ -356,7 +356,7 @@ public sealed class BaasReleaseMigrationTests(TevrinApiFactory factory)
     public async Task FR153_S4_21_A_failed_production_migration_blocks_the_merge_with_MIGRATION_FAILED()
     {
         var app = App();
-        var (fixture, _, mainBefore) = await ReleasableWithMigrationAsync(app, "-- aide-fake:fail\ncreate table orders ();\n");
+        var (fixture, _, mainBefore) = await ReleasableWithMigrationAsync(app, "-- tevrin-fake:fail\ncreate table orders ();\n");
         using var _ = fixture;
         var id = fixture.Project.Id;
 

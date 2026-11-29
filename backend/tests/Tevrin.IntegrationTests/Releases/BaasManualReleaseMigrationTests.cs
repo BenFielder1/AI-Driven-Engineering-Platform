@@ -168,7 +168,7 @@ public sealed class BaasManualReleaseMigrationTests(TevrinApiFactory factory)
         await ReleaseFlowTests.ApproveReleaseGateAsync(app, fixture);
         await AgentJobs.RunQueuedAsync(app, id);
 
-        await CommitAsync(id, Items, "-- aide-fake:fail\ncreate table items ();\n");
+        await CommitAsync(id, Items, "-- tevrin-fake:fail\ncreate table items ();\n");
         await AgentJobs.RunCoreAsync(app, await PollJobAsync(app, id));
 
         var runs = await RunsAsync(app, id);

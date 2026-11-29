@@ -34,7 +34,7 @@ public class MergeReadinessRulesTests
     [InlineData(MergeStrategy.TevrinMerges, false, false)]
     [InlineData(MergeStrategy.Manual, true, false)]
     [InlineData(MergeStrategy.Manual, false, false)]
-    public void FR65_AIDE_merges_automatically_only_under_aide_merges_when_the_PR_can_merge(MergeStrategy strategy, bool canMerge, bool expected) =>
+    public void FR65_Tevrin_merges_automatically_only_under_tevrin_merges_when_the_PR_can_merge(MergeStrategy strategy, bool canMerge, bool expected) =>
         Assert.Equal(expected, MergeReadinessRules.WillAutoMerge(strategy, canMerge));
 
     [Fact]
