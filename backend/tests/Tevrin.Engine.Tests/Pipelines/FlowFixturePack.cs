@@ -38,7 +38,7 @@ public sealed class FlowFixturePack(string pipelineId) : IPipelinePack
     /// whose run the declared outcomes <c>interview</c> (probability_brier) and <c>salary</c> (number) score.</summary>
     public const string Outcomes = "fixture-outcomes";
 
-    /// <summary>FR-374: <c>fixture-outcomes</c>' veto guard on the scout's job.</summary>
+    /// <summary>FR-374: <c>fixture-outcomes</c>' veto guard on the scout (it reads the run's posting input).</summary>
     public const string PostingDuplicateGuard = "flow.posting-duplicate";
 
     /// <summary>FR-358: the investigator's log reader, <c>read</c>.</summary>

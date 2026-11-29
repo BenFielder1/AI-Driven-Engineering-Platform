@@ -12,7 +12,7 @@ public static partial class PipelineDefinitionValidator
 
         /// <summary>
         /// FR-373 (0.9.0): each <c>outcomes:</c> entry has a unique lower-case metric name (<c>DEF_OUTCOME_METRIC</c>) and a
-        /// title; its <c>target.stage</c> is an agent stage with an output and no fan-out or variants, and its
+        /// title; its <c>target.stage</c> is an agent stage with an output and no fan-out, variants, map or conversation, and its
         /// <c>prediction.artifact</c> is that output, a JSON artifact, read at a dot-separated <c>path</c>
         /// (<c>DEF_OUTCOME_TARGET</c>); <c>probability_brier</c> needs <c>prediction</c> and <c>number</c> refuses it
         /// (<c>DEF_OUTCOME_KIND</c>).
@@ -68,10 +68,10 @@ public static partial class PipelineDefinitionValidator
                 return null;
             }
 
-            if (stage is not { Agent: not null, Output: not null, FanOut: null, Variants: null })
+            if (stage is not { Agent: not null, Output: not null, FanOut: null, Variants: null, Map: null, Conversation: null })
             {
                 Add(DefinitionErrorCodes.OutcomeTarget, $"{path}.target.stage",
-                    $"Outcome target '{outcome.TargetStage}' must be an agent stage with an output (and no fan_out or variants).");
+                    $"Outcome target '{outcome.TargetStage}' must be an agent stage with an output (and no fan_out, variants, map or conversation).");
                 return null;
             }
 

@@ -238,7 +238,7 @@ Empty sections are left out. Dates render as `Mar 2021 – Jun 2024`, or `– pr
 
 ### 4.83 Declared outcomes
 
-- **Target:** the agent run that produced the newest non-superseded output of `target.stage` in the run.
+- **Target:** the agent run that produced the newest current output of `target.stage` in the run: not superseded, invalidated, rejected or corrupted. So after a rollback invalidates it, and before the stage runs again, recording gives 409. `target.stage` may not be a fan-out, variants, map or conversation stage (`DEF_OUTCOME_TARGET`).
 - **Prediction:** the value at `prediction.path` in that agent run's output artifact. A missing value, or one outside [0, 1], gives 409 `OUTCOME_TARGET_MISSING`.
 - **Score:** the Brier score (§4.74).
 - **Replacement:** recording a metric again supersedes the earlier score for that run and metric (it is kept, with `superseded_at`). Prompt-comparison means and `with_outcomes` use only current scores.

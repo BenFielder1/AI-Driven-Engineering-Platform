@@ -117,6 +117,11 @@ public sealed partial class PipelineRunOutcomes(IEngineDbContext db, PipelineDef
             return await CreateDeclaredAsync(run, request, userId, cancellationToken);
         }
 
+        if (request.Note is not null)
+        {
+            return Result.Failure<OutcomeScoreDto>(PipelineRequests.Invalid("note", "note is only accepted for declared outcomes."));
+        }
+
         var target = request.Target is { } t ? new OutcomeTarget(t.AgentRunId, t.ArtifactKey, t.Version, t.Variant) : null;
         var valid = OutcomeScoring.Validate(new OutcomeScoreInput(
             target, request.Metric, request.Kind, request.Value, request.Prediction, request.ObservedAt, request.Source));

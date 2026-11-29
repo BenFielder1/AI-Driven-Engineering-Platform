@@ -22,18 +22,17 @@ public sealed class DeclaredOutcomeTests(TevrinApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private const string Job = """{ "company": "Acme", "title": "Engineer" }""";
-    private const string Duplicate = """{ "company": "Acme", "title": "DUPLICATE" }""";
     private const string Assessment = """{ "interviewProbability": 0.7, "offerProbability": 0.2 }""";
 
-    private static WebApplicationFactory<Program> Create(TevrinApiFactory api, string job = Job) =>
-        FixtureFlowApp.Create(api, new PositionLimit(), new ScriptedResponder("scout", job), new ScriptedResponder("assessor", Assessment));
+    private static WebApplicationFactory<Program> Create(TevrinApiFactory api) =>
+        FixtureFlowApp.Create(api, new PositionLimit(), new ScriptedResponder("scout", Job), new ScriptedResponder("assessor", Assessment));
 
-    private static async Task<PipelineRunDto> RunAsync(WebApplicationFactory<Program> app, ProjectFixture fixture)
+    private static async Task<PipelineRunDto> RunAsync(WebApplicationFactory<Program> app, ProjectFixture fixture, string posting = "Engineer at Acme.")
     {
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Contributor.Client.PostAsJsonAsync(
                 $"{fixture.Path}/pipeline-runs",
-                new { pipelineId = FlowFixturePack.Outcomes, approvalMode = "advisory", inputs = new { posting = "Engineer at Acme." } },
+                new { pipelineId = FlowFixturePack.Outcomes, approvalMode = "advisory", inputs = new { posting } },
                 Ct),
             HttpStatusCode.Created);
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -107,9 +106,9 @@ public sealed class DeclaredOutcomeTests(TevrinApiFactory factory)
     [Fact]
     public async Task FR374_a_run_vetoed_at_the_scout_is_OUTCOME_TARGET_MISSING()
     {
-        await using var app = Create(factory, Duplicate);
+        await using var app = Create(factory);
         using var fixture = await ProjectApi.FixtureAsync(app);
-        var run = await RunAsync(app, fixture);
+        var run = await RunAsync(app, fixture, "DUPLICATE: Engineer at Acme.");
         var vetoed = await ProjectApi.WithDbAsync(app, db => db.PipelineRuns.AsNoTracking().SingleAsync(r => r.Id == run.Id, Ct));
         Assert.Equal((GenericRunStatus.Completed, "scout", "vetoed"), (vetoed.Status, vetoed.CurrentStage, vetoed.Outcome));
 
@@ -142,5 +141,67 @@ public sealed class DeclaredOutcomeTests(TevrinApiFactory factory)
 
         Assert.Equal((false, "crm", scout.Id), (created.Declared, created.Source, created.Target.AgentRunId!.Value));
         Assert.Equal(0.64, created.Score, 10);
+
+        // A note belongs to the declared form only; the free-form body doesn't drop it silently.
+        await Problems.AssertAsync(
+            await fixture.Contributor.Client.PostAsJsonAsync($"/api/pipeline-runs/{run.Id}/outcomes", new
+            {
+                target = new { agentRunId = scout.Id },
+                metric = "won",
+                kind = "number",
+                value = 1,
+                observedAt = "2030-12-01T09:00:00Z",
+                source = "crm",
+                note = "Signed.",
+            }, Ct),
+            HttpStatusCode.BadRequest,
+            ErrorCodes.Validation);
+        Assert.Equal(1, await ProjectApi.WithDbAsync(app, db => db.OutcomeScores.AsNoTracking().CountAsync(s => s.PipelineRunId == run.Id, Ct)));
+    }
+
+    [Fact]
+    public async Task FR374_an_invalidated_target_output_is_OUTCOME_TARGET_MISSING_until_the_stage_reruns()
+    {
+        await using var app = Create(factory);
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var run = await RunAsync(app, fixture);
+        foreach (var status in new[] { ArtifactStatus.Invalidated, ArtifactStatus.Rejected, ArtifactStatus.Corrupted })
+        {
+            // As a rollback leaves it before the stage reruns: the assessment is no longer a current output.
+            await ProjectApi.WithDbAsync(app, async db =>
+            {
+                await db.Artifacts.Where(a => a.PipelineRunId == run.Id && a.Type == "assessment").ExecuteUpdateAsync(a => a.SetProperty(x => x.Status, status), Ct);
+                return true;
+            });
+
+            await Problems.AssertAsync(
+                await fixture.Contributor.Client.PostAsJsonAsync($"/api/pipeline-runs/{run.Id}/outcomes", new { metric = "interview", value = 1 }, Ct),
+                HttpStatusCode.Conflict,
+                ErrorCodes.OutcomeTargetMissing);
+        }
+
+        Assert.Equal(0, await ProjectApi.WithDbAsync(app, db => db.OutcomeScores.AsNoTracking().CountAsync(s => s.PipelineRunId == run.Id, Ct)));
+    }
+
+    [Fact]
+    public async Task FR374_a_run_pinned_to_an_unknown_definition_is_DEFINITION_UNAVAILABLE()
+    {
+        await using var app = Create(factory);
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var run = await RunAsync(app, fixture);
+        var hash = new string('e', 64);
+        await ProjectApi.WithDbAsync(app, async db =>
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"INSERT INTO pipeline_definitions (hash, pipeline_id, version, pack_id, canonical_json, created_at) VALUES ({hash}, 'fixture-outcomes', 0, 'flow', CAST('{{}}' AS jsonb), now()) ON CONFLICT DO NOTHING",
+                Ct);
+            await db.Database.ExecuteSqlAsync($"UPDATE pipeline_runs SET definition_hash = {hash} WHERE id = {run.Id}", Ct);
+            return true;
+        });
+
+        await Problems.AssertAsync(
+            await fixture.Contributor.Client.PostAsJsonAsync($"/api/pipeline-runs/{run.Id}/outcomes", new { metric = "interview", value = 1 }, Ct),
+            HttpStatusCode.Conflict,
+            ErrorCodes.DefinitionUnavailable);
     }
 }

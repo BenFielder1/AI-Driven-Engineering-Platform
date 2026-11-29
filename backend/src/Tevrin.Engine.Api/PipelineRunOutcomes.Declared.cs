@@ -10,7 +10,7 @@ namespace Tevrin.Engine.Api;
 
 /// <summary>
 /// FR-374, §4.83 (0.9.0): recording a declared outcome. The metric comes from the run's pinned definition (FR-373); the
-/// target is the agent run that produced the newest non-superseded output of the outcome's <c>target.stage</c> in the run,
+/// target is the agent run that produced the newest current (draft or locked) output of the outcome's <c>target.stage</c> in the run,
 /// and the prediction the number at <c>prediction.path</c> in that output. The score is stored with source
 /// <c>user:&lt;id&gt;</c>, and the run's current score for the metric is superseded in the same transaction
 /// (D-0.9.0-10). Active and completed runs both accept outcomes.
@@ -23,8 +23,15 @@ public sealed partial class PipelineRunOutcomes
         PipelineRun run, CreateOutcomeScoreRequest request, Guid? userId, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var resolved = await definitions.ResolveAsync(run.DefinitionHash, cancellationToken);
-        var definition = resolved?.Definition ?? new PipelineDefinition { Pipeline = run.PipelineId };
+        // The declared metrics are the run's pinned definition's; one this build can't read is DEFINITION_UNAVAILABLE (409),
+        // as on the other run endpoints. Recording runs no stage, so a resolved definition needn't be runnable here.
+        if (await definitions.ResolveAsync(run.DefinitionHash, cancellationToken) is not { } resolved)
+        {
+            return Result.Failure<OutcomeScoreDto>(new DomainError(
+                EngineErrorCodes.DefinitionUnavailable, "This run uses a pipeline definition this version of Tevrin can't run."));
+        }
+
+        var definition = resolved.Definition;
         var valid = DeclaredOutcomeRules.Validate(definition, new DeclaredOutcomeInput(request.Metric, request.Value, request.ObservedAt, request.Note), now);
         if (valid.IsFailure)
         {
@@ -94,7 +101,7 @@ public sealed partial class PipelineRunOutcomes
         return Result.Success(ToDto(row, null));
     }
 
-    /// <summary>§4.83: the agent run that produced the newest non-superseded output of the outcome's target stage, and that
+    /// <summary>§4.83: the agent run that produced the newest current output of the outcome's target stage, and that
     /// output's content; <c>OUTCOME_TARGET_MISSING</c> when the stage has none (or it fails its integrity check, FR-20).</summary>
     private async Task<Result<(Guid AgentRunId, string Content)>> TargetAsync(
         PipelineRun run, PipelineDefinition definition, OutcomeDefinition outcome, CancellationToken cancellationToken)
@@ -108,7 +115,7 @@ public sealed partial class PipelineRunOutcomes
         var stageId = stage.Id;
         var produced = await db.Artifacts.AsNoTracking()
             .Where(a => a.PipelineRunId == runId && a.Type == output && a.Variant == null && a.ItemIndex == null
-                && a.Status != ArtifactStatus.Superseded && a.AgentRunId != null)
+                && (a.Status == ArtifactStatus.Draft || a.Status == ArtifactStatus.Locked) && a.AgentRunId != null)
             .Join(
                 db.AgentRuns.AsNoTracking().Where(r => r.PipelineRunId == runId && r.Stage == stageId),
                 a => a.AgentRunId,

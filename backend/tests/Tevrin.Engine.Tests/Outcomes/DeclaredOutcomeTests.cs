@@ -116,6 +116,17 @@ public class DeclaredOutcomeTests
             OutcomeErrors("    kind: number\n    target: { stage: assess }\n", "    kind: number\n"));
     }
 
+    [Theory]
+    [InlineData("fixture-qa", "score")]
+    [InlineData("fixture-callsim", "call")]
+    public void FR373_DEF_OUTCOME_TARGET_for_a_map_or_conversation_stage(string pipelineId, string stage)
+    {
+        // A map stage's outputs are items (or its reduce's), a conversation's has no agent run of its own: never a target.
+        var yaml = FlowFixturePack.Yaml(pipelineId) + $"\noutcomes:\n  - {{ metric: rating, title: Rating, kind: number, target: {{ stage: {stage} }} }}\n";
+
+        Assert.Equal([(DefinitionErrorCodes.OutcomeTarget, "outcomes[0].target.stage")], Errors(yaml, FlowFixturePack.Catalog));
+    }
+
     [Fact]
     public void FR373_DEF_OUTCOME_TARGET_when_the_prediction_artifact_isnt_the_target_stages_output()
     {

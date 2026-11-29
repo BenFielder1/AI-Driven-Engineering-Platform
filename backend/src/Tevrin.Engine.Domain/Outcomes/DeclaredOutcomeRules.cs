@@ -14,7 +14,7 @@ public sealed record ValidDeclaredOutcome(OutcomeDefinition Outcome, double Valu
 /// <summary>
 /// FR-373, FR-374, §4.83 (0.9.0): the pure rules of declared outcomes. The metric must be declared by the run's pinned
 /// definition and a <c>probability_brier</c> value must be 0 or 1 (<c>VALIDATION</c>). The target is the agent run that
-/// produced the newest non-superseded output of <c>target.stage</c>; the prediction is the number at
+/// produced the newest current (draft or locked) output of <c>target.stage</c>; the prediction is the number at
 /// <c>prediction.path</c> (dot-separated) in that output's JSON, in [0, 1], else <c>OUTCOME_TARGET_MISSING</c>. The score
 /// is the Brier score (§4.74) for <c>probability_brier</c> and the value for <c>number</c>. Recording a metric again
 /// supersedes the run's earlier score for it (D-0.9.0-10).

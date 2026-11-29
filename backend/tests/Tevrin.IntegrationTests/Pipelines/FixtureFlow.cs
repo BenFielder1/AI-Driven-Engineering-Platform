@@ -499,15 +499,17 @@ public sealed class QaScoreItem(QaLog log) : IStageHandler
     }
 }
 
-/// <summary>FR-355: the <c>flow.qa-score-valid</c> guard: a zero score is refused (so the scorer escalates).</summary>
-/// <summary>FR-374: <c>flow.posting-duplicate</c>, vetoing a scouted job marked <c>DUPLICATE</c>.</summary>
-public sealed class PostingDuplicateGuard : IGuard
+/// <summary>FR-374: <c>flow.posting-duplicate</c>, vetoing the scout when the run's <c>posting</c> input is marked
+/// <c>DUPLICATE</c>. A veto guard gets no facts (the engine evaluates <c>veto:</c> guards with an empty fact bag), so it reads
+/// the input from the run, as a real duplicate check reads the project's data.</summary>
+public sealed class PostingDuplicateGuard(Tevrin.Engine.Runtime.Persistence.IEngineDbContext db) : IGuard
 {
-    public Task<GuardResult> EvaluateAsync(GuardContext context, CancellationToken cancellationToken)
+    public async Task<GuardResult> EvaluateAsync(GuardContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var output = context.Facts.Get<StageOutputFact>()?.Content ?? string.Empty;
-        return Task.FromResult(output.Contains("DUPLICATE", StringComparison.Ordinal) ? GuardResult.Fail("The posting was already seen.") : GuardResult.Pass);
+        var postings = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
+            db.Artifacts.Where(a => a.PipelineRunId == context.RunId && a.Type == "posting").Select(a => a.Content), cancellationToken);
+        return postings.Any(p => p.Contains("DUPLICATE", StringComparison.Ordinal)) ? GuardResult.Fail("The posting was already seen.") : GuardResult.Pass;
     }
 }
 
@@ -524,6 +526,7 @@ public sealed class ArticleCompleteGuard : IGuard
     }
 }
 
+/// <summary>FR-355: the <c>flow.qa-score-valid</c> guard: a zero score is refused (so the scorer escalates).</summary>
 public sealed class QaScoreGuard : IGuard
 {
     public Task<GuardResult> EvaluateAsync(GuardContext context, CancellationToken cancellationToken)
