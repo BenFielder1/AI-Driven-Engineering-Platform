@@ -91,7 +91,8 @@ public sealed class RunLogQueries(IEngineDbContext db)
     private async Task<IReadOnlyList<AttributedOutcomeScore>> OutcomeScoresAsync(IQueryable<PipelineRun> runs, CancellationToken cancellationToken)
     {
         var runIds = runs.Select(p => p.Id);
-        var scores = db.OutcomeScores.AsNoTracking().Where(s => runIds.Contains(s.PipelineRunId));
+        // FR-374, §4.83: only current scores; a superseded declared score is a correction's mistake.
+        var scores = db.OutcomeScores.AsNoTracking().Where(s => runIds.Contains(s.PipelineRunId) && s.SupersededAt == null);
         var direct = await scores.Where(s => s.AgentRunId != null)
             .Join(db.AgentRuns.AsNoTracking(), s => s.AgentRunId, r => (Guid?)r.Id, (s, r) => new { r.Agent, r.PromptVersion, s.Metric, Target = r.Id, s.Score })
             .ToListAsync(cancellationToken);

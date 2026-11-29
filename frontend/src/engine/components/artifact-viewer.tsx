@@ -9,7 +9,7 @@ import { artifactStatusLabels } from '../labels'
 import { MarkdownView } from '../markdown/markdown-view'
 
 /** JSON content, pretty-printed when it parses (shown as stored otherwise). */
-function prettyJson(content: string): string {
+export function prettyJson(content: string): string {
   try {
     return JSON.stringify(JSON.parse(content), null, 2)
   } catch {
@@ -62,19 +62,27 @@ export function ArtifactViewer({
           <p>It may have been changed outside Tevrin. Treat it with care.</p>
         </Alert>
       )}
-      {format === 'json' ? (
-        <pre
-          role="group"
-          tabIndex={0}
-          aria-label={`${label} (JSON)`}
-          className="max-h-[32rem] overflow-auto rounded-lg border border-border/60 bg-muted p-3 font-mono text-xs"
-        >
-          {prettyJson(v.content)}
-        </pre>
-      ) : (
-        <MarkdownView content={v.content} label={label} />
-      )}
+      <ArtifactContent content={v.content} format={format} label={label} />
     </div>
+  )
+}
+
+/**
+ * An artifact version's content in its definition format: JSON as a scrolling, focusable monospace block (pretty-printed
+ * when it parses), Markdown through the shared viewer. `label` names it ("Plan v2").
+ */
+export function ArtifactContent({ content, format, label }: { content: string; format: ArtifactDefinition['format']; label: string }) {
+  return format === 'json' ? (
+    <pre
+      role="group"
+      tabIndex={0}
+      aria-label={`${label} (JSON)`}
+      className="max-h-[32rem] overflow-auto rounded-lg border border-border/60 bg-muted p-3 font-mono text-xs"
+    >
+      {prettyJson(content)}
+    </pre>
+  ) : (
+    <MarkdownView content={content} label={label} />
   )
 }
 

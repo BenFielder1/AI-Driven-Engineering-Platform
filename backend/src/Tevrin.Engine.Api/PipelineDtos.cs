@@ -39,6 +39,9 @@ public sealed record PipelineDefinitionDto(
 
     /// <summary>FR-354, FR-363: the follow-up stages and when they run after completion.</summary>
     public IReadOnlyList<PipelineFollowUpDefinitionDto> FollowUps { get; init; } = [];
+
+    /// <summary>FR-373, FR-375: the declared outcomes a run can record (empty when none).</summary>
+    public IReadOnlyList<PipelineOutcomeDefinitionDto> Outcomes { get; init; } = [];
 }
 
 /// <summary>A stage of a definition. <c>kind</c> is <c>agent</c>, <c>code</c> or <c>manual</c>; <c>transitions</c> lists
@@ -278,7 +281,15 @@ public sealed record PipelineArtifactVersionDto(
     string Content,
     Guid? AgentRunId,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? ApprovedAt);
+    DateTimeOffset? ApprovedAt)
+{
+    /// <summary>FR-372 (0.9.0): the person who added the version, on the project-artifact routes; <c>null</c> for a version
+    /// an agent, handler or the system created (or whose user was deleted).</summary>
+    public PipelineArtifactUserDto? CreatedBy { get; init; }
+}
+
+/// <summary>FR-372: a user shown beside an artifact version: id and display name.</summary>
+public sealed record PipelineArtifactUserDto(Guid Id, string Name);
 
 /// <summary>A line of an artifact diff (FR-21); <c>skipped</c> counts the unchanged lines a <c>skipped</c> entry stands for.</summary>
 public sealed record PipelineDiffLineDto(DiffLineKind Kind, int? OldLine, int? NewLine, string Text, int? Skipped);

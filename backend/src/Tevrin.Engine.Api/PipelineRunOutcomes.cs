@@ -4,6 +4,7 @@ using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Outcomes;
 using Tevrin.Engine.Runtime.Persistence;
+using Tevrin.Engine.Runtime.Pipelines;
 
 namespace Tevrin.Engine.Api;
 
@@ -25,36 +26,54 @@ public sealed record OutcomeTargetDto
     public string? Variant { get; init; }
 }
 
-/// <summary>FR-353: an external outcome score for a run.</summary>
+/// <summary>
+/// FR-353, FR-374: an outcome score for a run, in one of two forms. The 0.8.0 free-form body
+/// <c>{ target, metric, kind, value, prediction?, observedAt, source }</c> stores a score as given (§4.74). The 0.9.0
+/// declared form <c>{ metric, value, observedAt?, note? }</c> (no <c>target</c>, <c>kind</c>, <c>prediction</c> or
+/// <c>source</c>) records a metric the run's definition declares (FR-373): the engine resolves the target and prediction
+/// (§4.83) and supersedes the run's earlier score for the metric. A body with any of the free-form-only fields is the
+/// free-form body, so 0.8.0 clients are unchanged.
+/// </summary>
 public sealed record CreateOutcomeScoreRequest
 {
-    [Required]
+    /// <summary>Free-form only (required there): what the score is about.</summary>
     public OutcomeTargetDto? Target { get; init; }
 
     [Required]
     [MaxLength(OutcomeScoring.MetricMaxLength)]
     public string? Metric { get; init; }
 
-    [Required]
+    /// <summary>Free-form only (required there): <c>number</c> or <c>probability_brier</c>. A declared metric's kind comes
+    /// from its declaration.</summary>
     public OutcomeScoreKind? Kind { get; init; }
 
     /// <summary>The observed value; for <c>probability_brier</c> the outcome, 0 or 1.</summary>
     [Required]
     public double? Value { get; init; }
 
-    /// <summary>The predicted probability in [0, 1] (<c>probability_brier</c> only).</summary>
+    /// <summary>Free-form only: the predicted probability in [0, 1] (<c>probability_brier</c> only). A declared metric's
+    /// prediction is read from its target's output.</summary>
     public double? Prediction { get; init; }
 
-    [Required]
+    /// <summary>When the outcome was observed: required for the free-form body; the time of the request when a declared
+    /// metric leaves it out.</summary>
     public DateTimeOffset? ObservedAt { get; init; }
 
-    /// <summary>Who or what reported the outcome (e.g. a system name).</summary>
-    [Required]
+    /// <summary>Free-form only (required there): who or what reported the outcome (e.g. a system name). A declared metric
+    /// is stored with <c>user:&lt;id&gt;</c>.</summary>
     [MaxLength(OutcomeScoring.SourceMaxLength)]
     public string? Source { get; init; }
+
+    /// <summary>FR-374: declared form only, an optional note about the outcome (at most 2,000 characters), stored and returned with the score.</summary>
+    [MaxLength(DeclaredOutcomeRules.NoteMaxLength)]
+    public string? Note { get; init; }
+
+    /// <summary>Whether the body is the declared form: none of the free-form-only fields is given.</summary>
+    internal bool IsDeclared => Target is null && Kind is null && Prediction is null && Source is null;
 }
 
-/// <summary>FR-353: a stored outcome score. <c>score</c> is the value for <c>number</c>, the Brier score for <c>probability_brier</c>.</summary>
+/// <summary>FR-353: a stored outcome score. <c>score</c> is the value for <c>number</c>, the Brier score for <c>probability_brier</c>.
+/// FR-374: <c>declared</c> when it records a declared metric, and <c>supersededAt</c> once a later record replaced it.</summary>
 public sealed record OutcomeScoreDto(
     Guid Id,
     Guid PipelineRunId,
@@ -67,13 +86,24 @@ public sealed record OutcomeScoreDto(
     DateTimeOffset ObservedAt,
     string Source,
     Guid? CreatedBy,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    /// <summary>FR-374: whether the score records a metric the run's definition declares (FR-373).</summary>
+    public bool Declared { get; init; }
+
+    /// <summary>FR-374, §4.83: when a later record of the same declared metric replaced this score; <c>null</c> while
+    /// current (always for free-form scores).</summary>
+    public DateTimeOffset? SupersededAt { get; init; }
+
+    /// <summary>FR-374: the note recorded with a declared outcome, or <c>null</c>.</summary>
+    public string? Note { get; init; }
+}
 
 /// <summary>FR-353: an agent key and prompt version's mean outcome score on one metric, over its scored targets.</summary>
 public sealed record PromptOutcomeDto(string Metric, double MeanScore, int Count);
 
 /// <summary>FR-353: stores and lists a run's outcome scores. Targets resolve within the run only (404 otherwise).</summary>
-public sealed class PipelineRunOutcomes(IEngineDbContext db, TimeProvider time)
+public sealed partial class PipelineRunOutcomes(IEngineDbContext db, PipelineDefinitionResolver definitions, TimeProvider time)
 {
     private static DomainError TargetNotFound() => new(EngineErrorCodes.NotFound, "The score target was not found in this run.") { Field = "target" };
 
@@ -82,6 +112,11 @@ public sealed class PipelineRunOutcomes(IEngineDbContext db, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(request);
+        if (request.IsDeclared)
+        {
+            return await CreateDeclaredAsync(run, request, userId, cancellationToken);
+        }
+
         var target = request.Target is { } t ? new OutcomeTarget(t.AgentRunId, t.ArtifactKey, t.Version, t.Variant) : null;
         var valid = OutcomeScoring.Validate(new OutcomeScoreInput(
             target, request.Metric, request.Kind, request.Value, request.Prediction, request.ObservedAt, request.Source));
@@ -199,5 +234,10 @@ public sealed class PipelineRunOutcomes(IEngineDbContext db, TimeProvider time)
         s.ObservedAt,
         s.Source,
         s.CreatedBy,
-        s.CreatedAt);
+        s.CreatedAt)
+    {
+        Declared = s.MetricDeclared,
+        SupersededAt = s.SupersededAt,
+        Note = s.Note,
+    };
 }

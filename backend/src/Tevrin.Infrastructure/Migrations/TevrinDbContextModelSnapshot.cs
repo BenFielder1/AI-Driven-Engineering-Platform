@@ -3525,6 +3525,17 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("metric");
 
+                    b.Property<bool>("MetricDeclared")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("metric_declared");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("note");
+
                     b.Property<DateTimeOffset>("ObservedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("observed_at");
@@ -3547,6 +3558,10 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("source");
 
+                    b.Property<DateTimeOffset?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("superseded_at");
+
                     b.Property<double>("Value")
                         .HasColumnType("double precision")
                         .HasColumnName("value");
@@ -3565,6 +3580,11 @@ namespace Tevrin.Infrastructure.Migrations
 
                     b.HasIndex("AgentRunId", "Metric")
                         .HasDatabaseName("ix_outcome_scores_agent_run_id_metric");
+
+                    b.HasIndex("PipelineRunId", "Metric")
+                        .IsUnique()
+                        .HasDatabaseName("ux_outcome_scores_pipeline_run_id_metric_current")
+                        .HasFilter("metric_declared AND superseded_at IS NULL");
 
                     b.HasIndex("PipelineRunId", "ObservedAt")
                         .HasDatabaseName("ix_outcome_scores_pipeline_run_id_observed_at");

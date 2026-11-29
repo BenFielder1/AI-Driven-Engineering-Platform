@@ -67,4 +67,8 @@ public static class EngineErrorCodes
     /// <summary>FR-360, §6: an <c>external_action</c> gate was rejected (or timed out) and the stage declares no
     /// <c>on_reject</c>; the stage fails (a job failure, not HTTP).</summary>
     public const string ExternalActionRejected = "EXTERNAL_ACTION_REJECTED";
+
+    /// <summary>FR-374, §4.83, §6 (409): the run has no prediction to score for a declared outcome (no completed target
+    /// stage, or its prediction is missing or outside [0, 1]).</summary>
+    public const string OutcomeTargetMissing = "OUTCOME_TARGET_MISSING";
 }

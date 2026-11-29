@@ -14,7 +14,16 @@ public sealed record RunsInputCandidate(
     public Artifacts.ArtifactStatus ArtifactStatus { get; init; } = Artifacts.ArtifactStatus.Locked;
 
     public string ContentHash { get; init; } = string.Empty;
+
+    /// <summary>FR-376: the run's current (not superseded) declared outcome scores, read only for an input with
+    /// <c>with_outcomes: true</c>.</summary>
+    public IReadOnlyList<RunOutcome> Outcomes { get; init; } = [];
 }
+
+/// <summary>FR-376 (0.9.0): one current declared outcome of a run in a <c>from_runs</c> list item: the metric, the
+/// recorded value, the prediction it was scored against (<c>probability_brier</c> only), the score and when it was
+/// observed.</summary>
+public sealed record RunOutcome(string Metric, double Value, double? Prediction, double Score, DateTimeOffset ObservedAt);
 
 /// <summary>FR-357: the list one <c>from_runs</c> input collected (FR-346 shape), with the placeholder an agent reads it as.</summary>
 public sealed record RunsInputList(RunsInputDefinition Input, string Placeholder, IReadOnlyList<AggregateItem> Items);
@@ -84,7 +93,40 @@ public static class RunsInputRules
             .OrderByDescending(c => c.CompletedAt)
             .ThenByDescending(c => c.StartedAt)
             .Take(RunsInputDefinition.MaxRuns)
-            .Select(c => new AggregateItem(Label(c.StartedAt), c.Content))];
+            .Select(c => new AggregateItem(Label(c.StartedAt), c.Content)
+            {
+                Outcomes = input.WithOutcomes ? [.. c.Outcomes.OrderBy(o => o.Metric, StringComparer.Ordinal)] : null,
+            })];
+    }
+
+    /// <summary>
+    /// FR-357, FR-376: a <c>from_runs</c> list rendered for an agent prompt, as <see cref="FanOutRules.RenderList"/> (each
+    /// item under a <c>### &lt;label&gt;</c> heading); an item with outcomes (<c>with_outcomes: true</c>) is followed by an
+    /// <c>Outcomes:</c> block, one <c>- metric: value v, prediction p, score s, observed t</c> line each, or
+    /// <c>Outcomes: none recorded</c>. A list without outcomes renders exactly as before.
+    /// </summary>
+    public static string RenderList(IEnumerable<AggregateItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return string.Join("\n\n", items.Select(i => $"### {i.Label}\n{i.Content.Trim()}{RenderOutcomes(i.Outcomes)}"));
+    }
+
+    private static string RenderOutcomes(IReadOnlyList<RunOutcome>? outcomes)
+    {
+        if (outcomes is null)
+        {
+            return string.Empty;
+        }
+
+        if (outcomes.Count == 0)
+        {
+            return "\nOutcomes: none recorded";
+        }
+
+        static string Number(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
+        var lines = outcomes.Select(o =>
+            $"- {o.Metric}: value {Number(o.Value)}{(o.Prediction is { } p ? $", prediction {Number(p)}" : string.Empty)}, score {Number(o.Score)}, observed {Label(o.ObservedAt)}");
+        return "\nOutcomes:\n" + string.Join("\n", lines);
     }
 
     /// <summary>The input position of a stage's plain input <paramref name="plainIndex"/> in its YAML <c>inputs:</c> list,

@@ -124,6 +124,10 @@ internal sealed class ProjectRunControlAccess(IProjectAccess access, ICurrentUse
 
     public async Task<Tevrin.Engine.Domain.Gates.ApprovalMode> ProjectApprovalModeAsync(Guid projectId, CancellationToken cancellationToken) =>
         await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => p.ApprovalMode).FirstAsync(cancellationToken);
+
+    /// <summary>FR-372: the users' display names (a project-artifact version's creator).</summary>
+    public async Task<IReadOnlyDictionary<Guid, string>> UserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken);
 }
 
 /// <summary>FR-336, FR-337: a triggered run's approval mode is its project's.</summary>

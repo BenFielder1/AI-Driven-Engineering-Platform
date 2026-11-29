@@ -35,6 +35,8 @@ export interface InputEditorProps {
   schema: JsonSchema | null
   /** Submit input needs a value; at Start run an input may be left for later (the run waits for it). */
   required: boolean
+  /** A value to start from (e.g. the newest version when adding the next one, FR-372); blank when absent. */
+  initialValue?: unknown
   ref?: Ref<InputEditorHandle>
 }
 
@@ -108,9 +110,13 @@ function FlatControl({ field, id, form }: { field: FlatField; id: string; form: 
 }
 
 /** FR-362: a form generated from a flat object schema, validated with Zod built from it, then the schema itself. */
-function FlatForm({ idPrefix, title, schema, required, fields, ref }: InputEditorProps & { schema: JsonSchema; fields: FlatField[] }) {
+function FlatForm({ idPrefix, title, schema, required, initialValue, fields, ref }: InputEditorProps & { schema: JsonSchema; fields: FlatField[] }) {
   const resolver = useMemo(() => zodResolver(zodForFields(fields)), [fields])
-  const form = useForm<FlatValues>({ resolver, defaultValues: emptyValues(fields), mode: 'onTouched' })
+  const form = useForm<FlatValues>({
+    resolver,
+    defaultValues: isRecord(initialValue) ? fromJsonValue(fields, initialValue) : emptyValues(fields),
+    mode: 'onTouched',
+  })
   const [uploadError, setUploadError] = useState<string | null>(null)
 
   useImperativeHandle(ref, () => ({
@@ -183,8 +189,8 @@ function checkJson(text: string, schema: JsonSchema | null, required: boolean, t
 }
 
 /** FR-362: the JSON editor for any other schema, with the schema's errors listed inline and a field guide. */
-function JsonEditor({ idPrefix, title, schema, required, ref }: InputEditorProps) {
-  const [text, setText] = useState('')
+function JsonEditor({ idPrefix, title, schema, required, initialValue, ref }: InputEditorProps) {
+  const [text, setText] = useState(() => (initialValue === undefined ? '' : JSON.stringify(initialValue, null, 2)))
   const [checked, setChecked] = useState(false)
   const result = checked ? checkJson(text, schema, required, title) : null
   const messages = result?.kind === 'errors' ? result.messages : []

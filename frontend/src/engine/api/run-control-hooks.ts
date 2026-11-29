@@ -29,6 +29,15 @@ export function usePipelineDefinitions(pipelines: readonly PipelineSummary[]) {
       definitions: results.map((r) => r.data).filter((d): d is PipelineDefinition => d !== undefined),
       isPending: results.some((r) => r.isPending),
       isError: results.some((r) => r.isError),
+      /** The first failure, and a retry of the failed reads (FR-372's error state). */
+      error: results.find((r) => r.isError)?.error ?? null,
+      refetch: () => {
+        for (const r of results) {
+          if (r.isError) {
+            void r.refetch()
+          }
+        }
+      },
     }),
   })
 }

@@ -123,6 +123,8 @@ export const errorMessages = {
   SOURCE_ARTIFACT_MISSING: "Lock a version of {artifact} before starting a run.",
   SCHEDULE_INVALID: "That schedule isn't valid. Check the cron expression and timezone.",
   TRIGGER_NOT_SUPPORTED: "This pipeline can't be started that way.",
+  // Declared outcomes (0.9.0 FR-374): no completed target stage, or its prediction is missing or outside [0, 1].
+  OUTCOME_TARGET_MISSING: "This run didn't get far enough to record that outcome.",
   // §6 "(API only)": returned to webhook callers (FR-337, §4.72), never shown in the app. The copy is for completeness.
   WEBHOOK_SIGNATURE_INVALID: "The webhook signature is missing, invalid or stale.",
   WEBHOOK_REPLAY: "This webhook delivery was already received.",
@@ -791,6 +793,29 @@ export const contextualErrorMessages = {
     NOT_FOUND: "This run no longer takes that input. Reload to see the run.",
     INPUT_INVALID: "The input doesn't match its schema. Fix it and try again.",
     RUN_NOT_ACTIVE: "This run isn't waiting for input any more. The page now shows its latest state.",
+  },
+  /** POST /api/projects/:id/pipelines/:pipelineId/artifacts/:key/versions from Project artifacts (0.9.0 FR-372). */
+  addProjectArtifactVersion: {
+    FORBIDDEN: "Only project Contributors and Owners can add versions.",
+    NOT_FOUND: "This pipeline no longer declares that artifact. Reload to see the latest.",
+    INPUT_INVALID: "The content doesn't match the artifact's schema. Fix it and try again.",
+    VALIDATION: "Add the content before saving the version.",
+  },
+  /** POST …/artifacts/:key/versions/:version/lock from Project artifacts (0.9.0 FR-372, D-0.8.0-19). */
+  lockProjectArtifactVersion: {
+    FORBIDDEN: "Only project Owners can lock versions.",
+    NOT_FOUND: "That version no longer exists. The list now shows the latest.",
+    ARTIFACT_NOT_DRAFT:
+      "This version isn't a draft any more: it was locked, or a newer version superseded it. The list now shows the latest.",
+    CONFLICT:
+      "A newer version is already locked, or someone changed this at the same time. The list now shows the latest; add a new version to change it.",
+  },
+  /** POST /api/pipeline-runs/:runId/outcomes (declared form) from the run's Outcomes panel (0.9.0 FR-375). */
+  recordOutcome: {
+    FORBIDDEN: "Only project Contributors and Owners can record outcomes.",
+    NOT_FOUND: "This run is no longer available. Reload to see the latest.",
+    VALIDATION: "That value isn't valid for this outcome. Check it and try again.",
+    CONFLICT: "Someone recorded this outcome at the same time. The panel now shows the latest; change it again if you need to.",
   },
   /** The Pipeline tab's Feedback section: add and delete agent feedback (0.8.0 FR-365). */
   agentFeedback: {

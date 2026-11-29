@@ -146,4 +146,8 @@ public interface IRunControlAccess
 
     /// <summary>The signed-in caller's user id, or <c>null</c>.</summary>
     Guid? UserId { get; }
+
+    /// <summary>FR-372: the display names of <paramref name="userIds"/> (ids without a user are left out). Default: none.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> UserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
 }

@@ -73,6 +73,14 @@ public sealed record PipelineDefinition
     /// and then absent from the canonical form.</summary>
     public IReadOnlyList<FollowUpDefinition> FollowUps { get; init; } = [];
 
+    /// <summary>FR-373 (0.9.0): <c>outcomes:</c>, the declared outcome metrics a run can record (§4.83). Empty when not
+    /// declared, and then absent from the canonical form.</summary>
+    public IReadOnlyList<OutcomeDefinition> Outcomes { get; init; } = [];
+
+    /// <summary>FR-373: the declared outcome <paramref name="metric"/>, or <c>null</c>.</summary>
+    public OutcomeDefinition? FindOutcome(string? metric) =>
+        Outcomes.FirstOrDefault(o => string.Equals(o.Metric, metric, StringComparison.Ordinal));
+
     /// <summary>FR-343 (0.8.0): every stage in declared order, each parallel group followed by its branch stages (branch by
     /// branch).</summary>
     public IEnumerable<StageDefinition> AllStages => Stages.SelectMany(s => s.WithBranchStages());

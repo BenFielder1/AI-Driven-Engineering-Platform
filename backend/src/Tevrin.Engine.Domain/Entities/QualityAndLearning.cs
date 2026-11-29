@@ -88,4 +88,16 @@ public sealed class OutcomeScore
     public Guid? CreatedBy { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>FR-374 (0.9.0): whether the score records an outcome the run's definition declares (FR-373). A run holds at
+    /// most one current (not superseded) declared score per metric.</summary>
+    public bool MetricDeclared { get; init; }
+
+    /// <summary>FR-374, §4.83 (0.9.0): when a later record of the same declared metric replaced this score
+    /// (D-0.9.0-10); <c>null</c> while current. Superseded scores are kept but left out of prompt-comparison means and
+    /// <c>with_outcomes</c>. Free-form scores are never superseded.</summary>
+    public DateTimeOffset? SupersededAt { get; set; }
+
+    /// <summary>FR-374 (0.9.0): the note recorded with a declared outcome (at most 2,000 characters), or <c>null</c>.</summary>
+    public string? Note { get; init; }
 }

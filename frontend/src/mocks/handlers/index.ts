@@ -15,11 +15,13 @@ import { healthHandlers } from './health'
 import { lifecycleHandlers } from './lifecycle'
 import { llmHandlers } from './llm'
 import { migrationHandlers } from './migrations'
+import { outcomeHandlers } from './outcomes'
 import { notificationHandlers } from './notifications'
 import { engineConstructHandlers } from './engine-constructs'
 import { pipelineGateHandlers } from './pipeline-gates'
 import { pipelineHandlers } from './pipelines'
 import { platformConnectionHandlers } from './platform-connections'
+import { projectArtifactHandlers } from './project-artifacts'
 import { projectHandlers } from './projects'
 import { reviewHandlers } from './review'
 import { runHandlers } from './runs'
@@ -54,6 +56,10 @@ export const handlers = [
   ...pipelineGateHandlers,
   // 0.8.0 FR-362, FR-365, FR-366: start run, submit input, agent feedback, schedules and webhooks.
   ...engineRunControlHandlers,
+  // 0.9.0 FR-372 (0.8.0 FR-352): project-scope artifact versions for the Pipeline tab's Project artifacts.
+  ...projectArtifactHandlers,
+  // 0.9.0 FR-374, FR-375: a run's outcome scores and the declared record form.
+  ...outcomeHandlers,
   ...refinementHandlers,
   ...executionHandlers,
   ...reviewHandlers,

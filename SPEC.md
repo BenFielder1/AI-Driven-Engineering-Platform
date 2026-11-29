@@ -290,7 +290,7 @@ Example (stage time 2026-12-28):
 
 ## 5. Data
 
-One additive migration: `outcome_scores` gets `superseded_at` (nullable `timestamptz`) and `metric_declared` (bool), with a partial unique index (`pipeline_run_id`, `metric`) where `metric_declared` and `superseded_at` is null. There are no other schema changes. Careers data lives in the engine's `artifacts`, `pipeline_runs`, `agent_runs`, `stage_executions` and `outcome_scores`.
+One additive migration: `outcome_scores` gets `superseded_at` (nullable `timestamptz`), `metric_declared` (bool) and `note` (nullable `varchar(2000)`, returned on the score), with a partial unique index (`pipeline_run_id`, `metric`) where `metric_declared` and `superseded_at` is null. There are no other schema changes. Careers data lives in the engine's `artifacts`, `pipeline_runs`, `agent_runs`, `stage_executions` and `outcome_scores`.
 
 ### 5.1 Careers artifact schemas (summary; the JSON Schemas in the pack are authoritative)
 

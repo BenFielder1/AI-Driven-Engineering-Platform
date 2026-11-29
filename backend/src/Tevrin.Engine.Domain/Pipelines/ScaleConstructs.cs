@@ -125,4 +125,8 @@ public sealed record RunsInputDefinition(string Pipeline, string Artifact, strin
     public GenericRunStatus Status { get; init; } = GenericRunStatus.Completed;
 
     public int Position { get; init; }
+
+    /// <summary>FR-376 (0.9.0): <c>with_outcomes: true</c> adds each run's current declared outcome scores to its list
+    /// item. Absent from the canonical form when <c>false</c>.</summary>
+    public bool WithOutcomes { get; init; }
 }

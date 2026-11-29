@@ -435,6 +435,9 @@ public static class ErrorCodes
     /// <c>on_reject</c>; the stage fails (a job failure, not HTTP).</summary>
     public const string ExternalActionRejected = "EXTERNAL_ACTION_REJECTED";
 
+    /// <summary>FR-374, §4.83, §6 (409): the run has no prediction to score for a declared outcome.</summary>
+    public const string OutcomeTargetMissing = "OUTCOME_TARGET_MISSING";
+
     /// <summary>Execution Guardian violation codes (§4.6, D18).</summary>
     public static class Guardian
     {
@@ -540,6 +543,7 @@ public static class ErrorCodes
         [WebhookSignatureInvalid] = 401,
         [WebhookReplay] = 409,
         [VariantChoiceInvalid] = 400,
+        [OutcomeTargetMissing] = 409,
     };
 
     /// <summary>Every code that an endpoint can return, with its HTTP status (SPEC §6).</summary>
