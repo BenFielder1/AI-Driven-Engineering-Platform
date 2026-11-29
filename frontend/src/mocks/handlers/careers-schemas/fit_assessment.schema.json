@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fit assessment",
+  "description": "The fit scorer's mapping of each requirement to master CV evidence, and its predictions.",
+  "type": "object",
+  "properties": {
+    "matches": {
+      "title": "Matches",
+      "description": "One per job requirement.",
+      "type": "array",
+      "items": {
+        "title": "Match",
+        "description": "How well the CV meets one requirement.",
+        "type": "object",
+        "properties": {
+          "requirementId": {
+            "title": "Requirement",
+            "description": "The job requirement's id (r1…).",
+            "type": "string",
+            "minLength": 1
+          },
+          "match": {
+            "title": "Match",
+            "description": "met, partial or missing.",
+            "enum": [
+              "met",
+              "partial",
+              "missing"
+            ]
+          },
+          "evidence": {
+            "title": "Evidence",
+            "description": "Master CV ids that show it (needed for met and partial).",
+            "type": "array",
+            "items": {
+              "title": "Evidence",
+              "description": "A master CV id.",
+              "type": "string"
+            }
+          },
+          "note": {
+            "title": "Note",
+            "description": "A short explanation.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirementId",
+          "match"
+        ]
+      }
+    },
+    "strengths": {
+      "title": "Strengths",
+      "description": "Where the CV is strong for this job.",
+      "type": "array",
+      "items": {
+        "title": "Strength",
+        "description": "One strength.",
+        "type": "string"
+      }
+    },
+    "gaps": {
+      "title": "Gaps",
+      "description": "Where it falls short.",
+      "type": "array",
+      "items": {
+        "title": "Gap",
+        "description": "One gap.",
+        "type": "string"
+      }
+    },
+    "dealBreakersHit": {
+      "title": "Deal breakers hit",
+      "description": "Your deal breakers this job hits.",
+      "type": "array",
+      "items": {
+        "title": "Deal breaker hit",
+        "description": "A deal breaker this job hits.",
+        "type": "object",
+        "properties": {
+          "rule": {
+            "title": "Rule",
+            "description": "The deal breaker from your search profile.",
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "title": "Reason",
+            "description": "Why the job hits it.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "rule",
+          "reason"
+        ]
+      }
+    },
+    "interviewProbability": {
+      "title": "Interview probability",
+      "description": "The predicted chance of an interview (0–1).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "offerProbability": {
+      "title": "Offer probability",
+      "description": "The predicted chance of an offer (0–1).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "reason": {
+      "title": "Reason",
+      "description": "Why, in a few sentences.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "matches",
+    "dealBreakersHit",
+    "interviewProbability",
+    "offerProbability",
+    "reason"
+  ]
+}

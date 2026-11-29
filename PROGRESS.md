@@ -20,12 +20,12 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-369 | Keep readers of names in stored/external data | 3.1, 4.85 | backend | M74 | done | c9ac65e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46268583997) |
 | FR-370 | Allowlist cleanup + expired-entry check | 3.1 | backend + CI | M74 | done | c9ac65e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46268583997) |
 | FR-371 | Railway IaC, Upgrading to 0.9.0 page, Breaking changelog list | 3.1 | deploy + docs | M74 | done | c9ac65e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46268583997) |
-| FR-372 | Project artifacts section in the engine UI | 3.2 | frontend | M75 | todo | |
-| FR-373 | Declared outcomes in definitions (+ validator codes) | 3.2 | backend | M75 | todo | |
-| FR-374 | Record a declared outcome (API, supersede, migration) | 3.2, 4.83 | backend + data | M75 | todo | |
-| FR-375 | Outcomes panel | 3.2 | frontend | M75 | todo | |
-| FR-376 | `from_runs` `with_outcomes` | 3.2 | backend | M75 | todo | |
-| FR-377 | Guards before validator agents | 3.2 | backend | M75 | todo | |
+| FR-372 | Project artifacts section in the engine UI | 3.2 | frontend | M75 | done | cbf9fab + f1b8093, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454) |
+| FR-373 | Declared outcomes in definitions (+ validator codes) | 3.2 | backend | M75 | done | cbf9fab + f1b8093, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454) |
+| FR-374 | Record a declared outcome (API, supersede, migration) | 3.2, 4.83 | backend + data | M75 | done | cbf9fab + f1b8093, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454) |
+| FR-375 | Outcomes panel | 3.2 | frontend | M75 | done | cbf9fab + f1b8093, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454) |
+| FR-376 | `from_runs` `with_outcomes` | 3.2 | backend | M75 | done | cbf9fab + f1b8093, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454) |
+| FR-377 | Guards before validator agents | 3.2 | backend | M75 | done | cbf9fab + f1b8093, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454) |
 | FR-378 | `Tevrin.Pack.Careers` project, host registration, architecture tests, test project | 3.3 | backend | M76 | todo | |
 | FR-379 | Careers artifacts and schemas | 3.3, 5.1 | backend | M76 | todo | |
 | FR-380 | `job-application` pipeline definition | 3.3 | backend | M76 | todo | |
@@ -48,7 +48,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] b. Backend refusals and kept readers, allowlist + expiry check (FR-368–FR-370)
   - [x] c. Frontend storage keys and tests (FR-368)
   - [x] d. Railway IaC, upgrade page, Breaking list (FR-371) — all in c9ac65e ([CI 46268583997](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46268583997))
-- [ ] M75 Engine additions — FR-372–FR-377
+- [x] M75 Engine additions — FR-372–FR-377 — cbf9fab + fix f1b8093 ([CI 46280547454](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46280547454); cbf9fab's run 46278029412 failed one test, fixed in f1b8093)
 - [ ] M76 Careers pack: job application — FR-378–FR-389
 - [ ] M77 Careers pack: digest and docs — FR-390, FR-391
 - [ ] M78 Release 0.9.0 — FR-392 (on Ben's confirmation)
@@ -63,6 +63,11 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-11-29 — M75: declared-outcome scores store an optional `note` (`varchar(2000)`, declared form only; free-form scores keep it null) — Claude — SPEC updated: yes (§5)
 - 2026-11-29 — M75: an outcome's `target.stage` may not be a fan-out or variants stage, and its prediction artifact must be JSON; `with_outcomes` reads the current declared scores stored for each run (not that run's definition); follow-up `{{OUTCOME_SCORES}}` skips superseded scores; a concurrent declared record gives 409 `CONFLICT` — Claude — SPEC updated: no
 - 2026-11-29 — M75: `PipelineArtifactVersionDto.createdBy` (`{ id, name } | null`) for the Project artifacts list (FR-372), filled on the project-artifact routes only. The diff of project-artifact versions is computed in the browser from the listed contents (no diff route) — Claude — SPEC updated: no
+- 2026-11-29 — M75: veto guards get no stage-output facts (`FactBag.Empty`); careers veto guards read the run's artifacts through host-implemented inputs sources, the coach pattern, so no engine change — Claude — SPEC updated: no
+- 2026-11-29 — M75 review (minor, left as is): the MSW outcomes POST mock doesn't return 401, and declared mock scores carry a null target — Claude — SPEC updated: no
+- 2026-11-29 — M76a interpretations: contact checks are M2 (no name) and M3 (neither email nor phone); the duplicate veto counts only runs started before this one (ties by run id), so the first of two concurrent runs isn't vetoed; T5/L1 skip lines citing no existing source (T1/T2 already flag them); render takes the posting URL from `job_posting.url`, else `job.applyUrl`, and puts the headline under the name; `digest_stats.meanFit` is null when nothing was sent; digest applications are ordered by `sentAt`, unsent ones by run start — Claude — SPEC updated: no
+- 2026-11-29 — D-0.9.0-13, D-0.9.0-14: `cv-fact-checker` and `letter-fact-checker` share the `careers.fact-checker` prompt; top-level handler stages store their output (engine gap); L3 narrowed to applying phrases; T7 certifications compare name, issuer, date — Claude — SPEC updated: yes (FR-380, FR-385, §4.80, §4.81, §10)
+- 2026-11-29 — M76 frontend: when exactly one declared input has no version yet, the Submit input button and dialog take that input's title (careers `submission` is titled "Mark sent", so FR-389's "Mark sent" needs no careers code); the coach's button now reads "Session log". `sentAt` renders as a text field (the form gives a date control only to `format: date`); its `if`/`then` requirement is checked by the server — Claude — SPEC updated: no
 
 ## Manual checks (Ben)
 - Q4: neither Railway environment sets only `ConnectionStrings__Aide` before the 0.9.0 production deploy.

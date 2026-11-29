@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Job posting",
+  "description": "One job posting, pasted, uploaded or sent by a signed webhook. Tevrin never fetches the URL.",
+  "type": "object",
+  "properties": {
+    "text": {
+      "title": "Posting text",
+      "description": "The full text of the posting.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50000
+    },
+    "url": {
+      "title": "Posting URL",
+      "description": "Where the posting lives (used to spot duplicates).",
+      "type": "string"
+    },
+    "company": {
+      "title": "Company",
+      "description": "The hiring company, if you know it.",
+      "type": "string"
+    },
+    "title": {
+      "title": "Job title",
+      "description": "The job title, if you know it.",
+      "type": "string"
+    },
+    "source": {
+      "title": "Source",
+      "description": "Where you found it, e.g. LinkedIn.",
+      "type": "string"
+    },
+    "allowDuplicate": {
+      "title": "Allow a duplicate",
+      "description": "Run even if you've already applied for this posting.",
+      "type": "boolean",
+      "default": false
+    },
+    "ignoreFitThreshold": {
+      "title": "Ignore the fit threshold",
+      "description": "Continue even if the fit is below your threshold or hits a deal breaker.",
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "text"
+  ]
+}

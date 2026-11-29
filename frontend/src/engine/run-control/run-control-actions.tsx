@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 
 import { Button } from '../../components/ui/button'
 import { usePipelines, useRunArtifacts } from '../api/hooks'
-import type { ArtifactDefinition, PipelineDefinition, PipelineRun } from '../api/types'
+import type { ArtifactDefinition, PipelineDefinition, PipelineRun, RunArtifact } from '../api/types'
 import { canStartRuns, type PipelineAccess } from './access'
 import { StartRunDialog } from './start-run-dialog'
 import { SubmitInputDialog } from './submit-input-dialog'
@@ -53,6 +53,16 @@ function StartRunButton({ projectId, onStarted }: { projectId: string; onStarted
   )
 }
 
+/**
+ * FR-362, FR-389: what the Submit input control says. When exactly one declared input has no version yet, it is what
+ * the run waits for, so the control takes that artifact's definition title (e.g. a pack titles its input "Mark sent");
+ * otherwise it says "Submit input".
+ */
+export function submitLabel(inputs: readonly ArtifactDefinition[], artifacts: readonly RunArtifact[] | undefined): string {
+  const missing = inputs.filter((a) => !artifacts?.some((r) => r.key === a.key && r.versions.length > 0))
+  return missing.length === 1 && missing[0] ? missing[0].title : 'Submit input'
+}
+
 /** FR-362: Submit input on an engine-controlled run waiting on input (Contributor and up), with the same editor as Start run. */
 export function SubmitInputAction({
   run,
@@ -75,6 +85,7 @@ function SubmitInputButton({ run, inputs }: { run: PipelineRun; inputs: readonly
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
   const artifacts = useRunArtifacts(run.id)
+  const label = submitLabel(inputs, artifacts.data)
   return (
     <>
       <Button
@@ -83,13 +94,14 @@ function SubmitInputButton({ run, inputs }: { run: PipelineRun; inputs: readonly
           setOpen(true)
         }}
       >
-        Submit input
+        {label}
       </Button>
       {open && (
         <SubmitInputDialog
           run={run}
           inputs={inputs}
           artifacts={artifacts.data}
+          title={label}
           fallbackFocusRef={opener}
           onClose={() => {
             setOpen(false)

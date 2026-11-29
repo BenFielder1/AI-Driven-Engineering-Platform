@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain;
 using Tevrin.Engine.Runtime;
+using Tevrin.Pack.Careers;
 using Tevrin.Pack.Coach;
 using Tevrin.Pack.Sdlc;
 
@@ -90,6 +91,9 @@ public class EngineDependencyTests
     [
         ("Tevrin.Pack.Sdlc", typeof(SdlcPack).Assembly),
         ("Tevrin.Pack.Coach", typeof(CoachPack).Assembly),
+
+        // FR-378 (0.9.0): the careers pack.
+        ("Tevrin.Pack.Careers", typeof(CareersPack).Assembly),
     ];
 
     [Fact]
@@ -118,6 +122,17 @@ public class EngineDependencyTests
     {
         var offending = EngineProjects
             .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Coach", StringComparer.OrdinalIgnoreCase))
+            .Select(p => p.Project)
+            .ToList();
+
+        Assert.Empty(offending);
+    }
+
+    [Fact]
+    public void FR378_no_engine_assembly_references_the_careers_pack()
+    {
+        var offending = EngineProjects
+            .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Careers", StringComparer.OrdinalIgnoreCase))
             .Select(p => p.Project)
             .ToList();
 

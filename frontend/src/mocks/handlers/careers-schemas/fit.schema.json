@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fit",
+  "description": "The deterministic fit score (careers.fit-score).",
+  "type": "object",
+  "properties": {
+    "score": {
+      "title": "Score",
+      "description": "0–100: 100 × Σ(weight × match) / Σ weight, rounded half up.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "band": {
+      "title": "Band",
+      "description": "strong (≥ 75), good (60–74), weak (40–59) or poor (< 40); a missing must caps it at weak.",
+      "enum": [
+        "strong",
+        "good",
+        "weak",
+        "poor"
+      ]
+    },
+    "counts": {
+      "title": "Counts",
+      "description": "How many requirements are met, partial or missing.",
+      "type": "object",
+      "properties": {
+        "met": {
+          "title": "Met",
+          "description": "Requirements met.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "partial": {
+          "title": "Partial",
+          "description": "Requirements partly met.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing": {
+          "title": "Missing",
+          "description": "Requirements missing.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "met",
+        "partial",
+        "missing"
+      ]
+    },
+    "mustMissing": {
+      "title": "Musts missing",
+      "description": "The ids of must requirements that are missing.",
+      "type": "array",
+      "items": {
+        "title": "Requirement",
+        "description": "A requirement id.",
+        "type": "string"
+      }
+    },
+    "dealBreakersHit": {
+      "title": "Deal breakers hit",
+      "description": "Copied from the fit assessment.",
+      "type": "array",
+      "items": {
+        "title": "Deal breaker hit",
+        "description": "A deal breaker this job hits.",
+        "type": "object",
+        "properties": {
+          "rule": {
+            "title": "Rule",
+            "description": "The deal breaker from your search profile.",
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "title": "Reason",
+            "description": "Why the job hits it.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "rule",
+          "reason"
+        ]
+      }
+    }
+  },
+  "required": [
+    "score",
+    "band",
+    "counts",
+    "mustMissing",
+    "dealBreakersHit"
+  ]
+}

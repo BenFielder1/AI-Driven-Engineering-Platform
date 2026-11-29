@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tailored CV",
+  "description": "A CV for this job, every line citing master CV ids.",
+  "type": "object",
+  "properties": {
+    "headline": {
+      "title": "Headline",
+      "description": "A one-line headline for this job.",
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "title": "Summary",
+      "description": "Summary sentences.",
+      "type": "array",
+      "items": {
+        "title": "Summary sentence",
+        "description": "One summary sentence.",
+        "type": "object",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "description": "The line.",
+            "type": "string",
+            "minLength": 1
+          },
+          "sources": {
+            "title": "Sources",
+            "description": "The master CV ids this sentence is based on (at least one).",
+            "type": "array",
+            "items": {
+              "title": "Source",
+              "description": "A master CV id.",
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "text",
+          "sources"
+        ]
+      }
+    },
+    "experience": {
+      "title": "Experience",
+      "description": "Roles, each matching a master CV role.",
+      "type": "array",
+      "items": {
+        "title": "Role",
+        "description": "One role.",
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "title": "Role id",
+            "description": "The master CV role's id.",
+            "type": "string",
+            "minLength": 1
+          },
+          "employer": {
+            "title": "Employer",
+            "description": "Exactly the master role's employer.",
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "title": "Title",
+            "description": "Exactly the master role's title.",
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "title": "Start",
+            "description": "Exactly the master role's start (YYYY-MM).",
+            "type": "string",
+            "minLength": 1
+          },
+          "end": {
+            "title": "End",
+            "description": "Exactly the master role's end; left out for a current role.",
+            "type": "string"
+          },
+          "bullets": {
+            "title": "Bullets",
+            "description": "What you did, each citing the role's achievements or skills.",
+            "type": "array",
+            "items": {
+              "title": "Bullet",
+              "description": "One bullet.",
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "Text",
+                  "description": "The line.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sources": {
+                  "title": "Sources",
+                  "description": "The master CV ids this bullet is based on (at least one).",
+                  "type": "array",
+                  "items": {
+                    "title": "Source",
+                    "description": "A master CV id.",
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "text",
+                "sources"
+              ]
+            }
+          }
+        },
+        "required": [
+          "roleId",
+          "employer",
+          "title",
+          "start",
+          "bullets"
+        ]
+      }
+    },
+    "education": {
+      "title": "Education",
+      "description": "Qualifications, each matching its master CV entry.",
+      "type": "array",
+      "items": {
+        "title": "Education entry",
+        "description": "One qualification.",
+        "type": "object",
+        "properties": {
+          "institution": {
+            "title": "Institution",
+            "description": "Exactly the source's institution.",
+            "type": "string",
+            "minLength": 1
+          },
+          "qualification": {
+            "title": "Qualification",
+            "description": "Exactly the source's qualification.",
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "title": "Start",
+            "description": "Exactly the source's start.",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "description": "Exactly the source's end.",
+            "type": "string"
+          },
+          "sources": {
+            "title": "Sources",
+            "description": "The master CV ids this entry is based on (at least one).",
+            "type": "array",
+            "items": {
+              "title": "Source",
+              "description": "A master CV id.",
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "institution",
+          "qualification",
+          "sources"
+        ]
+      }
+    },
+    "certifications": {
+      "title": "Certifications",
+      "description": "Certifications, each matching its master CV entry.",
+      "type": "array",
+      "items": {
+        "title": "Certification",
+        "description": "One certification.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "description": "Exactly the source's name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "issuer": {
+            "title": "Issuer",
+            "description": "Exactly the source's issuer.",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "description": "Exactly the source's date.",
+            "type": "string"
+          },
+          "sources": {
+            "title": "Sources",
+            "description": "The master CV ids this certification is based on (at least one).",
+            "type": "array",
+            "items": {
+              "title": "Source",
+              "description": "A master CV id.",
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "sources"
+        ]
+      }
+    },
+    "skills": {
+      "title": "Skills",
+      "description": "Skills, each a master CV skill or a skill tag of a cited achievement.",
+      "type": "array",
+      "items": {
+        "title": "Skill",
+        "description": "One skill.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "description": "The skill's name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "sources": {
+            "title": "Sources",
+            "description": "The master CV ids this skill is based on (at least one).",
+            "type": "array",
+            "items": {
+              "title": "Source",
+              "description": "A master CV id.",
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "sources"
+        ]
+      }
+    }
+  },
+  "required": [
+    "headline",
+    "experience",
+    "skills"
+  ]
+}

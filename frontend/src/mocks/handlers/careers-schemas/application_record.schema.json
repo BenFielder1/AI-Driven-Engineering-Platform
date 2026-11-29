@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Application record",
+  "description": "The tracked application (careers.track).",
+  "type": "object",
+  "properties": {
+    "status": {
+      "title": "Status",
+      "description": "applied when you marked it sent, else not_sent.",
+      "enum": [
+        "applied",
+        "not_sent"
+      ]
+    },
+    "company": {
+      "title": "Company",
+      "description": "The hiring company.",
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "title": "Title",
+      "description": "The job title.",
+      "type": "string",
+      "minLength": 1
+    },
+    "url": {
+      "title": "URL",
+      "description": "The posting URL.",
+      "type": "string"
+    },
+    "fitScore": {
+      "title": "Fit score",
+      "description": "The fit score (0–100).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "band": {
+      "title": "Band",
+      "description": "The fit band.",
+      "enum": [
+        "strong",
+        "good",
+        "weak",
+        "poor"
+      ]
+    },
+    "sentAt": {
+      "title": "Sent at",
+      "description": "When you sent it.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "channel": {
+      "title": "Channel",
+      "description": "How you sent it.",
+      "enum": [
+        "email",
+        "portal",
+        "recruiter",
+        "referral",
+        "other"
+      ]
+    },
+    "notes": {
+      "title": "Notes",
+      "description": "Your notes.",
+      "type": "string",
+      "maxLength": 2000
+    },
+    "runId": {
+      "title": "Run",
+      "description": "The job-application run.",
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "status",
+    "company",
+    "title",
+    "fitScore",
+    "band",
+    "runId"
+  ]
+}

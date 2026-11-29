@@ -53,8 +53,9 @@ public sealed record StageRunPayload(Guid RunId, Guid StageExecutionId)
 /// FR-332, §4.62: the run driver. One <c>stage.run</c> job moves an engine-controlled run (<see cref="RunControl.Engine"/>)
 /// through the stage of its payload's execution: stop when the run is final or the execution finished (idempotent on
 /// redelivery); wait on a missing input; fail the stage on any other unmet requirement; raise or wait on the entry gate;
-/// run the stage by kind (agent → <see cref="AgentStageCoordinator"/>, handler → <see cref="StageHandlerRunner"/>, manual →
-/// stop, or pass a gate-only stage once approved); then advance and queue itself for the next stage, or complete the run.
+/// run the stage by kind (agent → <see cref="AgentStageCoordinator"/>, handler → <see cref="StageHandlerRunner"/>, its
+/// output stored when the stage declares one (D-0.9.0-13), manual → stop, or pass a gate-only stage once approved); then
+/// advance and queue itself for the next stage, or complete the run.
 /// Host-controlled runs (the SDLC) are never driven. The decisions are <see cref="RunDriverRules"/>.
 /// </summary>
 public sealed partial class EngineRunDriver(
@@ -64,6 +65,8 @@ public sealed partial class EngineRunDriver(
     AgentStageCoordinator agents,
     StageHandlerRunner handlers,
     JobEnqueuer jobs,
+    ArtifactSchemas schemas,
+    IAgentStageHooks hooks,
     IServiceProvider services,
     TimeProvider time,
     ILogger<EngineRunDriver> logger)
@@ -233,8 +236,10 @@ public sealed partial class EngineRunDriver(
                 return (false, null);
 
             case DriverStep.RunAgent:
+                // D-0.9.0-9: re-entered by a rejected gate's on_reject, the agent gets the reviewer's comment as feedback.
+                var rejection = await GateRejectionFeedbackAsync(run, stage, execution, definition, cancellationToken);
                 var result = await agents.RunAsync(
-                    new AgentStageRequest(run.Id, stage.Id, JobTriggers.StageEntered)
+                    new AgentStageRequest(run.Id, stage.Id, rejection is null ? JobTriggers.StageEntered : JobTriggers.GateRejected, rejection)
                     {
                         AgentRunId = AgentRunRules.RunId(job.Id, AgentRunKey),
                         JobAttempt = job.Attempt,
@@ -275,6 +280,14 @@ public sealed partial class EngineRunDriver(
                 if (handled.Outcome == StageHandlerOutcome.Waiting)
                 {
                     return (false, null);
+                }
+
+                // D-0.9.0-13: a handler stage that declares an output stores what it returned as a version of it (as an
+                // agent stage's output is); without an output, or with no result text, nothing is stored (as before).
+                if (handled.Output is { } produced && definition.FindArtifact(stage.Output) is { } produces)
+                {
+                    await StoreHandlerOutputAsync(run, stage, execution, produces, produced, cancellationToken);
+                    output = produced;
                 }
 
                 break;

@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Master CV",
+  "description": "Your full career history: every item has an id, and tailored CVs and cover letters cite those ids. Tevrin sends it to the configured LLM provider.",
+  "type": "object",
+  "properties": {
+    "person": {
+      "title": "Person",
+      "description": "Who the CV is about.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "description": "Your full name.",
+          "type": "string",
+          "minLength": 1
+        },
+        "headline": {
+          "title": "Headline",
+          "description": "A one-line professional headline.",
+          "type": "string"
+        },
+        "location": {
+          "title": "Location",
+          "description": "Where you're based.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "summary": {
+      "title": "Summary",
+      "description": "Summary statements a tailored CV may use.",
+      "type": "array",
+      "items": {
+        "title": "Summary item",
+        "description": "One summary statement.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "description": "The summary item's master CV id: lower-case letters, digits and hyphens, starting with a letter (at most 40 characters). Unique across the CV.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "text": {
+            "title": "Text",
+            "description": "The statement.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ]
+      }
+    },
+    "roles": {
+      "title": "Roles",
+      "description": "Your jobs, each with its achievements.",
+      "type": "array",
+      "items": {
+        "title": "Role",
+        "description": "One job.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "description": "The role's master CV id: lower-case letters, digits and hyphens, starting with a letter (at most 40 characters). Unique across the CV.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "employer": {
+            "title": "Employer",
+            "description": "The employer's name, exactly as a CV should show it.",
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "title": "Title",
+            "description": "Your job title.",
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "title": "Start",
+            "description": "When the role started. As YYYY-MM (or YYYY).",
+            "type": "string",
+            "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2]))?$"
+          },
+          "end": {
+            "title": "End",
+            "description": "When the role ended; leave it out for your current role. As YYYY-MM (or YYYY).",
+            "type": "string",
+            "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2]))?$"
+          },
+          "location": {
+            "title": "Location",
+            "description": "Where the role was based.",
+            "type": "string"
+          },
+          "achievements": {
+            "title": "Achievements",
+            "description": "What you did in the role.",
+            "type": "array",
+            "items": {
+              "title": "Achievement",
+              "description": "One achievement.",
+              "type": "object",
+              "properties": {
+                "id": {
+                  "title": "Id",
+                  "description": "The achievement's master CV id: lower-case letters, digits and hyphens, starting with a letter (at most 40 characters). Unique across the CV.",
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
+                "text": {
+                  "title": "Text",
+                  "description": "The achievement, with its real numbers.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "skills": {
+                  "title": "Skills",
+                  "description": "Skill tags the achievement shows (a tailored CV may list these).",
+                  "type": "array",
+                  "items": {
+                    "title": "Skill",
+                    "description": "A skill name.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "metrics": {
+                  "title": "Metrics",
+                  "description": "Numbers behind the achievement (e.g. \"40%\" or 1200).",
+                  "type": "array",
+                  "items": {
+                    "title": "Metric",
+                    "description": "A metric, as text or a number.",
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "text"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "employer",
+          "title",
+          "start",
+          "achievements"
+        ]
+      }
+    },
+    "education": {
+      "title": "Education",
+      "description": "Your qualifications.",
+      "type": "array",
+      "items": {
+        "title": "Education entry",
+        "description": "One qualification.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "description": "The education entry's master CV id: lower-case letters, digits and hyphens, starting with a letter (at most 40 characters). Unique across the CV.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "institution": {
+            "title": "Institution",
+            "description": "Where you studied.",
+            "type": "string",
+            "minLength": 1
+          },
+          "qualification": {
+            "title": "Qualification",
+            "description": "The qualification, e.g. BSc Computer Science.",
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "title": "Start",
+            "description": "When you started. As YYYY-MM (or YYYY).",
+            "type": "string",
+            "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2]))?$"
+          },
+          "end": {
+            "title": "End",
+            "description": "When you finished. As YYYY-MM (or YYYY).",
+            "type": "string",
+            "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2]))?$"
+          }
+        },
+        "required": [
+          "id",
+          "institution",
+          "qualification"
+        ]
+      }
+    },
+    "certifications": {
+      "title": "Certifications",
+      "description": "Your certifications.",
+      "type": "array",
+      "items": {
+        "title": "Certification",
+        "description": "One certification.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "description": "The certification's master CV id: lower-case letters, digits and hyphens, starting with a letter (at most 40 characters). Unique across the CV.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "name": {
+            "title": "Name",
+            "description": "The certification's name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "issuer": {
+            "title": "Issuer",
+            "description": "Who issued it.",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "description": "When it was awarded. As YYYY-MM (or YYYY).",
+            "type": "string",
+            "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2]))?$"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    "projects": {
+      "title": "Projects",
+      "description": "Side or open-source projects.",
+      "type": "array",
+      "items": {
+        "title": "Project",
+        "description": "One project.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "description": "The project's master CV id: lower-case letters, digits and hyphens, starting with a letter (at most 40 characters). Unique across the CV.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "name": {
+            "title": "Name",
+            "description": "The project's name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "title": "Description",
+            "description": "What it is and what you did.",
+            "type": "string"
+          },
+          "skills": {
+            "title": "Skills",
+            "description": "Skill tags the project shows.",
+            "type": "array",
+            "items": {
+              "title": "Skill",
+              "description": "A skill name.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    "skills": {
+      "title": "Skills",
+      "description": "Your skills.",
+      "type": "array",
+      "items": {
+        "title": "Skill",
+        "description": "One skill.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "description": "The skill's master CV id: lower-case letters, digits and hyphens, starting with a letter (at most 40 characters). Unique across the CV.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "name": {
+            "title": "Name",
+            "description": "The skill's name, as a CV should show it.",
+            "type": "string",
+            "minLength": 1
+          },
+          "years": {
+            "title": "Years",
+            "description": "Years of experience with it.",
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    }
+  },
+  "required": [
+    "person",
+    "roles",
+    "skills"
+  ]
+}

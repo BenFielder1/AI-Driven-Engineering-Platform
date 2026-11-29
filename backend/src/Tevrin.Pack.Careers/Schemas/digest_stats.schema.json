@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Digest stats",
+  "description": "Recent applications and how they went (careers.digest-stats, §4.84).",
+  "type": "object",
+  "properties": {
+    "windowDays": {
+      "title": "Window (days)",
+      "description": "How many days back the digest looks.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "counts": {
+      "title": "Counts",
+      "description": "Applications by status.",
+      "type": "object",
+      "properties": {
+        "applied": {
+          "title": "applied",
+          "description": "Applications with status applied.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "no_response": {
+          "title": "no_response",
+          "description": "Applications with status no_response.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "interviewing": {
+          "title": "interviewing",
+          "description": "Applications with status interviewing.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected": {
+          "title": "rejected",
+          "description": "Applications with status rejected.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "offer": {
+          "title": "offer",
+          "description": "Applications with status offer.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "not_sent": {
+          "title": "not_sent",
+          "description": "Applications with status not_sent.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "applied",
+        "no_response",
+        "interviewing",
+        "rejected",
+        "offer",
+        "not_sent"
+      ]
+    },
+    "sent": {
+      "title": "Sent",
+      "description": "Applications sent (every status but not_sent).",
+      "type": "integer",
+      "minimum": 0
+    },
+    "responseRate": {
+      "title": "Response rate",
+      "description": "(interviewing + offer + rejected) / sent, to 2 decimal places; 0 when nothing was sent.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "meanFit": {
+      "title": "Mean fit",
+      "description": "The mean fit score of sent applications, to 2 decimal places; null when nothing was sent.",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "meanFitInterviewed": {
+      "title": "Mean fit (interviewed)",
+      "description": "The mean fit score of applications with interview = 1; null when there are none.",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "brier": {
+      "title": "Brier scores",
+      "description": "The mean current Brier score per declared outcome.",
+      "type": "object",
+      "properties": {
+        "interview": {
+          "title": "Interview",
+          "description": "The mean current interview score; null when none is recorded.",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "interview"
+      ]
+    },
+    "applications": {
+      "title": "Applications",
+      "description": "Newest first.",
+      "type": "array",
+      "items": {
+        "title": "Application",
+        "description": "One application.",
+        "type": "object",
+        "properties": {
+          "company": {
+            "title": "Company",
+            "description": "The hiring company.",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "description": "The job title.",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "description": "Its status (§4.84).",
+            "enum": [
+              "applied",
+              "no_response",
+              "interviewing",
+              "rejected",
+              "offer",
+              "not_sent"
+            ]
+          },
+          "fitScore": {
+            "title": "Fit score",
+            "description": "The fit score.",
+            "type": "integer"
+          },
+          "sentAt": {
+            "title": "Sent at",
+            "description": "When it was sent; null when not sent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "company",
+          "title",
+          "status",
+          "fitScore",
+          "sentAt"
+        ]
+      }
+    }
+  },
+  "required": [
+    "windowDays",
+    "counts",
+    "sent",
+    "responseRate",
+    "meanFit",
+    "meanFitInterviewed",
+    "brier",
+    "applications"
+  ]
+}

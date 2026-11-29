@@ -20,6 +20,8 @@ export interface SubmitInputDialogProps {
   onClose: () => void
   /** The API stored the version; `title` is the artifact's. */
   onSubmitted: (title: string) => void
+  /** The dialog's title and submit label (FR-389: the awaited input's title, else "Submit input"). */
+  title?: string
   fallbackFocusRef?: RefObject<HTMLElement | null>
 }
 
@@ -27,7 +29,7 @@ export interface SubmitInputDialogProps {
  * FR-362 Submit input: a run waiting on input takes a version of one of its input artifacts, in the same editor as
  * Start run (FR-335). Errors use the shared copy (`submitPipelineInput`).
  */
-export function SubmitInputDialog({ run, inputs, artifacts, onClose, onSubmitted, fallbackFocusRef }: SubmitInputDialogProps) {
+export function SubmitInputDialog({ run, inputs, artifacts, onClose, onSubmitted, title = 'Submit input', fallbackFocusRef }: SubmitInputDialogProps) {
   const missing = inputs.find((a) => !artifacts?.some((r) => r.key === a.key && r.versions.length > 0))
   const [key, setKey] = useState((missing ?? inputs[0])?.key ?? '')
   const [summary, setSummary] = useState<SummaryError[]>([])
@@ -61,7 +63,7 @@ export function SubmitInputDialog({ run, inputs, artifacts, onClose, onSubmitted
   return (
     <ModalDialog
       open
-      title="Submit input"
+      title={title}
       description={`${run.pipelineTitle} is waiting on input. The run continues once it has what it needs.`}
       busy={submit.isPending}
       fallbackFocusRef={fallbackFocusRef}
@@ -108,7 +110,7 @@ export function SubmitInputDialog({ run, inputs, artifacts, onClose, onSubmitted
             Cancel
           </Button>
           <Button type="submit" disabled={!artifact} pending={submit.isPending} pendingLabel="Submitting…">
-            Submit input
+            {title}
           </Button>
         </div>
       </form>

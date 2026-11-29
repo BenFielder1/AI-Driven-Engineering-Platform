@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Search profile",
+  "description": "What you're looking for: the fit threshold, roles, places and deal breakers.",
+  "type": "object",
+  "properties": {
+    "minFitScore": {
+      "title": "Minimum fit score",
+      "description": "Postings scoring below this (0–100) end early.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 60
+    },
+    "targetRoles": {
+      "title": "Target roles",
+      "description": "Job titles you're aiming for.",
+      "type": "array",
+      "items": {
+        "title": "Role",
+        "description": "A job title.",
+        "type": "string"
+      }
+    },
+    "locations": {
+      "title": "Locations",
+      "description": "Where you'd work.",
+      "type": "array",
+      "items": {
+        "title": "Location",
+        "description": "A place.",
+        "type": "string"
+      }
+    },
+    "workMode": {
+      "title": "Work mode",
+      "description": "Remote, hybrid, on-site or any.",
+      "enum": [
+        "any",
+        "remote",
+        "hybrid",
+        "onsite"
+      ],
+      "default": "any"
+    },
+    "salaryFloor": {
+      "title": "Salary floor",
+      "description": "The lowest salary you'd accept.",
+      "type": "number",
+      "minimum": 0
+    },
+    "currency": {
+      "title": "Currency",
+      "description": "The salary floor's currency, e.g. GBP.",
+      "type": "string"
+    },
+    "mustHaves": {
+      "title": "Must haves",
+      "description": "Things a job must offer.",
+      "type": "array",
+      "items": {
+        "title": "Must have",
+        "description": "One must-have.",
+        "type": "string"
+      }
+    },
+    "dealBreakers": {
+      "title": "Deal breakers",
+      "description": "Things that rule a job out (e.g. \"no relocation\").",
+      "type": "array",
+      "items": {
+        "title": "Deal breaker",
+        "description": "One deal breaker.",
+        "type": "string"
+      }
+    },
+    "locale": {
+      "title": "Locale",
+      "description": "The language and spelling of your applications.",
+      "type": "string",
+      "default": "en-GB"
+    },
+    "tone": {
+      "title": "Tone",
+      "description": "The tone of your cover letters, e.g. warm and direct.",
+      "type": "string"
+    }
+  }
+}

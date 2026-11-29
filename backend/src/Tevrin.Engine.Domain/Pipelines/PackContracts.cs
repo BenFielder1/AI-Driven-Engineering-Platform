@@ -186,7 +186,8 @@ public sealed record StageHandlerResult(StageHandlerOutcome Outcome, string? Mes
     public string? ErrorCode { get; init; }
 
     /// <summary>FR-355: a completed map item or reduce handler's output, stored as a version of the map stage's
-    /// <c>output</c> (an item's with its index); <c>null</c> stores nothing. Other handlers' outputs are ignored.</summary>
+    /// <c>output</c> (an item's with its index). D-0.9.0-13: a top-level handler stage's output, stored as a version of the
+    /// stage's <c>output</c> (schema-checked, as an agent's). <c>null</c>, or a stage with no <c>output</c>, stores nothing.</summary>
     public string? Output { get; init; }
 }
 

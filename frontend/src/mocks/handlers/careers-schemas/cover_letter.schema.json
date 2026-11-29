@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cover letter",
+  "description": "A cover letter, each paragraph citing master CV ids or job requirements (job:r1).",
+  "type": "object",
+  "properties": {
+    "greeting": {
+      "title": "Greeting",
+      "description": "e.g. Dear Hiring Manager,",
+      "type": "string",
+      "minLength": 1
+    },
+    "paragraphs": {
+      "title": "Paragraphs",
+      "description": "The letter's paragraphs.",
+      "type": "array",
+      "items": {
+        "title": "Paragraph",
+        "description": "One paragraph.",
+        "type": "object",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "description": "The paragraph.",
+            "type": "string",
+            "minLength": 1
+          },
+          "sources": {
+            "title": "Sources",
+            "description": "Master CV ids or job:<requirementId> this paragraph is based on.",
+            "type": "array",
+            "items": {
+              "title": "Source",
+              "description": "A master CV id or job:<requirementId>.",
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "text",
+          "sources"
+        ]
+      },
+      "minItems": 1
+    },
+    "signOff": {
+      "title": "Sign-off",
+      "description": "e.g. Kind regards,",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "greeting",
+    "paragraphs",
+    "signOff"
+  ]
+}

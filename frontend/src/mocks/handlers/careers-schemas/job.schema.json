@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Job",
+  "description": "The structured posting, written by the job scout.",
+  "type": "object",
+  "properties": {
+    "company": {
+      "title": "Company",
+      "description": "The hiring company.",
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "title": "Title",
+      "description": "The job title.",
+      "type": "string",
+      "minLength": 1
+    },
+    "location": {
+      "title": "Location",
+      "description": "Where the job is.",
+      "type": "string"
+    },
+    "workMode": {
+      "title": "Work mode",
+      "description": "Remote, hybrid or on-site.",
+      "enum": [
+        "remote",
+        "hybrid",
+        "onsite",
+        "unknown"
+      ]
+    },
+    "salary": {
+      "title": "Salary",
+      "description": "The advertised salary.",
+      "type": "object",
+      "properties": {
+        "min": {
+          "title": "Minimum",
+          "description": "The lowest advertised salary.",
+          "type": "number",
+          "minimum": 0
+        },
+        "max": {
+          "title": "Maximum",
+          "description": "The highest advertised salary.",
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "title": "Currency",
+          "description": "e.g. GBP.",
+          "type": "string"
+        },
+        "period": {
+          "title": "Period",
+          "description": "What the amount is per.",
+          "enum": [
+            "year",
+            "month",
+            "day",
+            "hour"
+          ]
+        }
+      }
+    },
+    "closingDate": {
+      "title": "Closing date",
+      "description": "When applications close (YYYY-MM-DD).",
+      "type": "string",
+      "format": "date"
+    },
+    "requirements": {
+      "title": "Requirements",
+      "description": "What the job asks for, each a must or a nice to have.",
+      "type": "array",
+      "items": {
+        "title": "Requirement",
+        "description": "One requirement.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "description": "r1, r2, … unique within the job.",
+            "type": "string",
+            "pattern": "^r[0-9]+$"
+          },
+          "text": {
+            "title": "Text",
+            "description": "The requirement.",
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "title": "Kind",
+            "description": "must (weighs 3) or nice (weighs 1).",
+            "enum": [
+              "must",
+              "nice"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "kind"
+        ]
+      },
+      "minItems": 1
+    },
+    "responsibilities": {
+      "title": "Responsibilities",
+      "description": "What the job involves.",
+      "type": "array",
+      "items": {
+        "title": "Responsibility",
+        "description": "One responsibility.",
+        "type": "string"
+      }
+    },
+    "keywords": {
+      "title": "Keywords",
+      "description": "Terms the posting stresses.",
+      "type": "array",
+      "items": {
+        "title": "Keyword",
+        "description": "One keyword.",
+        "type": "string"
+      }
+    },
+    "applyUrl": {
+      "title": "Apply URL",
+      "description": "Where to apply.",
+      "type": "string"
+    },
+    "summary": {
+      "title": "Summary",
+      "description": "A short summary of the job.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "company",
+    "title",
+    "requirements",
+    "summary"
+  ]
+}

@@ -170,6 +170,7 @@ builder.Services.AddSdlcJobHandlers();
 // health-checked only; lifecycle decisions still go through the SDLC state machine (M58).
 builder.Services.AddSdlcPipeline();
 builder.Services.AddCoachPipeline(); // FR-338–FR-341: the Impulse coaching pack
+builder.Services.AddCareersPipelines(); // FR-378–FR-390: the job applications pack
 
 // Artifacts: versions, approval, cascade, integrity, diff (FR-16–FR-21).
 builder.Services.AddScoped<ArtifactIntegrityGuard>();
