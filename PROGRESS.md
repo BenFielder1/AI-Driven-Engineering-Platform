@@ -1,6 +1,6 @@
 # Build progress (0.9.0)
 
-Spec: [`SPEC.md`](SPEC.md) (0.9.0; 0.1.0–0.8.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-0.9.0` · Started: 2026-11-29 · Base: 1462bec
+Spec: [`SPEC.md`](SPEC.md) (0.9.0; 0.1.0–0.8.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-0.9.0` (M74–M77, merged in #68), then `build/tevrin-0.9.0-packs` (M78–M81, from `main` 49f0ec5) · Started: 2026-11-29 · Base: 1462bec
 
 **Gate:** GitHub Actions CI on the pushed head commit, after a static `stack-reviewer` pass (CLAUDE.md "Commit gate").
 Agents never run the full gate, Docker, Testcontainers or E2E locally.
@@ -40,7 +40,44 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-389 | `careers.track` handler, Mark sent | 3.3 | backend | M76 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
 | FR-390 | `job-digest` pipeline + `careers.digest-stats` | 3.3, 4.84 | backend | M77 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
 | FR-391 | Job applications pack guide | 3.3 | docs | M77 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
-| FR-392 | Version 0.9.0, changelog, guides, release docs | 3.4 | frontend + docs | M74 (bump) / M78 | in progress | build part: version 0.9.0 + changelog `date: null` (c9ac65e) |
+| FR-392 | Version 0.9.0, changelog, guides, release docs | 3.4 | frontend + docs + CI | M74 (bump) / M82 | in progress | build part: version 0.9.0 + changelog `date: null` (c9ac65e) |
+| FR-393 | Feedback on backward moves (routes, veto `to:`) | 3.5, 4.87 | backend | M78 | todo | |
+| FR-394 | Handler and repeating follow-ups | 3.5, 4.88 | backend | M78 | todo | |
+| FR-395 | Outcomes recorded by a handler; `OutcomesFact` | 3.5, 4.86 | backend | M78 | todo | |
+| FR-396 | Outcome targets: fan-out per branch, handler, variants; `branch` migration; UI rows | 3.5, 4.86, 5 | backend + data + frontend | M78 | todo | |
+| FR-397 | `writes_feedback` list form | 3.5 | backend | M78 | todo | |
+| FR-398 | `Tevrin.Pack.Studio` project, registration, tests | 3.6 | backend | M79 | todo | |
+| FR-399 | Studio artifacts and schemas | 3.6, 5.2 | backend | M79 | todo | |
+| FR-400 | `content-studio` pipeline | 3.6 | backend | M79 | todo | |
+| FR-401 | `studio.repeat-topic` veto, `studio.research-grounding` guard | 3.6, 4.89 | backend | M79 | todo | |
+| FR-402 | `studio.script-traceability` guard + script fact-checker | 3.6, 4.90 | backend | M79 | todo | |
+| FR-403 | Editor routes and the revision cap | 3.6 | backend | M79 | todo | |
+| FR-404 | Title/thumbnail variants + `studio.package-rules` | 3.6, 4.91 | backend | M79 | todo | |
+| FR-405 | `studio.render`, publish approval, nothing published | 3.6, 4.92 | backend | M79 | todo | |
+| FR-406 | Content studio pack guide | 3.6 | docs | M79 | todo | |
+| FR-407 | `Tevrin.Pack.Forecasting` project, `IPredictionMarketSource` | 3.7 | backend | M80 | todo | |
+| FR-408 | Polymarket read-only adapter (fixtures) | 3.7 | backend | M80 | todo | |
+| FR-409 | Forecasting artifacts and schemas | 3.7, 5.3 | backend | M80 | todo | |
+| FR-410 | `forecast` pipeline | 3.7 | backend | M80 | todo | |
+| FR-411 | Market snapshot/price handlers, `market-open` veto | 3.7, 4.93 | backend | M80 | todo | |
+| FR-412 | `forecasting.news-grounding` guard | 3.7 | backend | M80 | todo | |
+| FR-413 | Forecaster isolation (no market price) | 3.7 | backend | M80 | todo | |
+| FR-414 | `forecasting.combine` + spread guard | 3.7, 4.94 | backend | M80 | todo | |
+| FR-415 | `forecasting.resolve` repeating follow-up | 3.7, 4.95 | backend | M80 | todo | |
+| FR-416 | `forecast-calibration` pipeline + stats | 3.7, 4.96 | backend | M80 | todo | |
+| FR-417 | Forecasting desk pack guide | 3.7 | docs | M80 | todo | |
+| FR-418 | `Tevrin.Pack.Markets` project, `IPriceHistorySource` | 3.8 | backend | M81 | todo | |
+| FR-419 | Alpaca read-only market data adapter (fixtures) | 3.8 | backend | M81 | todo | |
+| FR-420 | Markets artifacts and schemas | 3.8, 5.4 | backend | M81 | todo | |
+| FR-421 | `market-research` pipeline | 3.8 | backend | M81 | todo | |
+| FR-422 | Price snapshot handler, `markets.universe` veto | 3.8, 4.97 | backend | M81 | todo | |
+| FR-423 | `markets.case-grounding` guard | 3.8, 4.98 | backend | M81 | todo | |
+| FR-424 | Risk limits guard + risk-manager veto | 3.8, 4.99 | backend | M81 | todo | |
+| FR-425 | `markets.record`; nothing traded | 3.8 | backend | M81 | todo | |
+| FR-426 | `markets.grade` repeating follow-up | 3.8, 4.100 | backend | M81 | todo | |
+| FR-427 | Post-mortem + feedback entries | 3.8 | backend | M81 | todo | |
+| FR-428 | Market research desk pack guide | 3.8 | docs | M81 | todo | |
+| FR-429 | Market data config, IaC, secrets example, Market data docs page | 3.8, 9 | deploy + backend + docs | M81 | todo | |
 
 ## Phases
 - [x] M74 Retire the compatibility names — FR-368–FR-371; version bump (FR-392)
@@ -53,7 +90,12 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M77 Careers pack: digest and docs — FR-390, FR-391 — in 88b8f50 + ac90d51 (same CI)
 - [x] Audit fixes — 7e1b6e0 ([CI 46300914131](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46300914131)): CI runs the careers tests, §8 observability, docs/spec sync
 - [x] Build PR to main (code only; changelog `date: null`): [#68](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/68)
-- [ ] M78 Release 0.9.0 — FR-392 (on Ben's confirmation)
+- [ ] M78 Engine additions for the packs — FR-393–FR-397 (branch `build/tevrin-0.9.0-packs`)
+- [ ] M79 Content studio — FR-398–FR-406
+- [ ] M80 Forecasting desk — FR-407–FR-417
+- [ ] M81 Market research desk — FR-418–FR-429
+- [ ] Build PR to main for M78–M81 (code only; changelog still `date: null`)
+- [ ] M82 Release 0.9.0 — FR-392 (on Ben's confirmation; it was M78 before the 2026-11-30 amendment)
 
 ## Decisions
 - 2026-11-29 — D-0.9.0-1: the version is 0.9.0 (Ben asked for 0.8.1; a new pack is a minor version under FR-229) — Ben — SPEC updated: yes
@@ -73,9 +115,14 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-11-29 — M76 CI fixes: fixture-cv's project-scope key is now `fixture_cv_master` (project-scope keys are project-wide, so it clashed with careers' JSON `master_cv`; a test now registers every pack and fixture together). Engine fix: a gate reject that fails the run no longer re-cancels the gate it just rejected (`EngineRunMoves.CancelPendingAsync` skips gates decided in the same save) — Claude — SPEC updated: no
 - 2026-11-29 — M76 fix review (minor, left as is): no engine-level test of `CancelPendingAsync` cancelling other pending gates when a reject fails the run (run cancel and rollback cover it in integration tests); the frontend mock DTO for fixture-cv still says `master_cv` (mock only) — Claude — SPEC updated: no
 - 2026-11-29 — Audit (before the build PR): CI now runs `Tevrin.Pack.Careers.Tests`; CLAUDE.md/STACK.md list the careers pack; §8 observability added (`tevrin.guard_findings`, `tevrin.validator_findings`, `tevrin.veto`, `tevrin.veto_findings`, `tevrin.metric`, veto and declared-outcome log lines; ids and counts only, the log lines have no tests as the codebase has no log-assertion pattern); spec drifts synced (§4.78 earlier runs only, §6 409s, §7 empty-state copy, D-0.9.0-15 one Breaking highlight) — Claude — SPEC updated: yes
+- 2026-11-30 — D-0.9.0-16 to -19 (Ben, second brief and interview): the studio, forecasting and markets packs join 0.9.0; YouTube script from pasted sources; read-only Polymarket and Alpaca adapters, no betting or trading; cases then rebuttals. D-0.9.0-20 to -23 (Claude): trading-day grades, forecasters never see the price, engine gaps fixed generically (FR-393–FR-397), pack ids. Release renumbered M78 → M82 — SPEC updated: yes
 
 ## Manual checks (Ben)
 - Q4: neither Railway environment sets only `ConnectionStrings__Aide` before the 0.9.0 production deploy.
 - Recreate API tokens after the deploy (old `aide_pat_` tokens stop working).
 - A job-application run from the UI and from a signed webhook, through review, mark sent and an outcome; a digest schedule fire.
 - Docker Desktop redeploy and smoke test.
+- Q5: Alpaca market data keys on preview and production (`MarketData__Alpaca__KeyId`, `MarketData__Alpaca__SecretKey`) before live market research runs.
+- A content-studio run through a route back, the variant pick and publish approval.
+- A forecast on a live Polymarket market on preview, and a later resolution check.
+- A market-research run on preview, and the first grade check on the next trading day.
