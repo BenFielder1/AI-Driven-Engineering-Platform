@@ -35,8 +35,16 @@ public sealed record PipelineConversationParticipantDto(string Agent, string Rol
 /// and, for a webhook, the input artifact its body becomes.</summary>
 public sealed record PipelineTriggerDefinitionDto(TriggerKind Kind, string? Input);
 
-/// <summary>FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. <c>7d</c>).</summary>
-public sealed record PipelineFollowUpDefinitionDto(string Stage, IReadOnlyList<string> After);
+/// <summary>FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. <c>7d</c>). FR-394: or,
+/// for a repeating follow-up (empty <c>after</c>), its interval <c>every</c> and length <c>for</c>.</summary>
+public sealed record PipelineFollowUpDefinitionDto(string Stage, IReadOnlyList<string> After)
+{
+    /// <summary>FR-394: the repeat interval (e.g. <c>1d</c>); <c>null</c> for a one-off follow-up.</summary>
+    public string? Every { get; init; }
+
+    /// <summary>FR-394: how long the repeat keeps checking (e.g. <c>400d</c>); <c>null</c> for a one-off follow-up.</summary>
+    public string? For { get; init; }
+}
 
 /// <summary>FR-373, FR-375: a declared outcome: its metric, title and kind, the stage whose output it scores, and (for
 /// <c>probability_brier</c>) where the prediction is read from.</summary>

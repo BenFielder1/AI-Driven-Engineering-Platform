@@ -234,6 +234,8 @@ A branch can't read another branch's output (`DEF_BRANCH_INPUT`). It can't decla
 
 `on_veto` is required with `veto`. A veto agent answers `{"findings":[...]}` or `{"approve":true}`. An `end: vetoed` run is `completed` with outcome `vetoed`. The findings are kept on the stage execution.
 
+**The findings reach the agent (0.9.0).** When `on_veto: { to }` re-enters an agent stage, that agent's next attempt gets the findings as feedback: a first line `Vetoed at <stage>`, then one finding per line.
+
 ### Fan-out and aggregation
 
 `fan_out` runs one branch per entry, in parallel, each with isolated context. Name different agents (each bound under `agents:` with its own prompt and model), or give a `count` of samples from one agent (2 to 10).
@@ -258,6 +260,8 @@ aggregate:
 ### Routes and the revision cap
 
 An agent stage with `routes` may send the run back to an earlier stage. Its output then carries a top-level `route` field: `continue` or one of the listed ids. A missing or invalid route fails the stage with `VALIDATION`. The cascade invalidates downstream artifacts, as `on_reject` does.
+
+**The reason reaches the agent (0.9.0).** A JSON output may also carry a top-level `route_reason` string (up to 4,000 characters; longer ones are cut). The agent of the stage a route re-enters gets it as feedback on its next attempt: `Sent back by <stage> (route)`, then the reason. A route with no reason gives `Sent back by <stage> with no reason.` The feedback is used for that entry only, joins any validation findings, and is secret-redacted.
 
 ```yaml
 limits: { revisions: 3, then: escalate }   # then: escalate or fail
@@ -311,6 +315,14 @@ Each agent key in a project has a list of feedback entries. People add them in t
 
 The prompt placeholder is optional, so a first run with no entries renders it empty. The agent run records which entries it used.
 
+Since 0.9.0, `writes_feedback` also takes a list, so one output can write entries for several agents. Each agent key may appear once (`DEF_DUPLICATE_ID`). The single-object form still works and hashes as before. `writes_feedback` also works on follow-up stages, which read their own labelled output.
+
+```yaml
+writes_feedback:
+  - { agent: bull, from: lessons_bull }
+  - { agent: bear, from: lessons_bear }
+```
+
 ### Follow-up stages
 
 `followups` queue a stage some time after the run completes. The stage is declared like any other, but the main flow never reaches it.
@@ -320,7 +332,23 @@ followups:
   - { stage: grade, after: [1d, 5d, 20d] }
 ```
 
-Durations are `<n>d`, `<n>h` or `<n>m`, counted in absolute time from `completed_at` (`1d` is 24 hours). Each follow-up stores its output with the label `followup:<duration>`. The run stays `completed`. Cancelling a completed run cancels its pending follow-ups. A follow-up stage is a plain agent stage with an output, and it can't offer destructive or external tools (`DEF_FOLLOWUP_STAGE`).
+Durations are `<n>d`, `<n>h` or `<n>m`, counted in absolute time from `completed_at` (`1d` is 24 hours). Each follow-up stores its output with the label `followup:<duration>`. The run stays `completed`. Cancelling a completed run cancels its pending follow-ups. A follow-up stage is a plain agent or handler stage with an output, and it can't offer destructive or external tools (`DEF_FOLLOWUP_STAGE`). A handler follow-up's output is stored with the same label.
+
+**Repeating follow-ups (0.9.0).** A handler follow-up can repeat with `every` and `for` instead of `after`:
+
+```yaml
+followups:
+  - { stage: resolve, every: 1d, for: 400d }
+```
+
+Check *n* is due at `completed_at + n × every`, so a late check doesn't move the later ones. The last check is the largest *n* with `n × every ≤ for`. Each check is labelled `followup:<every>#<n>`. The handler's result decides what happens next:
+
+- `Waiting`: the next check is queued.
+- `Completed`: it stops.
+- `Failed`: the failure is recorded (the check's job fails with the handler's error) and the next check stays due. Three failures in a row stop it with `followup_failed`.
+- When the next check would fall after `completed_at + for`, it stops, and that check records `followup_expired`.
+
+A check that runs late (the worker was down) stands for the checks it missed, so each runs once. Cancelling the completed run cancels the pending check. Handlers get a `FollowUpFact` (label, check number, `completed_at`). Only handler stages repeat. `every` is at least `1h`, and `for` is between `every` and `400d` (`DEF_FOLLOWUP_REPEAT`).
 
 ### Outcome scores
 
@@ -480,7 +508,7 @@ The validator reports every problem at once, each with a code and the YAML path,
 | Code | When |
 | --- | --- |
 | `DEF_PARSE` | The YAML doesn't parse, a key has the wrong type, or a value is out of range |
-| `DEF_DUPLICATE_ID` | Two stages, artifacts, statuses or status changes share an id |
+| `DEF_DUPLICATE_ID` | Two stages, artifacts, statuses or status changes share an id, or a `writes_feedback` list names an agent twice |
 | `DEF_UNKNOWN_STAGE`, `DEF_UNKNOWN_ARTIFACT`, `DEF_UNKNOWN_STATUS` | A reference names something not declared |
 | `DEF_UNKNOWN_GUARD`, `DEF_UNKNOWN_HANDLER`, `DEF_UNKNOWN_TOOL`, `DEF_UNKNOWN_JOB_TYPE` | No pack registered that name |
 | `DEF_UNKNOWN_PROMPT` | An agent stage's prompt isn't one its pack registered, doesn't parse, requires `{% raw %}{{FEEDBACK}}{% endraw %}`, or needs a placeholder that is neither a stage input nor a registered context name. Checked only for a pack that registers prompts |
@@ -498,7 +526,8 @@ The validator reports every problem at once, each with a code and the YAML path,
 | `DEF_FANOUT_AGENT` | An agent key used by `fan_out`, `veto`, `variants`, `validate`, `map`, `reduce` or `conversation` isn't bound under `agents:`, or a `writes_feedback` agent isn't declared by any stage |
 | `DEF_MAP_SOURCE` | `map.over` isn't `<artifact key>.<array path>`, names an undeclared or non-JSON artifact, or one the stage can't read |
 | `DEF_CONVERSATION_PARTICIPANTS` | A conversation has too few or too many participants, a repeated role or agent, or an unknown `opener` |
-| `DEF_FOLLOWUP_STAGE` | A `followups` stage isn't top-level, is listed twice, is reached by the main flow, offers a destructive or external tool, or has a bad `after` duration |
+| `DEF_FOLLOWUP_STAGE` | A `followups` stage isn't top-level, is listed twice, is reached by the main flow, isn't an agent or handler stage with an output, offers a destructive or external tool, or has a bad `after` duration |
+| `DEF_FOLLOWUP_REPEAT` | A repeating follow-up (`every`, `for`) is on an agent stage, also has `after`, lacks `every` or `for`, has `every` under `1h`, or has `for` outside `every`–`400d` (0.9.0) |
 | `DEF_SCOPE_INPUT` | A `scope: project` artifact is produced by a stage, gate or handler, is also `input: true`, or two pipelines declare the same key differently |
 | `DEF_OUTCOME_TARGET`, `DEF_OUTCOME_KIND`, `DEF_OUTCOME_METRIC` | An `outcomes:` entry has a bad target, kind or metric (0.9.0, see [Declared outcomes](#declared-outcomes-090)) |
 

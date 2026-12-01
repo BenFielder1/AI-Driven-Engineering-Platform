@@ -131,12 +131,8 @@ public sealed class PipelineRunReader(
             return [];
         }
 
-        var due = run.Status == GenericRunStatus.Completed && run.CompletedAt is { } completedAt
-            ? FollowUpRules.Schedule(definition, completedAt)
-            : [.. from f in definition.FollowUps
-                  from after in f.After
-                  where FollowUpRules.ParseDuration(after) is not null
-                  select new ScheduledFollowUp(f.Stage, FollowUpRules.Label(after), default)];
+        // FR-394: a repeating follow-up shows its first check here (each check queues the next).
+        var due = FollowUpRules.Schedule(definition, run.Status == GenericRunStatus.Completed && run.CompletedAt is { } completedAt ? completedAt : default);
         var runId = run.Id;
         var ran = await db.StageExecutions.AsNoTracking()
             .Where(e => e.PipelineRunId == runId && e.FollowUp != null)

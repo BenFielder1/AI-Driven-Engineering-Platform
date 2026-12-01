@@ -58,8 +58,13 @@ public static class DefinitionErrorCodes
     /// <summary>FR-354 (0.8.0): a <c>followups:</c> entry whose stage isn't a top-level stage, is listed twice, is reached by
     /// the main flow (a start, the linear default, <c>on_success</c>, <c>on_reject</c>, <c>loop</c>, a route or
     /// <c>on_veto</c>), or whose <c>after</c> is empty, repeats a duration or holds one that isn't <c>&lt;n&gt;d|h|m</c> with
-    /// <c>n</c> &gt; 0.</summary>
+    /// <c>n</c> &gt; 0. FR-394 (0.9.0): or whose stage isn't an agent or handler stage with an output.</summary>
     public const string FollowUpStage = "DEF_FOLLOWUP_STAGE";
+
+    /// <summary>FR-394 (0.9.0): a repeating <c>followups:</c> entry on a stage that isn't a handler stage, with both
+    /// <c>after</c> and <c>every</c>, with <c>every</c> or <c>for</c> missing, <c>every</c> under 1h, or <c>for</c> not
+    /// between <c>every</c> and 400d.</summary>
+    public const string FollowUpRepeat = "DEF_FOLLOWUP_REPEAT";
 
     /// <summary>FR-355 (0.8.0): a <c>map.over</c> that isn't <c>&lt;artifact key&gt;[.&lt;array path&gt;]</c> naming a JSON
     /// artifact the stage can read (one of its inputs, or an output of an earlier stage).</summary>
@@ -87,7 +92,7 @@ public static class DefinitionErrorCodes
         Parse, DuplicateId, UnknownStage, UnknownArtifact, UnknownStatus, UnknownGuard, UnknownHandler, UnknownTool,
         UnknownJobType, StageKind, UnreachableStage, UncappedLoop, LoopForward, SchemaNotFound, ArtifactNoProducer,
         UnknownSetting, TriggerNotSupported, UnknownPrompt, ScopeInput, BranchInput, RouteTarget, ToolTier,
-        FanOutAgent, FollowUpStage, MapSource, ConversationParticipants, OutcomeTarget, OutcomeKind, OutcomeMetric,
+        FanOutAgent, FollowUpStage, MapSource, ConversationParticipants, OutcomeTarget, OutcomeKind, OutcomeMetric, FollowUpRepeat,
     ];
 
     /// <summary>

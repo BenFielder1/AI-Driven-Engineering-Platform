@@ -26358,9 +26358,23 @@
             "items": {
               "type": "string"
             }
+          },
+          "every": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-394: the repeat interval (e.g. `1d`); `null` for a one-off follow-up."
+          },
+          "for": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-394: how long the repeat keeps checking (e.g. `400d`); `null` for a one-off follow-up."
           }
         },
-        "description": "FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. `7d`)."
+        "description": "FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. `7d`). FR-394: or,\n            for a repeating follow-up (empty `after`), its interval `every` and length `for`."
       },
       "PipelineGateDto": {
         "required": [

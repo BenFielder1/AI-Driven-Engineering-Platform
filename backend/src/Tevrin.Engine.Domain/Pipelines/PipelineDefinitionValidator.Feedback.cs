@@ -8,7 +8,8 @@ public static partial class PipelineDefinitionValidator
         /// <summary>
         /// FR-351: <c>feedback</c> needs an agent stage (<see cref="DefinitionErrorCodes.StageKind"/>) and a limit of 1–50;
         /// <c>writes_feedback</c> needs an output and a <c>from</c> field, and its agent must be one the pipeline declares
-        /// (a stage's agent or an <c>agents:</c> binding, <see cref="DefinitionErrorCodes.FanOutAgent"/>).
+        /// (a stage's agent or an <c>agents:</c> binding, <see cref="DefinitionErrorCodes.FanOutAgent"/>). FR-397: a list's
+        /// agent keys are distinct (<see cref="DefinitionErrorCodes.DuplicateId"/>).
         /// </summary>
         private void ValidateFeedback(StageDefinition stage, string path)
         {
@@ -26,7 +27,7 @@ public static partial class PipelineDefinitionValidator
                 }
             }
 
-            if (stage.WritesFeedback is not { } writes)
+            if (stage.WritesFeedback.Count == 0)
             {
                 return;
             }
@@ -36,19 +37,29 @@ public static partial class PipelineDefinitionValidator
                 Add(DefinitionErrorCodes.Parse, path + ".writes_feedback", "'writes_feedback' needs a stage with an output.");
             }
 
-            if (string.IsNullOrEmpty(writes.From))
+            // FR-397: one entry keeps the 0.8.0 paths; a list's entries are indexed, and an agent key appears once.
+            var agents = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < stage.WritesFeedback.Count; i++)
             {
-                Add(DefinitionErrorCodes.Parse, path + ".writes_feedback.from", "'from' is required.");
-            }
+                var writes = stage.WritesFeedback[i];
+                var at = stage.WritesFeedback.Count == 1 ? path + ".writes_feedback" : $"{path}.writes_feedback[{i}]";
+                if (string.IsNullOrEmpty(writes.From))
+                {
+                    Add(DefinitionErrorCodes.Parse, at + ".from", "'from' is required.");
+                }
 
-            var at = path + ".writes_feedback.agent";
-            if (string.IsNullOrEmpty(writes.Agent))
-            {
-                Add(DefinitionErrorCodes.Parse, at, "An agent key is required.");
-            }
-            else if (!FeedbackInjectionRules.DeclaresAgent(definition, writes.Agent))
-            {
-                Add(DefinitionErrorCodes.FanOutAgent, at, $"Agent '{writes.Agent}' is not declared by any stage of the pipeline.");
+                if (string.IsNullOrEmpty(writes.Agent))
+                {
+                    Add(DefinitionErrorCodes.Parse, at + ".agent", "An agent key is required.");
+                }
+                else if (!agents.Add(writes.Agent))
+                {
+                    Add(DefinitionErrorCodes.DuplicateId, at + ".agent", $"Agent '{writes.Agent}' is listed in 'writes_feedback' more than once.");
+                }
+                else if (!FeedbackInjectionRules.DeclaresAgent(definition, writes.Agent))
+                {
+                    Add(DefinitionErrorCodes.FanOutAgent, at + ".agent", $"Agent '{writes.Agent}' is not declared by any stage of the pipeline.");
+                }
             }
         }
     }

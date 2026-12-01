@@ -53,14 +53,15 @@ public sealed class EngineRunControl(
     /// <summary>
     /// FR-333: the run ends <c>cancelled</c>; its pending gates and queued jobs are cancelled. FR-354: a <c>completed</c> run
     /// with queued follow-ups has those cancelled and stays <c>completed</c>; without any it is refused as before
-    /// (<c>RUN_NOT_ACTIVE</c>).
+    /// (<c>RUN_NOT_ACTIVE</c>). FR-394: a follow-up job running at that moment is marked cancelled too, so a repeating check
+    /// that is running then queues no next check (it reads its job's status before queueing one).
     /// </summary>
     public async Task<Result<PipelineRun>> CancelAsync(PipelineRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
         if (run.Status == GenericRunStatus.Completed && !IsHostControlled(run))
         {
-            var followUps = (await EngineRunMoves.DriverJobsAsync(db, run, [JobStatus.Queued], cancellationToken))
+            var followUps = (await EngineRunMoves.DriverJobsAsync(db, run, [JobStatus.Queued, JobStatus.Running], cancellationToken))
                 .Where(j => StageRunPayload.Parse(j.Payload)?.FollowUp is not null)
                 .ToList();
             if (followUps.Count > 0)

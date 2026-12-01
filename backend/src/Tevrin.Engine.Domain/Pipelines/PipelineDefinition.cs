@@ -438,8 +438,9 @@ public sealed record StageDefinition
     /// <summary>FR-351 (0.8.0): <c>feedback: { inject, limit }</c> on an agent stage, or <c>null</c> (no injection).</summary>
     public FeedbackInjectionDefinition? Feedback { get; init; }
 
-    /// <summary>FR-351 (0.8.0): <c>writes_feedback: { agent, from }</c>, or <c>null</c>.</summary>
-    public WritesFeedbackDefinition? WritesFeedback { get; init; }
+    /// <summary>FR-351 (0.8.0): <c>writes_feedback: { agent, from }</c>; FR-397 (0.9.0): or a list of them. Empty when not
+    /// declared. One entry is written to the canonical form as the single object, so a 0.8.0 definition hashes as before.</summary>
+    public IReadOnlyList<WritesFeedbackDefinition> WritesFeedback { get; init; } = [];
 
     /// <summary>FR-355 (0.8.0): the stage's map over an artifact array, or <c>null</c>.</summary>
     public MapDefinition? Map { get; init; }

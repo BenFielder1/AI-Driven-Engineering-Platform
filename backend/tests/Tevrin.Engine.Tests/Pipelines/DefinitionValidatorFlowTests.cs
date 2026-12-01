@@ -83,5 +83,5 @@ public class DefinitionValidatorFlowTests
 
     [Fact]
     public void FR276_every_code_in_the_table_is_exercised() =>
-        Assert.Equal(29, DefinitionErrorCodes.All.Distinct(StringComparer.Ordinal).Count()); // FR-355, FR-356: DEF_MAP_SOURCE, DEF_CONVERSATION_PARTICIPANTS; FR-358: DEF_TOOL_TIER; FR-373: DEF_OUTCOME_TARGET, DEF_OUTCOME_KIND, DEF_OUTCOME_METRIC
+        Assert.Equal(30, DefinitionErrorCodes.All.Distinct(StringComparer.Ordinal).Count()); // FR-355, FR-356: DEF_MAP_SOURCE, DEF_CONVERSATION_PARTICIPANTS; FR-358: DEF_TOOL_TIER; FR-373: DEF_OUTCOME_TARGET, DEF_OUTCOME_KIND, DEF_OUTCOME_METRIC; FR-394: DEF_FOLLOWUP_REPEAT
 }

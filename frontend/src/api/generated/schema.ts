@@ -6501,10 +6501,17 @@ export interface components {
             /** Format: int32 */
             count: null | number;
         };
-        /** @description FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. `7d`). */
+        /**
+         * @description FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. `7d`). FR-394: or,
+         *                 for a repeating follow-up (empty `after`), its interval `every` and length `for`.
+         */
         PipelineFollowUpDefinitionDto: {
             stage: string;
             after: string[];
+            /** @description FR-394: the repeat interval (e.g. `1d`); `null` for a one-off follow-up. */
+            every?: null | string;
+            /** @description FR-394: how long the repeat keeps checking (e.g. `400d`); `null` for a one-off follow-up. */
+            for?: null | string;
         };
         /**
          * @description FR-301: a gate of a run. `stageId` is the stage that declares the gate type (when one does);

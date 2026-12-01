@@ -69,9 +69,7 @@ public static class DefinitionHash
         // FR-354: omitted unless declared, so existing hashes are unchanged.
         if (d.FollowUps.Count > 0)
         {
-            root["followups"] = d.FollowUps
-                .Select(f => (object?)new Obj { ["stage"] = f.Stage, ["after"] = Strings(f.After) })
-                .ToList();
+            root["followups"] = d.FollowUps.Select(f => (object?)FollowUp(f)).ToList();
         }
 
         // FR-373: omitted unless declared, so existing hashes are unchanged.
@@ -82,6 +80,23 @@ public static class DefinitionHash
 
         return root;
     }
+
+    /// <summary>FR-354: <c>{ stage, after }</c>; FR-394: a repeating entry writes <c>every</c> and <c>for</c> instead of an
+    /// empty <c>after</c> (a one-off entry is written as before).</summary>
+    private static Obj FollowUp(FollowUpDefinition f)
+    {
+        var obj = new Obj { ["stage"] = f.Stage };
+        if (f.After.Count > 0 || (f.Every is null && f.For is null))
+        {
+            obj["after"] = Strings(f.After);
+        }
+
+        obj.AddIfSet("every", f.Every);
+        obj.AddIfSet("for", f.For);
+        return obj;
+    }
+
+    private static Obj WritesFeedback(WritesFeedbackDefinition w) => new() { ["agent"] = w.Agent, ["from"] = w.From };
 
     private static Obj Outcome(OutcomeDefinition o)
     {
@@ -328,9 +343,14 @@ public static class DefinitionHash
             obj["feedback"] = new Obj { ["inject"] = feedback.Inject, ["limit"] = feedback.Limit };
         }
 
-        if (s.WritesFeedback is { } writes)
+        // FR-397: one entry is the 0.8.0 single object (hashes as before); several are a list, in declared order.
+        if (s.WritesFeedback.Count == 1)
         {
-            obj["writes_feedback"] = new Obj { ["agent"] = writes.Agent, ["from"] = writes.From };
+            obj["writes_feedback"] = WritesFeedback(s.WritesFeedback[0]);
+        }
+        else if (s.WritesFeedback.Count > 1)
+        {
+            obj["writes_feedback"] = s.WritesFeedback.Select(w => (object?)WritesFeedback(w)).ToList();
         }
 
         AddScaleConstructs(obj, s);

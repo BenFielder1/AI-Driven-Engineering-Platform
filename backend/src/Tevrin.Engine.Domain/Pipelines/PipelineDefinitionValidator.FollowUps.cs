@@ -6,7 +6,9 @@ public static partial class PipelineDefinitionValidator
     {
         /// <summary>
         /// FR-354: each <c>followups:</c> entry names a top-level stage once, its durations parse, are positive and
-        /// distinct, and no part of the main flow reaches the stage (<c>DEF_FOLLOWUP_STAGE</c>).
+        /// distinct, and no part of the main flow reaches the stage (<c>DEF_FOLLOWUP_STAGE</c>). FR-394: the stage is a plain
+        /// agent or handler stage with an output; a repeating entry (<c>every</c>, <c>for</c>) is on a handler stage, without
+        /// <c>after</c>, with <c>every</c> ≥ 1h and <c>every</c> ≤ <c>for</c> ≤ 400d (<c>DEF_FOLLOWUP_REPEAT</c>).
         /// </summary>
         private void ValidateFollowUps()
         {
@@ -15,7 +17,8 @@ public static partial class PipelineDefinitionValidator
             {
                 var followUp = definition.FollowUps[i];
                 var path = $"followups[{i}]";
-                if (definition.FindStage(followUp.Stage) is null)
+                var stage = definition.FindStage(followUp.Stage);
+                if (stage is null)
                 {
                     Add(DefinitionErrorCodes.FollowUpStage, $"{path}.stage", $"Follow-up stage '{followUp.Stage}' is not a top-level stage.");
                 }
@@ -27,16 +30,22 @@ public static partial class PipelineDefinitionValidator
                 {
                     Add(DefinitionErrorCodes.FollowUpStage, $"{path}.stage", $"Follow-up stage '{followUp.Stage}' is reached by the main flow ({by}).");
                 }
-                else if (!IsPlainAgentStage(definition.FindStage(followUp.Stage)!))
+                else if (!IsPlainAgentStage(stage) && !IsPlainHandlerStage(stage))
                 {
                     Add(
                         DefinitionErrorCodes.FollowUpStage,
                         $"{path}.stage",
-                        $"Follow-up stage '{followUp.Stage}' must be an agent stage with an output and no gate, parallel, fan_out, variants, veto or escalation.");
+                        $"Follow-up stage '{followUp.Stage}' must be an agent or handler stage with an output and no gate, parallel, fan_out, variants, map, conversation, veto or escalation.");
                 }
                 else
                 {
                     CheckFollowUpToolPolicy(followUp.Stage);
+                }
+
+                if (followUp.Repeats || followUp.For is not null)
+                {
+                    ValidateRepeat(followUp, stage, path);
+                    continue;
                 }
 
                 if (followUp.After.Count == 0)
@@ -57,6 +66,45 @@ public static partial class PipelineDefinitionValidator
                         Add(DefinitionErrorCodes.FollowUpStage, $"{path}.after[{j}]", $"Duration '{after}' is listed more than once.");
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// FR-394: a repeating entry runs a handler stage, has no <c>after</c>, and has <c>every</c> ≥ 1h and
+        /// <c>every</c> ≤ <c>for</c> ≤ 400d (<c>DEF_FOLLOWUP_REPEAT</c>).
+        /// </summary>
+        private void ValidateRepeat(FollowUpDefinition followUp, StageDefinition? stage, string path)
+        {
+            var every = $"{path}.every";
+            var length = $"{path}.for";
+            if (stage is { Handler: null })
+            {
+                Add(DefinitionErrorCodes.FollowUpRepeat, every, $"Only handler stages repeat; '{followUp.Stage}' is not a handler stage.");
+            }
+
+            if (followUp.After.Count > 0)
+            {
+                Add(DefinitionErrorCodes.FollowUpRepeat, every, "A follow-up has either 'after' or 'every', not both.");
+            }
+
+            var interval = FollowUpRules.ParseDuration(followUp.Every);
+            if (followUp.Every is null)
+            {
+                Add(DefinitionErrorCodes.FollowUpRepeat, every, "'for' needs 'every'.");
+            }
+            else if (interval is null || interval < FollowUpRules.MinEvery)
+            {
+                Add(DefinitionErrorCodes.FollowUpRepeat, every, $"'{followUp.Every}' is not a duration like 1d or 12h of at least 1h.");
+            }
+
+            var span = FollowUpRules.ParseDuration(followUp.For);
+            if (followUp.For is null)
+            {
+                Add(DefinitionErrorCodes.FollowUpRepeat, length, "'every' needs 'for'.");
+            }
+            else if (span is null || span > FollowUpRules.MaxFor || (interval is not null && span < interval))
+            {
+                Add(DefinitionErrorCodes.FollowUpRepeat, length, $"'{followUp.For}' must be a duration between 'every' ({followUp.Every}) and 400d.");
             }
         }
 
@@ -109,6 +157,10 @@ public static partial class PipelineDefinitionValidator
         private static bool IsPlainAgentStage(StageDefinition stage) =>
             stage is { Agent: not null, Output: not null, Gate: null, Parallel: null, FanOut: null, Variants: null, Veto.Count: 0 }
             && stage.OnInvalid?.Then != InvalidOutcome.Escalate;
+
+        /// <summary>FR-394: a handler follow-up stage has an output and nothing that waits or opens branches.</summary>
+        private static bool IsPlainHandlerStage(StageDefinition stage) =>
+            stage is { Handler: not null, Agent: null, Output: not null, Gate: null, Parallel: null, FanOut: null, Variants: null, Map: null, Conversation: null, Veto.Count: 0 };
 
         /// <summary>What in the main flow reaches <paramref name="stageId"/>, or <c>null</c>.</summary>
         private string? ReachedBy(string stageId)

@@ -29,8 +29,8 @@ public class AgentFeedbackDefinitionTests
         var definition = Load(Yaml);
 
         Assert.Equal(new FeedbackInjectionDefinition(true, 10), definition.FindStage("work")!.Feedback);
-        Assert.Null(definition.FindStage("work")!.WritesFeedback);
-        Assert.Equal(new WritesFeedbackDefinition("worker", "lessons"), definition.FindStage("review")!.WritesFeedback);
+        Assert.Empty(definition.FindStage("work")!.WritesFeedback);
+        Assert.Equal(new WritesFeedbackDefinition("worker", "lessons"), Assert.Single(definition.FindStage("review")!.WritesFeedback));
         Assert.Null(definition.FindStage("review")!.Feedback);
     }
 
