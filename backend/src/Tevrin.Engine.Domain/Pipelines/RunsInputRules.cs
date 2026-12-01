@@ -23,7 +23,11 @@ public sealed record RunsInputCandidate(
 /// <summary>FR-376 (0.9.0): one current declared outcome of a run in a <c>from_runs</c> list item: the metric, the
 /// recorded value, the prediction it was scored against (<c>probability_brier</c> only), the score and when it was
 /// observed.</summary>
-public sealed record RunOutcome(string Metric, double Value, double? Prediction, double Score, DateTimeOffset ObservedAt);
+public sealed record RunOutcome(string Metric, double Value, double? Prediction, double Score, DateTimeOffset ObservedAt)
+{
+    /// <summary>FR-396 (0.9.0): the fan-out branch the score is about (agent key or <c>sample-&lt;n&gt;</c>); <c>null</c> otherwise.</summary>
+    public string? Branch { get; init; }
+}
 
 /// <summary>FR-357: the list one <c>from_runs</c> input collected (FR-346 shape), with the placeholder an agent reads it as.</summary>
 public sealed record RunsInputList(RunsInputDefinition Input, string Placeholder, IReadOnlyList<AggregateItem> Items);
@@ -95,7 +99,7 @@ public static class RunsInputRules
             .Take(RunsInputDefinition.MaxRuns)
             .Select(c => new AggregateItem(Label(c.StartedAt), c.Content)
             {
-                Outcomes = input.WithOutcomes ? [.. c.Outcomes.OrderBy(o => o.Metric, StringComparer.Ordinal)] : null,
+                Outcomes = input.WithOutcomes ? [.. c.Outcomes.OrderBy(o => o.Metric, StringComparer.Ordinal).ThenBy(o => o.Branch, StringComparer.Ordinal)] : null,
             })];
     }
 
@@ -125,7 +129,7 @@ public static class RunsInputRules
 
         static string Number(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
         var lines = outcomes.Select(o =>
-            $"- {o.Metric}: value {Number(o.Value)}{(o.Prediction is { } p ? $", prediction {Number(p)}" : string.Empty)}, score {Number(o.Score)}, observed {Label(o.ObservedAt)}");
+            $"- {o.Metric}{(o.Branch is { } b ? $" ({b})" : string.Empty)}: value {Number(o.Value)}{(o.Prediction is { } p ? $", prediction {Number(p)}" : string.Empty)}, score {Number(o.Score)}, observed {Label(o.ObservedAt)}");
         return "\nOutcomes:\n" + string.Join("\n", lines);
     }
 

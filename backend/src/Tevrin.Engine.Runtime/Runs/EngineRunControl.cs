@@ -54,7 +54,8 @@ public sealed class EngineRunControl(
     /// FR-333: the run ends <c>cancelled</c>; its pending gates and queued jobs are cancelled. FR-354: a <c>completed</c> run
     /// with queued follow-ups has those cancelled and stays <c>completed</c>; without any it is refused as before
     /// (<c>RUN_NOT_ACTIVE</c>). FR-394: a follow-up job running at that moment is marked cancelled too, so a repeating check
-    /// that is running then queues no next check (it reads its job's status before queueing one).
+    /// that is running then queues no next check (it reads its job's status before queueing one), and its open stage
+    /// execution is closed <c>cancelled</c>.
     /// </summary>
     public async Task<Result<PipelineRun>> CancelAsync(PipelineRun run, CancellationToken cancellationToken)
     {
@@ -71,6 +72,17 @@ public sealed class EngineRunControl(
                 {
                     job.Status = JobStatus.Cancelled;
                     job.CompletedAt = at;
+                }
+
+                // A check that is running now is cancelled with its job (the worker's lease renewal stops its handler), so
+                // its open execution is closed here, or it would stay open forever.
+                var runId = run.Id;
+                foreach (var open in await db.StageExecutions
+                    .Where(e => e.PipelineRunId == runId && e.FollowUp != null && e.ExitedAt == null)
+                    .ToListAsync(cancellationToken))
+                {
+                    open.ExitedAt = at;
+                    open.Outcome = FollowUpRules.CancelledOutcome;
                 }
 
                 await db.SaveChangesAsync(cancellationToken);

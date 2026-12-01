@@ -41,11 +41,11 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-390 | `job-digest` pipeline + `careers.digest-stats` | 3.3, 4.84 | backend | M77 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
 | FR-391 | Job applications pack guide | 3.3 | docs | M77 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
 | FR-392 | Version 0.9.0, changelog, guides, release docs | 3.4 | frontend + docs + CI | M74 (bump) / M82 | in progress | build part: version 0.9.0 + changelog `date: null` (c9ac65e) |
-| FR-393 | Feedback on backward moves (routes, veto `to:`) | 3.5, 4.87 | backend | M78 | todo | |
-| FR-394 | Handler and repeating follow-ups | 3.5, 4.88 | backend | M78 | todo | |
-| FR-395 | Outcomes recorded by a handler; `OutcomesFact` | 3.5, 4.86 | backend | M78 | todo | |
-| FR-396 | Outcome targets: fan-out per branch, handler, variants; `branch` migration; UI rows | 3.5, 4.86, 5 | backend + data + frontend | M78 | todo | |
-| FR-397 | `writes_feedback` list form | 3.5 | backend | M78 | todo | |
+| FR-393 | Feedback on backward moves (routes, veto `to:`) | 3.5, 4.87 | backend | M78 | done | 286fc7b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117) |
+| FR-394 | Handler and repeating follow-ups | 3.5, 4.88 | backend | M78 | in progress | 286fc7b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117) |
+| FR-395 | Outcomes recorded by a handler; `OutcomesFact` | 3.5, 4.86 | backend | M78 | in progress (M78b, CI pending) | |
+| FR-396 | Outcome targets: fan-out per branch, handler, variants; `branch` migration; UI rows | 3.5, 4.86, 5 | backend + data + frontend | M78 | in progress (backend M78b; UI M78c) | |
+| FR-397 | `writes_feedback` list form | 3.5 | backend | M78 | done | 286fc7b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117) |
 | FR-398 | `Tevrin.Pack.Studio` project, registration, tests | 3.6 | backend | M79 | todo | |
 | FR-399 | Studio artifacts and schemas | 3.6, 5.2 | backend | M79 | todo | |
 | FR-400 | `content-studio` pipeline | 3.6 | backend | M79 | todo | |
@@ -91,6 +91,9 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] Audit fixes — 7e1b6e0 ([CI 46300914131](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46300914131)): CI runs the careers tests, §8 observability, docs/spec sync
 - [x] Build PR to main (code only; changelog `date: null`): [#68](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/68)
 - [ ] M78 Engine additions for the packs — FR-393–FR-397 (branch `build/tevrin-0.9.0-packs`)
+  - [x] a. FR-393, FR-394 (engine), FR-397 — 286fc7b ([CI 46723738117](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117))
+  - [ ] b. FR-395, FR-396 (+ migration, contract), FR-394 read model, carried minors
+  - [ ] c. Frontend: branch rows, follow-up checks in the timeline
 - [ ] M79 Content studio — FR-398–FR-406
 - [ ] M80 Forecasting desk — FR-407–FR-417
 - [ ] M81 Market research desk — FR-418–FR-429
@@ -117,6 +120,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-11-29 — Audit (before the build PR): CI now runs `Tevrin.Pack.Careers.Tests`; CLAUDE.md/STACK.md list the careers pack; §8 observability added (`tevrin.guard_findings`, `tevrin.validator_findings`, `tevrin.veto`, `tevrin.veto_findings`, `tevrin.metric`, veto and declared-outcome log lines; ids and counts only, the log lines have no tests as the codebase has no log-assertion pattern); spec drifts synced (§4.78 earlier runs only, §6 409s, §7 empty-state copy, D-0.9.0-15 one Breaking highlight) — Claude — SPEC updated: yes
 - 2026-11-30 — D-0.9.0-16 to -19 (Ben, second brief and interview): the studio, forecasting and markets packs join 0.9.0; YouTube script from pasted sources; read-only Polymarket and Alpaca adapters, no betting or trading; cases then rebuttals. D-0.9.0-20 to -23 (Claude): trading-day grades, forecasters never see the price, engine gaps fixed generically (FR-393–FR-397), pack ids. Release renumbered M78 → M82 — SPEC updated: yes
 - 2026-12-01 — M78a: D-0.9.0-24 (backward-move feedback before validate findings, gate text unchanged; one-off handler follow-up `Waiting` → `followup_expired`; a late check stands for missed ones). A repeating check that throws counts as a failed check and queues the next. Cancelling a completed run also cancels a running follow-up (amends FR-354). `route_reason` isn't schema-added by the engine. Review minors carried into M78b: detach tracked rows when a failed check's store fails; close running follow-up executions as `cancelled` on cancel — Claude — SPEC updated: yes (§4.87, §4.88, FR-393, §10)
+- 2026-12-01 — M78b: D-0.9.0-25 (follow-up checks record outcomes on `Waiting` and `Completed`; outcomes validated before the output is stored; no outcomes from map/reduce; follow-up stages aren't targets; skipped metrics go to the new `stage_executions.outcome_notes`, never veto findings; a fan-out branch with no valid prediction is skipped; POST on a fan-out metric returns the first branch). Migration `20261201222411_M78OutcomeBranches` (branch + coalesce unique index + outcome_notes; Down supersedes per-branch rows first).
 
 ## Manual checks (Ben)
 - Q4: neither Railway environment sets only `ConnectionStrings__Aide` before the 0.9.0 production deploy.

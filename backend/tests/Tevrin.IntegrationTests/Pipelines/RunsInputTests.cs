@@ -227,7 +227,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
     /// (about its final scores version).</summary>
     private static Task<bool> SeedOutcomeAsync(
         WebApplicationFactory<Program> app, Guid projectId, DateTimeOffset startedAt, string metric, double value, double? prediction, double score,
-        bool declared = true, DateTimeOffset? superseded = null) =>
+        bool declared = true, DateTimeOffset? superseded = null, string? branch = null) =>
         ProjectApi.WithDbAsync(app, async db =>
         {
             var run = await db.PipelineRuns.AsNoTracking().SingleAsync(r => r.ProjectId == projectId && r.PipelineId == FlowFixturePack.Qa && r.StartedAt == startedAt, Ct);
@@ -246,6 +246,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
                 CreatedAt = Six.AddDays(-1),
                 MetricDeclared = declared,
                 SupersededAt = superseded,
+                Branch = branch,
             });
             await db.SaveChangesAsync(Ct);
             return true;
@@ -274,5 +275,31 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
         Assert.Contains($"{Final("unscored")}\nOutcomes: none recorded", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("score 0.49", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("won:", prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FR396_with_outcomes_items_carry_each_branch_score_with_its_branch()
+    {
+        var clock = new TriggerClock(Six);
+        var analyst = new RecordingResponder("trend-analyst", "Forecasters are calibrated.");
+        await using var app = Create(factory, clock, analyst);
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var id = fixture.Project.Id;
+        var scored = await SeedQaRunAsync(app, id, TimeSpan.FromHours(2), "scored");
+
+        // The M78 index allows one current declared score per run, metric and branch.
+        await SeedOutcomeAsync(app, id, scored, "hit", 1, 0.6, 0.16, branch: "forecaster-base-rate");
+        await SeedOutcomeAsync(app, id, scored, "hit", 1, 0.8, 0.04, branch: "forecaster-trend");
+
+        var runId = await StartAsync(fixture, FlowFixturePack.TrendsOutcomes);
+        await FixtureLinearApp.DriveAsync(app, id);
+
+        Assert.Equal(GenericRunStatus.Completed, (await RunAsync(app, runId)).Status);
+        var prompt = Assert.Single(analyst.Prompts);
+        var observed = RunsInputRules.Label(Six.AddDays(-1));
+        Assert.Contains(
+            $"Outcomes:\n- hit (forecaster-base-rate): value 1, prediction 0.6, score 0.16, observed {observed}\n- hit (forecaster-trend): value 1, prediction 0.8, score 0.04, observed {observed}",
+            prompt,
+            StringComparison.Ordinal);
     }
 }

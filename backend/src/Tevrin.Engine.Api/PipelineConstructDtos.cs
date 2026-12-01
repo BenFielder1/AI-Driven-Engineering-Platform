@@ -68,6 +68,30 @@ public sealed record PipelineRunFollowUpDto(
     Guid? StageExecutionId,
     DateTimeOffset? EnteredAt,
     DateTimeOffset? ExitedAt,
+    string? Outcome)
+{
+    /// <summary>FR-394 (0.9.0): a repeating follow-up's checks that have run, oldest first (the row itself is check 1);
+    /// <c>null</c> for a one-off follow-up.</summary>
+    public IReadOnlyList<PipelineRunFollowUpCheckDto>? Checks { get; init; }
+
+    /// <summary>FR-394: a repeating follow-up's pending check's due time; <c>null</c> while a check runs, once it has
+    /// stopped, before the run completes, and for a one-off follow-up.</summary>
+    public DateTimeOffset? NextDueAt { get; init; }
+
+    /// <summary>FR-394: how a repeating follow-up stopped: <c>completed</c>, <c>followup_expired</c>,
+    /// <c>followup_failed</c> or <c>cancelled</c>; <c>null</c> while it goes on, and for a one-off follow-up.</summary>
+    public string? EndState { get; init; }
+}
+
+/// <summary>FR-394 (0.9.0): one check of a repeating follow-up: its number (from 1), label (<c>followup:&lt;every&gt;#&lt;n&gt;</c>),
+/// due time, and its stage execution's times and outcome (<c>waiting</c>, <c>failed</c>, or the end state).</summary>
+public sealed record PipelineRunFollowUpCheckDto(
+    int Check,
+    string Label,
+    DateTimeOffset DueAt,
+    Guid StageExecutionId,
+    DateTimeOffset EnteredAt,
+    DateTimeOffset? ExitedAt,
     string? Outcome);
 
 /// <summary>FR-366: a cron and timezone's next fire times (UTC), before the schedule is saved.</summary>

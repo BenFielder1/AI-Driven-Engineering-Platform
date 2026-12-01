@@ -173,7 +173,63 @@ public static partial class FollowUpRules
         return new FollowUpCheckStep(
             result == StageHandlerOutcome.Failed ? FailedOutcome : WaitingOutcome, next, CheckDueAt(completedAt, repeat.Every, next));
     }
+
+    /// <summary>
+    /// FR-394, §4.88 (read model): the progress of <paramref name="repeat"/> on a run completed at
+    /// <paramref name="completedAt"/>, from its stored <paramref name="checks"/>. With none, check 1 is pending. After a
+    /// <c>waiting</c> or <c>failed</c> check, the next is the first one due after that check ended (as
+    /// <see cref="AfterCheck"/> queued it). A pending check whose job was cancelled (<paramref name="cancelled"/>, by its
+    /// number) ends the follow-up <see cref="CancelledOutcome"/>. Any other outcome of the latest check is the end state.
+    /// </summary>
+    public static FollowUpProgress Progress(
+        FollowUpRepeat repeat, DateTimeOffset completedAt, IReadOnlyCollection<FollowUpCheckRecord> checks, Func<int, bool> cancelled)
+    {
+        ArgumentNullException.ThrowIfNull(repeat);
+        ArgumentNullException.ThrowIfNull(checks);
+        ArgumentNullException.ThrowIfNull(cancelled);
+        var latest = checks.MaxBy(c => c.Check);
+        int next;
+        if (latest is null)
+        {
+            next = 1;
+        }
+        else if (latest.ExitedAt is not { } exitedAt)
+        {
+            return new FollowUpProgress(null, null, null);
+        }
+        else if (latest.Outcome is WaitingOutcome or FailedOutcome)
+        {
+            next = latest.Check + 1;
+            while (next <= repeat.LastCheck && CheckDueAt(completedAt, repeat.Every, next) <= exitedAt)
+            {
+                next++;
+            }
+
+            if (next > repeat.LastCheck)
+            {
+                return new FollowUpProgress(null, null, ExpiredOutcome);
+            }
+        }
+        else
+        {
+            return new FollowUpProgress(null, null, latest.Outcome);
+        }
+
+        return cancelled(next)
+            ? new FollowUpProgress(null, null, CancelledOutcome)
+            : new FollowUpProgress(next, CheckDueAt(completedAt, repeat.Every, next), null);
+    }
 }
+
+/// <summary>FR-394: one check of a repeating follow-up as stored: its number, outcome and exit time (<c>null</c> while it runs).</summary>
+public sealed record FollowUpCheckRecord(int Check, string? Outcome, DateTimeOffset? ExitedAt);
+
+/// <summary>
+/// FR-394 (0.9.0, read model): where a repeating follow-up stands: the next check and when it is due while one is pending,
+/// or its end state (<c>completed</c>, <c>followup_expired</c>, <c>followup_failed</c> or <c>cancelled</c>) once it has
+/// stopped. All three are <c>null</c> while a check runs.
+/// </summary>
+public sealed record FollowUpProgress(int? NextCheck, DateTimeOffset? NextDueAt, string? EndState);
 
 /// <summary>FR-394: a parsed repeat: its interval <see cref="Every"/>, its length <see cref="For"/> and its last check.</summary>
 public sealed record FollowUpRepeat(TimeSpan Every, TimeSpan For, int LastCheck);

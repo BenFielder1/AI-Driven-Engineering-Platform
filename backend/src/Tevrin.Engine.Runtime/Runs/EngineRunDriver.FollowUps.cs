@@ -131,7 +131,9 @@ public sealed partial class EngineRunDriver
         var completedAt = run.CompletedAt ?? execution.EnteredAt;
         var request = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler)
         {
-            Facts = FactBag.Empty.With(new StageJobFact(job)).With(new FollowUpFact(label, check?.Check ?? 1, completedAt)),
+            // FR-395: the run's current declared scores, so a repeating check can skip metrics it has recorded.
+            Facts = await WithOutcomesFactAsync(
+                run, FactBag.Empty.With(new StageJobFact(job)).With(new FollowUpFact(label, check?.Check ?? 1, completedAt)), cancellationToken),
         };
 
         StageHandlerResult handled;
@@ -144,11 +146,16 @@ public sealed partial class EngineRunDriver
                 handled.ThrowIfFailed(handler);
             }
 
+            // FR-395: the outcomes are checked before anything is stored.
+            var observed = ValidHandlerOutcomes(stage, definition, handled);
             if (handled.Outcome != StageHandlerOutcome.Failed && handled.Output is { } produced && definition.FindArtifact(stage.Output) is { } produces)
             {
                 await StoreHandlerOutputAsync(run, stage, execution, produces, produced, cancellationToken, label);
                 await WriteFeedbackAsync(run, stage, execution, definition, produced, cancellationToken, label);
             }
+
+            // FR-395: a check that doesn't fail (Waiting too: a repeating handler records each outcome as it is reached).
+            await RecordHandlerOutcomesAsync(run, stage, execution, definition, observed, cancellationToken);
         }
         catch (Exception ex) when (repeat is not null && FollowUpCheckFailures.AsFailedCheck(ex, cancellationToken) is { } failedCheck)
         {
@@ -156,6 +163,9 @@ public sealed partial class EngineRunDriver
             LogFollowUpCheckFailed(logger, ex, run.Id, stage.Id, label);
             handled = failedCheck;
             absorbed = true;
+
+            // What the failed storing added or changed and didn't save mustn't ride along with the check's own save.
+            DiscardUnsaved(execution);
         }
 
         var now = time.GetUtcNow();

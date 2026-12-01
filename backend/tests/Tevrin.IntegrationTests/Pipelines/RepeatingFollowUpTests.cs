@@ -70,6 +70,14 @@ public sealed class RecheckFixturePack : IPipelinePack
         .Replace("pipeline: fixture-recheck\n", "pipeline: fixture-recheck-once\n", StringComparison.Ordinal)
         .Replace("every: 1d, for: 3d", "after: [1d]", StringComparison.Ordinal);
 
+    /// <summary>FR-395, FR-396: the same pipeline declaring <c>hit</c>, scored on the handler stage <c>forecast</c>'s output
+    /// version (its <c>p</c>); the checks record it.</summary>
+    public const string ScoredPipelineId = "fixture-recheck-scored";
+
+    public static string ScoredYaml => Yaml
+        .Replace("pipeline: fixture-recheck\n", "pipeline: fixture-recheck-scored\n", StringComparison.Ordinal)
+        + "\n\noutcomes:\n  - metric: hit\n    title: Hit\n    kind: probability_brier\n    target: { stage: forecast }\n    prediction: { artifact: forecast, path: p }\n";
+
     public string Id => "recheck";
 
     public void Register(IPackRegistry registry)
@@ -77,6 +85,7 @@ public sealed class RecheckFixturePack : IPipelinePack
         ArgumentNullException.ThrowIfNull(registry);
         registry.AddDefinition(PipelineId + ".pipeline.yaml", Yaml);
         registry.AddDefinition(OneOffPipelineId + ".pipeline.yaml", OneOffYaml);
+        registry.AddDefinition(ScoredPipelineId + ".pipeline.yaml", ScoredYaml);
         registry.AddStageHandler(ForecastHandler);
         registry.AddStageHandler(CheckHandler);
     }
@@ -90,6 +99,12 @@ public sealed class RecheckScript
     public ConcurrentQueue<StageHandlerOutcome> Answers { get; } = new();
 
     public ConcurrentQueue<FollowUpFact> Checks { get; } = new();
+
+    /// <summary>FR-395: the outcomes each check returns, in order (none once they run out).</summary>
+    public ConcurrentQueue<IReadOnlyList<OutcomeObservation>> Outcomes { get; } = new();
+
+    /// <summary>FR-395: the run's current declared scores each check got.</summary>
+    public ConcurrentQueue<OutcomesFact?> Scores { get; } = new();
 
     /// <summary>When set, every check throws it instead of answering.</summary>
     public Exception? Throw { get; set; }
@@ -107,6 +122,7 @@ public sealed class RecheckCheckHandler(RecheckScript script) : IStageHandler
     {
         ArgumentNullException.ThrowIfNull(context);
         script.Checks.Enqueue(context.Facts.Get<FollowUpFact>()!);
+        script.Scores.Enqueue(context.Facts.Get<OutcomesFact>());
         if (script.Throw is { } error)
         {
             throw error;
@@ -116,6 +132,7 @@ public sealed class RecheckCheckHandler(RecheckScript script) : IStageHandler
         return Task.FromResult(new StageHandlerResult(outcome, outcome == StageHandlerOutcome.Failed ? RecheckScript.Failure : null)
         {
             Output = outcome == StageHandlerOutcome.Completed ? """{ "resolved": "yes" }""" : null,
+            Outcomes = script.Outcomes.TryDequeue(out var outcomes) ? outcomes : [],
         });
     }
 }
@@ -373,5 +390,138 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
         var followUp = Assert.Single(definition.FollowUps);
         Assert.Equal(("check", "1d", "3d"), (followUp.Stage, followUp.Every, followUp.For));
         Assert.Empty(followUp.After);
+    }
+
+    private static async Task<PipelineRunFollowUpDto> FollowUpDtoAsync(ProjectFixture fixture, Guid runId) =>
+        Assert.Single((await ProjectApi.ReadAsync<PipelineRunDto>(await fixture.Viewer.Client.GetAsync($"/api/pipeline-runs/{runId}", Ct))).FollowUps);
+
+    [Fact]
+    public async Task FR394_the_run_dto_lists_each_check_the_next_due_time_and_the_end_state()
+    {
+        var script = new RecheckScript();
+        script.Answers.Enqueue(StageHandlerOutcome.Waiting);
+        script.Answers.Enqueue(StageHandlerOutcome.Completed);
+        var clock = new TriggerClock(T0);
+        await using var app = App(factory, script, clock);
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var runId = await CompletedRunAsync(app, fixture);
+
+        var pending = await FollowUpDtoAsync(fixture, runId);
+        Assert.Equal(("followup:1d#1", (DateTimeOffset?)T0.AddDays(1), (DateTimeOffset?)T0.AddDays(1), (string?)null), (pending.Label, pending.DueAt, pending.NextDueAt, pending.EndState));
+        Assert.Empty(pending.Checks!);
+
+        await RunDueCheckAsync(app, fixture, clock, 1);
+        var waiting = await FollowUpDtoAsync(fixture, runId);
+        var first = Assert.Single(waiting.Checks!);
+        Assert.Equal((1, "followup:1d#1", T0.AddDays(1), "waiting"), (first.Check, first.Label, first.DueAt, first.Outcome));
+        Assert.Equal(((DateTimeOffset?)T0.AddDays(2), (string?)null), (waiting.NextDueAt, waiting.EndState));
+
+        await RunDueCheckAsync(app, fixture, clock, 2);
+        var done = await FollowUpDtoAsync(fixture, runId);
+        Assert.Equal(["waiting", "completed"], done.Checks!.Select(c => c.Outcome));
+        Assert.Equal(((DateTimeOffset?)null, "completed"), (done.NextDueAt, done.EndState));
+    }
+
+    [Fact]
+    public async Task FR394_the_run_dto_shows_cancelled_once_the_pending_check_is_cancelled()
+    {
+        var clock = new TriggerClock(T0);
+        await using var app = App(factory, new RecheckScript(), clock);
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var runId = await CompletedRunAsync(app, fixture);
+        await RunDueCheckAsync(app, fixture, clock, 1);
+
+        await ProjectApi.ReadAsync<PipelineRunDto>(await fixture.Owner.Client.PostAsync($"/api/pipeline-runs/{runId}/cancel", null, Ct));
+
+        var cancelled = await FollowUpDtoAsync(fixture, runId);
+        Assert.Equal(((DateTimeOffset?)null, "cancelled"), (cancelled.NextDueAt, cancelled.EndState));
+        Assert.Equal(["waiting"], cancelled.Checks!.Select(c => c.Outcome));
+    }
+
+    [Fact]
+    public async Task FR394_cancelling_while_a_check_runs_closes_its_open_execution_as_cancelled()
+    {
+        var clock = new TriggerClock(T0);
+        await using var app = App(factory, new RecheckScript(), clock);
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var runId = await CompletedRunAsync(app, fixture);
+        var due = Assert.Single(await FixtureLinearApp.QueuedFollowUpJobsAsync(app, fixture.Project.Id));
+
+        // Check 1 is running: its job is claimed and its execution open (the worker's lease renewal will stop its handler).
+        clock.Set(T0.AddDays(1));
+        await ProjectApi.WithDbAsync(app, async db =>
+        {
+            await db.Jobs.Where(j => j.Id == due.Id).ExecuteUpdateAsync(u => u.SetProperty(j => j.Status, JobStatus.Running), Ct);
+            db.StageExecutions.Add(new StageExecution
+            {
+                Id = StageRunPayload.Parse(due.Payload)!.StageExecutionId,
+                PipelineRunId = runId,
+                StageId = "check",
+                Iteration = 1,
+                Checkpoint = 1,
+                EnteredAt = T0.AddDays(1),
+                FollowUp = "followup:1d#1",
+            });
+            return await db.SaveChangesAsync(Ct);
+        });
+        clock.Set(T0.AddDays(1).AddMinutes(5));
+
+        await ProjectApi.ReadAsync<PipelineRunDto>(await fixture.Owner.Client.PostAsync($"/api/pipeline-runs/{runId}/cancel", null, Ct));
+
+        var check = Assert.Single(await ChecksAsync(app, runId));
+        Assert.Equal(("cancelled", (DateTimeOffset?)T0.AddDays(1).AddMinutes(5)), (check.Outcome, check.ExitedAt));
+        Assert.Equal("cancelled", (await FollowUpDtoAsync(fixture, runId)).EndState);
+    }
+
+    [Fact]
+    public async Task FR396_a_users_record_on_a_handler_stage_target_scores_its_output_version()
+    {
+        var clock = new TriggerClock(T0);
+        await using var app = App(factory, new RecheckScript(), clock);
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var runId = await CompletedRunAsync(app, fixture, RecheckFixturePack.ScoredPipelineId);
+
+        var created = await ProjectApi.ReadAsync<OutcomeScoreDto>(
+            await fixture.Contributor.Client.PostAsJsonAsync($"/api/pipeline-runs/{runId}/outcomes", new { metric = "hit", value = 1 }, Ct),
+            HttpStatusCode.Created);
+
+        // §4.86: p = 0.6 and hit = 1 → 0.16, on the forecast version (no agent run, no branch).
+        var forecast = await ProjectApi.WithDbAsync(app, db => db.Artifacts.AsNoTracking().SingleAsync(a => a.PipelineRunId == runId && a.Type == "forecast", Ct));
+        Assert.Equal(
+            ("forecast", (int?)forecast.Version, (Guid?)null, (string?)null, (double?)0.6),
+            (created.Target.ArtifactKey, created.Target.Version, created.Target.AgentRunId, created.Branch, created.Prediction));
+        Assert.Equal(0.16, created.Score, 10);
+        Assert.Equal($"user:{fixture.Contributor.User!.Id}", created.Source);
+    }
+
+    [Fact]
+    public async Task FR395_FR396_checks_record_hit_on_the_handler_targets_version_and_the_next_check_gets_it_as_a_fact()
+    {
+        var script = new RecheckScript();
+        script.Answers.Enqueue(StageHandlerOutcome.Waiting);
+        script.Answers.Enqueue(StageHandlerOutcome.Completed);
+        script.Outcomes.Enqueue([new OutcomeObservation("hit", 0)]);
+        var clock = new TriggerClock(T0);
+        await using var app = App(factory, script, clock);
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var runId = await CompletedRunAsync(app, fixture, RecheckFixturePack.ScoredPipelineId);
+
+        await RunDueCheckAsync(app, fixture, clock, 1);
+        await RunDueCheckAsync(app, fixture, clock, 2);
+
+        // §4.86: a handler target scores its output version (p = 0.6, hit = 0 → 0.36), with no agent run and no branch.
+        var forecast = await ProjectApi.WithDbAsync(app, db => db.Artifacts.AsNoTracking().SingleAsync(a => a.PipelineRunId == runId && a.Type == "forecast", Ct));
+        var score = Assert.Single(await ProjectApi.WithDbAsync(app, db => db.OutcomeScores.AsNoTracking().Where(s => s.PipelineRunId == runId).ToListAsync(Ct)));
+        Assert.Equal(
+            ("hit", (Guid?)forecast.Id, (Guid?)null, (string?)null, "stage:check", (double?)0.6, T0.AddDays(1)),
+            (score.Metric, score.ArtifactId, score.AgentRunId, score.Branch, score.Source, score.Prediction, score.ObservedAt));
+        Assert.Equal(0.36, score.Score, 10);
+
+        // FR-395: check 1 saw no scores; check 2 saw the one check 1 recorded.
+        Assert.Equal([0, 1], script.Scores.Select(f => f!.Scores.Count));
+        Assert.Equal(new CurrentOutcome("hit", null, 0, score.Score), script.Scores.Last()!.Scores.Single());
+
+        var listed = Assert.Single(await ProjectApi.ReadAsync<List<OutcomeScoreDto>>(await fixture.Viewer.Client.GetAsync($"/api/pipeline-runs/{runId}/outcomes", Ct)));
+        Assert.Equal(("forecast", (int?)forecast.Version, (string?)null), (listed.Target.ArtifactKey, listed.Target.Version, listed.Branch));
     }
 }

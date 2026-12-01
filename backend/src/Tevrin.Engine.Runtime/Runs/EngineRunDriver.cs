@@ -261,13 +261,14 @@ public sealed partial class EngineRunDriver(
             case DriverStep.RunHandler handler:
                 var handlerRequest = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler.Handler)
                 {
-                    // FR-346: the aggregate list; FR-357: the from_runs lists.
+                    // FR-346: the aggregate list; FR-357: the from_runs lists; FR-395: the run's current declared scores.
                     Facts = await RunsInputs.WithFactAsync(
                         new EngineAgentStageStore(db),
                         run,
                         stage,
                         time.GetUtcNow(),
-                        await AggregateFactsAsync(run, stage, definition, FactBag.Empty.With(new StageJobFact(job)), cancellationToken),
+                        await AggregateFactsAsync(
+                            run, stage, definition, await WithOutcomesFactAsync(run, FactBag.Empty.With(new StageJobFact(job)), cancellationToken), cancellationToken),
                         cancellationToken),
                 };
                 if (handlers.IsExternal(handler.Handler))
@@ -284,6 +285,9 @@ public sealed partial class EngineRunDriver(
                     return (false, null);
                 }
 
+                // FR-395: its outcomes are checked first, so a VALIDATION failure stores no output version.
+                var observed = ValidHandlerOutcomes(stage, definition, handled);
+
                 // D-0.9.0-13: a handler stage that declares an output stores what it returned as a version of it (as an
                 // agent stage's output is); without an output, or with no result text, nothing is stored (as before).
                 if (handled.Output is { } produced && definition.FindArtifact(stage.Output) is { } produces)
@@ -291,6 +295,9 @@ public sealed partial class EngineRunDriver(
                     await StoreHandlerOutputAsync(run, stage, execution, produces, produced, cancellationToken);
                     output = produced;
                 }
+
+                // FR-395: the outcomes it observed, recorded once its output (a handler target's version) is stored.
+                await RecordHandlerOutcomesAsync(run, stage, execution, definition, observed, cancellationToken);
 
                 break;
 

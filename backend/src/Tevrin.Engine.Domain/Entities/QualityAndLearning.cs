@@ -100,4 +100,9 @@ public sealed class OutcomeScore
 
     /// <summary>FR-374 (0.9.0): the note recorded with a declared outcome (at most 2,000 characters), or <c>null</c>.</summary>
     public string? Note { get; init; }
+
+    /// <summary>FR-396 (0.9.0): the fan-out branch a declared score is about (the agent key, or <c>sample-&lt;n&gt;</c> for a
+    /// <c>count</c> fan-out); <c>null</c> for every other target. A run holds at most one current declared score per metric
+    /// and branch.</summary>
+    public string? Branch { get; init; }
 }

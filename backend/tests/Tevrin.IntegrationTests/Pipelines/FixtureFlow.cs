@@ -42,6 +42,9 @@ public sealed class FlowFixturePack : IPipelinePack
     /// <summary>FR-349: three headline variants picked at a <c>variant_select</c> gate, then two tagline variants a judge picks.</summary>
     public const string Variants = "fixture-variants";
 
+    /// <summary>FR-396: <c>fixture-variants</c> declaring <c>clicks</c> (a number) on the headline variants stage.</summary>
+    public const string VariantsScored = "fixture-variants-scored";
+
     /// <summary>FR-350: a writer stage with a fact-checker validator agent (retry with feedback, 2 attempts, then fail).</summary>
     public const string FactCheck = "fixture-factcheck";
 
@@ -139,6 +142,7 @@ public sealed class FlowFixturePack : IPipelinePack
         registry.AddDefinition(Forecast + ".pipeline.yaml", Read(Forecast + ".pipeline.yaml"));
         registry.AddDefinition(ForecastLeak + ".pipeline.yaml", LeakYaml());
         registry.AddDefinition(Variants + ".pipeline.yaml", Read(Variants + ".pipeline.yaml"));
+        registry.AddDefinition(VariantsScored + ".pipeline.yaml", VariantsScoredYaml());
         registry.AddDefinition(FactCheck + ".pipeline.yaml", Read(FactCheck + ".pipeline.yaml"));
         registry.AddDefinition(Postmortem + ".pipeline.yaml", Read(Postmortem + ".pipeline.yaml"));
         registry.AddDefinition(Qa + ".pipeline.yaml", Read(Qa + ".pipeline.yaml"));
@@ -333,6 +337,16 @@ public sealed class FlowFixturePack : IPipelinePack
         return yaml.Contains(Id, StringComparison.Ordinal)
             ? yaml.Replace(Id, "pipeline: " + ForecastLeak + "\n", StringComparison.Ordinal)
             : throw new InvalidOperationException("fixture-forecast no longer has the line fixture-forecast-leak replaces.");
+    }
+
+    private static string VariantsScoredYaml()
+    {
+        var yaml = Read(Variants + ".pipeline.yaml");
+        const string Id = "pipeline: " + Variants + "\n";
+        return yaml.Contains(Id, StringComparison.Ordinal)
+            ? yaml.Replace(Id, "pipeline: " + VariantsScored + "\n", StringComparison.Ordinal)
+                + "\noutcomes:\n  - { metric: clicks, title: Clicks, kind: number, target: { stage: headline } }\n"
+            : throw new InvalidOperationException("fixture-variants no longer has the line fixture-variants-scored replaces.");
     }
 
     private static string FailingBearYaml(string pipelineId, string onBranchFailure)

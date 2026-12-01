@@ -348,7 +348,15 @@ Check *n* is due at `completed_at + n × every`, so a late check doesn't move th
 - `Failed`: the failure is recorded (the check's job fails with the handler's error) and the next check stays due. Three failures in a row stop it with `followup_failed`.
 - When the next check would fall after `completed_at + for`, it stops, and that check records `followup_expired`.
 
-A check that runs late (the worker was down) stands for the checks it missed, so each runs once. Cancelling the completed run cancels the pending check. Handlers get a `FollowUpFact` (label, check number, `completed_at`). Only handler stages repeat. `every` is at least `1h`, and `for` is between `every` and `400d` (`DEF_FOLLOWUP_REPEAT`).
+A check that runs late (the worker was down) stands for the checks it missed, so each runs once. Cancelling the completed run cancels the pending check, and closes a check that is running as `cancelled`. Handlers get a `FollowUpFact` (label, check number, `completed_at`) and an `OutcomesFact` (see [Outcomes recorded by a handler](#outcomes-recorded-by-a-handler-090)). Only handler stages repeat. `every` is at least `1h`, and `for` is between `every` and `400d` (`DEF_FOLLOWUP_REPEAT`).
+
+In the run DTO (`GET /api/pipeline-runs/{runId}`), a repeating follow-up's row in `followUps` is check 1, and adds:
+
+- `checks`: each check that has run, `{ check, label, dueAt, stageExecutionId, enteredAt, exitedAt, outcome }` (outcome `waiting`, `failed` or the end state);
+- `nextDueAt`: when the pending check is due (null while a check runs, and once it has stopped);
+- `endState`: `completed`, `followup_expired`, `followup_failed` or `cancelled` once it has stopped, else null.
+
+One-off follow-ups leave all three null.
 
 ### Outcome scores
 
@@ -376,16 +384,27 @@ outcomes:
 | `metric` | The name. Letters, digits, `_` or `-`, in lower case, at most 100 characters. Unique in the definition |
 | `title` | The label the Outcomes panel shows |
 | `kind` | `probability_brier` or `number` |
-| `target.stage` | The stage whose output is scored |
+| `target.stage` | The stage whose output is scored (see the targets below) |
 | `prediction` | `{ artifact, path }`: the value to score, read at a dot-separated path in the target stage's output. Required for `probability_brier`, and not allowed for `number` |
 
 A `number` outcome stores the value as given, with no prediction. The definition's DTO carries the block. A definition with no `outcomes:` hashes as before.
+
+**Targets.** From 0.9.0 M78 (FR-396), `target.stage` may be any of these:
+
+| Target stage | What is scored | The score is about | `branch` |
+| --- | --- | --- | --- |
+| Agent stage | Its newest current output | The agent run that produced it | null |
+| Fan-out stage | Each branch's newest current output | Each branch's agent run | The agent key, or `sample-<n>` for `count:` |
+| Handler stage with a JSON output | Its newest current output version | The artifact version (there is no agent run) | null |
+| Variants stage | The selected variant | The agent run that produced it | null |
+
+A fan-out metric is recorded once, and stores one score per branch that has a current output with a prediction. Branches without one are skipped. If every branch is skipped, recording gives 409 `OUTCOME_TARGET_MISSING`. Each branch's score counts toward its own agent key in the prompt comparison.
 
 **Validator codes.**
 
 | Code | When |
 | --- | --- |
-| `DEF_OUTCOME_TARGET` | `target.stage` is missing or isn't a stage, or isn't an agent stage with an output. A handler, manual, fan-out, variants, map or conversation stage is not allowed. Also when `prediction.artifact` isn't that stage's output or isn't a JSON artifact, or `prediction.path` isn't a dot-separated path |
+| `DEF_OUTCOME_TARGET` | `target.stage` is missing or isn't a stage, or has no output. A parallel group, map, conversation, follow-up or manual stage is not allowed, nor a handler stage whose output isn't JSON. Also when `prediction.artifact` isn't that stage's output or isn't a JSON artifact, or `prediction.path` isn't a dot-separated path |
 | `DEF_OUTCOME_KIND` | `probability_brier` has no `prediction`, or `number` has one |
 | `DEF_OUTCOME_METRIC` | A metric name is missing, malformed, too long or declared twice |
 
@@ -395,13 +414,32 @@ A `number` outcome stores the value as given, with no prediction. The definition
 { "metric": "interview", "value": 1, "observedAt": "2026-12-08T00:00:00Z", "note": "Phone screen booked" }
 ```
 
-`observedAt` and `note` (at most 2,000 characters) are optional. The engine takes the target as the agent run that produced the newest current output of `target.stage` in the run: not superseded, invalidated, rejected or corrupted. It reads the prediction from that output and stores the score with source `user:<id>`. Active and completed runs both accept outcomes.
+`observedAt` and `note` (at most 2,000 characters) are optional. The engine finds the target's current output (not superseded, invalidated, rejected or corrupted), as the Targets table says. It reads the prediction from that output and stores the score with source `user:<id>`. Active and completed runs both accept outcomes. For a fan-out metric the response is the first branch's score, and the list has them all.
 
-- **Superseding.** Recording a metric again supersedes the run's earlier score for it. The old score is kept, with a `supersededAt` time, so a correction doesn't average with the mistake. Prompt comparison, `with_outcomes` and follow-up `{{OUTCOME_SCORES}}` use only current scores.
+- **Superseding.** Recording a metric again supersedes the run's earlier score for it (for a fan-out metric, every branch's). The old score is kept, with a `supersededAt` time, so a correction doesn't average with the mistake. Prompt comparison, `with_outcomes` and follow-up `{{OUTCOME_SCORES}}` use only current scores, and `{{OUTCOME_SCORES}}` shows a branch score as `metric (branch): score`.
 - **Example.** With `interviewProbability` 0.7, recording `interview = 1` stores 0.09. Recording `interview = 0` afterwards stores 0.49 and supersedes the first.
 - **Errors.** An undeclared metric, or a value other than 0 or 1 for `probability_brier`, gives 400 `VALIDATION`. A run with no current output of the target stage gives 409 `OUTCOME_TARGET_MISSING`. So does a missing prediction, or one outside 0 to 1. After a rollback invalidates the output, recording gives 409 until the stage runs again. Two records at the same moment can give 409 `CONFLICT`.
 
-`GET /api/pipeline-runs/{runId}/outcomes` lists the scores, each with `supersededAt` and `declared`. A run of a pipeline with declared outcomes shows an **Outcomes** panel in the engine UI, with the metric's title, its value (yes, no or not recorded) and a change control for Contributors.
+`GET /api/pipeline-runs/{runId}/outcomes` lists the scores, each with `supersededAt`, `declared` and `branch` (the fan-out branch, else null). A run of a pipeline with declared outcomes shows an **Outcomes** panel in the engine UI, with the metric's title, its value (yes, no or not recorded) and a change control for Contributors.
+
+#### Outcomes recorded by a handler (0.9.0)
+
+A handler can record declared outcomes itself (FR-395), in a main-flow stage or a follow-up. It returns them with its result:
+
+```csharp
+return new StageHandlerResult(StageHandlerOutcome.Completed)
+{
+    Outcomes = [new OutcomeObservation("hit", 1) { Note = "Resolved yes" }],
+};
+```
+
+Each `{ metric, value, observedAt?, note? }` is recorded as a person's record is (the same targets, rules and superseding), with source `stage:<stageId>`. A main-flow handler records when it completes. A follow-up check records when it completes or answers `Waiting`, so a repeating check can record each outcome as it is reached. A `Failed` result records nothing.
+
+- An undeclared metric, a bad value, or the same metric twice in one result fails the stage with `VALIDATION`.
+- A metric whose target or prediction is missing is skipped. The stage doesn't fail, and its execution notes `OUTCOME_TARGET_MISSING: <reason>` in `outcomeNotes` (on the timeline's stage entry; these aren't veto findings). A map item or reduce handler that returns outcomes fails with `VALIDATION`.
+- A redelivered job doesn't record the same outcome twice.
+
+Every handler stage gets the run's current declared scores as an `OutcomesFact`: `Scores: [{ metric, branch, value, score }]`, plus `Has(metric)`. A repeating handler uses it to skip metrics it has already recorded.
 
 ### Map-reduce
 
@@ -466,7 +504,7 @@ inputs:
   - from_runs: { pipeline: job-application, artifact: application_record, window: 30d, status: completed, with_outcomes: true }
 ```
 
-Each list item then carries `outcomes: [{ metric, value, prediction?, score, observedAt }]`: the current (not superseded) declared score for each metric. It reads the declared scores stored for each run, not that run's definition. A handler gets the list in `RunsInputFact`, and an agent gets it in `{{<ARTIFACT>_RUNS}}`. Without the flag, items carry no outcomes, and the definition hash doesn't change.
+Each list item then carries `outcomes: [{ metric, value, prediction?, score, observedAt, branch? }]`: the current (not superseded) declared score for each metric, one per branch for a fan-out target (`branch` is the agent key or `sample-<n>`, and agents see it as `- <metric> (<branch>): …`). It reads the declared scores stored for each run, not that run's definition. A handler gets the list in `RunsInputFact`, and an agent gets it in `{{<ARTIFACT>_RUNS}}`. Without the flag, items carry no outcomes, and the definition hash doesn't change.
 
 ### Tool tiers and external actions
 

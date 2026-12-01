@@ -230,8 +230,17 @@ public class FollowUpDefinitionTests
     [Fact]
     public void FR354_outcome_scores_render_one_line_each()
     {
-        Assert.Equal("(none)", FollowUpRules.RenderScores([]));
+        Assert.Equal("(none)", FollowUpRules.RenderScores(Array.Empty<(string, double)>()));
         Assert.Equal("accuracy: 0.25\nrevenue: 1200", FollowUpRules.RenderScores([("accuracy", 0.25), ("revenue", 1200)]));
+    }
+
+    [Fact]
+    public void FR396_outcome_scores_render_a_branch_as_with_outcomes_does_and_others_unchanged()
+    {
+        Assert.Equal("(none)", FollowUpRules.RenderScores(Array.Empty<(string, string?, double)>()));
+        Assert.Equal(
+            "hit (forecaster-trend): 0.04\nrevenue: 1200",
+            FollowUpRules.RenderScores([("hit", (string?)"forecaster-trend", 0.04), ("revenue", null, 1200)]));
     }
 
     [Fact]

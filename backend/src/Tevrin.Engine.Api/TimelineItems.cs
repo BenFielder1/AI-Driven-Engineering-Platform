@@ -51,6 +51,7 @@ public static class TimelineItems
             ParentExecutionId = execution.ParentExecutionId,
             FollowUp = execution.FollowUp,
             VetoFindings = VetoFindingsOf(execution.VetoFindings),
+            OutcomeNotes = VetoFindingsOf(execution.OutcomeNotes),
         };
     }
 

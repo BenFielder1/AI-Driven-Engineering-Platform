@@ -124,6 +124,10 @@ public sealed record PipelineTimelineItemDto
     /// stopped; <c>null</c> otherwise.</summary>
     public IReadOnlyList<string>? VetoFindings { get; init; }
 
+    /// <summary>FR-395 (0.9.0): on a stage execution, the declared outcomes its handler returned that couldn't be recorded
+    /// (<c>OUTCOME_TARGET_MISSING: &lt;reason&gt;</c>); <c>null</c> when there are none.</summary>
+    public IReadOnlyList<string>? OutcomeNotes { get; init; }
+
     /// <summary>FR-356, FR-363: a conversation turn's 1-based index and its participant's role.</summary>
     public int? TurnIndex { get; init; }
 

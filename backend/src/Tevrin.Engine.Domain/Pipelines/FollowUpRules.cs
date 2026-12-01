@@ -29,7 +29,16 @@ public static partial class FollowUpRules
     public static string RenderScores(IEnumerable<(string Metric, double Score)> scores)
     {
         ArgumentNullException.ThrowIfNull(scores);
-        var lines = scores.Select(s => $"{s.Metric}: {s.Score.ToString("0.####", CultureInfo.InvariantCulture)}").ToList();
+        return RenderScores(scores.Select(s => (s.Metric, (string?)null, s.Score)));
+    }
+
+    /// <summary>FR-396 (0.9.0): as above, a fan-out branch's score as <c>metric (branch): score</c>, the same way
+    /// <c>with_outcomes</c> renders it; a score without a branch is unchanged.</summary>
+    public static string RenderScores(IEnumerable<(string Metric, string? Branch, double Score)> scores)
+    {
+        ArgumentNullException.ThrowIfNull(scores);
+        var lines = scores.Select(s =>
+            $"{s.Metric}{(s.Branch is { } branch ? $" ({branch})" : string.Empty)}: {s.Score.ToString("0.####", CultureInfo.InvariantCulture)}").ToList();
         return lines.Count == 0 ? "(none)" : string.Join('\n', lines);
     }
 

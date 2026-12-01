@@ -97,12 +97,12 @@ public class DeclaredOutcomeTests
     }
 
     [Fact]
-    public void FR373_DEF_OUTCOME_TARGET_at_outcomes_0_target_stage_for_a_handler_stage()
+    public void FR396_a_handler_stage_with_a_json_output_is_now_a_target_FR373_amended()
     {
+        // FR-396 amends FR-373: a handler stage with a JSON output (assessment) may be a target; the score is on its version.
         var errors = OutcomeErrors("    agent: { key: assessor, prompt: flow.outcome-assess }\n", $"    handler: {FlowFixturePack.QaTallyHandler}\n");
 
-        Assert.Contains((DefinitionErrorCodes.OutcomeTarget, "outcomes[0].target.stage"), errors);
-        Assert.Contains((DefinitionErrorCodes.OutcomeTarget, "outcomes[1].target.stage"), errors);
+        Assert.DoesNotContain(errors, e => e.Code == DefinitionErrorCodes.OutcomeTarget);
     }
 
     [Fact]
