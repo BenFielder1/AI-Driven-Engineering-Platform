@@ -95,9 +95,11 @@ public sealed partial class MarketsPackTests
         Assert.Single(feedback, f => f.AgentKey == MarketsAgents.BearAnalyst);
         Assert.DoesNotContain(feedback, f => f.AgentKey == MarketsAgents.PortfolioManager);
 
-        // The next run (on the same history) injects the lessons into the bull's prompt.
+        // The next run (on the same history) injects the lessons into the bull's prompt. The clock has moved 32 days,
+        // past the sign-in session's lifetime, so the contributor signs in again first.
         prices.Bars = (_, _) => S.History;
-        await RunAsync(app, fixture);
+        using var contributor = await ApiSession.LoginAsync(app, fixture.Contributor.User!.Email);
+        await RunAsync(app, fixture with { Contributor = contributor });
         var next = script.Bull.Prompts[^1];
         Assert.All(S.BullLessons, lesson => Assert.Contains(lesson, next, StringComparison.Ordinal));
     }
