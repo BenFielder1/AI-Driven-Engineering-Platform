@@ -62,8 +62,8 @@ public sealed class ResolveHandler(IForecastingInputsSource inputs, IPredictionM
         ArgumentNullException.ThrowIfNull(context);
         try
         {
-            // A run with no consensus never forecast: it was vetoed (O1–O3) before the forecasters ran. The engine still
-            // schedules its follow-ups, so the check ends them here, with no market request, no outcome and no output.
+            // A run with no consensus never forecast. Since D-0.9.0-30 the engine schedules no follow-ups for a vetoed run;
+            // this stays as a defence, ending the check with no market request, no outcome and no output.
             if (await inputs.ReadArtifactAsync(context.RunId, ForecastingArtifacts.Consensus, cancellationToken).ConfigureAwait(false) is null)
             {
                 return new StageHandlerResult(StageHandlerOutcome.Completed, NoForecast);

@@ -114,6 +114,15 @@ public class FollowUpDefinitionTests
             scheduled);
     }
 
+    /// <summary>D-0.9.0-30: a run that ended vetoed decided nothing and schedules no follow-ups; any other completion
+    /// schedules them all.</summary>
+    [Theory]
+    [InlineData(null, 3)]
+    [InlineData("completed", 3)]
+    [InlineData(RunDriverRules.VetoedOutcome, 0)]
+    public void FR354_a_vetoed_run_schedules_no_followups(string? outcome, int expected) =>
+        Assert.Equal(expected, FollowUpRules.Schedule(Load(Yaml), DateTimeOffset.UnixEpoch, outcome).Count);
+
     [Fact]
     public void FR354_a_definition_without_followups_schedules_none() =>
         Assert.Empty(FollowUpRules.Schedule(Load(Minimal), DateTimeOffset.UnixEpoch));

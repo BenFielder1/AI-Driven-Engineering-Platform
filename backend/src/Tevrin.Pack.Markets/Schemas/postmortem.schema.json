@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Post-mortem",
+  "description": "What the decision got right and wrong, and lessons for the next runs (FR-427).",
+  "type": "object",
+  "properties": {
+    "summary": {
+      "title": "Summary",
+      "description": "What happened (at most 4,000 characters).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "calledRight": {
+      "title": "Called right",
+      "description": "Whether the decision was right.",
+      "type": "boolean"
+    },
+    "lessons": {
+      "title": "Lessons",
+      "description": "Lessons for the bull analyst, the bear analyst and the portfolio manager.",
+      "type": "object",
+      "properties": {
+        "bull": {
+          "title": "Bull lessons",
+          "description": "At most 3 lessons, each at most 300 characters.",
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "title": "Lesson",
+            "description": "One lesson.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "bear": {
+          "title": "Bear lessons",
+          "description": "At most 3 lessons, each at most 300 characters.",
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "title": "Lesson",
+            "description": "One lesson.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "pm": {
+          "title": "Portfolio manager lessons",
+          "description": "At most 3 lessons, each at most 300 characters.",
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "title": "Lesson",
+            "description": "One lesson.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      },
+      "required": [
+        "bull",
+        "bear",
+        "pm"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "summary",
+    "calledRight",
+    "lessons"
+  ]
+}

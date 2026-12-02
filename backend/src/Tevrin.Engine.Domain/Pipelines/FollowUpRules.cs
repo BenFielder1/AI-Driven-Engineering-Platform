@@ -129,6 +129,14 @@ public static partial class FollowUpRules
     }
 
     /// <summary>
+    /// FR-354 (D-0.9.0-30): the follow-ups a run that completed with <paramref name="outcome"/> schedules. A run that ended
+    /// <c>vetoed</c> (FR-344 <c>on_veto: { end: vetoed }</c>) decided nothing, so it schedules none: no check or agent
+    /// follow-up runs on it. Any other completion schedules <see cref="Schedule(PipelineDefinition, DateTimeOffset)"/>.
+    /// </summary>
+    public static IReadOnlyList<ScheduledFollowUp> Schedule(PipelineDefinition definition, DateTimeOffset completedAt, string? outcome) =>
+        string.Equals(outcome, RunDriverRules.VetoedOutcome, StringComparison.Ordinal) ? [] : Schedule(definition, completedAt);
+
+    /// <summary>
     /// §4.70: every follow-up a run completed at <paramref name="completedAt"/> schedules: the stage, its label and its due
     /// time, in declared order (durations that don't parse are skipped; the validator rejects them).
     /// </summary>

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- FR-418–FR-427: the market research desk pack's tests (definition load and validation, registration, prompts, and
+       every guard and handler from the §4.97–§4.100 worked examples, on a fake price source). Pure unit tests: no
+       database, no Docker, no network. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Tevrin.Pack.Markets.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- As the other test projects (Directory.Build.props): requirement-ID test names, public xUnit types. -->
+    <NoWarn>$(NoWarn);CA1707;CA1515</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Tevrin.Engine.Domain/Tevrin.Engine.Domain.csproj" />
+    <ProjectReference Include="../../src/Tevrin.Engine.Runtime/Tevrin.Engine.Runtime.csproj" />
+    <ProjectReference Include="../../src/Tevrin.Pack.Markets/Tevrin.Pack.Markets.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- FR-418–FR-427: the market research end-to-end tests' samples, checked here against the schemas and rules (the
+         end-to-end tests themselves run on CI only). -->
+    <Compile Include="../Tevrin.IntegrationTests/Pipelines/MarketsFlowSamples.cs" Link="Linked/MarketsFlowSamples.cs" />
+  </ItemGroup>
+
+</Project>

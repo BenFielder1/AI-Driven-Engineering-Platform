@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scan",
+  "description": "The scanner's framing of the setup.",
+  "type": "object",
+  "properties": {
+    "setup": {
+      "title": "Setup",
+      "description": "What the price action shows (at most 4,000 characters).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "catalysts": {
+      "title": "Catalysts",
+      "description": "Up to 10 catalysts the news names.",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "title": "Item",
+        "description": "One item.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    },
+    "keyQuestions": {
+      "title": "Key questions",
+      "description": "Up to 10 questions the cases should answer.",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "title": "Item",
+        "description": "One item.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    },
+    "points": {
+      "title": "Points",
+      "description": "1–12 grounded points (§4.98).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "title": "Point",
+        "description": "One claim and what grounds it.",
+        "type": "object",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "description": "The claim. Every number in it must be in its refs (window lengths such as 50-day aside).",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "refs": {
+            "title": "Refs",
+            "description": "What grounds it: price:<field> (a numeric price snapshot field), news:<id> (a pasted news item), or in a rebuttal case:<n> (the n-th point of the other side's case).",
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "title": "Ref",
+              "description": "One ref.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "text",
+          "refs"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "setup",
+    "catalysts",
+    "keyQuestions",
+    "points"
+  ]
+}

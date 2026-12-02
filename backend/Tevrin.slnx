@@ -9,6 +9,7 @@
     <Project Path="src/Tevrin.Pack.Careers/Tevrin.Pack.Careers.csproj" />
     <Project Path="src/Tevrin.Pack.Coach/Tevrin.Pack.Coach.csproj" />
     <Project Path="src/Tevrin.Pack.Forecasting/Tevrin.Pack.Forecasting.csproj" />
+    <Project Path="src/Tevrin.Pack.Markets/Tevrin.Pack.Markets.csproj" />
     <Project Path="src/Tevrin.Pack.Sdlc/Tevrin.Pack.Sdlc.csproj" />
     <Project Path="src/Tevrin.Pack.Studio/Tevrin.Pack.Studio.csproj" />
   </Folder>
@@ -20,5 +21,6 @@
     <Project Path="tests/Tevrin.Pack.Careers.Tests/Tevrin.Pack.Careers.Tests.csproj" />
     <Project Path="tests/Tevrin.Pack.Studio.Tests/Tevrin.Pack.Studio.Tests.csproj" />
     <Project Path="tests/Tevrin.Pack.Forecasting.Tests/Tevrin.Pack.Forecasting.Tests.csproj" />
+    <Project Path="tests/Tevrin.Pack.Markets.Tests/Tevrin.Pack.Markets.Tests.csproj" />
   </Folder>
 </Solution>

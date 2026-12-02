@@ -83,10 +83,10 @@ public sealed partial class ForecastPackTests
         Assert.Equal(5, markets.Requests.Count);
     }
 
-    /// <summary>The engine schedules follow-ups on a vetoed run too; the check ends them at once, with no market request
-    /// (the run never forecast, so it has no consensus).</summary>
+    /// <summary>D-0.9.0-30: a run that ended vetoed schedules no follow-ups, so no resolve check (and no market request)
+    /// ever runs on it. The check's own no-consensus guard stays as a defence.</summary>
     [Fact]
-    public async Task FR415_a_vetoed_runs_day_1_check_makes_no_market_request_and_ends_the_follow_up()
+    public async Task FR415_a_vetoed_run_schedules_no_resolve_check()
     {
         var markets = new FakePredictionMarkets { Read = _ => S.Market(closed: true) };
         var clock = new TriggerClock(T0);
@@ -94,17 +94,11 @@ public sealed partial class ForecastPackTests
         using var fixture = await ProjectApi.FixtureAsync(app);
         var runId = await RunAsync(app, fixture);
         Assert.Equal("vetoed", (await RowAsync(app, runId)).Outcome);
-        Assert.Single(markets.Requests);
 
-        await RunChecksAsync(app, fixture, clock, 1);
-
-        Assert.Single(markets.Requests);
         Assert.Empty(await FixtureLinearApp.QueuedFollowUpJobsAsync(app, fixture.Project.Id));
-        var check = Assert.Single(await ProjectApi.WithDbAsync(app, db => db.StageExecutions.AsNoTracking()
+        Assert.Single(markets.Requests);
+        Assert.Empty(await ProjectApi.WithDbAsync(app, db => db.StageExecutions.AsNoTracking()
             .Where(e => e.PipelineRunId == runId && e.StageId == "resolve").ToListAsync(Ct)));
-        Assert.Equal("completed", check.Outcome);
-        Assert.Empty(await ArtifactsAsync(app, runId, ForecastingArtifacts.Resolution));
-        Assert.Empty(await ScoresAsync(app, runId));
     }
 
     [Fact]

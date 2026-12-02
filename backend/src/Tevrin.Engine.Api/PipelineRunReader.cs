@@ -122,7 +122,7 @@ public sealed class PipelineRunReader(
 
     /// <summary>
     /// FR-354, FR-363: the run's follow-ups in declared order. A completed run scheduled each at its completion
-    /// (<see cref="FollowUpRules.Schedule"/>, the due times the driver queued); before that they have no due time. A
+    /// (<see cref="FollowUpRules.Schedule(PipelineDefinition, DateTimeOffset, string)"/>, the due times the driver queued); before that they have no due time. A
     /// follow-up that has run has its stage execution (matched by stage and label).
     /// </summary>
     private async Task<IReadOnlyList<PipelineRunFollowUpDto>> FollowUpsAsync(PipelineRun run, PipelineDefinition definition, CancellationToken cancellationToken)
@@ -133,7 +133,8 @@ public sealed class PipelineRunReader(
         }
 
         // FR-394: a repeating follow-up's row is its first check; its checks, next due time and end state are added.
-        var due = FollowUpRules.Schedule(definition, run.Status == GenericRunStatus.Completed && run.CompletedAt is { } completedAt ? completedAt : default);
+        // D-0.9.0-30: a run that ended vetoed scheduled none, so it lists none.
+        var due = FollowUpRules.Schedule(definition, run.Status == GenericRunStatus.Completed && run.CompletedAt is { } completedAt ? completedAt : default, run.Outcome);
         var runId = run.Id;
         var ran = await db.StageExecutions.AsNoTracking()
             .Where(e => e.PipelineRunId == runId && e.FollowUp != null)

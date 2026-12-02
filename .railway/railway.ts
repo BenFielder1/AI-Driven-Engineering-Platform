@@ -89,6 +89,14 @@ const operatorSetApiVariables = [
   'Smtp__From',
   'Smtp__EnableSsl',
   'Smtp__Timeout',
+  // Secret (FR-419, FR-429): Alpaca market data keys for the market research desk, set by Ben per environment (a paper
+  // account's API keys). Without them the app starts and market research runs fail at `snapshot` with
+  // MARKET_DATA_UNAVAILABLE. Optional: the feed (iex, the default, or sip; SPEC Q5).
+  'MarketData__Alpaca__KeyId',
+  'MarketData__Alpaca__SecretKey',
+  'MarketData__Alpaca__Feed',
+  // Optional (FR-408): Polymarket's public market data API for the forecasting desk; unset = the default Gamma URL.
+  'MarketData__Polymarket__BaseUrl',
 ]
 
 export default defineRailway(() => {

@@ -117,4 +117,19 @@ public class AgentFeedbackDefinitionTests
         Assert.Empty(EngineRunDriver.FeedbackItems("Not JSON.", "lessons"));
         Assert.Empty(EngineRunDriver.FeedbackItems(null, "lessons"));
     }
+
+    /// <summary>FR-397, FR-421 (D-0.9.0-30): <c>from: lessons.bull</c> reads a nested field; an exact top-level name wins.</summary>
+    [Fact]
+    public void FR397_a_dotted_from_reads_a_nested_field_and_an_exact_top_level_name_wins()
+    {
+        const string Output = """{ "lessons": { "bull": ["Check the 50-day.", "Weigh the bear's volume point."], "bear": [], "pm": "One." }, "a.b": ["exact"] }""";
+
+        Assert.Equal(["Check the 50-day.", "Weigh the bear's volume point."], EngineRunDriver.FeedbackItems(Output, "lessons.bull"));
+        Assert.Empty(EngineRunDriver.FeedbackItems(Output, "lessons.bear"));
+        Assert.Equal(["One."], EngineRunDriver.FeedbackItems(Output, "lessons.pm"));
+        Assert.Equal(["exact"], EngineRunDriver.FeedbackItems(Output, "a.b"));
+        Assert.Empty(EngineRunDriver.FeedbackItems(Output, "lessons.missing"));
+        Assert.Empty(EngineRunDriver.FeedbackItems(Output, "lessons."));
+        Assert.Empty(EngineRunDriver.FeedbackItems(Output, "lessons.bull.0"));
+    }
 }

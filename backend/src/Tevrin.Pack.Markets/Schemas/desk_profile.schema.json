@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Desk profile",
+  "description": "The desk's risk limits and restricted list. Decisions are paper records: nothing is traded.",
+  "type": "object",
+  "properties": {
+    "maxPositionPct": {
+      "title": "Max position (%)",
+      "description": "The largest position in one symbol, as a % of the paper book (default 5).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "maxSectorPct": {
+      "title": "Max sector (%)",
+      "description": "The largest exposure to one sector (default 25).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "allowShort": {
+      "title": "Allow shorts",
+      "description": "Whether the desk may propose a short (default false).",
+      "type": "boolean"
+    },
+    "minConviction": {
+      "title": "Min conviction",
+      "description": "Below this conviction (1–5) the decision must be hold or avoid (default 3).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "restricted": {
+      "title": "Restricted symbols",
+      "description": "Symbols the desk never researches (the run is vetoed, U2).",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "title": "Symbol",
+        "description": "A symbol, e.g. NVDA.",
+        "type": "string",
+        "pattern": "^[A-Z][A-Z.]{0,9}$"
+      }
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

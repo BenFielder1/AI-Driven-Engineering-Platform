@@ -83,7 +83,8 @@ public sealed partial class EngineRunDriver
         AgentRunRules.RunId(execution.Id, writer == 0 ? $"feedback/{index}" : $"feedback/{writer}/{index}");
 
     /// <summary>The items of field <paramref name="field"/> of a JSON object output: each string, or each object's
-    /// <c>text</c> string (a single string field is one item); none when the output isn't such an object.</summary>
+    /// <c>text</c> string (a single string field is one item); none when the output isn't such an object. A dotted
+    /// <paramref name="field"/> (<c>lessons.bull</c>) names a nested field when no top-level field has that exact name.</summary>
     internal static IEnumerable<string?> FeedbackItems(string? output, string field)
     {
         if (string.IsNullOrWhiteSpace(output))
@@ -94,7 +95,7 @@ public sealed partial class EngineRunDriver
         try
         {
             using var doc = JsonDocument.Parse(output);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty(field, out var value))
+            if (Field(doc.RootElement, field) is not { } value)
             {
                 return [];
             }
@@ -110,6 +111,34 @@ public sealed partial class EngineRunDriver
         {
             return [];
         }
+    }
+
+    /// <summary>
+    /// The field <paramref name="field"/> names in <paramref name="root"/>: a top-level property of that exact name, else
+    /// (D-0.9.0-30, FR-421's <c>from: lessons.bull</c>) a dotted path through nested objects. <c>null</c> when it's absent.
+    /// </summary>
+    private static JsonElement? Field(JsonElement root, string field)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (root.TryGetProperty(field, out var exact))
+        {
+            return exact;
+        }
+
+        var current = root;
+        foreach (var part in field.Split('.'))
+        {
+            if (part.Length == 0 || current.ValueKind != JsonValueKind.Object || !current.TryGetProperty(part, out current))
+            {
+                return null;
+            }
+        }
+
+        return current;
     }
 
     private static string? ItemText(JsonElement item) => item.ValueKind switch

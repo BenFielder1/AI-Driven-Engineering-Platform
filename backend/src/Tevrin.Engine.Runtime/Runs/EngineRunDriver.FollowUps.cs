@@ -27,7 +27,8 @@ public sealed partial class EngineRunDriver
     /// <summary>Queues the run's follow-ups (in the caller's save), due from <paramref name="completedAt"/>.</summary>
     private void ScheduleFollowUps(PipelineRun run, PipelineDefinition definition, DateTimeOffset completedAt)
     {
-        foreach (var followUp in FollowUpRules.Schedule(definition, completedAt))
+        // D-0.9.0-30: a run that ended vetoed schedules no follow-ups.
+        foreach (var followUp in FollowUpRules.Schedule(definition, completedAt, run.Outcome))
         {
             jobs.Enqueue(
                 EngineJobTypes.StageRun,

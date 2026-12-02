@@ -18,3 +18,4 @@ How to run Tevrin yourself and keep it healthy.
 | [Releases](releases.md) | Version numbers, tags, GitHub releases and the production deploy they start |
 | [Upgrading to 0.9.0](upgrading-to-0.9.0.md) | What stops working when the old product names are removed, and what to do |
 | [Pipeline definitions](pipeline-definitions.md) | Definition pinning, the readiness check and the run backfill |
+| [Market data](market-data.md) | Alpaca keys for the market research desk, and the Polymarket base URL |

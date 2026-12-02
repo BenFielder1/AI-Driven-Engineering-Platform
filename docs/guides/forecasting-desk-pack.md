@@ -140,7 +140,7 @@ The `resolve` check runs once a day from the day after the run completes. Each c
 | resolved Yes or No | records `forecasters`, `desk` and `market` with value 1 or 0, writes `resolution`, and stops |
 | void (refunded, or settled at 50/50) | records nothing, writes `{ resolution: void }`, and stops |
 
-A vetoed run never forecast, so its first check completes at once, with no market request and nothing recorded, and no more checks follow. If Polymarket can't be read one day, that check fails and the next day's is still due. Three failed checks in a row stop the checks (`followup_failed`). After 400 days without a resolution, the last check records `followup_expired`. Cancelling a completed run cancels its pending check. The timeline shows each check as "Check *n*" with the next due time.
+A vetoed run never forecast, so no checks are scheduled for it. If Polymarket can't be read one day, that check fails and the next day's is still due. Three failed checks in a row stop the checks (`followup_failed`). After 400 days without a resolution, the last check records `followup_expired`. Cancelling a completed run cancels its pending check. The timeline shows each check as "Check *n*" with the next due time.
 
 Example: the market above resolves Yes. The forecasters score 0.1444, 0.2025 and 0.0841, the desk (0.627) scores 0.139129, and the market (0.48) scores 0.2704. The run's **Outcomes** panel shows one `forecasters` row per forecaster, and prompt comparison shows the mean `forecasters` score for each forecaster key.
 

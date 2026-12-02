@@ -18,6 +18,7 @@
     <ProjectReference Include="..\Tevrin.Pack.Careers\Tevrin.Pack.Careers.csproj" />
     <ProjectReference Include="..\Tevrin.Pack.Studio\Tevrin.Pack.Studio.csproj" />
     <ProjectReference Include="..\Tevrin.Pack.Forecasting\Tevrin.Pack.Forecasting.csproj" />
+    <ProjectReference Include="..\Tevrin.Pack.Markets\Tevrin.Pack.Markets.csproj" />
   </ItemGroup>
 
   <ItemGroup>

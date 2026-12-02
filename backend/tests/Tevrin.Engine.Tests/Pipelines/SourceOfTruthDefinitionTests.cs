@@ -122,12 +122,13 @@ public class SourceOfTruthDefinitionTests
     public void FR352_the_shipped_packs_and_fixture_cv_register_together_with_no_project_scope_clash()
     {
         var registry = new PipelineRegistry(
-            [new SdlcPack(), new Tevrin.Pack.Coach.CoachPack(), new Tevrin.Pack.Careers.CareersPack(), new Tevrin.Pack.Studio.StudioPack(), new Tevrin.Pack.Forecasting.ForecastingPack(), new FixtureCvPack()], [], Array.Empty<JobHandlerRegistration>());
+            [new SdlcPack(), new Tevrin.Pack.Coach.CoachPack(), new Tevrin.Pack.Careers.CareersPack(), new Tevrin.Pack.Studio.StudioPack(), new Tevrin.Pack.Forecasting.ForecastingPack(), new Tevrin.Pack.Markets.MarketsPack(), new FixtureCvPack()], [], Array.Empty<JobHandlerRegistration>());
 
         Assert.Empty(registry.Errors.Select(e => e.Error.ToString()));
         Assert.Empty(registry.Definitions.SelectMany(d => d.Errors).Select(e => e.ToString()));
         foreach (var pipeline in new[] { FixtureCvPack.PipelineId, Tevrin.Pack.Careers.CareersPack.ApplicationPipelineId, Tevrin.Pack.Coach.CoachPack.PipelineId, Tevrin.Pack.Studio.StudioPack.PipelineId,
-            Tevrin.Pack.Forecasting.ForecastingPack.ForecastPipelineId, Tevrin.Pack.Forecasting.ForecastingPack.CalibrationPipelineId })
+            Tevrin.Pack.Forecasting.ForecastingPack.ForecastPipelineId, Tevrin.Pack.Forecasting.ForecastingPack.CalibrationPipelineId,
+            Tevrin.Pack.Markets.MarketsPack.PipelineId })
         {
             Assert.True(registry.TryGet(pipeline, out _), pipeline);
         }

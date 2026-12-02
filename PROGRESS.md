@@ -55,29 +55,29 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-404 | Title/thumbnail variants + `studio.package-rules` | 3.6, 4.91 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
 | FR-405 | `studio.render`, publish approval, nothing published | 3.6, 4.92 | backend | M79 | done | fedfe56 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46874887459); d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
 | FR-406 | Content studio pack guide | 3.6 | docs | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
-| FR-407 | `Tevrin.Pack.Forecasting` project, `IPredictionMarketSource` | 3.7 | backend | M80 | in progress (CI pending) | |
-| FR-408 | Polymarket read-only adapter (fixtures) | 3.7 | backend | M80 | in progress (CI pending) | |
-| FR-409 | Forecasting artifacts and schemas | 3.7, 5.3 | backend | M80 | in progress (CI pending) | |
-| FR-410 | `forecast` pipeline | 3.7 | backend | M80 | in progress (CI pending) | |
-| FR-411 | Market snapshot/price handlers, `market-open` veto | 3.7, 4.93 | backend | M80 | in progress (CI pending) | |
-| FR-412 | `forecasting.news-grounding` guard | 3.7 | backend | M80 | in progress (CI pending) | |
-| FR-413 | Forecaster isolation (no market price) | 3.7 | backend | M80 | in progress (CI pending) | |
-| FR-414 | `forecasting.combine` + spread guard | 3.7, 4.94 | backend | M80 | in progress (CI pending) | |
-| FR-415 | `forecasting.resolve` repeating follow-up | 3.7, 4.95 | backend | M80 | in progress (CI pending) | |
-| FR-416 | `forecast-calibration` pipeline + stats | 3.7, 4.96 | backend | M80 | in progress (CI pending) | |
-| FR-417 | Forecasting desk pack guide | 3.7 | docs | M80 | in progress (CI pending) | |
-| FR-418 | `Tevrin.Pack.Markets` project, `IPriceHistorySource` | 3.8 | backend | M81 | todo | |
-| FR-419 | Alpaca read-only market data adapter (fixtures) | 3.8 | backend | M81 | todo | |
-| FR-420 | Markets artifacts and schemas | 3.8, 5.4 | backend | M81 | todo | |
-| FR-421 | `market-research` pipeline | 3.8 | backend | M81 | todo | |
-| FR-422 | Price snapshot handler, `markets.universe` veto | 3.8, 4.97 | backend | M81 | todo | |
-| FR-423 | `markets.case-grounding` guard | 3.8, 4.98 | backend | M81 | todo | |
-| FR-424 | Risk limits guard + risk-manager veto | 3.8, 4.99 | backend | M81 | todo | |
-| FR-425 | `markets.record`; nothing traded | 3.8 | backend | M81 | todo | |
-| FR-426 | `markets.grade` repeating follow-up | 3.8, 4.100 | backend | M81 | todo | |
-| FR-427 | Post-mortem + feedback entries | 3.8 | backend | M81 | todo | |
-| FR-428 | Market research desk pack guide | 3.8 | docs | M81 | todo | |
-| FR-429 | Market data config, IaC, secrets example, Market data docs page | 3.8, 9 | deploy + backend + docs | M81 | todo | |
+| FR-407 | `Tevrin.Pack.Forecasting` project, `IPredictionMarketSource` | 3.7 | backend | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-408 | Polymarket read-only adapter (fixtures) | 3.7 | backend | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-409 | Forecasting artifacts and schemas | 3.7, 5.3 | backend | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-410 | `forecast` pipeline | 3.7 | backend | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-411 | Market snapshot/price handlers, `market-open` veto | 3.7, 4.93 | backend | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-412 | `forecasting.news-grounding` guard | 3.7 | backend | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-413 | Forecaster isolation (no market price) | 3.7 | backend | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-414 | `forecasting.combine` + spread guard | 3.7, 4.94 | backend | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-415 | `forecasting.resolve` repeating follow-up | 3.7, 4.95 | backend | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-416 | `forecast-calibration` pipeline + stats | 3.7, 4.96 | backend | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-417 | Forecasting desk pack guide | 3.7 | docs | M80 | done | 0d2f3e1, de8c221 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048) |
+| FR-418 | `Tevrin.Pack.Markets` project, `IPriceHistorySource` | 3.8 | backend | M81 | in progress (CI pending) | |
+| FR-419 | Alpaca read-only market data adapter (fixtures) | 3.8 | backend | M81 | in progress (CI pending) | |
+| FR-420 | Markets artifacts and schemas | 3.8, 5.4 | backend | M81 | in progress (CI pending) | |
+| FR-421 | `market-research` pipeline | 3.8 | backend | M81 | in progress (CI pending) | |
+| FR-422 | Price snapshot handler, `markets.universe` veto | 3.8, 4.97 | backend | M81 | in progress (CI pending) | |
+| FR-423 | `markets.case-grounding` guard | 3.8, 4.98 | backend | M81 | in progress (CI pending) | |
+| FR-424 | Risk limits guard + risk-manager veto | 3.8, 4.99 | backend | M81 | in progress (CI pending) | |
+| FR-425 | `markets.record`; nothing traded | 3.8 | backend | M81 | in progress (CI pending) | |
+| FR-426 | `markets.grade` repeating follow-up | 3.8, 4.100 | backend | M81 | in progress (CI pending) | |
+| FR-427 | Post-mortem + feedback entries | 3.8 | backend | M81 | in progress (CI pending) | |
+| FR-428 | Market research desk pack guide | 3.8 | docs | M81 | in progress (CI pending) | |
+| FR-429 | Market data config, IaC, secrets example, Market data docs page | 3.8, 9 | deploy + backend + docs | M81 | in progress (CI pending) | |
 
 ## Phases
 - [x] M74 Retire the compatibility names — FR-368–FR-371; version bump (FR-392)
@@ -97,7 +97,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M79 Content studio — FR-398–FR-406
   - [x] a. Studio pack, host registration, tests, guide (D-0.9.0-27) — d1dc5fb ([CI 46854107980](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980))
   - [x] b. Engine: optional gate `description` in definitions, gate DTO, gate inbox copy (§7); studio gate copy moved into it (D-0.9.0-28) — fedfe56 ([CI 46874887459](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46874887459))
-- [ ] M80 Forecasting desk — FR-407–FR-417
+- [x] M80 Forecasting desk — FR-407–FR-417 — 0d2f3e1 + fix de8c221 ([CI 46898700048](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048)); first run 46887553927 failed on two test expectations
 - [ ] M81 Market research desk — FR-418–FR-429
 - [ ] Build PR to main for M78–M81 (code only; changelog still `date: null`)
 - [ ] M82 Release 0.9.0 — FR-392 (on Ben's confirmation; it was M78 before the 2026-11-30 amendment)
