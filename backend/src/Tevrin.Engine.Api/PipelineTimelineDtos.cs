@@ -11,9 +11,10 @@ namespace Tevrin.Engine.Api;
 /// <list type="bullet">
 /// <item><c>transition</c>: <c>fromStage</c>, <c>toStage</c>, <c>transitionKind</c>, <c>checkpoint</c>, <c>reason</c>.</item>
 /// <item><c>stage_entered</c>: <c>stageId</c>, <c>iteration</c>, <c>checkpoint</c>, <c>exitedAt</c>, <c>outcome</c>; FR-363:
-/// <c>branch</c>, <c>variant</c>, <c>itemIndex</c>, <c>parentExecutionId</c>, <c>followUp</c> and <c>vetoFindings</c>.</item>
+/// <c>branch</c>, <c>variant</c>, <c>itemIndex</c>, <c>parentExecutionId</c>, <c>followUp</c> and <c>vetoFindings</c>; 0.9.0:
+/// <c>error</c> when the stage failed.</item>
 /// <item><c>agent_run</c>: <c>stageId</c>, <c>agentKey</c>, <c>agentRunStatus</c>, <c>model</c>, <c>promptVersion</c>,
-/// tokens, <c>cost</c>, <c>durationMs</c>, <c>latencyMs</c>, <c>error</c>; FR-363: <c>itemIndex</c>, <c>turnIndex</c>,
+/// tokens, <c>cost</c>, <c>durationMs</c>, <c>latencyMs</c>, <c>error</c>, FR-393: <c>feedback</c>; FR-363: <c>itemIndex</c>, <c>turnIndex</c>,
 /// <c>turnRole</c>; in the replay also <c>input</c>, <c>inputTruncated</c>, <c>output</c> and <c>outputTruncated</c>.</item>
 /// <item><c>gate_created</c> / <c>gate_decided</c>: <c>gateId</c>, <c>gateType</c>, <c>gateStatus</c>, <c>decision</c>,
 /// <c>comment</c>.</item>
@@ -65,7 +66,16 @@ public sealed record PipelineTimelineItemDto
 
     public long? LatencyMs { get; init; }
 
+    /// <summary>On an <c>agent_run</c>, the agent run's error. SPEC §6 (0.9.0): on a <c>stage_entered</c>, the stage error
+    /// when its newest <c>stage.run</c> job failed, as <c>CODE: detail</c> (e.g. <c>MARKET_DATA_NOT_FOUND: …</c>),
+    /// secret-redacted and capped at 8,000 characters; <c>null</c> otherwise.</summary>
     public string? Error { get; init; }
+
+    /// <summary>FR-393 (0.9.0): on an <c>agent_run</c>, the feedback the attempt was given (a backward move's
+    /// <c>Sent back by …</c> / <c>Vetoed at …</c> block, a gate rejection's comment, <c>validate</c> findings),
+    /// secret-redacted and at most 8,000 characters (<c>TimelineItems.MaxFeedbackLength</c>; a longer one is cut and ends in <c>…</c>); on the
+    /// timeline and the replay. <c>null</c> when there was none, and on every other kind.</summary>
+    public string? Feedback { get; init; }
 
     /// <summary>Replay only: the rendered prompt and messages, redacted (D-0.7.0-16); <c>null</c> for runs before 0.7.0.</summary>
     public string? Input { get; init; }
@@ -123,6 +133,10 @@ public sealed record PipelineTimelineItemDto
     /// <summary>FR-344, FR-363: the veto findings (<c>&lt;check&gt;: &lt;reason&gt;</c>) of a stage execution a veto
     /// stopped; <c>null</c> otherwise.</summary>
     public IReadOnlyList<string>? VetoFindings { get; init; }
+
+    /// <summary>FR-395 (0.9.0): on a stage execution, the declared outcomes its handler returned that couldn't be recorded
+    /// (<c>OUTCOME_TARGET_MISSING: &lt;reason&gt;</c>); <c>null</c> when there are none.</summary>
+    public IReadOnlyList<string>? OutcomeNotes { get; init; }
 
     /// <summary>FR-356, FR-363: a conversation turn's 1-based index and its participant's role.</summary>
     public int? TurnIndex { get; init; }

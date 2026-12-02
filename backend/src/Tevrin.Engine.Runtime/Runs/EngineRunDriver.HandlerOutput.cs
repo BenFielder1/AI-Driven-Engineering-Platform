@@ -20,7 +20,13 @@ namespace Tevrin.Engine.Runtime.Runs;
 public sealed partial class EngineRunDriver
 {
     private async Task StoreHandlerOutputAsync(
-        PipelineRun run, StageDefinition stage, StageExecution execution, ArtifactDefinition artifact, string content, CancellationToken cancellationToken)
+        PipelineRun run,
+        StageDefinition stage,
+        StageExecution execution,
+        ArtifactDefinition artifact,
+        string content,
+        CancellationToken cancellationToken,
+        string? variant = null)
     {
         // A redelivery stores nothing more: the version's id is derived from the stage execution and the key, so the same
         // entry stores at most one version, whatever the clock, and a re-entry (a new execution) always stores its own.
@@ -47,12 +53,24 @@ public sealed partial class EngineRunDriver
 
         var key = artifact.Key;
         var store = new EngineAgentStageStore(db);
-        var plan = ArtifactRules.NewDraft(await store.VersionsAsync(run.ProjectId, key, cancellationToken));
-        foreach (var draft in (await store.SubjectVersionsAsync(run, key, plan.SupersededVersions, cancellationToken))
-            .Where(d => ArtifactRules.CanTransition(d.Status, ArtifactStatus.Superseded)))
+        NewDraftPlan plan;
+        if (variant is null)
         {
-            draft.Status = ArtifactStatus.Superseded;
-            await hooks.OnArtifactSupersededAsync(run, draft, plan.Version, cancellationToken);
+            plan = ArtifactRules.NewDraft(await store.VersionsAsync(run.ProjectId, key, cancellationToken));
+            foreach (var draft in (await store.SubjectVersionsAsync(run, key, plan.SupersededVersions, cancellationToken))
+                .Where(d => ArtifactRules.CanTransition(d.Status, ArtifactStatus.Superseded)))
+            {
+                draft.Status = ArtifactStatus.Superseded;
+                await hooks.OnArtifactSupersededAsync(run, draft, plan.Version, cancellationToken);
+            }
+        }
+        else
+        {
+            // FR-394: a follow-up's output is labelled (followup:<label>) and numbers its own label's versions in the run, as
+            // an agent follow-up's does; it never supersedes the main flow's versions.
+            var own = (await store.RunVariantsAsync(run, key, cancellationToken))
+                .FirstOrDefault(a => string.Equals(a.Variant, variant, StringComparison.Ordinal));
+            plan = new NewDraftPlan((own?.Version ?? 0) + 1, own?.Version, []);
         }
 
         var now = time.GetUtcNow();
@@ -71,6 +89,7 @@ public sealed partial class EngineRunDriver
             CheckpointAtCreation = run.Checkpoint,
             ReleaseVersionId = AgentStageScope.ReleaseVersionOf(run),
             PipelineRunId = run.Id,
+            Variant = variant,
             CreatedAt = now,
         };
         db.Artifacts.Add(stored);

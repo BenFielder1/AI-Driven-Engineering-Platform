@@ -171,6 +171,9 @@ builder.Services.AddSdlcJobHandlers();
 builder.Services.AddSdlcPipeline();
 builder.Services.AddCoachPipeline(); // FR-338–FR-341: the Impulse coaching pack
 builder.Services.AddCareersPipelines(); // FR-378–FR-390: the job applications pack
+builder.Services.AddStudioPipelines(); // FR-398–FR-405: the content studio pack
+builder.Services.AddForecastingPipelines(); // FR-407–FR-416: the forecasting desk pack and the Polymarket adapter
+builder.Services.AddMarketsPipelines(); // FR-418–FR-429: the market research desk pack and the Alpaca market data adapter
 
 // Artifacts: versions, approval, cascade, integrity, diff (FR-16–FR-21).
 builder.Services.AddScoped<ArtifactIntegrityGuard>();

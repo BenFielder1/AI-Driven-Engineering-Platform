@@ -3505,6 +3505,11 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("artifact_id");
 
+                    b.Property<string>("Branch")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("branch");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3580,11 +3585,6 @@ namespace Tevrin.Infrastructure.Migrations
 
                     b.HasIndex("AgentRunId", "Metric")
                         .HasDatabaseName("ix_outcome_scores_agent_run_id_metric");
-
-                    b.HasIndex("PipelineRunId", "Metric")
-                        .IsUnique()
-                        .HasDatabaseName("ux_outcome_scores_pipeline_run_id_metric_current")
-                        .HasFilter("metric_declared AND superseded_at IS NULL");
 
                     b.HasIndex("PipelineRunId", "ObservedAt")
                         .HasDatabaseName("ix_outcome_scores_pipeline_run_id_observed_at");
@@ -3904,6 +3904,10 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("outcome");
+
+                    b.Property<string>("OutcomeNotes")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("outcome_notes");
 
                     b.Property<Guid?>("ParentExecutionId")
                         .HasColumnType("uuid")

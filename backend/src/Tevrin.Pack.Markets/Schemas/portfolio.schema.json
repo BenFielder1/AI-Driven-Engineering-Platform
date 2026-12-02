@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portfolio",
+  "description": "The paper book the limits count against: what you say the desk holds. Tevrin never reads a broker.",
+  "type": "object",
+  "properties": {
+    "positions": {
+      "title": "Positions",
+      "description": "Up to 500 paper positions.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "title": "Position",
+        "description": "One paper position.",
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "title": "Symbol",
+            "description": "e.g. AAPL.",
+            "type": "string",
+            "pattern": "^[A-Z][A-Z.]{0,9}$"
+          },
+          "sector": {
+            "title": "Sector",
+            "description": "e.g. tech (compared case-insensitively with the request's sector).",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "valuePct": {
+            "title": "Value (%)",
+            "description": "Its value as a % of the paper book.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "symbol",
+          "sector",
+          "valuePct"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "positions"
+  ],
+  "additionalProperties": false
+}

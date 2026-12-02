@@ -12,6 +12,7 @@ import { applyFieldErrors, errorMessage } from '../../lib/errors'
 import { useDecidePipelineGate } from '../api/gate-hooks'
 import type { PipelineDefinition, RunGate } from '../api/types'
 import { GatePayloadView } from '../constructs/gate-payload'
+import { GateDescription } from './gate-description'
 
 /** DecidePipelineGateRequest.comment maxLength (the API's limit, as the project gate endpoints). */
 export const GATE_DECISION_COMMENT_MAX = 4000
@@ -60,7 +61,8 @@ export interface GateDecisionProps {
  * copy. Reject is a destructive confirmation (alertdialog, SPEC §7). Errors use the shared copy (`pipelineGateDecision`).
  *
  * FR-364: a gate with a payload shows it in the dialog too (the tool call or the exact external payload), so the
- * decider confirms what they saw; a variant pick says which variant is chosen.
+ * decider confirms what they saw; a variant pick says which variant is chosen. §7, FR-405: the gate's `description`
+ * from its definition shows as plain text above it.
  */
 export function GateDecision({ gate, action, gateLabel, copy, onClose, onDecided, fallbackFocusRef, choice, definition }: GateDecisionProps) {
   const decide = useDecidePipelineGate()
@@ -117,6 +119,7 @@ export function GateDecision({ gate, action, gateLabel, copy, onClose, onDecided
             ...(isSubmitted ? fieldErrorSummary(errors, { comment: commentId }) : []),
           ]}
         />
+        {gate.description && <GateDescription text={gate.description} />}
         <GatePayloadView gate={gate} definition={definition} variants={false} />
         <TextAreaField
           id={commentId}

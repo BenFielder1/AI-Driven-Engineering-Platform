@@ -189,6 +189,33 @@ public sealed record StageHandlerResult(StageHandlerOutcome Outcome, string? Mes
     /// <c>output</c> (an item's with its index). D-0.9.0-13: a top-level handler stage's output, stored as a version of the
     /// stage's <c>output</c> (schema-checked, as an agent's). <c>null</c>, or a stage with no <c>output</c>, stores nothing.</summary>
     public string? Output { get; init; }
+
+    /// <summary>FR-395 (0.9.0): declared outcomes the handler observed, each recorded on the run as a user's declared record
+    /// is (FR-374, §4.86), with source <c>stage:&lt;stageId&gt;</c>. Recorded when the handler completes, and by a
+    /// follow-up check that answers <see cref="StageHandlerOutcome.Waiting"/> too (a repeating check records each outcome as
+    /// it is reached); never for <see cref="StageHandlerOutcome.Failed"/>.</summary>
+    public IReadOnlyList<OutcomeObservation> Outcomes { get; init; } = [];
+}
+
+/// <summary>FR-395 (0.9.0): one declared outcome a handler observed, <c>{ metric, value, observedAt?, note? }</c>
+/// (<see cref="ObservedAt"/> defaults to the time the engine records it).</summary>
+public sealed record OutcomeObservation(string Metric, double Value)
+{
+    public DateTimeOffset? ObservedAt { get; init; }
+
+    public string? Note { get; init; }
+}
+
+/// <summary>FR-395, §4.86 (0.9.0): one current (not superseded) declared score of the run: the metric, the fan-out
+/// branch (<c>null</c> outside a fan-out target), the recorded value and the score.</summary>
+public sealed record CurrentOutcome(string Metric, string? Branch, double Value, double Score);
+
+/// <summary>FR-395, §4.86 (0.9.0): the fact every handler stage (main flow and follow-up) gets: the run's current declared
+/// scores, so a repeating handler can skip metrics it has already recorded.</summary>
+public sealed record OutcomesFact(IReadOnlyList<CurrentOutcome> Scores)
+{
+    /// <summary>Whether the run has a current score for <paramref name="metric"/> (any branch).</summary>
+    public bool Has(string metric) => Scores.Any(s => string.Equals(s.Metric, metric, StringComparison.Ordinal));
 }
 
 /// <summary>FR-280: the work of a code stage (<c>handler: &lt;pack&gt;.&lt;name&gt;</c>).</summary>

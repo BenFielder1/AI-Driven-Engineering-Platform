@@ -202,6 +202,8 @@ const agentRun = (stageId: string, agentKey: string, extra: Partial<Item> = {}):
   inputTruncated: false,
   output: `Output of ${agentKey}.`,
   outputTruncated: false,
+  // FR-393: the feedback the attempt was given (null: none).
+  feedback: null,
   ...extra,
 })
 
@@ -212,6 +214,8 @@ const entered = (stageId: string, extra: Partial<Item> = {}): Item => ({
   checkpoint: 1,
   exitedAt: null,
   outcome: null,
+  // The stage's latest failed job (`CODE: detail`), null when none.
+  error: null,
   ...extra,
 })
 
@@ -376,6 +380,24 @@ export function addTimelineItems(stored: StoredPipelineRun, items: Item[]) {
   const at = last ? Date.parse(last.at) : Date.parse(stored.run.startedAt)
   items.forEach((item, i) => {
     stored.timeline.push({ ...item, id: nextId(), at: new Date(at + (i + 1) * 1000).toISOString() })
+  })
+}
+
+/**
+ * FR-405, §7: the content studio's `publish_approval` gate with its definition's reviewer copy (the studio pack's
+ * `review` stage, `gate.description`).
+ */
+export const PUBLISH_APPROVAL_DESCRIPTION =
+  'Tevrin publishes nothing. Review the production pack, then record and publish the video yourself. Reject with a comment to send the script back to the writer.'
+
+/** FR-405: a pending studio `publish_approval` gate carrying its description. */
+export function addPublishApprovalGate(stored: StoredPipelineRun): Gate {
+  return addPipelineGate(stored, {
+    type: 'publish_approval',
+    title: 'Publish approval',
+    artifactKey: 'production_pack',
+    artifactVersion: 1,
+    description: PUBLISH_APPROVAL_DESCRIPTION,
   })
 }
 

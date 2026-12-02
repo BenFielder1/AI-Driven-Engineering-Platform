@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Title and thumbnail",
+  "description": "One title and thumbnail concept, with the description and the facts its numbers come from.",
+  "type": "object",
+  "properties": {
+    "title": {
+      "title": "Title",
+      "description": "The video title (20–70 characters).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "thumbnailText": {
+      "title": "Thumbnail text",
+      "description": "The words on the thumbnail (1–5 words).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "thumbnailBrief": {
+      "title": "Thumbnail brief",
+      "description": "What the thumbnail shows, for whoever makes it (at most 500 characters).",
+      "type": "string",
+      "maxLength": 2000
+    },
+    "description": {
+      "title": "Description",
+      "description": "The video description (at most 1,000 characters).",
+      "type": "string",
+      "maxLength": 4000
+    },
+    "factIds": {
+      "title": "Facts",
+      "description": "The research facts the title, thumbnail and description rest on.",
+      "type": "array",
+      "items": { "title": "Fact", "description": "A fact id (f1…).", "type": "string" }
+    }
+  },
+  "required": [
+    "title",
+    "thumbnailText",
+    "thumbnailBrief",
+    "description",
+    "factIds"
+  ]
+}

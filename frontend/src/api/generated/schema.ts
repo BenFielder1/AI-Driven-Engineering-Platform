@@ -6279,6 +6279,11 @@ export interface components {
             supersededAt?: null | string;
             /** @description FR-374: the note recorded with a declared outcome, or `null`. */
             note?: null | string;
+            /**
+             * @description FR-396 (0.9.0): the fan-out branch a declared score is about (the agent key, or `sample-&lt;n&gt;`);
+             *                 `null` for every other target and for free-form scores.
+             */
+            branch?: null | string;
         };
         /**
          * @description FR-353, §4.74: how an outcome score is computed. Wire values: `number`, `probability_brier`.
@@ -6501,10 +6506,17 @@ export interface components {
             /** Format: int32 */
             count: null | number;
         };
-        /** @description FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. `7d`). */
+        /**
+         * @description FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. `7d`). FR-394: or,
+         *                 for a repeating follow-up (empty `after`), its interval `every` and length `for`.
+         */
         PipelineFollowUpDefinitionDto: {
             stage: string;
             after: string[];
+            /** @description FR-394: the repeat interval (e.g. `1d`); `null` for a one-off follow-up. */
+            every?: null | string;
+            /** @description FR-394: how long the repeat keeps checking (e.g. `400d`); `null` for a one-off follow-up. */
+            for?: null | string;
         };
         /**
          * @description FR-301: a gate of a run. `stageId` is the stage that declares the gate type (when one does);
@@ -6574,6 +6586,11 @@ export interface components {
                 handler?: null | string;
                 payload?: null | string;
             };
+            /**
+             * @description 0.9.0 (§7, FR-405): the copy the gate shows its reviewer, from the `gate.description` of the stage that
+             *                 declares the gate type in the run's pinned definition; `null` when it gives none (or no stage declares it).
+             */
+            description?: null | string;
         };
         /**
          * @description FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller
@@ -6802,7 +6819,54 @@ export interface components {
                 /** Format: date-time */
                 exitedAt: null | string;
                 outcome: null | string;
+                /**
+                 * @description FR-394 (0.9.0): a repeating follow-up's checks that have run, oldest first (the row itself is check 1);
+                 *                 `null` for a one-off follow-up.
+                 */
+                checks?: null | {
+                    /** Format: int32 */
+                    check: number;
+                    label: string;
+                    /** Format: date-time */
+                    dueAt: string;
+                    /** Format: uuid */
+                    stageExecutionId: string;
+                    /** Format: date-time */
+                    enteredAt: string;
+                    /** Format: date-time */
+                    exitedAt: null | string;
+                    outcome: null | string;
+                }[];
+                /**
+                 * Format: date-time
+                 * @description FR-394: a repeating follow-up's pending check's due time; `null` while a check runs, once it has
+                 *                 stopped, before the run completes, and for a one-off follow-up.
+                 */
+                nextDueAt?: null | string;
+                /**
+                 * @description FR-394: how a repeating follow-up stopped: `completed`, `followup_expired`,
+                 *                 `followup_failed` or `cancelled`; `null` while it goes on, and for a one-off follow-up.
+                 */
+                endState?: null | string;
             }[];
+        };
+        /**
+         * @description FR-394 (0.9.0): one check of a repeating follow-up: its number (from 1), label (`followup:&lt;every&gt;#&lt;n&gt;`),
+         *                 due time, and its stage execution's times and outcome (`waiting`, `failed`, or the end state).
+         */
+        PipelineRunFollowUpCheckDto: {
+            /** Format: int32 */
+            check: number;
+            label: string;
+            /** Format: date-time */
+            dueAt: string;
+            /** Format: uuid */
+            stageExecutionId: string;
+            /** Format: date-time */
+            enteredAt: string;
+            /** Format: date-time */
+            exitedAt: null | string;
+            outcome: null | string;
         };
         /**
          * @description FR-354, FR-363: one follow-up of a run: its stage and label (`followup:&lt;duration&gt;`), when it is due
@@ -6820,6 +6884,22 @@ export interface components {
             /** Format: date-time */
             exitedAt: null | string;
             outcome: null | string;
+            /**
+             * @description FR-394 (0.9.0): a repeating follow-up's checks that have run, oldest first (the row itself is check 1);
+             *                 `null` for a one-off follow-up.
+             */
+            checks?: null | components["schemas"]["PipelineRunFollowUpCheckDto"][];
+            /**
+             * Format: date-time
+             * @description FR-394: a repeating follow-up's pending check's due time; `null` while a check runs, once it has
+             *                 stopped, before the run completes, and for a one-off follow-up.
+             */
+            nextDueAt?: null | string;
+            /**
+             * @description FR-394: how a repeating follow-up stopped: `completed`, `followup_expired`,
+             *                 `followup_failed` or `cancelled`; `null` while it goes on, and for a one-off follow-up.
+             */
+            endState?: null | string;
         };
         /** @description FR-352: a project-scope artifact version a run pinned. */
         PipelineRunPinDto: {
@@ -6959,6 +7039,11 @@ export interface components {
             type: string;
             modes: components["schemas"]["ApprovalMode"][];
             approves: null | string;
+            /**
+             * @description 0.9.0 (§7): the gate's copy for its reviewer, from the definition's `gate.description`; `null`
+             *                 when the definition gives none.
+             */
+            description?: null | string;
         };
         /**
          * @description A way out of a stage: `kind` is `next`, `on_success`, `on_reject` or `loop`.
@@ -6998,9 +7083,10 @@ export interface components {
          *                 fields belong to kinds:
          *                 * transition: fromStage, toStage, transitionKind, checkpoint, reason.
          *     * stage_entered: stageId, iteration, checkpoint, exitedAt, outcome; FR-363:
-         *                 branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings.
+         *                 branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings; 0.9.0:
+         *                 error when the stage failed.
          *     * agent_run: stageId, agentKey, agentRunStatus, model, promptVersion,
-         *                 tokens, cost, durationMs, latencyMs, error; FR-363: itemIndex, turnIndex,
+         *                 tokens, cost, durationMs, latencyMs, error, FR-393: feedback; FR-363: itemIndex, turnIndex,
          *                 turnRole; in the replay also input, inputTruncated, output and outputTruncated.
          *     * gate_created / gate_decided: gateId, gateType, gateStatus, decision,
          *                 comment.
@@ -7039,7 +7125,19 @@ export interface components {
             durationMs?: null | number;
             /** Format: int64 */
             latencyMs?: null | number;
+            /**
+             * @description On an `agent_run`, the agent run's error. SPEC §6 (0.9.0): on a `stage_entered`, the stage error
+             *                 when its newest `stage.run` job failed, as `CODE: detail` (e.g. `MARKET_DATA_NOT_FOUND: …`),
+             *                 secret-redacted and capped at 8,000 characters; `null` otherwise.
+             */
             error?: null | string;
+            /**
+             * @description FR-393 (0.9.0): on an `agent_run`, the feedback the attempt was given (a backward move's
+             *                 `Sent back by …` / `Vetoed at …` block, a gate rejection's comment, `validate` findings),
+             *                 secret-redacted and at most 8,000 characters (`TimelineItems.MaxFeedbackLength`; a longer one is cut and ends in `…`); on the
+             *                 timeline and the replay. `null` when there was none, and on every other kind.
+             */
+            feedback?: null | string;
             /** @description Replay only: the rendered prompt and messages, redacted (D-0.7.0-16); `null` for runs before 0.7.0. */
             input?: null | string;
             /**
@@ -7096,6 +7194,11 @@ export interface components {
              *                 stopped; `null` otherwise.
              */
             vetoFindings?: null | string[];
+            /**
+             * @description FR-395 (0.9.0): on a stage execution, the declared outcomes its handler returned that couldn't be recorded
+             *                 (`OUTCOME_TARGET_MISSING: &lt;reason&gt;`); `null` when there are none.
+             */
+            outcomeNotes?: null | string[];
             /**
              * Format: int32
              * @description FR-356, FR-363: a conversation turn's 1-based index and its participant's role.

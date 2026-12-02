@@ -114,6 +114,15 @@ public class FollowUpDefinitionTests
             scheduled);
     }
 
+    /// <summary>D-0.9.0-30: a run that ended vetoed decided nothing and schedules no follow-ups; any other completion
+    /// schedules them all.</summary>
+    [Theory]
+    [InlineData(null, 3)]
+    [InlineData("completed", 3)]
+    [InlineData(RunDriverRules.VetoedOutcome, 0)]
+    public void FR354_a_vetoed_run_schedules_no_followups(string? outcome, int expected) =>
+        Assert.Equal(expected, FollowUpRules.Schedule(Load(Yaml), DateTimeOffset.UnixEpoch, outcome).Count);
+
     [Fact]
     public void FR354_a_definition_without_followups_schedules_none() =>
         Assert.Empty(FollowUpRules.Schedule(Load(Minimal), DateTimeOffset.UnixEpoch));
@@ -230,8 +239,17 @@ public class FollowUpDefinitionTests
     [Fact]
     public void FR354_outcome_scores_render_one_line_each()
     {
-        Assert.Equal("(none)", FollowUpRules.RenderScores([]));
+        Assert.Equal("(none)", FollowUpRules.RenderScores(Array.Empty<(string, double)>()));
         Assert.Equal("accuracy: 0.25\nrevenue: 1200", FollowUpRules.RenderScores([("accuracy", 0.25), ("revenue", 1200)]));
+    }
+
+    [Fact]
+    public void FR396_outcome_scores_render_a_branch_as_with_outcomes_does_and_others_unchanged()
+    {
+        Assert.Equal("(none)", FollowUpRules.RenderScores(Array.Empty<(string, string?, double)>()));
+        Assert.Equal(
+            "hit (forecaster-trend): 0.04\nrevenue: 1200",
+            FollowUpRules.RenderScores([("hit", (string?)"forecaster-trend", 0.04), ("revenue", null, 1200)]));
     }
 
     [Fact]

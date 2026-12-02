@@ -135,8 +135,21 @@ export const itemLabel = (index: number) => `Item ${String(index + 1)}`
  */
 export const branchLabel = (branch: string) => (/^\d+$/.test(branch) ? `Branch ${String(Number(branch) + 1)}` : `Branch ${branch}`)
 
-/** FR-354, FR-363: a follow-up label (`followup:7d`) as words ("Follow-up after 7d"); other labels as they are. */
+/** FR-394: a repeating follow-up check label (`followup:1d#3`): its interval and check number; `null` for other labels. */
+export function readCheckLabel(label: string): { every: string; check: number } | null {
+  const match = /^followup:(.+)#(\d+)$/.exec(label)
+  return match?.[1] && match[2] ? { every: match[1], check: Number(match[2]) } : null
+}
+
+/**
+ * FR-354, FR-363: a follow-up label (`followup:7d`) as words ("Follow-up after 7d"); FR-394: a repeating check
+ * (`followup:1d#3`) as "Check 3 (every 1d)". Other labels as they are.
+ */
 export function followUpLabel(label: string): string {
+  const check = readCheckLabel(label)
+  if (check) {
+    return `Check ${String(check.check)} (every ${check.every})`
+  }
   const after = /^followup:(.+)$/.exec(label)?.[1]
   return after ? `Follow-up after ${after}` : label
 }

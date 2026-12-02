@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bear case",
+  "description": "The bear analyst's case.",
+  "type": "object",
+  "properties": {
+    "thesis": {
+      "title": "Thesis",
+      "description": "The case in a few sentences (at most 4,000 characters).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "points": {
+      "title": "Points",
+      "description": "2–10 grounded points (§4.98).",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 10,
+      "items": {
+        "title": "Point",
+        "description": "One claim and what grounds it.",
+        "type": "object",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "description": "The claim. Every number in it must be in its refs (window lengths such as 50-day aside).",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "refs": {
+            "title": "Refs",
+            "description": "What grounds it: price:<field> (a numeric price snapshot field), news:<id> (a pasted news item), or in a rebuttal case:<n> (the n-th point of the other side's case).",
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "title": "Ref",
+              "description": "One ref.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "text",
+          "refs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "risks": {
+      "title": "Risks",
+      "description": "Up to 10 risks to this case.",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "title": "Item",
+        "description": "One item.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    },
+    "targetPct": {
+      "title": "Target (%)",
+      "description": "The move the case expects over its horizon, if any.",
+      "type": "number",
+      "minimum": -100,
+      "maximum": 1000
+    }
+  },
+  "required": [
+    "thesis",
+    "points",
+    "risks"
+  ]
+}

@@ -157,7 +157,7 @@ export const jobDigestDefinition: Definition = {
 
 export const careersDefinitions = [jobApplicationDefinition, jobDigestDefinition]
 
-const entered = (stageId: string, exitedAt: string | null = null): Item => ({ kind: 'stage_entered', stageId, iteration: 1, checkpoint: 1, exitedAt, outcome: null })
+const entered = (stageId: string, exitedAt: string | null = null): Item => ({ kind: 'stage_entered', stageId, iteration: 1, checkpoint: 1, exitedAt, outcome: null, error: null })
 const agentRun = (stageId: string, agentKey: string, output: string): Item => ({
   kind: 'agent_run',
   stageId,
@@ -175,6 +175,8 @@ const agentRun = (stageId: string, agentKey: string, output: string): Item => ({
   inputTruncated: false,
   output,
   outputTruncated: false,
+  // FR-393: the feedback the attempt was given (null: none).
+  feedback: null,
 })
 const version = (artifactKey: string, artifactStatus: Schemas['ArtifactStatus']): Item => ({
   kind: 'artifact_version',

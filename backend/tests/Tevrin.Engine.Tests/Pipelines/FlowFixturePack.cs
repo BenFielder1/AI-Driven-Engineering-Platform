@@ -59,7 +59,16 @@ public sealed class FlowFixturePack(string pipelineId) : IPipelinePack
     /// <summary>FR-377 (M75): <c>fixture-factcheck</c>'s guard, run before the fact-checker validator agent.</summary>
     public const string ArticleCompleteGuard = "flow.article-complete";
 
-    public static IReadOnlyList<string> All { get; } = [Parallel, Veto, Forecast, Editorial, Variants, FactCheck, Postmortem, Qa, CallSim, Trends, OnCall, Outcomes];
+    /// <summary>FR-394 (M78): a handler forecast, then a handler follow-up checking the resolution every day for 3 days.</summary>
+    public const string Recheck = "fixture-recheck";
+
+    /// <summary>FR-394: <c>fixture-recheck</c>'s main-flow handler.</summary>
+    public const string RecheckForecastHandler = "flow.recheck-forecast";
+
+    /// <summary>FR-394: <c>fixture-recheck</c>'s repeating follow-up handler.</summary>
+    public const string RecheckCheckHandler = "flow.recheck-check";
+
+    public static IReadOnlyList<string> All { get; } = [Parallel, Veto, Forecast, Editorial, Variants, FactCheck, Postmortem, Qa, CallSim, Trends, OnCall, Outcomes, Recheck];
 
     public static IReadOnlyList<string> Prompts { get; } =
     [
@@ -84,7 +93,7 @@ public sealed class FlowFixturePack(string pipelineId) : IPipelinePack
     public static PackCatalog Catalog { get; } = new()
     {
         Guards = [PositionLimitGuard, ForecastSpreadGuard, CallResolvedGuard, ArticleCompleteGuard, PostingDuplicateGuard],
-        Handlers = [QaTallyHandler],
+        Handlers = [QaTallyHandler, RecheckForecastHandler, RecheckCheckHandler],
         JobTypes = JobTypes,
         Tools = [ReadLogsTool, RestartPodTool],
         ToolTiers = new Dictionary<string, ToolTier>(StringComparer.Ordinal)
@@ -161,6 +170,8 @@ public sealed class FlowFixturePack(string pipelineId) : IPipelinePack
         registry.AddGuard(ArticleCompleteGuard);
         registry.AddGuard(PostingDuplicateGuard);
         registry.AddStageHandler(QaTallyHandler);
+        registry.AddStageHandler(RecheckForecastHandler);
+        registry.AddStageHandler(RecheckCheckHandler);
 
         // FR-358: the on-call tools with their tiers.
         registry.AddTool(ReadLogsTool, ToolTier.Read);

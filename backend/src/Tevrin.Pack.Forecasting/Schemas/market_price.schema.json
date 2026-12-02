@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Market price",
+  "description": "The market's Yes price when the run read it. The forecasters never see it.",
+  "type": "object",
+  "properties": {
+    "yesPrice": { "title": "Yes price", "description": "The Yes outcome's price (0–1).", "type": "number", "minimum": 0, "maximum": 1 },
+    "volume": { "title": "Volume", "description": "The market's traded volume, if known.", "type": ["number", "null"], "minimum": 0 },
+    "fetchedAt": { "title": "Read at", "description": "When the price was read (UTC).", "type": "string", "maxLength": 40 }
+  },
+  "required": ["yesPrice", "volume", "fetchedAt"],
+  "additionalProperties": false
+}

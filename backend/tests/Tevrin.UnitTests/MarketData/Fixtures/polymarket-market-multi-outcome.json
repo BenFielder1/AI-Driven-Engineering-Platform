@@ -1,0 +1,22 @@
+{
+  "id": "512345",
+  "question": "Which London borough is wettest this week?",
+  "conditionId": "0x5f1c0e2a9b7d4c3e8f6a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a",
+  "slug": "which-london-borough-is-wettest",
+  "resolutionSource": "https://www.metoffice.gov.uk/",
+  "endDate": "2031-06-30T12:00:00Z",
+  "startDate": "2026-11-20T09:00:00Z",
+  "image": "https://polymarket-upload.s3.us-east-2.amazonaws.com/london-rain.png",
+  "description": "This market resolves Yes if the Met Office records rain at Heathrow on Friday. Otherwise it resolves No.",
+  "outcomes": "[\"Camden\", \"Hackney\", \"Lambeth\"]",
+  "outcomePrices": "[\"0.3\", \"0.3\", \"0.4\"]",
+  "volume": "125000.5",
+  "volumeNum": 125000.5,
+  "liquidity": "8400.25",
+  "active": true,
+  "closed": false,
+  "archived": false,
+  "enableOrderBook": true,
+  "clobTokenIds": "[\"1111\", \"2222\"]",
+  "umaResolutionStatus": null
+}

@@ -297,6 +297,7 @@ public static class TevrinEngineModel
             b.Property(e => e.Branch).HasMaxLength(IdMaxLength);
             b.Property(e => e.Variant).HasMaxLength(IdMaxLength);
             b.Property(e => e.VetoFindings).HasColumnType("jsonb");
+            b.Property(e => e.OutcomeNotes).HasColumnType("jsonb");
             // FR-354: the follow-up label (followup:<duration>), null for the main flow.
             b.Property(e => e.FollowUp).HasColumnName("followup").HasMaxLength(IdMaxLength);
             b.HasIndex(e => new { e.PipelineRunId, e.StageId, e.Branch, e.ItemIndex });
@@ -472,13 +473,15 @@ public static class TevrinEngineModel
             // agent_run_id and groups by metric.
             b.HasIndex(o => new { o.AgentRunId, o.Metric });
 
-            // FR-374, §5 (0.9.0): one current declared score per run and metric; a later record supersedes the earlier.
+            // FR-374, §5 (0.9.0): a later record of a declared metric supersedes the earlier.
             b.Property(o => o.MetricDeclared).HasDefaultValue(false).IsRequired();
             b.Property(o => o.Note).HasMaxLength(Tevrin.Engine.Domain.Outcomes.DeclaredOutcomeRules.NoteMaxLength);
-            b.HasIndex(o => new { o.PipelineRunId, o.Metric })
-                .IsUnique()
-                .HasFilter("metric_declared AND superseded_at IS NULL")
-                .HasDatabaseName("ux_outcome_scores_pipeline_run_id_metric_current");
+
+            // FR-396 (0.9.0): one current declared score per run, metric and fan-out branch. The unique index is on an
+            // expression, (pipeline_run_id, metric, coalesce(branch, '')) where metric_declared and superseded_at is null,
+            // which EF can't model: the M78OutcomeBranches migration creates it as SQL
+            // (ux_outcome_scores_run_metric_branch_current), so it isn't declared here.
+            b.Property(o => o.Branch).HasMaxLength(Tevrin.Engine.Domain.Outcomes.DeclaredOutcomeTargets.BranchMaxLength);
         });
 
         builder.Entity<WebhookDelivery>(b =>

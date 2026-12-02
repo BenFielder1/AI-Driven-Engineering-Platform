@@ -178,6 +178,7 @@ public sealed partial class EngineRunDriver
             throw new JobFailedException($"Map item handler '{handler}' can't wait; an item's work finishes in its job.", transient: false, EngineErrorCodes.Validation);
         }
 
+        ThrowIfOutcomesInMap(handler, handled);
         if (handled.Output is { } output)
         {
             await StoreMapOutputAsync(run, stage, definition, output, index, item.EnteredAt, cancellationToken);
@@ -328,6 +329,7 @@ public sealed partial class EngineRunDriver
                     return;
                 }
 
+                ThrowIfOutcomesInMap(handler, handled);
                 output = handled.Output;
                 if (output is not null)
                 {
@@ -514,4 +516,13 @@ public sealed partial class EngineRunDriver
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run {PipelineRunId} map stage {StageId}: every item has finished")]
     private static partial void LogMapDone(ILogger logger, Guid pipelineRunId, string stageId);
+
+    /// <summary>FR-395: a map item or reduce handler's outcomes fail it with <c>VALIDATION</c>.</summary>
+    private static void ThrowIfOutcomesInMap(string handler, StageHandlerResult handled)
+    {
+        if (Domain.Outcomes.DeclaredOutcomeTargets.RefusedInMap(handler, handled.Outcomes) is { } refused)
+        {
+            throw new JobFailedException(refused.Message, transient: false, refused.Code);
+        }
+    }
 }

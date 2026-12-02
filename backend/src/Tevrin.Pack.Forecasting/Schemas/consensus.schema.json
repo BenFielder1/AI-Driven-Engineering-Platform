@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Consensus",
+  "description": "The desk's combined forecast and how it compares with the market (forecasting.combine, §4.94).",
+  "type": "object",
+  "properties": {
+    "probability": { "title": "Probability", "description": "The mean of the forecasters' probabilities.", "type": "number", "minimum": 0, "maximum": 1 },
+    "spread": { "title": "Spread", "description": "The highest forecast minus the lowest.", "type": "number", "minimum": 0, "maximum": 1 },
+    "edge": { "title": "Edge", "description": "The probability minus the market's Yes price.", "type": "number", "minimum": -1, "maximum": 1 },
+    "stance": { "title": "Stance", "description": "Against the market.", "enum": ["above_market", "below_market", "in_line"] },
+    "disagreement": { "title": "Disagreement", "description": "Whether the spread is 0.25 or more.", "type": "boolean" },
+    "branches": {
+      "title": "Forecasters",
+      "description": "Each forecaster's probability and confidence.",
+      "type": "array",
+      "items": {
+        "title": "Forecaster",
+        "description": "One forecaster's answer.",
+        "type": "object",
+        "properties": {
+          "agent": { "title": "Agent", "description": "The forecaster's agent key.", "type": "string" },
+          "probability": { "title": "Probability", "description": "Its probability.", "type": "number", "minimum": 0, "maximum": 1 },
+          "confidence": { "title": "Confidence", "description": "Its confidence.", "type": "string" }
+        },
+        "required": ["agent", "probability", "confidence"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["probability", "spread", "edge", "stance", "disagreement", "branches"],
+  "additionalProperties": false
+}

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Grade",
+  "description": "One grade check (§4.100): the trading days since the entry date and the returns reached.",
+  "type": "object",
+  "properties": {
+    "barsAfterEntry": {
+      "title": "Trading days",
+      "description": "Finished daily bars dated after the entry date.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "returns": {
+      "title": "Returns",
+      "description": "Each return reached, in %, to 2 places.",
+      "type": "object",
+      "properties": {
+        "return_1d": {
+          "title": "return_1d",
+          "description": "The close after 1 trading days against the entry close (%).",
+          "type": "number"
+        },
+        "return_5d": {
+          "title": "return_5d",
+          "description": "The close after 5 trading days against the entry close (%).",
+          "type": "number"
+        },
+        "return_20d": {
+          "title": "return_20d",
+          "description": "The close after 20 trading days against the entry close (%).",
+          "type": "number"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "barsAfterEntry",
+    "returns"
+  ],
+  "additionalProperties": false
+}

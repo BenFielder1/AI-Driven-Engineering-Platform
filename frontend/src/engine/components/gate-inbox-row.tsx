@@ -7,6 +7,7 @@ import type { GateInboxItem, PipelineDefinition, PipelineSummary } from '../api/
 import { GatePayloadView, knownPayload, PAYLOAD_KINDS, payloadKindLabel } from '../constructs/gate-payload'
 import { formatAge, formatDateTime } from '../format'
 import { definitionLabels } from '../labels'
+import { GateDescription } from './gate-description'
 
 /** The host's routing for the inbox (FR-304: the engine has no routes of its own). */
 export interface GateInboxLinks {
@@ -127,6 +128,8 @@ export function GateInboxRow({
           {kindLabel && <Badge tone="info">{kindLabel}</Badge>}
           {gate.overdue && <Badge tone="warning">Overdue</Badge>}
         </div>
+        {/* §7, FR-405: the gate's reviewer copy from its definition, as plain text. */}
+        {gate.description && <GateDescription text={gate.description} />}
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           <dt className="text-muted-foreground">Project</dt>
           <dd className="min-w-0 break-words">{item.projectName}</dd>

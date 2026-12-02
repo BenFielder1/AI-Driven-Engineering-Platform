@@ -43,6 +43,10 @@ public sealed class StageExecution
     /// <summary>FR-343–FR-349, §5: the veto findings (JSON) when a veto stage stopped the run; null otherwise.</summary>
     public string? VetoFindings { get; set; }
 
+    /// <summary>FR-395 (0.9.0): notes about declared outcomes the stage's handler returned but the engine couldn't record
+    /// (JSON array of <c>OUTCOME_TARGET_MISSING: &lt;reason&gt;</c>); null when there are none. Not veto findings.</summary>
+    public string? OutcomeNotes { get; set; }
+
     /// <summary>FR-354, §5: the follow-up label (<c>followup:&lt;duration&gt;</c>) of an execution run after the run completed;
     /// null for the main flow.</summary>
     public string? FollowUp { get; init; }

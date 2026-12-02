@@ -5,7 +5,10 @@ using Tevrin.Engine.Domain;
 using Tevrin.Engine.Runtime;
 using Tevrin.Pack.Careers;
 using Tevrin.Pack.Coach;
+using Tevrin.Pack.Forecasting;
+using Tevrin.Pack.Markets;
 using Tevrin.Pack.Sdlc;
+using Tevrin.Pack.Studio;
 
 namespace Tevrin.Engine.Tests.Architecture;
 
@@ -94,6 +97,15 @@ public class EngineDependencyTests
 
         // FR-378 (0.9.0): the careers pack.
         ("Tevrin.Pack.Careers", typeof(CareersPack).Assembly),
+
+        // FR-398 (0.9.0): the content studio pack.
+        ("Tevrin.Pack.Studio", typeof(StudioPack).Assembly),
+
+        // FR-407 (0.9.0): the forecasting desk pack.
+        ("Tevrin.Pack.Forecasting", typeof(ForecastingPack).Assembly),
+
+        // FR-418 (0.9.0): the market research desk pack.
+        ("Tevrin.Pack.Markets", typeof(MarketsPack).Assembly),
     ];
 
     [Fact]
@@ -133,6 +145,52 @@ public class EngineDependencyTests
     {
         var offending = EngineProjects
             .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Careers", StringComparer.OrdinalIgnoreCase))
+            .Select(p => p.Project)
+            .ToList();
+
+        Assert.Empty(offending);
+    }
+
+    [Fact]
+    public void FR398_no_engine_assembly_references_the_studio_pack()
+    {
+        var offending = EngineProjects
+            .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Studio", StringComparer.OrdinalIgnoreCase))
+            .Select(p => p.Project)
+            .ToList();
+
+        Assert.Empty(offending);
+    }
+
+    [Fact]
+    public void FR407_no_engine_assembly_references_the_forecasting_pack()
+    {
+        var offending = EngineProjects
+            .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Forecasting", StringComparer.OrdinalIgnoreCase))
+            .Select(p => p.Project)
+            .ToList();
+
+        Assert.Empty(offending);
+    }
+
+    [Fact]
+    public void FR418_no_engine_assembly_references_the_markets_pack()
+    {
+        var offending = EngineProjects
+            .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Markets", StringComparer.OrdinalIgnoreCase))
+            .Select(p => p.Project)
+            .ToList();
+
+        Assert.Empty(offending);
+    }
+
+    /// <summary>SPEC §8 (0.9.0): the packs make no HTTP calls; market data and the like come through interfaces the host
+    /// implements.</summary>
+    [Fact]
+    public void Section_8_no_pack_references_System_Net_Http()
+    {
+        var offending = PackProjects
+            .Where(p => References(p.Project, p.Assembly).Any(r => r.StartsWith("System.Net.Http", StringComparison.OrdinalIgnoreCase)))
             .Select(p => p.Project)
             .ToList();
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Artifacts;
@@ -121,7 +122,7 @@ public sealed class PipelineRunReader(
 
     /// <summary>
     /// FR-354, FR-363: the run's follow-ups in declared order. A completed run scheduled each at its completion
-    /// (<see cref="FollowUpRules.Schedule"/>, the due times the driver queued); before that they have no due time. A
+    /// (<see cref="FollowUpRules.Schedule(PipelineDefinition, DateTimeOffset, string)"/>, the due times the driver queued); before that they have no due time. A
     /// follow-up that has run has its stage execution (matched by stage and label).
     /// </summary>
     private async Task<IReadOnlyList<PipelineRunFollowUpDto>> FollowUpsAsync(PipelineRun run, PipelineDefinition definition, CancellationToken cancellationToken)
@@ -131,24 +132,91 @@ public sealed class PipelineRunReader(
             return [];
         }
 
-        var due = run.Status == GenericRunStatus.Completed && run.CompletedAt is { } completedAt
-            ? FollowUpRules.Schedule(definition, completedAt)
-            : [.. from f in definition.FollowUps
-                  from after in f.After
-                  where FollowUpRules.ParseDuration(after) is not null
-                  select new ScheduledFollowUp(f.Stage, FollowUpRules.Label(after), default)];
+        // FR-394: a repeating follow-up's row is its first check; its checks, next due time and end state are added.
+        // D-0.9.0-30: a run that ended vetoed scheduled none, so it lists none.
+        var due = FollowUpRules.Schedule(definition, run.Status == GenericRunStatus.Completed && run.CompletedAt is { } completedAt ? completedAt : default, run.Outcome);
         var runId = run.Id;
         var ran = await db.StageExecutions.AsNoTracking()
             .Where(e => e.PipelineRunId == runId && e.FollowUp != null)
             .Select(e => new { e.Id, e.StageId, e.FollowUp, e.EnteredAt, e.ExitedAt, e.Outcome })
             .ToListAsync(cancellationToken);
         var scheduled = run.Status == GenericRunStatus.Completed && run.CompletedAt is not null;
-        return [.. due.Select(f =>
+        List<(StageRunPayload Payload, bool Cancelled)>? cancelledOrPending = null;
+        var followUps = new List<PipelineRunFollowUpDto>();
+        foreach (var f in due)
         {
             var execution = ran.Where(e => e.StageId == f.Stage && e.FollowUp == f.Label).OrderByDescending(e => e.EnteredAt).FirstOrDefault();
-            return new PipelineRunFollowUpDto(
+            var dto = new PipelineRunFollowUpDto(
                 f.Stage, f.Label, scheduled ? f.DueAt : null, execution?.Id, execution?.EnteredAt, execution?.ExitedAt, execution?.Outcome);
-        })];
+            if (FollowUpRules.ReadCheckLabel(f.Label) is not { } first
+                || FollowUpRules.EntryOf(definition, f.Stage) is not { } entry
+                || FollowUpRules.Repeat(entry) is not { } repeat)
+            {
+                followUps.Add(dto);
+                continue;
+            }
+
+            // FR-394: every check that has run (the latest execution per check number), and where the series stands.
+            var checks = ran
+                .Select(e => (e.Id, e.StageId, e.EnteredAt, e.ExitedAt, e.Outcome, Read: FollowUpRules.ReadCheckLabel(e.FollowUp)))
+                .Where(e => e.StageId == f.Stage && e.Read is { } read && string.Equals(read.Every, first.Every, StringComparison.Ordinal))
+                .GroupBy(e => e.Read!.Value.Check)
+                .Select(g => g.MaxBy(e => e.EnteredAt))
+                .OrderBy(e => e.Read!.Value.Check)
+                .Select(e => new PipelineRunFollowUpCheckDto(
+                    e.Read!.Value.Check,
+                    FollowUpRules.CheckLabel(first.Every, e.Read.Value.Check),
+                    FollowUpRules.CheckDueAt(run.CompletedAt ?? e.EnteredAt, repeat.Every, e.Read.Value.Check),
+                    e.Id,
+                    e.EnteredAt,
+                    e.ExitedAt,
+                    e.Outcome))
+                .ToList();
+            FollowUpProgress? progress = null;
+            if (scheduled)
+            {
+                cancelledOrPending ??= await FollowUpJobsAsync(run, cancellationToken);
+                var jobs = cancelledOrPending;
+                progress = FollowUpRules.Progress(
+                    repeat,
+                    run.CompletedAt!.Value,
+                    [.. checks.Select(c => new FollowUpCheckRecord(c.Check, c.Outcome, c.ExitedAt))],
+                    n => IsCancelled(jobs, f.Stage, FollowUpRules.CheckLabel(first.Every, n)));
+            }
+
+            followUps.Add(dto with { Checks = checks, NextDueAt = progress?.NextDueAt, EndState = progress?.EndState });
+        }
+
+        return followUps;
+    }
+
+    /// <summary>FR-394: the run's follow-up <c>stage.run</c> jobs queued at or after its completion that are pending or
+    /// were cancelled: each payload, and whether it was cancelled.</summary>
+    private async Task<List<(StageRunPayload Payload, bool Cancelled)>> FollowUpJobsAsync(PipelineRun run, CancellationToken cancellationToken)
+    {
+        var (projectId, runId, since) = (run.ProjectId, run.Id, run.CompletedAt!.Value);
+
+        // Narrowed to this run's jobs in SQL (jsonb containment on the payload's runId), so the run list stays cheap.
+        var mine = JsonSerializer.Serialize(new { runId });
+        var rows = await db.Jobs.AsNoTracking()
+            .Where(j => j.ProjectId == projectId && j.Type == EngineJobTypes.StageRun && j.CreatedAt >= since
+                && (j.Status == JobStatus.Cancelled || j.Status == JobStatus.Queued || j.Status == JobStatus.Running)
+                && EF.Functions.JsonContains(j.Payload, mine))
+            .Select(j => new { j.Payload, j.Status })
+            .ToListAsync(cancellationToken);
+        return [.. rows
+            .Select(j => (Payload: StageRunPayload.Parse(j.Payload), j.Status))
+            .Where(j => j.Payload is { FollowUp: not null } p && p.RunId == runId)
+            .Select(j => (j.Payload!, j.Status == JobStatus.Cancelled))];
+    }
+
+    /// <summary>FR-394: whether check <paramref name="label"/> of <paramref name="stage"/> was cancelled: it has a cancelled
+    /// job and none pending.</summary>
+    private static bool IsCancelled(List<(StageRunPayload Payload, bool Cancelled)> jobs, string stage, string label)
+    {
+        var mine = jobs.Where(j => string.Equals(j.Payload.FollowUpStage, stage, StringComparison.Ordinal)
+            && string.Equals(j.Payload.FollowUp, label, StringComparison.Ordinal)).ToList();
+        return mine.Count > 0 && mine.All(j => j.Cancelled);
     }
 
     /// <summary>FR-300: the run's stages in definition order (none when its definition can't be resolved).</summary>

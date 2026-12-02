@@ -20,6 +20,8 @@
   <ItemGroup>
     <!-- FR-295: the golden prompts the SDLC agents render today. -->
     <None Include="Agents/Golden/*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- FR-408: the Polymarket adapter's recorded-shape Gamma API fixtures (no test calls the real API). -->
+    <None Include="MarketData/Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

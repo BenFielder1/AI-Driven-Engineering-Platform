@@ -23,6 +23,8 @@ const agentRun = (stageId: string, agentKey: string, extra: Partial<Item> = {}):
   inputTruncated: false,
   output: `Output of ${agentKey}.`,
   outputTruncated: false,
+  // FR-393: the feedback the attempt was given (null: none).
+  feedback: null,
   ...extra,
 })
 
@@ -33,6 +35,7 @@ const entered = (stageId: string, iteration = 1, exitedAt: string | null = null)
   checkpoint: 1,
   exitedAt,
   outcome: null,
+  error: null,
 })
 const transition = (fromStage: string, toStage: string, checkpoint: number): Item => ({
   kind: 'transition',

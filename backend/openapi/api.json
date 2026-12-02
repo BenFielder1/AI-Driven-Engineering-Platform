@@ -25645,6 +25645,14 @@
               "string"
             ],
             "description": "FR-374: the note recorded with a declared outcome, or `null`."
+          },
+          "branch": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-396 (0.9.0): the fan-out branch a declared score is about (the agent key, or `sample-&lt;n&gt;`);\n            `null` for every other target and for free-form scores."
           }
         },
         "description": "FR-353: a stored outcome score. `score` is the value for `number`, the Brier score for `probability_brier`.\n            FR-374: `declared` when it records a declared metric, and `supersededAt` once a later record replaced it."
@@ -26358,9 +26366,23 @@
             "items": {
               "type": "string"
             }
+          },
+          "every": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-394: the repeat interval (e.g. `1d`); `null` for a one-off follow-up."
+          },
+          "for": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-394: how long the repeat keeps checking (e.g. `400d`); `null` for a one-off follow-up."
           }
         },
-        "description": "FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. `7d`)."
+        "description": "FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. `7d`). FR-394: or,\n            for a repeating follow-up (empty `after`), its interval `every` and length `for`."
       },
       "PipelineGateDto": {
         "required": [
@@ -26583,6 +26605,13 @@
               }
             },
             "description": "            FR-364: what a gate asks the decider to approve, read from the gate's stored payload. One shape for every gate type,\n            told apart by `kind`, with the fields of that kind set and the rest `null`:\n            * variant_select (FR-349): stage, variants (label, artifact id, key and version; never the\n            content) and, once decided, choice.\n* tool_call (FR-359 tool_approval, FR-360 an external tool's external_action): tool,\n            tier, arguments (the redacted JSON the tool runs with), the agent's reason and its\n            agentRunId.\n* external_handler (FR-360 an external handler's external_action): handler, stage and\n            payload, the exact text that is sent once approved.\n            Internal bookkeeping (claims, send times, job and execution ids) is never shown."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "0.9.0 (§7, FR-405): the copy the gate shows its reviewer, from the `gate.description` of the stage that\n            declares the gate type in the run's pinned definition; `null` when it gives none (or no stage declares it)."
           }
         },
         "description": "FR-301: a gate of a run. `stageId` is the stage that declares the gate type (when one does);\n`artifactKey`/`artifactVersion` name the gated artifact. Decided gates carry `decidedAt`,\n`decidedByUserId`, `comment` and an escalation's `decision`."
@@ -27240,6 +27269,75 @@
                     "null",
                     "string"
                   ]
+                },
+                "checks": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "required": [
+                      "check",
+                      "label",
+                      "dueAt",
+                      "stageExecutionId",
+                      "enteredAt",
+                      "exitedAt",
+                      "outcome"
+                    ],
+                    "type": "object",
+                    "properties": {
+                      "check": {
+                        "type": "integer",
+                        "format": "int32"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "dueAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "stageExecutionId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "enteredAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "exitedAt": {
+                        "type": [
+                          "null",
+                          "string"
+                        ],
+                        "format": "date-time"
+                      },
+                      "outcome": {
+                        "type": [
+                          "null",
+                          "string"
+                        ]
+                      }
+                    },
+                    "description": "FR-394 (0.9.0): one check of a repeating follow-up: its number (from 1), label (`followup:&lt;every&gt;#&lt;n&gt;`),\n            due time, and its stage execution's times and outcome (`waiting`, `failed`, or the end state)."
+                  },
+                  "description": "FR-394 (0.9.0): a repeating follow-up's checks that have run, oldest first (the row itself is check 1);\n            `null` for a one-off follow-up."
+                },
+                "nextDueAt": {
+                  "type": [
+                    "null",
+                    "string"
+                  ],
+                  "description": "FR-394: a repeating follow-up's pending check's due time; `null` while a check runs, once it has\n            stopped, before the run completes, and for a one-off follow-up.",
+                  "format": "date-time"
+                },
+                "endState": {
+                  "type": [
+                    "null",
+                    "string"
+                  ],
+                  "description": "FR-394: how a repeating follow-up stopped: `completed`, `followup_expired`,\n            `followup_failed` or `cancelled`; `null` while it goes on, and for a one-off follow-up."
                 }
               },
               "description": "FR-354, FR-363: one follow-up of a run: its stage and label (`followup:&lt;duration&gt;`), when it is due\n(`null` until the run completes, which schedules it) and, once it has run, its stage execution's times and outcome."
@@ -27248,6 +27346,53 @@
           }
         },
         "description": "FR-300: a pipeline run. `status` is the generic status derived on read (§4.57); `packStatus` the pack's own.\n`hashShort` is the first 12 characters of the pinned definition hash. `cost` and the token totals sum the\nrun's agent runs."
+      },
+      "PipelineRunFollowUpCheckDto": {
+        "required": [
+          "check",
+          "label",
+          "dueAt",
+          "stageExecutionId",
+          "enteredAt",
+          "exitedAt",
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stageExecutionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enteredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exitedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "outcome": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-394 (0.9.0): one check of a repeating follow-up: its number (from 1), label (`followup:&lt;every&gt;#&lt;n&gt;`),\n            due time, and its stage execution's times and outcome (`waiting`, `failed`, or the end state)."
       },
       "PipelineRunFollowUpDto": {
         "required": [
@@ -27300,6 +27445,31 @@
               "null",
               "string"
             ]
+          },
+          "checks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PipelineRunFollowUpCheckDto"
+            },
+            "description": "FR-394 (0.9.0): a repeating follow-up's checks that have run, oldest first (the row itself is check 1);\n            `null` for a one-off follow-up."
+          },
+          "nextDueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-394: a repeating follow-up's pending check's due time; `null` while a check runs, once it has\n            stopped, before the run completes, and for a one-off follow-up.",
+            "format": "date-time"
+          },
+          "endState": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-394: how a repeating follow-up stopped: `completed`, `followup_expired`,\n            `followup_failed` or `cancelled`; `null` while it goes on, and for a one-off follow-up."
           }
         },
         "description": "FR-354, FR-363: one follow-up of a run: its stage and label (`followup:&lt;duration&gt;`), when it is due\n(`null` until the run completes, which schedules it) and, once it has run, its stage execution's times and outcome."
@@ -27708,6 +27878,13 @@
               "null",
               "string"
             ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "0.9.0 (§7): the gate's copy for its reviewer, from the definition's `gate.description`; `null`\n            when the definition gives none."
           }
         },
         "description": "The gate a stage raises: type key, the approval modes it applies in and the artifact it approves."
@@ -27949,7 +28126,15 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "On an `agent_run`, the agent run's error. SPEC §6 (0.9.0): on a `stage_entered`, the stage error\n            when its newest `stage.run` job failed, as `CODE: detail` (e.g. `MARKET_DATA_NOT_FOUND: …`),\n            secret-redacted and capped at 8,000 characters; `null` otherwise."
+          },
+          "feedback": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-393 (0.9.0): on an `agent_run`, the feedback the attempt was given (a backward move's\n            `Sent back by …` / `Vetoed at …` block, a gate rejection's comment, `validate` findings),\n            secret-redacted and at most 8,000 characters (`TimelineItems.MaxFeedbackLength`; a longer one is cut and ends in `…`); on the\n            timeline and the replay. `null` when there was none, and on every other kind."
           },
           "input": {
             "type": [
@@ -28108,6 +28293,16 @@
             },
             "description": "FR-344, FR-363: the veto findings (`&lt;check&gt;: &lt;reason&gt;`) of a stage execution a veto\n            stopped; `null` otherwise."
           },
+          "outcomeNotes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "FR-395 (0.9.0): on a stage execution, the declared outcomes its handler returned that couldn't be recorded\n            (`OUTCOME_TARGET_MISSING: &lt;reason&gt;`); `null` when there are none."
+          },
           "turnIndex": {
             "type": [
               "null",
@@ -28124,7 +28319,7 @@
             "description": "FR-356, FR-363: the role of the participant who spoke the turn."
           }
         },
-        "description": "            FR-300, FR-303: one timeline entry. Every entry has `id` (its source row), `at` and `kind`; the other\n            fields belong to kinds:\n            * transition: fromStage, toStage, transitionKind, checkpoint, reason.\n* stage_entered: stageId, iteration, checkpoint, exitedAt, outcome; FR-363:\n            branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings.\n* agent_run: stageId, agentKey, agentRunStatus, model, promptVersion,\n            tokens, cost, durationMs, latencyMs, error; FR-363: itemIndex, turnIndex,\n            turnRole; in the replay also input, inputTruncated, output and outputTruncated.\n* gate_created / gate_decided: gateId, gateType, gateStatus, decision,\n            comment.\n* artifact_version: artifactId, artifactKey, artifactVersion, artifactStatus,\n            contentHash, agentRunId; FR-363: variant and itemIndex."
+        "description": "            FR-300, FR-303: one timeline entry. Every entry has `id` (its source row), `at` and `kind`; the other\n            fields belong to kinds:\n            * transition: fromStage, toStage, transitionKind, checkpoint, reason.\n* stage_entered: stageId, iteration, checkpoint, exitedAt, outcome; FR-363:\n            branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings; 0.9.0:\n            error when the stage failed.\n* agent_run: stageId, agentKey, agentRunStatus, model, promptVersion,\n            tokens, cost, durationMs, latencyMs, error, FR-393: feedback; FR-363: itemIndex, turnIndex,\n            turnRole; in the replay also input, inputTruncated, output and outputTruncated.\n* gate_created / gate_decided: gateId, gateType, gateStatus, decision,\n            comment.\n* artifact_version: artifactId, artifactKey, artifactVersion, artifactStatus,\n            contentHash, agentRunId; FR-363: variant and itemIndex."
       },
       "PipelineTimelineKind": {
         "enum": [

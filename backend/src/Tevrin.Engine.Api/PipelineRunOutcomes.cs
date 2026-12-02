@@ -98,6 +98,11 @@ public sealed record OutcomeScoreDto(
 
     /// <summary>FR-374: the note recorded with a declared outcome, or <c>null</c>.</summary>
     public string? Note { get; init; }
+
+    /// <summary>FR-396 (0.9.0): the fan-out branch a declared score is about (the agent key, or <c>sample-&lt;n&gt;</c>);
+    /// <c>null</c> for every other target and for free-form scores.</summary>
+    [MaxLength(DeclaredOutcomeTargets.BranchMaxLength)]
+    public string? Branch { get; init; }
 }
 
 /// <summary>FR-353: an agent key and prompt version's mean outcome score on one metric, over its scored targets.</summary>
@@ -245,5 +250,6 @@ public sealed partial class PipelineRunOutcomes(IEngineDbContext db, PipelineDef
         Declared = s.MetricDeclared,
         SupersededAt = s.SupersededAt,
         Note = s.Note,
+        Branch = s.Branch,
     };
 }

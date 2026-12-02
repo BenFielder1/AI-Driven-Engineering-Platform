@@ -236,10 +236,12 @@ public sealed partial class EngineRunDriver(
                 return (false, null);
 
             case DriverStep.RunAgent:
-                // D-0.9.0-9: re-entered by a rejected gate's on_reject, the agent gets the reviewer's comment as feedback.
+                // D-0.9.0-9: re-entered by a rejected gate's on_reject, the agent gets the reviewer's comment as feedback;
+                // FR-393: re-entered by a route or a veto's on_veto, it gets the route_reason or the veto findings.
                 var rejection = await GateRejectionFeedbackAsync(run, stage, execution, definition, cancellationToken);
+                var feedback = rejection ?? await BackwardMoveFeedbackAsync(run, stage, execution, definition, cancellationToken);
                 var result = await agents.RunAsync(
-                    new AgentStageRequest(run.Id, stage.Id, rejection is null ? JobTriggers.StageEntered : JobTriggers.GateRejected, rejection)
+                    new AgentStageRequest(run.Id, stage.Id, rejection is null ? JobTriggers.StageEntered : JobTriggers.GateRejected, feedback)
                     {
                         AgentRunId = AgentRunRules.RunId(job.Id, AgentRunKey),
                         JobAttempt = job.Attempt,
@@ -259,13 +261,14 @@ public sealed partial class EngineRunDriver(
             case DriverStep.RunHandler handler:
                 var handlerRequest = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler.Handler)
                 {
-                    // FR-346: the aggregate list; FR-357: the from_runs lists.
+                    // FR-346: the aggregate list; FR-357: the from_runs lists; FR-395: the run's current declared scores.
                     Facts = await RunsInputs.WithFactAsync(
                         new EngineAgentStageStore(db),
                         run,
                         stage,
                         time.GetUtcNow(),
-                        await AggregateFactsAsync(run, stage, definition, FactBag.Empty.With(new StageJobFact(job)), cancellationToken),
+                        await AggregateFactsAsync(
+                            run, stage, definition, await WithOutcomesFactAsync(run, FactBag.Empty.With(new StageJobFact(job)), cancellationToken), cancellationToken),
                         cancellationToken),
                 };
                 if (handlers.IsExternal(handler.Handler))
@@ -282,6 +285,9 @@ public sealed partial class EngineRunDriver(
                     return (false, null);
                 }
 
+                // FR-395: its outcomes are checked first, so a VALIDATION failure stores no output version.
+                var observed = ValidHandlerOutcomes(stage, definition, handled);
+
                 // D-0.9.0-13: a handler stage that declares an output stores what it returned as a version of it (as an
                 // agent stage's output is); without an output, or with no result text, nothing is stored (as before).
                 if (handled.Output is { } produced && definition.FindArtifact(stage.Output) is { } produces)
@@ -289,6 +295,9 @@ public sealed partial class EngineRunDriver(
                     await StoreHandlerOutputAsync(run, stage, execution, produces, produced, cancellationToken);
                     output = produced;
                 }
+
+                // FR-395: the outcomes it observed, recorded once its output (a handler target's version) is stored.
+                await RecordHandlerOutcomesAsync(run, stage, execution, definition, observed, cancellationToken);
 
                 break;
 
@@ -347,27 +356,28 @@ public sealed partial class EngineRunDriver(
     /// <summary>FR-347: the text an agent stage's last attempt produced: its stored artifact, else the run's output text.</summary>
     private static string? OutputText(AgentStageOutcome outcome)
     {
-        if (outcome.Artifact is { } artifact)
-        {
-            return artifact.Content;
-        }
+        return outcome.Artifact is { } artifact ? artifact.Content : AgentOutputText(outcome.AgentRun.Output);
+    }
 
-        if (string.IsNullOrEmpty(outcome.AgentRun.Output))
+    /// <summary>An agent run's stored output as text: its JSON <c>text</c> string, else the output itself.</summary>
+    private static string? AgentOutputText(string? output)
+    {
+        if (string.IsNullOrEmpty(output))
         {
             return null;
         }
 
         try
         {
-            using var doc = JsonDocument.Parse(outcome.AgentRun.Output);
+            using var doc = JsonDocument.Parse(output);
             return doc.RootElement.ValueKind == JsonValueKind.Object
                 && doc.RootElement.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String
                 ? text.GetString()
-                : outcome.AgentRun.Output;
+                : output;
         }
         catch (JsonException)
         {
-            return outcome.AgentRun.Output;
+            return output;
         }
     }
 

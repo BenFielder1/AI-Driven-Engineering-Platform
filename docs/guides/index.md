@@ -24,3 +24,6 @@ Task-based guides for connecting Tevrin to the services it works with. Start wit
 | [Impulse coaching pack](impulse-coaching-pack.md) | Run the coaching pipeline, its Velocity rules, webhooks and schedules |
 | [Triggers and webhooks](triggers-and-webhooks.md) | Start, cancel and retry runs, schedule them and call them with signed webhooks |
 | [Job applications pack](job-applications-pack.md) | Turn job postings into reviewed, fact-checked applications that you send yourself |
+| [Content studio pack](content-studio-pack.md) | Turn pasted sources into a grounded YouTube script and title concepts that you publish yourself |
+| [Forecasting desk pack](forecasting-desk-pack.md) | Forecast binary Polymarket markets with three isolated forecasters, score them on resolution and track calibration (read-only; it never bets) |
+| [Market research desk pack](market-research-desk-pack.md) | Research a US stock or ETF with a bull and bear debate, risk limits and a risk veto, then grade the paper decision and learn from a post-mortem (nothing is traded) |

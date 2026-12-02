@@ -82,7 +82,12 @@ public sealed record PipelineStageDefinitionDto(
 }
 
 /// <summary>The gate a stage raises: type key, the approval modes it applies in and the artifact it approves.</summary>
-public sealed record PipelineStageGateDto(string Type, IReadOnlyList<ApprovalMode> Modes, string? Approves);
+public sealed record PipelineStageGateDto(string Type, IReadOnlyList<ApprovalMode> Modes, string? Approves)
+{
+    /// <summary>0.9.0 (§7): the gate's copy for its reviewer, from the definition's <c>gate.description</c>; <c>null</c>
+    /// when the definition gives none.</summary>
+    public string? Description { get; init; }
+}
 
 /// <summary>A way out of a stage: <c>kind</c> is <c>next</c>, <c>on_success</c>, <c>on_reject</c> or <c>loop</c>.
 /// <c>on</c> is a loop's outcome; <c>maxIterations</c> its fixed cap, or <c>maxIterationsSetting</c> the setting that
@@ -225,6 +230,10 @@ public sealed record PipelineGateDto(
     /// <summary>FR-364: what the gate asks to approve (variants, a tool call or an external payload), shown to everyone who
     /// can see the gate; <c>null</c> for gates without one (the SDLC's and definition gates).</summary>
     public PipelineGatePayloadDto? Payload { get; init; }
+
+    /// <summary>0.9.0 (§7, FR-405): the copy the gate shows its reviewer, from the <c>gate.description</c> of the stage that
+    /// declares the gate type in the run's pinned definition; <c>null</c> when it gives none (or no stage declares it).</summary>
+    public string? Description { get; init; }
 }
 
 /// <summary>Approve or reject a gate through the engine (FR-301): the same fields and limits as the project gate endpoints.</summary>

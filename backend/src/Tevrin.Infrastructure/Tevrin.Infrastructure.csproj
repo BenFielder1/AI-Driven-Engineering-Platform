@@ -8,6 +8,10 @@
     <ProjectReference Include="..\Tevrin.Domain\Tevrin.Domain.csproj" />
     <!-- FR-262, D-0.7.0-12: the engine runtime and its entity configurations, applied by TevrinDbContext. -->
     <ProjectReference Include="..\Tevrin.Engine.Runtime\Tevrin.Engine.Runtime.csproj" />
+    <!-- FR-408 (0.9.0): the Polymarket adapter implements the forecasting pack's IPredictionMarketSource. -->
+    <ProjectReference Include="..\Tevrin.Pack.Forecasting\Tevrin.Pack.Forecasting.csproj" />
+    <!-- FR-419 (0.9.0): the Alpaca adapter implements the markets pack's IPriceHistorySource. -->
+    <ProjectReference Include="..\Tevrin.Pack.Markets\Tevrin.Pack.Markets.csproj" />
   </ItemGroup>
 
   <ItemGroup>

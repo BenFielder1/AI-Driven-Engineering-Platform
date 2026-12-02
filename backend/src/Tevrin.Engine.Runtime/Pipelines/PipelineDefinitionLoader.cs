@@ -401,7 +401,7 @@ public static class PipelineDefinitionLoader
         }
 
         /// <summary>FR-354: <c>followups: [ { stage, after: [duration…] } ]</c>; both keys required (durations are checked by
-        /// the validator).</summary>
+        /// the validator). FR-394: or <c>{ stage, every, for }</c>.</summary>
         private List<FollowUpDefinition> FollowUps(Obj top) =>
         [
             .. top.List("followups", (node, path) =>
@@ -412,18 +412,23 @@ public static class PipelineDefinitionLoader
                     return null;
                 }
 
-                var obj = Object(map, path, ["stage", "after"]);
+                var obj = Object(map, path, ["stage", "after", "every", "for"]);
                 if (obj.Get("stage") is null)
                 {
                     Error(Join(path, "stage"), "'stage' is required.");
                 }
 
-                if (obj.Get("after") is null)
+                // FR-394: a repeating entry has every/for instead of after (the validator checks the combination).
+                if (obj.Get("after") is null && obj.Get("every") is null && obj.Get("for") is null)
                 {
                     Error(Join(path, "after"), "'after' is required.");
                 }
 
-                return new FollowUpDefinition(obj.String("stage"), obj.StringList("after", allowSingle: true));
+                return new FollowUpDefinition(obj.String("stage"), obj.StringList("after", allowSingle: true))
+                {
+                    Every = obj.OptionalString("every"),
+                    For = obj.OptionalString("for"),
+                };
             }).OfType<FollowUpDefinition>(),
         ];
 
@@ -604,15 +609,32 @@ public static class PipelineDefinitionLoader
             return new ToolPolicyDefinition(obj.Enum<ToolTier>("max_tier", required: true) ?? ToolTierRules.DefaultMaxTier);
         }
 
-        /// <summary>FR-351: <c>writes_feedback: { agent, from }</c>.</summary>
-        private WritesFeedbackDefinition? WritesFeedback(Obj stage)
+        /// <summary>FR-351: <c>writes_feedback: { agent, from }</c>; FR-397: or a list of them.</summary>
+        private List<WritesFeedbackDefinition> WritesFeedback(Obj stage)
         {
-            if (stage.Mapping("writes_feedback") is not { } writes)
+            if (stage.Get("writes_feedback") is YamlSequence)
             {
-                return null;
+                return
+                [
+                    .. stage.List("writes_feedback", (node, path) =>
+                    {
+                        if (node is not YamlMapping map)
+                        {
+                            Error(path, "Expected a mapping.");
+                            return null;
+                        }
+
+                        return WritesFeedbackEntry(map, path);
+                    }).OfType<WritesFeedbackDefinition>(),
+                ];
             }
 
-            var obj = Object(writes.Map, writes.Path, ["agent", "from"]);
+            return stage.Mapping("writes_feedback") is { } writes ? [WritesFeedbackEntry(writes.Map, writes.Path)] : [];
+        }
+
+        private WritesFeedbackDefinition WritesFeedbackEntry(YamlMapping map, string path)
+        {
+            var obj = Object(map, path, ["agent", "from"]);
             return new WritesFeedbackDefinition(obj.String("agent"), obj.String("from"));
         }
 
@@ -763,13 +785,14 @@ public static class PipelineDefinitionLoader
                 return null;
             }
 
-            var obj = Object(gate.Map, gate.Path, ["type", "modes", "approves", "approval_links"]);
+            var obj = Object(gate.Map, gate.Path, ["type", "modes", "approves", "approval_links", "description"]);
             var approves = obj.OptionalString("approves");
             return new StageGate(
                 obj.String("type"),
                 obj.List("modes", (node, path) => Enum<ApprovalMode>(node, path)).OfType<ApprovalMode>().ToList(),
                 approves == "none" ? null : approves,
-                obj.Bool("approval_links") ?? false);
+                obj.Bool("approval_links") ?? false,
+                obj.OptionalString("description"));
         }
 
         private RejectTransition? OnReject(Obj stage)

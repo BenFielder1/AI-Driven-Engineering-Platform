@@ -74,9 +74,10 @@ public interface IAgentStageStore
     Task<IReadOnlyList<Artifact>> RunLatestAsync(PipelineRun run, IReadOnlyCollection<string> keys, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Artifact>>([]);
 
-    /// <summary>FR-354: the run's outcome scores (FR-353) as <c>(metric, score)</c>, oldest observation first.</summary>
-    Task<IReadOnlyList<(string Metric, double Score)>> RunOutcomeScoresAsync(PipelineRun run, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<(string Metric, double Score)>>([]);
+    /// <summary>FR-354: the run's outcome scores (FR-353) as <c>(metric, branch, score)</c>, oldest observation first
+    /// (FR-396: a fan-out target's scores carry their branch, others none).</summary>
+    Task<IReadOnlyList<(string Metric, string? Branch, double Score)>> RunOutcomeScoresAsync(PipelineRun run, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<(string Metric, string? Branch, double Score)>>([]);
 
     /// <summary>
     /// FR-357: the project's runs of <paramref name="input"/>'s pipeline other than <paramref name="run"/> that ended with
@@ -233,16 +234,16 @@ public sealed class EngineAgentStageStore(IEngineDbContext db) : IAgentStageStor
             .MaxAsync(a => (int?)a.Version, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<(string Metric, double Score)>> RunOutcomeScoresAsync(PipelineRun run, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<(string Metric, string? Branch, double Score)>> RunOutcomeScoresAsync(PipelineRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
         var runId = run.Id;
         var rows = await db.OutcomeScores.AsNoTracking()
             .Where(s => s.PipelineRunId == runId && s.SupersededAt == null)
             .OrderBy(s => s.ObservedAt).ThenBy(s => s.Id)
-            .Select(s => new { s.Metric, s.Score })
+            .Select(s => new { s.Metric, s.Branch, s.Score })
             .ToListAsync(cancellationToken);
-        return [.. rows.Select(r => (r.Metric, r.Score))];
+        return [.. rows.Select(r => (r.Metric, r.Branch, r.Score))];
     }
 
     public async Task<IReadOnlyList<Artifact>> RunLatestAsync(PipelineRun run, IReadOnlyCollection<string> keys, CancellationToken cancellationToken)
@@ -298,7 +299,8 @@ public sealed class EngineAgentStageStore(IEngineDbContext db) : IAgentStageStor
         })];
     }
 
-    /// <summary>FR-376: the current (not superseded) declared outcome scores of <paramref name="runIds"/>, per run. A
+    /// <summary>FR-376: the current (not superseded) declared outcome scores of <paramref name="runIds"/>, per run (FR-396:
+    /// one per branch for a fan-out target, with its branch). A
     /// declared score is one of the metrics its run's pinned definition declares (FR-374 stores no other).</summary>
     private async Task<Dictionary<Guid, IReadOnlyList<RunOutcome>>> CurrentDeclaredOutcomesAsync(List<Guid> runIds, CancellationToken cancellationToken)
     {
@@ -309,11 +311,11 @@ public sealed class EngineAgentStageStore(IEngineDbContext db) : IAgentStageStor
 
         var scores = await db.OutcomeScores.AsNoTracking()
             .Where(s => runIds.Contains(s.PipelineRunId) && s.MetricDeclared && s.SupersededAt == null)
-            .Select(s => new { s.PipelineRunId, s.Metric, s.Value, s.Prediction, s.Score, s.ObservedAt })
+            .Select(s => new { s.PipelineRunId, s.Metric, s.Value, s.Prediction, s.Score, s.ObservedAt, s.Branch })
             .ToListAsync(cancellationToken);
         return scores.GroupBy(s => s.PipelineRunId).ToDictionary(
             g => g.Key,
-            g => (IReadOnlyList<RunOutcome>)[.. g.Select(s => new RunOutcome(s.Metric, s.Value, s.Prediction, s.Score, s.ObservedAt))]);
+            g => (IReadOnlyList<RunOutcome>)[.. g.Select(s => new RunOutcome(s.Metric, s.Value, s.Prediction, s.Score, s.ObservedAt) { Branch = s.Branch })]);
     }
 
     public void Touch(PipelineRun run) => Runs.EngineRunMoves.Touch(db, run);

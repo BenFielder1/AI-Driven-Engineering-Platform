@@ -1,0 +1,39 @@
+# FR-416 (M80): how well calibrated the desk is, engine-controlled, started by hand or on a schedule (e.g. `0 9 * * 1`).
+# The stats handler reads the consensus of each forecast run completed in the last 400 days, with its current declared
+# outcomes (FR-376), and computes calibration_stats (§4.96): Brier means per forecaster, for the desk and the market,
+# the desk's skill against the market, and the desk's predictions in tenths. The calibration writer summarises them.
+# No gates.
+pipeline: forecast-calibration
+version: 1
+title: Forecast calibration
+triggers:
+  - { kind: manual }
+  - { kind: schedule }
+approval_modes: [advisory, autonomous]
+default_approval_mode: autonomous
+start: [stats]
+
+artifacts:
+  calibration_stats:  { title: Calibration stats, format: json, schema: calibration_stats.schema.json, approval: auto_lock, cascade: downstream }
+  calibration_report: { title: Calibration report, format: markdown, approval: auto_lock, cascade: none }
+
+statuses:
+  collecting: { generic: active }
+  writing:    { generic: active }
+  calibrated: { generic: completed }
+
+stages:
+  - id: stats
+    title: Collect the stats
+    status: collecting
+    handler: forecasting.calibration-stats
+    inputs:
+      - from_runs: { pipeline: forecast, artifact: consensus, window: 400d, status: completed, with_outcomes: true }
+    output: calibration_stats
+
+  - id: write
+    title: Write the report
+    status: writing
+    agent: { key: calibration-writer, prompt: forecasting.calibration-writer }
+    inputs: [calibration_stats]
+    output: calibration_report

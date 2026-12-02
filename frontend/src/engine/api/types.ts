@@ -50,6 +50,8 @@ export type MapItem = Schemas['PipelineMapItemDto']
 export type MapItemStatus = Schemas['MapItemStatus']
 export type MapItemPage = Schemas['PipelineMapItemPageDto']
 export type RunFollowUp = Schemas['PipelineRunFollowUpDto']
+/** FR-394: one check of a repeating follow-up. */
+export type RunFollowUpCheck = Schemas['PipelineRunFollowUpCheckDto']
 /** FR-364: what a gate asks the decider to approve (`kind`: variant_select, tool_call or external_handler). */
 export type GatePayload = Schemas['PipelineGatePayloadDto']
 export type GateVariant = Schemas['PipelineGateVariantDto']

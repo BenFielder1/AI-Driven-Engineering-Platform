@@ -25,12 +25,13 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     version: '0.9.0',
     date: null,
-    title: 'Job applications pack',
+    title: 'Four new packs',
     asAide: false,
     highlights: [
       'The job applications pack writes a tailored CV and cover letter for a role. Every claim traces back to your master CV and is checked before you review it. Tevrin sends nothing.',
-      'Record what happened to an application, and the outcomes grade the fit predictions. A weekly digest sums them up.',
-      'Project-wide artifacts, such as your master CV, can be added and edited in the pipeline view.',
+      'The content studio turns a topic and your pasted sources into a fact-checked YouTube script, with three title and thumbnail ideas to choose from. Tevrin publishes nothing.',
+      'The forecasting desk reads a Polymarket market, has three forecasters argue the odds, and scores them against the result when the market resolves.',
+      'The market research desk builds bull and bear cases for a US stock from Alpaca price history, checks them against your risk limits and grades the paper decision for 20 trading days. Nothing is traded.',
       'Breaking: API tokens and sign-ins from before 0.8.0, and the old aide configuration names, stop working. See Upgrading to 0.9.0 in the docs.',
     ],
     specHref: docsUrl('history/0.9.0/'),

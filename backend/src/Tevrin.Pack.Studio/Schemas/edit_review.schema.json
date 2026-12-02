@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Edit review",
+  "description": "The editor's verdict: continue, or send the work back to research or writing with a reason.",
+  "type": "object",
+  "properties": {
+    "route": {
+      "title": "Route",
+      "description": "continue, research or write.",
+      "enum": [
+        "continue",
+        "research",
+        "write"
+      ]
+    },
+    "route_reason": {
+      "title": "Reason",
+      "description": "Why the work goes back (the re-entered stage gets it as feedback).",
+      "type": "string",
+      "maxLength": 4000
+    },
+    "scores": {
+      "title": "Scores",
+      "description": "1 (poor) to 5 (excellent).",
+      "type": "object",
+      "properties": {
+        "hook": { "title": "Hook", "description": "Does the opening hold attention?", "type": "integer", "minimum": 1, "maximum": 5 },
+        "clarity": { "title": "Clarity", "description": "Is it easy to follow?", "type": "integer", "minimum": 1, "maximum": 5 },
+        "accuracy": { "title": "Accuracy", "description": "Does it say only what the facts support?", "type": "integer", "minimum": 1, "maximum": 5 },
+        "pacing": { "title": "Pacing", "description": "Does it move at the right speed?", "type": "integer", "minimum": 1, "maximum": 5 }
+      },
+      "required": [
+        "hook",
+        "clarity",
+        "accuracy",
+        "pacing"
+      ]
+    },
+    "notes": {
+      "title": "Notes",
+      "description": "The editor's notes.",
+      "type": "array",
+      "items": { "title": "Note", "description": "A note.", "type": "string", "maxLength": 1000 }
+    }
+  },
+  "required": [
+    "route",
+    "scores"
+  ]
+}

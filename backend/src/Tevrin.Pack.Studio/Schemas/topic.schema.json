@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Topic",
+  "description": "The video's topic and angle, chosen by the topic scout.",
+  "type": "object",
+  "properties": {
+    "workingTitle": {
+      "title": "Working title",
+      "description": "The topic in a few words (repeats are spotted by it).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "angle": {
+      "title": "Angle",
+      "description": "The take on the topic that makes this video worth watching.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "audienceQuestion": {
+      "title": "Audience question",
+      "description": "The question a viewer has that the video answers.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "keyQuestions": {
+      "title": "Key questions",
+      "description": "The questions the research must answer (2–8).",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "items": { "title": "Question", "description": "A key question.", "type": "string", "minLength": 1, "maxLength": 500 }
+    },
+    "whyNow": {
+      "title": "Why now",
+      "description": "Why the topic matters at the moment, if it does.",
+      "type": "string",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "workingTitle",
+    "angle",
+    "audienceQuestion",
+    "keyQuestions"
+  ]
+}

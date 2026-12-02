@@ -74,6 +74,8 @@ export interface RunScript {
     overdue?: boolean
     /** Defaults to just after the run's last timeline entry. */
     createdAt?: string
+    /** §7: the reviewer copy; defaults to the declaring stage's `gate.description` (null when none). */
+    description?: string | null
   }[]
 }
 
@@ -157,6 +159,7 @@ export function seedPipelineRun(project: StoredProject, script: RunScript, overr
       decision: null,
       targetCheckpoint: null,
       overdue: g.overdue ?? false,
+      description: g.description ?? declaring?.gate?.description ?? null,
     }
   })
   // Gate timeline entries point at the stored gates.
@@ -205,6 +208,7 @@ export function addPipelineGate(stored: StoredPipelineRun, gate: Partial<Gate> &
     decision: null,
     targetCheckpoint: null,
     overdue: false,
+    description: null,
     ...gate,
   }
   stored.gates.push(added)

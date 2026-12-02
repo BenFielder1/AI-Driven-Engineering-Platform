@@ -1,0 +1,14 @@
+{
+  "id": "0b1a5a6e-1f3c-4b4e-9c5e-2b7f0a9d1c33",
+  "class": "us_equity",
+  "exchange": "OTC",
+  "symbol": "OLDCO",
+  "name": "Old Co Inc",
+  "status": "inactive",
+  "tradable": true,
+  "marginable": false,
+  "shortable": false,
+  "easy_to_borrow": false,
+  "fractionable": false,
+  "attributes": []
+}

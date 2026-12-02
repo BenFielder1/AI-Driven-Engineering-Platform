@@ -1,0 +1,53 @@
+# Fixture pipeline (0.9.0, M78, FR-395, FR-396, §4.86): three forecasters fan out (each predicts a probability), then the
+# handler `resolve` observes the outcome and records it. `hit` scores every forecaster's branch (Brier); `settled`
+# targets the handler stage's own output, whose `p` it never writes, so recording it is skipped (OUTCOME_TARGET_MISSING).
+pipeline: fixture-scored
+version: 1
+title: Fixture scored
+trigger: { kind: manual }
+approval_modes: [strict, advisory, autonomous]
+default_approval_mode: advisory
+start: [forecast]
+
+artifacts:
+  question:   { title: Question, format: markdown, approval: auto_lock, cascade: none, input: true }
+  forecast:   { title: Forecast, format: json, approval: auto_lock, cascade: downstream }
+  resolution: { title: Resolution, format: json, approval: auto_lock, cascade: none }
+
+statuses:
+  forecasting: { generic: active }
+  resolving:   { generic: active }
+
+stages:
+  - id: forecast
+    title: Forecast
+    status: forecasting
+    agent: { key: forecaster, prompt: scored.forecast }
+    inputs: [question]
+    output: forecast
+    requires:
+      - { input: question }
+    agents:
+      - { key: forecaster-base-rate, job_type: scored.forecast-base-rate, prompt: scored.forecast-base-rate }
+      - { key: forecaster-trend, job_type: scored.forecast-trend, prompt: scored.forecast-trend }
+      - { key: forecaster-contrarian, job_type: scored.forecast-contrarian, prompt: scored.forecast-contrarian }
+    fan_out: { agents: [forecaster-base-rate, forecaster-trend, forecaster-contrarian] }
+
+  - id: resolve
+    title: Resolve
+    status: resolving
+    handler: scored.resolve
+    inputs: [question]
+    output: resolution
+
+outcomes:
+  - metric: hit
+    title: The question resolved yes
+    kind: probability_brier
+    target: { stage: forecast }
+    prediction: { artifact: forecast, path: probability }
+  - metric: settled
+    title: Settled as predicted
+    kind: probability_brier
+    target: { stage: resolve }
+    prediction: { artifact: resolution, path: p }

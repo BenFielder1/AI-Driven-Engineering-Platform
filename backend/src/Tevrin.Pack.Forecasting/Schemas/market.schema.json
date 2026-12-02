@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Market",
+  "description": "The market's question, rules and dates as read at the start of the run. It holds no price.",
+  "type": "object",
+  "properties": {
+    "slug": { "title": "Slug", "description": "The market's slug.", "type": "string", "minLength": 1, "maxLength": 300 },
+    "question": { "title": "Question", "description": "What the market asks.", "type": "string", "maxLength": 2000 },
+    "rules": { "title": "Rules", "description": "The market's resolution rules (the source's description text; untrusted).", "type": "string", "maxLength": 50000 },
+    "endDate": { "title": "End date", "description": "When the market ends (UTC), if known.", "type": ["string", "null"], "maxLength": 40 },
+    "outcomes": {
+      "title": "Outcomes",
+      "description": "The outcome names (a binary market has Yes and No).",
+      "type": "array",
+      "maxItems": 100,
+      "items": { "title": "Outcome", "description": "An outcome name.", "type": "string", "maxLength": 300 }
+    },
+    "closed": { "title": "Closed", "description": "Whether trading has closed.", "type": "boolean" },
+    "resolution": { "title": "Resolution", "description": "yes, no or void once settled; null until then.", "enum": ["yes", "no", "void", null] },
+    "eventSlug": { "title": "Event", "description": "The event the market was found through.", "type": "string", "maxLength": 300 },
+    "eventMarkets": { "title": "Event markets", "description": "How many markets that event has.", "type": "integer", "minimum": 0 }
+  },
+  "required": ["slug", "question", "rules", "endDate", "outcomes", "closed", "resolution"],
+  "additionalProperties": false
+}

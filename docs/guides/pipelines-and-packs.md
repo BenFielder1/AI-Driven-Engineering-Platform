@@ -18,7 +18,10 @@ Since 0.7.0 Tevrin runs on a reusable **pipeline engine**. The engine owns the s
 | SDLC pack | `Tevrin.Pack.Sdlc` | `sdlc.pipeline.yaml`, key constants, guard names, `SdlcPack` |
 | Coach pack | `Tevrin.Pack.Coach` | `impulse-coach.pipeline.yaml`, schemas, prompts, the Velocity guard, `CoachPack` (0.8.0) |
 | Careers pack | `Tevrin.Pack.Careers` | `job-application.pipeline.yaml`, `job-digest.pipeline.yaml`, schemas, prompts, its guards and handlers, `CareersPack` (0.9.0) |
-| Host | `Tevrin.Api`, `Tevrin.Domain`, `Tevrin.Infrastructure` | Composes the pack: guard implementations, settings, start selector, project permissions |
+| Studio pack | `Tevrin.Pack.Studio` | `content-studio.pipeline.yaml`, schemas, prompts, its guards and render handler, `StudioPack` (0.9.0) |
+| Forecasting pack | `Tevrin.Pack.Forecasting` | `forecast.pipeline.yaml`, `forecast-calibration.pipeline.yaml`, schemas, prompts, its guards and handlers, the `IPredictionMarketSource` interface the host implements, `ForecastingPack` (0.9.0) |
+| Markets pack | `Tevrin.Pack.Markets` | `market-research.pipeline.yaml`, schemas, prompts, its guards and handlers, the `IPriceHistorySource` interface the host implements, `MarketsPack` (0.9.0) |
+| Host | `Tevrin.Api`, `Tevrin.Domain`, `Tevrin.Infrastructure` | Composes the pack: guard implementations, settings, start selector, project permissions, and read-only market data adapters (Polymarket, Alpaca) |
 | Engine UI | `frontend/src/engine/` | Pipeline views that render any definition |
 
 **The dependency rule:** no `Tevrin.Engine.*` assembly references the host projects (`Tevrin.Api`, `Domain`, `Infrastructure`) or `Tevrin.Pack.*`, and a pack references only the engine. An architecture test in `Tevrin.Engine.Tests` fails the build if that changes. A second test fails if an engine source file contains an SDLC key. A pack may not reference another pack or a host assembly either. The frontend has the same rule: an ESLint rule stops `src/engine/` importing `src/features/` or `src/app/`.
@@ -116,7 +119,7 @@ A stage is an **agent stage** (`agent`), a **code stage** (`handler`) or a **man
 | `requires` | Checks before entering, evaluated in order, all unmet reasons returned together. Entries: `{ artifact_locked: key }`, `{ no_pending_gates: { except: [gate] } }`, `{ guard: pack.name }`, `{ input: key }` (0.8.0) |
 | `validate` | Guards run on the stage's output, as `{ guard: pack.name }`. Since 0.8.0 also `{ agent: key }`, a validator agent |
 | `on_invalid` | `{ retry_with_feedback, max_attempts (1-10), then: escalate or fail }` |
-| `gate` | `{ type, modes, approves?, approval_links? }`. The gate must be approved to enter the stage in the listed modes |
+| `gate` | `{ type, modes, approves?, approval_links?, description? }`. The gate must be approved to enter the stage in the listed modes. `description` (0.9.0, at most 500 characters, not blank) is the copy the gate inbox and the run's gate list show the reviewer, so a pack words its gates without frontend code. It's left out of the definition hash when unset, so adding the key to the engine changed no existing hash |
 | `on_success` | The stage that follows. Without it, the next stage in the list |
 | `on_reject` | A stage id, or `{ to, max_iterations }` |
 | `loop` | `{ to, on, max_iterations, requires?, title? }` (below) |
@@ -234,6 +237,8 @@ A branch can't read another branch's output (`DEF_BRANCH_INPUT`). It can't decla
 
 `on_veto` is required with `veto`. A veto agent answers `{"findings":[...]}` or `{"approve":true}`. An `end: vetoed` run is `completed` with outcome `vetoed`. The findings are kept on the stage execution.
 
+**The findings reach the agent (0.9.0).** When `on_veto: { to }` re-enters an agent stage, that agent's next attempt gets the findings as feedback: a first line `Vetoed at <stage>`, then one finding per line.
+
 ### Fan-out and aggregation
 
 `fan_out` runs one branch per entry, in parallel, each with isolated context. Name different agents (each bound under `agents:` with its own prompt and model), or give a `count` of samples from one agent (2 to 10).
@@ -258,6 +263,8 @@ aggregate:
 ### Routes and the revision cap
 
 An agent stage with `routes` may send the run back to an earlier stage. Its output then carries a top-level `route` field: `continue` or one of the listed ids. A missing or invalid route fails the stage with `VALIDATION`. The cascade invalidates downstream artifacts, as `on_reject` does.
+
+**The reason reaches the agent (0.9.0).** A JSON output may also carry a top-level `route_reason` string (up to 4,000 characters; longer ones are cut). The agent of the stage a route re-enters gets it as feedback on its next attempt: `Sent back by <stage> (route)`, then the reason. A route with no reason gives `Sent back by <stage> with no reason.` The feedback is used for that entry only, joins any validation findings, and is secret-redacted.
 
 ```yaml
 limits: { revisions: 3, then: escalate }   # then: escalate or fail
@@ -311,6 +318,14 @@ Each agent key in a project has a list of feedback entries. People add them in t
 
 The prompt placeholder is optional, so a first run with no entries renders it empty. The agent run records which entries it used.
 
+Since 0.9.0, `writes_feedback` also takes a list, so one output can write entries for several agents. Each agent key may appear once (`DEF_DUPLICATE_ID`). The single-object form still works and hashes as before. `writes_feedback` also works on follow-up stages, which read their own labelled output.
+
+```yaml
+writes_feedback:
+  - { agent: bull, from: lessons_bull }
+  - { agent: bear, from: lessons_bear }
+```
+
 ### Follow-up stages
 
 `followups` queue a stage some time after the run completes. The stage is declared like any other, but the main flow never reaches it.
@@ -320,7 +335,31 @@ followups:
   - { stage: grade, after: [1d, 5d, 20d] }
 ```
 
-Durations are `<n>d`, `<n>h` or `<n>m`, counted in absolute time from `completed_at` (`1d` is 24 hours). Each follow-up stores its output with the label `followup:<duration>`. The run stays `completed`. Cancelling a completed run cancels its pending follow-ups. A follow-up stage is a plain agent stage with an output, and it can't offer destructive or external tools (`DEF_FOLLOWUP_STAGE`).
+Durations are `<n>d`, `<n>h` or `<n>m`, counted in absolute time from `completed_at` (`1d` is 24 hours). Each follow-up stores its output with the label `followup:<duration>`. The run stays `completed`. Cancelling a completed run cancels its pending follow-ups. A follow-up stage is a plain agent or handler stage with an output, and it can't offer destructive or external tools (`DEF_FOLLOWUP_STAGE`). A handler follow-up's output is stored with the same label.
+
+**Repeating follow-ups (0.9.0).** A handler follow-up can repeat with `every` and `for` instead of `after`:
+
+```yaml
+followups:
+  - { stage: resolve, every: 1d, for: 400d }
+```
+
+Check *n* is due at `completed_at + n × every`, so a late check doesn't move the later ones. The last check is the largest *n* with `n × every ≤ for`. Each check is labelled `followup:<every>#<n>`. The handler's result decides what happens next:
+
+- `Waiting`: the next check is queued.
+- `Completed`: it stops.
+- `Failed`: the failure is recorded (the check's job fails with the handler's error) and the next check stays due. Three failures in a row stop it with `followup_failed`.
+- When the next check would fall after `completed_at + for`, it stops, and that check records `followup_expired`.
+
+A check that runs late (the worker was down) stands for the checks it missed, so each runs once. Cancelling the completed run cancels the pending check, and closes a check that is running as `cancelled`. Handlers get a `FollowUpFact` (label, check number, `completed_at`) and an `OutcomesFact` (see [Outcomes recorded by a handler](#outcomes-recorded-by-a-handler-090)). Only handler stages repeat. `every` is at least `1h`, and `for` is between `every` and `400d` (`DEF_FOLLOWUP_REPEAT`).
+
+In the run DTO (`GET /api/pipeline-runs/{runId}`), a repeating follow-up's row in `followUps` is check 1, and adds:
+
+- `checks`: each check that has run, `{ check, label, dueAt, stageExecutionId, enteredAt, exitedAt, outcome }` (outcome `waiting`, `failed` or the end state);
+- `nextDueAt`: when the pending check is due (null while a check runs, and once it has stopped);
+- `endState`: `completed`, `followup_expired`, `followup_failed` or `cancelled` once it has stopped, else null.
+
+One-off follow-ups leave all three null.
 
 ### Outcome scores
 
@@ -348,16 +387,27 @@ outcomes:
 | `metric` | The name. Letters, digits, `_` or `-`, in lower case, at most 100 characters. Unique in the definition |
 | `title` | The label the Outcomes panel shows |
 | `kind` | `probability_brier` or `number` |
-| `target.stage` | The stage whose output is scored |
+| `target.stage` | The stage whose output is scored (see the targets below) |
 | `prediction` | `{ artifact, path }`: the value to score, read at a dot-separated path in the target stage's output. Required for `probability_brier`, and not allowed for `number` |
 
 A `number` outcome stores the value as given, with no prediction. The definition's DTO carries the block. A definition with no `outcomes:` hashes as before.
+
+**Targets.** From 0.9.0 M78 (FR-396), `target.stage` may be any of these:
+
+| Target stage | What is scored | The score is about | `branch` |
+| --- | --- | --- | --- |
+| Agent stage | Its newest current output | The agent run that produced it | null |
+| Fan-out stage | Each branch's newest current output | Each branch's agent run | The agent key, or `sample-<n>` for `count:` |
+| Handler stage with a JSON output | Its newest current output version | The artifact version (there is no agent run) | null |
+| Variants stage | The selected variant | The agent run that produced it | null |
+
+A fan-out metric is recorded once, and stores one score per branch that has a current output with a prediction. Branches without one are skipped. If every branch is skipped, recording gives 409 `OUTCOME_TARGET_MISSING`. Each branch's score counts toward its own agent key in the prompt comparison.
 
 **Validator codes.**
 
 | Code | When |
 | --- | --- |
-| `DEF_OUTCOME_TARGET` | `target.stage` is missing or isn't a stage, or isn't an agent stage with an output. A handler, manual, fan-out, variants, map or conversation stage is not allowed. Also when `prediction.artifact` isn't that stage's output or isn't a JSON artifact, or `prediction.path` isn't a dot-separated path |
+| `DEF_OUTCOME_TARGET` | `target.stage` is missing or isn't a stage, or has no output. A parallel group, map, conversation, follow-up or manual stage is not allowed, nor a handler stage whose output isn't JSON. Also when `prediction.artifact` isn't that stage's output or isn't a JSON artifact, or `prediction.path` isn't a dot-separated path |
 | `DEF_OUTCOME_KIND` | `probability_brier` has no `prediction`, or `number` has one |
 | `DEF_OUTCOME_METRIC` | A metric name is missing, malformed, too long or declared twice |
 
@@ -367,13 +417,32 @@ A `number` outcome stores the value as given, with no prediction. The definition
 { "metric": "interview", "value": 1, "observedAt": "2026-12-08T00:00:00Z", "note": "Phone screen booked" }
 ```
 
-`observedAt` and `note` (at most 2,000 characters) are optional. The engine takes the target as the agent run that produced the newest current output of `target.stage` in the run: not superseded, invalidated, rejected or corrupted. It reads the prediction from that output and stores the score with source `user:<id>`. Active and completed runs both accept outcomes.
+`observedAt` and `note` (at most 2,000 characters) are optional. The engine finds the target's current output (not superseded, invalidated, rejected or corrupted), as the Targets table says. It reads the prediction from that output and stores the score with source `user:<id>`. Active and completed runs both accept outcomes. For a fan-out metric the response is the first branch's score, and the list has them all.
 
-- **Superseding.** Recording a metric again supersedes the run's earlier score for it. The old score is kept, with a `supersededAt` time, so a correction doesn't average with the mistake. Prompt comparison, `with_outcomes` and follow-up `{{OUTCOME_SCORES}}` use only current scores.
+- **Superseding.** Recording a metric again supersedes the run's earlier score for it (for a fan-out metric, every branch's). The old score is kept, with a `supersededAt` time, so a correction doesn't average with the mistake. Prompt comparison, `with_outcomes` and follow-up `{{OUTCOME_SCORES}}` use only current scores, and `{{OUTCOME_SCORES}}` shows a branch score as `metric (branch): score`.
 - **Example.** With `interviewProbability` 0.7, recording `interview = 1` stores 0.09. Recording `interview = 0` afterwards stores 0.49 and supersedes the first.
 - **Errors.** An undeclared metric, or a value other than 0 or 1 for `probability_brier`, gives 400 `VALIDATION`. A run with no current output of the target stage gives 409 `OUTCOME_TARGET_MISSING`. So does a missing prediction, or one outside 0 to 1. After a rollback invalidates the output, recording gives 409 until the stage runs again. Two records at the same moment can give 409 `CONFLICT`.
 
-`GET /api/pipeline-runs/{runId}/outcomes` lists the scores, each with `supersededAt` and `declared`. A run of a pipeline with declared outcomes shows an **Outcomes** panel in the engine UI, with the metric's title, its value (yes, no or not recorded) and a change control for Contributors.
+`GET /api/pipeline-runs/{runId}/outcomes` lists the scores, each with `supersededAt`, `declared` and `branch` (the fan-out branch, else null). A run of a pipeline with declared outcomes shows an **Outcomes** panel in the engine UI, with the metric's title, its value (yes, no or not recorded) and a change control for Contributors.
+
+#### Outcomes recorded by a handler (0.9.0)
+
+A handler can record declared outcomes itself (FR-395), in a main-flow stage or a follow-up. It returns them with its result:
+
+```csharp
+return new StageHandlerResult(StageHandlerOutcome.Completed)
+{
+    Outcomes = [new OutcomeObservation("hit", 1) { Note = "Resolved yes" }],
+};
+```
+
+Each `{ metric, value, observedAt?, note? }` is recorded as a person's record is (the same targets, rules and superseding), with source `stage:<stageId>`. A main-flow handler records when it completes. A follow-up check records when it completes or answers `Waiting`, so a repeating check can record each outcome as it is reached. A `Failed` result records nothing.
+
+- An undeclared metric, a bad value, or the same metric twice in one result fails the stage with `VALIDATION`.
+- A metric whose target or prediction is missing is skipped. The stage doesn't fail, and its execution notes `OUTCOME_TARGET_MISSING: <reason>` in `outcomeNotes` (on the timeline's stage entry; these aren't veto findings). A map item or reduce handler that returns outcomes fails with `VALIDATION`.
+- A redelivered job doesn't record the same outcome twice.
+
+Every handler stage gets the run's current declared scores as an `OutcomesFact`: `Scores: [{ metric, branch, value, score }]`, plus `Has(metric)`. A repeating handler uses it to skip metrics it has already recorded.
 
 ### Map-reduce
 
@@ -438,7 +507,7 @@ inputs:
   - from_runs: { pipeline: job-application, artifact: application_record, window: 30d, status: completed, with_outcomes: true }
 ```
 
-Each list item then carries `outcomes: [{ metric, value, prediction?, score, observedAt }]`: the current (not superseded) declared score for each metric. It reads the declared scores stored for each run, not that run's definition. A handler gets the list in `RunsInputFact`, and an agent gets it in `{{<ARTIFACT>_RUNS}}`. Without the flag, items carry no outcomes, and the definition hash doesn't change.
+Each list item then carries `outcomes: [{ metric, value, prediction?, score, observedAt, branch? }]`: the current (not superseded) declared score for each metric, one per branch for a fan-out target (`branch` is the agent key or `sample-<n>`, and agents see it as `- <metric> (<branch>): …`). It reads the declared scores stored for each run, not that run's definition. A handler gets the list in `RunsInputFact`, and an agent gets it in `{{<ARTIFACT>_RUNS}}`. Without the flag, items carry no outcomes, and the definition hash doesn't change.
 
 ### Tool tiers and external actions
 
@@ -480,7 +549,7 @@ The validator reports every problem at once, each with a code and the YAML path,
 | Code | When |
 | --- | --- |
 | `DEF_PARSE` | The YAML doesn't parse, a key has the wrong type, or a value is out of range |
-| `DEF_DUPLICATE_ID` | Two stages, artifacts, statuses or status changes share an id |
+| `DEF_DUPLICATE_ID` | Two stages, artifacts, statuses or status changes share an id, or a `writes_feedback` list names an agent twice |
 | `DEF_UNKNOWN_STAGE`, `DEF_UNKNOWN_ARTIFACT`, `DEF_UNKNOWN_STATUS` | A reference names something not declared |
 | `DEF_UNKNOWN_GUARD`, `DEF_UNKNOWN_HANDLER`, `DEF_UNKNOWN_TOOL`, `DEF_UNKNOWN_JOB_TYPE` | No pack registered that name |
 | `DEF_UNKNOWN_PROMPT` | An agent stage's prompt isn't one its pack registered, doesn't parse, requires `{% raw %}{{FEEDBACK}}{% endraw %}`, or needs a placeholder that is neither a stage input nor a registered context name. Checked only for a pack that registers prompts |
@@ -498,7 +567,8 @@ The validator reports every problem at once, each with a code and the YAML path,
 | `DEF_FANOUT_AGENT` | An agent key used by `fan_out`, `veto`, `variants`, `validate`, `map`, `reduce` or `conversation` isn't bound under `agents:`, or a `writes_feedback` agent isn't declared by any stage |
 | `DEF_MAP_SOURCE` | `map.over` isn't `<artifact key>.<array path>`, names an undeclared or non-JSON artifact, or one the stage can't read |
 | `DEF_CONVERSATION_PARTICIPANTS` | A conversation has too few or too many participants, a repeated role or agent, or an unknown `opener` |
-| `DEF_FOLLOWUP_STAGE` | A `followups` stage isn't top-level, is listed twice, is reached by the main flow, offers a destructive or external tool, or has a bad `after` duration |
+| `DEF_FOLLOWUP_STAGE` | A `followups` stage isn't top-level, is listed twice, is reached by the main flow, isn't an agent or handler stage with an output, offers a destructive or external tool, or has a bad `after` duration |
+| `DEF_FOLLOWUP_REPEAT` | A repeating follow-up (`every`, `for`) is on an agent stage, also has `after`, lacks `every` or `for`, has `every` under `1h`, or has `for` outside `every`–`400d` (0.9.0) |
 | `DEF_SCOPE_INPUT` | A `scope: project` artifact is produced by a stage, gate or handler, is also `input: true`, or two pipelines declare the same key differently |
 | `DEF_OUTCOME_TARGET`, `DEF_OUTCOME_KIND`, `DEF_OUTCOME_METRIC` | An `outcomes:` entry has a bad target, kind or metric (0.9.0, see [Declared outcomes](#declared-outcomes-090)) |
 
@@ -554,7 +624,7 @@ In 0.7.0 the SDLC runs on the engine runner. All eight SDLC agents run as agent 
 ## Not supported yet
 
 - Changing the SDLC's runs: they stay host-controlled through the project endpoints.
-- Product packs other than the SDLC, the coach pack and the careers pack. The other constructs are proven on fixture pipelines only, and no pack ships a destructive tool.
+- Product packs other than the SDLC, coach, careers, studio, forecasting and markets packs. The other constructs are proven on fixture pipelines only, and no pack ships a destructive tool.
 - Unordered many-agent conversations and a shared environment (the "agent economy"). Conversations are turn-based, with two to six participants.
 - Uploading or editing definitions at runtime. Definitions ship inside pack assemblies.
 - Packaging (NuGet and npm packages, a pack template, command-line tooling).
@@ -571,3 +641,9 @@ See also [Architecture](../reference/architecture.md) and [Pipeline definitions]
 Since 0.8.0 a second pack, `coach` (`Tevrin.Pack.Coach`), runs the `impulse-coach` pipeline. It holds only YAML, schemas, prompts and its Velocity guard, and it references only `Tevrin.Engine.Domain`. See the [Impulse coaching pack](impulse-coaching-pack.md) guide. To start runs, schedule them or call them from another system, see [Triggers and webhooks](triggers-and-webhooks.md).
 
 Since 0.9.0 a third pack, `careers` (`Tevrin.Pack.Careers`), runs the `job-application` and `job-digest` pipelines. It holds YAML, schemas, prompts, and its guards and handlers as pure code, and it references only `Tevrin.Engine.Domain`. It needed the engine additions above: declared outcomes, `with_outcomes`, guards before validator agents, reject comments as feedback and stored handler output. See the [Job applications pack](job-applications-pack.md) guide.
+
+Also in 0.9.0, the `studio` pack (`Tevrin.Pack.Studio`) runs the `content-studio` pipeline: a YouTube script grounded in pasted sources, with editor routes, three title and thumbnail variants and a publish review. It references only `Tevrin.Engine.Domain` and uses the engine additions for the packs: route feedback, the revision cap and a variants-stage outcome target. See the [Content studio pack](content-studio-pack.md) guide.
+
+Also in 0.9.0, the `forecasting` pack (`Tevrin.Pack.Forecasting`) runs the `forecast` and `forecast-calibration` pipelines: three isolated forecasters on a binary Polymarket market, a deterministic combine with a spread warning, a daily resolution check that records Brier scores, and a calibration report. It references only `Tevrin.Engine.Domain` and makes no network calls: the host's read-only Polymarket adapter implements its `IPredictionMarketSource`. It uses the engine additions for the packs: a repeating handler follow-up, handler-recorded outcomes and per-branch outcome targets. See the [Forecasting desk pack](forecasting-desk-pack.md) guide.
+
+Also in 0.9.0, the `markets` pack (`Tevrin.Pack.Markets`) runs the `market-research` pipeline: a price snapshot with a universe veto, a scanner, bull and bear cases in parallel and then rebuttals, grounding rules on every point, a portfolio manager checked against the desk's risk limits with a risk manager's veto, an optional review gate, and a paper decision record. A repeating follow-up grades it over 20 trading days, and a 32-day post-mortem writes lessons as feedback for later runs. It references only `Tevrin.Engine.Domain` and makes no network calls: the host's read-only Alpaca adapter implements its `IPriceHistorySource`. Nothing is traded. See the [Market research desk pack](market-research-desk-pack.md) guide.

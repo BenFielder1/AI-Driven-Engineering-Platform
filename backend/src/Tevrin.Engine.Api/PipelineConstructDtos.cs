@@ -35,8 +35,16 @@ public sealed record PipelineConversationParticipantDto(string Agent, string Rol
 /// and, for a webhook, the input artifact its body becomes.</summary>
 public sealed record PipelineTriggerDefinitionDto(TriggerKind Kind, string? Input);
 
-/// <summary>FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. <c>7d</c>).</summary>
-public sealed record PipelineFollowUpDefinitionDto(string Stage, IReadOnlyList<string> After);
+/// <summary>FR-354, FR-363: a follow-up stage and the durations after completion it runs at (e.g. <c>7d</c>). FR-394: or,
+/// for a repeating follow-up (empty <c>after</c>), its interval <c>every</c> and length <c>for</c>.</summary>
+public sealed record PipelineFollowUpDefinitionDto(string Stage, IReadOnlyList<string> After)
+{
+    /// <summary>FR-394: the repeat interval (e.g. <c>1d</c>); <c>null</c> for a one-off follow-up.</summary>
+    public string? Every { get; init; }
+
+    /// <summary>FR-394: how long the repeat keeps checking (e.g. <c>400d</c>); <c>null</c> for a one-off follow-up.</summary>
+    public string? For { get; init; }
+}
 
 /// <summary>FR-373, FR-375: a declared outcome: its metric, title and kind, the stage whose output it scores, and (for
 /// <c>probability_brier</c>) where the prediction is read from.</summary>
@@ -59,6 +67,30 @@ public sealed record PipelineRunFollowUpDto(
     DateTimeOffset? DueAt,
     Guid? StageExecutionId,
     DateTimeOffset? EnteredAt,
+    DateTimeOffset? ExitedAt,
+    string? Outcome)
+{
+    /// <summary>FR-394 (0.9.0): a repeating follow-up's checks that have run, oldest first (the row itself is check 1);
+    /// <c>null</c> for a one-off follow-up.</summary>
+    public IReadOnlyList<PipelineRunFollowUpCheckDto>? Checks { get; init; }
+
+    /// <summary>FR-394: a repeating follow-up's pending check's due time; <c>null</c> while a check runs, once it has
+    /// stopped, before the run completes, and for a one-off follow-up.</summary>
+    public DateTimeOffset? NextDueAt { get; init; }
+
+    /// <summary>FR-394: how a repeating follow-up stopped: <c>completed</c>, <c>followup_expired</c>,
+    /// <c>followup_failed</c> or <c>cancelled</c>; <c>null</c> while it goes on, and for a one-off follow-up.</summary>
+    public string? EndState { get; init; }
+}
+
+/// <summary>FR-394 (0.9.0): one check of a repeating follow-up: its number (from 1), label (<c>followup:&lt;every&gt;#&lt;n&gt;</c>),
+/// due time, and its stage execution's times and outcome (<c>waiting</c>, <c>failed</c>, or the end state).</summary>
+public sealed record PipelineRunFollowUpCheckDto(
+    int Check,
+    string Label,
+    DateTimeOffset DueAt,
+    Guid StageExecutionId,
+    DateTimeOffset EnteredAt,
     DateTimeOffset? ExitedAt,
     string? Outcome);
 

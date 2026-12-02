@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Price snapshot",
+  "description": "The asset and its daily bars up to the run's start (§4.97).",
+  "type": "object",
+  "properties": {
+    "asset": {
+      "title": "Asset",
+      "description": "The asset as the data source describes it.",
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "title": "Symbol",
+          "description": "The symbol.",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "description": "The name.",
+          "type": "string"
+        },
+        "exchange": {
+          "title": "Exchange",
+          "description": "The exchange.",
+          "type": "string"
+        },
+        "class": {
+          "title": "Class",
+          "description": "The asset class (us_equity for US stocks and ETFs).",
+          "type": "string"
+        },
+        "tradable": {
+          "title": "Tradable",
+          "description": "Whether it's tradable.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "symbol",
+        "name",
+        "exchange",
+        "class",
+        "tradable"
+      ],
+      "additionalProperties": false
+    },
+    "asOf": {
+      "title": "As of",
+      "description": "The last bar's date.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lastClose": {
+      "title": "Last close",
+      "description": "The last bar's close.",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "sma20": {
+      "title": "20-day average",
+      "description": "The 20-day simple moving average, to 2 places.",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "sma50": {
+      "title": "50-day average",
+      "description": "The 50-day simple moving average, to 2 places.",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "vol20": {
+      "title": "20-day volatility (%)",
+      "description": "Annualised realised volatility of the last 20 daily log returns, to 1 place.",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "high52w": {
+      "title": "52-week high",
+      "description": "The highest high of the bars (up to 252).",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "low52w": {
+      "title": "52-week low",
+      "description": "The lowest low of the bars (up to 252).",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "pctFromSma20": {
+      "title": "% from the 20-day",
+      "description": "To 1 place.",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "pctFromSma50": {
+      "title": "% from the 50-day",
+      "description": "To 1 place.",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "pctFrom52wHigh": {
+      "title": "% from the 52-week high",
+      "description": "To 1 place.",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "return20d": {
+      "title": "20-day return (%)",
+      "description": "The last close against the close 19 bars before it, to 1 place.",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "barCount": {
+      "title": "Bars",
+      "description": "How many daily bars the snapshot used.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "bars": {
+      "title": "Bars",
+      "description": "The last 60 daily bars.",
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "title": "Bar",
+        "description": "One daily bar.",
+        "type": "object",
+        "properties": {
+          "date": {
+            "title": "Date",
+            "description": "yyyy-MM-dd.",
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "open": {
+            "title": "Open",
+            "description": "Open.",
+            "type": "number"
+          },
+          "high": {
+            "title": "High",
+            "description": "High.",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "description": "Low.",
+            "type": "number"
+          },
+          "close": {
+            "title": "Close",
+            "description": "Close.",
+            "type": "number"
+          },
+          "volume": {
+            "title": "Volume",
+            "description": "Volume.",
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "date",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "asset",
+    "asOf",
+    "lastClose",
+    "sma20",
+    "sma50",
+    "vol20",
+    "high52w",
+    "low52w",
+    "pctFromSma20",
+    "pctFromSma50",
+    "pctFrom52wHigh",
+    "return20d",
+    "barCount",
+    "bars"
+  ],
+  "additionalProperties": false
+}

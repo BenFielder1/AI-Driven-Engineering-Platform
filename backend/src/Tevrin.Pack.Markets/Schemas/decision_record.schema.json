@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Decision record",
+  "description": "The paper decision as recorded (FR-425). Nothing was traded.",
+  "type": "object",
+  "properties": {
+    "action": {
+      "title": "Action",
+      "description": "buy, short, hold or avoid.",
+      "enum": [
+        "buy",
+        "short",
+        "hold",
+        "avoid"
+      ]
+    },
+    "symbol": {
+      "title": "Symbol",
+      "description": "The symbol.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z.]{0,9}$"
+    },
+    "entryClose": {
+      "title": "Entry close",
+      "description": "The last finished close at the run's start.",
+      "type": "number"
+    },
+    "entryDate": {
+      "title": "Entry date",
+      "description": "That close's date (yyyy-MM-dd).",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "sizePct": {
+      "title": "Size (%)",
+      "description": "The paper size.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "stopPct": {
+      "title": "Stop (%)",
+      "description": "The stop.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "horizonDays": {
+      "title": "Horizon (days)",
+      "description": "The horizon.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
+    },
+    "upProbability": {
+      "title": "Up probability",
+      "description": "The chance of being up after 20 trading days.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "summary": {
+      "title": "Summary",
+      "description": "The rationale, at most 2,000 characters.",
+      "type": "string",
+      "maxLength": 2000
+    },
+    "runId": {
+      "title": "Run",
+      "description": "The run that decided it.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    }
+  },
+  "required": [
+    "action",
+    "symbol",
+    "entryClose",
+    "entryDate",
+    "sizePct",
+    "horizonDays",
+    "upProbability",
+    "summary",
+    "runId"
+  ],
+  "additionalProperties": false
+}

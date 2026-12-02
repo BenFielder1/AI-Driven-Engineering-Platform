@@ -1,0 +1,39 @@
+# Fixture pipeline (0.9.0, FR-394, §4.88): a handler records a forecast; once the run completes, the handler follow-up
+# `check` looks for the resolution every day for up to 3 days (checks followup:1d#1 to #3). It answers Waiting until
+# the question resolves, then Completed with the resolution as its output.
+pipeline: fixture-recheck
+version: 1
+title: Fixture recheck
+trigger: { kind: manual }
+approval_modes: [strict, advisory, autonomous]
+default_approval_mode: advisory
+start: [forecast]
+
+artifacts:
+  question:   { title: Question, format: markdown, approval: auto_lock, cascade: none, input: true }
+  forecast:   { title: Forecast, format: json, approval: auto_lock, cascade: none }
+  resolution: { title: Resolution, format: json, approval: auto_lock, cascade: none }
+
+statuses:
+  forecasting: { generic: active }
+  checking:    { generic: active }
+
+stages:
+  - id: forecast
+    title: Forecast
+    status: forecasting
+    handler: flow.recheck-forecast
+    inputs: [question]
+    output: forecast
+    requires:
+      - { input: question }
+
+  - id: check
+    title: Check the resolution
+    status: checking
+    handler: flow.recheck-check
+    inputs: [forecast]
+    output: resolution
+
+followups:
+  - { stage: check, every: 1d, for: 3d }

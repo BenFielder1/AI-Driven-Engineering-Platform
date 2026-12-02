@@ -6,7 +6,8 @@ namespace Tevrin.Engine.Domain.Agents;
 /// NFR-SEC: provider error text is stored on runs, pushed live in <c>RUN_FAILED</c> events and logged, so anything that
 /// looks like a credential is masked first: the caller's known secrets (exact values, and their whitespace-separated
 /// parts), <c>sk-…</c> / <c>sk-ant-…</c> keys (including providers' own masked echoes such as <c>sk-proj-****abcd</c>),
-/// <c>Bearer …</c> tokens and <c>x-api-key</c>/<c>api_key</c>/<c>authorization</c> assignments.
+/// <c>Bearer …</c> tokens and <c>x-api-key</c>/<c>api_key</c>/<c>authorization</c> assignments, and (FR-429, 0.9.0) the
+/// Alpaca market data headers <c>APCA-API-KEY-ID</c>/<c>APCA-API-SECRET-KEY</c>.
 /// </summary>
 public static partial class SecretRedaction
 {
@@ -67,6 +68,6 @@ public static partial class SecretRedaction
     [GeneratedRegex(@"(?<scheme>\b[Bb]earer)\s+[^\s""',;]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex BearerPattern();
 
-    [GeneratedRegex(@"(?<name>\b(?:x-api-key|api[_-]?key|authorization|access[_-]?token)\b)(?<sep>[""']?\s*[:=]\s*[""']?)(?!\[redacted\])[^\s""',;]+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"(?<name>\b(?:apca-api-key-id|apca-api-secret-key|x-api-key|api[_-]?key|authorization|access[_-]?token)\b)(?<sep>[""']?\s*[:=]\s*[""']?)(?!\[redacted\])[^\s""',;]+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex AssignmentPattern();
 }

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Research request",
+  "description": "The US stock or ETF to research, and the news to weigh. The decision is a paper record: nothing is traded, and it isn't financial advice.",
+  "type": "object",
+  "properties": {
+    "symbol": {
+      "title": "Symbol",
+      "description": "A US stock or ETF symbol, e.g. NVDA.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z.]{0,9}$"
+    },
+    "sector": {
+      "title": "Sector",
+      "description": "The sector the desk's sector limit counts it under, e.g. tech.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "news": {
+      "title": "News",
+      "description": "Up to 30 pasted news items, with ids n1, n2, … Points cite them as news:<id>.",
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "title": "News item",
+        "description": "One pasted article or excerpt.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "description": "n1, n2, … (points cite it as news:<id>).",
+            "type": "string",
+            "pattern": "^n[0-9]{1,3}$"
+          },
+          "title": {
+            "title": "Title",
+            "description": "The headline.",
+            "type": "string",
+            "maxLength": 500
+          },
+          "text": {
+            "title": "Text",
+            "description": "The text, pasted (at most 20,000 characters).",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "publishedAt": {
+            "title": "Published",
+            "description": "When it was published (e.g. 2026-11-30).",
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "notes": {
+      "title": "Notes",
+      "description": "Anything else the desk should know.",
+      "type": "string",
+      "maxLength": 4000
+    }
+  },
+  "required": [
+    "symbol"
+  ],
+  "additionalProperties": false
+}
