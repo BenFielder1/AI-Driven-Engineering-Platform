@@ -99,7 +99,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] b. Engine: optional gate `description` in definitions, gate DTO, gate inbox copy (§7); studio gate copy moved into it (D-0.9.0-28) — fedfe56 ([CI 46874887459](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46874887459))
 - [x] M80 Forecasting desk — FR-407–FR-417 — 0d2f3e1 + fix de8c221 ([CI 46898700048](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46898700048)); first run 46887553927 failed on two test expectations
 - [x] M81 Market research desk — FR-418–FR-429 — f418ba7 + fix 19bba47 ([CI 46915127497](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46915127497)); first run 46910981534 failed on a sign-in that expired over the 32-day clock advance
-- [ ] Build PR to main for M78–M81 (code only; changelog still `date: null`)
+- [x] Build PR to main for M78–M81 (code only; changelog still `date: null`): [#69](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/69), head be6b7ad ([CI 46923215638](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46923215638))
 - [ ] M82 Release 0.9.0 — FR-392 (on Ben's confirmation; it was M78 before the 2026-11-30 amendment)
 
 ## Decisions
