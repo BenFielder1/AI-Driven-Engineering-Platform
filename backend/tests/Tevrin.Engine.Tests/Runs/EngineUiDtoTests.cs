@@ -130,4 +130,48 @@ public class EngineUiDtoTests
 
         Assert.Equal(((int?)3, (int?)2, "agent"), (item.ItemIndex, item.TurnIndex, item.TurnRole));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FR393_an_agent_run_entry_carries_its_feedback_on_the_timeline_and_the_replay(bool replay)
+    {
+        var feedback = BackwardMoveFeedback.OfRoute("edit", "Source s2 is from 2019; find newer data");
+
+        var item = TimelineItems.AgentRun(new Domain.Entities.AgentRun { Agent = "researcher", UserFeedback = feedback }, replay);
+
+        Assert.Equal("Sent back by edit (route)\nSource s2 is from 2019; find newer data", item.Feedback);
+    }
+
+    [Fact]
+    public void FR393_feedback_is_null_without_feedback_and_on_every_other_kind()
+    {
+        Assert.Null(TimelineItems.AgentRun(new Domain.Entities.AgentRun { Agent = "a" }, replay: true).Feedback);
+        Assert.Null(TimelineItems.AgentRun(new Domain.Entities.AgentRun { Agent = "a", UserFeedback = "  " }, replay: false).Feedback);
+        Assert.Null(TimelineItems.Stage(new Domain.Entities.StageExecution { StageId = "s" }).Feedback);
+        Assert.Null(TimelineItems.Transition(new Api.Hosting.PipelineTransitionRow(Guid.CreateVersion7(), DateTimeOffset.UnixEpoch, "a", "b", "route", 1, null)).Feedback);
+    }
+
+    [Fact]
+    public void FR393_feedback_is_secret_redacted_as_the_replay_input_is()
+    {
+        var item = TimelineItems.AgentRun(
+            new Domain.Entities.AgentRun { Agent = "a", UserFeedback = "Vetoed at size\nrisk: key sk-ant-abcdef123456 leaked" }, replay: false);
+
+        Assert.Equal($"Vetoed at size\nrisk: key {Domain.Agents.SecretRedaction.Mask} leaked", item.Feedback);
+    }
+
+    [Fact]
+    public void FR393_long_feedback_is_cut_at_the_cap_on_a_character_boundary()
+    {
+        Assert.Equal(8000, TimelineItems.MaxFeedbackLength);
+        var exact = new string('x', TimelineItems.MaxFeedbackLength);
+        Assert.Equal(exact, TimelineItems.FeedbackOf(exact));
+
+        var surrogate = new string('x', TimelineItems.MaxFeedbackLength - 1) + "\U0001F600" + "tail";
+        Assert.Equal(new string('x', TimelineItems.MaxFeedbackLength - 1) + "…", TimelineItems.FeedbackOf(surrogate));
+
+        var huge = new string('y', 5 * TimelineItems.MaxFeedbackLength);
+        Assert.Equal(new string('y', TimelineItems.MaxFeedbackLength) + "…", TimelineItems.FeedbackOf(huge));
+    }
 }

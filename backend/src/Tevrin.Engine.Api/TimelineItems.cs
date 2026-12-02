@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Tevrin.Engine.Api.Hosting;
+using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
 
@@ -9,6 +11,11 @@ public static class TimelineItems
 {
     /// <summary>FR-303: the replay's cap on each agent run's input and output (as the Runs page's output cap).</summary>
     public const int MaxReplayTextLength = 200_000;
+
+    /// <summary>FR-393: the cap on an agent run's <c>feedback</c> on the timeline and replay: twice the 4,000-character
+    /// <c>route_reason</c> cap (<see cref="BackwardMoveFeedback.MaxRouteReasonLength"/>), leaving room for the cause line
+    /// and any <c>validate</c> findings after it.</summary>
+    public const int MaxFeedbackLength = 2 * BackwardMoveFeedback.MaxRouteReasonLength;
 
     public static TimelineKey KeyOf(PipelineTimelineItemDto item)
     {
@@ -78,6 +85,7 @@ public static class TimelineItems
             DurationMs = run.DurationMs,
             LatencyMs = run.LatencyMs,
             Error = run.Error,
+            Feedback = FeedbackOf(run.UserFeedback),
             Input = input,
             InputTruncated = replay ? run.InputTruncated || inputCut : null,
             Output = output,
@@ -90,6 +98,44 @@ public static class TimelineItems
 
     private static (string? Text, bool Cut) Cap(string? text) =>
         text is { Length: > MaxReplayTextLength } ? (text[..MaxReplayTextLength], true) : (text, false);
+
+    /// <summary>
+    /// FR-393: an agent run's stored feedback as the timeline shows it: secret-redacted as the recorded input is
+    /// (<see cref="SecretRedaction.Redact"/>, D-0.7.0-16), then cut to <see cref="MaxFeedbackLength"/> characters on a
+    /// character boundary with <c>…</c> appended; <c>null</c> when blank. Text far past the cap is dropped before
+    /// redacting, so the patterns can't run into their timeout; if they do, the whole text is masked.
+    /// </summary>
+    public static string? FeedbackOf(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored))
+        {
+            return null;
+        }
+
+        var precut = stored.Length > 2 * MaxFeedbackLength;
+        string redacted;
+        try
+        {
+            redacted = SecretRedaction.Redact(precut ? stored[..(2 * MaxFeedbackLength)] : stored);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return SecretRedaction.Mask;
+        }
+
+        if (redacted.Length <= MaxFeedbackLength && !precut)
+        {
+            return redacted;
+        }
+
+        var cut = Math.Min(redacted.Length, MaxFeedbackLength);
+        if (cut > 0 && char.IsHighSurrogate(redacted[cut - 1]))
+        {
+            cut--;
+        }
+
+        return redacted[..cut] + "…";
+    }
 
     /// <summary>A gate's creation, or (<paramref name="decided"/>) its decision at <c>decidedAt</c>.</summary>
     public static PipelineTimelineItemDto Gate(ApprovalGate gate, bool decided)

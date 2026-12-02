@@ -11,7 +11,7 @@ namespace Tevrin.IntegrationTests.Pipelines;
 /// <summary>
 /// FR-393, §4.87 (0.9.0, M78): a route or a veto's <c>on_veto: { to }</c> that moves a run back gives the re-entered
 /// stage's agent the reason as feedback on its next attempt, on the Fake provider with <c>fixture-editorial</c> and
-/// <c>fixture-veto</c>.
+/// <c>fixture-veto</c>; the re-entered attempt's <c>agent_run</c> timeline and replay entries carry it as <c>feedback</c>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class BackwardMoveFeedbackTests(TevrinApiFactory factory)
@@ -31,6 +31,15 @@ public sealed class BackwardMoveFeedbackTests(TevrinApiFactory factory)
 
     private static Task<PipelineRun> RunAsync(WebApplicationFactory<Program> app, Guid runId) =>
         ProjectApi.WithDbAsync(app, db => db.PipelineRuns.AsNoTracking().SingleAsync(r => r.Id == runId, Ct));
+
+    /// <summary>FR-393 (engine UI): the run's entries on the timeline or the replay.</summary>
+    private static async Task<IReadOnlyList<PipelineTimelineItemDto>> ItemsAsync(ProjectFixture fixture, Guid runId, string view) =>
+        (await ProjectApi.ReadAsync<PipelineTimelinePageDto>(
+            await fixture.Viewer.Client.GetAsync($"/api/pipeline-runs/{runId}/{view}?limit=200", Ct))).Items;
+
+    /// <summary>An agent's <c>agent_run</c> entries, oldest first.</summary>
+    private static List<PipelineTimelineItemDto> AgentRunItems(IEnumerable<PipelineTimelineItemDto> items, string agentKey) =>
+        [.. items.Where(i => i.Kind == PipelineTimelineKind.AgentRun && i.AgentKey == agentKey).OrderBy(i => i.At)];
 
     [Fact]
     public async Task FR393_the_editors_route_reason_is_the_researchers_feedback_and_the_revision_count_is_1()
@@ -55,6 +64,15 @@ public sealed class BackwardMoveFeedbackTests(TevrinApiFactory factory)
         Assert.Equal(2, runs.Count);
         Assert.Null(runs[0].UserFeedback);
         Assert.Contains(Reason, runs[1].UserFeedback, StringComparison.Ordinal);
+
+        // FR-393 (engine UI): the timeline and the replay show it on the re-entered attempt only.
+        foreach (var view in new[] { "timeline", "replay" })
+        {
+            var items = AgentRunItems(await ItemsAsync(fixture, runId, view), "researcher");
+            Assert.Equal(2, items.Count);
+            Assert.Null(items[0].Feedback);
+            Assert.StartsWith("Sent back by edit (route)\n" + Reason, items[1].Feedback, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -90,6 +108,17 @@ public sealed class BackwardMoveFeedbackTests(TevrinApiFactory factory)
         Assert.DoesNotContain("Vetoed at", trader.Prompts[0], StringComparison.Ordinal);
         Assert.Contains("Vetoed at size\nrisk-manager: K1: size 8% > 5%", trader.Prompts[1], StringComparison.Ordinal);
         Assert.Contains("K1: size 8% > 5%", trader.Prompts[1], StringComparison.Ordinal);
+
+        // FR-393 (engine UI): the re-entered attempt's timeline and replay entries show the veto.
+        foreach (var view in new[] { "timeline", "replay" })
+        {
+            var all = await ItemsAsync(fixture, runId, view);
+            var items = AgentRunItems(all, "trader");
+            Assert.Equal(2, items.Count);
+            Assert.Null(items[0].Feedback);
+            Assert.StartsWith("Vetoed at size\nrisk-manager: K1: size 8% > 5%", items[1].Feedback, StringComparison.Ordinal);
+            Assert.All(all.Where(i => i.Kind != PipelineTimelineKind.AgentRun), i => Assert.Null(i.Feedback));
+        }
     }
 
     [Fact]

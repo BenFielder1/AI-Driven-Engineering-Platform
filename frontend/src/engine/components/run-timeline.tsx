@@ -13,7 +13,7 @@ const flagLabels = { routed: 'Routed back', vetoed: 'Vetoed' } as const
 
 /**
  * One entry: its kind, time, a one-line title, the facts (with its branch, variant, item, follow-up or turn) and any
- * reason, comment, error or veto findings.
+ * reason, comment, error or veto findings. FR-395: skipped declared outcomes show as a neutral note, never as a veto.
  */
 export function TimelineEntry({ item, labels }: { item: TimelineItem; labels: DefinitionLabels }) {
   const text = describeEntry(item, labels)
@@ -33,6 +33,34 @@ export function TimelineEntry({ item, labels }: { item: TimelineItem; labels: De
           {text.flag === 'vetoed' && <span className="sr-only">Veto findings: </span>}
           {text.note}
         </p>
+      )}
+      {text.feedback && (
+        <div
+          role="note"
+          aria-label="Feedback given to this attempt"
+          className={`mt-1 rounded-md border px-3 py-2 text-sm ${text.feedback.vetoCause ? 'border-destructive/40 bg-destructive/5' : 'border-border bg-muted/40'}`}
+          data-testid="agent-feedback"
+        >
+          <p className="flex flex-wrap items-center gap-2 font-medium">
+            <Badge tone={text.feedback.vetoCause ? 'danger' : 'info'}>Feedback</Badge>
+            <span className="break-words">{text.feedback.cause}</span>
+          </p>
+          {text.feedback.body && <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-sm">{text.feedback.body}</pre>}
+        </div>
+      )}
+      {text.warnings && (
+        <div role="note" aria-label="Outcomes not recorded" className="mt-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-testid="outcome-notes">
+          <p className="flex flex-wrap items-center gap-2 font-medium">
+            <Badge tone="neutral">Outcomes not recorded</Badge>
+          </p>
+          <ul className="mt-1 list-disc pl-5">
+            {text.warnings.map((w, i) => (
+              <li key={i} className="whitespace-pre-wrap break-words">
+                {w}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )

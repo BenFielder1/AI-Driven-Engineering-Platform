@@ -175,6 +175,8 @@ const agentRun = (stageId: string, agentKey: string, output: string): Item => ({
   inputTruncated: false,
   output,
   outputTruncated: false,
+  // FR-393: the feedback the attempt was given (null: none).
+  feedback: null,
 })
 const version = (artifactKey: string, artifactStatus: Schemas['ArtifactStatus']): Item => ({
   kind: 'artifact_version',

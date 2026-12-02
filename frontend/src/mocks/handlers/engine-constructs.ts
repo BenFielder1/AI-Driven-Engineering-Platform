@@ -202,6 +202,8 @@ const agentRun = (stageId: string, agentKey: string, extra: Partial<Item> = {}):
   inputTruncated: false,
   output: `Output of ${agentKey}.`,
   outputTruncated: false,
+  // FR-393: the feedback the attempt was given (null: none).
+  feedback: null,
   ...extra,
 })
 

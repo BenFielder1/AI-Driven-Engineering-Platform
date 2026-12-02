@@ -13,7 +13,7 @@ namespace Tevrin.Engine.Api;
 /// <item><c>stage_entered</c>: <c>stageId</c>, <c>iteration</c>, <c>checkpoint</c>, <c>exitedAt</c>, <c>outcome</c>; FR-363:
 /// <c>branch</c>, <c>variant</c>, <c>itemIndex</c>, <c>parentExecutionId</c>, <c>followUp</c> and <c>vetoFindings</c>.</item>
 /// <item><c>agent_run</c>: <c>stageId</c>, <c>agentKey</c>, <c>agentRunStatus</c>, <c>model</c>, <c>promptVersion</c>,
-/// tokens, <c>cost</c>, <c>durationMs</c>, <c>latencyMs</c>, <c>error</c>; FR-363: <c>itemIndex</c>, <c>turnIndex</c>,
+/// tokens, <c>cost</c>, <c>durationMs</c>, <c>latencyMs</c>, <c>error</c>, FR-393: <c>feedback</c>; FR-363: <c>itemIndex</c>, <c>turnIndex</c>,
 /// <c>turnRole</c>; in the replay also <c>input</c>, <c>inputTruncated</c>, <c>output</c> and <c>outputTruncated</c>.</item>
 /// <item><c>gate_created</c> / <c>gate_decided</c>: <c>gateId</c>, <c>gateType</c>, <c>gateStatus</c>, <c>decision</c>,
 /// <c>comment</c>.</item>
@@ -66,6 +66,12 @@ public sealed record PipelineTimelineItemDto
     public long? LatencyMs { get; init; }
 
     public string? Error { get; init; }
+
+    /// <summary>FR-393 (0.9.0): on an <c>agent_run</c>, the feedback the attempt was given (a backward move's
+    /// <c>Sent back by …</c> / <c>Vetoed at …</c> block, a gate rejection's comment, <c>validate</c> findings),
+    /// secret-redacted and at most 8,000 characters (<c>TimelineItems.MaxFeedbackLength</c>; a longer one is cut and ends in <c>…</c>); on the
+    /// timeline and the replay. <c>null</c> when there was none, and on every other kind.</summary>
+    public string? Feedback { get; init; }
 
     /// <summary>Replay only: the rendered prompt and messages, redacted (D-0.7.0-16); <c>null</c> for runs before 0.7.0.</summary>
     public string? Input { get; init; }

@@ -13,6 +13,7 @@ import { errorMessage } from '../../lib/errors'
 import { OUTCOME_NOTE_MAX, useRecordOutcome, useRunOutcomes } from '../api/outcome-hooks'
 import type { OutcomeDefinition, OutcomeScore, PipelineDefinition, PipelineRun } from '../api/types'
 import { formatDateTime } from '../format'
+import { branchLabel } from '../labels'
 import { Section } from '../pages/run-states'
 import { canRecordOutcomes, type PipelineAccess } from '../run-control/access'
 
@@ -33,6 +34,20 @@ export function outcomeValueText(outcome: OutcomeDefinition, recorded: OutcomeSc
 /** §4.83: the metric's current score, the newest declared one not superseded (oldest first). */
 export function currentScore(all: readonly OutcomeScore[], metric: string): OutcomeScore | undefined {
   return all.filter((s) => s.declared === true && s.metric === metric && !s.supersededAt).at(-1)
+}
+
+/**
+ * FR-396, §4.86: a fan-out metric's current scores, one per branch (the newest current one of each, in the order the
+ * branches first appear); empty for a metric whose scores carry no branch.
+ */
+export function currentBranchScores(all: readonly OutcomeScore[], metric: string): OutcomeScore[] {
+  const byBranch = new Map<string, OutcomeScore>()
+  for (const s of all) {
+    if (s.declared === true && s.metric === metric && !s.supersededAt && s.branch != null) {
+      byBranch.set(s.branch, s)
+    }
+  }
+  return [...byBranch.values()]
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -137,11 +152,64 @@ function OutcomeForm({
   )
 }
 
-function OutcomeItem({ runId, outcome, recorded, canRecord }: { runId: string; outcome: OutcomeDefinition; recorded: OutcomeScore | undefined; canRecord: boolean }) {
+/** One score's value, prediction, Brier score, observed time and note. */
+function ScoreDetails({ outcome, recorded }: { outcome: OutcomeDefinition; recorded: OutcomeScore | undefined }) {
+  const brier = outcome.kind === 'probability_brier'
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dt className="text-muted-foreground">{brier ? 'Outcome' : 'Value'}</dt>
+      <dd>{outcomeValueText(outcome, recorded)}</dd>
+      {typeof recorded?.prediction === 'number' && (
+        <>
+          <dt className="text-muted-foreground">Prediction</dt>
+          <dd>{formatOutcomeNumber(recorded.prediction)}</dd>
+        </>
+      )}
+      {recorded && brier && (
+        <>
+          <dt className="text-muted-foreground">Brier score</dt>
+          <dd>{formatOutcomeNumber(recorded.score)}</dd>
+        </>
+      )}
+      {recorded && (
+        <>
+          <dt className="text-muted-foreground">Observed</dt>
+          <dd>
+            <time dateTime={recorded.observedAt}>{formatDateTime(recorded.observedAt)}</time>
+          </dd>
+        </>
+      )}
+      {recorded?.note && (
+        <>
+          <dt className="text-muted-foreground">Note</dt>
+          <dd className="whitespace-pre-wrap break-words">{recorded.note}</dd>
+        </>
+      )}
+    </dl>
+  )
+}
+
+/**
+ * One declared metric. FR-396: a fan-out metric (scores with a `branch`) shows one row per branch, labelled
+ * "<metric> · <branchLabel>", under a single change control that records the metric once for every branch
+ * (D-0.9.0-25: the list refetches afterwards, since the POST answers with the first branch only).
+ */
+function OutcomeItem({
+  runId,
+  outcome,
+  recorded,
+  branches,
+  canRecord,
+}: {
+  runId: string
+  outcome: OutcomeDefinition
+  recorded: OutcomeScore | undefined
+  branches: readonly OutcomeScore[]
+  canRecord: boolean
+}) {
   const [editing, setEditing] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
   const headingId = `outcome-${outcome.metric}-title`
-  const brier = outcome.kind === 'probability_brier'
   return (
     <li aria-labelledby={headingId} data-metric={outcome.metric} className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -161,36 +229,23 @@ function OutcomeItem({ runId, outcome, recorded, canRecord }: { runId: string; o
           </Button>
         )}
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">{brier ? 'Outcome' : 'Value'}</dt>
-        <dd>{outcomeValueText(outcome, recorded)}</dd>
-        {typeof recorded?.prediction === 'number' && (
-          <>
-            <dt className="text-muted-foreground">Prediction</dt>
-            <dd>{formatOutcomeNumber(recorded.prediction)}</dd>
-          </>
-        )}
-        {recorded && brier && (
-          <>
-            <dt className="text-muted-foreground">Brier score</dt>
-            <dd>{formatOutcomeNumber(recorded.score)}</dd>
-          </>
-        )}
-        {recorded && (
-          <>
-            <dt className="text-muted-foreground">Observed</dt>
-            <dd>
-              <time dateTime={recorded.observedAt}>{formatDateTime(recorded.observedAt)}</time>
-            </dd>
-          </>
-        )}
-        {recorded?.note && (
-          <>
-            <dt className="text-muted-foreground">Note</dt>
-            <dd className="whitespace-pre-wrap break-words">{recorded.note}</dd>
-          </>
-        )}
-      </dl>
+      {branches.length > 0 ? (
+        <ul aria-label={`${outcome.title} by branch`} className="flex flex-col gap-2">
+          {branches.map((b) => {
+            const rowId = `${headingId}-${b.branch ?? ''}`
+            return (
+              <li key={b.branch} aria-labelledby={rowId} data-branch={b.branch} className="flex flex-col gap-1 border-l-2 border-border pl-3">
+                <p id={rowId} className="text-sm font-medium">
+                  {outcome.title} · {branchLabel(b.branch ?? '')}
+                </p>
+                <ScoreDetails outcome={outcome} recorded={b} />
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <ScoreDetails outcome={outcome} recorded={recorded} />
+      )}
       {editing && (
         <OutcomeForm
           runId={runId}
@@ -210,7 +265,8 @@ function OutcomeItem({ runId, outcome, recorded, canRecord }: { runId: string; o
 /**
  * FR-375 Outcomes: on a run whose definition declares `outcomes`, each metric's title, current value (Yes, No or Not
  * recorded; a number metric shows the number), and, when recorded, the prediction and the Brier score. Contributors and
- * up record or change a value, on active and completed runs alike; Viewers see the values only. Errors use the shared
+ * up record or change a value, on active and completed runs alike; Viewers see the values only. FR-396: a fan-out
+ * metric shows a row per branch; handler and variants targets show like agent targets (one row). Errors use the shared
  * copy (`recordOutcome`, OUTCOME_TARGET_MISSING). No declared outcomes: no panel.
  */
 export function OutcomesPanel({ run, definition, access }: { run: PipelineRun; definition: PipelineDefinition | undefined; access: PipelineAccess }) {
@@ -236,7 +292,14 @@ function OutcomeList({ runId, outcomes, canRecord }: { runId: string; outcomes: 
   return (
     <ul aria-label="Outcomes">
       {outcomes.map((outcome) => (
-        <OutcomeItem key={outcome.metric} runId={runId} outcome={outcome} recorded={currentScore(scores.data, outcome.metric)} canRecord={canRecord} />
+        <OutcomeItem
+          key={outcome.metric}
+          runId={runId}
+          outcome={outcome}
+          recorded={currentScore(scores.data, outcome.metric)}
+          branches={currentBranchScores(scores.data, outcome.metric)}
+          canRecord={canRecord}
+        />
       ))}
     </ul>
   )

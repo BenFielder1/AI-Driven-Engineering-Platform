@@ -42,9 +42,9 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-391 | Job applications pack guide | 3.3 | docs | M77 | done | 88b8f50 + ac90d51, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46294330570) |
 | FR-392 | Version 0.9.0, changelog, guides, release docs | 3.4 | frontend + docs + CI | M74 (bump) / M82 | in progress | build part: version 0.9.0 + changelog `date: null` (c9ac65e) |
 | FR-393 | Feedback on backward moves (routes, veto `to:`) | 3.5, 4.87 | backend | M78 | done | 286fc7b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117) |
-| FR-394 | Handler and repeating follow-ups | 3.5, 4.88 | backend | M78 | in progress | 286fc7b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117) |
-| FR-395 | Outcomes recorded by a handler; `OutcomesFact` | 3.5, 4.86 | backend | M78 | in progress (M78b, CI pending) | |
-| FR-396 | Outcome targets: fan-out per branch, handler, variants; `branch` migration; UI rows | 3.5, 4.86, 5 | backend + data + frontend | M78 | in progress (backend M78b; UI M78c) | |
+| FR-394 | Handler and repeating follow-ups | 3.5, 4.88 | backend | M78 | in progress (UI M78c, CI pending) | 286fc7b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117) |
+| FR-395 | Outcomes recorded by a handler; `OutcomesFact` | 3.5, 4.86 | backend | M78 | done | ca85afd, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46761155281) |
+| FR-396 | Outcome targets: fan-out per branch, handler, variants; `branch` migration; UI rows | 3.5, 4.86, 5 | backend + data + frontend | M78 | in progress (UI M78c, CI pending) | ca85afd |
 | FR-397 | `writes_feedback` list form | 3.5 | backend | M78 | done | 286fc7b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117) |
 | FR-398 | `Tevrin.Pack.Studio` project, registration, tests | 3.6 | backend | M79 | todo | |
 | FR-399 | Studio artifacts and schemas | 3.6, 5.2 | backend | M79 | todo | |
@@ -92,8 +92,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] Build PR to main (code only; changelog `date: null`): [#68](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/68)
 - [ ] M78 Engine additions for the packs — FR-393–FR-397 (branch `build/tevrin-0.9.0-packs`)
   - [x] a. FR-393, FR-394 (engine), FR-397 — 286fc7b ([CI 46723738117](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117))
-  - [ ] b. FR-395, FR-396 (+ migration, contract), FR-394 read model, carried minors
-  - [ ] c. Frontend: branch rows, follow-up checks in the timeline
+  - [x] b. FR-395, FR-396 (+ migration, contract), FR-394 read model, carried minors — ca85afd ([CI 46761155281](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46761155281))
+  - [ ] c. Frontend: FR-393 feedback block (+ timeline `feedback`, D-0.9.0-26), FR-394 checks list, FR-396 branch rows, outcome notes — CI pending
 - [ ] M79 Content studio — FR-398–FR-406
 - [ ] M80 Forecasting desk — FR-407–FR-417
 - [ ] M81 Market research desk — FR-418–FR-429

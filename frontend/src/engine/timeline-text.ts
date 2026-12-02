@@ -10,6 +10,36 @@ export interface EntryText {
   note: string | null
   /** FR-363: a labelled construct transition (a route back or a veto), shown as a badge. */
   flag?: 'routed' | 'vetoed'
+  /**
+   * FR-395, D-0.9.0-25: declared outcomes a stage's handler returned that couldn't be recorded, in words. A warning,
+   * never a veto.
+   */
+  warnings?: string[]
+  /**
+   * FR-393: the feedback an agent attempt was given: the first line is the cause ("Sent back by …", "Vetoed at …", a
+   * gate rejection's wording or anything else), the rest the reason or findings. `vetoCause`: the cause is a veto.
+   */
+  feedback?: { cause: string; body: string; vetoCause: boolean }
+}
+
+/** FR-393, §4.87: an agent run's feedback split into its cause (first line) and the lines after it. */
+export function splitFeedback(feedback: string | null | undefined): EntryText['feedback'] {
+  if (!feedback?.trim()) {
+    return undefined
+  }
+  const text = feedback.replace(/\r\n/g, '\n').replace(/^\n+/, '')
+  const at = text.indexOf('\n')
+  const cause = (at < 0 ? text : text.slice(0, at)).trim()
+  const body = at < 0 ? '' : text.slice(at + 1).replace(/\s+$/, '')
+  return { cause, body, vetoCause: cause.startsWith('Vetoed at ') }
+}
+
+/** D-0.9.0-25: the timeline's skipped-outcome note prefix (`OUTCOME_TARGET_MISSING: <reason>`). */
+const OUTCOME_TARGET_MISSING = /^OUTCOME_TARGET_MISSING:\s*/
+
+/** A skipped-outcome note as words: the reason without its code; other notes as they are. */
+export function outcomeNoteText(note: string): string {
+  return OUTCOME_TARGET_MISSING.test(note) ? note.replace(OUTCOME_TARGET_MISSING, '') : note
 }
 
 /** FR-363: the engine's route outcome and transition kind (FR-347, FR-344 `on_veto.to`). */
@@ -52,6 +82,7 @@ export function describeEntry(item: TimelineItem, labels: DefinitionLabels): Ent
         ]),
         note: vetoed ? (item.vetoFindings ?? []).join('\n') : null,
         ...(vetoed ? { flag: 'vetoed' as const } : item.outcome === ROUTE ? { flag: 'routed' as const } : {}),
+        ...((item.outcomeNotes?.length ?? 0) > 0 ? { warnings: (item.outcomeNotes ?? []).map(outcomeNoteText) } : {}),
       }
     }
     case 'agent_run': {
@@ -73,6 +104,7 @@ export function describeEntry(item: TimelineItem, labels: DefinitionLabels): Ent
           item.durationMs != null && formatDuration(item.durationMs),
         ]),
         note: item.error ?? null,
+        ...(splitFeedback(item.feedback) ? { feedback: splitFeedback(item.feedback) } : {}),
       }
     }
     case 'gate_created':

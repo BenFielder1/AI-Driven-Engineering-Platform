@@ -7075,7 +7075,7 @@ export interface components {
          *     * stage_entered: stageId, iteration, checkpoint, exitedAt, outcome; FR-363:
          *                 branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings.
          *     * agent_run: stageId, agentKey, agentRunStatus, model, promptVersion,
-         *                 tokens, cost, durationMs, latencyMs, error; FR-363: itemIndex, turnIndex,
+         *                 tokens, cost, durationMs, latencyMs, error, FR-393: feedback; FR-363: itemIndex, turnIndex,
          *                 turnRole; in the replay also input, inputTruncated, output and outputTruncated.
          *     * gate_created / gate_decided: gateId, gateType, gateStatus, decision,
          *                 comment.
@@ -7115,6 +7115,13 @@ export interface components {
             /** Format: int64 */
             latencyMs?: null | number;
             error?: null | string;
+            /**
+             * @description FR-393 (0.9.0): on an `agent_run`, the feedback the attempt was given (a backward move's
+             *                 `Sent back by …` / `Vetoed at …` block, a gate rejection's comment, `validate` findings),
+             *                 secret-redacted and at most 8,000 characters (`TimelineItems.MaxFeedbackLength`; a longer one is cut and ends in `…`); on the
+             *                 timeline and the replay. `null` when there was none, and on every other kind.
+             */
+            feedback?: null | string;
             /** @description Replay only: the rendered prompt and messages, redacted (D-0.7.0-16); `null` for runs before 0.7.0. */
             input?: null | string;
             /**

@@ -68,6 +68,61 @@ export function seedOutcomesRun(
   })
 }
 
+/** FR-396: the fan-out branches of `fixture-forecast-outcomes`'s `forecast` stage. */
+export const forecastBranches = ['alpha', 'beta', 'gamma'] as const
+
+/**
+ * FR-396's fan-out target as a definition DTO (a test pipeline): `forecast` fans out to three forecasters, each writing a
+ * `forecast` version with a `probability`; `hit` is a Brier outcome scored once per branch (§4.86).
+ */
+export const forecastOutcomesFixtureDefinition: Definition = {
+  ...outcomesFixtureDefinition,
+  pipelineId: 'fixture-forecast-outcomes',
+  title: 'Fixture forecast outcomes',
+  hash: 'f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f',
+  start: ['forecast'],
+  stages: [
+    {
+      id: 'forecast',
+      title: 'Forecast',
+      kind: 'agent',
+      status: 'forecasting',
+      agentKey: null,
+      inputs: [],
+      output: 'forecast',
+      gate: null,
+      transitions: [next('wrap')],
+      fanOut: { agents: [...forecastBranches], count: null },
+    },
+    { id: 'wrap', title: 'Wrap up', kind: 'manual', status: 'wrapping', agentKey: null, inputs: ['forecast'], output: null, gate: null, transitions: [] },
+  ],
+  artifacts: [{ key: 'forecast', title: 'Forecast', format: 'json', scope: 'run' }],
+  statuses: [
+    { name: 'forecasting', generic: 'active' },
+    { name: 'wrapping', generic: 'active' },
+    { name: 'done', generic: 'completed' },
+  ],
+  outcomes: [
+    { metric: 'hit', title: 'Market resolved Yes', kind: 'probability_brier', target: { stage: 'forecast' }, prediction: { artifact: 'forecast', path: 'probability' } },
+  ],
+}
+
+/**
+ * A completed-forecast `fixture-forecast-outcomes` run: one `forecast` version per branch, in branch order, with
+ * probabilities `predictions` (default 0.6, 0.8 and 0.3, §4.86's example).
+ */
+export function seedForecastOutcomesRun(project: StoredProject, predictions: readonly number[] = [0.6, 0.8, 0.3]): StoredPipelineRun {
+  return seedPipelineRun(project, {
+    definition: forecastOutcomesFixtureDefinition,
+    current: 'wrap',
+    packStatus: 'wrapping',
+    status: 'completed',
+    completedStages: ['forecast'],
+    timeline: [{ kind: 'stage_entered', stageId: 'forecast', iteration: 1, checkpoint: 1 }],
+    artifacts: [{ key: 'forecast', versions: predictions.map((p) => ({ status: 'locked' as const, content: JSON.stringify({ probability: p }) })) }],
+  })
+}
+
 /** Seeds a declared score for a run (as the API stores one). */
 export function seedDeclaredOutcome(stored: StoredPipelineRun, score: Partial<Score> & Pick<Score, 'metric' | 'kind' | 'value' | 'score'>): Score {
   const seeded: Score = {
@@ -99,6 +154,15 @@ function readPath(content: string, path: string): unknown {
     value = typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[part] : undefined
   }
   return value
+}
+
+/** §4.83, §4.86: recording a metric again supersedes every current score of it in the run (every branch). */
+function supersede(runId: string, metric: string, now: string) {
+  for (const s of pipelinesDb.outcomes) {
+    if (s.pipelineRunId === runId && s.declared === true && s.metric === metric && !s.supersededAt) {
+      s.supersededAt = now
+    }
+  }
 }
 
 const runNotFound = () => problem(404, 'NOT_FOUND', 'The pipeline run was not found.')
@@ -143,6 +207,41 @@ export const outcomeHandlers = [
     if (stored.stages.find((s) => s.id === declared.target.stage)?.state !== 'completed') {
       return targetMissing()
     }
+    const now = new Date().toISOString()
+    const fanOut = def?.stages.find((s) => s.id === declared.target.stage)?.fanOut
+    if (fanOut && declared.prediction) {
+      // FR-396, §4.86: a fan-out metric is scored once per branch (here the target artifact's last versions, one per
+      // agent in order); branches without a prediction are skipped, and all skipped is 409. D-0.9.0-25: the response is
+      // the first branch's score.
+      const versions = stored.artifacts.get(declared.prediction.artifact) ?? []
+      const path = declared.prediction.path
+      const branches = fanOut.agents.flatMap((agent, i) => {
+        const content = versions.at(versions.length - fanOut.agents.length + i)?.content
+        const read = content === undefined ? undefined : readPath(content, path)
+        return typeof read === 'number' && read >= 0 && read <= 1 ? [{ agent, prediction: read }] : []
+      })
+      if (branches.length === 0) {
+        return targetMissing()
+      }
+      supersede(stored.run.id, declared.metric, now)
+      const scores = branches.map(({ agent, prediction: p }) =>
+        seedDeclaredOutcome(stored, {
+          metric: declared.metric,
+          kind: declared.kind,
+          value,
+          prediction: p,
+          score: (p - value) ** 2,
+          observedAt: body.observedAt ?? now,
+          note: body.note ?? null,
+          source: `user:${a.userId}`,
+          createdBy: a.userId,
+          createdAt: now,
+          branch: agent,
+        }),
+      )
+      const [first] = scores
+      return first ? HttpResponse.json<Score>(first, { status: 201 }) : targetMissing()
+    }
     let prediction: number | null = null
     if (declared.prediction) {
       const content = stored.artifacts.get(declared.prediction.artifact)?.at(-1)?.content
@@ -152,13 +251,7 @@ export const outcomeHandlers = [
       }
       prediction = read
     }
-    const now = new Date().toISOString()
-    // §4.83: recording a metric again supersedes the run's earlier score for it.
-    for (const s of pipelinesDb.outcomes) {
-      if (s.pipelineRunId === stored.run.id && s.declared === true && s.metric === declared.metric && !s.supersededAt) {
-        s.supersededAt = now
-      }
-    }
+    supersede(stored.run.id, declared.metric, now)
     const score = seedDeclaredOutcome(stored, {
       metric: declared.metric,
       kind: declared.kind,
