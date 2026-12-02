@@ -22,8 +22,10 @@ on:
       - "*.md"
   workflow_dispatch:
 
+# A pull_request run is grouped by its PR number, not github.ref: a PR event delivered after the merge reports
+# refs/heads/<base> as its ref, and must not cancel the push run on main that gates the preview deploy.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -287,7 +289,9 @@ jobs:
           load: true
           tags: tevrin-${{ matrix.image }}:ci
           cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          # The cache is an optimisation: a token without cache write scope (e.g. a PR event after its merge)
+          # must not fail the build.
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }},ignore-error=true
       # FR-103: the standalone Next server on PORT 8080 with a read-only root FS and only /tmp writable (as on
       # Kubernetes and Railway). BACKEND_URL points at a closed port, so the /api proxy must answer 502.
       - name: Smoke the web container (read-only root FS, /healthz, CSP nonce, 502 without the API)
