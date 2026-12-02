@@ -5,7 +5,7 @@ One Railway project, `tevrin` (named `aide` before 0.8.0, FR-327; see [the renam
 - **`web`:** the Next.js server from `frontend/Dockerfile`, with healthcheck `/healthz` and a public custom domain
   (D-V6-27): **`https://www.tevrin.dev`** in `production`, **`https://aide.benfielder.com`** in `preview` (which also keeps
   its generated `*.up.railway.app` domain)
-- **`api`:** the ASP.NET API from `backend/Dockerfile`, private only, with a 500 MB volume at `/data` (5 GB after a plan upgrade), migrations as its
+- **`api`:** the ASP.NET API from `backend/Dockerfile`, private only, with a 5 GB volume at `/data` (the Hobby plan's size), migrations as its
   pre-deploy command, and healthcheck `/api/health/ready`
 - **`postgres`:** Railway Postgres 18 (`postgres-ssl:18`, SPEC D-V3-13; local and CI run 18 too, D-V5-1)
 
@@ -25,7 +25,8 @@ deploys (including publishing a release, which starts one) and `config apply` ag
 
 ## Prerequisites
 
-1. **A Railway account on the Hobby plan or higher.** The Free plan caps volumes at 0.5 GB and keeps old images for
+1. **A Railway account on the Hobby plan or higher** (Tevrin's account is on Hobby since 2026-12-02). The Free and Trial
+   plans cap volumes at 0.5 GB, which is below `sizeMB: 5000` in `railway.ts` (apply fails), and keep old images for
    rollback for only 24 h.
 2. **Railway CLI 5.49.1 or newer.** IaC needs at least 5.42.1, and 5.49.1 fixes pre-deploy handling. Install it with
    `npm i -g @railway/cli` (or see Railway's install docs), then check it with `railway --version`.
@@ -92,7 +93,7 @@ Only `railway config apply --json --yes` shows it, under `applyResult.diagnostic
 To diagnose a failed apply, run that command and read the diagnostics. `railway.ts` now holds settings that keep the
 plan drift-free after apply:
 
-- **Volume:** `sizeMB: 500` and `region: 'iad'`. Railway assigns a region, and leaving it unset plans a destructive change.
+- **Volume:** `region: 'iad'` (and a `sizeMB` the plan allows: 500 then, 5000 on Hobby). Railway assigns a region, and leaving it unset plans a destructive change.
 - **Services:** `source: { type: 'github', rootDirectory }` with no repo. That is how Railway records a repo-less service
   with a root directory. Nothing is connected to GitHub.
 - **Build:** `dockerfilePath: 'Dockerfile'` next to `builder: 'DOCKERFILE'`. Without it Railway kept RAILPACK.
@@ -147,7 +148,7 @@ Do these per environment, with that environment linked:
 | **Optional secrets** | LLM, GitHub App/OAuth, GitLab instance, Bitbucket OAuth and SMTP values: see [variables.md](variables.md). Set them the same way (`--stdin` for secrets). Their names are already in `operatorSetApiVariables` (`variables.ignore`) in `railway.ts`. A name not in that list must be added there first, or the next plan deletes it |
 | **Postgres backups** | `postgres` → Backups → schedule **Daily + Weekly** in `production`. Optional in `preview` |
 | **Volume backups** | `api` → Backups (the `api-data` volume) → **Daily + Weekly** in `production`. See [Backups](#backups) |
-| **Volume size** | 500 MB, the current plan's maximum. SPEC Q2 wants 5 GB: upgrade the plan, raise `sizeMB` in `railway.ts` and apply. Shrinking is destructive |
+| **Volume size** | 5 GB (`sizeMB: 5000`), the Hobby plan's size, raised from 500 MB on 2026-12-02. Railway grows a volume live with no downtime; an apply after the change resizes it. Shrinking isn't supported |
 | **Source** | Don't connect the GitHub repo to `web` or `api`. Deploys come from GitHub Actions with `railway up` (D-V3-7). `railway.ts` declares `source` with a root directory and no repo, so nothing is connected. The watch paths in `railway.ts` (`/frontend/**`, `/backend/**`) only matter if a repo is connected later |
 
 `App__PublicBaseUrl` is set per environment (D-V6-27), because each environment has its own custom domain and IaC is
@@ -284,7 +285,8 @@ Two things hold state, and you need **both** to recover:
     keys, and the GitHub App must be re-registered.
   - `/data/workspaces` holds Git working copies, which can be cloned again.
 
-  Turn on the Daily and Weekly schedules on `api`'s volume (`api` → Backups).
+  Turn on the Daily and Weekly schedules on `api`'s volume (`api` → Backups). A manual backup is limited to 50% of the
+  volume's size (2.5 GB of the 5 GB volume).
 
 Restore Postgres and `/data` from the **same point in time**. Restoring a volume backup in Railway mounts a new volume
 and keeps the old one unmounted; click **Deploy** to finish. Never delete the old volume until the app is verified.
@@ -313,7 +315,7 @@ Each rollback is a deployment, so run `deploy/scripts/smoke-remote.sh` afterward
 | --- | --- |
 | Plan | Hobby is $5/month including $5 of usage; Pro is $20/month. Two environments double the usage |
 | Usage | Each environment runs 3 always-on containers (web, api, postgres). RAM ($10/GB/month) dominates: .NET + Next.js + Postgres use roughly 0.6–1 GB per environment. Set usage limits and alerts (Workspace → Usage) |
-| Volumes | $0.15/GB/month. `api-data` is 500 MB, the current plan's maximum (SPEC Q2 wants 5 GB after an upgrade). Watch the size: Data Protection keys are small, but `/data/workspaces` (Git working copies) can fill it |
+| Volumes | $0.15/GB/month. `api-data` is 5 GB, the Hobby plan's size (Pro self-serves up to 1 TB). Watch the size: Data Protection keys are small, but `/data/workspaces` (Git working copies) can fill it |
 | Backups | Billed as volume storage |
 | Egress | $0.05/GB. LLM calls, Git clones and issue-tracker imports count. Keep Postgres private (no TCP proxy). 0.5.0 issue imports call `*.atlassian.net` (Jira site check only), `api.atlassian.com`, `api.linear.app`, plus the GitHub and GitLab hosts already used; Railway doesn't restrict egress, so nothing to open |
 | Downtime on deploy | A service with a volume can't overlap deployments, so each `api` deploy has a short gap. SignalR clients reconnect. `web` deploys have no gap |
@@ -332,7 +334,7 @@ Each rollback is a deployment, so run `deploy/scripts/smoke-remote.sh` afterward
 | `/api/...` returns 502 `UPSTREAM_ERROR` | `web` can't reach `api.railway.internal:8080`: `api` down, or `BACKEND_URL` wrong. Kestrel listens on IPv4 and IPv6, so legacy IPv6-only private networks work |
 | Cookies not `Secure`, or the live WebSocket refused (403) | `TRUST_EDGE_FORWARDED=true` missing on `web`, or `ForwardedHeaders__ForwardLimit` not 2 on `api` |
 | Every user shares one login rate-limit bucket | `ForwardedHeaders__ForwardLimit` is not 2 |
-| `railway config apply` fails: `Apply finished with status failed; failed changes: change ×N` | One rejected change fails the whole batch. Run `railway config apply --json --yes` and read `applyResult.diagnostics`. Seen: "Max size of 500 MB on current plan" for the `api-data` volume. Set `sizeMB: 500`, or upgrade the plan first |
+| `railway config apply` fails: `Apply finished with status failed; failed changes: change ×N` | One rejected change fails the whole batch. Run `railway config apply --json --yes` and read `applyResult.diagnostics`. Seen: "Max size of 500 MB on current plan" for the `api-data` volume on the Free plan. `sizeMB` must fit the plan: 5000 needs Hobby |
 | GitLab instance refused ("private network") or `api` won't start after setting `GitLab__Instances__*` | Railway refuses GitLab hosts on private addresses (`GitLab__AllowPrivateNetworks=false`, SPEC §8). Use a publicly reachable host. A start-up validation error names the bad `GitLab:Instances:<n>` key: fix or unset it |
 | Plan warns `variables.ignore pattern "<name>" matches no variable` | Expected and harmless: that operator-set variable isn't set in this environment yet |
 | Plan wants to delete a variable (CI: "Railway config drift") | It exists in Railway but not in `railway.ts`. Add its name to `operatorSetApiVariables` (`variables.ignore`) in `railway.ts`, then plan again. Never apply a plan that deletes secrets, and don't pass `--confirm-destructive` |

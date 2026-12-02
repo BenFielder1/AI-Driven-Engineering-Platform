@@ -17,7 +17,13 @@ backend/
   src/Tevrin.Engine.Api/      generic endpoints and hub events
   src/Tevrin.Pack.Sdlc/       the SDLC pack: sdlc.pipeline.yaml, key constants, SdlcPack
   src/Tevrin.Pack.Coach/      the Impulse coaching pack: definition, schemas, prompts, Velocity guard, CoachPack
+  src/Tevrin.Pack.Careers/    the job applications pack (0.9.0): two pipelines, schemas, prompts, guards and handlers
+  src/Tevrin.Pack.Studio/     the content studio pack (0.9.0): content-studio pipeline, schemas, prompts, guards, render
+  src/Tevrin.Pack.Forecasting/ the forecasting desk pack (0.9.0): forecast and forecast-calibration pipelines
+  src/Tevrin.Pack.Markets/    the market research desk pack (0.9.0): market-research pipeline, risk limits, grading
   tests/                    Tevrin.UnitTests, Tevrin.Engine.Tests (with fixture pipelines), Tevrin.Pack.Coach.Tests,
+                            Tevrin.Pack.Careers.Tests, Tevrin.Pack.Studio.Tests, Tevrin.Pack.Forecasting.Tests,
+                            Tevrin.Pack.Markets.Tests,
                             Tevrin.IntegrationTests (Testcontainers)
   openapi/api.json          GENERATED contract (committed)
 frontend/
@@ -35,10 +41,10 @@ deploy/
 .railway/                   Railway infrastructure as code (railway.ts)
 .github/workflows/          ci.yml, deploy.yml, docs.yml (GitHub Pages)
 docs/                       this site: index, getting-started, guides, operations, reference, history, brand;
-                            plus the frozen docs/0.1.0 ... docs/0.8.0 specs and build logs
+                            plus the frozen docs/0.1.0 ... docs/0.9.0 specs and build logs
 scripts/ci, scripts/perf    generated-file check, E2E seed for CI, perf scripts
 docker-compose.yml          dev-loop database only
-SPEC.md, PROGRESS.md        the spec and build log of the version in development (none between versions)
+SPEC.md, PROGRESS.md        the spec and build log of the version in development (none between versions; the latest are in docs/0.9.0)
 STACK.md, CLAUDE.md         stack packs and conventions
 ```
 

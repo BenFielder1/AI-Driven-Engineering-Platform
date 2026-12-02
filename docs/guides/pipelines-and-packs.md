@@ -276,6 +276,8 @@ stages:
 
 `limits.revisions` (1 to 100) counts every backward transition in a run: loops, `on_reject`, routes and veto `to:`. The transition that would exceed it is refused, and `then` applies. Approving an escalation re-runs the stage, and further backward moves are refused again, so each needs a decision.
 
+**Feedback on backward moves (0.9.0).** When a `route` or a veto `on_veto: { to }` moves a run back, the agent of the re-entered stage gets the reason as feedback on its next attempt, as it does for a gate `on_reject`. The feedback comes before any validate findings and stays for that stage's retries. The timeline and replay show it as `feedback`.
+
 ### Variants
 
 `variants` produces 2 to 5 outputs of one stage, stored as versions labelled `v1` to `vn`. A person picks one at a `variant_select` gate, or a selector agent does.

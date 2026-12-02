@@ -112,10 +112,11 @@ export default defineRailway(() => {
   })
 
   // Data Protection keys (/data/keys: they decrypt credentials stored in the DB) and Git working copies
-  // (/data/workspaces). Each environment gets its own volume. 500 MB is the current Railway plan's maximum (the first
-  // applies on preview failed with "Max size of 500 MB on current plan"). Raise it (SPEC Q2: 5 GB) after upgrading the plan.
+  // (/data/workspaces). Each environment gets its own volume. 5000 MB is the Hobby plan's volume size (0.5 GB on Free/Trial
+  // reported as "Max size of 500 MB on current plan", so Railway counts 1 GB as 1000 MB). Volumes grow live with no data
+  // loss; shrinking isn't supported, so never lower this. Raised from 500 MB for the Hobby plan (0.9.0 release, 2026-12-02).
   // Region pinned to where Railway placed it (us-east, `iad`): leaving it unset plans a destructive volume change.
-  const apiData = volume('api-data', { sizeMB: 500, region: 'iad' })
+  const apiData = volume('api-data', { sizeMB: 5000, region: 'iad' })
 
   // No watchPatterns on either service: deploys are explicit `railway up` uploads from deploy.yml, and with watch paths
   // Railway skips the build when a commit only touches other paths (it skipped api's build, 2026-10-24). Note: omitting

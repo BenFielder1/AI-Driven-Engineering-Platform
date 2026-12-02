@@ -52,6 +52,22 @@ These codes aren't HTTP errors. They appear on stage executions and in the run t
 
 Definition problems use `DEF_*` codes (such as `DEF_TOOL_TIER`). Those are start-up errors, not API errors: see [Pipelines and packs](../guides/pipelines-and-packs.md#validator-codes).
 
+## Codes added in 0.9.0
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `OUTCOME_TARGET_MISSING` | 409 | The run has no prediction to score for this outcome |
+| `UNAUTHENTICATED` | 401 | Also returned for API tokens and sign-ins from before 0.8.0, which no longer work ([Upgrading to 0.9.0](../operations/upgrading-to-0.9.0.md)) |
+
+These codes aren't HTTP errors. They are the `errorCode` of a failed stage execution or job, shown in the timeline:
+
+| Code | Meaning |
+| --- | --- |
+| `MARKET_DATA_UNAVAILABLE` | A market data adapter isn't configured, timed out or failed after retries. See [Market data](../operations/market-data.md) |
+| `MARKET_DATA_NOT_FOUND` | The market or symbol doesn't exist at the source |
+
+New validator codes are `DEF_OUTCOME_TARGET`, `DEF_OUTCOME_KIND`, `DEF_OUTCOME_METRIC` and `DEF_FOLLOWUP_REPEAT`. Guard and veto findings aren't error codes.
+
 ## Families
 
 | Family | Examples |
@@ -65,6 +81,7 @@ Definition problems use `DEF_*` codes (such as `DEF_TOOL_TIER`). Those are start
 | Stacks and analysis | `STACK_INCOMPATIBLE`, `STACK_LOCKED`, `STACK_INFER_NO_CODE`, `STACK_PROFILE_INCOMPLETE`, `DEPLOYMENT_GROUP_INVALID` |
 | Agent runs (recorded on the run) | `MISSING_INPUT`, `INVALID_PLAN`, `MISSING_SECTIONS`, `MISSING_REQUIREMENT_IDS` |
 | Pipeline runs and triggers (0.8.0) | `RUN_CONTROLLED_BY_HOST`, `RUN_ALREADY_ACTIVE`, `INPUT_INVALID`, `SCHEDULE_INVALID`, `WEBHOOK_SIGNATURE_INVALID` |
+| Outcomes and market data (0.9.0) | `OUTCOME_TARGET_MISSING`, `MARKET_DATA_UNAVAILABLE`, `MARKET_DATA_NOT_FOUND` |
 | Engine run failures (0.8.0, recorded on the run) | `VALIDATOR_INVALID_OUTPUT`, `FANOUT_ISOLATION_BROKEN`, `MAP_TOO_MANY_ITEMS`, `TOOL_STATE_TOO_LARGE`, `EXTERNAL_ACTION_REJECTED` |
 
 The retired command-line tool mapped some of these to exit codes: see [Retired CLI](retired-cli.md).
@@ -78,3 +95,4 @@ The retired command-line tool mapped some of these to exit codes: see [Retired C
 | 0.6.1 | No new codes. An out-of-range `maxBuildFixAttempts` is `VALIDATION`. `BUILD_ERRORS_SUPPRESSED` is a Guardian violation on a build-fix step, not an API error ([0.6.1](../0.6.1/SPEC.md)) |
 | 0.7.0 | New code `DEFINITION_UNAVAILABLE` (409). Every other error keeps its code and status ([0.7.0](../0.7.0/SPEC.md)) |
 | 0.8.0 | Section 6, Error codes, in [0.8.0](../0.8.0/SPEC.md): run control, schedule and webhook codes, and the engine run failure codes. Definition validator codes are in section 4.49 |
+| 0.9.0 | Section 6, Error codes, in [0.9.0](../0.9.0/SPEC.md): `OUTCOME_TARGET_MISSING`, the two market data stage errors, and the outcome and follow-up validator codes |

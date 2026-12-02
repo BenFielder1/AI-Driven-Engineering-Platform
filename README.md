@@ -51,7 +51,7 @@ flowchart LR
 - Business rules live in `Tevrin.Domain`: pure and unit-tested. Endpoints stay thin.
 - The contract flows one way: the backend build writes `backend/openapi/api.json`, then `npm run gen:api` writes the client. Never hand-edit either.
 - Schema changes are EF Core migrations, run by a bundle before the new version starts.
-- 0.8.0 renamed the internal identifiers to Tevrin (projects, config, cookie, `tevrin_pat_` tokens, images, namespace). The old names are still read until 0.9.0. Kept: `AIDE_RUN_MIGRATIONS`, the Data Protection application name `aide`, the dev-loop database and user `aide`, the preview domain `aide.benfielder.com` and the seed admin `admin@aide.local`. See [Rename to Tevrin](docs/operations/rename-to-tevrin.md).
+- 0.8.0 renamed the internal identifiers to Tevrin (projects, config, cookie, `tevrin_pat_` tokens, images, namespace). 0.9.0 removed the old names, except those held in stored data (see [Upgrading to 0.9.0](docs/operations/upgrading-to-0.9.0.md)). Kept: `AIDE_RUN_MIGRATIONS`, the Data Protection application name `aide`, the dev-loop database and user `aide`, the preview domain `aide.benfielder.com` and the seed admin `admin@aide.local`. See [Rename to Tevrin](docs/operations/rename-to-tevrin.md).
 
 ## Repo layout
 
@@ -61,7 +61,7 @@ frontend/   src/app, src/features, src/api/generated (generated) · server.ts ·
 deploy/     k8s/ (Kustomize) · scripts/ · railway/ (ops docs)
 .railway/   Railway infrastructure as code
 .github/    workflows: ci.yml, deploy.yml, docs.yml
-docs/       the docs site, and the specs of each version in docs/0.1.0 to docs/0.8.0
+docs/       the docs site, and the specs of each version in docs/0.1.0 to docs/0.9.0
 STACK.md · CLAUDE.md
 ```
 
@@ -80,10 +80,10 @@ STACK.md · CLAUDE.md
 | [Guides](docs/guides/index.md) | Connections, GitHub App, GitLab, Bitbucket, LLM providers, trackers, stacks, deployments, notifications |
 | [Operations](docs/operations/index.md) | Local Kubernetes, Railway, PostgreSQL 17 to 18 upgrade, CI |
 | [Reference](docs/reference/index.md) | Configuration, API, architecture, testing, error codes, repo layout, the retired CLI |
-| [History](docs/history/index.md) | Specs and build logs for versions 0.1.0 to 0.8.0 |
+| [History](docs/history/index.md) | Specs and build logs for versions 0.1.0 to 0.9.0 |
 | [Brand](docs/brand.md) | Logo files, colours, usage rules |
 
-The spec is the source of truth for behaviour: the latest is [`docs/0.8.0/SPEC.md`](docs/0.8.0/SPEC.md), with its build log in [`docs/0.8.0/PROGRESS.md`](docs/0.8.0/PROGRESS.md), and a version in development has a root `SPEC.md` and `PROGRESS.md`. [`CLAUDE.md`](CLAUDE.md) holds the conventions.
+The spec is the source of truth for behaviour: the latest is [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md), with its build log in [`docs/0.9.0/PROGRESS.md`](docs/0.9.0/PROGRESS.md), and a version in development has a root `SPEC.md` and `PROGRESS.md`. [`CLAUDE.md`](CLAUDE.md) holds the conventions.
 
 ## Licence
 
