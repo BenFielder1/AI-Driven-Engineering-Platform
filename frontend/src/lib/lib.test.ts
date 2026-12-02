@@ -23,13 +23,27 @@ const errorCodesSource = Object.values(
   }),
 )[0]
 
+// SPEC §6 (0.9.0): the market data stage error codes live in the engine domain, shared by both market desks.
+const marketDataCodesSource = Object.values(
+  import.meta.glob<string>('../../../backend/src/Tevrin.Engine.Domain/Common/MarketDataErrorCodes.cs', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
+)[0]
+
 describe('errors.ts', () => {
   it('maps every endpoint and run errorCode from ErrorCodes.cs to copy', () => {
     expect(errorCodesSource).toBeDefined()
     const source = (errorCodesSource ?? '').split('public static class Guardian')[0] ?? ''
     const backendCodes = [...source.matchAll(/public const string \w+ = "([A-Z_]+)";/g)].map((m) => m[1])
     expect(backendCodes.length).toBeGreaterThan(20)
-    expect([...errorCodes].sort()).toEqual([...backendCodes].sort())
+    expect(marketDataCodesSource).toBeDefined()
+    const marketDataCodes = [
+      ...(marketDataCodesSource ?? '').matchAll(/public const string \w+ = "([A-Z_]+)";/g),
+    ].map((m) => m[1])
+    expect(marketDataCodes).toHaveLength(2)
+    expect([...errorCodes].sort()).toEqual([...backendCodes, ...marketDataCodes].sort())
   })
 
   it('normalises ProblemDetails and falls back to the status when errorCode is unknown', () => {

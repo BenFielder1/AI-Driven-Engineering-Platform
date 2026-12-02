@@ -10,8 +10,8 @@ export default defineConfig({
   plugins: [react()],
   // shadcn/ui CLI alias (components.json, tsconfig.json paths).
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  // Tests only: src/lib/lib.test.ts reads the backend's ErrorCodes.cs to keep errors.ts in sync.
-  server: { fs: { allow: ['.', '../backend/src/Tevrin.Domain/Common'] } },
+  // Tests only: src/lib/lib.test.ts reads the backend's ErrorCodes.cs and the engine's MarketDataErrorCodes.cs to keep errors.ts in sync.
+  server: { fs: { allow: ['.', '../backend/src/Tevrin.Domain/Common', '../backend/src/Tevrin.Engine.Domain/Common'] } },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

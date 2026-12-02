@@ -101,7 +101,7 @@ public sealed partial class ForecastPackTests
 
         Assert.Equal(GenericRunStatus.Completed, (await RowAsync(app, runId)).Status);
         var combine = await ExecutionAsync(app, runId, "combine");
-        Assert.Equal("completed", combine.Outcome);
+        Assert.Equal(PipelineTransitionKinds.Advance, combine.Outcome);
         Assert.Equal(
             [$"{ForecastingGuardNames.Spread}: {S.SpreadWarningB}"],
             JsonSerializer.Deserialize<string[]>(combine.VetoFindings!)!);
