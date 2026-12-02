@@ -106,9 +106,16 @@ stages:
     output: production_pack
 
   - id: review
-    title: Review and publish it yourself
+    title: Review the production pack
     status: reviewing
-    gate: { type: publish_approval, modes: [strict, advisory], approves: production_pack }
+    gate:
+      type: publish_approval
+      modes: [strict, advisory]
+      approves: production_pack
+      # The reviewer copy the gate inbox shows (§7, FR-405): Tevrin publishes nothing.
+      description: >-
+        Tevrin publishes nothing. Review the production pack, then record and publish the video yourself.
+        Reject with a comment to send the script back to the writer.
     # A rejection is a backward move: it counts toward limits.revisions with the editor's routes (FR-403).
     on_reject: { to: write, max_iterations: 3 }
 

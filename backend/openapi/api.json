@@ -26605,6 +26605,13 @@
               }
             },
             "description": "            FR-364: what a gate asks the decider to approve, read from the gate's stored payload. One shape for every gate type,\n            told apart by `kind`, with the fields of that kind set and the rest `null`:\n            * variant_select (FR-349): stage, variants (label, artifact id, key and version; never the\n            content) and, once decided, choice.\n* tool_call (FR-359 tool_approval, FR-360 an external tool's external_action): tool,\n            tier, arguments (the redacted JSON the tool runs with), the agent's reason and its\n            agentRunId.\n* external_handler (FR-360 an external handler's external_action): handler, stage and\n            payload, the exact text that is sent once approved.\n            Internal bookkeeping (claims, send times, job and execution ids) is never shown."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "0.9.0 (§7, FR-405): the copy the gate shows its reviewer, from the `gate.description` of the stage that\n            declares the gate type in the run's pinned definition; `null` when it gives none (or no stage declares it)."
           }
         },
         "description": "FR-301: a gate of a run. `stageId` is the stage that declares the gate type (when one does);\n`artifactKey`/`artifactVersion` name the gated artifact. Decided gates carry `decidedAt`,\n`decidedByUserId`, `comment` and an escalation's `decision`."
@@ -27871,6 +27878,13 @@
               "null",
               "string"
             ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "0.9.0 (§7): the gate's copy for its reviewer, from the definition's `gate.description`; `null`\n            when the definition gives none."
           }
         },
         "description": "The gate a stage raises: type key, the approval modes it applies in and the artifact it approves."

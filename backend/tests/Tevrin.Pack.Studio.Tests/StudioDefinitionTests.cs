@@ -155,7 +155,20 @@ public class StudioDefinitionTests
         Assert.Equal((StudioGates.PublishApproval, StudioArtifacts.ProductionPack), (gate.Type, gate.Approves));
         Assert.Equal([ApprovalMode.Strict, ApprovalMode.Advisory], gate.Modes);
         Assert.Equal(new RejectTransition("write", IterationCap.Fixed(3)), review.OnReject);
-        Assert.Contains("publish it yourself", review.Title, StringComparison.Ordinal);
+        Assert.Equal("Review the production pack", review.Title);
+    }
+
+    /// <summary>FR-405, §7 (M79b): the publish gate's copy comes from its <c>description</c>, not the stage title or the
+    /// frontend: Tevrin publishes nothing, and the person publishes the video themselves.</summary>
+    [Fact]
+    public void FR405_the_publish_approval_gate_description_says_tevrin_publishes_nothing()
+    {
+        var description = Stages()["review"].Gate!.Description;
+
+        Assert.NotNull(description);
+        Assert.StartsWith("Tevrin publishes nothing.", description, StringComparison.Ordinal);
+        Assert.Contains("publish the video yourself", description, StringComparison.Ordinal);
+        Assert.InRange(description.Length, 1, StageGate.DescriptionMaxLength);
     }
 
     [Fact]

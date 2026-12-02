@@ -785,13 +785,14 @@ public static class PipelineDefinitionLoader
                 return null;
             }
 
-            var obj = Object(gate.Map, gate.Path, ["type", "modes", "approves", "approval_links"]);
+            var obj = Object(gate.Map, gate.Path, ["type", "modes", "approves", "approval_links", "description"]);
             var approves = obj.OptionalString("approves");
             return new StageGate(
                 obj.String("type"),
                 obj.List("modes", (node, path) => Enum<ApprovalMode>(node, path)).OfType<ApprovalMode>().ToList(),
                 approves == "none" ? null : approves,
-                obj.Bool("approval_links") ?? false);
+                obj.Bool("approval_links") ?? false,
+                obj.OptionalString("description"));
         }
 
         private RejectTransition? OnReject(Obj stage)

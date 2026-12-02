@@ -46,15 +46,15 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-395 | Outcomes recorded by a handler; `OutcomesFact` | 3.5, 4.86 | backend | M78 | done | ca85afd, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46761155281) |
 | FR-396 | Outcome targets: fan-out per branch, handler, variants; `branch` migration; UI rows | 3.5, 4.86, 5 | backend + data + frontend | M78 | done | ca85afd, 38ff862 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46846103260) |
 | FR-397 | `writes_feedback` list form | 3.5 | backend | M78 | done | 286fc7b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117) |
-| FR-398 | `Tevrin.Pack.Studio` project, registration, tests | 3.6 | backend | M79 | in progress (CI pending) | |
-| FR-399 | Studio artifacts and schemas | 3.6, 5.2 | backend | M79 | in progress (CI pending) | |
-| FR-400 | `content-studio` pipeline | 3.6 | backend | M79 | in progress (CI pending) | |
-| FR-401 | `studio.repeat-topic` veto, `studio.research-grounding` guard | 3.6, 4.89 | backend | M79 | in progress (CI pending) | |
-| FR-402 | `studio.script-traceability` guard + script fact-checker | 3.6, 4.90 | backend | M79 | in progress (CI pending) | |
-| FR-403 | Editor routes and the revision cap | 3.6 | backend | M79 | in progress (CI pending) | |
-| FR-404 | Title/thumbnail variants + `studio.package-rules` | 3.6, 4.91 | backend | M79 | in progress (CI pending) | |
-| FR-405 | `studio.render`, publish approval, nothing published | 3.6, 4.92 | backend | M79 | in progress (gate copy waits for M79b gate `description`) | |
-| FR-406 | Content studio pack guide | 3.6 | docs | M79 | in progress (CI pending) | |
+| FR-398 | `Tevrin.Pack.Studio` project, registration, tests | 3.6 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
+| FR-399 | Studio artifacts and schemas | 3.6, 5.2 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
+| FR-400 | `content-studio` pipeline | 3.6 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
+| FR-401 | `studio.repeat-topic` veto, `studio.research-grounding` guard | 3.6, 4.89 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
+| FR-402 | `studio.script-traceability` guard + script fact-checker | 3.6, 4.90 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
+| FR-403 | Editor routes and the revision cap | 3.6 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
+| FR-404 | Title/thumbnail variants + `studio.package-rules` | 3.6, 4.91 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
+| FR-405 | `studio.render`, publish approval, nothing published | 3.6, 4.92 | backend | M79 | in progress (M79b gate `description`, CI pending) | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
+| FR-406 | Content studio pack guide | 3.6 | docs | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
 | FR-407 | `Tevrin.Pack.Forecasting` project, `IPredictionMarketSource` | 3.7 | backend | M80 | todo | |
 | FR-408 | Polymarket read-only adapter (fixtures) | 3.7 | backend | M80 | todo | |
 | FR-409 | Forecasting artifacts and schemas | 3.7, 5.3 | backend | M80 | todo | |
@@ -95,8 +95,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] b. FR-395, FR-396 (+ migration, contract), FR-394 read model, carried minors — ca85afd ([CI 46761155281](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46761155281))
   - [x] c. Frontend: FR-393 feedback block (+ timeline `feedback`, D-0.9.0-26), FR-394 checks list, FR-396 branch rows, outcome notes — 38ff862 ([CI 46846103260](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46846103260))
 - [ ] M79 Content studio — FR-398–FR-406
-  - [ ] a. Studio pack, host registration, tests, guide (D-0.9.0-27) — CI pending
-  - [ ] b. Engine: optional gate `description` in definitions, gate DTO, gate inbox copy (§7); studio gate copy moved into it
+  - [x] a. Studio pack, host registration, tests, guide (D-0.9.0-27) — d1dc5fb ([CI 46854107980](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980))
+  - [ ] b. Engine: optional gate `description` in definitions, gate DTO, gate inbox copy (§7); studio gate copy moved into it (D-0.9.0-28) — CI pending
 - [ ] M80 Forecasting desk — FR-407–FR-417
 - [ ] M81 Market research desk — FR-418–FR-429
 - [ ] Build PR to main for M78–M81 (code only; changelog still `date: null`)

@@ -93,6 +93,7 @@ public sealed partial class StudioPackTests
         await PickAsync(app, fixture, runId, "v3");
 
         var gate = await PendingGateAsync(app, runId);
+        await AssertPublishCopyAsync(fixture, runId, gate.Id);
         await ProjectApi.ReadAsync<PipelineGateDto>(
             await fixture.Owner.Client.PostAsJsonAsync($"/api/pipeline-runs/{runId}/gates/{gate.Id}/approve", new { comment = "Publishing it myself" }, Ct));
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -114,6 +115,25 @@ public sealed partial class StudioPackTests
         }
 
         Assert.Equal(promoted.AgentRunId, score.AgentRunId);
+    }
+
+    /// <summary>FR-405, §7 (M79b): the pending <c>publish_approval</c> gate carries the definition's copy, on the run's
+    /// gate list and in the gate inbox, so the UI shows "Tevrin publishes nothing" without frontend copy.</summary>
+    private static async Task AssertPublishCopyAsync(ProjectFixture fixture, Guid runId, Guid gateId)
+    {
+        var listed = Assert.Single(
+            await ProjectApi.ReadAsync<List<PipelineGateDto>>(await fixture.Viewer.Client.GetAsync($"/api/pipeline-runs/{runId}/gates", Ct)),
+            g => g.Id == gateId);
+        var item = Assert.Single(
+            (await ProjectApi.ReadAsync<PipelineGateInboxPageDto>(
+                await fixture.Owner.Client.GetAsync(new Uri($"/api/pipeline-gates?gateType={StudioGates.PublishApproval}&limit=200", UriKind.Relative), Ct))).Items,
+            i => i.Gate.Id == gateId);
+
+        Assert.Equal(StudioGates.PublishApproval, item.Gate.Type);
+        Assert.NotNull(item.Gate.Description);
+        Assert.StartsWith("Tevrin publishes nothing.", item.Gate.Description, StringComparison.Ordinal);
+        Assert.Contains("publish the video yourself", item.Gate.Description, StringComparison.Ordinal);
+        Assert.Equal(item.Gate.Description, listed.Description);
     }
 
     /// <summary>The seeded earlier run's working title: the sample's, with another slug-neutral character.</summary>

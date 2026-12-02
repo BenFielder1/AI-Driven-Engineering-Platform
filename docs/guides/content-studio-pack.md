@@ -198,7 +198,7 @@ When all three pass, a `variant_select` gate shows them side by side in the gate
 
 Each section's time is the spoken words before it ÷ words per minute, rounded down to whole seconds. Only the facts the script cites are listed under Sources.
 
-The `publish_approval` gate shows the pack. Approve it, then record and publish the video yourself. A rejection's comment goes back to the script writer as feedback, and `edit`, `package` and `render` run again after it.
+The `publish_approval` gate (the `review` stage) shows the pack, with the gate's `description` from the definition as its copy: "Tevrin publishes nothing. Review the production pack, then record and publish the video yourself." Approve it when the pack is right. A rejection's comment goes back to the script writer as feedback, and `edit`, `package` and `render` run again after it.
 
 ## Record outcomes
 

@@ -597,6 +597,14 @@ public static partial class PipelineDefinitionValidator
                 CheckArtifactRef(approves, path + ".gate.approves");
                 CheckNotProjectScoped(approves, path + ".gate.approves");
             }
+
+            // 0.9.0 (§7): the reviewer copy is optional, but not blank and at most DescriptionMaxLength characters.
+            if (gate.Description is { } description
+                && (string.IsNullOrWhiteSpace(description) || description.Length > StageGate.DescriptionMaxLength))
+            {
+                Add(DefinitionErrorCodes.Parse, path + ".gate.description",
+                    $"'description' must be 1-{StageGate.DescriptionMaxLength} characters and not blank.");
+            }
         }
 
         private void ValidateTransitions(StageDefinition stage, int index, string path)

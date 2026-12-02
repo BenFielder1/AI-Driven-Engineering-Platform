@@ -381,6 +381,24 @@ export function addTimelineItems(stored: StoredPipelineRun, items: Item[]) {
   })
 }
 
+/**
+ * FR-405, §7: the content studio's `publish_approval` gate with its definition's reviewer copy (the studio pack's
+ * `review` stage, `gate.description`).
+ */
+export const PUBLISH_APPROVAL_DESCRIPTION =
+  'Tevrin publishes nothing. Review the production pack, then record and publish the video yourself. Reject with a comment to send the script back to the writer.'
+
+/** FR-405: a pending studio `publish_approval` gate carrying its description. */
+export function addPublishApprovalGate(stored: StoredPipelineRun): Gate {
+  return addPipelineGate(stored, {
+    type: 'publish_approval',
+    title: 'Publish approval',
+    artifactKey: 'production_pack',
+    artifactVersion: 1,
+    description: PUBLISH_APPROVAL_DESCRIPTION,
+  })
+}
+
 /** FR-359: a pending tool_approval gate (engine-raised: no stage declares its type) for a destructive tool. */
 export function addToolApprovalGate(stored: StoredPipelineRun, payload: Partial<NonNullable<Gate['payload']>> = {}): Gate {
   return addPipelineGate(stored, {

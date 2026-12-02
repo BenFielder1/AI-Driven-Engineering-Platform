@@ -244,6 +244,9 @@ public static class DefinitionHash
                 ["approval_links"] = gate.ApprovalLinks,
             };
             g.AddIfSet("approves", gate.Approves);
+
+            // 0.9.0 (§7): left out when unset, so a definition without gate copy hashes as before.
+            g.AddIfSet("description", gate.Description);
             obj["gate"] = g;
         }
 

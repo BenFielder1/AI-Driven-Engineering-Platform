@@ -521,8 +521,14 @@ public enum InvalidOutcome
 }
 
 /// <summary>FR-283, §4.53: the gate that must be approved to enter the stage when the run's approval mode is in
-/// <see cref="Modes"/>. <see cref="Approves"/> is the artifact the approval locks, or <c>null</c> (<c>none</c>).</summary>
-public sealed record StageGate(string Type, IReadOnlyList<ApprovalMode> Modes, string? Approves, bool ApprovalLinks);
+/// <see cref="Modes"/>. <see cref="Approves"/> is the artifact the approval locks, or <c>null</c> (<c>none</c>).
+/// <see cref="Description"/> (0.9.0, §7) is the copy the gate shows its reviewer (e.g. "Tevrin publishes nothing"), or
+/// <c>null</c>; it's left out of the canonical JSON when unset.</summary>
+public sealed record StageGate(string Type, IReadOnlyList<ApprovalMode> Modes, string? Approves, bool ApprovalLinks, string? Description = null)
+{
+    /// <summary>The longest <see cref="Description"/> a definition may give (<c>DEF_PARSE</c> over it).</summary>
+    public const int DescriptionMaxLength = 500;
+}
 
 /// <summary>A cap on iterations: a fixed <see cref="Value"/> (1–100) or a <see cref="Setting"/> name (per project).</summary>
 public sealed record IterationCap(int? Value, string? Setting)

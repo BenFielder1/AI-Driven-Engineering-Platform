@@ -101,7 +101,7 @@ public static class PipelineDtoMapper
             stage.Agent?.Key,
             stage.Inputs,
             stage.Output,
-            stage.Gate is { } gate ? new PipelineStageGateDto(gate.Type, gate.Modes, gate.Approves) : null,
+            stage.Gate is { } gate ? new PipelineStageGateDto(gate.Type, gate.Modes, gate.Approves) { Description = gate.Description } : null,
             transitions)
         {
             Branches = stage.Parallel is { } parallel
@@ -151,7 +151,10 @@ public static class PipelineDtoMapper
             gate.Comment,
             gate.Decision,
             gate.TargetCheckpoint,
-            gate.Overdue);
+            gate.Overdue)
+        {
+            Description = stage?.Gate?.Description,
+        };
     }
 
     /// <summary>FR-303: the text of a stored agent output: the <c>text</c> of the JSON envelope both runners write, else

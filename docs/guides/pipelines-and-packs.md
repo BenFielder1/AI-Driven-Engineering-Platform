@@ -117,7 +117,7 @@ A stage is an **agent stage** (`agent`), a **code stage** (`handler`) or a **man
 | `requires` | Checks before entering, evaluated in order, all unmet reasons returned together. Entries: `{ artifact_locked: key }`, `{ no_pending_gates: { except: [gate] } }`, `{ guard: pack.name }`, `{ input: key }` (0.8.0) |
 | `validate` | Guards run on the stage's output, as `{ guard: pack.name }`. Since 0.8.0 also `{ agent: key }`, a validator agent |
 | `on_invalid` | `{ retry_with_feedback, max_attempts (1-10), then: escalate or fail }` |
-| `gate` | `{ type, modes, approves?, approval_links? }`. The gate must be approved to enter the stage in the listed modes |
+| `gate` | `{ type, modes, approves?, approval_links?, description? }`. The gate must be approved to enter the stage in the listed modes. `description` (0.9.0, at most 500 characters, not blank) is the copy the gate inbox and the run's gate list show the reviewer, so a pack words its gates without frontend code. It's left out of the definition hash when unset, so adding the key to the engine changed no existing hash |
 | `on_success` | The stage that follows. Without it, the next stage in the list |
 | `on_reject` | A stage id, or `{ to, max_iterations }` |
 | `loop` | `{ to, on, max_iterations, requires?, title? }` (below) |

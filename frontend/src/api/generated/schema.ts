@@ -6586,6 +6586,11 @@ export interface components {
                 handler?: null | string;
                 payload?: null | string;
             };
+            /**
+             * @description 0.9.0 (§7, FR-405): the copy the gate shows its reviewer, from the `gate.description` of the stage that
+             *                 declares the gate type in the run's pinned definition; `null` when it gives none (or no stage declares it).
+             */
+            description?: null | string;
         };
         /**
          * @description FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller
@@ -7034,6 +7039,11 @@ export interface components {
             type: string;
             modes: components["schemas"]["ApprovalMode"][];
             approves: null | string;
+            /**
+             * @description 0.9.0 (§7): the gate's copy for its reviewer, from the definition's `gate.description`; `null`
+             *                 when the definition gives none.
+             */
+            description?: null | string;
         };
         /**
          * @description A way out of a stage: `kind` is `next`, `on_success`, `on_reject` or `loop`.
