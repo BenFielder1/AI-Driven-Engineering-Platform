@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Channel profile",
+  "description": "Your channel: who it's for, its tone, how fast you speak and the phrases you never use.",
+  "type": "object",
+  "properties": {
+    "channelName": {
+      "title": "Channel name",
+      "description": "The channel's name.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "audience": {
+      "title": "Audience",
+      "description": "Who the videos are for.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "pillars": {
+      "title": "Content pillars",
+      "description": "The themes the channel covers.",
+      "type": "array",
+      "items": { "title": "Pillar", "description": "A theme.", "type": "string", "minLength": 1, "maxLength": 200 },
+      "maxItems": 20
+    },
+    "tone": {
+      "title": "Tone",
+      "description": "How the scripts should sound, e.g. calm and plain-spoken.",
+      "type": "string",
+      "maxLength": 1000
+    },
+    "wordsPerMinute": {
+      "title": "Words per minute",
+      "description": "Your speaking pace, used for the runtime check (S5) and section timings.",
+      "type": "number",
+      "minimum": 100,
+      "maximum": 220,
+      "default": 150
+    },
+    "defaultMinutes": {
+      "title": "Default length (minutes)",
+      "description": "The target length when a brief doesn't give one.",
+      "type": "number",
+      "minimum": 1,
+      "maximum": 60,
+      "default": 8
+    },
+    "bannedPhrases": {
+      "title": "Banned phrases",
+      "description": "Phrases no script, title or description may use (case-insensitive).",
+      "type": "array",
+      "items": { "title": "Phrase", "description": "A banned phrase.", "type": "string", "minLength": 1, "maxLength": 200 },
+      "maxItems": 100
+    },
+    "locale": {
+      "title": "Locale",
+      "description": "The spelling and number conventions, e.g. en-GB.",
+      "type": "string",
+      "default": "en-GB"
+    }
+  },
+  "required": [
+    "channelName",
+    "audience"
+  ]
+}

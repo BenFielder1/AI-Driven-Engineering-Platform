@@ -18,6 +18,7 @@ Since 0.7.0 Tevrin runs on a reusable **pipeline engine**. The engine owns the s
 | SDLC pack | `Tevrin.Pack.Sdlc` | `sdlc.pipeline.yaml`, key constants, guard names, `SdlcPack` |
 | Coach pack | `Tevrin.Pack.Coach` | `impulse-coach.pipeline.yaml`, schemas, prompts, the Velocity guard, `CoachPack` (0.8.0) |
 | Careers pack | `Tevrin.Pack.Careers` | `job-application.pipeline.yaml`, `job-digest.pipeline.yaml`, schemas, prompts, its guards and handlers, `CareersPack` (0.9.0) |
+| Studio pack | `Tevrin.Pack.Studio` | `content-studio.pipeline.yaml`, schemas, prompts, its guards and render handler, `StudioPack` (0.9.0) |
 | Host | `Tevrin.Api`, `Tevrin.Domain`, `Tevrin.Infrastructure` | Composes the pack: guard implementations, settings, start selector, project permissions |
 | Engine UI | `frontend/src/engine/` | Pipeline views that render any definition |
 
@@ -621,7 +622,7 @@ In 0.7.0 the SDLC runs on the engine runner. All eight SDLC agents run as agent 
 ## Not supported yet
 
 - Changing the SDLC's runs: they stay host-controlled through the project endpoints.
-- Product packs other than the SDLC, the coach pack and the careers pack. The other constructs are proven on fixture pipelines only, and no pack ships a destructive tool.
+- Product packs other than the SDLC, coach, careers and studio packs. The other constructs are proven on fixture pipelines only, and no pack ships a destructive tool.
 - Unordered many-agent conversations and a shared environment (the "agent economy"). Conversations are turn-based, with two to six participants.
 - Uploading or editing definitions at runtime. Definitions ship inside pack assemblies.
 - Packaging (NuGet and npm packages, a pack template, command-line tooling).
@@ -638,3 +639,5 @@ See also [Architecture](../reference/architecture.md) and [Pipeline definitions]
 Since 0.8.0 a second pack, `coach` (`Tevrin.Pack.Coach`), runs the `impulse-coach` pipeline. It holds only YAML, schemas, prompts and its Velocity guard, and it references only `Tevrin.Engine.Domain`. See the [Impulse coaching pack](impulse-coaching-pack.md) guide. To start runs, schedule them or call them from another system, see [Triggers and webhooks](triggers-and-webhooks.md).
 
 Since 0.9.0 a third pack, `careers` (`Tevrin.Pack.Careers`), runs the `job-application` and `job-digest` pipelines. It holds YAML, schemas, prompts, and its guards and handlers as pure code, and it references only `Tevrin.Engine.Domain`. It needed the engine additions above: declared outcomes, `with_outcomes`, guards before validator agents, reject comments as feedback and stored handler output. See the [Job applications pack](job-applications-pack.md) guide.
+
+Also in 0.9.0, the `studio` pack (`Tevrin.Pack.Studio`) runs the `content-studio` pipeline: a YouTube script grounded in pasted sources, with editor routes, three title and thumbnail variants and a publish review. It references only `Tevrin.Engine.Domain` and uses the engine additions for the packs: route feedback, the revision cap and a variants-stage outcome target. See the [Content studio pack](content-studio-pack.md) guide.

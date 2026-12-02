@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Script",
+  "description": "The video script: a hook, sections of lines, and an outro. Every claim cites research fact ids.",
+  "type": "object",
+  "properties": {
+    "hook": {
+      "title": "Hook",
+      "description": "The opening (a claim: it cites facts).",
+      "type": "object",
+      "properties": {
+        "text": { "title": "Text", "description": "What is said.", "type": "string", "minLength": 1, "maxLength": 2000 },
+        "factIds": { "title": "Facts", "description": "The research facts the text rests on (f1…).", "type": "array", "items": { "title": "Fact", "description": "A fact id.", "type": "string" } }
+      },
+      "required": [
+        "text",
+        "factIds"
+      ]
+    },
+    "sections": {
+      "title": "Sections",
+      "description": "The body of the video.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "title": "Section",
+        "description": "One section, with a heading and its lines.",
+        "type": "object",
+        "properties": {
+          "id": { "title": "Id", "description": "A short id for the section.", "type": "string", "minLength": 1, "maxLength": 40 },
+          "heading": { "title": "Heading", "description": "The section's heading.", "type": "string", "minLength": 1, "maxLength": 200 },
+          "broll": { "title": "B-roll", "description": "What to show over the section.", "type": "string", "maxLength": 1000 },
+          "lines": {
+            "title": "Lines",
+            "description": "What is said, line by line.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "title": "Line",
+              "description": "One spoken line.",
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "title": "Kind",
+                  "description": "claim (cites facts), opinion, transition or cta (no numbers).",
+                  "enum": [
+                    "claim",
+                    "opinion",
+                    "transition",
+                    "cta"
+                  ]
+                },
+                "text": { "title": "Text", "description": "What is said.", "type": "string", "minLength": 1, "maxLength": 2000 },
+                "factIds": { "title": "Facts", "description": "The research facts the text rests on (f1…).", "type": "array", "items": { "title": "Fact", "description": "A fact id.", "type": "string" } }
+              },
+              "required": [
+                "kind",
+                "text",
+                "factIds"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "heading",
+          "lines"
+        ]
+      }
+    },
+    "outro": {
+      "title": "Outro",
+      "description": "The close (cites facts when it states any).",
+      "type": "object",
+      "properties": {
+        "text": { "title": "Text", "description": "What is said.", "type": "string", "minLength": 1, "maxLength": 2000 },
+        "factIds": { "title": "Facts", "description": "The research facts the text rests on (f1…).", "type": "array", "items": { "title": "Fact", "description": "A fact id.", "type": "string" } }
+      },
+      "required": [
+        "text",
+        "factIds"
+      ]
+    }
+  },
+  "required": [
+    "hook",
+    "sections",
+    "outro"
+  ]
+}

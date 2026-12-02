@@ -16,6 +16,7 @@
     <ProjectReference Include="..\Tevrin.Pack.Sdlc\Tevrin.Pack.Sdlc.csproj" />
     <ProjectReference Include="..\Tevrin.Pack.Coach\Tevrin.Pack.Coach.csproj" />
     <ProjectReference Include="..\Tevrin.Pack.Careers\Tevrin.Pack.Careers.csproj" />
+    <ProjectReference Include="..\Tevrin.Pack.Studio\Tevrin.Pack.Studio.csproj" />
   </ItemGroup>
 
   <ItemGroup>

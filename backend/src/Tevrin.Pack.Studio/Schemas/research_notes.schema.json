@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Research notes",
+  "description": "The facts the script may use, each quoting a pasted source verbatim.",
+  "type": "object",
+  "properties": {
+    "facts": {
+      "title": "Facts",
+      "description": "3–60 facts, with ids f1, f2, …",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "title": "Fact",
+        "description": "One claim grounded in a quote.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "description": "f1, f2, … (the script cites it).",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10
+          },
+          "claim": {
+            "title": "Claim",
+            "description": "What the fact says, in plain words (1–400 characters).",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "sourceId": {
+            "title": "Source",
+            "description": "The content brief source it quotes (s1…).",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10
+          },
+          "quote": {
+            "title": "Quote",
+            "description": "The source's words, verbatim (10–500 characters).",
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "claim",
+          "sourceId",
+          "quote"
+        ]
+      }
+    },
+    "openQuestions": {
+      "title": "Open questions",
+      "description": "What the sources don't answer.",
+      "type": "array",
+      "items": { "title": "Question", "description": "An open question.", "type": "string", "maxLength": 500 }
+    }
+  },
+  "required": [
+    "facts"
+  ]
+}
