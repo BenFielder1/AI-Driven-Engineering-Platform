@@ -28126,7 +28126,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "On an `agent_run`, the agent run's error. SPEC §6 (0.9.0): on a `stage_entered`, the stage error\n            when its newest `stage.run` job failed, as `CODE: detail` (e.g. `MARKET_DATA_NOT_FOUND: …`),\n            secret-redacted and capped at 8,000 characters; `null` otherwise."
           },
           "feedback": {
             "type": [
@@ -28318,7 +28319,7 @@
             "description": "FR-356, FR-363: the role of the participant who spoke the turn."
           }
         },
-        "description": "            FR-300, FR-303: one timeline entry. Every entry has `id` (its source row), `at` and `kind`; the other\n            fields belong to kinds:\n            * transition: fromStage, toStage, transitionKind, checkpoint, reason.\n* stage_entered: stageId, iteration, checkpoint, exitedAt, outcome; FR-363:\n            branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings.\n* agent_run: stageId, agentKey, agentRunStatus, model, promptVersion,\n            tokens, cost, durationMs, latencyMs, error, FR-393: feedback; FR-363: itemIndex, turnIndex,\n            turnRole; in the replay also input, inputTruncated, output and outputTruncated.\n* gate_created / gate_decided: gateId, gateType, gateStatus, decision,\n            comment.\n* artifact_version: artifactId, artifactKey, artifactVersion, artifactStatus,\n            contentHash, agentRunId; FR-363: variant and itemIndex."
+        "description": "            FR-300, FR-303: one timeline entry. Every entry has `id` (its source row), `at` and `kind`; the other\n            fields belong to kinds:\n            * transition: fromStage, toStage, transitionKind, checkpoint, reason.\n* stage_entered: stageId, iteration, checkpoint, exitedAt, outcome; FR-363:\n            branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings; 0.9.0:\n            error when the stage failed.\n* agent_run: stageId, agentKey, agentRunStatus, model, promptVersion,\n            tokens, cost, durationMs, latencyMs, error, FR-393: feedback; FR-363: itemIndex, turnIndex,\n            turnRole; in the replay also input, inputTruncated, output and outputTruncated.\n* gate_created / gate_decided: gateId, gateType, gateStatus, decision,\n            comment.\n* artifact_version: artifactId, artifactKey, artifactVersion, artifactStatus,\n            contentHash, agentRunId; FR-363: variant and itemIndex."
       },
       "PipelineTimelineKind": {
         "enum": [

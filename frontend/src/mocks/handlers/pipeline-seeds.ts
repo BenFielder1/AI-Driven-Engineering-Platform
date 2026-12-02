@@ -35,6 +35,7 @@ const entered = (stageId: string, iteration = 1, exitedAt: string | null = null)
   checkpoint: 1,
   exitedAt,
   outcome: null,
+  error: null,
 })
 const transition = (fromStage: string, toStage: string, checkpoint: number): Item => ({
   kind: 'transition',

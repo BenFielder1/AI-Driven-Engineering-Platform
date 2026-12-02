@@ -11,7 +11,8 @@ namespace Tevrin.Engine.Api;
 /// <list type="bullet">
 /// <item><c>transition</c>: <c>fromStage</c>, <c>toStage</c>, <c>transitionKind</c>, <c>checkpoint</c>, <c>reason</c>.</item>
 /// <item><c>stage_entered</c>: <c>stageId</c>, <c>iteration</c>, <c>checkpoint</c>, <c>exitedAt</c>, <c>outcome</c>; FR-363:
-/// <c>branch</c>, <c>variant</c>, <c>itemIndex</c>, <c>parentExecutionId</c>, <c>followUp</c> and <c>vetoFindings</c>.</item>
+/// <c>branch</c>, <c>variant</c>, <c>itemIndex</c>, <c>parentExecutionId</c>, <c>followUp</c> and <c>vetoFindings</c>; 0.9.0:
+/// <c>error</c> when the stage failed.</item>
 /// <item><c>agent_run</c>: <c>stageId</c>, <c>agentKey</c>, <c>agentRunStatus</c>, <c>model</c>, <c>promptVersion</c>,
 /// tokens, <c>cost</c>, <c>durationMs</c>, <c>latencyMs</c>, <c>error</c>, FR-393: <c>feedback</c>; FR-363: <c>itemIndex</c>, <c>turnIndex</c>,
 /// <c>turnRole</c>; in the replay also <c>input</c>, <c>inputTruncated</c>, <c>output</c> and <c>outputTruncated</c>.</item>
@@ -65,6 +66,9 @@ public sealed record PipelineTimelineItemDto
 
     public long? LatencyMs { get; init; }
 
+    /// <summary>On an <c>agent_run</c>, the agent run's error. SPEC §6 (0.9.0): on a <c>stage_entered</c>, the stage error
+    /// when its newest <c>stage.run</c> job failed, as <c>CODE: detail</c> (e.g. <c>MARKET_DATA_NOT_FOUND: …</c>),
+    /// secret-redacted and capped at 8,000 characters; <c>null</c> otherwise.</summary>
     public string? Error { get; init; }
 
     /// <summary>FR-393 (0.9.0): on an <c>agent_run</c>, the feedback the attempt was given (a backward move's

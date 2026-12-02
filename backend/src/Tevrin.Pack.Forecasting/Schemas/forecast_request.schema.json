@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Forecast request",
+  "description": "The market to forecast and the news to weigh. Tevrin only reads public market data; it never bets.",
+  "type": "object",
+  "properties": {
+    "market": {
+      "title": "Market",
+      "description": "A Polymarket market slug, or a polymarket.com/market/… or polymarket.com/event/… URL.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "news": {
+      "title": "News",
+      "description": "Up to 30 pasted news items, with ids n1, n2, … The news analyst quotes them word for word.",
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "title": "News item",
+        "description": "One pasted article or excerpt.",
+        "type": "object",
+        "properties": {
+          "id": { "title": "Id", "description": "n1, n2, … (the news brief cites it).", "type": "string", "pattern": "^n[0-9]{1,3}$" },
+          "title": { "title": "Title", "description": "The headline.", "type": "string", "maxLength": 500 },
+          "text": { "title": "Text", "description": "The text, pasted (at most 20,000 characters).", "type": "string", "minLength": 1, "maxLength": 20000 },
+          "publishedAt": { "title": "Published", "description": "When it was published (e.g. 2026-11-30).", "type": "string", "maxLength": 40 }
+        },
+        "required": ["id", "text"],
+        "additionalProperties": false
+      }
+    },
+    "notes": {
+      "title": "Notes",
+      "description": "Anything else the desk should know.",
+      "type": "string",
+      "maxLength": 4000
+    }
+  },
+  "required": ["market"],
+  "additionalProperties": false
+}

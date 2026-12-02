@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Forecast",
+  "description": "One forecaster's probability that the market resolves Yes.",
+  "type": "object",
+  "properties": {
+    "probability": { "title": "Probability", "description": "The chance of Yes (0.01–0.99).", "type": "number", "minimum": 0.01, "maximum": 0.99 },
+    "confidence": { "title": "Confidence", "description": "How sure the forecaster is.", "enum": ["low", "medium", "high"] },
+    "reasoning": { "title": "Reasoning", "description": "Why (at most 4,000 characters).", "type": "string", "minLength": 1, "maxLength": 4000 },
+    "keyFactors": {
+      "title": "Key factors",
+      "description": "1–8 factors that drove the forecast.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "title": "Factor", "description": "One factor.", "type": "string", "maxLength": 500 }
+    },
+    "baseRate": { "title": "Base rate", "description": "The base rate used, if any (0–1).", "type": "number", "minimum": 0, "maximum": 1 }
+  },
+  "required": ["probability", "confidence", "reasoning", "keyFactors"]
+}

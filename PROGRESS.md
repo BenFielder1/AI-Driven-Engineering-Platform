@@ -53,19 +53,19 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-402 | `studio.script-traceability` guard + script fact-checker | 3.6, 4.90 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
 | FR-403 | Editor routes and the revision cap | 3.6 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
 | FR-404 | Title/thumbnail variants + `studio.package-rules` | 3.6, 4.91 | backend | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
-| FR-405 | `studio.render`, publish approval, nothing published | 3.6, 4.92 | backend | M79 | in progress (M79b gate `description`, CI pending) | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
+| FR-405 | `studio.render`, publish approval, nothing published | 3.6, 4.92 | backend | M79 | done | fedfe56 [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46874887459); d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
 | FR-406 | Content studio pack guide | 3.6 | docs | M79 | done | d1dc5fb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980) |
-| FR-407 | `Tevrin.Pack.Forecasting` project, `IPredictionMarketSource` | 3.7 | backend | M80 | todo | |
-| FR-408 | Polymarket read-only adapter (fixtures) | 3.7 | backend | M80 | todo | |
-| FR-409 | Forecasting artifacts and schemas | 3.7, 5.3 | backend | M80 | todo | |
-| FR-410 | `forecast` pipeline | 3.7 | backend | M80 | todo | |
-| FR-411 | Market snapshot/price handlers, `market-open` veto | 3.7, 4.93 | backend | M80 | todo | |
-| FR-412 | `forecasting.news-grounding` guard | 3.7 | backend | M80 | todo | |
-| FR-413 | Forecaster isolation (no market price) | 3.7 | backend | M80 | todo | |
-| FR-414 | `forecasting.combine` + spread guard | 3.7, 4.94 | backend | M80 | todo | |
-| FR-415 | `forecasting.resolve` repeating follow-up | 3.7, 4.95 | backend | M80 | todo | |
-| FR-416 | `forecast-calibration` pipeline + stats | 3.7, 4.96 | backend | M80 | todo | |
-| FR-417 | Forecasting desk pack guide | 3.7 | docs | M80 | todo | |
+| FR-407 | `Tevrin.Pack.Forecasting` project, `IPredictionMarketSource` | 3.7 | backend | M80 | in progress (CI pending) | |
+| FR-408 | Polymarket read-only adapter (fixtures) | 3.7 | backend | M80 | in progress (CI pending) | |
+| FR-409 | Forecasting artifacts and schemas | 3.7, 5.3 | backend | M80 | in progress (CI pending) | |
+| FR-410 | `forecast` pipeline | 3.7 | backend | M80 | in progress (CI pending) | |
+| FR-411 | Market snapshot/price handlers, `market-open` veto | 3.7, 4.93 | backend | M80 | in progress (CI pending) | |
+| FR-412 | `forecasting.news-grounding` guard | 3.7 | backend | M80 | in progress (CI pending) | |
+| FR-413 | Forecaster isolation (no market price) | 3.7 | backend | M80 | in progress (CI pending) | |
+| FR-414 | `forecasting.combine` + spread guard | 3.7, 4.94 | backend | M80 | in progress (CI pending) | |
+| FR-415 | `forecasting.resolve` repeating follow-up | 3.7, 4.95 | backend | M80 | in progress (CI pending) | |
+| FR-416 | `forecast-calibration` pipeline + stats | 3.7, 4.96 | backend | M80 | in progress (CI pending) | |
+| FR-417 | Forecasting desk pack guide | 3.7 | docs | M80 | in progress (CI pending) | |
 | FR-418 | `Tevrin.Pack.Markets` project, `IPriceHistorySource` | 3.8 | backend | M81 | todo | |
 | FR-419 | Alpaca read-only market data adapter (fixtures) | 3.8 | backend | M81 | todo | |
 | FR-420 | Markets artifacts and schemas | 3.8, 5.4 | backend | M81 | todo | |
@@ -94,9 +94,9 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] a. FR-393, FR-394 (engine), FR-397 — 286fc7b ([CI 46723738117](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46723738117))
   - [x] b. FR-395, FR-396 (+ migration, contract), FR-394 read model, carried minors — ca85afd ([CI 46761155281](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46761155281))
   - [x] c. Frontend: FR-393 feedback block (+ timeline `feedback`, D-0.9.0-26), FR-394 checks list, FR-396 branch rows, outcome notes — 38ff862 ([CI 46846103260](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46846103260))
-- [ ] M79 Content studio — FR-398–FR-406
+- [x] M79 Content studio — FR-398–FR-406
   - [x] a. Studio pack, host registration, tests, guide (D-0.9.0-27) — d1dc5fb ([CI 46854107980](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46854107980))
-  - [ ] b. Engine: optional gate `description` in definitions, gate DTO, gate inbox copy (§7); studio gate copy moved into it (D-0.9.0-28) — CI pending
+  - [x] b. Engine: optional gate `description` in definitions, gate DTO, gate inbox copy (§7); studio gate copy moved into it (D-0.9.0-28) — fedfe56 ([CI 46874887459](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/46874887459))
 - [ ] M80 Forecasting desk — FR-407–FR-417
 - [ ] M81 Market research desk — FR-418–FR-429
 - [ ] Build PR to main for M78–M81 (code only; changelog still `date: null`)
@@ -123,6 +123,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-11-30 — D-0.9.0-16 to -19 (Ben, second brief and interview): the studio, forecasting and markets packs join 0.9.0; YouTube script from pasted sources; read-only Polymarket and Alpaca adapters, no betting or trading; cases then rebuttals. D-0.9.0-20 to -23 (Claude): trading-day grades, forecasters never see the price, engine gaps fixed generically (FR-393–FR-397), pack ids. Release renumbered M78 → M82 — SPEC updated: yes
 - 2026-12-01 — M78a: D-0.9.0-24 (backward-move feedback before validate findings, gate text unchanged; one-off handler follow-up `Waiting` → `followup_expired`; a late check stands for missed ones). A repeating check that throws counts as a failed check and queues the next. Cancelling a completed run also cancels a running follow-up (amends FR-354). `route_reason` isn't schema-added by the engine. Review minors carried into M78b: detach tracked rows when a failed check's store fails; close running follow-up executions as `cancelled` on cancel — Claude — SPEC updated: yes (§4.87, §4.88, FR-393, §10)
 - 2026-12-01 — M78b: D-0.9.0-25 (follow-up checks record outcomes on `Waiting` and `Completed`; outcomes validated before the output is stored; no outcomes from map/reduce; follow-up stages aren't targets; skipped metrics go to the new `stage_executions.outcome_notes`, never veto findings; a fan-out branch with no valid prediction is skipped; POST on a fan-out metric returns the first branch). Migration `20261201222411_M78OutcomeBranches` (branch + coalesce unique index + outcome_notes; Down supersedes per-branch rows first).
+- 2026-12-02 — M78c/M79/M79b/M80: D-0.9.0-26 (timeline `feedback`), D-0.9.0-27 (studio rules), D-0.9.0-28 (gate `description`), D-0.9.0-29 (forecasting adapter, resolve, stage errors on the timeline). Open for Ben: under FR-394 three failed checks in a row end a repeating follow-up, so a 3-day Polymarket outage leaves open forecasts unscored.
 
 ## Manual checks (Ben)
 - Q4: neither Railway environment sets only `ConnectionStrings__Aide` before the 0.9.0 production deploy.

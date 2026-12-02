@@ -2,7 +2,9 @@ using System.Text.RegularExpressions;
 using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Domain.Pipelines;
+using Tevrin.Engine.Runtime.Runs;
 
 namespace Tevrin.Engine.Api;
 
@@ -39,7 +41,14 @@ public static class TimelineItems
         };
     }
 
-    public static PipelineTimelineItemDto Stage(StageExecution execution)
+    /// <summary>A stage execution, without a stage error (see the overload).</summary>
+    public static PipelineTimelineItemDto Stage(StageExecution execution) => Stage(execution, error: null);
+
+    /// <summary>
+    /// A stage execution; <paramref name="error"/> is its stage error (<see cref="StageErrors"/>), the failed
+    /// <c>stage.run</c> job's <c>CODE: detail</c>, redacted and capped as <see cref="ErrorOf"/> says.
+    /// </summary>
+    public static PipelineTimelineItemDto Stage(StageExecution execution, string? error)
     {
         ArgumentNullException.ThrowIfNull(execution);
         return new PipelineTimelineItemDto
@@ -59,8 +68,35 @@ public static class TimelineItems
             FollowUp = execution.FollowUp,
             VetoFindings = VetoFindingsOf(execution.VetoFindings),
             OutcomeNotes = VetoFindingsOf(execution.OutcomeNotes),
+            Error = ErrorOf(error),
         };
     }
+
+    /// <summary>One <c>stage.run</c> job of a run, as the timeline reads it (never the job's other columns).</summary>
+    public sealed record StageJobRow(Guid Id, string Payload, JobStatus Status, string? LastError, DateTimeOffset CreatedAt);
+
+    /// <summary>
+    /// SPEC §6 (0.9.0): the stage errors of a run's stage executions, by execution id, from its <c>stage.run</c> jobs. A
+    /// job's payload names the execution it drives (<see cref="StageRunPayload.StageExecutionId"/>; a follow-up check's
+    /// is the check's own execution). The newest job of an execution decides: when it failed (<c>failed</c> or
+    /// <c>dead</c>), its <c>LastError</c> (<c>CODE: detail</c>, e.g. <c>MARKET_DATA_NOT_FOUND: …</c>) is the
+    /// execution's error; a later retry that is queued, running or succeeded clears it. Jobs of other runs are ignored.
+    /// </summary>
+    public static IReadOnlyDictionary<Guid, string> StageErrors(Guid runId, IEnumerable<StageJobRow> jobs)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        return jobs
+            .Select(j => (Job: j, Payload: StageRunPayload.Parse(j.Payload)))
+            .Where(j => j.Payload is { } p && p.RunId == runId)
+            .GroupBy(j => j.Payload!.StageExecutionId)
+            .Select(g => g.OrderByDescending(j => j.Job.CreatedAt).ThenByDescending(j => j.Job.Id).First().Job)
+            .Where(j => j.Status is JobStatus.Failed or JobStatus.Dead && !string.IsNullOrWhiteSpace(j.LastError))
+            .ToDictionary(j => StageRunPayload.Parse(j.Payload)!.StageExecutionId, j => j.LastError!);
+    }
+
+    /// <summary>A stage error as the timeline shows it: secret-redacted and capped as an agent run's feedback is
+    /// (<see cref="FeedbackOf"/>); <c>null</c> when blank.</summary>
+    public static string? ErrorOf(string? stored) => FeedbackOf(stored);
 
     /// <summary>An agent run; with <paramref name="replay"/> its input and output text (FR-303).</summary>
     public static PipelineTimelineItemDto AgentRun(AgentRun run, bool replay)

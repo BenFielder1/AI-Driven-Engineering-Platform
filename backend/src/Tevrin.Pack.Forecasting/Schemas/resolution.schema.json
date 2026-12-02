@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Resolution",
+  "description": "How the market settled, recorded by the daily resolution check.",
+  "type": "object",
+  "properties": {
+    "resolution": { "title": "Resolution", "description": "yes, no, or void (refunded or settled at 50/50: nothing is scored).", "enum": ["yes", "no", "void"] }
+  },
+  "required": ["resolution"],
+  "additionalProperties": false
+}

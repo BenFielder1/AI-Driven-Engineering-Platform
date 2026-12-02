@@ -5,6 +5,7 @@ using Tevrin.Engine.Domain;
 using Tevrin.Engine.Runtime;
 using Tevrin.Pack.Careers;
 using Tevrin.Pack.Coach;
+using Tevrin.Pack.Forecasting;
 using Tevrin.Pack.Sdlc;
 using Tevrin.Pack.Studio;
 
@@ -98,6 +99,9 @@ public class EngineDependencyTests
 
         // FR-398 (0.9.0): the content studio pack.
         ("Tevrin.Pack.Studio", typeof(StudioPack).Assembly),
+
+        // FR-407 (0.9.0): the forecasting desk pack.
+        ("Tevrin.Pack.Forecasting", typeof(ForecastingPack).Assembly),
     ];
 
     [Fact]
@@ -148,6 +152,17 @@ public class EngineDependencyTests
     {
         var offending = EngineProjects
             .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Studio", StringComparer.OrdinalIgnoreCase))
+            .Select(p => p.Project)
+            .ToList();
+
+        Assert.Empty(offending);
+    }
+
+    [Fact]
+    public void FR407_no_engine_assembly_references_the_forecasting_pack()
+    {
+        var offending = EngineProjects
+            .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Forecasting", StringComparer.OrdinalIgnoreCase))
             .Select(p => p.Project)
             .ToList();
 

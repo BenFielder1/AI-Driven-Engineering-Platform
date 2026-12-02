@@ -172,6 +172,7 @@ builder.Services.AddSdlcPipeline();
 builder.Services.AddCoachPipeline(); // FR-338–FR-341: the Impulse coaching pack
 builder.Services.AddCareersPipelines(); // FR-378–FR-390: the job applications pack
 builder.Services.AddStudioPipelines(); // FR-398–FR-405: the content studio pack
+builder.Services.AddForecastingPipelines(); // FR-407–FR-416: the forecasting desk pack and the Polymarket adapter
 
 // Artifacts: versions, approval, cascade, integrity, diff (FR-16–FR-21).
 builder.Services.AddScoped<ArtifactIntegrityGuard>();

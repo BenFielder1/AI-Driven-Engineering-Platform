@@ -19,7 +19,8 @@ Since 0.7.0 Tevrin runs on a reusable **pipeline engine**. The engine owns the s
 | Coach pack | `Tevrin.Pack.Coach` | `impulse-coach.pipeline.yaml`, schemas, prompts, the Velocity guard, `CoachPack` (0.8.0) |
 | Careers pack | `Tevrin.Pack.Careers` | `job-application.pipeline.yaml`, `job-digest.pipeline.yaml`, schemas, prompts, its guards and handlers, `CareersPack` (0.9.0) |
 | Studio pack | `Tevrin.Pack.Studio` | `content-studio.pipeline.yaml`, schemas, prompts, its guards and render handler, `StudioPack` (0.9.0) |
-| Host | `Tevrin.Api`, `Tevrin.Domain`, `Tevrin.Infrastructure` | Composes the pack: guard implementations, settings, start selector, project permissions |
+| Forecasting pack | `Tevrin.Pack.Forecasting` | `forecast.pipeline.yaml`, `forecast-calibration.pipeline.yaml`, schemas, prompts, its guards and handlers, the `IPredictionMarketSource` interface the host implements, `ForecastingPack` (0.9.0) |
+| Host | `Tevrin.Api`, `Tevrin.Domain`, `Tevrin.Infrastructure` | Composes the pack: guard implementations, settings, start selector, project permissions, and read-only market data adapters (Polymarket) |
 | Engine UI | `frontend/src/engine/` | Pipeline views that render any definition |
 
 **The dependency rule:** no `Tevrin.Engine.*` assembly references the host projects (`Tevrin.Api`, `Domain`, `Infrastructure`) or `Tevrin.Pack.*`, and a pack references only the engine. An architecture test in `Tevrin.Engine.Tests` fails the build if that changes. A second test fails if an engine source file contains an SDLC key. A pack may not reference another pack or a host assembly either. The frontend has the same rule: an ESLint rule stops `src/engine/` importing `src/features/` or `src/app/`.
@@ -622,7 +623,7 @@ In 0.7.0 the SDLC runs on the engine runner. All eight SDLC agents run as agent 
 ## Not supported yet
 
 - Changing the SDLC's runs: they stay host-controlled through the project endpoints.
-- Product packs other than the SDLC, coach, careers and studio packs. The other constructs are proven on fixture pipelines only, and no pack ships a destructive tool.
+- Product packs other than the SDLC, coach, careers, studio and forecasting packs. The other constructs are proven on fixture pipelines only, and no pack ships a destructive tool.
 - Unordered many-agent conversations and a shared environment (the "agent economy"). Conversations are turn-based, with two to six participants.
 - Uploading or editing definitions at runtime. Definitions ship inside pack assemblies.
 - Packaging (NuGet and npm packages, a pack template, command-line tooling).
@@ -641,3 +642,5 @@ Since 0.8.0 a second pack, `coach` (`Tevrin.Pack.Coach`), runs the `impulse-coac
 Since 0.9.0 a third pack, `careers` (`Tevrin.Pack.Careers`), runs the `job-application` and `job-digest` pipelines. It holds YAML, schemas, prompts, and its guards and handlers as pure code, and it references only `Tevrin.Engine.Domain`. It needed the engine additions above: declared outcomes, `with_outcomes`, guards before validator agents, reject comments as feedback and stored handler output. See the [Job applications pack](job-applications-pack.md) guide.
 
 Also in 0.9.0, the `studio` pack (`Tevrin.Pack.Studio`) runs the `content-studio` pipeline: a YouTube script grounded in pasted sources, with editor routes, three title and thumbnail variants and a publish review. It references only `Tevrin.Engine.Domain` and uses the engine additions for the packs: route feedback, the revision cap and a variants-stage outcome target. See the [Content studio pack](content-studio-pack.md) guide.
+
+Also in 0.9.0, the `forecasting` pack (`Tevrin.Pack.Forecasting`) runs the `forecast` and `forecast-calibration` pipelines: three isolated forecasters on a binary Polymarket market, a deterministic combine with a spread warning, a daily resolution check that records Brier scores, and a calibration report. It references only `Tevrin.Engine.Domain` and makes no network calls: the host's read-only Polymarket adapter implements its `IPredictionMarketSource`. It uses the engine additions for the packs: a repeating handler follow-up, handler-recorded outcomes and per-branch outcome targets. See the [Forecasting desk pack](forecasting-desk-pack.md) guide.

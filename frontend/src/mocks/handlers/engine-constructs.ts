@@ -214,6 +214,8 @@ const entered = (stageId: string, extra: Partial<Item> = {}): Item => ({
   checkpoint: 1,
   exitedAt: null,
   outcome: null,
+  // The stage's latest failed job (`CODE: detail`), null when none.
+  error: null,
   ...extra,
 })
 

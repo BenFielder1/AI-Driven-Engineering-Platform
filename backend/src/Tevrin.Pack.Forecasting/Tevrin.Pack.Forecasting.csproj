@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- FR-407: the forecasting desk pack. Depends on the engine domain only (D-0.7.0-23); the engine never depends on it.
+       It makes no network calls (SPEC §8): market data comes through IPredictionMarketSource, which the host implements. -->
+  <PropertyGroup>
+    <RootNamespace>Tevrin.Pack.Forecasting</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tevrin.Engine.Domain\Tevrin.Engine.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- FR-407: the definitions, the artifacts' JSON schemas and the agents' prompt templates. -->
+    <EmbeddedResource Include="Definitions/*.yaml" LogicalName="Definitions/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Schemas/*.json" LogicalName="Schemas/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Prompts/*.md" LogicalName="Prompts/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

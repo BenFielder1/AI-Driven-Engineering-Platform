@@ -25,3 +25,4 @@ Task-based guides for connecting Tevrin to the services it works with. Start wit
 | [Triggers and webhooks](triggers-and-webhooks.md) | Start, cancel and retry runs, schedule them and call them with signed webhooks |
 | [Job applications pack](job-applications-pack.md) | Turn job postings into reviewed, fact-checked applications that you send yourself |
 | [Content studio pack](content-studio-pack.md) | Turn pasted sources into a grounded YouTube script and title concepts that you publish yourself |
+| [Forecasting desk pack](forecasting-desk-pack.md) | Forecast binary Polymarket markets with three isolated forecasters, score them on resolution and track calibration (read-only; it never bets) |

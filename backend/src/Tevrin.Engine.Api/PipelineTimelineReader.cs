@@ -1,8 +1,10 @@
 using System.Linq.Expressions;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Persistence;
 
@@ -75,7 +77,8 @@ public sealed class PipelineTimelineReader(IEngineDbContext db, IPipelineTransit
         items.AddRange(moves.Select(TimelineItems.Transition));
 
         var stages = await WindowAsync(db.StageExecutions.AsNoTracking().Where(e => e.PipelineRunId == runId), e => e.EnteredAt, e => e.Id, cursor, take, cancellationToken);
-        items.AddRange(stages.Select(TimelineItems.Stage));
+        var errors = stages.Count == 0 ? new Dictionary<Guid, string>() : await StageErrorsAsync(runId, cancellationToken);
+        items.AddRange(stages.Select(e => TimelineItems.Stage(e, errors.GetValueOrDefault(e.Id))));
 
         var runs = await WindowAsync(
             db.AgentRuns.AsNoTracking().Where(r => r.PipelineRunId == runId).Select(replay ? WithInputAndOutput : Summary),
@@ -97,6 +100,22 @@ public sealed class PipelineTimelineReader(IEngineDbContext db, IPipelineTransit
 
         var page = RunTimeline.Page(items, TimelineItems.KeyOf, cursor, limit);
         return new PipelineTimelinePageDto(page.Items, page.HasMore ? RunTimeline.Encode(TimelineItems.KeyOf(page.Items[^1])) : null);
+    }
+
+    /// <summary>
+    /// SPEC §6 (0.9.0): the run's stage errors (<see cref="TimelineItems.StageErrors"/>), read in one query per page: the
+    /// run's <c>stage.run</c> jobs, narrowed in SQL by jsonb containment on the payload's <c>runId</c> (as the run reader's
+    /// follow-up read does), without their payload-independent columns.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, string>> StageErrorsAsync(Guid runId, CancellationToken cancellationToken)
+    {
+        var projectId = await db.PipelineRuns.AsNoTracking().Where(r => r.Id == runId).Select(r => r.ProjectId).FirstOrDefaultAsync(cancellationToken);
+        var mine = JsonSerializer.Serialize(new { runId });
+        var jobs = await db.Jobs.AsNoTracking()
+            .Where(j => j.ProjectId == projectId && j.Type == EngineJobTypes.StageRun && EF.Functions.JsonContains(j.Payload, mine))
+            .Select(j => new TimelineItems.StageJobRow(j.Id, j.Payload, j.Status, j.LastError, j.CreatedAt))
+            .ToListAsync(cancellationToken);
+        return TimelineItems.StageErrors(runId, jobs);
     }
 
     private static async Task<List<T>> WindowAsync<T>(

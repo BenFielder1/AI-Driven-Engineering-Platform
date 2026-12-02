@@ -48,6 +48,20 @@ export function TimelineEntry({ item, labels }: { item: TimelineItem; labels: De
           {text.feedback.body && <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-sm">{text.feedback.body}</pre>}
         </div>
       )}
+      {text.stageError && (
+        <div
+          role="group"
+          aria-label="Stage error"
+          className="mt-1 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm"
+          data-testid="stage-error"
+        >
+          <p className="flex flex-wrap items-center gap-2 font-medium">
+            <Badge tone="danger">Error</Badge>
+            <span className="break-words">{text.stageError.message}</span>
+          </p>
+          {text.stageError.detail && <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{text.stageError.detail}</p>}
+        </div>
+      )}
       {text.warnings && (
         <div role="note" aria-label="Outcomes not recorded" className="mt-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-testid="outcome-notes">
           <p className="flex flex-wrap items-center gap-2 font-medium">

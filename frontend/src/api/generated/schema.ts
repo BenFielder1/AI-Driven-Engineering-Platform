@@ -7083,7 +7083,8 @@ export interface components {
          *                 fields belong to kinds:
          *                 * transition: fromStage, toStage, transitionKind, checkpoint, reason.
          *     * stage_entered: stageId, iteration, checkpoint, exitedAt, outcome; FR-363:
-         *                 branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings.
+         *                 branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings; 0.9.0:
+         *                 error when the stage failed.
          *     * agent_run: stageId, agentKey, agentRunStatus, model, promptVersion,
          *                 tokens, cost, durationMs, latencyMs, error, FR-393: feedback; FR-363: itemIndex, turnIndex,
          *                 turnRole; in the replay also input, inputTruncated, output and outputTruncated.
@@ -7124,6 +7125,11 @@ export interface components {
             durationMs?: null | number;
             /** Format: int64 */
             latencyMs?: null | number;
+            /**
+             * @description On an `agent_run`, the agent run's error. SPEC §6 (0.9.0): on a `stage_entered`, the stage error
+             *                 when its newest `stage.run` job failed, as `CODE: detail` (e.g. `MARKET_DATA_NOT_FOUND: …`),
+             *                 secret-redacted and capped at 8,000 characters; `null` otherwise.
+             */
             error?: null | string;
             /**
              * @description FR-393 (0.9.0): on an `agent_run`, the feedback the attempt was given (a backward move's

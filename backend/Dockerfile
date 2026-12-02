@@ -23,6 +23,7 @@ COPY src/Tevrin.Pack.Sdlc/Tevrin.Pack.Sdlc.csproj src/Tevrin.Pack.Sdlc/
 COPY src/Tevrin.Pack.Coach/Tevrin.Pack.Coach.csproj src/Tevrin.Pack.Coach/
 COPY src/Tevrin.Pack.Careers/Tevrin.Pack.Careers.csproj src/Tevrin.Pack.Careers/
 COPY src/Tevrin.Pack.Studio/Tevrin.Pack.Studio.csproj src/Tevrin.Pack.Studio/
+COPY src/Tevrin.Pack.Forecasting/Tevrin.Pack.Forecasting.csproj src/Tevrin.Pack.Forecasting/
 RUN dotnet tool restore
 RUN RID="linux-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')" \
  && dotnet restore src/Tevrin.Api/Tevrin.Api.csproj \

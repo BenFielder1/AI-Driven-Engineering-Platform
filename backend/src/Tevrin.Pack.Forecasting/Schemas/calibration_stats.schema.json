@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Calibration stats",
+  "description": "How well the desk's resolved forecasts scored (forecasting.calibration-stats, §4.96). Lower Brier scores are better.",
+  "type": "object",
+  "properties": {
+    "resolved": {
+      "title": "Resolved",
+      "description": "Runs with current scores.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "unresolved": {
+      "title": "Unresolved",
+      "description": "Runs not resolved yet.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "forecasters": {
+      "title": "Forecasters",
+      "description": "Each forecaster's Brier mean, by agent key.",
+      "type": "object",
+      "additionalProperties": {
+        "title": "Brier mean",
+        "description": "How many resolved forecasts, and their mean Brier score (null when none).",
+        "type": "object",
+        "properties": {
+          "n": {
+            "title": "Resolved",
+            "description": "How many scores.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "meanBrier": {
+            "title": "Mean Brier",
+            "description": "Their mean Brier score.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "n",
+          "meanBrier"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "desk": {
+      "title": "Desk",
+      "description": "The desk's (combined) Brier mean.",
+      "type": "object",
+      "properties": {
+        "n": {
+          "title": "Resolved",
+          "description": "How many scores.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "meanBrier": {
+          "title": "Mean Brier",
+          "description": "Their mean Brier score.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "n",
+        "meanBrier"
+      ],
+      "additionalProperties": false
+    },
+    "market": {
+      "title": "Market",
+      "description": "The market's own Brier mean (the baseline).",
+      "type": "object",
+      "properties": {
+        "n": {
+          "title": "Resolved",
+          "description": "How many scores.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "meanBrier": {
+          "title": "Mean Brier",
+          "description": "Their mean Brier score.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "n",
+        "meanBrier"
+      ],
+      "additionalProperties": false
+    },
+    "skill": {
+      "title": "Skill",
+      "description": "1 − desk mean ÷ market mean (above 0 beats the market).",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "buckets": {
+      "title": "Buckets",
+      "description": "The desk's predictions in tenths, with how often they came true.",
+      "type": "array",
+      "items": {
+        "title": "Bucket",
+        "description": "Predictions from 'from' up to 'to'.",
+        "type": "object",
+        "properties": {
+          "from": {
+            "title": "From",
+            "description": "The lower bound.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "to": {
+            "title": "To",
+            "description": "The upper bound.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "n": {
+            "title": "Count",
+            "description": "How many predictions.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "meanPrediction": {
+            "title": "Mean prediction",
+            "description": "Their mean.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "hitRate": {
+            "title": "Hit rate",
+            "description": "How often the market resolved Yes.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "n",
+          "meanPrediction",
+          "hitRate"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "resolved",
+    "unresolved",
+    "forecasters",
+    "desk",
+    "market",
+    "skill",
+    "buckets"
+  ],
+  "additionalProperties": false
+}

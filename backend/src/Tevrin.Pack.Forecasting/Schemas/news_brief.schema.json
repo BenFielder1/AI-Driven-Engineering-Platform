@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "News brief",
+  "description": "The facts the forecasters may use, each quoting a pasted news item verbatim.",
+  "type": "object",
+  "properties": {
+    "facts": {
+      "title": "Facts",
+      "description": "Facts grounded in the pasted news (empty when there is none).",
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "title": "Fact",
+        "description": "One claim grounded in a quote.",
+        "type": "object",
+        "properties": {
+          "id": { "title": "Id", "description": "f1, f2, …", "type": "string", "minLength": 1, "maxLength": 10 },
+          "claim": { "title": "Claim", "description": "What the fact says, in plain words.", "type": "string", "maxLength": 2000 },
+          "newsId": { "title": "News item", "description": "The news item it quotes (n1…).", "type": "string", "minLength": 1, "maxLength": 10 },
+          "quote": { "title": "Quote", "description": "The item's words, verbatim (10–500 characters).", "type": "string", "maxLength": 2000 }
+        },
+        "required": ["id", "claim", "newsId", "quote"]
+      }
+    },
+    "keyUncertainties": {
+      "title": "Key uncertainties",
+      "description": "1–8 things that would move the forecast.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "title": "Uncertainty", "description": "One open question.", "type": "string", "maxLength": 500 }
+    },
+    "baseRateHints": {
+      "title": "Base rate hints",
+      "description": "Reference classes worth checking.",
+      "type": "array",
+      "maxItems": 10,
+      "items": { "title": "Hint", "description": "A reference class.", "type": "string", "maxLength": 500 }
+    }
+  },
+  "required": ["facts", "keyUncertainties"]
+}
