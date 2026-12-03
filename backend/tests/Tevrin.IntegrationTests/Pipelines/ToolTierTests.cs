@@ -60,7 +60,7 @@ public sealed class ToolTierTests(TevrinApiFactory factory)
     public async Task FR358_FR359_read_logs_runs_with_tier_read_and_restart_pod_waits_on_its_gate_and_never_runs()
     {
         await using var app = App(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var log = app.Services.GetRequiredService<OnCallLog>();
 
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(

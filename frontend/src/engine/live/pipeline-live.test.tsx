@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { signInAs } from '../../mocks/handlers/auth'
 import { seedFixtureRun } from '../../mocks/handlers/pipeline-seeds'
-import { seedProject } from '../../mocks/handlers/projects'
 import { renderRoute } from '../../test/render'
 import { createPipelineLiveBus } from './live-bus'
+import { liveJoins, ROUTE_TESTS, runsPath, seedEngineProject } from '../engine-routes.test-utils'
 
-describe('FR-304: live pipeline messages', () => {
+describe('FR-304: live pipeline messages', ROUTE_TESTS, () => {
   it('FR304_live_bus: delivers a project\'s messages to its subscribers only, until they unsubscribe', () => {
     const bus = createPipelineLiveBus()
     const mine = vi.fn()
@@ -24,13 +24,13 @@ describe('FR-304: live pipeline messages', () => {
 
   it('FR304_live_pipeline_tab: stageUpdated and pipelineRunUpdated messages update the open Pipeline tab', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
-    const { live } = await renderRoute(`/projects/${project.id}/pipeline`)
+    const { live } = await renderRoute(runsPath(project.id))
     const stages = await screen.findByRole('region', { name: 'Stages' })
     await within(stages).findByRole('table')
     await waitFor(() => {
-      expect(live.latest.joined(project.id)).toBe(1)
+      expect(liveJoins(live, project.id)).toBe(1)
     })
 
     const summarise = stored.stages[2]
@@ -55,13 +55,13 @@ describe('FR-304: live pipeline messages', () => {
 
   it('FR304_live_other_project: messages for another project are ignored', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
-    const other = seedProject({ name: 'Other' })
+    const project = seedEngineProject('fixture')
+    const other = seedEngineProject('fixture', { name: 'Other' })
     const stored = seedFixtureRun(project)
-    const { live } = await renderRoute(`/projects/${project.id}/pipeline`)
+    const { live } = await renderRoute(runsPath(project.id))
     await within(await screen.findByTestId('run-summary')).findByText('Waiting on a gate')
     await waitFor(() => {
-      expect(live.latest.joined(project.id)).toBe(1)
+      expect(liveJoins(live, project.id)).toBe(1)
     })
     live.latest.emitPipeline({ type: 'pipelineRunUpdated', run: { ...stored.run, projectId: other.id, status: 'failed' } })
     await new Promise((resolve) => setTimeout(resolve, 50))

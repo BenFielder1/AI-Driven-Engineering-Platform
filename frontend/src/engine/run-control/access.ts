@@ -26,6 +26,9 @@ export function canDeleteFeedback(access: PipelineAccess, createdBy: string | nu
   return isWriter(access.role) && createdBy !== null && createdBy === access.userId
 }
 
+/** SPEC §2: approve or reject a run's gate (Owner, FR-307, FR-446). Viewers and Contributors see no decide control. */
+export const canDecideGates = (access: PipelineAccess) => access.role === 'owner'
+
 /** SPEC §2: create, change and delete schedules and webhooks (Owner, FR-366). */
 export const canManageTriggers = (access: PipelineAccess) => access.role === 'owner'
 

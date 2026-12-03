@@ -23,6 +23,7 @@ using Tevrin.Api.Features.Lifecycle;
 using Tevrin.Api.Features.Live;
 using Tevrin.Api.Features.Llm;
 using Tevrin.Api.Features.Notifications;
+using Tevrin.Api.Features.Packs;
 using Tevrin.Api.Features.PipelineRuns;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Api.Features.Refinement;
@@ -104,6 +105,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddTevrinInfrastructure(builder.Configuration);
 builder.AddTevrinAuth();
 builder.Services.AddScoped<ProjectCreator>();
+builder.Services.AddScoped<EngineProjectCreator>(); // FR-441
 
 // The Tevrin GitHub App (FR-80–FR-83, FR-86): connections, the repo picker, project repositories and the manifest flow.
 builder.Services.AddScoped<GitHubConnections>();
@@ -231,6 +233,8 @@ app.MapAdminUserEndpoints();
 app.MapAdminOperationsEndpoints();
 app.MapAdminIntegrationEndpoints();
 app.MapProjectEndpoints();
+app.MapEngineProjectEndpoints(); // FR-441
+app.MapPackEndpoints(); // FR-441, FR-451
 app.MapProjectMemberEndpoints();
 app.MapProjectSettingsEndpoints();
 app.MapDeploymentEndpoints();

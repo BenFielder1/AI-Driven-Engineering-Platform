@@ -9,6 +9,8 @@
 export const APP_ROUTE_PREFIXES = [
   '/home',
   '/projects',
+  // 1.0.0 FR-445: engine projects.
+  '/engine',
   '/account',
   '/connections',
   '/notifications',

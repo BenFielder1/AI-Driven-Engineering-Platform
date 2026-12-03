@@ -45,3 +45,4 @@ export {
 } from './projects/model'
 export { access, forbidden, isOwnerLevel, ownerMutation, record } from './projects/access'
 export { projectHandlers } from './projects/handlers'
+export { engineProjectHandlers, officialPack, officialPackCatalog, officialPackRows, seedEngineProject } from './projects/engine-projects'

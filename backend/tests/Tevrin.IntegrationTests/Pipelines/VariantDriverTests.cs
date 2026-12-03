@@ -93,7 +93,7 @@ public sealed partial class VariantDriverTests(TevrinApiFactory factory)
     {
         var (app, copywriter, tagliner, judge) = App(factory, "v1");
         await using var _ = app;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
 
         var gate = await AtGateAsync(app, fixture, runId);
@@ -142,7 +142,7 @@ public sealed partial class VariantDriverTests(TevrinApiFactory factory)
     {
         var (app, _, tagliner, _) = App(factory, "v1");
         await using var _app = app;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
         var gate = await AtGateAsync(app, fixture, runId);
 
@@ -168,7 +168,7 @@ public sealed partial class VariantDriverTests(TevrinApiFactory factory)
     {
         var (app, _, tagliner, _) = App(factory, "v1");
         await using var _app = app;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
         var gate = await AtGateAsync(app, fixture, runId);
 
@@ -186,7 +186,7 @@ public sealed partial class VariantDriverTests(TevrinApiFactory factory)
     {
         var (app, _, _, judge) = App(factory, "v2");
         await using var _app = app;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
         var gate = await AtGateAsync(app, fixture, runId);
         await ProjectApi.ReadAsync<PipelineGateDto>(await fixture.Owner.Client.PostAsJsonAsync(Approve(runId, gate.Id), new { choice = "v1" }, Ct));
@@ -210,7 +210,7 @@ public sealed partial class VariantDriverTests(TevrinApiFactory factory)
     {
         var (app, _, _, _) = App(factory, "v3");
         await using var _app = app;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
         var gate = await AtGateAsync(app, fixture, runId);
         await ProjectApi.ReadAsync<PipelineGateDto>(await fixture.Owner.Client.PostAsJsonAsync(Approve(runId, gate.Id), new { choice = "v1" }, Ct));

@@ -2,7 +2,8 @@ import { useState } from 'react'
 
 import { SelectField } from '../../components/ui/select-field'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
-import { usePipelineDefinition, usePipelines } from '../api/hooks'
+import { usePipelineDefinition } from '../api/hooks'
+import { useScopedPipelines } from '../api/pipeline-scope'
 import type { PipelineAccess } from '../run-control/access'
 import { FeedbackSection } from './feedback-section'
 
@@ -20,7 +21,7 @@ export function PipelineFeedback({
   /** The pipeline of the run on screen, if any. */
   defaultPipelineId: string | undefined
 }) {
-  const pipelines = usePipelines()
+  const pipelines = useScopedPipelines()
   const [picked, setPicked] = useState<string | null>(null)
   const list = pipelines.data ?? []
   const pipeline =

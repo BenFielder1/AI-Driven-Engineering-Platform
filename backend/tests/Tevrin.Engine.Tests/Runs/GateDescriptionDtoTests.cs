@@ -1,4 +1,5 @@
 using Tevrin.Engine.Api;
+using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Pipelines;
@@ -44,7 +45,7 @@ public class GateDescriptionDtoTests
         var gate = PipelineDtoMapper.ToGateDto(Pending("report_approval"), runId, Described(), "report", 1);
         var item = PipelineGateInbox.ToItem(
             gate,
-            new Dictionary<Guid, string> { [gate.ProjectId] = "Mine" },
+            new Dictionary<Guid, InboxProject> { [gate.ProjectId] = new("Mine", ProjectKind.Engine) },
             new Dictionary<Guid, (string Id, string Title)> { [runId] = ("minimal", "Minimal") },
             new HashSet<Guid> { gate.ProjectId });
 

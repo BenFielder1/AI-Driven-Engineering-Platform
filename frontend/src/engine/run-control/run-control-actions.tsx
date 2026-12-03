@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '../../components/ui/button'
-import { usePipelines, useRunArtifacts } from '../api/hooks'
+import { useRunArtifacts } from '../api/hooks'
+import { useScopedPipelines } from '../api/pipeline-scope'
 import type { ArtifactDefinition, PipelineDefinition, PipelineRun, RunArtifact } from '../api/types'
 import { canStartRuns, type PipelineAccess } from './access'
 import { StartRunDialog } from './start-run-dialog'
@@ -17,7 +18,7 @@ export function StartRunAction(props: { projectId: string; access: PipelineAcces
 }
 
 function StartRunButton({ projectId, onStarted }: { projectId: string; onStarted: (runId: string) => void }) {
-  const pipelines = usePipelines()
+  const pipelines = useScopedPipelines()
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
   const engine = (pipelines.data ?? []).filter((p) => p.runControl === 'engine')

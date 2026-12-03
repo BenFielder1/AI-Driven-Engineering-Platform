@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
+using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
@@ -16,7 +17,7 @@ public static class DatabaseEndpoints
 {
     public static IEndpointRouteBuilder MapDatabaseEndpoints(this IEndpointRouteBuilder app)
     {
-        var databases = app.MapGroup("/api/projects/{id:guid}/settings/deployment/databases")
+        var databases = app.MapGroup("/api/projects/{id:guid}/settings/deployment/databases").ForSdlcProjectsOnly() // FR-442
             .WithTags("Deployments")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -70,7 +71,7 @@ public static class DatabaseEndpoints
                 (StatusCodes.Status404NotFound, "NOT_FOUND (project, or no preview database)"),
                 (StatusCodes.Status409Conflict, "INVALID_STATE (a preview rollout or reset is running, or the preview database isn't available yet)"));
 
-        var migrations = app.MapGroup("/api/projects/{id:guid}/migrations")
+        var migrations = app.MapGroup("/api/projects/{id:guid}/migrations").ForSdlcProjectsOnly() // FR-442
             .WithTags("Deployments")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

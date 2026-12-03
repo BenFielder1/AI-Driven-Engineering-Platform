@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
+using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Stack;
@@ -61,7 +62,7 @@ public static class StackEndpoints
                 (StatusCodes.Status429TooManyRequests, "GITHUB_RATE_LIMITED (Retry-After: seconds until GitHub's rate-limit reset)"),
                 (StatusCodes.Status502BadGateway, "UPSTREAM_ERROR: GitHub failed or couldn't be reached, or the local repository couldn't be read."));
 
-        var projectStack = app.MapGroup("/api/projects/{id:guid}/stack")
+        var projectStack = app.MapGroup("/api/projects/{id:guid}/stack").ForSdlcProjectsOnly() // FR-442
             .WithTags("Projects")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

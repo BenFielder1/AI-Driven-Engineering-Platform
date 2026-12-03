@@ -11,7 +11,7 @@ public sealed partial class ParallelDriverTests
     public async Task FR363_the_definition_lists_the_groups_branches_and_the_timeline_labels_each_branch_execution()
     {
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Parallel);
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
         var run = await RunAsync(app, runId);

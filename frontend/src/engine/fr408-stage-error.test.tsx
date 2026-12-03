@@ -3,22 +3,22 @@ import { describe, expect, it } from 'vitest'
 
 import { signInAs } from '../mocks/handlers/auth'
 import { addTimelineItems, seedVariantsRun } from '../mocks/handlers/engine-constructs'
-import { seedProject } from '../mocks/handlers/projects'
 import { renderRoute } from '../test/render'
 import { stageErrorText } from './timeline-text'
+import { ROUTE_TESTS, runsPath, seedEngineProject } from './engine-routes.test-utils'
 
 async function openWithStageError(error: string | null) {
   signInAs()
-  const project = seedProject({ name: 'P' })
+  const project = seedEngineProject('fixtures')
   const stored = seedVariantsRun(project)
   addTimelineItems(stored, [{ kind: 'stage_entered', stageId: 'tagline', iteration: 2, checkpoint: 1, outcome: 'failed', error }])
-  await renderRoute(`/projects/${project.id}/pipeline?run=${stored.run.id}`)
+  await renderRoute(runsPath(project.id, stored.run.id))
   const timeline = within(await screen.findByRole('region', { name: 'Timeline' }))
   await timeline.findByText(/entry 2/)
   return timeline
 }
 
-describe('§6 stage errors on the timeline (FR-408)', () => {
+describe('§6 stage errors on the timeline (FR-408)', ROUTE_TESTS, () => {
   it('FR408_market_data_not_found_shows_the_copy_and_the_detail', async () => {
     const timeline = await openWithStageError('MARKET_DATA_NOT_FOUND: Polymarket has no market "will-it-rain".')
     const block = timeline.getByRole('group', { name: 'Stage error' })

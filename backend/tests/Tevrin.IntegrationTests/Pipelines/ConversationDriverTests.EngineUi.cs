@@ -13,7 +13,7 @@ public sealed partial class ConversationDriverTests
         var customer = Customer("My router keeps dropping.", "Yes, it works now.");
         var support = Support("Have you restarted it?", "Great. Goodbye!");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), customer, support);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
         await DriveAsync(app, fixture.Project.Id);
 

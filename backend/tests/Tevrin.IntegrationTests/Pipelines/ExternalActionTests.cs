@@ -94,7 +94,7 @@ public sealed partial class ExternalActionTests(TevrinApiFactory factory)
     public async Task FR360_submit_waits_on_external_action_sends_nothing_and_the_gate_payload_is_what_approval_sends_exactly_once()
     {
         await using var app = App(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var log = app.Services.GetRequiredService<SubmissionLog>();
 
         var (run, gate) = await PendingAsync(app, fixture);
@@ -146,7 +146,7 @@ public sealed partial class ExternalActionTests(TevrinApiFactory factory)
     public async Task FR360_a_claimed_send_whose_job_stopped_before_saving_is_never_sent_again()
     {
         await using var app = App(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var log = app.Services.GetRequiredService<SubmissionLog>();
         var (run, gate) = await PendingAsync(app, fixture);
         await fixture.Owner.Client.PostAsJsonAsync(Decide(run.Id, gate.Id, "approve"), new { comment = "Send it" }, Ct);
@@ -166,7 +166,7 @@ public sealed partial class ExternalActionTests(TevrinApiFactory factory)
     public async Task FR360_a_send_recorded_as_sent_whose_transition_did_not_save_only_finishes_the_stage()
     {
         await using var app = App(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var log = app.Services.GetRequiredService<SubmissionLog>();
         var (run, gate) = await PendingAsync(app, fixture);
         await fixture.Owner.Client.PostAsJsonAsync(Decide(run.Id, gate.Id, "approve"), new { comment = "Send it" }, Ct);
@@ -187,7 +187,7 @@ public sealed partial class ExternalActionTests(TevrinApiFactory factory)
     public async Task FR360_a_rejection_follows_on_reject_to_the_tailor_and_past_its_cap_fails_with_EXTERNAL_ACTION_REJECTED_sending_nothing()
     {
         await using var app = App(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var log = app.Services.GetRequiredService<SubmissionLog>();
         var (run, first) = await PendingAsync(app, fixture);
 
@@ -221,7 +221,7 @@ public sealed partial class ExternalActionTests(TevrinApiFactory factory)
     public async Task FR360_a_contributor_cannot_decide_an_external_action_gate()
     {
         await using var app = App(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var log = app.Services.GetRequiredService<SubmissionLog>();
         var (run, gate) = await PendingAsync(app, fixture);
 
@@ -239,7 +239,7 @@ public sealed partial class ExternalActionTests(TevrinApiFactory factory)
     public async Task FR360_autonomous_mode_still_waits_on_the_external_action_gate()
     {
         await using var app = App(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var log = app.Services.GetRequiredService<SubmissionLog>();
 
         var (run, _) = await PendingAsync(app, fixture, mode: "autonomous");
@@ -253,7 +253,7 @@ public sealed partial class ExternalActionTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(Start);
         await using var app = App(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var log = app.Services.GetRequiredService<SubmissionLog>();
         var (run, _) = await PendingAsync(app, fixture);
 
@@ -275,7 +275,7 @@ public sealed partial class ExternalActionTests(TevrinApiFactory factory)
     public async Task FR360_a_stage_run_job_that_ends_without_succeeding_cancels_the_gate_it_raised()
     {
         await using var app = App(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var log = app.Services.GetRequiredService<SubmissionLog>();
         var (run, gate) = await PendingAsync(app, fixture);
         var waiting = Assert.Single(await FixtureLinearApp.QueuedDriverJobsAsync(app, fixture.Project.Id));

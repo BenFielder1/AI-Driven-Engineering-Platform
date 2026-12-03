@@ -82,7 +82,7 @@ public sealed partial class MarketsPackTests(TevrinApiFactory factory)
 
     private static async Task<ProjectFixture> DeskAsync(WebApplicationFactory<Program> app)
     {
-        var fixture = await ProjectApi.FixtureAsync(app);
+        var fixture = await ProjectApi.EngineFixtureAsync(app, MarketsPack.PackId);
         await SeedDeskAsync(fixture);
         return fixture;
     }

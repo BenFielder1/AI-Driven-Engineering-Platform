@@ -4,15 +4,17 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 
 import { nextId, signInAs } from '../../mocks/handlers/auth'
-import { seedFixtureRun, seedSdlcRun } from '../../mocks/handlers/pipeline-seeds'
+import { seedFixtureRun } from '../../mocks/handlers/pipeline-seeds'
 import { problem } from '../../mocks/handlers/problem'
-import { seedProject } from '../../mocks/handlers/projects'
 import { server } from '../../mocks/server'
 import { axeViolations, setTheme, THEMES } from '../../test/axe'
-import { currentHref, renderRoute } from '../../test/render'
+import { currentHref, renderRoute, renderWithProviders } from '../../test/render'
+import { liveJoins, replayPath, ROUTE_TESTS, seedEngineProject } from '../engine-routes.test-utils'
+import { ReplayView } from './replay-view'
 
-async function openReplay(projectId: string, runId?: string) {
-  const utils = await renderRoute(`/projects/${projectId}/pipeline/replay${runId ? `?runId=${runId}` : ''}`)
+/** FR-446: a run's replay is `/engine/:id/runs/:runId/replay`. */
+async function openReplay(projectId: string, runId: string) {
+  const utils = await renderRoute(replayPath(projectId, runId))
   await screen.findByRole('heading', { level: 2, name: 'Replay' })
   return { ...utils, user: userEvent.setup() }
 }
@@ -20,10 +22,10 @@ async function openReplay(projectId: string, runId?: string) {
 const scrubber = () => screen.findByRole('slider', { name: 'Timeline position' })
 const entry = () => screen.getByRole('article', { name: 'Timeline entry' })
 
-describe('Replay (FR-306)', () => {
+describe('Replay (FR-306, FR-446)', ROUTE_TESTS, () => {
   it('FR306_replay_stepper: Previous and Next step one entry at a time, by keyboard too', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
     const { user } = await openReplay(project.id, stored.run.id)
 
@@ -51,7 +53,7 @@ describe('Replay (FR-306)', () => {
 
   it('FR306_replay_focus_at_ends: Previous and Next stay focusable (aria-disabled) and do nothing at the ends', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
     const { user } = await openReplay(project.id, stored.run.id)
     const slider = await scrubber()
@@ -78,7 +80,7 @@ describe('Replay (FR-306)', () => {
 
   it('FR306_replay_artifact_states: the version list loads first, and a load error offers a retry (never "first version")', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
     server.use(http.get('*/api/pipeline-runs/:runId/artifacts', () => problem(500, 'UPSTREAM_ERROR', 'Boom')))
     await openReplay(project.id, stored.run.id)
@@ -93,7 +95,7 @@ describe('Replay (FR-306)', () => {
 
   it('FR306_replay_live_after_empty_page: a page load that brings nothing still lets the next live entry be announced', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
     // Every entry on the first page, with a cursor to a second page that turns out empty.
     server.use(
@@ -106,7 +108,7 @@ describe('Replay (FR-306)', () => {
     const { live, user } = await openReplay(project.id, stored.run.id)
     const slider = await scrubber()
     await waitFor(() => {
-      expect(live.latest.joined(project.id)).toBe(1)
+      expect(liveJoins(live, project.id)).toBe(1)
     })
     fireEvent.change(slider, { target: { value: '12' } })
     await user.click(screen.getByRole('button', { name: 'Next' }))
@@ -127,7 +129,7 @@ describe('Replay (FR-306)', () => {
 
   it('FR306_replay_agent_entry: input and output side by side, with a truncation notice when cut', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
     const run = stored.timeline[1]
     if (run) {
@@ -147,7 +149,7 @@ describe('Replay (FR-306)', () => {
 
   it('FR306_replay_artifact_entry: an artifact version shows its diff to the previous version', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
     await openReplay(project.id, stored.run.id)
     fireEvent.change(await scrubber(), { target: { value: '9' } })
@@ -161,12 +163,12 @@ describe('Replay (FR-306)', () => {
 
   it('FR306_replay_live: a new timeline entry from a live message is announced in the live region', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
     const { live } = await openReplay(project.id, stored.run.id)
     await scrubber()
     await waitFor(() => {
-      expect(live.latest.joined(project.id)).toBe(1)
+      expect(liveJoins(live, project.id)).toBe(1)
     })
 
     stored.timeline.push({ id: nextId(), at: '2026-12-01T10:00:00.000Z', kind: 'gate_decided', gateType: 'report_approval', gateStatus: 'approved' })
@@ -185,22 +187,23 @@ describe('Replay (FR-306)', () => {
 
   it('FR306_replay_states: no run id, an unknown run and a run of another project are not found', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
-    const other = seedProject({ name: 'Other' })
-    const elsewhere = seedSdlcRun(other)
+    const project = seedEngineProject('fixture')
+    const other = seedEngineProject('fixture', { name: 'Other' })
+    const elsewhere = seedFixtureRun(other)
 
-    const first = await openReplay(project.id)
+    // The route always has a run id; the view itself still says "Run not found" without one.
+    const first = renderWithProviders(<ReplayView projectId={project.id} runId={undefined} backLink={null} documentTitle="Replay" />)
     expect(await screen.findByRole('heading', { name: 'Run not found' })).toBeInTheDocument()
     first.unmount()
     const { router, user, unmount } = await openReplay(project.id, nextId())
     expect(await screen.findByRole('heading', { name: 'Run not found' })).toBeInTheDocument()
-    const [back] = screen.getAllByRole('link', { name: 'Back to the pipeline' })
+    const [back] = screen.getAllByRole('link', { name: 'Back to the run' })
     if (!back) {
       throw new Error('no back link')
     }
     await user.click(back)
     await waitFor(() => {
-      expect(currentHref(router)).toMatch(new RegExp(`^/projects/${project.id}/pipeline`))
+      expect(currentHref(router)).toMatch(new RegExp(`^/engine/${project.id}/runs/`))
     })
     unmount()
 
@@ -211,7 +214,7 @@ describe('Replay (FR-306)', () => {
   it.each(THEMES)('FR306_a11y: Replay has no axe violations (%s theme)', async (theme) => {
     setTheme(theme)
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
     const { container } = await openReplay(project.id, stored.run.id)
     fireEvent.change(await scrubber(), { target: { value: '2' } })

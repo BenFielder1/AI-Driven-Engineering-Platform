@@ -63,7 +63,8 @@ public sealed partial class PipelineSchedules(
     IProjectApprovalModes projects,
     JobEnqueuer jobs,
     TimeProvider time,
-    ILogger<PipelineSchedules> logger)
+    ILogger<PipelineSchedules> logger,
+    IProjectPackBindings? bindings = null)
 {
     /// <summary>The actor of trigger events (no user).</summary>
     public const string SystemActor = "tevrin-system";
@@ -79,7 +80,7 @@ public sealed partial class PipelineSchedules(
     public async Task<Result<PipelineSchedule>> CreateAsync(CreateSchedule request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var pipeline = TriggerChecks.Pipeline(registry, request.PipelineId, TriggerKind.Schedule);
+        var pipeline = await TriggerChecks.PipelineForAsync(registry, bindings, request.ProjectId, request.PipelineId, TriggerKind.Schedule, cancellationToken);
         if (pipeline.IsFailure)
         {
             return Result.Failure<PipelineSchedule>(pipeline.Error!);
@@ -358,6 +359,23 @@ public sealed class TriggerFireJobHandler(PipelineSchedules schedules) : IJobHan
 /// <summary>FR-336, FR-337: checks shared by schedules and webhooks.</summary>
 public static class TriggerChecks
 {
+    /// <summary>
+    /// FR-443: as <see cref="Pipeline"/> for a trigger being created on <paramref name="projectId"/>, after the kind rule
+    /// (<c>PROJECT_KIND_MISMATCH</c>, checked right after <c>NOT_FOUND</c>, as a run start does).
+    /// </summary>
+    public static async Task<Result<LoadedPipelineDefinition>> PipelineForAsync(
+        PipelineRegistry registry, IProjectPackBindings? bindings, Guid projectId, string pipelineId, TriggerKind kind, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        if (registry.TryGet(pipelineId, out var loaded) && loaded.Definition is not null
+            && await ProjectKindCheck.CheckAsync(bindings, projectId, loaded, cancellationToken) is { } mismatch)
+        {
+            return Result.Failure<LoadedPipelineDefinition>(mismatch);
+        }
+
+        return Pipeline(registry, pipelineId, kind);
+    }
+
     /// <summary>The engine-controlled pipeline declaring <paramref name="kind"/>: else <c>NOT_FOUND</c>,
     /// <c>RUN_CONTROLLED_BY_HOST</c> or <c>TRIGGER_NOT_SUPPORTED</c>.</summary>
     public static Result<LoadedPipelineDefinition> Pipeline(PipelineRegistry registry, string pipelineId, TriggerKind kind)

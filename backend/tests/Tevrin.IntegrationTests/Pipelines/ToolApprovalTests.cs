@@ -122,7 +122,7 @@ public sealed partial class ToolApprovalTests(TevrinApiFactory factory)
     {
         var turns = new FakeTurnLog();
         await using var app = App(factory, turns);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var log = app.Services.GetRequiredService<OnCallLog>();
 
         var (run, gate) = await PendingAsync(app, fixture);
@@ -176,7 +176,7 @@ public sealed partial class ToolApprovalTests(TevrinApiFactory factory)
     {
         var turns = new FakeTurnLog();
         await using var app = App(factory, turns);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var log = app.Services.GetRequiredService<OnCallLog>();
         var (run, gate) = await PendingAsync(app, fixture);
 
@@ -195,7 +195,7 @@ public sealed partial class ToolApprovalTests(TevrinApiFactory factory)
     {
         var turns = new FakeTurnLog();
         await using var app = App(factory, turns);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var log = app.Services.GetRequiredService<OnCallLog>();
         var (run, gate) = await PendingAsync(app, fixture);
 
@@ -215,7 +215,7 @@ public sealed partial class ToolApprovalTests(TevrinApiFactory factory)
         var clock = new TriggerClock(Start);
         var turns = new FakeTurnLog();
         await using var app = App(factory, turns, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var log = app.Services.GetRequiredService<OnCallLog>();
         var (run, _) = await PendingAsync(app, fixture);
 
@@ -237,7 +237,7 @@ public sealed partial class ToolApprovalTests(TevrinApiFactory factory)
     {
         var turns = new FakeTurnLog();
         await using var app = App(factory, turns);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var log = app.Services.GetRequiredService<OnCallLog>();
         var (run, _) = await PendingAsync(app, fixture, mode: "autonomous");
         var waiting = Assert.Single(await FixtureLinearApp.QueuedDriverJobsAsync(app, fixture.Project.Id));
@@ -260,7 +260,7 @@ public sealed partial class ToolApprovalTests(TevrinApiFactory factory)
         var turns = new FakeTurnLog();
         var huge = $$"""{"service":"{{new string('a', ToolApprovalRules.MaxStateBytes + 10)}}"}""";
         await using var app = App(factory, turns, readArguments: huge);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var log = app.Services.GetRequiredService<OnCallLog>();
 
         var run = await StartAsync(fixture);
@@ -284,7 +284,7 @@ public sealed partial class ToolApprovalTests(TevrinApiFactory factory)
     {
         var turns = new FakeTurnLog();
         await using var app = App(factory, turns);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var log = app.Services.GetRequiredService<OnCallLog>();
         var (run, gate) = await PendingAsync(app, fixture);
         var waiting = Assert.Single(await FixtureLinearApp.QueuedDriverJobsAsync(app, fixture.Project.Id));
@@ -333,7 +333,7 @@ public sealed partial class ToolApprovalTests(TevrinApiFactory factory)
     {
         var turns = new FakeTurnLog();
         await using var app = App(factory, turns);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var log = app.Services.GetRequiredService<OnCallLog>();
         var (run, gate) = await PendingAsync(app, fixture);
 

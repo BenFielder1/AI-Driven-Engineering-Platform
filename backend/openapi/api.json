@@ -1808,6 +1808,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -1868,6 +1878,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "WRONG_PHASE (D-V5-10: new work belongs in a new version, or after a rollback) or TRACKER_NOT_CONNECTED.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -1917,16 +1937,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "WRONG_PHASE (D-V5-10: new work belongs in a new version, or after a rollback) or TRACKER_NOT_CONNECTED.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -1950,6 +1960,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -2011,6 +2031,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "WRONG_PHASE or TRACKER_NOT_CONNECTED.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -2050,16 +2080,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "WRONG_PHASE or TRACKER_NOT_CONNECTED.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -2092,6 +2112,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "WRONG_PHASE or CONFLICT.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -2117,16 +2147,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project or an import that isn't active in the current version.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "WRONG_PHASE or CONFLICT.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5960,7 +5980,7 @@
         "tags": [
           "Projects"
         ],
-        "summary": "The caller's projects (every project for Admins), paged, with search by name, phase, status, has-a-version-in-development and pack (FR-117: the current version's stack composition uses that pack id, e.g. be-aspnet or deploy-vercel) filters and sorting. Rows carry the released and in-development version badges (FR-62) and, as history, the retired preset a migrated version was pinned to (FR-129).",
+        "summary": "The caller's projects (every project for Admins), paged. FR-440: SDLC projects unless kind=engine (kind=app lists nothing); rows carry kind and, for engine projects, their pack. Search by name, phase, status, has-a-version-in-development and pack (FR-117: the current version's stack composition uses that pack id, e.g. be-aspnet or deploy-vercel) filters and sorting. Rows carry the released and in-development version badges (FR-62) and, as history, the retired preset a migrated version was pinned to (FR-129).",
         "operationId": "ListProjects",
         "parameters": [
           {
@@ -6063,6 +6083,18 @@
               ],
               "type": "string",
               "default": "desc"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "sdlc",
+                "engine",
+                "app"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -6270,6 +6302,18 @@
               "maxLength": 100,
               "type": "string"
             }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "sdlc",
+                "engine",
+                "app"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6361,7 +6405,7 @@
         "tags": [
           "Projects"
         ],
-        "summary": "Edit name, approval mode, threshold and limits (Owner). 409 CONFLICT on a concurrent edit.",
+        "summary": "Edit name, description (FR-441), approval mode, threshold and limits (Owner). 409 CONFLICT on a concurrent edit.",
         "operationId": "UpdateProject",
         "parameters": [
           {
@@ -6542,6 +6586,476 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects": {
+      "post": {
+        "tags": [
+          "Engine projects"
+        ],
+        "summary": "FR-441: create an engine project (any signed-in user; the caller becomes its Owner). source is { type: official, packId } (an official pack's id, e.g. coach); blank and import come with user packs (PR 3) and give 400 VALIDATION until then. No idea, repository or SDLC run is created. 400 VALIDATION; 404 NOT_FOUND for an unknown official pack.",
+        "operationId": "CreateEngineProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEngineProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/packs": {
+      "get": {
+        "tags": [
+          "Engine projects"
+        ],
+        "summary": "FR-441, FR-451: the packs an engine project can be bound to (any signed-in user). kind=official (default) lists the official packs, ordered by title, each with the pipelines it registers (id and title; never the SDLC pipeline); slug is the packId POST /api/engine-projects takes. kind=user lists nothing until user packs (PR 3). 400 VALIDATION for an unknown kind.",
+        "operationId": "ListPacks",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "user",
+                "official"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/stack": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Admin → Stack catalog (§6): the catalog version, content hash and load status, every load error, and each pack with its stack-packs source, version, content hash and load status.",
+        "operationId": "GetAdminStackCatalog",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStackCatalogDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pipeline-gates": {
+      "get": {
+        "tags": [
+          "Pipelines"
+        ],
+        "summary": "FR-302: gates (default pending) on every project the caller can see, newest first, cursor-paged (limit 1-200, default 50), filterable by pipelineId and gateType. 400 VALIDATION for a bad status, cursor or limit.",
+        "operationId": "ListPipelineGateInbox",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pipelineId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "gateType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineGateInboxPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/pipeline-runs": {
+      "get": {
+        "tags": [
+          "Pipeline runs"
+        ],
+        "summary": "FR-300: the project's pipeline runs, newest first (project viewer).",
+        "operationId": "ListPipelineRuns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PipelineRunDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Pipeline runs"
+        ],
+        "summary": "FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 PROJECT_KIND_MISMATCH (FR-443: the pipeline isn't the project's pack's, or the SDLC pipeline on an engine project), RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths).",
+        "operationId": "StartPipelineRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StartPipelineRunRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineRunDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hooks/pipelines/{webhookId}": {
+      "post": {
+        "tags": [
+          "Pipeline triggers"
+        ],
+        "summary": "FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY, RUN_ALREADY_ACTIVE or PROJECT_KIND_MISMATCH (FR-443: the project no longer runs the pipeline; the delivery is logged rejected); 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB).",
+        "operationId": "ReceivePipelineWebhook",
+        "parameters": [
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineWebhookAcceptedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7437,6 +7951,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -7460,6 +7984,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -7540,6 +8074,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "PLATFORM_PERMISSION_MISSING (GitHub Pages: the Tevrin GitHub App lacks Pages; extensions platform, installUrl = the App's page), PLATFORM_GIT_NOT_CONNECTED, PLATFORM_PLAN_LIMIT (extension platform; also reported by the setup job on the target) or CONFLICT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -7590,16 +8134,6 @@
               }
             }
           },
-          "409": {
-            "description": "PLATFORM_PERMISSION_MISSING (GitHub Pages: the Tevrin GitHub App lacks Pages; extensions platform, installUrl = the App's page), PLATFORM_GIT_NOT_CONNECTED, PLATFORM_PLAN_LIMIT (extension platform; also reported by the setup job on the target) or CONFLICT",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "502": {
             "description": "PLATFORM_ERROR (the provider isn't supported for real yet; extension platform) or UPSTREAM_ERROR (GitHub couldn't mint a token)",
             "content": {
@@ -7638,6 +8172,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -7711,6 +8255,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -7783,6 +8337,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -7866,6 +8430,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -7954,6 +8528,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8047,6 +8631,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "PLATFORM_RESOURCE_EXISTS (extension platform; link it instead) or CONFLICT (the group is being set up, already has resources, or changed concurrently). PLATFORM_GIT_NOT_CONNECTED and PLATFORM_PLAN_LIMIT land on the part from the job.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8097,16 +8691,6 @@
               }
             }
           },
-          "409": {
-            "description": "PLATFORM_RESOURCE_EXISTS (extension platform; link it instead) or CONFLICT (the group is being set up, already has resources, or changed concurrently). PLATFORM_GIT_NOT_CONNECTED and PLATFORM_PLAN_LIMIT land on the part from the job.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "502": {
             "description": "PLATFORM_ERROR (extension platform; the connection can't reach the project, and any old binding stays)",
             "content": {
@@ -8145,6 +8729,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8187,16 +8781,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -8228,6 +8812,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "INVALID_STATE (setup is running, or nothing needs a retry) or CONFLICT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8274,16 +8868,6 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "INVALID_STATE (setup is running, or nothing needs a retry) or CONFLICT",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -8351,6 +8935,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8416,6 +9010,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8466,6 +9070,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "DEPLOYMENT_NOT_CONFIGURED (no deployment target with a resource and bound connection), PREVIEW_DATABASE_DIVERGED (the preview database has migrations the branch no longer has: reset it first), DEPLOYMENT_ACTION_UNSUPPORTED (no target has previews, e.g. only GitHub Pages), INVALID_STATE (a preview database reset is queued or running) or CONFLICT (no version branch yet)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8498,16 +9112,6 @@
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "DEPLOYMENT_NOT_CONFIGURED (no deployment target with a resource and bound connection), PREVIEW_DATABASE_DIVERGED (the preview database has migrations the branch no longer has: reset it first), DEPLOYMENT_ACTION_UNSUPPORTED (no target has previews, e.g. only GitHub Pages), INVALID_STATE (a preview database reset is queued or running) or CONFLICT (no version branch yet)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8557,6 +9161,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "INVALID_DEPLOYMENT (not a ready production deployment, unknown at the platform, or already current), DEPLOYMENT_ACTION_UNSUPPORTED (the provider has no rollback, e.g. GitHub Pages; extension platform) or DEPLOYMENT_NOT_CONFIGURED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8589,16 +9203,6 @@
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "INVALID_DEPLOYMENT (not a ready production deployment, unknown at the platform, or already current), DEPLOYMENT_ACTION_UNSUPPORTED (the provider has no rollback, e.g. GitHub Pages; extension platform) or DEPLOYMENT_NOT_CONFIGURED",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8667,6 +9271,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "INVALID_DEPLOYMENT (not a ready production deployment), DEPLOYMENT_ACTION_UNSUPPORTED (the provider has no rollback, e.g. GitHub Pages; extension platform) or DEPLOYMENT_NOT_CONFIGURED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8699,16 +9313,6 @@
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "INVALID_DEPLOYMENT (not a ready production deployment), DEPLOYMENT_ACTION_UNSUPPORTED (the provider has no rollback, e.g. GitHub Pages; extension platform) or DEPLOYMENT_NOT_CONFIGURED",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8777,6 +9381,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "DEPLOYMENT_NOT_CONFIGURED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8809,16 +9423,6 @@
           },
           "403": {
             "description": "FORBIDDEN (a Viewer, or a Contributor redeploying production)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "DEPLOYMENT_NOT_CONFIGURED",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8877,6 +9481,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "CONFLICT (changed concurrently)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -8926,16 +9540,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "CONFLICT (changed concurrently)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       },
@@ -8965,6 +9569,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "CONFLICT (changed concurrently, e.g. by the provisioning job)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -9007,16 +9621,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "CONFLICT (changed concurrently, e.g. by the provisioning job)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -9048,6 +9652,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "DEPLOYMENT_ACTION_UNSUPPORTED (not Supabase), CONFLICT (not paused, or changed concurrently) or DEPLOYMENT_NOT_CONFIGURED (the connection is gone)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -9098,16 +9712,6 @@
               }
             }
           },
-          "409": {
-            "description": "DEPLOYMENT_ACTION_UNSUPPORTED (not Supabase), CONFLICT (not paused, or changed concurrently) or DEPLOYMENT_NOT_CONFIGURED (the connection is gone)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "429": {
             "description": "UPSTREAM_RATE_LIMITED (Supabase's 429; Retry-After)",
             "content": {
@@ -9150,6 +9754,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "INVALID_STATE (a preview rollout or reset is running, or the preview database isn't available yet)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -9199,16 +9813,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "INVALID_STATE (a preview rollout or reset is running, or the preview database isn't available yet)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -9240,6 +9844,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -9304,6 +9918,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -9372,6 +9996,16 @@
           }
         },
         "responses": {
+          "409": {
+            "description": "PHASE_PRECONDITION_FAILED (details lists every unmet condition), GATE_PENDING, WRONG_PHASE (already in release) or CONFLICT.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -9414,16 +10048,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "PHASE_PRECONDITION_FAILED (details lists every unmet condition), GATE_PENDING, WRONG_PHASE (already in release) or CONFLICT.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9475,6 +10099,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -9565,6 +10199,16 @@
           }
         },
         "responses": {
+          "409": {
+            "description": "GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED (escalation rollback) or CONFLICT.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -9607,16 +10251,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project or gate.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED (escalation rollback) or CONFLICT.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9691,6 +10325,16 @@
           }
         },
         "responses": {
+          "409": {
+            "description": "GATE_NOT_PENDING or CONFLICT.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -9733,16 +10377,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project or gate.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "GATE_NOT_PENDING or CONFLICT.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9889,6 +10523,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -9979,6 +10623,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -10074,6 +10728,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -10167,6 +10831,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -10268,6 +10942,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -10357,6 +11041,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "WRONG_PHASE: the type can't be edited in the current phase; CONFLICT: baseVersion is no longer the latest version (details: latestVersion), or a concurrent save.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -10399,16 +11093,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "WRONG_PHASE: the type can't be edited in the current phase; CONFLICT: baseVersion is no longer the latest version (details: latestVersion), or a concurrent save.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10467,6 +11151,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "RESTORE_NOT_ALLOWED (reason: stage_completed, stage_not_reached, other_release_version, corrupted or releasing) or CONFLICT (a concurrent save).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -10509,16 +11203,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project or version.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "RESTORE_NOT_ALLOWED (reason: stage_completed, stage_not_reached, other_release_version, corrupted or releasing) or CONFLICT (a concurrent save).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10574,6 +11258,16 @@
           }
         },
         "responses": {
+          "409": {
+            "description": "ARTIFACT_NOT_DRAFT (rejected, superseded, invalidated or corrupted, or created after the version the project was rolled back to), ARTIFACT_LOCKED or CONFLICT. STACK_PROFILE_INCOMPLETE: a stack_profile with unresolved layers (details: the layers); WRONG_PHASE: a stack_profile outside analysis.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -10616,16 +11310,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project or artifact.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ARTIFACT_NOT_DRAFT (rejected, superseded, invalidated or corrupted, or created after the version the project was rolled back to), ARTIFACT_LOCKED or CONFLICT. STACK_PROFILE_INCOMPLETE: a stack_profile with unresolved layers (details: the layers); WRONG_PHASE: a stack_profile outside analysis.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10681,6 +11365,16 @@
           }
         },
         "responses": {
+          "409": {
+            "description": "ARTIFACT_NOT_DRAFT, ARTIFACT_LOCKED or CONFLICT.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -10723,16 +11417,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project or artifact.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ARTIFACT_NOT_DRAFT, ARTIFACT_LOCKED or CONFLICT.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10810,6 +11494,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -10881,6 +11575,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -10941,6 +11645,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11019,6 +11733,16 @@
           }
         },
         "responses": {
+          "409": {
+            "description": "WRONG_PHASE (not in refinement), BUDGET_EXCEEDED (token budget used up), REFINEMENT_IN_PROGRESS (a round is queued or running) or CONFLICT (a concurrent start).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11068,16 +11792,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "WRONG_PHASE (not in refinement), BUDGET_EXCEEDED (token budget used up), REFINEMENT_IN_PROGRESS (a round is queued or running) or CONFLICT (a concurrent start).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -11109,6 +11823,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11161,6 +11885,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "WRONG_PHASE (not in analysis, or the version doesn't infer its stack), BUDGET_EXCEEDED (token budget used up), INVALID_STATE (the Stack Analyst is queued or running) or CONFLICT (a concurrent start).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11193,16 +11927,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "WRONG_PHASE (not in analysis, or the version doesn't infer its stack), BUDGET_EXCEEDED (token budget used up), INVALID_STATE (the Stack Analyst is queued or running) or CONFLICT (a concurrent start).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11267,6 +11991,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11337,6 +12071,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11401,6 +12145,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11456,6 +12210,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "PHASE_PRECONDITION_FAILED (not in execution, no locked plan, or nothing runnable), BUDGET_EXCEEDED (token budget used up) or CONFLICT (a concurrent change).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11488,16 +12252,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "PHASE_PRECONDITION_FAILED (not in execution, no locked plan, or nothing runnable), BUDGET_EXCEEDED (token budget used up) or CONFLICT (a concurrent change).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11528,6 +12282,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "PHASE_PRECONDITION_FAILED (not in execution) or CONFLICT (a concurrent change).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11560,16 +12324,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "PHASE_PRECONDITION_FAILED (not in execution) or CONFLICT (a concurrent change).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11600,6 +12354,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "PHASE_PRECONDITION_FAILED (not in execution), BUDGET_EXCEEDED (token budget used up) or CONFLICT (a concurrent change).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11632,16 +12396,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "PHASE_PRECONDITION_FAILED (not in execution), BUDGET_EXCEEDED (token budget used up) or CONFLICT (a concurrent change).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11736,6 +12490,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11786,6 +12550,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "PHASE_PRECONDITION_FAILED (not in execution or review, steps not all completed, or the PR for the current plan is already recorded) or CONFLICT (a pull request job is already queued or running, or a concurrent change).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11811,16 +12585,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "PHASE_PRECONDITION_FAILED (not in execution or review, steps not all completed, or the PR for the current plan is already recorded) or CONFLICT (a pull request job is already queued or running, or a concurrent change).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11859,6 +12623,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "WRONG_PHASE: not in the review or release phase. GIT_NOT_CONNECTED: the GitLab project's binding was cleared.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11881,16 +12655,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "WRONG_PHASE: not in the review or release phase. GIT_NOT_CONNECTED: the GitLab project's binding was cleared.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11950,6 +12714,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "WRONG_PHASE (the project isn't in the review phase), REVIEW_IN_PROGRESS (a review job is already queued or running) or CONFLICT (a concurrent change).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -11989,16 +12763,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "WRONG_PHASE (the project isn't in the review phase), REVIEW_IN_PROGRESS (a review job is already queued or running) or CONFLICT (a concurrent change).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -12030,6 +12794,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12090,6 +12864,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12150,6 +12934,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12210,6 +13004,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12292,6 +13096,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12354,6 +13168,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "NOT_RELEASING (not in the release phase with status releasing, e.g. already released or awaiting_merge), RELEASE_IN_PROGRESS (a release job is queued or running) or CONFLICT (a concurrent change).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12393,16 +13217,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "NOT_RELEASING (not in the release phase with status releasing, e.g. already released or awaiting_merge), RELEASE_IN_PROGRESS (a release job is queued or running) or CONFLICT (a concurrent change).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -12434,6 +13248,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12489,6 +13313,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12550,6 +13384,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12612,6 +13456,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "ROLLBACK_BLOCKED with details [\"reason: <version_released|release_partially_applied|step_in_progress|agent_run_in_progress|release_running>\"] (the project is released with nothing in development, the release is awaiting merge or partly applied, or a step, agent run or release job is running), or CONFLICT (a concurrent change).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12662,16 +13516,6 @@
               }
             }
           },
-          "409": {
-            "description": "ROLLBACK_BLOCKED with details [\"reason: <version_released|release_partially_applied|step_in_progress|agent_run_in_progress|release_running>\"] (the project is released with nothing in development, the release is awaiting merge or partly applied, or a step, agent run or release job is running), or CONFLICT (a concurrent change).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "429": {
             "description": "RATE_LIMITED: a rollback within the last minute; see Retry-After.",
             "headers": {
@@ -12713,6 +13557,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12768,6 +13622,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12831,6 +13695,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "VERSION_IN_PROGRESS, RELEASE_NOT_MERGED (the latest release is awaiting merge), NOT_RELEASED, VERSION_NOT_GREATER (not above the released version), TAG_EXISTS (the tag is already in the repository) or CONFLICT.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -12881,16 +13755,6 @@
               }
             }
           },
-          "409": {
-            "description": "VERSION_IN_PROGRESS, RELEASE_NOT_MERGED (the latest release is awaiting merge), NOT_RELEASED, VERSION_NOT_GREATER (not above the released version), TAG_EXISTS (the tag is already in the repository) or CONFLICT.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "502": {
             "description": "UPSTREAM_ERROR: the repository's tags could not be checked.",
             "content": {
@@ -12931,6 +13795,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -13229,6 +14103,16 @@
           }
         ],
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -13289,6 +14173,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "STACK_LOCKED (the version's implementation plan is locked, or no version is in development) or CONFLICT (a concurrent edit).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -13331,368 +14225,6 @@
           },
           "404": {
             "description": "NOT_FOUND: the project.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "STACK_LOCKED (the version's implementation plan is locked, or no version is in development) or CONFLICT (a concurrent edit).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/admin/stack": {
-      "get": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Admin → Stack catalog (§6): the catalog version, content hash and load status, every load error, and each pack with its stack-packs source, version, content hash and load status.",
-        "operationId": "GetAdminStackCatalog",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminStackCatalogDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/pipeline-gates": {
-      "get": {
-        "tags": [
-          "Pipelines"
-        ],
-        "summary": "FR-302: gates (default pending) on every project the caller can see, newest first, cursor-paged (limit 1-200, default 50), filterable by pipelineId and gateType. 400 VALIDATION for a bad status, cursor or limit.",
-        "operationId": "ListPipelineGateInbox",
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "pipelineId",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "gateType",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PipelineGateInboxPageDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/projects/{id}/pipeline-runs": {
-      "get": {
-        "tags": [
-          "Pipeline runs"
-        ],
-        "summary": "FR-300: the project's pipeline runs, newest first (project viewer).",
-        "operationId": "ListPipelineRuns",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PipelineRunDto"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Pipeline runs"
-        ],
-        "summary": "FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths).",
-        "operationId": "StartPipelineRun",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/StartPipelineRunRequest"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PipelineRunDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/hooks/pipelines/{webhookId}": {
-      "post": {
-        "tags": [
-          "Pipeline triggers"
-        ],
-        "summary": "FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY or RUN_ALREADY_ACTIVE; 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB).",
-        "operationId": "ReceivePipelineWebhook",
-        "parameters": [
-          {
-            "name": "webhookId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JsonElement"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Accepted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PipelineWebhookAcceptedDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Payload Too Large",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14218,6 +14750,65 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PipelineDefinitionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pipelines/{pipelineId}/definitions/{hash}/graph": {
+      "get": {
+        "tags": [
+          "Pipelines"
+        ],
+        "summary": "FR-449: a pipeline definition by hash (registered or stored) as a flow chart: nodes (stages, gates, groups and their members, ends), edges (success, reject, veto, route, invalid, follow_up) and groups. 404 NOT_FOUND for an unknown pipeline or hash.",
+        "operationId": "GetPipelineDefinitionGraph",
+        "parameters": [
+          {
+            "name": "pipelineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinitionGraphDto"
                 }
               }
             }
@@ -15731,7 +16322,7 @@
         "tags": [
           "Pipeline triggers"
         ],
-        "summary": "FR-336: schedule a pipeline that declares trigger kind schedule (Owner). 400 SCHEDULE_INVALID (cron or timezone), VALIDATION or INPUT_INVALID; 403 FORBIDDEN; 404 NOT_FOUND (pipeline); 409 TRIGGER_NOT_SUPPORTED or RUN_CONTROLLED_BY_HOST.",
+        "summary": "FR-336: schedule a pipeline that declares trigger kind schedule (Owner). 400 SCHEDULE_INVALID (cron or timezone), VALIDATION or INPUT_INVALID; 403 FORBIDDEN; 404 NOT_FOUND (pipeline); 409 PROJECT_KIND_MISMATCH (FR-443), TRIGGER_NOT_SUPPORTED or RUN_CONTROLLED_BY_HOST.",
         "operationId": "CreatePipelineSchedule",
         "parameters": [
           {
@@ -16127,7 +16718,7 @@
         "tags": [
           "Pipeline triggers"
         ],
-        "summary": "FR-337: create a webhook for a pipeline that declares trigger kind webhook (Owner); the secret is shown only in this response. 400 VALIDATION; 403 FORBIDDEN; 404 NOT_FOUND (pipeline); 409 TRIGGER_NOT_SUPPORTED or RUN_CONTROLLED_BY_HOST.",
+        "summary": "FR-337: create a webhook for a pipeline that declares trigger kind webhook (Owner); the secret is shown only in this response. 400 VALIDATION; 403 FORBIDDEN; 404 NOT_FOUND (pipeline); 409 PROJECT_KIND_MISMATCH (FR-443), TRIGGER_NOT_SUPPORTED or RUN_CONTROLLED_BY_HOST.",
         "operationId": "CreatePipelineWebhook",
         "parameters": [
           {
@@ -20232,6 +20823,31 @@
         },
         "description": "FR-144: create a platform resource: its name (letters, digits, `.`, `_`, `-`), and region and plan where the platform has them."
       },
+      "CreateEngineProjectRequest": {
+        "required": [
+          "name",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/EngineProjectSourceRequest"
+          }
+        },
+        "description": "FR-441: a new engine project. It needs no idea and no repository; the creator becomes its Owner."
+      },
       "CreateGitHubAppManifestRequest": {
         "required": [
           "ownerType"
@@ -21231,6 +21847,215 @@
           }
         },
         "description": "A file a step declares it creates or modifies (FR-29). `protected` marks a protected path (§4.6: .git/, .aide/, CI\nworkflows, lockfiles, .env files) — only an Owner-edited plan can declare one; the step may then write it."
+      },
+      "DefinitionGraphBranchDto": {
+        "required": [
+          "id",
+          "label",
+          "nodeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "nodeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-449: one branch of a group: its id (as the members' `branch`), label and node ids in order."
+      },
+      "DefinitionGraphDto": {
+        "required": [
+          "nodes",
+          "edges",
+          "groups"
+        ],
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DefinitionGraphNodeDto"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DefinitionGraphEdgeDto"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DefinitionGraphGroupDto"
+            }
+          }
+        },
+        "description": "FR-449 (§4.106): a definition as a flow chart: its nodes (stages, gate-only stages, groups and their members, ends),\nedges and groups, in the order DefinitionGraph DefinitionGraph.From(PipelineDefinition definition) gives them. Per-run state (stage status, iteration\ncount, pending gate) comes from the run and stage endpoints (FR-450), not from here."
+      },
+      "DefinitionGraphEdgeDto": {
+        "required": [
+          "id",
+          "source",
+          "target",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphEdgeKind"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maxIterations": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxIterationsSetting": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-449: one edge, `id` = `&lt;source&gt;-&gt;&lt;target&gt;:&lt;kind&gt;`. `label` is a loop's title,\n`vetoed`, `fail` or a follow-up's schedule; `maxIterations` a reject or loop edge's fixed cap, or\n`maxIterationsSetting` the project setting that holds it."
+      },
+      "DefinitionGraphGroupDto": {
+        "required": [
+          "id",
+          "kind",
+          "branches"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphGroupKind"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DefinitionGraphBranchDto"
+            }
+          },
+          "selection": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-449: a group (the group node's id) and its branches; `selection` is a variants stage's selection\n            (`gate` or the selecting agent's key), `null` otherwise."
+      },
+      "DefinitionGraphNodeDto": {
+        "required": [
+          "id",
+          "kind",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphNodeKind"
+          },
+          "title": {
+            "type": "string"
+          },
+          "stageId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "groupId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "branch": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "endStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GenericRunStatus"
+              }
+            ]
+          },
+          "isStart": {
+            "type": "boolean",
+            "description": "Whether the stage is one of the definition's `start` stages."
+          },
+          "isFollowUp": {
+            "type": "boolean",
+            "description": "Whether the stage is a follow-up stage (FR-354), run after the run completes."
+          },
+          "agent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "handler": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "gate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The stage's entry gate (§4.53), or `null`.",
+                "$ref": "#/components/schemas/PipelineStageGateDto"
+              }
+            ]
+          }
+        },
+        "description": "FR-449: one node. `id` is the stage id, `&lt;stage&gt;/&lt;branch&gt;` for a member the definition doesn't name\nas a stage, or an end's status name. `stageId` is the stage whose executions the node shows (`null` for an\nend); `groupId` and `branch` place a member in its group; `status` is the pack status while the run is\nin the stage (for an end, the status the run ends with) and `endStatus` an end's generic status."
       },
       "DeploymentBuildConfigDto": {
         "required": [
@@ -22468,6 +23293,34 @@
           "severe",
           null
         ]
+      },
+      "EngineProjectSource": {
+        "enum": [
+          "blank",
+          "official",
+          "import"
+        ],
+        "description": "FR-441 (1.0.0): where a new engine project's pack comes from."
+      },
+      "EngineProjectSourceRequest": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EngineProjectSource"
+          },
+          "packId": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The official pack's id, for `type: official`."
+          }
+        },
+        "description": "FR-441: where a new engine project's pack comes from. `official` with `packId` (e.g. `coach`) binds the\nproject to that official pack. `blank` and `import` come with user packs (PR 3): until then they are 400\n`VALIDATION`."
       },
       "EscalationDecision": {
         "enum": [
@@ -24366,6 +25219,42 @@
         },
         "description": "Result of testing the saved Git settings (FR-10); `reason` says why when `ok` is false."
       },
+      "GraphEdgeKind": {
+        "enum": [
+          "success",
+          "reject",
+          "veto",
+          "route",
+          "invalid",
+          "follow_up"
+        ],
+        "description": "FR-449: why a run moves along an edge. GraphEdgeKind.Success is the forward flow (`on_success` or the next stage);\nGraphEdgeKind.Reject a gate's `on_reject`; GraphEdgeKind.Veto an `on_veto` (to an earlier stage, or to the\ncompleted end for `end: vetoed`); GraphEdgeKind.Route an agent's `routes` or a stage's `loop`;\nGraphEdgeKind.Invalid an `on_invalid` that fails the run; GraphEdgeKind.FollowUp a follow-up queued once the run\ncompletes. The order is the edge sort order."
+      },
+      "GraphGroupKind": {
+        "enum": [
+          "parallel",
+          "fan_out",
+          "variants",
+          "map",
+          "conversation"
+        ],
+        "description": "FR-449: the constructs a group stands for."
+      },
+      "GraphNodeKind": {
+        "enum": [
+          "agent",
+          "handler",
+          "manual",
+          "gate",
+          "parallel",
+          "fan_out",
+          "variants",
+          "map",
+          "conversation",
+          "end"
+        ],
+        "description": "FR-449: what a GraphNode draws. A stage's kind is its work (GraphNodeKind.Agent, GraphNodeKind.Handler,\nGraphNodeKind.Manual) or, for a stage that is only an approval, GraphNodeKind.Gate; a stage that holds members is its\ngroup's kind (GraphNodeKind.Parallel, GraphNodeKind.FanOut, GraphNodeKind.Variants, GraphNodeKind.Map,\nGraphNodeKind.Conversation). GraphNodeKind.End is where a run finishes (a completed or failed status)."
+      },
       "GuardianCheck": {
         "enum": [
           "single_step",
@@ -25305,6 +26194,27 @@
         ],
         "description": "A migration run's state (§5). Wire values: `running`, `succeeded`, `failed`."
       },
+      "MovedProjectDto": {
+        "required": [
+          "id",
+          "name",
+          "packId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "packId": {
+            "type": "string"
+          }
+        },
+        "description": "FR-444, FR-447: an engine project an SDLC project's runs of one official pack were moved into (§4.102). `packId`\nis the official pack's id (e.g. `coach`), as `POST /api/engine-projects` takes it."
+      },
       "NotificationChannelDto": {
         "required": [
           "id",
@@ -25701,6 +26611,57 @@
           }
         },
         "description": "FR-353: what an outcome score is about: `{ agentRunId }` or `{ artifactKey, version, variant? }`."
+      },
+      "PackKind": {
+        "enum": [
+          "user",
+          "official"
+        ],
+        "description": "§5 (1.0.0): where a pack comes from."
+      },
+      "PackPipelineDto": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "description": "FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it."
+      },
+      "PackSummaryDto": {
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "pipelines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackPipelineDto"
+            }
+          }
+        },
+        "description": "FR-441, FR-451: a pack a new engine project can be bound to. `slug` is the id `POST /api/engine-projects`\ntakes as `source.packId` (e.g. `coach`); `pipelines` are the pipelines the pack registers."
       },
       "PagedResultOfAdminAgentRunDto": {
         "required": [
@@ -26620,6 +27581,7 @@
         "required": [
           "gate",
           "projectName",
+          "projectKind",
           "pipelineId",
           "pipelineTitle",
           "canDecide"
@@ -26632,6 +27594,9 @@
           "projectName": {
             "type": "string"
           },
+          "projectKind": {
+            "$ref": "#/components/schemas/ProjectKind"
+          },
           "pipelineId": {
             "type": "string"
           },
@@ -26642,7 +27607,7 @@
             "type": "boolean"
           }
         },
-        "description": "FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller\n            may approve or reject it (the decision endpoints' rule; FR-307: today only project Owners and Admins)."
+        "description": "FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller\n            may approve or reject it (the decision endpoints' rule; FR-307: today only project Owners and Admins). FR-448:\n            `projectKind` says which pages the row links to (an SDLC or an engine project)."
       },
       "PipelineGateInboxPageDto": {
         "required": [
@@ -28967,7 +29932,9 @@
           "presetName",
           "presetVersion",
           "deploymentsEnabled",
-          "stackPacks"
+          "stackPacks",
+          "kind",
+          "movedTo"
         ],
         "type": "object",
         "properties": {
@@ -29094,6 +30061,35 @@
           "previewMigrationsEnabled": {
             "type": "boolean",
             "default": false
+          },
+          "kind": {
+            "description": "FR-440: `sdlc`, `engine` or `app` (§4.101).",
+            "$ref": "#/components/schemas/ProjectKind"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-441: the project's description (engine projects); `null` when none."
+          },
+          "pack": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "FR-440: the pack an engine or app project runs; `null` for SDLC projects.",
+                "$ref": "#/components/schemas/ProjectPackDto"
+              }
+            ]
+          },
+          "movedTo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovedProjectDto"
+            },
+            "description": "FR-444, FR-447: for an SDLC project, the engine projects its non-SDLC runs were moved into that the caller can\nsee (a member, or an Admin), by name; empty for other projects and when nothing was moved."
           }
         },
         "description": "A project as shown on its overview and settings pages (FR-5, FR-7). `myRole` is the caller's project role (`null`\nfor an Admin who isn't a member); a `null` `tokenBudget` means unlimited. `checkpoint` is the lifecycle\ncheckpoint within the current release version `releaseVersionId` (§4.10, D-V2-11: was `projectVersion`);\n`releasedVersion` is the highest released version (`null`: not released) and `developmentVersion` the\nversion in development (`null`: none) (FR-62). `idea` is the request of the version in development.\n`presetId`, `presetName` and `presetVersion` are history (FR-129): the retired 0.2.0 preset the current release\nversion was pinned to before it was migrated to a composition (all `null`: never pinned to a preset). `deploymentsEnabled`: the project has deployment settings (FR-88), so\nthe Deployments page is in its navigation (§7.2). `stackPacks` are the pack ids of the current release version's\nstack composition (FR-117, §5; empty: no stack), e.g. `[\"fe-react-vite\", \"be-aspnet\", \"vcs-github\"]`."
@@ -29146,6 +30142,14 @@
         },
         "description": "A project event pushed live to everyone viewing the project (FR-46): the SignalR `projectEvent` message.\n`id`, `type`, `payload` and `createdAt` are the stored audit event (FR-50); `category` tells the\npage which data to refresh. Not an HTTP response: the schema is added to the OpenAPI components by\nLiveContractDocumentTransformer so the generated client has the type."
       },
+      "ProjectKind": {
+        "enum": [
+          "sdlc",
+          "engine",
+          "app"
+        ],
+        "description": "FR-440, §4.101 (1.0.0): what a project is for. Stored as its snake_case wire value (`sdlc`, `engine`,\n`app`); a project's kind never changes."
+      },
       "ProjectKpisDto": {
         "required": [
           "total",
@@ -29178,6 +30182,34 @@
           }
         },
         "description": "§7.2: the projects-list KPI row, over the projects matching the list's filters. `active`: not `released` (any\nphase, including rolled back); `inReview`: status `reviewing`; `awaitingGates`: pending gates across\nthose projects; `released`: status `released`; `total`: the projects counted."
+      },
+      "ProjectPackDto": {
+        "required": [
+          "id",
+          "kind",
+          "slug",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PackKind"
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "description": "FR-440, §5 `packs`: the pack an engine or app project runs. `kind` is `official` (one of the packs Tevrin\nships; `slug` is its id, e.g. `coach`) or `user` (PR 3)."
       },
       "ProjectRole": {
         "enum": [
@@ -29518,7 +30550,9 @@
           "presetId",
           "presetName",
           "presetVersion",
-          "stackPacks"
+          "stackPacks",
+          "kind",
+          "pendingGates"
         ],
         "type": "object",
         "properties": {
@@ -29598,6 +30632,32 @@
             "items": {
               "type": "string"
             }
+          },
+          "kind": {
+            "description": "FR-440: `sdlc` or `engine` (the list's `kind` filter).",
+            "$ref": "#/components/schemas/ProjectKind"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pack": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "FR-445: the pack an engine project runs (the pack-source filter); `null` for SDLC projects.",
+                "$ref": "#/components/schemas/ProjectPackDto"
+              }
+            ]
+          },
+          "pendingGates": {
+            "type": "integer",
+            "description": "FR-445: the project's pending gates, counted as the KPI row's `awaitingGates` is: an SDLC project's gates on its\nrelease versions, an engine project's on its pipeline runs.",
+            "format": "int32"
           }
         },
         "description": "A row of the projects list (FR-6, FR-62). `myRole` is `null` for an Admin who isn't a member;\n`releasedVersion` / `developmentVersion` are the two version badges (`null` when not released / nothing in\ndevelopment); `checkpoint` was `projectVersion` (D-V2-11); `presetId`/`presetName`/`presetVersion`\nare history (FR-129: the retired preset the current version was migrated from; `null`: none); `stackPacks` the pack ids of the current version's\nstack composition (FR-117, the `pack` filter; empty: no stack)."
@@ -34151,6 +35211,14 @@
               "string"
             ]
           },
+          "description": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-441, FR-442: the description; an empty string clears it."
+          },
           "approvalMode": {
             "oneOf": [
               {
@@ -34368,6 +35436,18 @@
       "name": "Projects"
     },
     {
+      "name": "Engine projects"
+    },
+    {
+      "name": "Pipelines"
+    },
+    {
+      "name": "Pipeline runs"
+    },
+    {
+      "name": "Pipeline triggers"
+    },
+    {
       "name": "Project members"
     },
     {
@@ -34417,15 +35497,6 @@
     },
     {
       "name": "Stack"
-    },
-    {
-      "name": "Pipelines"
-    },
-    {
-      "name": "Pipeline runs"
-    },
-    {
-      "name": "Pipeline triggers"
     },
     {
       "name": "Notifications"

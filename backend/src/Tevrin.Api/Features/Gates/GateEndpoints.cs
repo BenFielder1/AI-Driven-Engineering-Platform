@@ -17,7 +17,7 @@ public static class GateEndpoints
 {
     public static IEndpointRouteBuilder MapGateEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/projects/{id:guid}/gates")
+        var group = app.MapGroup("/api/projects/{id:guid}/gates").ForSdlcProjectsOnly() // FR-442
             .WithTags("Gates")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

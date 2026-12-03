@@ -34,6 +34,7 @@ import {
   formatPercent,
 } from './labels'
 import { formatNumber } from '../../lib/format'
+import { MovedRunsNotice } from './moved-runs-notice'
 import { useProjectAccess } from './project-context'
 import { useProjectState, type ProjectState } from './projects-api'
 import { RelativeTime } from './relative-time'
@@ -163,6 +164,8 @@ export function ProjectOverviewPage() {
   const { review, execution } = s
   return (
     <div className="flex flex-col gap-5">
+      {/* FR-447: runs of other packs moved to engine projects (§4.102). */}
+      <MovedRunsNotice projectId={project.id} movedTo={project.movedTo} />
       <LifecycleCard projectId={project.id} state={s} canAdvance={can('advancePhase')} action={nextAction(s, can)} />
 
       <section aria-label="Key figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

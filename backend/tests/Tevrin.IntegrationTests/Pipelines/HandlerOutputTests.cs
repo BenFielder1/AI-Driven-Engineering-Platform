@@ -163,7 +163,7 @@ public sealed class HandlerOutputTests(TevrinApiFactory factory)
     {
         var script = new HandlerOutputScript();
         await using var app = App(factory, script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, HandlerOutputFixturePack.PipelineId);
         var runId = await StartAsync(app, fixture);
 
         // tally (auto_lock) is locked at once; report (approval required) is the draft the gate waits on.
@@ -201,7 +201,7 @@ public sealed class HandlerOutputTests(TevrinApiFactory factory)
     {
         var script = new HandlerOutputScript { Tally = """{ "count": 12 }""" };
         await using var app = App(factory, script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, HandlerOutputFixturePack.PipelineId);
         var runId = await StartAsync(app, fixture);
 
         var run = await RunAsync(app, runId);
@@ -216,7 +216,7 @@ public sealed class HandlerOutputTests(TevrinApiFactory factory)
     {
         var script = new HandlerOutputScript { Tally = """{ "count": "three" }""" };
         await using var app = App(factory, script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, HandlerOutputFixturePack.PipelineId);
         var runId = await StartAsync(app, fixture);
 
         var failed = Assert.Single(await ProjectApi.WithDbAsync(app, db => db.Jobs.AsNoTracking()
@@ -233,7 +233,7 @@ public sealed class HandlerOutputTests(TevrinApiFactory factory)
     {
         var script = new HandlerOutputScript { FailVetoOnce = true };
         await using var app = App(factory, script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, HandlerOutputFixturePack.PipelineId);
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Contributor.Client.PostAsJsonAsync(
                 $"{fixture.Path}/pipeline-runs",
@@ -264,7 +264,7 @@ public sealed class HandlerOutputTests(TevrinApiFactory factory)
         // A clock that never moves: the re-entered execution starts at the same instant the first report was stored.
         var script = new HandlerOutputScript();
         await using var app = App(factory, script, new TriggerClock(new DateTimeOffset(2030, 12, 2, 9, 0, 0, TimeSpan.Zero)));
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, HandlerOutputFixturePack.PipelineId);
         var runId = await StartAsync(app, fixture);
 
         var gate = Assert.Single(await ProjectApi.WithDbAsync(app, db => db.ApprovalGates.AsNoTracking().Where(g => g.PipelineRunId == runId).ToListAsync(Ct)));

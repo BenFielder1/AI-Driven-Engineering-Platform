@@ -7,6 +7,7 @@ using Tevrin.Domain.Access;
 using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Runs;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Pack.Sdlc;
@@ -37,12 +38,13 @@ internal sealed class ProjectRunAccessPolicy(IProjectAccess access, TevrinDbCont
             : db.ProjectMembers.Where(m => m.UserId == userId).Select(m => m.ProjectId);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, string>> ProjectNamesAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<Guid, InboxProject>> ProjectLabelsAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken)
     {
         var ids = projectIds.ToList();
         return await db.Projects.AsNoTracking()
             .Where(p => ids.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
+            .Select(p => new { p.Id, p.Name, p.Kind })
+            .ToDictionaryAsync(p => p.Id, p => new InboxProject(p.Name, p.Kind), cancellationToken);
     }
 }
 
@@ -138,6 +140,18 @@ internal sealed class ProjectApprovalModes(TevrinDbContext db) : Tevrin.Engine.R
             .Select(p => (Tevrin.Engine.Domain.Gates.ApprovalMode?)p.ApprovalMode).FirstOrDefaultAsync(cancellationToken);
 }
 
+/// <summary>FR-443: a project's kind and the engine pack id of the pack it is bound to (an official pack's slug).</summary>
+internal sealed class ProjectPackBindings(TevrinDbContext db) : IProjectPackBindings
+{
+    public string SdlcPackId => SdlcPack.PackId;
+
+    public async Task<ProjectPackBinding?> FindAsync(Guid projectId, CancellationToken cancellationToken) =>
+        await db.Projects.AsNoTracking()
+            .Where(p => p.Id == projectId)
+            .Select(p => new ProjectPackBinding(p.Kind, db.Packs.Where(k => k.Id == p.PackId).Select(k => k.Slug).FirstOrDefault()))
+            .FirstOrDefaultAsync(cancellationToken);
+}
+
 /// <summary>FR-300: the run's <c>state_transitions</c> (stage ids are the SDLC phases' wire values).</summary>
 internal sealed class StateTransitionSource(TevrinDbContext db) : IPipelineTransitionSource
 {
@@ -189,6 +203,7 @@ public static class PipelineApiHosting
         services.AddScoped<IGateDecisionService, ProjectGateDecisionService>();
         services.AddScoped<IRunControlAccess, ProjectRunControlAccess>();
         services.AddScoped<Tevrin.Engine.Runtime.Triggers.IProjectApprovalModes, ProjectApprovalModes>();
+        services.AddScoped<IProjectPackBindings, ProjectPackBindings>(); // FR-443: the kind rule on run starts and triggers
         services.AddEngineRunDriver(); // FR-331–FR-335: the run driver (stage.run) and run control
         services.AddScoped<IPipelineTransitionSource, StateTransitionSource>();
         services.AddSingleton<IEngineProblems, EngineProblems>();

@@ -70,7 +70,7 @@ public sealed class ConstructHubEventsTests(TevrinApiFactory factory)
     public async Task FR363_branch_stage_executions_send_stageBranchUpdated_with_ids_and_state_to_members_only()
     {
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         await using var viewer = await LiveClient.ConnectAsync(app, fixture.Viewer);
         var member = Inbox.Listen(viewer.Connection);
@@ -110,7 +110,7 @@ public sealed class ConstructHubEventsTests(TevrinApiFactory factory)
     public async Task FR363_map_items_send_throttled_mapProgress_ending_with_the_final_counts()
     {
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), new QaLog());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         await using var viewer = await LiveClient.ConnectAsync(app, fixture.Viewer);
         var member = Inbox.Listen(viewer.Connection);

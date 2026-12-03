@@ -1,4 +1,4 @@
-import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
 
 import { BrandLockup } from '../../components/brand'
 import { ProjectVersionBadges } from '../../components/shared/version-badge'
@@ -6,7 +6,7 @@ import { Link } from '../../lib/navigation'
 import { cn } from '../../lib/utils'
 import type { User } from '../auth/auth-api'
 import { whenCollapsed } from './collapse-classes'
-import { projectSections, workspaceSections } from './nav-config'
+import { engineProjectSections, projectSections, workspaceSections } from './nav-config'
 import { NavList } from './nav-list'
 import { ProjectSwitcher } from './project-switcher'
 import type { ShellNav } from './use-shell-nav'
@@ -77,6 +77,39 @@ export function ShellNavigation({
             onNavigate={onNavigate}
           />
         </nav>
+      </div>
+    )
+  }
+  if (nav.engineProjectId) {
+    // FR-445: inside an engine project, its own pages; "Engine projects" leads back to the list.
+    return (
+      <div className="flex flex-col gap-4">
+        <Link
+          to="/engine"
+          onClick={onNavigate}
+          className={cn(
+            'flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground',
+            whenCollapsed.center[mode],
+          )}
+        >
+          <ArrowLeft className="size-4 shrink-0" aria-hidden />
+          <span className={cn('min-w-0 truncate', whenCollapsed.srOnly[mode])}>
+            Engine projects
+            {nav.engineProjectName !== undefined && <span className="block truncate font-medium text-foreground">{nav.engineProjectName}</span>}
+          </span>
+        </Link>
+        {/* FR-446: the engine project's only page nav, once it has loaded (a project that isn't there has no pages). */}
+        {nav.engineProjectName !== undefined && (
+          <nav aria-label="Engine project sections">
+            <NavList
+              sections={engineProjectSections({ officialPack: nav.engineOfficialPack, triggers: nav.engineTriggers })}
+              pathname={nav.pathname}
+              engineProjectId={nav.engineProjectId}
+              mode={mode}
+              onNavigate={onNavigate}
+            />
+          </nav>
+        )}
       </div>
     )
   }

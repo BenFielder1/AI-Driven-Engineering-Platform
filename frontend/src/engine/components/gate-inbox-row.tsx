@@ -16,6 +16,11 @@ export interface GateInboxLinks {
   project: (item: GateInboxItem, label: string) => ReactNode
   /** A link to the gated artifact labelled `label`, or null when the host has no page for it (the label shows as text). */
   artifact: (item: GateInboxItem, label: string) => ReactNode
+  /**
+   * 1.0.0 FR-448: a link to the gate's run labelled `label` (the run page in its project or app), or null while the host
+   * can't tell where it lives (nothing shows).
+   */
+  run: (item: GateInboxItem, label: string) => ReactNode
 }
 
 /**
@@ -75,6 +80,7 @@ export function GateInboxRow({
     ? `${definitionLabels(definition).artifact(gate.artifactKey)}${gate.artifactVersion === null ? '' : ` v${String(gate.artifactVersion)}`}`
     : null
   const artifactLink = artifactLabel ? links.artifact(item, artifactLabel) : null
+  const runLink = links.run(item, 'Open run')
 
   const payload = knownPayload(gate)
   const kindLabel = payloadKindLabel(gate)
@@ -136,6 +142,12 @@ export function GateInboxRow({
           <dd className="min-w-0 break-words">{item.projectName}</dd>
           <dt className="text-muted-foreground">Pipeline</dt>
           <dd className="min-w-0 break-words">{item.pipelineTitle}</dd>
+          {runLink !== null && (
+            <>
+              <dt className="text-muted-foreground">Run</dt>
+              <dd className="min-w-0">{runLink}</dd>
+            </>
+          )}
           {artifactLabel && (
             <>
               <dt className="text-muted-foreground">Artifact</dt>

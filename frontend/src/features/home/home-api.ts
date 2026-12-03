@@ -12,11 +12,17 @@ import { unwrap, useProjects } from '../projects/projects-api'
 import { checklist, type Checklist } from './checklist'
 
 export const RECENT_PROJECTS = 6
+export const RECENT_ENGINE_PROJECTS = 4
 export const UNREAD_NOTIFICATIONS = 5
 
-/** FR-207 Recent projects: up to 6 of the caller's projects, last updated first (GET /api/projects). */
+/** FR-207, FR-445 Recent projects: up to 6 of the caller's SDLC projects, last updated first (GET /api/projects). */
 export function useRecentProjects() {
   return useProjects({ page: 1, limit: RECENT_PROJECTS, sortBy: 'updated', sortOrder: 'desc' })
+}
+
+/** FR-445: Home's engine projects section: up to 4, last updated first (GET /api/projects?kind=engine). */
+export function useRecentEngineProjects() {
+  return useProjects({ page: 1, limit: RECENT_ENGINE_PROJECTS, sortBy: 'updated', sortOrder: 'desc', kind: 'engine' })
 }
 
 /** FR-207 Unread notifications: the newest 5 unread (GET /api/me/notifications?unreadOnly=true&limit=5). */

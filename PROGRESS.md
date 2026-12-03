@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -28,18 +28,18 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-437 | Shared frontend formatters | 3.1 | frontend | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
 | FR-438 | One deploy job | 3.1 | CI | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
 | FR-439 | Proof of no behaviour change | 3.1 | backend + CI | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
-| FR-440 | Project kind | 3.2 | backend + data | M86 | todo | |
-| FR-441 | Create an engine project | 3.2 | backend + frontend | M86 | todo | |
-| FR-442 | Engine project settings | 3.2 | backend + frontend | M86 | todo | |
-| FR-443 | Kind rules on runs | 3.2 | backend | M86 | todo | |
-| FR-444 | Move existing non-SDLC runs | 3.2 | backend + data | M86 | todo | |
-| FR-445 | Navigation and lists | 3.2 | frontend | M87 | todo | |
-| FR-446 | Engine project pages | 3.2 | frontend | M87 | todo | |
-| FR-447 | Remove the SDLC Pipeline tab | 3.2 | frontend | M87 | todo | |
-| FR-448 | Gate inbox for every kind | 3.2 | backend + frontend | M87 | todo | |
-| FR-449 | Definition graph | 3.2 | backend | M88 | todo | |
-| FR-450 | Run graph | 3.2 | frontend | M88 | todo | |
-| FR-451 | Official packs in engine projects | 3.2 | frontend | M87 | todo | |
+| FR-440 | Project kind | 3.2 | backend + data | M86 | done | |
+| FR-441 | Create an engine project | 3.2 | backend + frontend | M86 | done | |
+| FR-442 | Engine project settings | 3.2 | backend + frontend | M86 | done | |
+| FR-443 | Kind rules on runs | 3.2 | backend | M86 | done | |
+| FR-444 | Move existing non-SDLC runs | 3.2 | backend + data | M86 | done | |
+| FR-445 | Navigation and lists | 3.2 | frontend | M87 | done | |
+| FR-446 | Engine project pages | 3.2 | frontend | M87 | done | |
+| FR-447 | Remove the SDLC Pipeline tab | 3.2 | frontend | M87 | done | |
+| FR-448 | Gate inbox for every kind | 3.2 | backend + frontend | M87 | done | |
+| FR-449 | Definition graph | 3.2 | backend | M88 | done | |
+| FR-450 | Run graph | 3.2 | frontend | M88 | done | |
+| FR-451 | Official packs in engine projects | 3.2 | frontend | M87 | done | |
 | FR-452 | User pack | 3.3 | backend + data | M89 | todo | |
 | FR-453 | Agents | 3.3 | backend + frontend | M90 | todo | |
 | FR-454 | Artefact templates | 3.3 | backend + frontend | M90 | todo | |
@@ -124,7 +124,15 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M85 Frontend and CI restructure — FR-436 (TypeScript splits), FR-437, FR-438, FR-439 — ef632a6 + 860574b ([CI 47118085844](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844); ef632a6's run 47115416437 failed only the FR-329 names check, on a PROGRESS note quoting the old test-folder name)
 - [x] Build PR 1 to `main`: [#72](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/72), head dd00706 (CI green on 860574b, run 47118085844)
 
-**PR 2–PR 6 and the release:** see SPEC §12 (M86–M106).
+**PR 2: Engine projects** (`build/tevrin-1.0.0-engine-projects`)
+- [x] M86 Project kinds — FR-440–FR-444 (9248c0b + fix b8c44bd; CI green with M87: https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47183518778)
+  - [x] a. `projects.kind`, `pack_id`, the official `packs` rows, the list filter, `POST /api/engine-projects`, the kind rule, settings, the run move (§4.102)
+  - [x] b. `DefinitionGraph.From` (pure, FR-449 domain part; started early, no contract change)
+- [x] M87 Engine project UI — FR-445–FR-448, FR-451 (047ca97; CI green: https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47183518778)
+- [x] M88 Run graph — FR-449 (endpoint), FR-450 (01bcd2c; [CI 47193917334](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47193917334))
+- [x] Build PR 2 to `main`: [#73](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/73) (CI green on 01bcd2c, run 47193917334)
+
+**PR 3–PR 6 and the release:** see SPEC §12 (M89–M106).
 
 ## Decisions
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
@@ -135,6 +143,20 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-03 — M84: `AddTevrinInfrastructure(services, configuration)` now takes the configuration and calls `AddTevrinPersistence()`, which registers Data Protection; its hosted key-ring service now starts before the SDLC re-pin and stack catalog start-up (no observable effect; the job worker still starts after the re-pin). `Tevrin.Hosting` has `UseTevrinSecurityHeaders`, but `Tevrin.Api` doesn't call it because `server.ts` sets those headers. The request-scope logger category is now `Tevrin.Hosting.RequestLogScope`. Market data adapters are bound by the host next to `AddOfficialPacks()`. The packs keep public `OpenDefinition`/`ReadText` as one-line calls into `EmbeddedPack`, because the pinned hash tests call them — Claude — SPEC updated: yes (FR-432)
 - 2026-12-03 — M85: the shared `formatDuration(ms, { hours })` keeps both old outputs: the engine passes `hours: true` ("2 h 04 min"), the SDLC pages don't ("124 min 05 s"). `labels.ts` stays on the allowlist at 650 lines. The deploy jobs show in Actions as "Deploy preview / Deploy to Railway" and "Deploy production / Deploy to Railway"; the production approval prompt is on the called job — Claude — SPEC updated: no
 
+- 2026-12-03 — PR 2 start: SPEC §5 doesn't say how an engine project names its official pack. `projects` gains a nullable `pack_id` → `packs`; `packs` (SPEC §5) is created in PR 2 with one `official` row per official pack (coach, careers, studio, forecasting, markets; no project). PR 3 adds user packs to the same table. `app` projects (PR 6) use the same column — Claude — SPEC updated: yes (§5)
+- 2026-12-03 — PR 2: `POST /api/engine-projects` accepts only `source: { type: "official" }` until PR 3 adds user packs (FR-452). `blank` and `import` give 400 `VALIDATION` until then, and `/engine/new` offers only the official packs. FR-448's app rows come with app workspaces in PR 6 — Claude — SPEC updated: yes (FR-441, FR-448 notes)
+
+- 2026-12-03 — M86b graph: gates are attributes of the stage they guard (a §4.53 gate guards entry and has no id); approval-only stages are `gate` nodes; groups are their stage's node with synthetic member ids (`forecast/forecaster-news`); `loop:` is a `route` edge with label and cap; `on_invalid` → `invalid` edge only for `then: fail`; the SDLC graph has no reject edges (its gate rejections are host-handled); edge kind `follow_up` on the wire — Claude — SPEC updated: yes (§4.106)
+- 2026-12-03 — M86: SDLC columns stay NOT NULL with neutral defaults for engine projects (nullable would make `ProjectDto` fields optional, a breaking contract change). The entity is `PackRecord` (`Pack` clashes with the `Tevrin.Pack` namespace); official packs are seeded in the migration with fixed GUIDs and have null `created_by`; `packs.created_at` added. FR-442 is an endpoint filter: git, stack, deployment, database and migration endpoints give 409 `PROJECT_KIND_MISMATCH` on engine projects. The kind check order is `NOT_FOUND`, `PROJECT_KIND_MISMATCH`, `RUN_CONTROLLED_BY_HOST`; a mismatched webhook call is rejected and a mismatched schedule fire records a failure — Claude — SPEC updated: yes (§4.101, §5)
+
+- 2026-12-03 — M87: additive APIs for the UI — `GET /api/packs`, `ProjectSummaryDto.pendingGates`, `ProjectDto.movedTo` (`packId` is the official pack id string, e.g. `coach`; visible when the caller is a member of the target or an Admin), `PipelineGateInboxItemDto.projectKind`. Engine project names are limited to 100 characters, like SDLC projects; a moved project's name `"<P> · <K title>"` shortens P with "…" to fit. Inside an engine project the sidebar is the one nav (Overview, Runs, Project artifacts, Triggers for Owners, Pack for official packs, Settings); Project artifacts are also on the Runs page — Claude — SPEC updated: yes (§6)
+
+- 2026-12-03 — M87 review: an SDLC gate's "Open run" link goes to the project Overview, because an SDLC project's run is its lifecycle (there is no Pipeline tab since FR-447). The `/engine` pack-source filter (own, official) filters the loaded page only; every pack is official in PR 2, and PR 3 adds a server-side `packKind` filter with user packs. `/engine` is noindexed like the other app routes (FR-221) — Claude — SPEC updated: no
+
+- 2026-12-03 — M88: the graph components live in `src/engine/canvas/` (SPEC §7). A stage not yet entered reads "Pending", the stage table's word (FR-450 amended). Graph is the default view; the Graph/List choice is kept per browser. `@xyflow/react` 13.0.3 (MIT) loads only on the Runs and Pack pages; the layout is a small pure function (columns by longest path over success and follow-up edges). Selecting a node focuses its newest timeline entry, not the URL — Claude — SPEC updated: yes (FR-450)
+
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.
 - Docker Desktop redeploy and smoke test after PR 1 (no behaviour change expected; `web` footer shows 1.0.0).
+- After PR 2 on preview: an SDLC project with coach or careers runs shows the moved-runs notice and its runs appear under the new engine project (§4.102); create an engine project from each official pack; start a run, decide a gate from `/gates` and from the run page; check the run graph in a real browser (fan-out lanes aligned, dark theme, Graph/List toggle, keyboard on the list); `/engine` pages send `X-Robots-Tag: noindex`.
+- Docker Desktop redeploy and smoke test after PR 2 (the M86 migration and the start-up move run on the local database).

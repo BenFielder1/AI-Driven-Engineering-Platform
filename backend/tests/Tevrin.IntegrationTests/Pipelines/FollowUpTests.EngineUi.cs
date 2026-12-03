@@ -11,7 +11,7 @@ public sealed partial class FollowUpTests
     public async Task FR363_the_run_lists_its_followups_with_due_times_and_a_run_followup_with_its_execution_and_label()
     {
         await using var app = App(factory, new RecordingResponder("grader", "Grade: B."));
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
 
         var started = await StartAsync(fixture);
         Assert.Equal(

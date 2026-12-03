@@ -47,13 +47,13 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
     /// <summary>
     /// A <c>fixture-qa</c> run row ended with <paramref name="status"/> <paramref name="ago"/> before <see cref="Six"/> (started
     /// an hour earlier; <c>null</c>: still active), with a superseded v1, the final v2 <paramref name="score"/> and a map item.
-    /// It's pinned to the project's SDLC definition hash, which only satisfies the foreign key. Returns its start time.
+    /// It's pinned to the SDLC definition hash, which only satisfies the foreign key. Returns its start time.
     /// </summary>
     private static Task<DateTimeOffset> SeedQaRunAsync(
         WebApplicationFactory<Program> app, Guid projectId, TimeSpan? ago, string score, GenericRunStatus status = GenericRunStatus.Completed) =>
         ProjectApi.WithDbAsync(app, async db =>
         {
-            var hash = await db.PipelineRuns.AsNoTracking().Where(r => r.ProjectId == projectId && r.SubjectId != null).Select(r => r.DefinitionHash).FirstAsync(Ct);
+            var hash = await ProjectApi.SdlcDefinitionHashAsync(app, db);
             var completedAt = Six - (ago ?? TimeSpan.Zero);
             var run = new PipelineRun
             {
@@ -113,7 +113,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
         var clock = new TriggerClock(MondayBeforeSix);
         var analyst = new RecordingResponder("trend-analyst", "Scores are steady.");
         await using var app = Create(factory, clock, analyst);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         var oneDay = await SeedQaRunAsync(app, id, TimeSpan.FromDays(1), "one-day");
         await SeedQaRunAsync(app, id, TimeSpan.FromDays(3), "three-days");
@@ -167,7 +167,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(Six);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         var newer = await SeedQaRunAsync(app, id, TimeSpan.FromHours(2), "newer");
         var older = await SeedQaRunAsync(app, id, TimeSpan.FromDays(4), "older");
@@ -193,7 +193,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
         var analyst = new ScriptedResponder("trend-analyst", "Report one.", "Report two.");
         var recapper = new RecordingResponder("trend-recapper", "Recap.");
         await using var app = Create(factory, clock, analyst, recapper);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         await SeedQaRunAsync(app, id, TimeSpan.FromHours(1), "seed");
 
@@ -258,7 +258,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
         var clock = new TriggerClock(Six);
         var analyst = new RecordingResponder("trend-analyst", "Interviews are up.");
         await using var app = Create(factory, clock, analyst);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         var scored = await SeedQaRunAsync(app, id, TimeSpan.FromHours(2), "scored");
         await SeedQaRunAsync(app, id, TimeSpan.FromDays(2), "unscored");
@@ -283,7 +283,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
         var clock = new TriggerClock(Six);
         var analyst = new RecordingResponder("trend-analyst", "Forecasters are calibrated.");
         await using var app = Create(factory, clock, analyst);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         var scored = await SeedQaRunAsync(app, id, TimeSpan.FromHours(2), "scored");
 

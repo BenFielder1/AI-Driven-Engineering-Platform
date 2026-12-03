@@ -44,7 +44,7 @@ public sealed class FlowDriverTests(TevrinApiFactory factory)
     {
         var risk = new ScriptedResponder("risk-manager", """{ "findings": ["Too much risk for one name."] }""", Approve);
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), new ScriptedResponder("sizer", """{ "size": 10 }"""), risk);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Veto, new { signal = "Buy ACME." });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -72,7 +72,7 @@ public sealed class FlowDriverTests(TevrinApiFactory factory)
     {
         await using var app = FixtureFlowApp.Create(
             factory, new PositionLimit { VetoesLeft = 1 }, new ScriptedResponder("sizer", """{ "size": 10 }"""), new ScriptedResponder("risk-manager", Approve));
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.VetoEnd, new { signal = "Buy ACME." });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -94,7 +94,7 @@ public sealed class FlowDriverTests(TevrinApiFactory factory)
     {
         var risk = new ScriptedResponder("risk-manager", Approve);
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit { VetoesLeft = 1 }, new ScriptedResponder("sizer", """{ "size": 10 }"""), risk);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Veto, new { signal = "Buy ACME." });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -113,7 +113,7 @@ public sealed class FlowDriverTests(TevrinApiFactory factory)
     {
         await using var app = FixtureFlowApp.Create(
             factory, new PositionLimit(), new ScriptedResponder("sizer", """{ "size": 10 }"""), new ScriptedResponder("risk-manager", "Looks fine."));
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Veto, new { signal = "Buy ACME." });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -129,7 +129,7 @@ public sealed class FlowDriverTests(TevrinApiFactory factory)
     {
         var editor = new ScriptedResponder("editor", "# Edit\n\nroute: research\n", "# Edit\n\nroute: write\n", "# Edited\n\nroute: continue\n");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), editor);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Editorial, new { topic = "Tides" });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -157,7 +157,7 @@ public sealed class FlowDriverTests(TevrinApiFactory factory)
     {
         var editor = new ScriptedResponder("editor", "# Edit\n\nroute: write\n");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), editor);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Editorial, new { topic = "Tides" });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -174,7 +174,7 @@ public sealed class FlowDriverTests(TevrinApiFactory factory)
     public async Task FR347_a_route_outside_the_declared_routes_fails_the_stage_with_VALIDATION()
     {
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), new ScriptedResponder("editor", "# Edit\n\nroute: publish\n"));
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Editorial, new { topic = "Tides" });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);

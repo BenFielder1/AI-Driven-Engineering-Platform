@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states
 import { cn } from '../../lib/utils'
 import { useRunArtifacts } from '../api/hooks'
 import type { PipelineDefinition, RunArtifact } from '../api/types'
+import { useStageFocus } from '../canvas/stage-focus'
 import { definitionLabels, followUpLabel, itemLabel } from '../labels'
 import { ArtifactDiff, ArtifactViewer } from './artifact-viewer'
 
@@ -87,8 +88,13 @@ function ArtifactDetail({ runId, artifact, definition }: { runId: string; artifa
  */
 export function RunArtifacts({ runId, definition }: { runId: string; definition: PipelineDefinition | undefined }) {
   const artifacts = useRunArtifacts(runId)
-  const [openKey, setOpenKey] = useState<string | null>(null)
+  // The artifact the user opened, and the stage pick (`seq`) current when they did.
+  const [chosen, setChosen] = useState<{ key: string | null; seq: number }>({ key: null, seq: 0 })
   const labels = definitionLabels(definition)
+  const focus = useStageFocus()
+  // FR-450: a stage picked in the run graph since then opens the artifact it writes (when the run has one).
+  const pickedOutput = focus.stageId === null ? null : (definition?.stages.find((s) => s.id === focus.stageId)?.output ?? null)
+  const openKey = focus.seq > chosen.seq && pickedOutput !== null ? pickedOutput : chosen.key
 
   if (artifacts.isPending) {
     return <LoadingState label="Loading artifacts…" />
@@ -99,7 +105,7 @@ export function RunArtifacts({ runId, definition }: { runId: string; definition:
   if (artifacts.data.length === 0) {
     return <EmptyState title="No artifacts yet">Artifacts appear here when a stage writes one.</EmptyState>
   }
-  const open = artifacts.data.find((a) => a.key === openKey) ?? artifacts.data[0]
+  const open = artifacts.data.find((a) => a.key === openKey) ?? artifacts.data.find((a) => a.key === chosen.key) ?? artifacts.data[0]
   return (
     <div className="flex flex-col gap-4 lg:flex-row">
       <ul className="flex shrink-0 flex-col gap-1 lg:w-56" aria-label="Artifacts">
@@ -112,7 +118,7 @@ export function RunArtifacts({ runId, definition }: { runId: string; definition:
                 type="button"
                 aria-current={current ? 'true' : undefined}
                 onClick={() => {
-                  setOpenKey(artifact.key)
+                  setChosen({ key: artifact.key, seq: focus.seq })
                 }}
                 className={cn(
                   'flex min-h-10 w-full items-center justify-between gap-2 rounded-md px-3 text-left text-sm',

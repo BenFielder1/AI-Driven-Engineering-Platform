@@ -103,14 +103,19 @@ export function importVersions(
   ]
 }
 
-/** GET /projects and /projects/kpis: the caller's projects (all for Admins) matching search, phase, status, pack and dev version. */
+/**
+ * GET /projects and /projects/kpis: the caller's projects (all for Admins) matching search, phase, status, pack and dev
+ * version. FR-440: SDLC projects by default, engine projects only with kind=engine, app projects never.
+ */
 export function listFiltered(user: { id: string; systemRole: string }, q: URLSearchParams) {
   const search = q.get('search')?.toLowerCase()
   const phase = q.get('phase')
   const status = q.get('status')
   const hasDevelopment = q.get('hasDevelopmentVersion')
   const pack = q.get('pack')
+  const kind = q.get('kind') === 'engine' ? 'engine' : q.get('kind') === 'app' ? null : 'sdlc'
   return projectsDb.projects
+    .filter((p) => kind !== null && p.kind === kind)
     .filter((p) => user.systemRole === 'admin' || roleOf(p, user.id))
     .filter((p) => !search || p.name.toLowerCase().includes(search))
     .filter((p) => !phase || p.currentPhase === phase)

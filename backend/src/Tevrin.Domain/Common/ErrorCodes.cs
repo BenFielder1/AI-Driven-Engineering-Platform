@@ -401,6 +401,9 @@ public static class ErrorCodes
     /// <summary>§6 (409): a project-wide artifact the run needs has no locked version.</summary>
     public const string SourceArtifactMissing = EngineErrorCodes.SourceArtifactMissing;
 
+    /// <summary>FR-443, §4.101, §6 (409): the pipeline can't run on this kind of project.</summary>
+    public const string ProjectKindMismatch = EngineErrorCodes.ProjectKindMismatch;
+
     /// <summary>FR-336, §6 (400): bad cron or timezone.</summary>
     public const string ScheduleInvalid = EngineErrorCodes.ScheduleInvalid;
 
@@ -546,6 +549,7 @@ public static class ErrorCodes
         [WebhookReplay] = 409,
         [VariantChoiceInvalid] = 400,
         [OutcomeTargetMissing] = 409,
+        [ProjectKindMismatch] = 409,
     };
 
     /// <summary>Every code that an endpoint can return, with its HTTP status (SPEC §6).</summary>

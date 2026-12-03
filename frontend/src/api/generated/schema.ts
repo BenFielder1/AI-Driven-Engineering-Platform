@@ -1172,7 +1172,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's projects (every project for Admins), paged, with search by name, phase, status, has-a-version-in-development and pack (FR-117: the current version's stack composition uses that pack id, e.g. be-aspnet or deploy-vercel) filters and sorting. Rows carry the released and in-development version badges (FR-62) and, as history, the retired preset a migrated version was pinned to (FR-129). */
+        /** The caller's projects (every project for Admins), paged. FR-440: SDLC projects unless kind=engine (kind=app lists nothing); rows carry kind and, for engine projects, their pack. Search by name, phase, status, has-a-version-in-development and pack (FR-117: the current version's stack composition uses that pack id, e.g. be-aspnet or deploy-vercel) filters and sorting. Rows carry the released and in-development version badges (FR-62) and, as history, the retired preset a migrated version was pinned to (FR-129). */
         get: operations["ListProjects"];
         put?: never;
         /** Create a project from the wizard; the caller becomes its Owner. Omitted settings take the FR-5 defaults. source (FR-73) is scratch (default: initialVersion, FR-66, default 0.1.0, is the first release version, in development) or import (import {releasedTag (null: never released), developmentVersion}; idea is the version's request; git.localSourcePath for a local import where Git:Local:ImportRoot is set). git.mode (FR-82, FR-86; 0.1.0 alias git.provider) is github_app (installationId + repoFullName), github_pat (repoUrl + token) or local. 400 VERSION_INVALID, TAG_NOT_FOUND; 409 VERSION_NOT_GREATER, TAG_EXISTS, GITHUB_APP_NOT_INSTALLED when the App can't access the picked repo. An import creates an imported release version for the released tag (unless never released) and the version to develop, based on that tag's commit (or the default branch head); a version with existing code (an import, or a scratch project on a repository with code, FR-86) queues the Repository Analyst (FR-70). stack (FR-114–FR-117, optional; omitted: No stack (general)) is the stack composition, validated like POST /api/stack/validate (400 STACK_INCOMPATIBLE with violations) plus R5 (the VCS layer is the repository's host, set from it when omitted: 400 VCS_MISMATCH), and pinned with the catalog version and hash. deployment (FR-88, optional) sets up Vercel with one of the caller's own Vercel connections (403 CREDENTIAL_NOT_OWNER, 404 NOT_FOUND) and an existing (vercelProjectId) or new (create) Vercel project; 409 PLATFORM_GIT_NOT_CONNECTED, PLATFORM_PLAN_LIMIT. llm (FR-159, optional) sets the LLM provider, model(s) and connection (one of the caller's own: 403 CREDENTIAL_NOT_OWNER, 404 NOT_FOUND); a provider that is disabled on this server or not usable by the caller, or no usable provider when llm is omitted: 400 LLM_PROVIDER_UNAVAILABLE. sourceImports (FR-171, optional) queues a tracker_import job per entry with the project; a failed import never blocks creation. stackSource infer (FR-178) starts the version in the analysis phase with no stack: the Stack Analyst writes a stack_profile after the Repository Analyst (400 STACK_INFER_NO_CODE when the repository has no code; stack or deployment alongside: 400 VALIDATION). */
@@ -1215,7 +1215,7 @@ export interface paths {
         delete: operations["DeleteProject"];
         options?: never;
         head?: never;
-        /** Edit name, approval mode, threshold and limits (Owner). 409 CONFLICT on a concurrent edit. */
+        /** Edit name, description (FR-441), approval mode, threshold and limits (Owner). 409 CONFLICT on a concurrent edit. */
         patch: operations["UpdateProject"];
         trace?: never;
     };
@@ -1230,6 +1230,109 @@ export interface paths {
         get: operations["GetProjectState"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-441: create an engine project (any signed-in user; the caller becomes its Owner). source is { type: official, packId } (an official pack's id, e.g. coach); blank and import come with user packs (PR 3) and give 400 VALIDATION until then. No idea, repository or SDLC run is created. 400 VALIDATION; 404 NOT_FOUND for an unknown official pack. */
+        post: operations["CreateEngineProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-441, FR-451: the packs an engine project can be bound to (any signed-in user). kind=official (default) lists the official packs, ordered by title, each with the pipelines it registers (id and title; never the SDLC pipeline); slug is the packId POST /api/engine-projects takes. kind=user lists nothing until user packs (PR 3). 400 VALIDATION for an unknown kind. */
+        get: operations["ListPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/stack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin → Stack catalog (§6): the catalog version, content hash and load status, every load error, and each pack with its stack-packs source, version, content hash and load status. */
+        get: operations["GetAdminStackCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline-gates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-302: gates (default pending) on every project the caller can see, newest first, cursor-paged (limit 1-200, default 50), filterable by pipelineId and gateType. 400 VALIDATION for a bad status, cursor or limit. */
+        get: operations["ListPipelineGateInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/pipeline-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-300: the project's pipeline runs, newest first (project viewer). */
+        get: operations["ListPipelineRuns"];
+        put?: never;
+        /** FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 PROJECT_KIND_MISMATCH (FR-443: the pipeline isn't the project's pack's, or the SDLC pipeline on an engine project), RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths). */
+        post: operations["StartPipelineRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hooks/pipelines/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY, RUN_ALREADY_ACTIVE or PROJECT_KIND_MISMATCH (FR-443: the project no longer runs the pipeline; the delivery is logged rejected); 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB). */
+        post: operations["ReceivePipelineWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2488,75 +2591,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/stack": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Admin → Stack catalog (§6): the catalog version, content hash and load status, every load error, and each pack with its stack-packs source, version, content hash and load status. */
-        get: operations["GetAdminStackCatalog"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pipeline-gates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** FR-302: gates (default pending) on every project the caller can see, newest first, cursor-paged (limit 1-200, default 50), filterable by pipelineId and gateType. 400 VALIDATION for a bad status, cursor or limit. */
-        get: operations["ListPipelineGateInbox"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{id}/pipeline-runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** FR-300: the project's pipeline runs, newest first (project viewer). */
-        get: operations["ListPipelineRuns"];
-        put?: never;
-        /** FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths). */
-        post: operations["StartPipelineRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hooks/pipelines/{webhookId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY or RUN_ALREADY_ACTIVE; 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB). */
-        post: operations["ReceivePipelineWebhook"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/me/notifications": {
         parameters: {
             query?: never;
@@ -2687,6 +2721,23 @@ export interface paths {
         };
         /** FR-299: a pipeline definition by hash (registered or stored): stages, artifacts and statuses; FR-362, FR-363: run control, approval modes, triggers, follow-ups, input artifacts with their JSON schemas, and each stage's constructs. 404 NOT_FOUND for an unknown hash. */
         get: operations["GetPipelineDefinition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipelines/{pipelineId}/definitions/{hash}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-449: a pipeline definition by hash (registered or stored) as a flow chart: nodes (stages, gates, groups and their members, ends), edges (success, reject, veto, route, invalid, follow_up) and groups. 404 NOT_FOUND for an unknown pipeline or hash. */
+        get: operations["GetPipelineDefinitionGraph"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2995,7 +3046,7 @@ export interface paths {
         /** FR-336: the project's pipeline schedules (Viewer). */
         get: operations["ListPipelineSchedules"];
         put?: never;
-        /** FR-336: schedule a pipeline that declares trigger kind schedule (Owner). 400 SCHEDULE_INVALID (cron or timezone), VALIDATION or INPUT_INVALID; 403 FORBIDDEN; 404 NOT_FOUND (pipeline); 409 TRIGGER_NOT_SUPPORTED or RUN_CONTROLLED_BY_HOST. */
+        /** FR-336: schedule a pipeline that declares trigger kind schedule (Owner). 400 SCHEDULE_INVALID (cron or timezone), VALIDATION or INPUT_INVALID; 403 FORBIDDEN; 404 NOT_FOUND (pipeline); 409 PROJECT_KIND_MISMATCH (FR-443), TRIGGER_NOT_SUPPORTED or RUN_CONTROLLED_BY_HOST. */
         post: operations["CreatePipelineSchedule"];
         delete?: never;
         options?: never;
@@ -3048,7 +3099,7 @@ export interface paths {
         /** FR-337: the project's pipeline webhooks, without their secrets (Viewer). */
         get: operations["ListPipelineWebhooks"];
         put?: never;
-        /** FR-337: create a webhook for a pipeline that declares trigger kind webhook (Owner); the secret is shown only in this response. 400 VALIDATION; 403 FORBIDDEN; 404 NOT_FOUND (pipeline); 409 TRIGGER_NOT_SUPPORTED or RUN_CONTROLLED_BY_HOST. */
+        /** FR-337: create a webhook for a pipeline that declares trigger kind webhook (Owner); the secret is shown only in this response. 400 VALIDATION; 403 FORBIDDEN; 404 NOT_FOUND (pipeline); 409 PROJECT_KIND_MISMATCH (FR-443), TRIGGER_NOT_SUPPORTED or RUN_CONTROLLED_BY_HOST. */
         post: operations["CreatePipelineWebhook"];
         delete?: never;
         options?: never;
@@ -4342,6 +4393,12 @@ export interface components {
             region?: null | string;
             plan?: null | string;
         };
+        /** @description FR-441: a new engine project. It needs no idea and no repository; the creator becomes its Owner. */
+        CreateEngineProjectRequest: {
+            name: string;
+            description?: null | string;
+            source: components["schemas"]["EngineProjectSourceRequest"];
+        };
         /**
          * @description Start the GitHub App manifest flow (FR-80): the App is owned by the Admin's personal account (`user`) or by the
          *     organisation `org` (required for `organization`, ignored for `user`).
@@ -4736,6 +4793,70 @@ export interface components {
             path: string;
             action: components["schemas"]["FileAction"];
             protected: boolean;
+        };
+        /** @description FR-449: one branch of a group: its id (as the members' `branch`), label and node ids in order. */
+        DefinitionGraphBranchDto: {
+            id: string;
+            label: string;
+            nodeIds: string[];
+        };
+        /**
+         * @description FR-449 (§4.106): a definition as a flow chart: its nodes (stages, gate-only stages, groups and their members, ends),
+         *     edges and groups, in the order DefinitionGraph DefinitionGraph.From(PipelineDefinition definition) gives them. Per-run state (stage status, iteration
+         *     count, pending gate) comes from the run and stage endpoints (FR-450), not from here.
+         */
+        DefinitionGraphDto: {
+            nodes: components["schemas"]["DefinitionGraphNodeDto"][];
+            edges: components["schemas"]["DefinitionGraphEdgeDto"][];
+            groups: components["schemas"]["DefinitionGraphGroupDto"][];
+        };
+        /**
+         * @description FR-449: one edge, `id` = `&lt;source&gt;-&gt;&lt;target&gt;:&lt;kind&gt;`. `label` is a loop's title,
+         *     `vetoed`, `fail` or a follow-up's schedule; `maxIterations` a reject or loop edge's fixed cap, or
+         *     `maxIterationsSetting` the project setting that holds it.
+         */
+        DefinitionGraphEdgeDto: {
+            id: string;
+            source: string;
+            target: string;
+            kind: components["schemas"]["GraphEdgeKind"];
+            label?: null | string;
+            /** Format: int32 */
+            maxIterations?: null | number;
+            maxIterationsSetting?: null | string;
+        };
+        /**
+         * @description FR-449: a group (the group node's id) and its branches; `selection` is a variants stage's selection
+         *                 (`gate` or the selecting agent's key), `null` otherwise.
+         */
+        DefinitionGraphGroupDto: {
+            id: string;
+            kind: components["schemas"]["GraphGroupKind"];
+            branches: components["schemas"]["DefinitionGraphBranchDto"][];
+            selection?: null | string;
+        };
+        /**
+         * @description FR-449: one node. `id` is the stage id, `&lt;stage&gt;/&lt;branch&gt;` for a member the definition doesn't name
+         *     as a stage, or an end's status name. `stageId` is the stage whose executions the node shows (`null` for an
+         *     end); `groupId` and `branch` place a member in its group; `status` is the pack status while the run is
+         *     in the stage (for an end, the status the run ends with) and `endStatus` an end's generic status.
+         */
+        DefinitionGraphNodeDto: {
+            id: string;
+            kind: components["schemas"]["GraphNodeKind"];
+            title: string;
+            stageId?: null | string;
+            groupId?: null | string;
+            branch?: null | string;
+            status?: null | string;
+            endStatus?: null | components["schemas"]["GenericRunStatus"];
+            /** @description Whether the stage is one of the definition's `start` stages. */
+            isStart?: boolean;
+            /** @description Whether the stage is a follow-up stage (FR-354), run after the run completes. */
+            isFollowUp?: boolean;
+            agent?: null | string;
+            handler?: null | string;
+            gate?: null | components["schemas"]["PipelineStageGateDto"];
         };
         /** @description The build configuration Tevrin derived from the composition (§4.20); each field is `null` when it doesn't apply. */
         DeploymentBuildConfigDto: {
@@ -5142,6 +5263,21 @@ export interface components {
         };
         /** @enum {unknown} */
         DriftLevel: "none" | "low" | "moderate" | "severe" | null;
+        /**
+         * @description FR-441 (1.0.0): where a new engine project's pack comes from.
+         * @enum {unknown}
+         */
+        EngineProjectSource: "blank" | "official" | "import";
+        /**
+         * @description FR-441: where a new engine project's pack comes from. `official` with `packId` (e.g. `coach`) binds the
+         *     project to that official pack. `blank` and `import` come with user packs (PR 3): until then they are 400
+         *     `VALIDATION`.
+         */
+        EngineProjectSourceRequest: {
+            type: components["schemas"]["EngineProjectSource"];
+            /** @description The official pack's id, for `type: official`. */
+            packId?: null | string;
+        };
         /** @enum {unknown} */
         EscalationDecision: "continue" | "rollback" | "accept" | null;
         /** @enum {unknown} */
@@ -5802,6 +5938,28 @@ export interface components {
             reason: null | string;
         };
         /**
+         * @description FR-449: why a run moves along an edge. GraphEdgeKind.Success is the forward flow (`on_success` or the next stage);
+         *     GraphEdgeKind.Reject a gate's `on_reject`; GraphEdgeKind.Veto an `on_veto` (to an earlier stage, or to the
+         *     completed end for `end: vetoed`); GraphEdgeKind.Route an agent's `routes` or a stage's `loop`;
+         *     GraphEdgeKind.Invalid an `on_invalid` that fails the run; GraphEdgeKind.FollowUp a follow-up queued once the run
+         *     completes. The order is the edge sort order.
+         * @enum {unknown}
+         */
+        GraphEdgeKind: "success" | "reject" | "veto" | "route" | "invalid" | "follow_up";
+        /**
+         * @description FR-449: the constructs a group stands for.
+         * @enum {unknown}
+         */
+        GraphGroupKind: "parallel" | "fan_out" | "variants" | "map" | "conversation";
+        /**
+         * @description FR-449: what a GraphNode draws. A stage's kind is its work (GraphNodeKind.Agent, GraphNodeKind.Handler,
+         *     GraphNodeKind.Manual) or, for a stage that is only an approval, GraphNodeKind.Gate; a stage that holds members is its
+         *     group's kind (GraphNodeKind.Parallel, GraphNodeKind.FanOut, GraphNodeKind.Variants, GraphNodeKind.Map,
+         *     GraphNodeKind.Conversation). GraphNodeKind.End is where a run finishes (a completed or failed status).
+         * @enum {unknown}
+         */
+        GraphNodeKind: "agent" | "handler" | "manual" | "gate" | "parallel" | "fan_out" | "variants" | "map" | "conversation" | "end";
+        /**
          * @description The six Execution Guardian checks (§4.6).
          * @enum {unknown}
          */
@@ -6146,6 +6304,16 @@ export interface components {
          */
         MigrationRunStatus: "running" | "succeeded" | "failed";
         /**
+         * @description FR-444, FR-447: an engine project an SDLC project's runs of one official pack were moved into (§4.102). `packId`
+         *     is the official pack's id (e.g. `coach`), as `POST /api/engine-projects` takes it.
+         */
+        MovedProjectDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            packId: string;
+        };
+        /**
          * @description A notification channel (FR-47). Secrets are never returned, only `hasSecret`. For `email` and
          *     `webhook`, `target` is the saved address or URL and the secret is a webhook's HMAC signing key. For
          *     `slack` and `teams`, the incoming-webhook URL is itself the secret (a bearer credential): it is stored
@@ -6306,6 +6474,27 @@ export interface components {
             version?: null | number;
             /** @description The variant label (FR-349) of the artifact version; the plain version when omitted. */
             variant?: null | string;
+        };
+        /**
+         * @description §5 (1.0.0): where a pack comes from.
+         * @enum {unknown}
+         */
+        PackKind: "user" | "official";
+        /** @description FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it. */
+        PackPipelineDto: {
+            id: string;
+            title: string;
+        };
+        /**
+         * @description FR-441, FR-451: a pack a new engine project can be bound to. `slug` is the id `POST /api/engine-projects`
+         *     takes as `source.packId` (e.g. `coach`); `pipelines` are the pipelines the pack registers.
+         */
+        PackSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            pipelines: components["schemas"]["PackPipelineDto"][];
         };
         /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
         PagedResultOfAdminAgentRunDto: {
@@ -6594,11 +6783,13 @@ export interface components {
         };
         /**
          * @description FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller
-         *                 may approve or reject it (the decision endpoints' rule; FR-307: today only project Owners and Admins).
+         *                 may approve or reject it (the decision endpoints' rule; FR-307: today only project Owners and Admins). FR-448:
+         *                 `projectKind` says which pages the row links to (an SDLC or an engine project).
          */
         PipelineGateInboxItemDto: {
             gate: components["schemas"]["PipelineGateDto"];
             projectName: string;
+            projectKind: components["schemas"]["ProjectKind"];
             pipelineId: string;
             pipelineTitle: string;
             canDecide: boolean;
@@ -7480,6 +7671,16 @@ export interface components {
             stackPacks: string[];
             /** @default false */
             previewMigrationsEnabled: boolean;
+            /** @description FR-440: `sdlc`, `engine` or `app` (§4.101). */
+            kind: components["schemas"]["ProjectKind"];
+            /** @description FR-441: the project's description (engine projects); `null` when none. */
+            description?: null | string;
+            pack?: null | components["schemas"]["ProjectPackDto"];
+            /**
+             * @description FR-444, FR-447: for an SDLC project, the engine projects its non-SDLC runs were moved into that the caller can
+             *     see (a member, or an Admin), by name; empty for other projects and when nothing was moved.
+             */
+            movedTo: components["schemas"]["MovedProjectDto"][];
         };
         /**
          * @description A project event pushed live to everyone viewing the project (FR-46): the SignalR `projectEvent` message.
@@ -7505,6 +7706,12 @@ export interface components {
             createdAt: string;
         };
         /**
+         * @description FR-440, §4.101 (1.0.0): what a project is for. Stored as its snake_case wire value (`sdlc`, `engine`,
+         *     `app`); a project's kind never changes.
+         * @enum {unknown}
+         */
+        ProjectKind: "sdlc" | "engine" | "app";
+        /**
          * @description §7.2: the projects-list KPI row, over the projects matching the list's filters. `active`: not `released` (any
          *     phase, including rolled back); `inReview`: status `reviewing`; `awaitingGates`: pending gates across
          *     those projects; `released`: status `released`; `total`: the projects counted.
@@ -7520,6 +7727,17 @@ export interface components {
             awaitingGates: number;
             /** Format: int32 */
             released: number;
+        };
+        /**
+         * @description FR-440, §5 `packs`: the pack an engine or app project runs. `kind` is `official` (one of the packs Tevrin
+         *     ships; `slug` is its id, e.g. `coach`) or `user` (PR 3).
+         */
+        ProjectPackDto: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["PackKind"];
+            slug: null | string;
+            title: string;
         };
         /** @enum {unknown} */
         ProjectRole: "viewer" | "contributor" | "owner" | null;
@@ -7647,6 +7865,16 @@ export interface components {
             presetName: null | string;
             presetVersion: null | string;
             stackPacks: string[];
+            /** @description FR-440: `sdlc` or `engine` (the list's `kind` filter). */
+            kind: components["schemas"]["ProjectKind"];
+            description?: null | string;
+            pack?: null | components["schemas"]["ProjectPackDto"];
+            /**
+             * Format: int32
+             * @description FR-445: the project's pending gates, counted as the KPI row's `awaitingGates` is: an SDLC project's gates on its
+             *     release versions, an engine project's on its pipeline runs.
+             */
+            pendingGates: number;
         };
         /** @description FR-353: an agent key and prompt version's mean outcome score on one metric, over its scored targets. */
         PromptOutcomeDto: {
@@ -9051,6 +9279,8 @@ export interface components {
         /** @description Partial update of a project (FR-7). Omitted fields are unchanged. */
         UpdateProjectRequest: {
             name?: null | string;
+            /** @description FR-441, FR-442: the description; an empty string clears it. */
+            description?: null | string;
             approvalMode?: null | components["schemas"]["ApprovalMode"];
             /** Format: double */
             complianceThreshold?: null | number;
@@ -10594,6 +10824,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     AddProjectSource: {
@@ -10698,6 +10937,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13767,6 +14015,7 @@ export interface operations {
                 pack?: string;
                 sortBy?: "created" | "updated" | "name";
                 sortOrder?: "asc" | "desc";
+                kind?: "sdlc" | "engine" | "app";
             };
             header?: never;
             path?: never;
@@ -13900,6 +14149,7 @@ export interface operations {
                 status?: "active" | "building" | "reviewing" | "releasing" | "released" | "rolled_back" | "awaiting_merge";
                 hasDevelopmentVersion?: boolean;
                 pack?: string;
+                kind?: "sdlc" | "engine" | "app";
             };
             header?: never;
             path?: never;
@@ -14125,6 +14375,352 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateEngineProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEngineProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPacks: {
+        parameters: {
+            query?: {
+                kind?: "user" | "official";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackSummaryDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAdminStackCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStackCatalogDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPipelineGateInbox: {
+        parameters: {
+            query?: {
+                status?: string;
+                pipelineId?: string;
+                gateType?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineGateInboxPageDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPipelineRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineRunDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartPipelineRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["StartPipelineRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineRunDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReceivePipelineWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JsonElement"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineWebhookAcceptedDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14812,6 +15408,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     GetDeploymentSettings: {
@@ -14854,6 +15459,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14999,6 +15613,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     VerifyDeploymentTarget: {
@@ -15058,6 +15681,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     ListDeploymentEnv: {
@@ -15100,6 +15732,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15170,6 +15811,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description UPSTREAM_ERROR (saved in Tevrin with syncError; a platform failed or couldn't be reached) */
             502: {
                 headers: {
@@ -15229,6 +15879,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15514,6 +16173,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     GetPreviewEnvironment: {
@@ -15547,6 +16215,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16180,6 +16857,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     GetMigrationRun: {
@@ -16214,6 +16900,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16337,6 +17032,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16604,6 +17308,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     GetLatestArtifact: {
@@ -16649,6 +17362,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project, or no version of this type exists. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16709,6 +17431,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     GetArtifactVersion: {
@@ -16753,6 +17484,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project or version. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16806,6 +17546,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project, or either version. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17152,6 +17901,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     GetRun: {
@@ -17186,6 +17944,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17237,6 +18004,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project, or the release version in this project. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17357,6 +18133,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     RunStackAnalysis: {
@@ -17468,6 +18253,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     ListExecutionRuns: {
@@ -17510,6 +18304,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     ListStepAttempts: {
@@ -17544,6 +18347,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project, or the step in this project. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17806,6 +18618,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     RetryPullRequest: {
@@ -18033,6 +18854,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     GetComplianceTrend: {
@@ -18068,6 +18898,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18117,6 +18956,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     ListComplianceReports: {
@@ -18152,6 +19000,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project, or the release version in this project. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18205,6 +19062,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project, the release version, or no report for that cycle (or reportId is not a report of that cycle). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18312,6 +19178,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     GetLatestRelease: {
@@ -18345,6 +19220,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project, or no release has started yet. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18386,6 +19270,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project, or no such release attempt in it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18515,6 +19408,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     ListReleaseVersions: {
@@ -18548,6 +19450,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18670,6 +19581,15 @@ export interface operations {
             };
             /** @description NOT_FOUND: the project, or a releaseVersionId of another project. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18919,6 +19839,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     UpdateProjectStack: {
@@ -18983,261 +19912,6 @@ export interface operations {
             };
             /** @description STACK_LOCKED (the version's implementation plan is locked, or no version is in development) or CONFLICT (a concurrent edit). */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetAdminStackCatalog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminStackCatalogDto"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ListPipelineGateInbox: {
-        parameters: {
-            query?: {
-                status?: string;
-                pipelineId?: string;
-                gateType?: string;
-                cursor?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PipelineGateInboxPageDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ListPipelineRuns: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PipelineRunDto"][];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    StartPipelineRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": null | components["schemas"]["StartPipelineRunRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PipelineRunDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ReceivePipelineWebhook: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                webhookId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JsonElement"];
-            };
-        };
-        responses: {
-            /** @description Accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PipelineWebhookAcceptedDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Payload Too Large */
-            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19649,6 +20323,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipelineDefinitionDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPipelineDefinitionGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipelineId: string;
+                hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionGraphDto"];
                 };
             };
             /** @description Unauthorized */

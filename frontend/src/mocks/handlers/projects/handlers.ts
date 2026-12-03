@@ -267,6 +267,10 @@ export const projectHandlers = [
     }
     const p = a.project
     p.name = body.name ?? p.name
+    // FR-441, FR-442: an empty description clears it.
+    if (body.description !== undefined && body.description !== null) {
+      p.description = body.description.trim() === '' ? null : body.description.trim()
+    }
     p.approvalMode = body.approvalMode ?? p.approvalMode
     p.complianceThreshold = body.complianceThreshold ?? p.complianceThreshold
     p.maxFilesPerStep = body.maxFilesPerStep ?? p.maxFilesPerStep

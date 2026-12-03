@@ -25,6 +25,11 @@ export type ProjectArtifactVersion = Schemas['PipelineArtifactVersionDto']
 /** FR-373, FR-375: a declared outcome of a definition, and a recorded outcome score (FR-353, FR-374). */
 export type OutcomeDefinition = Schemas['PipelineOutcomeDefinitionDto']
 export type OutcomeScore = Schemas['OutcomeScoreDto']
+/** FR-449: a definition as a graph (§4.106): nodes, edges and groups, the same for every run pinned to its hash. */
+export type DefinitionGraph = Schemas['DefinitionGraphDto']
+export type GraphNode = Schemas['DefinitionGraphNodeDto']
+export type GraphEdge = Schemas['DefinitionGraphEdgeDto']
+export type GraphGroup = Schemas['DefinitionGraphGroupDto']
 /** FR-298: one (agent key, prompt version) group. */
 export type PromptStats = Schemas['PromptStatsDto']
 

@@ -14,7 +14,6 @@ import {
   seedQaRun,
   seedVariantsRun,
 } from '../../mocks/handlers/engine-constructs'
-import { seedProject } from '../../mocks/handlers/projects'
 import { axeViolations } from '../../test/axe'
 import { server } from '../../mocks/server'
 import { renderRoute } from '../../test/render'
@@ -22,6 +21,7 @@ import { MAP_ITEMS_PAGE_SIZE } from '../api/hooks'
 import type { TimelineItem } from '../api/types'
 import { definitionLabels } from '../labels'
 import { describeEntry } from '../timeline-text'
+import { replayPath, ROUTE_TESTS, runsPath, seedEngineProject } from '../engine-routes.test-utils'
 
 const engineDir = join(import.meta.dirname, '..')
 
@@ -35,7 +35,7 @@ function nth(elements: readonly HTMLElement[], i: number): HTMLElement {
 }
 
 async function openPipeline(projectId: string, runId: string) {
-  const utils = await renderRoute(`/projects/${projectId}/pipeline?run=${runId}`)
+  const utils = await renderRoute(runsPath(projectId, runId))
   const stages = await screen.findByRole('region', { name: 'Stages' })
   return { ...utils, stages: within(stages), user: userEvent.setup() }
 }
@@ -50,10 +50,10 @@ function engineSources(dir: string): string[] {
   })
 }
 
-describe('FR-363: new constructs in the stage list and timeline', () => {
+describe('FR-363: new constructs in the stage list and timeline', ROUTE_TESTS, () => {
   it('FR363_acceptance: fixture-parallel, fixture-qa, the variants fixture and fixture-callsim show lanes, map progress, variant tabs and the transcript', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixtures')
     const parallel = seedParallelRun(project)
     const qa = seedQaRun(project, { total: 200, failed: 3, open: 47 })
     const variants = seedVariantsRun(project)
@@ -134,7 +134,7 @@ describe('FR-363: new constructs in the stage list and timeline', () => {
 
   it('FR363_map_drill_down_paging: Show items lists the items a page at a time, filtered by status', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixtures')
     const qa = seedQaRun(project, { total: 120, failed: 3, open: 7 })
     const cursors: (string | null)[] = []
     const record = ({ request }: { request: Request }) => {
@@ -183,7 +183,7 @@ describe('FR-363: new constructs in the stage list and timeline', () => {
 
   it('FR363_follow_ups_due_times: the run summary lists each follow-up with its due time, state and times', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixtures')
     const callsim = seedCallsimRun(project)
     await openPipeline(project.id, callsim.run.id)
     const section = within(await screen.findByTestId('run-follow-ups'))
@@ -200,7 +200,7 @@ describe('FR-363: new constructs in the stage list and timeline', () => {
 
   it('FR363_follow_ups_unscheduled: before the run completes, follow-ups have no due time yet', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixtures')
     const callsim = seedCallsimRun(project)
     callsim.run.status = 'active'
     callsim.run.followUps = (callsim.run.followUps ?? []).map((f) => ({ ...f, dueAt: null, stageExecutionId: null, enteredAt: null, exitedAt: null, outcome: null }))
@@ -213,7 +213,7 @@ describe('FR-363: new constructs in the stage list and timeline', () => {
 
   it('FR363_veto_and_route_entries: the timeline labels a vetoed stage entry with its findings, and a route back', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixtures')
     const stored = seedVariantsRun(project)
     addTimelineItems(stored, [
       { kind: 'stage_entered', stageId: 'tagline', iteration: 1, checkpoint: 1, exitedAt: '2026-11-01T12:00:00.000Z', outcome: 'route' },
@@ -251,9 +251,9 @@ describe('FR-363: new constructs in the stage list and timeline', () => {
 
   it('FR363_replay_conversation: the replay shows each turn as a chat turn and the transcript artifact as a chat', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixtures')
     const stored = seedCallsimRun(project)
-    await renderRoute(`/projects/${project.id}/pipeline/replay?runId=${stored.run.id}`)
+    await renderRoute(replayPath(project.id, stored.run.id))
     const slider = await screen.findByRole('slider', { name: 'Timeline position' })
     fireEvent.change(slider, { target: { value: '3' } })
     const entry = within(screen.getByRole('article', { name: 'Timeline entry' }))

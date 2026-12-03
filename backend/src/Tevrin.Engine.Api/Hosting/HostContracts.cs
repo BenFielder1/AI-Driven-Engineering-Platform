@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Engine.Api.Hosting;
 
@@ -19,9 +20,12 @@ public interface IRunAccessPolicy
     /// SQL, §8). Empty for an anonymous caller.</summary>
     Task<IQueryable<Guid>> VisibleProjectIdsAsync(CancellationToken cancellationToken);
 
-    /// <summary>Display names of <paramref name="projectIds"/> (for the gate inbox).</summary>
-    Task<IReadOnlyDictionary<Guid, string>> ProjectNamesAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken);
+    /// <summary>FR-302, FR-448: display names and kinds of <paramref name="projectIds"/> (for the gate inbox), in one query.</summary>
+    Task<IReadOnlyDictionary<Guid, InboxProject>> ProjectLabelsAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken);
 }
+
+/// <summary>FR-302, FR-448: how the gate inbox names a gate's project, and its kind (§4.101).</summary>
+public sealed record InboxProject(string Name, ProjectKind Kind);
 
 /// <summary>An approve or reject request through the engine endpoints; the same fields as the project gate endpoints.</summary>
 public sealed record PipelineGateDecision(string? Comment, EscalationDecision? Decision, int? TargetCheckpoint);

@@ -59,7 +59,7 @@ public sealed class AgentFeedbackTests(TevrinApiFactory factory)
     {
         var worker = new RecordingResponder("worker", "Summary.");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), worker, new ScriptedResponder("reviewer", NoLessons));
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
 
         var entry = await AddAsync(fixture.Contributor, fixture, "  Cite your sources.  ");
         Assert.Equal(("worker", FlowFixturePack.Postmortem, AgentFeedbackSource.Human, "Cite your sources."),
@@ -85,7 +85,7 @@ public sealed class AgentFeedbackTests(TevrinApiFactory factory)
         var reviewer = new ScriptedResponder("reviewer",
             """{ "lessons": ["Check the units.", { "text": "Name the source." }, "  "] }""", NoLessons);
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), worker, reviewer);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
 
         var firstRun = await RunAsync(app, fixture);
 
@@ -120,7 +120,7 @@ public sealed class AgentFeedbackTests(TevrinApiFactory factory)
     {
         var worker = new RecordingResponder("worker", "Summary.");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), worker, new ScriptedResponder("reviewer", NoLessons));
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var removed = await AddAsync(fixture.Contributor, fixture, "Use bullet points.");
         var kept = await AddAsync(fixture.Owner, fixture, "Keep it under 100 words.");
 
@@ -145,7 +145,7 @@ public sealed class AgentFeedbackTests(TevrinApiFactory factory)
     public async Task FR351_only_the_owner_or_the_author_deletes_an_entry()
     {
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var owners = await AddAsync(fixture.Owner, fixture, "Owner's lesson.");
         var contributors = await AddAsync(fixture.Contributor, fixture, "Contributor's lesson.");
 
@@ -162,7 +162,7 @@ public sealed class AgentFeedbackTests(TevrinApiFactory factory)
     public async Task FR351_adding_checks_the_role_the_text_and_the_pipeline_and_agent()
     {
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
 
         await Problems.AssertAsync(
             await fixture.Viewer.Client.PostAsJsonAsync(FeedbackPath(fixture), new { text = "x" }, Ct), HttpStatusCode.Forbidden, ErrorCodes.Forbidden);

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
+using Tevrin.Api.Features.Projects;
 using Tevrin.Api.Features.Versions;
 using Tevrin.Domain.Access;
 using Tevrin.Infrastructure.Persistence;
@@ -16,7 +17,7 @@ public static class ReviewEndpoints
 
     public static IEndpointRouteBuilder MapReviewEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/projects/{id:guid}")
+        var group = app.MapGroup("/api/projects/{id:guid}").ForSdlcProjectsOnly() // FR-442
             .WithTags("Review")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

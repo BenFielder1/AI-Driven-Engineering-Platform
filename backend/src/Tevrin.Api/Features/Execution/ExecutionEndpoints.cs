@@ -80,7 +80,7 @@ public static class ExecutionEndpoints
 {
     public static IEndpointRouteBuilder MapExecutionEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/projects/{id:guid}/execution")
+        var group = app.MapGroup("/api/projects/{id:guid}/execution").ForSdlcProjectsOnly() // FR-442
             .WithTags("Execution")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

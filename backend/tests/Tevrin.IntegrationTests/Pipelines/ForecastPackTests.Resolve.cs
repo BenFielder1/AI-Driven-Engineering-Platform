@@ -42,7 +42,7 @@ public sealed partial class ForecastPackTests
         var markets = new FakePredictionMarkets { Read = _ => resolved ? S.Market(closed: true, resolution: MarketResolution.Yes) : S.Market() };
         var clock = new TriggerClock(T0);
         await using var app = App(new Script(), markets, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
         var runId = await RunAsync(app, fixture);
         Assert.Equal((GenericRunStatus.Completed, (DateTimeOffset?)T0), ((await RowAsync(app, runId)).Status, (await RowAsync(app, runId)).CompletedAt));
 
@@ -91,7 +91,7 @@ public sealed partial class ForecastPackTests
         var markets = new FakePredictionMarkets { Read = _ => S.Market(closed: true) };
         var clock = new TriggerClock(T0);
         await using var app = App(new Script(), markets, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
         var runId = await RunAsync(app, fixture);
         Assert.Equal("vetoed", (await RowAsync(app, runId)).Outcome);
 
@@ -116,7 +116,7 @@ public sealed partial class ForecastPackTests
         };
         var clock = new TriggerClock(T0);
         await using var app = App(new Script(), markets, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
         var runId = await RunAsync(app, fixture);
 
         day = 1;
@@ -157,7 +157,7 @@ public sealed partial class ForecastPackTests
                 s.AddSingleton<IPredictionMarketSource>(markets);
                 s.AddSingleton<TimeProvider>(clock);
             }));
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
         foreach (var slug in replies.Keys)
         {
             await RunAsync(app, fixture, S.Request(slug));

@@ -6,6 +6,7 @@ using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Api.Features.Execution;
 using Tevrin.Api.Features.Lifecycle;
+using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Projects;
@@ -172,7 +173,7 @@ public static class GitEndpoints
 {
     public static IEndpointRouteBuilder MapGitEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/projects/{id:guid}/git")
+        var group = app.MapGroup("/api/projects/{id:guid}/git").ForSdlcProjectsOnly() // FR-442
             .WithTags("Git")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

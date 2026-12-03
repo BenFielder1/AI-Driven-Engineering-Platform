@@ -53,7 +53,8 @@ describe('errors.ts', () => {
     )
     const reExports = [...source.matchAll(/public const string \w+ = EngineErrorCodes\.(\w+);/g)].map((m) => m[1] ?? '')
     const resolved = reExports.map((name) => engineCodes.get(name))
-    expect(reExports).toHaveLength(34)
+    // Every engine code is re-exported, so adding one to EngineErrorCodes.cs needs no change here.
+    expect(reExports).toHaveLength(engineCodes.size)
     expect(resolved.filter((code) => code === undefined)).toEqual([])
     const backendCodes = [...literalCodes, ...resolved]
     expect(backendCodes.length).toBeGreaterThan(20)

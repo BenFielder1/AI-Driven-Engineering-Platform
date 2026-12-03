@@ -13,6 +13,7 @@ import { resetGitHubDb } from '../mocks/handlers/github'
 import { resetGitLabDb } from '../mocks/handlers/gitlab'
 import { resetLlmDb } from '../mocks/handlers/llm'
 import { resetNotificationsDb } from '../mocks/handlers/notifications'
+import { resetPipelineGraphs } from '../mocks/handlers/pipeline-graph'
 import { resetPipelinesDb } from '../mocks/handlers/pipeline-store'
 import { resetProjectsDb } from '../mocks/handlers/projects'
 import { resetStackDb } from '../mocks/handlers/stack'
@@ -82,6 +83,7 @@ afterEach(() => {
   resetProjectsDb()
   resetNotificationsDb()
   resetPipelinesDb()
+  resetPipelineGraphs()
   resetAdminDb()
   resetConnectionsDb()
   resetLlmDb()

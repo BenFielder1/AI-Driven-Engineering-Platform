@@ -87,7 +87,7 @@ public sealed partial class MapDriverTests(TevrinApiFactory factory)
         var scorer = new RecordingResponder("qa-scorer", "{\"score\": 4}");
         var summariser = new RecordingResponder("qa-summariser", "{\"mean\": 4.0, \"count\": 200}");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), scorer, summariser);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Qa, Transcripts(200));
 
         var most = await DriveAsync(app, fixture.Project.Id, runId);
@@ -125,7 +125,7 @@ public sealed partial class MapDriverTests(TevrinApiFactory factory)
     {
         var log = new QaLog();
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), log);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.QaHandlers, Transcripts(20));
 
         // The map's own job opens all 20 items and queues the first 8.
@@ -148,7 +148,7 @@ public sealed partial class MapDriverTests(TevrinApiFactory factory)
     {
         var log = new QaLog();
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), log);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.QaHandlers, Transcripts(200, 5, 50, 150));
 
         await DriveAsync(app, fixture.Project.Id, runId);
@@ -168,7 +168,7 @@ public sealed partial class MapDriverTests(TevrinApiFactory factory)
     {
         var log = new QaLog();
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), log);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.QaHandlers, Transcripts(200, [.. Enumerable.Range(0, 11)]));
 
         await DriveAsync(app, fixture.Project.Id, runId);
@@ -189,7 +189,7 @@ public sealed partial class MapDriverTests(TevrinApiFactory factory)
     {
         var log = new QaLog();
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), log);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.QaFail, Transcripts(30, 2));
 
         await DriveAsync(app, fixture.Project.Id, runId);
@@ -219,7 +219,7 @@ public sealed partial class MapDriverTests(TevrinApiFactory factory)
     {
         var scorer = new RecordingResponder("qa-scorer", "{\"score\": 4}");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), scorer);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Qa, new { items = Enumerable.Range(0, 1001).ToArray() });
 
         await DriveAsync(app, fixture.Project.Id, runId);
@@ -237,7 +237,7 @@ public sealed partial class MapDriverTests(TevrinApiFactory factory)
         var scorer = new RecordingResponder("qa-scorer", "{\"score\": 4}");
         var summariser = new RecordingResponder("qa-summariser", "{\"mean\": 4.0}");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), scorer, summariser);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Qa, Transcripts(3));
 
         // The map's job, delivered twice: the items open once and are queued once.
@@ -268,7 +268,7 @@ public sealed partial class MapDriverTests(TevrinApiFactory factory)
     {
         var log = new QaLog();
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), log);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.QaHandlers, Transcripts(0));
 
         await DriveAsync(app, fixture.Project.Id, runId);
@@ -283,7 +283,7 @@ public sealed partial class MapDriverTests(TevrinApiFactory factory)
         var scorer = new QaScorer(zeroFor: 1);
         var summariser = new RecordingResponder("qa-summariser", "{\"mean\": 4.0}");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), scorer, summariser);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.QaEscalate, Transcripts(4));
 
         await DriveAsync(app, fixture.Project.Id, runId);
@@ -316,7 +316,7 @@ public sealed partial class MapDriverTests(TevrinApiFactory factory)
     {
         var log = new QaLog();
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), log);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.QaHandlers, Transcripts(2));
         var mapJob = Assert.Single(await FixtureLinearApp.QueuedDriverJobsAsync(app, fixture.Project.Id));
         await AgentJobs.RunAsync(app, mapJob);

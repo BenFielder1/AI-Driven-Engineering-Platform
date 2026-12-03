@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
+using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Access;
 
 namespace Tevrin.Api.Features.Rollback;
@@ -10,7 +11,7 @@ public static class RollbackEndpoints
 {
     public static IEndpointRouteBuilder MapRollbackEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/projects/{id:guid}")
+        var group = app.MapGroup("/api/projects/{id:guid}").ForSdlcProjectsOnly() // FR-442
             .WithTags("Rollback")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

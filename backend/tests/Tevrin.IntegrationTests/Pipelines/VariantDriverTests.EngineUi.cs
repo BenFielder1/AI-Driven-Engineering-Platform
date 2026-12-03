@@ -13,7 +13,7 @@ public sealed partial class VariantDriverTests
     {
         var (app, _, _, _) = App(factory, "v1");
         await using var owned = app;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
         var gate = await AtGateAsync(app, fixture, runId);
         var variants = (await ArtifactsAsync(app, runId, "headline")).Where(a => a.Variant is not null).ToList();
@@ -48,7 +48,7 @@ public sealed partial class VariantDriverTests
     {
         var (app, _, _, _) = App(factory, "v1");
         await using var owned = app;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
         var gate = await AtGateAsync(app, fixture, runId);
 

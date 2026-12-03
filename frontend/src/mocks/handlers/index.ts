@@ -19,10 +19,11 @@ import { outcomeHandlers } from './outcomes'
 import { notificationHandlers } from './notifications'
 import { engineConstructHandlers } from './engine-constructs'
 import { pipelineGateHandlers } from './pipeline-gates'
+import { pipelineGraphHandlers } from './pipeline-graph'
 import { pipelineHandlers } from './pipelines'
 import { platformConnectionHandlers } from './platform-connections'
 import { projectArtifactHandlers } from './project-artifacts'
-import { projectHandlers } from './projects'
+import { engineProjectHandlers, projectHandlers } from './projects'
 import { reviewHandlers } from './review'
 import { runHandlers } from './runs'
 import { stackHandlers } from './stack'
@@ -34,6 +35,8 @@ export const handlers = [
   ...authHandlers,
   ...stackHandlers,
   ...projectHandlers,
+  // 1.0.0 FR-441: POST /api/engine-projects.
+  ...engineProjectHandlers,
   ...connectionHandlers,
   ...llmHandlers,
   ...platformConnectionHandlers,
@@ -52,6 +55,8 @@ export const handlers = [
   ...engineConstructHandlers,
   // 0.7.0 FR-299–FR-303: the engine's pipeline routes.
   ...pipelineHandlers,
+  // 1.0.0 FR-449: a definition's graph, derived from the definition the mocks serve for that hash.
+  ...pipelineGraphHandlers,
   // 0.7.0 FR-302, FR-307: the gate inbox and the engine's gate decisions.
   ...pipelineGateHandlers,
   // 0.8.0 FR-362, FR-365, FR-366: start run, submit input, agent feedback, schedules and webhooks.

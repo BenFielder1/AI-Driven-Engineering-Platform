@@ -7,23 +7,24 @@ import { nextId, signInAs } from '../../mocks/handlers/auth'
 import { seedFixtureRun, seedSdlcRun } from '../../mocks/handlers/pipeline-seeds'
 import { addTimelineEntries } from '../../mocks/handlers/pipeline-store'
 import { problem } from '../../mocks/handlers/problem'
-import { seedProject } from '../../mocks/handlers/projects'
 import { server } from '../../mocks/server'
 import { axeViolations, setTheme, THEMES } from '../../test/axe'
 import { currentHref, renderRoute } from '../../test/render'
+import { liveJoins, ROUTE_TESTS, runsPath, seedEngineProject, waitForRuns } from '../engine-routes.test-utils'
 
-async function openPipeline(projectId: string, query = '') {
-  const utils = await renderRoute(`/projects/${projectId}/pipeline${query}`)
-  await screen.findByRole('heading', { level: 2, name: 'Pipeline' })
+/** FR-446: the run view is an engine project's Runs page (`/engine/:id/runs[/:runId]`). */
+async function openPipeline(projectId: string, runId?: string) {
+  const utils = await renderRoute(runsPath(projectId, runId))
+  await waitForRuns()
   return { ...utils, user: userEvent.setup() }
 }
 
 const region = (name: string) => screen.getByRole('region', { name })
 
-describe('Pipeline tab (FR-306)', () => {
+describe('Runs page (FR-306, FR-446)', ROUTE_TESTS, () => {
   it('FR306_pipeline_tab: shows the newest run with its summary, stages, timeline, artifacts and prompt versions', async () => {
     signInAs()
-    const project = seedProject({ name: 'Inventory tracker' })
+    const project = seedEngineProject('fixture', { name: 'Inventory tracker' })
     seedSdlcRun(project)
     await openPipeline(project.id)
 
@@ -34,7 +35,7 @@ describe('Pipeline tab (FR-306)', () => {
     expect(within(summary).getByText('a1b2c3d4e5f6')).toBeInTheDocument()
     expect(within(summary).getByText('$0.48')).toBeInTheDocument()
 
-    const stages = within(region('Stages')).getByRole('table')
+    const stages = await within(region('Stages')).findByRole('table')
     const rows = within(stages).getAllByRole('row').slice(1)
     expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual([
       'Analysis',
@@ -58,12 +59,12 @@ describe('Pipeline tab (FR-306)', () => {
 
     const prompts = within(region('Prompt versions'))
     expect(await prompts.findByRole('table', { name: 'spec_generator' })).toBeInTheDocument()
-    expect(document.title).toBe('Pipeline · Inventory tracker · Tevrin')
+    expect(document.title).toBe('Runs · Inventory tracker · Tevrin')
   })
 
   it('FR306_run_picker: lists runs newest first and switching replaces the URL entry', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const older = seedFixtureRun(project)
     seedSdlcRun(project)
     const { user, router } = await openPipeline(project.id)
@@ -75,18 +76,18 @@ describe('Pipeline tab (FR-306)', () => {
 
     await user.selectOptions(picker, older.run.id)
     await waitFor(() => {
-      expect(currentHref(router)).toBe(`/projects/${project.id}/pipeline?run=${older.run.id}`)
+      expect(currentHref(router)).toBe(runsPath(project.id, older.run.id))
     })
     expect(await within(await screen.findByTestId('run-summary')).findByRole('heading', { name: 'Fixture review' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Replay this run' })).toHaveAttribute(
       'href',
-      `/projects/${project.id}/pipeline/replay?runId=${older.run.id}`,
+      `/engine/${project.id}/runs/${older.run.id}/replay`,
     )
   })
 
   it('FR306_artifacts: opens a version and its changes from the previous version', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     seedSdlcRun(project)
     const { user } = await openPipeline(project.id)
 
@@ -99,7 +100,7 @@ describe('Pipeline tab (FR-306)', () => {
 
   it('FR306_timeline_paging: "Load more" follows the cursor until every entry is shown once', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
     addTimelineEntries(stored, 108, 'summarise')
     const { user } = await openPipeline(project.id)
@@ -120,16 +121,16 @@ describe('Pipeline tab (FR-306)', () => {
 
   it('FR306_unknown_run: an unknown ?run= says "Run not found" and links to the latest run', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     seedFixtureRun(project)
     const latest = seedSdlcRun(project)
-    const { user, router } = await openPipeline(project.id, `?run=${nextId()}`)
+    const { user, router } = await openPipeline(project.id, nextId())
 
     expect(await screen.findByRole('heading', { level: 3, name: 'Run not found' })).toBeInTheDocument()
     expect(screen.queryByTestId('run-summary')).not.toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Show the latest run' }))
     await waitFor(() => {
-      expect(currentHref(router)).toBe(`/projects/${project.id}/pipeline?run=${latest.run.id}`)
+      expect(currentHref(router)).toBe(runsPath(project.id, latest.run.id))
     })
     const summary = await screen.findByTestId('run-summary')
     expect(within(summary).getByRole('heading', { level: 4, name: 'Software delivery' })).toBeInTheDocument()
@@ -137,13 +138,13 @@ describe('Pipeline tab (FR-306)', () => {
 
   it('FR306_timeline_live: entries a live message adds are announced in the timeline live region', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
     const { live } = await openPipeline(project.id)
     const timeline = within(region('Timeline'))
     await timeline.findByText('Entered Draft')
     await waitFor(() => {
-      expect(live.latest.joined(project.id)).toBe(1)
+      expect(liveJoins(live, project.id)).toBe(1)
     })
     expect(screen.getByTestId('timeline-live-region')).toHaveTextContent('')
 
@@ -159,16 +160,16 @@ describe('Pipeline tab (FR-306)', () => {
     expect(timeline.getAllByRole('listitem')).toHaveLength(13)
   })
 
-  it('FR306_states: empty ("No runs yet"), error and not found', async () => {
+  it('FR306_states: empty ("No runs yet")', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     await openPipeline(project.id)
     expect(await screen.findByRole('heading', { name: 'No runs yet' })).toBeInTheDocument()
   })
 
   it('FR306_states: a load error shows the shared error state with a retry', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     server.use(http.get('*/api/projects/:id/pipeline-runs', () => problem(500, 'UPSTREAM_ERROR', 'Boom')))
     await openPipeline(project.id)
     const alert = await screen.findByRole('alert')
@@ -178,7 +179,7 @@ describe('Pipeline tab (FR-306)', () => {
 
   it('FR306_states: a 404 for the runs shows "Run not found"', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     server.use(http.get('*/api/projects/:id/pipeline-runs', () => problem(404, 'NOT_FOUND', 'Gone')))
     await openPipeline(project.id)
     expect(await screen.findByRole('heading', { name: 'Run not found' })).toBeInTheDocument()
@@ -187,7 +188,7 @@ describe('Pipeline tab (FR-306)', () => {
   it.each(THEMES)('FR306_a11y: the Pipeline tab has no axe violations (%s theme)', async (theme) => {
     setTheme(theme)
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     seedFixtureRun(project)
     const { container } = await openPipeline(project.id)
     await within(region('Prompt versions')).findByRole('table', { name: 'drafter' })

@@ -85,7 +85,7 @@ public sealed class ValidatorAgentTests(TevrinApiFactory factory)
         var writer = new Writer(Wrong, Right);
         var checker = new ScriptedResponder("fact-checker", Reject, Pass);
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), writer, checker);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -123,7 +123,7 @@ public sealed class ValidatorAgentTests(TevrinApiFactory factory)
         var writer = new Writer("TODO: find the boiling point.", Right);
         var checker = new ScriptedResponder("fact-checker", Pass);
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), writer, checker);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -150,7 +150,7 @@ public sealed class ValidatorAgentTests(TevrinApiFactory factory)
         var writer = new Writer(Right);
         var checker = new ScriptedResponder("fact-checker", PassWithWarning);
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), writer, checker);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -171,7 +171,7 @@ public sealed class ValidatorAgentTests(TevrinApiFactory factory)
         var writer = new Writer(Right);
         var checker = new ScriptedResponder("fact-checker", "Looks accurate to me.");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), writer, checker);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);

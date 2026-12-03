@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { signInAs } from '../mocks/handlers/auth'
 import { impulseCoachDefinition } from '../mocks/handlers/pipeline-definitions'
 import { seedCoachRun } from '../mocks/handlers/pipeline-seeds'
-import { seedProject } from '../mocks/handlers/projects'
 import { renderRoute } from '../test/render'
+import { replayPath, ROUTE_TESTS, runsPath, seedEngineProject } from './engine-routes.test-utils'
 
 const engineDir = import.meta.dirname
 
@@ -22,7 +22,7 @@ function sources(dir: string): string[] {
   })
 }
 
-describe('FR-339: the engine UI renders the Impulse coaching run from its definition', () => {
+describe('FR-339: the engine UI renders the Impulse coaching run from its definition', ROUTE_TESTS, () => {
   it('FR339_no_coach_code_in_src_engine: no engine source names the coach pack', () => {
     const files = sources(engineDir)
     expect(files.length).toBeGreaterThan(10)
@@ -33,9 +33,9 @@ describe('FR-339: the engine UI renders the Impulse coaching run from its defini
 
   it('FR339_coach_pipeline_tab: the coach run shows its four stages, its artifacts and the plan approval gate', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('coach')
     seedCoachRun(project)
-    await renderRoute(`/projects/${project.id}/pipeline`)
+    await renderRoute(runsPath(project.id))
 
     const summary = await screen.findByTestId('run-summary')
     expect(within(summary).getByRole('heading', { name: 'Impulse coaching' })).toBeInTheDocument()
@@ -63,9 +63,9 @@ describe('FR-339: the engine UI renders the Impulse coaching run from its defini
 
   it('FR339_coach_replay: the replay steps through the coach run to its plan approval gate', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('coach')
     const stored = seedCoachRun(project)
-    await renderRoute(`/projects/${project.id}/pipeline/replay?runId=${stored.run.id}`)
+    await renderRoute(replayPath(project.id, stored.run.id))
 
     const slider = await screen.findByRole('slider', { name: 'Timeline position' })
     // Position 0 is the run's start; each timeline entry follows.

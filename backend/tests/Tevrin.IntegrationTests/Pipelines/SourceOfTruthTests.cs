@@ -41,7 +41,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     public async Task FR352_the_4_76_example_a_running_run_keeps_v2_and_the_next_run_pins_v3()
     {
         await using var app = FixtureCvApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         await AddLockedAsync(fixture, "CV v1");
         var v2 = await AddLockedAsync(fixture, "CV v2");
 
@@ -77,7 +77,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     public async Task FR352_SOURCE_ARTIFACT_MISSING_when_the_fixture_cv_master_has_no_locked_version()
     {
         await using var app = FixtureCvApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var url = $"{fixture.Path}/pipeline-runs";
 
         var none = await Problems.AssertAsync(await fixture.Contributor.Client.PostAsJsonAsync(url, Start(), Ct), HttpStatusCode.Conflict, ErrorCodes.SourceArtifactMissing);
@@ -97,7 +97,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     public async Task FR352_project_scope_rows_have_no_run_or_release_version_and_stay_out_of_sdlc_lists()
     {
         await using var app = FixtureCvApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var locked = await AddLockedAsync(fixture, "CV v1");
         var draft = await AddAsync(fixture, "CV v2");
         Assert.Equal((2, 1, ArtifactStatus.Draft), (draft.Version, draft.ParentVersion, draft.Status));
@@ -106,31 +106,35 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
         Assert.Equal(2, rows.Count);
         Assert.All(rows, a => Assert.Equal((ArtifactScope.Project, (Guid?)null, (Guid?)null), (a.Scope, a.ReleaseVersionId, a.PipelineRunId)));
 
-        // A project-scope row of an SDLC type next to the SDLC's own row of that type and version: the SDLC lists show
-        // the SDLC row and not the project-scope one, so the test fails if the SDLC filter lets project-scope rows through.
-        var id = fixture.Project.Id;
+        // A project-scope row of an SDLC type (and one of the CV's type) next to the SDLC's own row of that type and version,
+        // in an SDLC project (FR-442: an engine project has no SDLC lists): the SDLC lists show the SDLC row only, so the
+        // test fails if the SDLC filter lets project-scope rows through.
+        using var sdlc = await ProjectApi.FixtureAsync(app);
+        var id = sdlc.Project.Id;
         var seeded = await ProjectApi.WithDbAsync(app, async db =>
         {
             var releaseVersionId = (await db.PipelineRuns.AsNoTracking().FirstAsync(r => r.ProjectId == id && r.SubjectId != null, Ct)).SubjectId!.Value;
             var sdlcRow = NewArtifact(id, releaseVersionId, ArtifactScope.Run);
             var projectRow = NewArtifact(id, null, ArtifactScope.Project);
-            db.Artifacts.AddRange(sdlcRow, projectRow);
+            var cvRow = NewArtifact(id, null, ArtifactScope.Project, MasterCv);
+            db.Artifacts.AddRange(sdlcRow, projectRow, cvRow);
             await db.SaveChangesAsync(Ct);
-            return (Sdlc: sdlcRow.Id, Project: projectRow.Id);
+            return (Sdlc: sdlcRow.Id, Project: projectRow.Id, Cv: cvRow.Id);
         });
         Assert.Null(await ProjectApi.WithDbAsync(app, db => db.Artifacts.AsNoTracking().Where(a => a.Id == seeded.Project).Select(a => a.ReleaseVersionId).SingleAsync(Ct)));
 
-        var latest = await ProjectApi.ReadAsync<List<JsonElement>>(await fixture.Viewer.Client.GetAsync($"{fixture.Path}/artifacts", Ct));
+        var latest = await ProjectApi.ReadAsync<List<JsonElement>>(await sdlc.Viewer.Client.GetAsync($"{sdlc.Path}/artifacts", Ct));
         var history = await ProjectApi.ReadAsync<List<JsonElement>>(
-            await fixture.Viewer.Client.GetAsync($"{fixture.Path}/artifacts/{SdlcArtifacts.TechnicalSpecification}/history?allReleaseVersions=true", Ct));
+            await sdlc.Viewer.Client.GetAsync($"{sdlc.Path}/artifacts/{SdlcArtifacts.TechnicalSpecification}/history?allReleaseVersions=true", Ct));
         foreach (var list in new[] { latest, history })
         {
             var ids = list.Select(a => a.GetProperty("id").GetGuid()).ToList();
             Assert.Contains(seeded.Sdlc, ids);
             Assert.DoesNotContain(seeded.Project, ids);
-            Assert.DoesNotContain(locked.Id, ids);
-            Assert.DoesNotContain(draft.Id, ids);
+            Assert.DoesNotContain(seeded.Cv, ids);
         }
+
+        await Problems.AssertAsync(await fixture.Viewer.Client.GetAsync($"{fixture.Path}/artifacts", Ct), HttpStatusCode.Conflict, ErrorCodes.ProjectKindMismatch);
 
         var versions = await ProjectApi.ReadAsync<List<PipelineArtifactVersionDto>>(await fixture.Viewer.Client.GetAsync(ArtifactPath(fixture), Ct));
         Assert.Equal([2, 1], versions.Select(v => v.Version));
@@ -141,7 +145,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     public async Task FR352_a_new_version_supersedes_open_drafts_and_an_older_draft_cannot_be_locked()
     {
         await using var app = FixtureCvApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var v1 = await AddAsync(fixture, "CV v1");
         await AddAsync(fixture, "CV v2");
 
@@ -166,7 +170,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     public async Task FR352_artifact_endpoints_check_roles_keys_content_and_lock_rules()
     {
         await using var app = FixtureCvApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var versions = $"{ArtifactPath(fixture)}/versions";
 
         await Problems.AssertAsync(await fixture.Viewer.Client.PostAsJsonAsync(versions, new { content = "x" }, Ct), HttpStatusCode.Forbidden, ErrorCodes.Forbidden);
@@ -192,7 +196,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
         Assert.Equal((locked.Id, ArtifactStatus.Locked, locked.Hash), (again.Id, again.Status, again.Hash));
     }
 
-    private static Artifact NewArtifact(Guid projectId, Guid? releaseVersionId, ArtifactScope scope)
+    private static Artifact NewArtifact(Guid projectId, Guid? releaseVersionId, ArtifactScope scope, string type = SdlcArtifacts.TechnicalSpecification)
     {
         const string content = "{}";
         return new Artifact
@@ -200,7 +204,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
             ProjectId = projectId,
             ReleaseVersionId = releaseVersionId,
             Scope = scope,
-            Type = SdlcArtifacts.TechnicalSpecification,
+            Type = type,
             Version = 900,
             Content = content,
             ContentHash = ContentHash.Compute(content),

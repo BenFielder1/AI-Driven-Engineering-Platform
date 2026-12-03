@@ -1,5 +1,5 @@
 import { ErrorState, LoadingState } from '../../components/ui/states'
-import { usePipelines } from '../api/hooks'
+import { useScopedPipelines } from '../api/pipeline-scope'
 import { usePipelineDefinitions } from '../api/run-control-hooks'
 import { Section } from '../pages/run-states'
 import type { PipelineAccess } from '../run-control/access'
@@ -16,7 +16,7 @@ const SECTION_TITLE = 'Project artifacts'
  * error and empty; Viewers get the list without Add version or Lock.
  */
 export function ProjectArtifactsSection({ projectId, access }: { projectId: string; access: PipelineAccess }) {
-  const pipelines = usePipelines()
+  const pipelines = useScopedPipelines()
   const definitions = usePipelineDefinitions(pipelines.data ?? [])
 
   if (pipelines.isPending || (pipelines.isSuccess && definitions.isPending)) {

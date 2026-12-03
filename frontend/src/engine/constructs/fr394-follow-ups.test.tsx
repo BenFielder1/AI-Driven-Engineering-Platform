@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { nextId, signInAs } from '../../mocks/handlers/auth'
 import { addTimelineItems, seedCallsimRun } from '../../mocks/handlers/engine-constructs'
 import type { StoredPipelineRun } from '../../mocks/handlers/pipeline-store'
-import { seedProject } from '../../mocks/handlers/projects'
 import { renderRoute } from '../../test/render'
 import type { RunFollowUp, RunFollowUpCheck } from '../api/types'
 import { followUpLabel } from '../labels'
+import { ROUTE_TESTS, runsPath, seedEngineProject } from '../engine-routes.test-utils'
 
 /** §4.88's example: completed 2026-12-01 10:00Z, `every: 1d`, `for: 3d`; check n is due n days later. */
 const due = (n: number) => `2026-12-0${String(1 + n)}T10:00:00.000Z`
@@ -44,11 +44,11 @@ function repeating(checks: RunFollowUpCheck[], extra: Partial<RunFollowUp> = {})
 
 async function openWith(followUps: (stored: StoredPipelineRun) => RunFollowUp[]) {
   signInAs()
-  const project = seedProject({ name: 'P' })
+  const project = seedEngineProject('fixtures')
   const stored = seedCallsimRun(project)
   stored.run.completedAt = '2026-12-01T10:00:00.000Z'
   stored.run.followUps = followUps(stored)
-  await renderRoute(`/projects/${project.id}/pipeline?run=${stored.run.id}`)
+  await renderRoute(runsPath(project.id, stored.run.id))
   const section = within(await screen.findByTestId('run-follow-ups'))
   return { section, stored }
 }
@@ -62,7 +62,7 @@ function rowOf(section: BoundFunctions<typeof queries>, subtitle: string) {
   return within(row)
 }
 
-describe('FR-394: repeating follow-ups in the run summary', () => {
+describe('FR-394: repeating follow-ups in the run summary', ROUTE_TESTS, () => {
   it('FR394_checks_list_each_check_with_its_state_and_the_next_due_time', async () => {
     const { section } = await openWith(() => [repeating([check(1, 'waiting'), check(2, 'failed')], { nextDueAt: due(3) })])
     const row = rowOf(section, 'Every 1d')
@@ -137,12 +137,12 @@ describe('FR-394: repeating follow-ups in the run summary', () => {
     expect(followUpLabel('followup:1d#3')).toBe('Check 3 (every 1d)')
     expect(followUpLabel('followup:7d')).toBe('Follow-up after 7d')
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixtures')
     const stored = seedCallsimRun(project)
     addTimelineItems(stored, [
       { kind: 'stage_entered', stageId: 'call_review', iteration: 1, checkpoint: 1, followUp: 'followup:1d#2', variant: 'followup:1d#2', outcome: 'waiting' },
     ])
-    await renderRoute(`/projects/${project.id}/pipeline?run=${stored.run.id}`)
+    await renderRoute(runsPath(project.id, stored.run.id))
     const timeline = within(await screen.findByRole('region', { name: 'Timeline' }))
     expect(await timeline.findByText(/Check 2 \(every 1d\)/)).toBeInTheDocument()
   })

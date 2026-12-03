@@ -12,7 +12,7 @@ public sealed partial class VariantDriverTests
     public async Task FR396_a_variants_target_where_v2_was_selected_scores_v2s_producer()
     {
         await using var app = App(factory, "v1").App;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Contributor.Client.PostAsJsonAsync(
                 $"{fixture.Path}/pipeline-runs",

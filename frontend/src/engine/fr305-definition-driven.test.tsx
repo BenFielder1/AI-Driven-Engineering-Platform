@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { signInAs } from '../mocks/handlers/auth'
 import { fixtureReviewDefinition, sdlcDefinition } from '../mocks/handlers/pipeline-definitions'
 import { seedFixtureRun } from '../mocks/handlers/pipeline-seeds'
-import { seedProject } from '../mocks/handlers/projects'
 import { renderRoute } from '../test/render'
+import { replayPath, ROUTE_TESTS, runsPath, seedEngineProject } from './engine-routes.test-utils'
 
 const engineDir = import.meta.dirname
 
@@ -38,7 +38,7 @@ const packNames = [
   'summariser',
 ].filter((n): n is string => Boolean(n))
 
-describe('FR-305: the engine UI renders from the definition and run data only', () => {
+describe('FR-305: the engine UI renders from the definition and run data only', ROUTE_TESTS, () => {
   it('FR305_no_pack_names_in_src_engine: no stage, artifact, gate or agent key appears as a string in the engine sources', () => {
     const files = sources(engineDir)
     expect(files.length).toBeGreaterThan(10)
@@ -57,9 +57,9 @@ describe('FR-305: the engine UI renders from the definition and run data only', 
 
   it('FR305_fixture_pipeline_tab: the fixture-review run shows its stages, artifacts and gate from its definition', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     seedFixtureRun(project)
-    await renderRoute(`/projects/${project.id}/pipeline`)
+    await renderRoute(runsPath(project.id))
 
     const summary = await screen.findByTestId('run-summary')
     expect(within(summary).getByRole('heading', { name: 'Fixture review' })).toBeInTheDocument()
@@ -90,9 +90,9 @@ describe('FR-305: the engine UI renders from the definition and run data only', 
 
   it('FR305_fixture_replay: the replay steps through the fixture run with its definition titles', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
-    await renderRoute(`/projects/${project.id}/pipeline/replay?runId=${stored.run.id}`)
+    await renderRoute(replayPath(project.id, stored.run.id))
 
     const slider = await screen.findByRole('slider', { name: 'Timeline position' })
     expect(slider).toHaveAttribute('max', '12')

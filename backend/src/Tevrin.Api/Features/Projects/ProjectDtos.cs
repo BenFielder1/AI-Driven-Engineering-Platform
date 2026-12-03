@@ -12,6 +12,7 @@ using Tevrin.Domain.Review;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.Projects;
@@ -27,7 +28,7 @@ namespace Tevrin.Api.Features.Projects;
 /// the Deployments page is in its navigation (§7.2). <c>stackPacks</c> are the pack ids of the current release version's
 /// stack composition (FR-117, §5; empty: no stack), e.g. <c>["fe-react-vite", "be-aspnet", "vcs-github"]</c>.
 /// </summary>
-public sealed record ProjectDto(
+public sealed partial record ProjectDto(
     Guid Id,
     string Name,
     string Slug,
@@ -54,52 +55,16 @@ public sealed record ProjectDto(
     string? PresetVersion,
     bool DeploymentsEnabled,
     IReadOnlyList<string> StackPacks,
-    bool PreviewMigrationsEnabled = false);
-
-/// <summary>
-/// §7.2: the projects-list KPI row, over the projects matching the list's filters. <c>active</c>: not <c>released</c> (any
-/// phase, including rolled back); <c>inReview</c>: status <c>reviewing</c>; <c>awaitingGates</c>: pending gates across
-/// those projects; <c>released</c>: status <c>released</c>; <c>total</c>: the projects counted.
-/// </summary>
-public sealed record ProjectKpisDto(int Total, int Active, int InReview, int AwaitingGates, int Released);
-
-/// <summary>
-/// A row of the projects list (FR-6, FR-62). <c>myRole</c> is <c>null</c> for an Admin who isn't a member;
-/// <c>releasedVersion</c> / <c>developmentVersion</c> are the two version badges (<c>null</c> when not released / nothing in
-/// development); <c>checkpoint</c> was <c>projectVersion</c> (D-V2-11); <c>presetId</c>/<c>presetName</c>/<c>presetVersion</c>
-/// are history (FR-129: the retired preset the current version was migrated from; <c>null</c>: none); <c>stackPacks</c> the pack ids of the current version's
-/// stack composition (FR-117, the <c>pack</c> filter; empty: no stack).
-/// </summary>
-public sealed record ProjectSummaryDto(
-    Guid Id,
-    string Name,
-    string Slug,
-    Phase CurrentPhase,
-    ProjectStatus Status,
-    int Checkpoint,
-    string? ReleasedVersion,
-    string? DevelopmentVersion,
-    ApprovalMode ApprovalMode,
-    ProjectRole? MyRole,
-    DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt,
-    string? PresetId,
-    string? PresetName,
-    string? PresetVersion,
-    IReadOnlyList<string> StackPacks);
-
-/// <summary>Sort keys of the projects list (FR-6).</summary>
-public enum ProjectSortBy
+    bool PreviewMigrationsEnabled = false)
 {
-    Created = 0,
-    Updated = 1,
-    Name = 2,
-}
+    /// <summary>FR-440: <c>sdlc</c>, <c>engine</c> or <c>app</c> (§4.101).</summary>
+    public required ProjectKind Kind { get; init; }
 
-public enum SortOrder
-{
-    Asc = 0,
-    Desc = 1,
+    /// <summary>FR-441: the project's description (engine projects); <c>null</c> when none.</summary>
+    public string? Description { get; init; }
+
+    /// <summary>FR-440: the pack an engine or app project runs; <c>null</c> for SDLC projects.</summary>
+    public ProjectPackDto? Pack { get; init; }
 }
 
 /// <summary>
@@ -329,6 +294,10 @@ public sealed record UpdateProjectRequest
 {
     [StringLength(ProjectLimits.NameMaxLength, MinimumLength = 1)]
     public string? Name { get; init; }
+
+    /// <summary>FR-441, FR-442: the description; an empty string clears it.</summary>
+    [MaxLength(EngineProjectRules.DescriptionMaxLength)]
+    public string? Description { get; init; }
 
     public ApprovalMode? ApprovalMode { get; init; }
 
@@ -689,7 +658,7 @@ public static class ProjectLimits
     /// <summary>FR-117: the longest pack id the projects list <c>pack</c> filter accepts.</summary>
     public const int PackMaxLength = 100;
 
-    public const int NameMaxLength = 100;
+    public const int NameMaxLength = EngineProjectRules.NameMaxLength;
     public const int IdeaMaxLength = 10_000;
     public const double MinComplianceThreshold = 0.50;
     public const double MaxComplianceThreshold = 1.00;

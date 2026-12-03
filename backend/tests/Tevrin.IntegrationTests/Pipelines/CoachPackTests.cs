@@ -70,7 +70,7 @@ public sealed class CoachPackTests(TevrinApiFactory factory)
     {
         var script = new CoachScript(CoachScript.Plan(61, secondHardDay: 2), CoachScript.Plan(58, secondHardDay: 3), CoachScript.Plan(56, secondHardDay: 3));
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CoachPack.PackId);
         var run = await StartRunAsync(fixture);
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -100,7 +100,7 @@ public sealed class CoachPackTests(TevrinApiFactory factory)
     {
         var script = new CoachScript(CoachScript.Plan(61, secondHardDay: 2), CoachScript.Plan(55, secondHardDay: 3));
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CoachPack.PackId);
         var run = await StartRunAsync(fixture);
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -137,7 +137,7 @@ public sealed class CoachPackTests(TevrinApiFactory factory)
     {
         var script = new CoachScript(CoachScript.Plan(55, secondHardDay: 3));
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CoachPack.PackId);
         var run = await StartRunAsync(fixture);
         await ProjectApi.WithDbAsync(app, db => db.Projects.Where(p => p.Id == fixture.Project.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.TokenBudget, (long?)100_000L).SetProperty(p => p.TokensUsed, 100_000L), Ct));
