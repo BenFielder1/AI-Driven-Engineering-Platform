@@ -19,15 +19,15 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | ID | Summary | Spec § | Layer(s) | Phase | Status | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | FR-430 | Start 1.0.0 | 3.1 | docs + backend + frontend | M83 | done | a5b0953, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47107421623) |
-| FR-431 | Shared hosting library | 3.1 | backend | M84 | todo | |
-| FR-432 | Slim persistence registration | 3.1 | backend + data | M84 | todo | |
-| FR-433 | One official pack loader | 3.1 | backend | M84 | todo | |
-| FR-434 | One error-code table | 3.1 | backend | M84 | todo | |
+| FR-431 | Shared hosting library | 3.1 | backend | M84 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-432 | Slim persistence registration | 3.1 | backend + data | M84 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-433 | One official pack loader | 3.1 | backend | M84 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-434 | One error-code table | 3.1 | backend | M84 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
 | FR-435 | Remove dead code | 3.1 | backend + frontend | M83 | done | a5b0953, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47107421623) |
-| FR-436 | File-size ratchet | 3.1 | backend + frontend + CI | M83 | doing | check + allowlist a5b0953, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47107421623); splits in M84/M85 |
-| FR-437 | Shared frontend formatters | 3.1 | frontend | M85 | todo | |
-| FR-438 | One deploy job | 3.1 | CI | M85 | todo | |
-| FR-439 | Proof of no behaviour change | 3.1 | backend + CI | M85 | todo | |
+| FR-436 | File-size ratchet | 3.1 | backend + frontend + CI | M83 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-437 | Shared frontend formatters | 3.1 | frontend | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-438 | One deploy job | 3.1 | CI | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-439 | Proof of no behaviour change | 3.1 | backend + CI | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
 | FR-440 | Project kind | 3.2 | backend + data | M86 | todo | |
 | FR-441 | Create an engine project | 3.2 | backend + frontend | M86 | todo | |
 | FR-442 | Engine project settings | 3.2 | backend + frontend | M86 | todo | |
@@ -120,8 +120,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] a. Version 1.0.0 in the three sources, changelog entry `date: null` with a Breaking highlight; CLAUDE.md and STACK.md say 1.0.0 is being built (FR-430)
   - [x] b. Dead code: backfill services, second `prettyJson`, unused `navigation.ts` compatibility hooks; upgrade page (FR-435)
   - [x] c. `scripts/ci/check-file-size.sh`, `scripts/ci/file-size-allowlist.txt`, CI step (FR-436)
-- [ ] M84 Backend restructure — FR-431–FR-434, FR-436 (C# splits)
-- [ ] M85 Frontend and CI restructure — FR-436 (TypeScript splits), FR-437, FR-438, FR-439
+- [x] M84 Backend restructure — FR-431–FR-434, FR-436 (C# splits) — ef632a6
+- [x] M85 Frontend and CI restructure — FR-436 (TypeScript splits), FR-437, FR-438, FR-439 — ef632a6 + 860574b ([CI 47118085844](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844); ef632a6's run 47115416437 failed only the FR-329 names check, on a PROGRESS note quoting the old test-folder name)
 - [ ] Build PR 1 to `main`
 
 **PR 2–PR 6 and the release:** see SPEC §12 (M86–M106).
