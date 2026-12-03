@@ -130,7 +130,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] b. `DefinitionGraph.From` (pure, FR-449 domain part; started early, no contract change)
 - [x] M87 Engine project UI — FR-445–FR-448, FR-451 (047ca97; CI green: https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47183518778)
 - [x] M88 Run graph — FR-449 (endpoint), FR-450 (01bcd2c; [CI 47193917334](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47193917334))
-- [ ] Build PR 2 to `main`
+- [x] Build PR 2 to `main`: [#73](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/73) (CI green on 01bcd2c, run 47193917334)
 
 **PR 3–PR 6 and the release:** see SPEC §12 (M89–M106).
 
