@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -124,7 +124,15 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M85 Frontend and CI restructure — FR-436 (TypeScript splits), FR-437, FR-438, FR-439 — ef632a6 + 860574b ([CI 47118085844](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844); ef632a6's run 47115416437 failed only the FR-329 names check, on a PROGRESS note quoting the old test-folder name)
 - [x] Build PR 1 to `main`: [#72](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/72), head dd00706 (CI green on 860574b, run 47118085844)
 
-**PR 2–PR 6 and the release:** see SPEC §12 (M86–M106).
+**PR 2: Engine projects** (`build/tevrin-1.0.0-engine-projects`)
+- [ ] M86 Project kinds — FR-440–FR-444
+  - [ ] a. `projects.kind`, `pack_id`, the official `packs` rows, the list filter, `POST /api/engine-projects`, the kind rule, settings, the run move (§4.102)
+  - [ ] b. `DefinitionGraph.From` (pure, FR-449 domain part; started early, no contract change)
+- [ ] M87 Engine project UI — FR-445–FR-448, FR-451
+- [ ] M88 Run graph — FR-449 (endpoint), FR-450
+- [ ] Build PR 2 to `main`
+
+**PR 3–PR 6 and the release:** see SPEC §12 (M89–M106).
 
 ## Decisions
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
@@ -134,6 +142,9 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 - 2026-12-03 — M84: `AddTevrinInfrastructure(services, configuration)` now takes the configuration and calls `AddTevrinPersistence()`, which registers Data Protection; its hosted key-ring service now starts before the SDLC re-pin and stack catalog start-up (no observable effect; the job worker still starts after the re-pin). `Tevrin.Hosting` has `UseTevrinSecurityHeaders`, but `Tevrin.Api` doesn't call it because `server.ts` sets those headers. The request-scope logger category is now `Tevrin.Hosting.RequestLogScope`. Market data adapters are bound by the host next to `AddOfficialPacks()`. The packs keep public `OpenDefinition`/`ReadText` as one-line calls into `EmbeddedPack`, because the pinned hash tests call them — Claude — SPEC updated: yes (FR-432)
 - 2026-12-03 — M85: the shared `formatDuration(ms, { hours })` keeps both old outputs: the engine passes `hours: true` ("2 h 04 min"), the SDLC pages don't ("124 min 05 s"). `labels.ts` stays on the allowlist at 650 lines. The deploy jobs show in Actions as "Deploy preview / Deploy to Railway" and "Deploy production / Deploy to Railway"; the production approval prompt is on the called job — Claude — SPEC updated: no
+
+- 2026-12-03 — PR 2 start: SPEC §5 doesn't say how an engine project names its official pack. `projects` gains a nullable `pack_id` → `packs`; `packs` (SPEC §5) is created in PR 2 with one `official` row per official pack (coach, careers, studio, forecasting, markets; no project). PR 3 adds user packs to the same table. `app` projects (PR 6) use the same column — Claude — SPEC updated: yes (§5)
+- 2026-12-03 — PR 2: `POST /api/engine-projects` accepts only `source: { type: "official" }` until PR 3 adds user packs (FR-452). `blank` and `import` give 400 `VALIDATION` until then, and `/engine/new` offers only the official packs. FR-448's app rows come with app workspaces in PR 6 — Claude — SPEC updated: yes (FR-441, FR-448 notes)
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.
