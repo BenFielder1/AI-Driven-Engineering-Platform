@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <ProjectReference Include="..\Tevrin.Engine.Runtime\Tevrin.Engine.Runtime.csproj" />
     <ProjectReference Include="..\Tevrin.Pack.Coach\Tevrin.Pack.Coach.csproj" />
     <ProjectReference Include="..\Tevrin.Pack.Careers\Tevrin.Pack.Careers.csproj" />
