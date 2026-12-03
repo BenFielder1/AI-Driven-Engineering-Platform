@@ -93,7 +93,7 @@ public sealed class AgentRunnerTests(TevrinApiFactory factory) : IDisposable
         var id = fixture.Project.Id;
         var oldRunId = await ProjectApi.WithDbAsync(app, async db =>
         {
-            // A project that predates pipeline runs (0.6.1 data the start-up backfill hasn't reached).
+            // A project that predates pipeline runs (0.6.1 data without a run).
             var runIds = await db.PipelineRuns.Where(r => r.ProjectId == id).Select(r => r.Id).ToListAsync(Ct);
             await db.AgentRuns.Where(r => r.ProjectId == id).ExecuteUpdateAsync(s => s.SetProperty(r => r.PipelineRunId, (Guid?)null), Ct);
             await db.ApprovalGates.Where(g => g.ProjectId == id).ExecuteUpdateAsync(s => s.SetProperty(g => g.PipelineRunId, (Guid?)null), Ct);

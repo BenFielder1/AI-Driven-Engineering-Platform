@@ -1,30 +1,7 @@
 /**
  * Navigation adapter (FR-94): the only place that imports `next/navigation` and `next/link` for app code. Feature code
- * imports routing helpers from here, so the TanStack Router → Next.js port is mostly an import swap.
- *
- * Porting recipe (TanStack → adapter):
- * - `import { Link } from '@tanstack/react-router'` → `import { Link } from '<rel>/lib/navigation'`. Same props: `to`
- *   (a pattern such as `/projects/$projectId/runs`, or a plain path), `params`, `search` (object, updater or `true`),
- *   `hash`, `replace`, `activeOptions` ({ exact, includeSearch, includeHash }), `activeProps` / `inactiveProps`. Active links get
- *   `aria-current="page"` and `data-status="active"` like TanStack (an explicit `aria-current` prop wins).
- * - `useNavigate()` → `useNavigate()`: `navigate({ to?, href?, params?, search?, hash?, replace?, scroll? })`. Omitting
- *   `to` (or `to: '.'`) keeps the current path. Returns a promise that settles once the URL has changed.
- * - `useRouter()` (TanStack) → `useAppRouter()`: `router.navigate(...)`, `router.history.push(href)` / `.replace` /
- *   `.back()` / `.forward()`, and `router.state.location` ({ pathname, search, searchStr, href }).
- * - `useRouterState({ select: (s) => s.location.pathname })` → `usePathname()`; `...location.href` →
- *   `useLocation().href`; `useLocation()` → `useLocation()`.
- * - `Route.useParams()` → `useParams<{ projectId: string }>()`.
- * - `validateSearch` + `Route.useSearch()` → `useSearch(validate)`, where `validate` is the same function
- *   `(raw: Record<string, unknown>) => T` or a Zod schema (`.parse`). Raw values are strings (TanStack parsed JSON);
- *   the 0.2.0 validators already accept strings.
- * - `Route.useNavigate()` + `navigate({ search, replace })` → `useSetSearch()` → `setSearch(next, { replace })`.
- * - `useSearch({ strict: false })` → `useSearch()` (raw strings).
- * - `useMatchRoute()({ to, params, fuzzy })` → `useMatchRoute()` (same call shape).
- * - `<Navigate to params search replace />` → `<Navigate ... />` (same props). `throw redirect(...)` in `beforeLoad`
- *   → render `<Navigate replace ... />` from the page, or call `redirect()` from `next/navigation` in a server page.
- * - `retainSearchParams(['release'])` on `/projects/$projectId` is built in: see `retainedSearchParams` below.
- * - Route files: `src/routes/_app/x/$id.tsx` → `src/app/(app)/x/[id]/page.tsx` with `'use client'` and a default
- *   export that reads params/search through these hooks. Layout routes → `layout.tsx` ({ children }).
+ * imports routing helpers from here: `Link`, `Navigate`, `useNavigate`, `useAppRouter`, `useLocation`, `usePathname`,
+ * `useParams`, `useSearch`, `useSetSearch` and `useMatchRoute`. Route patterns use `$name` or `[name]` segments.
  * Tests: `await renderRoute(path)` in src/test/render.tsx renders the src/app tree under an in-memory router.
  */
 import NextLink from 'next/link'
@@ -445,12 +422,12 @@ export function useMatchRoute(): (options: { to: string; params?: RouteParams; f
 
 export interface AppRouter {
   navigate: Navigate
-  history: { push(href: string): void; replace(href: string): void; back(): void; forward(): void }
+  history: { push(href: string): void; back(): void }
   /** The location at render time. */
   state: { location: AppLocation }
 }
 
-/** TanStack `useRouter()` facade: `navigate`, `history.push/replace/back/forward`, `state.location`. */
+/** Router facade: `navigate`, `history.push/back`, `state.location`. */
 export function useAppRouter(): AppRouter {
   const router = useNextRouter()
   const navigate = useNavigate()
@@ -462,14 +439,8 @@ export function useAppRouter(): AppRouter {
         push: (href: string) => {
           void navigate({ href })
         },
-        replace: (href: string) => {
-          void navigate({ href, replace: true })
-        },
         back: () => {
           router.back()
-        },
-        forward: () => {
-          router.forward()
         },
       },
       state: { location },

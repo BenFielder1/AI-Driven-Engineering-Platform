@@ -63,18 +63,6 @@ public sealed class LlmCredentialMigrationTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR79_migrated_connection_last4_is_backfilled_once_by_decrypting_the_key()
-    {
-        var protector = factory.Services.GetRequiredService<ISecretProtector>();
-        await using var db = await MigratedDatabaseAsync(protector.Protect(ProjectKey));
-
-        Assert.Equal(1, await LlmCredentialLast4Backfill.FillAsync(db, protector, Ct));
-        Assert.Equal(0, await LlmCredentialLast4Backfill.FillAsync(db, protector, Ct));
-
-        Assert.Equal("wxyz", (await db.LlmCredentials.AsNoTracking().SingleAsync(Ct)).Last4);
-    }
-
-    [Fact]
     public async Task FR79_deleting_the_bound_connection_clears_the_binding_and_keeps_the_runs()
     {
         await using var db = await MigratedDatabaseAsync(factory.Services.GetRequiredService<ISecretProtector>().Protect(ProjectKey));

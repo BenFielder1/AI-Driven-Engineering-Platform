@@ -31,20 +31,15 @@ On failure the response is unhealthy, so Railway and Kubernetes keep traffic off
 2. Look up the code in the [validator table](../guides/pipelines-and-packs.md#validator-codes).
 3. Fix the definition or the pack registration, and redeploy. A definition error ships with the build, so a rollback to the previous release also fixes it.
 
-## Run backfill at start-up
+## Run backfill
 
-The 0.7.0 migration only adds tables and columns. A host service, `PipelineRunBackfillService`, then runs at start-up, before the job worker. It is skipped while migrations are pending.
+The 0.7.0 migration only adds tables and columns. From 0.7.0 to 0.9.0 a start-up service, `PipelineRunBackfillService`, created the pipeline runs of projects from before 0.7.0 and linked their transitions, gates, agent runs and artifacts. 1.0.0 removes that service, so an instance must run 0.9.0 once before upgrading (see [Upgrading to 1.0.0](upgrading-to-1.0.0.md)).
 
-- It stores the SDLC definition and creates one pipeline run per release version that lacks one. The current version's run takes the project's phase, status and checkpoint. Earlier versions get a `completed` run.
-- It links existing transitions, gates, agent runs and artifacts to their runs.
-- It is idempotent and safe on several replicas. Rows written by an older replica during an overlapping deploy are linked on the next start.
-- It logs `Pipeline run backfill: N run(s) created, M row(s) linked`. If it fails it logs a warning and runs again on the next start.
-
-Projects keep `current_phase`, `status` and `checkpoint` in step with the run, written in the same transaction, so a deploy rollback to 0.6.1 still works. Runs started before 0.7.0 have no stage timings for earlier stages.
+A project that still has no runs gets them on its next lifecycle write, as before. Projects keep `current_phase`, `status` and `checkpoint` in step with the run, written in the same transaction. Runs started before 0.7.0 have no stage timings for earlier stages.
 
 ## SDLC definition re-pin at start-up
 
-The SDLC definition moved to version 3 during 0.7.0. Version 2 added the repo tools, plan validation as a `validate:` block, and `agents:` bindings for the code generator, build fix and repository analyst. Version 3 makes every other agent output check a `validate:` guard, on the agent's stage or on its `agents:` binding. It also lists the execution stage's handlers (`handlers: [sdlc.execution, sdlc.build-check]`). Before the job worker and the run backfill start, the API re-pins every non-final SDLC run from the earlier 0.7.0 hashes (version 1 `90f1f065…` and version 2 `d2f1c98b…`) to version 3. All three versions behave the same; the earlier ones left those checks to host code.
+The SDLC definition moved to version 3 during 0.7.0. Version 2 added the repo tools, plan validation as a `validate:` block, and `agents:` bindings for the code generator, build fix and repository analyst. Version 3 makes every other agent output check a `validate:` guard, on the agent's stage or on its `agents:` binding. It also lists the execution stage's handlers (`handlers: [sdlc.execution, sdlc.build-check]`). Before the job worker starts, the API re-pins every non-final SDLC run from the earlier 0.7.0 hashes (version 1 `90f1f065…` and version 2 `d2f1c98b…`) to version 3. All three versions behave the same; the earlier ones left those checks to host code.
 
 - It is one `UPDATE`, idempotent and safe on several replicas **of the same build**. It logs one `re-pinned N SDLC run(s)` entry, only when runs moved, and is skipped while migrations are pending.
 - Final runs and runs on any other hash are left alone. Runs still on the earlier hash (for example if the re-pin failed) keep working, because that stored definition only names guards and tools this build registers.

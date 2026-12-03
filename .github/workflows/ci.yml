@@ -223,6 +223,12 @@ jobs:
         run: |
           bash scripts/ci/check-version.test.sh
           bash scripts/ci/check-version.sh
+      # FR-436 (§4.116): .cs/.ts/.tsx files stay at or under 600 lines, or under their allowlisted count; the allowlist
+      # only shrinks (compared with origin/main's copy, fetched by the script on this shallow checkout).
+      - name: File-size ratchet (FR-436)
+        run: |
+          bash scripts/ci/check-file-size.test.sh
+          bash scripts/ci/check-file-size.sh
       - name: Migration rename check works (FR-324)
         run: bash scripts/ci/check-migrations-renamed.test.sh
       - name: Snapshot re-baseline check works (FR-328)

@@ -22,7 +22,8 @@ public sealed class LlmCredential
     /// <summary>Data Protection ciphertext of the key (<c>SecretPurposes.LlmApiKey</c>).</summary>
     public string SecretEncrypted { get; set; } = string.Empty;
 
-    /// <summary>The key's last 4 characters, shown as <c>••••a1b2</c>; <see cref="UnknownLast4"/> until backfilled.</summary>
+    /// <summary>The key's last 4 characters, shown as <c>••••a1b2</c>; <see cref="UnknownLast4"/> for a key the 0.1.0 migration moved
+    /// whose start-up backfill (removed in 1.0.0, FR-435) never ran.</summary>
     public string Last4 { get; set; } = UnknownLast4;
 
     public LlmCredentialStatus Status { get; set; } = LlmCredentialStatus.Unchecked;

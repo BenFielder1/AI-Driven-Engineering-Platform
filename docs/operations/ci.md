@@ -14,7 +14,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests, pushes to `ma
 | backend-integration | Integration tests (Testcontainers), sharded |
 | frontend | Client regenerated and unchanged, typecheck, lint, tests, build |
 | manifests | `validate-manifests.sh`: Kustomize render plus kubeconform for both overlays (`local`, `local-e2e`) |
-| scripts | `bash -n` on the shell scripts, shellcheck at error severity |
+| scripts | `bash -n` on the shell scripts, shellcheck at error severity, the release version check, and the file-size ratchet (`check-file-size.sh`: `.cs`, `.ts` and `.tsx` files stay at or under 600 lines, or under their count in `scripts/ci/file-size-allowlist.txt`, which only shrinks) |
 | railway-workflows | Typecheck of `.railway`, actionlint on the workflows |
 | images | `api` and `web` images build (no push) |
 | e2e | Three shards on `chromium` against the API (E2E mode: Fake LLM, Fake deployments, Local Git with a seeded import repo) and the Next.js dev server: `core` specs, `flows` specs (versions, import, preset), and `a11y` |

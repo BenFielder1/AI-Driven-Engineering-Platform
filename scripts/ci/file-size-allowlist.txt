@@ -1,0 +1,70 @@
+# FR-436 / SPEC §4.116 (1.0.0): the file-size ratchet allowlist, checked by scripts/ci/check-file-size.sh.
+# Tracked .cs, .ts and .tsx files may have at most 600 lines (newline characters, as `wc -l` counts them), excluding
+# Migrations/, src/api/generated/, *.Designer.cs, characterisation snapshots and golden files.
+# Each line is `path count`: a file that was over the limit at the start of 1.0.0, and its line count then (or since it
+# shrank). A listed file may not grow past its count. When it drops to 600 lines or fewer, remove it from this list.
+# This list only shrinks: never add a path or raise a count (the check compares it with origin/main's copy).
+# Keep it sorted by path (LC_ALL=C sort).
+backend/src/Tevrin.Api/Agents/ExecutionJobHandler.cs 697
+backend/src/Tevrin.Api/Features/Artifacts/ArtifactService.cs 873
+backend/src/Tevrin.Api/Features/Deployments/DeploymentEndpoints.cs 828
+backend/src/Tevrin.Api/Features/Projects/ProjectCreator.cs 750
+backend/src/Tevrin.Api/Features/Projects/ProjectDtos.cs 718
+backend/src/Tevrin.Api/Features/Projects/ProjectEndpoints.cs 682
+backend/src/Tevrin.Api/Features/Projects/ProjectSettingsEndpoints.cs 836
+backend/src/Tevrin.Api/Features/Review/ReviewJob.cs 949
+backend/src/Tevrin.Api/Seed/DevSeeder.cs 1085
+backend/src/Tevrin.Domain/Deployments/DeploymentEnvInventory.cs 627
+backend/src/Tevrin.Domain/Review/ReviewSources.cs 848
+backend/src/Tevrin.Domain/Stack/StackCatalogLoader.cs 1781
+backend/src/Tevrin.Domain/Stack/StackCompatibility.cs 612
+backend/src/Tevrin.Domain/Stack/StackDetector.cs 848
+backend/src/Tevrin.Domain/Stack/StackProfile.cs 1211
+backend/src/Tevrin.Domain/Stack/StackResolver.cs 786
+backend/src/Tevrin.Domain/Stack/StackReviewChecks.cs 901
+backend/src/Tevrin.Engine.Domain/Pipelines/DefinitionHash.cs 611
+backend/src/Tevrin.Engine.Domain/Pipelines/PipelineDefinitionValidator.cs 879
+backend/src/Tevrin.Engine.Runtime/Jobs/JobWorker.cs 672
+backend/src/Tevrin.Engine.Runtime/Llm/HttpLlmProviders.cs 602
+backend/src/Tevrin.Engine.Runtime/Llm/LlmStreaming.cs 747
+backend/src/Tevrin.Engine.Runtime/Pipelines/PipelineDefinitionLoader.cs 1044
+backend/src/Tevrin.Engine.Runtime/Runs/EngineRunDriver.cs 766
+backend/src/Tevrin.Infrastructure/Agents/FakeAgentResponders.cs 689
+backend/src/Tevrin.Infrastructure/Bitbucket/BitbucketClient.cs 639
+backend/src/Tevrin.Infrastructure/Bitbucket/BitbucketGitProvider.Release.cs 741
+backend/src/Tevrin.Infrastructure/Git/GitProviders.cs 1081
+backend/src/Tevrin.Infrastructure/Git/WorkingCopies.cs 1307
+backend/src/Tevrin.Infrastructure/GitHub/GitHubApi.cs 748
+backend/src/Tevrin.Infrastructure/GitLab/GitLabClient.cs 601
+backend/src/Tevrin.Infrastructure/Platforms/PlatformValidators.cs 672
+backend/tests/Tevrin.IntegrationTests/Agents/AgentRunnerTests.cs 834
+backend/tests/Tevrin.IntegrationTests/Analysis/StackInferenceTests.cs 639
+backend/tests/Tevrin.IntegrationTests/Bitbucket/BitbucketReleaseTests.cs 672
+backend/tests/Tevrin.IntegrationTests/Execution/BuildCheckTests.cs 1059
+backend/tests/Tevrin.IntegrationTests/Git/GitProviderFlowTests.cs 689
+backend/tests/Tevrin.IntegrationTests/GitHub/GitHubAppTests.cs 879
+backend/tests/Tevrin.IntegrationTests/GitLab/GitLabReleaseTests.cs 667
+backend/tests/Tevrin.IntegrationTests/Pipelines/CareersPackTests.cs 641
+backend/tests/Tevrin.IntegrationTests/Pipelines/FixtureFlow.cs 714
+backend/tests/Tevrin.IntegrationTests/Releases/MergeFlowTests.cs 703
+backend/tests/Tevrin.IntegrationTests/Releases/ReleaseFlowTests.cs 739
+backend/tests/Tevrin.IntegrationTests/Review/ReviewCycleTests.cs 753
+backend/tests/Tevrin.IntegrationTests/Trackers/TrackerImportTests.cs 789
+backend/tests/Tevrin.UnitTests/Agents/LlmStreamingTests.cs 631
+backend/tests/Tevrin.UnitTests/Lifecycle/SdlcLifecycleTransitionTests.cs 658
+backend/tests/Tevrin.UnitTests/RepoTools/LlmToolLoopTests.cs 611
+backend/tests/Tevrin.UnitTests/Stack/StackCompatibilityTests.cs 623
+backend/tests/Tevrin.UnitTests/Trackers/TrackerAdapterTests.cs 698
+backend/tests/Tevrin.UnitTests/Trackers/TrackerDomainTests.cs 657
+frontend/src/features/activity/activity-summary.ts 1076
+frontend/src/features/analysis/analysis-page.tsx 681
+frontend/src/features/deployments/deployment-target-card.tsx 629
+frontend/src/features/execution/build-check-panel.test.tsx 650
+frontend/src/features/projects/labels.ts 673
+frontend/src/features/projects/new-project-wizard.tsx 2100
+frontend/src/features/trackers/tracker-browse-dialog.tsx 711
+frontend/src/lib/errors.ts 1532
+frontend/src/mocks/handlers/analysis.ts 607
+frontend/src/mocks/handlers/deployments.ts 1765
+frontend/src/mocks/handlers/execution.ts 793
+frontend/src/mocks/handlers/projects.ts 1417

@@ -2,9 +2,6 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Engine.Domain.Common;
@@ -31,43 +28,23 @@ public static class SdlcRunDefinition
 }
 
 /// <summary>
-/// FR-294, D-0.7.0-28: creates the SDLC pipeline runs that 0.6.1 data lacks and links existing rows to them. Idempotent and
-/// safe on several replicas at once: runs are inserted with <c>ON CONFLICT DO NOTHING</c> (unique per pipeline and release
-/// version, and at most one open run per project), and links only fill <c>pipeline_run_id IS NULL</c>.
+/// FR-294, D-0.7.0-28: the SDLC pipeline run statements the dual write and the lazy path use. Idempotent and safe on several
+/// replicas at once: runs are inserted with <c>ON CONFLICT DO NOTHING</c> (unique per pipeline and release version, and at
+/// most one open run per project).
 /// <list type="bullet">
-/// <item>The project's current release version gets a run with the project's phase, status, checkpoint, approval mode and
-/// review cycle (<c>iterations.review</c>); it is <c>completed</c> when the status maps to a final generic status.</item>
-/// <item>Earlier versions (not <c>imported</c> baselines, which never ran in Tevrin) get a <c>completed</c> run at
-/// <c>release</c>/<c>released</c>, at the last checkpoint their transitions reached.</item>
-/// <item>Every run is pinned to the current SDLC definition, stored first (FR-277).</item>
-/// <item>The start-up pass also catches up after a 0.6.1 build ran against the data (a deploy rollback and redeploy): open
-/// runs of versions that are no longer current are closed (<see cref="CloseSupersededAsync"/>), current runs are brought
-/// back in line with their project, and every unlinked row of every version is linked.</item>
+/// <item><see cref="CloseSupersededAsync"/> ends the open runs of versions that are no longer current; a new version's run
+/// calls it in normal operation.</item>
+/// <item><see cref="CreateRunsAsync"/> creates the runs a project lacks, for one project, when the lifecycle or an agent stage
+/// finds none (the lazy path): the current release version gets a run with the project's phase, status, checkpoint,
+/// approval mode and review cycle (<c>iterations.review</c>); earlier versions (not <c>imported</c> baselines) get a
+/// <c>completed</c> run at <c>release</c>/<c>released</c>. Every run is pinned to the current SDLC definition, stored first
+/// (FR-277).</item>
 /// </list>
+/// FR-435 (D-1.0.0-48) removed the start-up pass over all projects (<c>PipelineRunBackfillService</c>) and its catch-up and
+/// link statements: every deployed instance has run it.
 /// </summary>
 public static class PipelineRunBackfill
 {
-    /// <summary>What a backfill pass did.</summary>
-    public sealed record Outcome(int RunsCreated, int RunsUpdated, int RowsLinked);
-
-    /// <summary>Stores the definition, closes superseded runs, creates the missing runs, brings current runs in line with
-    /// their project and links existing transitions, gates, agent runs and artifacts (all projects, or only
-    /// <paramref name="projectId"/>).</summary>
-    public static async Task<Outcome> RunAsync(
-        TevrinDbContext db, LoadedPipelineDefinition sdlc, Guid? projectId, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(db);
-        ArgumentNullException.ThrowIfNull(sdlc);
-        var closed = await CloseSupersededAsync(db, sdlc, projectId, null, now, cancellationToken);
-        var runs = await CreateRunsAsync(db, sdlc, projectId, now, cancellationToken);
-        var synced = await SyncCurrentAsync(db, sdlc, projectId, now, cancellationToken);
-
-        // FR-297: executions left open by runs that ended (superseded versions, or runs a 0.6.1 build finished).
-        await StageExecutionWriter.CloseEndedAsync(db, projectId, now, cancellationToken);
-        var linked = await LinkAsync(db, sdlc.Definition!.Pipeline, projectId, cancellationToken);
-        return new Outcome(runs, closed + synced, linked);
-    }
-
     /// <summary>
     /// D-0.7.0-10: ends every open run of a version other than <paramref name="keepVersionId"/> (or, when null, the
     /// project's stored current version) <c>completed</c>, with the final state of a released version: stage
@@ -99,36 +76,6 @@ public static class PipelineRunBackfill
               AND r.status NOT IN ('completed', 'failed', 'cancelled')
               AND r.subject_id <> (CASE WHEN {useKeep} THEN {keep} ELSE COALESCE(p.current_release_version_id, r.subject_id) END)
               AND ({all} OR p.id = {only})
-            """,
-            cancellationToken);
-    }
-
-    /// <summary>Brings the run of each project's current version in line with the project where they differ (rows a 0.6.1
-    /// build changed). Runs aren't held across saves by the dual write, so this can't cause a false conflict.</summary>
-    public static Task<int> SyncCurrentAsync(
-        TevrinDbContext db, LoadedPipelineDefinition sdlc, Guid? projectId, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(db);
-        ArgumentNullException.ThrowIfNull(sdlc);
-        var definition = sdlc.Definition!;
-        var pipeline = definition.Pipeline;
-        var all = projectId is null;
-        var only = projectId ?? Guid.Empty;
-        var finals = FinalStatuses(definition);
-        var active = GenericRunStatus.Active.ToWire();
-        var reviewStage = Phase.Review.ToWire();
-        return db.Database.ExecuteSqlAsync(
-            $"""
-            UPDATE pipeline_runs r
-            SET current_stage = p.current_phase, pack_status = p.status, checkpoint = p.checkpoint, approval_mode = p.approval_mode,
-                status = COALESCE(CAST({finals} AS jsonb) ->> p.status, {active}),
-                completed_at = CASE WHEN CAST({finals} AS jsonb) ->> p.status IS NULL THEN NULL ELSE COALESCE(r.completed_at, {now}) END,
-                iterations = r.iterations || jsonb_build_object(CAST({reviewStage} AS text), p.review_cycle)
-            FROM projects p
-            WHERE r.project_id = p.id AND r.pipeline_id = {pipeline} AND r.subject_id = p.current_release_version_id
-              AND ({all} OR p.id = {only})
-              AND (r.current_stage, r.pack_status, r.checkpoint, r.approval_mode, r.iterations -> CAST({reviewStage} AS text))
-                  IS DISTINCT FROM (p.current_phase, p.status, p.checkpoint, p.approval_mode, to_jsonb(p.review_cycle))
             """,
             cancellationToken);
     }
@@ -185,43 +132,6 @@ public static class PipelineRunBackfill
             ON CONFLICT DO NOTHING
             """,
             cancellationToken);
-    }
-
-    /// <summary>Links rows of each release version to that version's run where they have none yet.</summary>
-    public static async Task<int> LinkAsync(TevrinDbContext db, string pipeline, Guid? projectId, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(db);
-        var all = projectId is null;
-        var only = projectId ?? Guid.Empty;
-        var linked = await db.Database.ExecuteSqlAsync(
-            $"""
-            UPDATE state_transitions x SET pipeline_run_id = r.id FROM pipeline_runs r
-            WHERE x.pipeline_run_id IS NULL AND r.pipeline_id = {pipeline} AND r.subject_id = x.release_version_id
-              AND r.project_id = x.project_id AND ({all} OR x.project_id = {only})
-            """,
-            cancellationToken);
-        linked += await db.Database.ExecuteSqlAsync(
-            $"""
-            UPDATE approval_gates x SET pipeline_run_id = r.id FROM pipeline_runs r
-            WHERE x.pipeline_run_id IS NULL AND r.pipeline_id = {pipeline} AND r.subject_id = x.release_version_id
-              AND r.project_id = x.project_id AND ({all} OR x.project_id = {only})
-            """,
-            cancellationToken);
-        linked += await db.Database.ExecuteSqlAsync(
-            $"""
-            UPDATE agent_runs x SET pipeline_run_id = r.id FROM pipeline_runs r
-            WHERE x.pipeline_run_id IS NULL AND r.pipeline_id = {pipeline} AND r.subject_id = x.release_version_id
-              AND r.project_id = x.project_id AND ({all} OR x.project_id = {only})
-            """,
-            cancellationToken);
-        linked += await db.Database.ExecuteSqlAsync(
-            $"""
-            UPDATE artifacts x SET pipeline_run_id = r.id FROM pipeline_runs r
-            WHERE x.pipeline_run_id IS NULL AND r.pipeline_id = {pipeline} AND r.subject_id = x.release_version_id
-              AND r.project_id = x.project_id AND ({all} OR x.project_id = {only})
-            """,
-            cancellationToken);
-        return linked;
     }
 
     /// <summary>Pack statuses (and generic names) that map to a final generic status, as a JSON object
@@ -559,50 +469,4 @@ public sealed class PipelineRunSyncInterceptor(PipelineRegistryHost? registry, T
             run.Iterations = new Dictionary<string, int>(run.Iterations, StringComparer.Ordinal) { [review] = project.ReviewCycle };
         }
     }
-}
-
-/// <summary>
-/// FR-294, D-0.7.0-28: the backfill at start-up, before the job worker starts (hosted services start in order, and this one
-/// finishes in <see cref="StartAsync"/>). Skipped while migrations are pending (the migration job hasn't run, or a test host
-/// before <c>MigrateAsync</c>); the lifecycle's lazy path creates any run still missing. Failures are logged and never stop
-/// the API.
-/// </summary>
-public sealed partial class PipelineRunBackfillService(
-    IServiceScopeFactory scopes, TimeProvider time, ILogger<PipelineRunBackfillService> logger) : IHostedService
-{
-    public async Task StartAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await using var scope = scopes.CreateAsyncScope();
-            if (scope.ServiceProvider.GetService<PipelineRegistryHost>() is not { Registry: not null } host)
-            {
-                return;
-            }
-
-            var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
-            if ((await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
-            {
-                return;
-            }
-
-            var outcome = await PipelineRunBackfill.RunAsync(db, SdlcRunDefinition.Current(host), null, time.GetUtcNow(), cancellationToken);
-            if (outcome.RunsCreated > 0 || outcome.RowsLinked > 0)
-            {
-                LogBackfilled(logger, outcome.RunsCreated, outcome.RowsLinked);
-            }
-        }
-        catch (Exception ex) when (ex is DbUpdateException or Npgsql.NpgsqlException or InvalidOperationException)
-        {
-            LogFailed(logger, ex);
-        }
-    }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline run backfill: {Runs} run(s) created, {Rows} row(s) linked")]
-    private static partial void LogBackfilled(ILogger logger, int runs, int rows);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The pipeline run backfill failed; it runs again on the next start")]
-    private static partial void LogFailed(ILogger logger, Exception exception);
 }

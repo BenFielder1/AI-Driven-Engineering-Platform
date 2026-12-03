@@ -23,6 +23,21 @@ export const IN_PREVIEW = 'In preview'
 
 export const changelog: readonly ChangelogEntry[] = [
   {
+    version: '1.0.0',
+    date: null,
+    title: 'Build your own workflows',
+    asAide: false,
+    highlights: [
+      'Engine projects are a new kind of project for running a pack, with no repository needed. SDLC projects keep the governed software lifecycle.',
+      'The pack builder lets you create agents, artifact templates, HTTP tools and rules without writing code, and wire them into a pipeline on a drag-and-drop canvas.',
+      'Each run is drawn as its pipeline, with live stage status, so you can read the artifacts and decide gates without leaving the project.',
+      'Publish a pack to the marketplace, for everyone or privately for the people you invite.',
+      'Developer apps get OAuth client credentials and a scope for each workflow they may use. Your own software signs in through the public auth server and starts and reads runs through the consumer API.',
+      'Breaking: the Pipeline tab moves out of SDLC projects into engine projects, and existing runs of other packs move to engine projects of their own.',
+    ],
+    specHref: docsUrl('history/1.0.0/'),
+  },
+  {
     version: '0.9.0',
     date: '2026-12-03',
     title: 'Four new packs',
