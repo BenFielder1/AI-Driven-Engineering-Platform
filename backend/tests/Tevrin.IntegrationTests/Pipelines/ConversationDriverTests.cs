@@ -81,7 +81,7 @@ public sealed partial class ConversationDriverTests(TevrinApiFactory factory)
         var customer = Customer("My router keeps dropping.", "Yes, it works now.", "unused");
         var support = Support("Have you restarted it?", "Great. Goodbye!", "unused");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), customer, support);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
 
         // One stage.run job per turn: customer, agent, customer, agent.
@@ -106,7 +106,7 @@ public sealed partial class ConversationDriverTests(TevrinApiFactory factory)
         var customer = Customer("My router keeps dropping.");
         var support = Support("I've reset your line [resolved]");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), customer, support);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.CallSimGuard);
 
         Assert.Equal(2, await DriveAsync(app, fixture.Project.Id));
@@ -122,7 +122,7 @@ public sealed partial class ConversationDriverTests(TevrinApiFactory factory)
         var customer = Customer("It's still broken.");
         var support = Support("Let me check again.");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), customer, support);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
 
         Assert.Equal(6, await DriveAsync(app, fixture.Project.Id));
@@ -140,7 +140,7 @@ public sealed partial class ConversationDriverTests(TevrinApiFactory factory)
         var customer = Customer("My router keeps dropping.");
         var support = Support("{\"text\": \"Have you restarted it? Goodbye.\"}");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), customer, support);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
 
         await DriveAsync(app, fixture.Project.Id);
@@ -165,7 +165,7 @@ public sealed partial class ConversationDriverTests(TevrinApiFactory factory)
         var customer = Customer("My router keeps dropping.", "Yes, it works now.");
         var support = Support("Have you restarted it?", "Great. Goodbye!");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), customer, support);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         await StartAsync(fixture);
 
         await DriveAsync(app, fixture.Project.Id);
@@ -199,7 +199,7 @@ public sealed partial class ConversationDriverTests(TevrinApiFactory factory)
         var customer = Customer("My router keeps dropping.", "Yes, it works now.");
         var support = Support("Have you restarted it?", "Great. Goodbye!");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), customer, support);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
 
         // Turn 1, delivered twice: one model call, one turn run, one next job.
@@ -235,7 +235,7 @@ public sealed partial class ConversationDriverTests(TevrinApiFactory factory)
         var customer = Customer("It's still broken.");
         var support = Support("Let me check again.");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), customer, support);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
         await RunNextAsync(app, fixture.Project.Id);
         await RunNextAsync(app, fixture.Project.Id);
@@ -263,7 +263,7 @@ public sealed partial class ConversationDriverTests(TevrinApiFactory factory)
         var customer = Customer("My router keeps dropping.", "Yes, it works now.");
         var support = Support("Have you restarted it?", "Great. Goodbye!");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), customer, support);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture);
         await RunNextAsync(app, fixture.Project.Id);
 
@@ -303,7 +303,7 @@ public sealed partial class ConversationDriverTests(TevrinApiFactory factory)
         var customer = Customer("My router keeps dropping.");
         var support = Support("Goodbye!");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), customer, support);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Contributor.Client.PostAsJsonAsync(
                 $"{fixture.Path}/pipeline-runs", new { pipelineId = FlowFixturePack.CallSim, approvalMode = "advisory" }, Ct),

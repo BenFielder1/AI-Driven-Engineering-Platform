@@ -16,7 +16,7 @@ public sealed partial class StudioPackTests
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, StudioPack.PackId);
 
         var problem = await Problems.AssertAsync(await PostStartAsync(fixture, S.Brief()), HttpStatusCode.Conflict, ErrorCodes.SourceArtifactMissing);
 
@@ -30,7 +30,7 @@ public sealed partial class StudioPackTests
     {
         var script = new Script { Researcher = Script.Sequence(StudioAgents.Researcher, S.NotesAttemptOne, S.Notes) };
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, StudioPack.PackId);
         await SeedProfileAsync(fixture);
 
         var runId = await RunAsync(app, fixture);
@@ -54,7 +54,7 @@ public sealed partial class StudioPackTests
             Checker = Script.Sequence(StudioAgents.ScriptFactChecker, S.ProvesRejected, S.PassWithWarning),
         };
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, StudioPack.PackId);
         await SeedProfileAsync(fixture);
 
         var runId = await RunAsync(app, fixture);
@@ -91,7 +91,7 @@ public sealed partial class StudioPackTests
             Editor = Script.Sequence(StudioAgents.Editor, S.Edit("research", researchReason), S.Edit("write", writeReason), S.Edit()),
         };
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, StudioPack.PackId);
         await SeedProfileAsync(fixture);
 
         var runId = await RunAsync(app, fixture);
@@ -110,7 +110,7 @@ public sealed partial class StudioPackTests
     {
         var script = new Script { Editor = Script.Sequence(StudioAgents.Editor, S.Edit("write", "Again: tighten the middle")) };
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, StudioPack.PackId);
         await SeedProfileAsync(fixture);
 
         var runId = await RunAsync(app, fixture);
@@ -128,7 +128,7 @@ public sealed partial class StudioPackTests
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, StudioPack.PackId);
         await SeedProfileAsync(fixture);
 
         var runId = await RunAsync(app, fixture);

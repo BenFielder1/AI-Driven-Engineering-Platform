@@ -11,7 +11,7 @@ public sealed partial class ExternalActionTests
     public async Task FR364_an_external_action_gate_shows_its_exact_stored_payload_without_internal_fields()
     {
         await using var app = App(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var log = app.Services.GetRequiredService<SubmissionLog>();
         var (run, gate) = await PendingAsync(app, fixture);
         var prepared = Assert.Single(log.Prepared);

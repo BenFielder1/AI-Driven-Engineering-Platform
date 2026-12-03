@@ -118,7 +118,7 @@ public sealed class HandlerOutcomeTests(TevrinApiFactory factory)
     {
         var script = new ResolveScript { Outcomes = [new OutcomeObservation("hit", 1) { Note = "It rained." }, new OutcomeObservation("settled", 1)] };
         await using var app = App(factory, script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "scored");
 
         var runId = await RunAsync(app, fixture);
 
@@ -174,7 +174,7 @@ public sealed class HandlerOutcomeTests(TevrinApiFactory factory)
     public async Task FR396_a_users_record_of_a_fan_out_metric_supersedes_every_branch_row()
     {
         await using var app = App(factory, new ResolveScript { Outcomes = [new OutcomeObservation("hit", 1)] });
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "scored");
         var runId = await RunAsync(app, fixture);
 
         var created = await ProjectApi.ReadAsync<OutcomeScoreDto>(
@@ -194,7 +194,7 @@ public sealed class HandlerOutcomeTests(TevrinApiFactory factory)
     public async Task FR396_the_M78_index_allows_one_current_score_per_branch_and_refuses_a_second()
     {
         await using var app = App(factory, new ResolveScript { Outcomes = [new OutcomeObservation("hit", 1)] });
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "scored");
         var runId = await RunAsync(app, fixture);
         var existing = (await ScoresAsync(app, runId)).First(s => s.Branch == ScoredFixturePack.Forecasters[0]);
 
@@ -237,7 +237,7 @@ public sealed class HandlerOutcomeTests(TevrinApiFactory factory)
     public async Task FR395_an_undeclared_metric_fails_the_stage_with_VALIDATION_and_records_nothing()
     {
         await using var app = App(factory, new ResolveScript { Outcomes = [new OutcomeObservation("hit", 1), new OutcomeObservation("rainfall_mm", 4)] });
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "scored");
 
         var runId = await RunAsync(app, fixture);
 

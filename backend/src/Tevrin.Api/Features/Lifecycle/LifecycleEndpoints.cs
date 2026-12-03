@@ -16,7 +16,7 @@ public static class LifecycleEndpoints
 {
     public static IEndpointRouteBuilder MapLifecycleEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/projects/{id:guid}/phase")
+        var group = app.MapGroup("/api/projects/{id:guid}/phase").ForSdlcProjectsOnly() // FR-442
             .WithTags("Lifecycle")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

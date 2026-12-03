@@ -954,6 +954,36 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("deployment_targets", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.EngineProjectMove", b =>
+                {
+                    b.Property<Guid>("SourceProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_project_id");
+
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<Guid>("EngineProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("engine_project_id");
+
+                    b.Property<DateTimeOffset>("MovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("moved_at");
+
+                    b.HasKey("SourceProjectId", "PackId")
+                        .HasName("pk_engine_project_moves");
+
+                    b.HasIndex("EngineProjectId")
+                        .HasDatabaseName("ix_engine_project_moves_engine_project_id");
+
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_engine_project_moves_pack_id");
+
+                    b.ToTable("engine_project_moves", (string)null);
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.ExecutionStep", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1611,6 +1641,66 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("managed_databases", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Slug")
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_packs");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_packs_created_by");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_packs_project_id")
+                        .HasFilter("project_id IS NOT NULL");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_packs_slug")
+                        .HasFilter("slug IS NOT NULL");
+
+                    b.ToTable("packs", (string)null);
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.PlatformConnection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1726,6 +1816,11 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("current_release_version_id");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
                     b.Property<string>("DevelopmentVersion")
                         .HasColumnType("text")
                         .HasColumnName("development_version");
@@ -1744,6 +1839,14 @@ namespace Tevrin.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("idea");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("sdlc")
+                        .HasColumnName("kind");
 
                     b.Property<DateTimeOffset?>("LastRollbackAt")
                         .HasColumnType("timestamp with time zone")
@@ -1776,6 +1879,10 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
+
+                    b.Property<Guid?>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
 
                     b.Property<string>("ReleasedVersion")
                         .HasColumnType("text")
@@ -1837,6 +1944,12 @@ namespace Tevrin.Infrastructure.Migrations
                     b.HasIndex("CurrentReleaseVersionId")
                         .HasDatabaseName("ix_projects_current_release_version_id");
 
+                    b.HasIndex("Kind")
+                        .HasDatabaseName("ix_projects_kind");
+
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_projects_pack_id");
+
                     b.HasIndex("StackPacks")
                         .HasDatabaseName("ix_projects_stack_packs");
 
@@ -1845,7 +1958,10 @@ namespace Tevrin.Infrastructure.Migrations
                     b.HasIndex("Status", "CurrentPhase")
                         .HasDatabaseName("ix_projects_status_current_phase");
 
-                    b.ToTable("projects", (string)null);
+                    b.ToTable("projects", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_projects_kind_pack_id", "(kind = 'sdlc') = (pack_id IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.ProjectGitSettings", b =>
@@ -4350,6 +4466,30 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasConstraintName("fk_deployment_targets_projects_project_id");
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.EngineProjectMove", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.Project", null)
+                        .WithMany()
+                        .HasForeignKey("EngineProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_engine_project_moves_projects_engine_project_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_engine_project_moves_packs_pack_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.Project", null)
+                        .WithMany()
+                        .HasForeignKey("SourceProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_engine_project_moves_projects_source_project_id");
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.ExecutionStep", b =>
                 {
                     b.HasOne("Tevrin.Domain.Entities.BuildCheck", null)
@@ -4464,6 +4604,21 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasConstraintName("fk_managed_databases_projects_project_id");
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackRecord", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_packs_users_created_by");
+
+                    b.HasOne("Tevrin.Domain.Entities.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_packs_projects_project_id");
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.PlatformConnection", b =>
                 {
                     b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
@@ -4472,6 +4627,15 @@ namespace Tevrin.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_platform_connections_users_user_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.Project", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_projects_packs_pack_id");
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.ProjectGitSettings", b =>

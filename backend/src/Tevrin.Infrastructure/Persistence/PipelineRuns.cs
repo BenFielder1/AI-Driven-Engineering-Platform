@@ -152,7 +152,8 @@ public static class PipelineRunBackfill
 }
 
 /// <summary>
-/// FR-292, FR-294 (D-0.7.0-8, D-0.7.0-28), as part of the <c>SaveChanges</c> of the change it follows:
+/// FR-292, FR-294 (D-0.7.0-8, D-0.7.0-28), as part of the <c>SaveChanges</c> of the change it follows (FR-440: for SDLC
+/// projects only):
 /// <list type="bullet">
 /// <item>Every new or changed project copies its phase, status, checkpoint, approval mode and review cycle onto the run of its
 /// current release version; that run update is in the same transaction as the project's. A version without a run (a new
@@ -207,7 +208,8 @@ public sealed class PipelineRunSyncInterceptor(PipelineRegistryHost? registry, T
         work.Projects.Count > 0 || work.Unlinked.Count > 0;
 
     private static (List<EntityEntry<Project>> Projects, List<EntityEntry> Unlinked) Work(TevrinDbContext db) =>
-        ([.. db.ChangeTracker.Entries<Project>().Where(e => e.State is EntityState.Added or EntityState.Modified)],
+        // FR-440: only SDLC projects have an SDLC run; engine and app projects are never synced.
+        ([.. db.ChangeTracker.Entries<Project>().Where(e => e.State is EntityState.Added or EntityState.Modified && e.Entity.Kind == ProjectKind.Sdlc)],
          [.. db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added && Linked.Contains(e.Metadata.ClrType) && e.Property(RunIdProperty).CurrentValue is null)]);
 
     private async Task SyncAsync(TevrinDbContext db, PipelineRegistryHost host, CancellationToken cancellationToken)

@@ -43,7 +43,7 @@ public static partial class ProjectSettingsEndpoints
             .WithSummary("Git, LLM and notification settings with secrets as set / not set flags (Owner).")
             .Produces<ProjectSettingsDto>();
 
-        group.MapPatch("/git", UpdateGitSettings)
+        group.MapPatch("/git", UpdateGitSettings).ForSdlcProjectsOnly() // FR-442
             .WithName("UpdateGitSettings")
             .WithSummary("Update the Git settings (Owner). A GitHub provider needs a https://github.com/<owner>/<repo> URL. Also sets the release settings: mergeStrategy (FR-65: tevrin_merges or manual) and tagPrefix (§4.10, FR-64: ^[A-Za-z0-9._/-]{0,20}$, else 400 VALIDATION; 409 CONFLICT while the version in development is awaiting_merge or a release attempt is in progress). mergeStrategy fast_forward and squash (FR-140) are Bitbucket only (400 VALIDATION elsewhere); a project leaving Bitbucket goes back to tevrin_merges. FR-136: connectionId re-binds a GitLab or Bitbucket project to the caller's own connection after Tevrin checks its access to the repository (GitLab Developer or higher, Bitbucket write or admin); the response shows the host instance, the repo and the binding (\"connected by <name>\"). A project can't move onto gitlab or bitbucket here (400 VALIDATION). FR-177: commitCreditEnabled turns the Co-authored-by trailer on later commits on or off.")
             .Produces<GitSettingsDto>()
@@ -59,7 +59,7 @@ public static partial class ProjectSettingsEndpoints
                 (StatusCodes.Status429TooManyRequests, "UPSTREAM_RATE_LIMITED (GitLab; Retry-After when sent)"),
                 (StatusCodes.Status502BadGateway, "UPSTREAM_ERROR (GitLab failed or couldn't be reached)"));
 
-        group.MapPost("/git/switch-to-app", SwitchGitToApp)
+        group.MapPost("/git/switch-to-app", SwitchGitToApp).ForSdlcProjectsOnly() // FR-442
             .WithName("SwitchGitToApp")
             .WithSummary("FR-83: move a github_pat project onto the Tevrin GitHub App (Owner): stores the installation and repository ids and drops the PAT. The caller's own GitHub connection must be able to push to the repo (403 FORBIDDEN otherwise; 409 GITHUB_NOT_CONNECTED without a connection). 409 GITHUB_APP_NOT_INSTALLED (extension installUrl) when the App can't access the repo.")
             .Produces<GitSettingsDto>()
@@ -90,7 +90,7 @@ public static partial class ProjectSettingsEndpoints
             .Produces<NotificationSettingsDto>()
             .ProducesValidationProblem();
 
-        group.MapPost("/git/test", TestGitConnection)
+        group.MapPost("/git/test", TestGitConnection).ForSdlcProjectsOnly() // FR-442
             .WithName("TestGitConnection")
             .WithSummary("Test the saved Git settings: repo reachable, writable, default branch exists (Owner). Never changes settings.")
             .Produces<GitTestResultDto>();

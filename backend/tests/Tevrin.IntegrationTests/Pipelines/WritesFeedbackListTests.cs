@@ -93,7 +93,7 @@ public sealed class WritesFeedbackListTests(TevrinApiFactory factory)
         var reviewer = new ScriptedResponder(
             "reviewer", """{ "worker_lessons": ["Check the units.", "Name the source."], "reviewer_lessons": ["Read the whole result first."] }""");
         await using var app = App(factory, new RecordingResponder("worker", "Summary."), reviewer);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "lessons");
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Contributor.Client.PostAsJsonAsync(
                 $"{fixture.Path}/pipeline-runs",

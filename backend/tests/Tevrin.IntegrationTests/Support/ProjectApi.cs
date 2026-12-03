@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Infrastructure.Persistence;
@@ -79,6 +80,35 @@ public static class ProjectApi
         await AddMemberInDbAsync(factory, project.Id, viewer.User!.Id, Tevrin.Domain.Access.ProjectRole.Viewer);
         return new ProjectFixture(project, owner, contributor, viewer, outsider);
     }
+
+    /// <summary>
+    /// FR-441, FR-443 (1.0.0): an engine project bound to the pack <paramref name="packId"/>, created by a fresh Owner through
+    /// <c>POST /api/engine-projects</c>, plus sessions for a Contributor, a Viewer and an outsider. Engine pipelines run
+    /// only in an engine project of their pack. The official packs are seeded by the migration; a test pack gets its
+    /// official <c>packs</c> row here.
+    /// </summary>
+    public static async Task<ProjectFixture> EngineFixtureAsync(WebApplicationFactory<Program> factory, string packId)
+    {
+        await EnsureOfficialPackAsync(factory, packId);
+        var owner = await ApiSession.RegisterAsync(factory);
+        var response = await owner.Client.PostAsJsonAsync(
+            "/api/engine-projects",
+            new { name = UniqueName(packId.Length > 20 ? packId[..20] : packId), source = new { type = "official", packId } },
+            Ct);
+        var project = await ReadAsync<ProjectDto>(response, HttpStatusCode.Created);
+        var contributor = await ApiSession.RegisterAsync(factory);
+        var viewer = await ApiSession.RegisterAsync(factory);
+        var outsider = await ApiSession.RegisterAsync(factory);
+        await AddMemberInDbAsync(factory, project.Id, contributor.User!.Id, Tevrin.Domain.Access.ProjectRole.Contributor);
+        await AddMemberInDbAsync(factory, project.Id, viewer.User!.Id, Tevrin.Domain.Access.ProjectRole.Viewer);
+        return new ProjectFixture(project, owner, contributor, viewer, outsider);
+    }
+
+    /// <summary>An official <c>packs</c> row whose slug is <paramref name="packId"/> (idempotent, safe in parallel).</summary>
+    public static Task EnsureOfficialPackAsync(WebApplicationFactory<Program> factory, string packId) =>
+        WithDbAsync(factory, db => db.Database.ExecuteSqlAsync(
+            $"INSERT INTO packs (id, kind, slug, title, created_at) VALUES ({Guid.CreateVersion7()}, 'official', {packId}, {packId}, now()) ON CONFLICT DO NOTHING",
+            Ct));
 }
 
 public sealed record ProjectFixture(ProjectDto Project, ApiSession Owner, ApiSession Contributor, ApiSession Viewer, ApiSession Outsider) : IDisposable

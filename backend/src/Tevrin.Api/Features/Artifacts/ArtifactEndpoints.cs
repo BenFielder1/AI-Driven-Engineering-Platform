@@ -21,7 +21,7 @@ public static class ArtifactEndpoints
 {
     public static IEndpointRouteBuilder MapArtifactEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/projects/{id:guid}/artifacts")
+        var group = app.MapGroup("/api/projects/{id:guid}/artifacts").ForSdlcProjectsOnly() // FR-442
             .WithTags("Artifacts")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

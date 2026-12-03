@@ -41,7 +41,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     public async Task FR352_the_4_76_example_a_running_run_keeps_v2_and_the_next_run_pins_v3()
     {
         await using var app = FixtureCvApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         await AddLockedAsync(fixture, "CV v1");
         var v2 = await AddLockedAsync(fixture, "CV v2");
 
@@ -77,7 +77,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     public async Task FR352_SOURCE_ARTIFACT_MISSING_when_the_fixture_cv_master_has_no_locked_version()
     {
         await using var app = FixtureCvApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var url = $"{fixture.Path}/pipeline-runs";
 
         var none = await Problems.AssertAsync(await fixture.Contributor.Client.PostAsJsonAsync(url, Start(), Ct), HttpStatusCode.Conflict, ErrorCodes.SourceArtifactMissing);
@@ -97,7 +97,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     public async Task FR352_project_scope_rows_have_no_run_or_release_version_and_stay_out_of_sdlc_lists()
     {
         await using var app = FixtureCvApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var locked = await AddLockedAsync(fixture, "CV v1");
         var draft = await AddAsync(fixture, "CV v2");
         Assert.Equal((2, 1, ArtifactStatus.Draft), (draft.Version, draft.ParentVersion, draft.Status));
@@ -141,7 +141,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     public async Task FR352_a_new_version_supersedes_open_drafts_and_an_older_draft_cannot_be_locked()
     {
         await using var app = FixtureCvApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var v1 = await AddAsync(fixture, "CV v1");
         await AddAsync(fixture, "CV v2");
 
@@ -166,7 +166,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
     public async Task FR352_artifact_endpoints_check_roles_keys_content_and_lock_rules()
     {
         await using var app = FixtureCvApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureCvPack.PipelineId);
         var versions = $"{ArtifactPath(fixture)}/versions";
 
         await Problems.AssertAsync(await fixture.Viewer.Client.PostAsJsonAsync(versions, new { content = "x" }, Ct), HttpStatusCode.Forbidden, ErrorCodes.Forbidden);

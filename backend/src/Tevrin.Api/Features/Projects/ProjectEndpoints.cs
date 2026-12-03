@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Auth;
@@ -14,12 +13,10 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Deployments;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
-using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Projects;
 using Tevrin.Domain.Releases;
 using Tevrin.Domain.Review;
 using Tevrin.Engine.Domain.Artifacts;
-using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Infrastructure.Git;
@@ -44,7 +41,7 @@ public static partial class ProjectEndpoints
 
         group.MapGet("/", ListProjects)
             .WithName("ListProjects")
-            .WithSummary("The caller's projects (every project for Admins), paged, with search by name, phase, status, has-a-version-in-development and pack (FR-117: the current version's stack composition uses that pack id, e.g. be-aspnet or deploy-vercel) filters and sorting. Rows carry the released and in-development version badges (FR-62) and, as history, the retired preset a migrated version was pinned to (FR-129).")
+            .WithSummary("The caller's projects (every project for Admins), paged. FR-440: SDLC projects unless kind=engine (kind=app lists nothing); rows carry kind and, for engine projects, their pack. Search by name, phase, status, has-a-version-in-development and pack (FR-117: the current version's stack composition uses that pack id, e.g. be-aspnet or deploy-vercel) filters and sorting. Rows carry the released and in-development version badges (FR-62) and, as history, the retired preset a migrated version was pinned to (FR-129).")
             .Produces<PagedResult<ProjectSummaryDto>>()
             .ProducesValidationProblem();
 
@@ -82,7 +79,7 @@ public static partial class ProjectEndpoints
 
         group.MapPatch("/{id:guid}", UpdateProject)
             .WithName("UpdateProject")
-            .WithSummary("Edit name, approval mode, threshold and limits (Owner). 409 CONFLICT on a concurrent edit.")
+            .WithSummary("Edit name, description (FR-441), approval mode, threshold and limits (Owner). 409 CONFLICT on a concurrent edit.")
             .Produces<ProjectDto>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -103,179 +100,6 @@ public static partial class ProjectEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         return app;
-    }
-
-    private static async Task<Ok<PagedResult<ProjectSummaryDto>>> ListProjects(
-        ICurrentUser currentUser,
-        SystemRoleLookup roles,
-        TevrinDbContext db,
-        Infrastructure.Stack.IStackCatalog catalog,
-        CancellationToken cancellationToken,
-        [Range(1, int.MaxValue)] int page = 1,
-        [Range(1, ProjectLimits.MaxPageLimit)] int limit = 20,
-        [MaxLength(ProjectLimits.SearchMaxLength)] string? search = null,
-        [WireEnum(typeof(Phase))] string? phase = null,
-        [WireEnum(typeof(ProjectStatus))] string? status = null,
-        bool? hasDevelopmentVersion = null,
-        [MaxLength(ProjectLimits.PackMaxLength)] string? pack = null,
-        [WireEnum(typeof(ProjectSortBy))] string sortBy = "updated",
-        [WireEnum(typeof(SortOrder))] string sortOrder = "desc")
-    {
-        var userId = currentUser.RequiredUserId;
-        var query = await FilteredAsync(db, roles, userId, search, phase, status, hasDevelopmentVersion, pack, cancellationToken);
-
-        var total = await query.CountAsync(cancellationToken);
-        var skip = (long)(page - 1) * limit;
-        if (skip >= total)
-        {
-            return TypedResults.Ok(new PagedResult<ProjectSummaryDto>([], page, limit, total));
-        }
-
-        var descending = EnumStrings.Parse<SortOrder>(sortOrder) == SortOrder.Desc;
-        var ordered = EnumStrings.Parse<ProjectSortBy>(sortBy) switch
-        {
-            ProjectSortBy.Created => descending ? query.OrderByDescending(p => p.CreatedAt) : query.OrderBy(p => p.CreatedAt),
-            ProjectSortBy.Name => descending ? query.OrderByDescending(p => p.Name) : query.OrderBy(p => p.Name),
-            _ => descending ? query.OrderByDescending(p => p.UpdatedAt) : query.OrderBy(p => p.UpdatedAt),
-        };
-        ordered = descending ? ordered.ThenByDescending(p => p.Id) : ordered.ThenBy(p => p.Id);
-
-        var rows = await ordered
-            .Skip((int)skip)
-            .Take(limit)
-            .Select(p => new
-            {
-                p.Id,
-                p.Name,
-                p.Slug,
-                p.CurrentPhase,
-                p.Status,
-                p.Checkpoint,
-                p.ReleasedVersion,
-                p.DevelopmentVersion,
-                p.ApprovalMode,
-                MyRole = db.ProjectMembers.Where(m => m.ProjectId == p.Id && m.UserId == userId).Select(m => (ProjectRole?)m.Role).FirstOrDefault(),
-                p.CreatedAt,
-                p.UpdatedAt,
-                p.StackPacks,
-                Preset = db.ReleaseVersions
-                    .Where(v => v.ProjectId == p.Id)
-                    .OrderByDescending(v => v.Id == p.CurrentReleaseVersionId)
-                    .ThenByDescending(v => v.CreatedAt)
-                    .ThenByDescending(v => v.Id)
-                    .Select(v => new { v.PresetId, v.PresetVersion })
-                    .FirstOrDefault(),
-            })
-            .ToListAsync(cancellationToken);
-        var items = rows.Select(r =>
-        {
-            var pinned = Stack.RetiredPresets.Describe(catalog, r.Preset?.PresetId, r.Preset?.PresetVersion);
-            return new ProjectSummaryDto(
-                r.Id,
-                r.Name,
-                r.Slug,
-                r.CurrentPhase,
-                r.Status,
-                r.Checkpoint,
-                r.ReleasedVersion,
-                r.DevelopmentVersion,
-                r.ApprovalMode,
-                r.MyRole,
-                r.CreatedAt,
-                r.UpdatedAt,
-                pinned.PresetId,
-                pinned.PresetName,
-                pinned.PresetVersion,
-                [.. r.StackPacks]);
-        }).ToList();
-        return TypedResults.Ok(new PagedResult<ProjectSummaryDto>(items, page, limit, total));
-    }
-
-    private static async Task<Ok<ProjectKpisDto>> GetProjectKpis(
-        ICurrentUser currentUser,
-        SystemRoleLookup roles,
-        TevrinDbContext db,
-        CancellationToken cancellationToken,
-        [MaxLength(ProjectLimits.SearchMaxLength)] string? search = null,
-        [WireEnum(typeof(Phase))] string? phase = null,
-        [WireEnum(typeof(ProjectStatus))] string? status = null,
-        bool? hasDevelopmentVersion = null,
-        [MaxLength(ProjectLimits.PackMaxLength)] string? pack = null)
-    {
-        var query = await FilteredAsync(db, roles, currentUser.RequiredUserId, search, phase, status, hasDevelopmentVersion, pack, cancellationToken);
-
-        // One aggregate query over the filtered projects; the gate count is a correlated subquery per project row in SQL.
-        var counts = await query
-            .GroupBy(_ => 1)
-            .Select(g => new
-            {
-                Total = g.Count(),
-                Active = g.Count(p => p.Status != ProjectStatus.Released),
-                InReview = g.Count(p => p.Status == ProjectStatus.Reviewing),
-                Released = g.Count(p => p.Status == ProjectStatus.Released),
-                AwaitingGates = g.Sum(p => db.ApprovalGates.Count(gate => gate.ProjectId == p.Id && gate.ReleaseVersionId != null && gate.Status == GateStatus.Pending)),
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        return TypedResults.Ok(counts is null
-            ? new ProjectKpisDto(0, 0, 0, 0, 0)
-            : new ProjectKpisDto(counts.Total, counts.Active, counts.InReview, counts.AwaitingGates, counts.Released));
-    }
-
-    /// <summary>
-    /// The projects the caller sees (members; Admins: every project) matching the list filters — shared by the list and
-    /// its KPI row (§7.2) so both count the same projects.
-    /// </summary>
-    private static async Task<IQueryable<Project>> FilteredAsync(
-        TevrinDbContext db,
-        SystemRoleLookup roles,
-        Guid userId,
-        string? search,
-        string? phase,
-        string? status,
-        bool? hasDevelopmentVersion,
-        string? pack,
-        CancellationToken cancellationToken)
-    {
-        var isAdmin = await roles.GetAsync(userId, cancellationToken) == SystemRole.Admin;
-
-        var query = db.Projects.AsNoTracking();
-        if (!isAdmin)
-        {
-            query = query.Where(p => db.ProjectMembers.Any(m => m.ProjectId == p.Id && m.UserId == userId));
-        }
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var pattern = $"%{EscapeLike(search.Trim())}%";
-            query = query.Where(p => EF.Functions.ILike(p.Name, pattern, "\\"));
-        }
-
-        if (phase is not null)
-        {
-            var wanted = EnumStrings.Parse<Phase>(phase);
-            query = query.Where(p => p.CurrentPhase == wanted);
-        }
-
-        if (status is not null)
-        {
-            var wanted = EnumStrings.Parse<ProjectStatus>(status);
-            query = query.Where(p => p.Status == wanted);
-        }
-
-        // FR-62: the denormalised development_version column keeps this filter (and the badges) cheap.
-        if (hasDevelopmentVersion is { } hasDevelopment)
-        {
-            query = hasDevelopment ? query.Where(p => p.DevelopmentVersion != null) : query.Where(p => p.DevelopmentVersion == null);
-        }
-
-        // FR-117, §5: projects whose current version's composition uses the pack (the denormalised, GIN-indexed stack_packs).
-        if (!string.IsNullOrWhiteSpace(pack))
-        {
-            var wanted = pack.Trim();
-            query = query.Where(p => p.StackPacks.Contains(wanted));
-        }
-
-        return query;
     }
 
     private static async Task<Results<Created<ProjectDto>, ValidationProblem, ProblemHttpResult>> CreateProject(
@@ -385,7 +209,8 @@ public static partial class ProjectEndpoints
                 grant.Value.ProjectRole,
                 await presets.ForProjectAsync(id, cancellationToken),
                 await DeploymentsEnabledAsync(db, id, cancellationToken),
-                await migrations.HasMigrationStepAsync(id, DeploymentEnvironment.Preview, cancellationToken)));
+                await migrations.HasMigrationStepAsync(id, DeploymentEnvironment.Preview, cancellationToken),
+                await ProjectPacks.DtoAsync(db, project.PackId, cancellationToken)));
     }
 
     private static async Task<Results<Ok<ProjectDto>, ValidationProblem, ProblemHttpResult>> UpdateProject(
@@ -441,6 +266,13 @@ public static partial class ProjectEndpoints
             changes.Add("name");
         }
 
+        // FR-441, FR-442: the description (an empty string clears it).
+        if (request.Description is { } sent && (string.IsNullOrWhiteSpace(sent) ? null : sent.Trim()) is var description && description != project.Description)
+        {
+            project.Description = description;
+            changes.Add("description");
+        }
+
         Set("approvalMode", project.ApprovalMode, request.ApprovalMode, v => project.ApprovalMode = v);
         Set("complianceThreshold", project.ComplianceThreshold, request.ComplianceThreshold, v => project.ComplianceThreshold = v);
         Set("maxFilesPerStep", project.MaxFilesPerStep, request.MaxFilesPerStep, v => project.MaxFilesPerStep = v);
@@ -479,7 +311,8 @@ public static partial class ProjectEndpoints
             grant.Value.ProjectRole,
             await presets.ForProjectAsync(id, cancellationToken),
             await DeploymentsEnabledAsync(db, id, cancellationToken),
-            await migrations.HasMigrationStepAsync(id, DeploymentEnvironment.Preview, cancellationToken)));
+            await migrations.HasMigrationStepAsync(id, DeploymentEnvironment.Preview, cancellationToken),
+            await ProjectPacks.DtoAsync(db, project.PackId, cancellationToken)));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteProject(
@@ -668,11 +501,6 @@ public static partial class ProjectEndpoints
 
     internal static ProblemHttpResult ConcurrentEdit() =>
         ApiProblems.Of(ErrorCodes.Conflict, "The project was changed by someone else. Reload and try again.");
-
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("%", "\\%", StringComparison.Ordinal)
-            .Replace("_", "\\_", StringComparison.Ordinal);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Project {ProjectId} updated ({Changes})")]
     private static partial void LogUpdated(ILogger logger, Guid projectId, List<string> changes);

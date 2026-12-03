@@ -71,4 +71,8 @@ public static class EngineErrorCodes
     /// <summary>FR-374, §4.83, §6 (409): the run has no prediction to score for a declared outcome (no completed target
     /// stage, or its prediction is missing or outside [0, 1]).</summary>
     public const string OutcomeTargetMissing = "OUTCOME_TARGET_MISSING";
+
+    /// <summary>FR-443, §4.101, §6 (409, 1.0.0): the pipeline can't run on this kind of project (a non-SDLC pipeline on an SDLC
+    /// project or on an engine project bound to another pack; the SDLC pipeline on an engine project).</summary>
+    public const string ProjectKindMismatch = "PROJECT_KIND_MISMATCH";
 }

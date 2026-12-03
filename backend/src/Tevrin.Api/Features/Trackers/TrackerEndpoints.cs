@@ -72,7 +72,7 @@ public static class TrackerEndpoints
                 (StatusCodes.Status429TooManyRequests, RateLimited429),
                 (StatusCodes.Status502BadGateway, Upstream502));
 
-        var sources = app.MapGroup("/api/projects/{id:guid}/sources")
+        var sources = app.MapGroup("/api/projects/{id:guid}/sources").ForSdlcProjectsOnly() // FR-442
             .WithTags("Sources")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

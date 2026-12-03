@@ -102,7 +102,7 @@ public sealed partial class TriggerTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(MondayBeforeSix);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
         var created = await ProjectApi.ReadAsync<PipelineScheduleDto>(
             await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-schedules", Schedule(), Ct), HttpStatusCode.Created);
         Assert.Equal(new DateTimeOffset(2030, 12, 2, 6, 0, 0, TimeSpan.Zero), created.NextFireAt);
@@ -134,7 +134,7 @@ public sealed partial class TriggerTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(MondayBeforeSix);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
         await ProjectApi.ReadAsync<PipelineScheduleDto>(
             await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-schedules", Schedule(), Ct), HttpStatusCode.Created);
 
@@ -152,7 +152,7 @@ public sealed partial class TriggerTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(MondayBeforeSix);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
         var path = $"{fixture.Path}/pipeline-schedules";
 
         await Problems.AssertAsync(await fixture.Owner.Client.PostAsJsonAsync(path, Schedule(cron: "0 6 * *"), Ct), HttpStatusCode.BadRequest, ErrorCodes.ScheduleInvalid);
@@ -161,7 +161,7 @@ public sealed partial class TriggerTests(TevrinApiFactory factory)
         await Problems.AssertAsync(
             await fixture.Owner.Client.PostAsJsonAsync(path, Schedule(pipelineId: FixtureTriggersPack.WebhookPipeline), Ct), HttpStatusCode.Conflict, ErrorCodes.TriggerNotSupported);
         await Problems.AssertAsync(
-            await fixture.Owner.Client.PostAsJsonAsync(path, Schedule(pipelineId: SdlcPack.PipelineId), Ct), HttpStatusCode.Conflict, ErrorCodes.RunControlledByHost);
+            await fixture.Owner.Client.PostAsJsonAsync(path, Schedule(pipelineId: SdlcPack.PipelineId), Ct), HttpStatusCode.Conflict, ErrorCodes.ProjectKindMismatch); // FR-443: the SDLC runs only in SDLC projects
         await Problems.AssertAsync(
             await fixture.Owner.Client.PostAsJsonAsync(path, Schedule(pipelineId: "no-such-pipeline"), Ct), HttpStatusCode.NotFound, ErrorCodes.NotFound);
         await Problems.AssertAsync(
@@ -192,7 +192,7 @@ public sealed partial class TriggerTests(TevrinApiFactory factory)
         // when no session is valid).
         var clock = new TriggerClock(DateTimeOffset.UtcNow);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
         var webhook = await CreateWebhookAsync(fixture);
         await ProjectApi.WithDbAsync(app, async db =>
         {
@@ -244,7 +244,7 @@ public sealed partial class TriggerTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(MondayBeforeSix);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
         var created = await CreateWebhookAsync(fixture);
         Assert.StartsWith("whsec_", created.Secret, StringComparison.Ordinal);
         Assert.Equal($"/api/hooks/pipelines/{created.Id}", new Uri(created.Url).AbsolutePath);
@@ -289,7 +289,7 @@ public sealed partial class TriggerTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(MondayBeforeSix);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
         var path = $"{fixture.Path}/pipeline-webhooks";
         await Problems.AssertAsync(
             await fixture.Owner.Client.PostAsJsonAsync(path, new { pipelineId = FixtureTriggersPack.ScheduledPipeline }, Ct), HttpStatusCode.Conflict, ErrorCodes.TriggerNotSupported);
@@ -324,7 +324,7 @@ public sealed partial class TriggerTests(TevrinApiFactory factory)
         // Mon 5 Jul 2027 (BST); signed in at the fake time, which never goes back before the sign-in.
         var clock = new TriggerClock(new DateTimeOffset(2027, 7, 5, 4, 59, 0, TimeSpan.Zero));
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
         var created = await ProjectApi.ReadAsync<PipelineScheduleDto>(
             await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-schedules", Schedule(), Ct), HttpStatusCode.Created);
         Assert.Equal(new DateTimeOffset(2027, 7, 5, 5, 0, 0, TimeSpan.Zero), created.NextFireAt);

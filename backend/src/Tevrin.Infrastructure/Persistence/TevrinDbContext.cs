@@ -28,6 +28,12 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
 
     public DbSet<ProjectMembership> ProjectMembers => Set<ProjectMembership>();
 
+    /// <summary>§5 <c>packs</c> (1.0.0): the packs engine and app projects run.</summary>
+    public DbSet<PackRecord> Packs => Set<PackRecord>();
+
+    /// <summary>FR-444 <c>engine_project_moves</c>.</summary>
+    public DbSet<EngineProjectMove> EngineProjectMoves => Set<EngineProjectMove>();
+
     public DbSet<ProjectGitSettings> ProjectGitSettings => Set<ProjectGitSettings>();
 
     public DbSet<ProjectLlmSettings> ProjectLlmSettings => Set<ProjectLlmSettings>();
@@ -123,6 +129,8 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
         MapEnum<ProjectRole>(configurationBuilder);
         MapEnum<Phase>(configurationBuilder);
         MapEnum<ProjectStatus>(configurationBuilder);
+        MapEnum<Engine.Domain.Pipelines.ProjectKind>(configurationBuilder);
+        MapEnum<PackKind>(configurationBuilder);
         MapEnum<StepStatus>(configurationBuilder);
         MapEnum<StepOrigin>(configurationBuilder);
         MapEnum<BuildCheckStatus>(configurationBuilder);

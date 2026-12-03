@@ -28,20 +28,23 @@ public sealed record StartPipelineRun(
 /// <summary>
 /// FR-331, D-0.8.0-18: starts engine-controlled runs, for the start endpoint and (from step c) schedule and webhook
 /// triggers. The open-run check and the insert run in one transaction under a transaction-scoped advisory lock on
-/// (project, pipeline) (<see cref="RunStartLock"/>), so two concurrent starts give one run.
+/// (project, pipeline) (<see cref="RunStartLock"/>), so two concurrent starts give one run. FR-443: the kind rule is
+/// checked through the host's <see cref="IProjectPackBindings"/> (when it registers one) for every start.
 /// </summary>
 public sealed class PipelineRunStarter(
     IEngineDbContext db,
     PipelineRegistry registry,
     ArtifactSchemas schemas,
     JobEnqueuer jobs,
-    TimeProvider time)
+    TimeProvider time,
+    IProjectPackBindings? bindings = null)
 {
     /// <summary>
     /// Creates the run (no subject, pinned to the pipeline's current definition hash, at its first start stage, checkpoint 1),
     /// pins the newest locked version of each project-scope artifact (FR-352), stores each input as version 1 of its
     /// artifact (locked, owned by the run) and queues the driver. Errors:
-    /// <c>NOT_FOUND</c> (unknown pipeline), <c>RUN_CONTROLLED_BY_HOST</c>, <c>VALIDATION</c> (undeclared input key or approval
+    /// <c>NOT_FOUND</c> (unknown pipeline), <c>PROJECT_KIND_MISMATCH</c> (FR-443), <c>RUN_CONTROLLED_BY_HOST</c>,
+    /// <c>VALIDATION</c> (undeclared input key or approval
     /// mode the definition doesn't offer), <c>INPUT_INVALID</c> (details: the failing paths), <c>RUN_ALREADY_ACTIVE</c>,
     /// <c>SOURCE_ARTIFACT_MISSING</c> (a project-scope artifact has no locked version).
     /// </summary>
@@ -51,6 +54,12 @@ public sealed class PipelineRunStarter(
         if (!registry.TryGet(request.PipelineId, out var loaded) || loaded.Definition is not { } definition)
         {
             return Result.Failure<PipelineRun>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{request.PipelineId}' was not found."));
+        }
+
+        // FR-443: before the run-control check, so the SDLC pipeline on an engine project is a kind mismatch.
+        if (await ProjectKindCheck.CheckAsync(bindings, request.ProjectId, loaded, cancellationToken) is { } mismatch)
+        {
+            return Result.Failure<PipelineRun>(mismatch);
         }
 
         if (loaded.RunControl == RunControl.Host)

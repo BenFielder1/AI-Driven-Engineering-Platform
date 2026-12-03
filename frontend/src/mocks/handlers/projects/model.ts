@@ -89,6 +89,8 @@ export function seedProject(
     id: nextId(),
     name: 'Inventory tracker',
     slug: 'inventory-tracker',
+    // FR-440: seeded projects are SDLC projects unless a test says otherwise.
+    kind: 'sdlc',
     idea: 'Track stock levels across warehouses.',
     currentPhase: 'refinement',
     status: 'active',
@@ -186,6 +188,9 @@ export function projectDto(project: StoredProject, userId: string): Project {
     deploymentsEnabled: p.deployment?.targets.some((t) => t.resourceId !== null || t.status !== 'not_configured') ?? false,
     stackPacks: p.stackPacks,
     previewMigrationsEnabled: p.previewMigrationsEnabled ?? false,
+    kind: p.kind,
+    description: p.description ?? null,
+    pack: p.pack ?? null,
   }
 }
 
@@ -206,6 +211,9 @@ export function toSummary(project: StoredProject, userId: string): Summary {
     myRole: roleOf(project, userId),
     ...presetFields(project),
     stackPacks: project.stackPacks,
+    kind: project.kind,
+    description: project.description ?? null,
+    pack: project.pack ?? null,
   }
 }
 

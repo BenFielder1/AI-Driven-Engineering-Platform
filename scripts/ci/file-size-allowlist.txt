@@ -9,8 +9,7 @@ backend/src/Tevrin.Api/Agents/ExecutionJobHandler.cs 697
 backend/src/Tevrin.Api/Features/Artifacts/ArtifactService.cs 873
 backend/src/Tevrin.Api/Features/Deployments/DeploymentEndpoints.cs 828
 backend/src/Tevrin.Api/Features/Projects/ProjectCreator.cs 750
-backend/src/Tevrin.Api/Features/Projects/ProjectDtos.cs 718
-backend/src/Tevrin.Api/Features/Projects/ProjectEndpoints.cs 682
+backend/src/Tevrin.Api/Features/Projects/ProjectDtos.cs 687
 backend/src/Tevrin.Api/Features/Projects/ProjectSettingsEndpoints.cs 836
 backend/src/Tevrin.Api/Features/Review/ReviewJob.cs 949
 backend/src/Tevrin.Domain/Deployments/DeploymentEnvInventory.cs 627

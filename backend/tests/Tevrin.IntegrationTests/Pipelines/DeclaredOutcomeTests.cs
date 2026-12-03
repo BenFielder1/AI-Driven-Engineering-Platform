@@ -43,7 +43,7 @@ public sealed class DeclaredOutcomeTests(TevrinApiFactory factory)
     public async Task FR374_section_4_83_example_interview_1_scores_0_09_then_0_scores_0_49_and_supersedes_the_first()
     {
         await using var app = Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await RunAsync(app, fixture);
         var outcomes = $"/api/pipeline-runs/{run.Id}/outcomes";
         var assessor = await ProjectApi.WithDbAsync(app, db => db.AgentRuns.AsNoTracking()
@@ -86,7 +86,7 @@ public sealed class DeclaredOutcomeTests(TevrinApiFactory factory)
     public async Task FR374_an_undeclared_metric_or_a_brier_value_outside_0_and_1_is_VALIDATION_and_a_viewer_is_FORBIDDEN()
     {
         await using var app = Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await RunAsync(app, fixture);
         var outcomes = $"/api/pipeline-runs/{run.Id}/outcomes";
 
@@ -107,7 +107,7 @@ public sealed class DeclaredOutcomeTests(TevrinApiFactory factory)
     public async Task FR374_a_run_vetoed_at_the_scout_is_OUTCOME_TARGET_MISSING()
     {
         await using var app = Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await RunAsync(app, fixture, "DUPLICATE: Engineer at Acme.");
         var vetoed = await ProjectApi.WithDbAsync(app, db => db.PipelineRuns.AsNoTracking().SingleAsync(r => r.Id == run.Id, Ct));
         Assert.Equal((GenericRunStatus.Completed, "scout", "vetoed"), (vetoed.Status, vetoed.CurrentStage, vetoed.Outcome));
@@ -122,7 +122,7 @@ public sealed class DeclaredOutcomeTests(TevrinApiFactory factory)
     public async Task FR374_the_free_form_body_is_unchanged_on_a_pipeline_with_declared_outcomes()
     {
         await using var app = Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await RunAsync(app, fixture);
         var scout = await ProjectApi.WithDbAsync(app, db => db.AgentRuns.AsNoTracking().SingleAsync(r => r.PipelineRunId == run.Id && r.Agent == "scout", Ct));
 
@@ -163,7 +163,7 @@ public sealed class DeclaredOutcomeTests(TevrinApiFactory factory)
     public async Task FR374_an_invalidated_target_output_is_OUTCOME_TARGET_MISSING_until_the_stage_reruns()
     {
         await using var app = Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await RunAsync(app, fixture);
         foreach (var status in new[] { ArtifactStatus.Invalidated, ArtifactStatus.Rejected, ArtifactStatus.Corrupted })
         {
@@ -187,7 +187,7 @@ public sealed class DeclaredOutcomeTests(TevrinApiFactory factory)
     public async Task FR374_a_run_pinned_to_an_unknown_definition_is_DEFINITION_UNAVAILABLE()
     {
         await using var app = Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await RunAsync(app, fixture);
         var hash = new string('e', 64);
         await ProjectApi.WithDbAsync(app, async db =>

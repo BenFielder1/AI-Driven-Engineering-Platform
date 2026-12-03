@@ -57,7 +57,7 @@ public sealed partial class FollowUpTests(TevrinApiFactory factory)
     public async Task FR354_completing_a_run_queues_one_delayed_job_per_duration_at_completed_at_plus_after()
     {
         await using var app = App(factory, new RecordingResponder("grader", "Grade: B."));
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
 
         var run = await CompletedRunAsync(app, fixture);
 
@@ -85,7 +85,7 @@ public sealed partial class FollowUpTests(TevrinApiFactory factory)
     {
         var grader = new RecordingResponder("grader", "Grade: B.");
         await using var app = App(factory, grader);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await CompletedRunAsync(app, fixture);
         var worker = Assert.Single(await AgentJobs.RunsAsync(app, fixture.Project.Id), r => r.PipelineRunId == run.Id && r.Agent == "worker");
         await ProjectApi.ReadAsync<OutcomeScoreDto>(
@@ -135,7 +135,7 @@ public sealed partial class FollowUpTests(TevrinApiFactory factory)
     {
         var grader = new RecordingResponder("grader", "Grade: B.");
         await using var app = App(factory, grader);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await CompletedRunAsync(app, fixture);
         var followUps = await FixtureLinearApp.QueuedFollowUpJobsAsync(app, fixture.Project.Id);
         var first = followUps.Single(j => LabelOf(j) == "followup:1d");
@@ -166,7 +166,7 @@ public sealed partial class FollowUpTests(TevrinApiFactory factory)
     public async Task FR354_a_run_cancelled_before_it_completes_schedules_no_followups()
     {
         await using var app = App(factory, new RecordingResponder("grader", "Grade: B."));
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var run = await StartAsync(fixture);
 
         var cancelled = await ProjectApi.ReadAsync<PipelineRunDto>(await fixture.Owner.Client.PostAsync($"/api/pipeline-runs/{run.Id}/cancel", null, Ct));

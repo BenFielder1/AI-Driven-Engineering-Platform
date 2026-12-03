@@ -39,6 +39,10 @@ public static class DependencyInjection
         // worker (registered later). FR-435 removed the 0.1.0 last4 and 0.6.1 pipeline-run start-up backfills (D-1.0.0-48).
         services.AddHostedService<SdlcRunRepinService>();
 
+        // FR-444, §4.102 (1.0.0): each SDLC project's runs of the official packs move into engine projects, once, after
+        // migrations and before the job worker.
+        services.AddHostedService<EngineProjectMoveService>();
+
         // LLM provider configuration (FR-22): defaults and which providers have a system key.
         services.AddOptions<LlmOptions>()
             .BindConfiguration(LlmOptions.SectionName)

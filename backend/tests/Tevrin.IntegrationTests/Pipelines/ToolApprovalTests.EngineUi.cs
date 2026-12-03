@@ -11,7 +11,7 @@ public sealed partial class ToolApprovalTests
     {
         var turns = new FakeTurnLog();
         await using var app = App(factory, turns);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var (run, gate) = await PendingAsync(app, fixture);
         var executor = await ExecutorRunAsync(app, run.Id);
 

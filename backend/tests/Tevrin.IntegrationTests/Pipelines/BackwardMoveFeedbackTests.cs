@@ -48,7 +48,7 @@ public sealed class BackwardMoveFeedbackTests(TevrinApiFactory factory)
         var researcher = new RecordingResponder("researcher", "# Notes\n\nTides follow the moon.");
         var editor = new ScriptedResponder("editor", $$"""{ "route": "research", "route_reason": "{{Reason}}" }""", """{ "route": "continue" }""");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), researcher, editor);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Editorial, new { topic = "Tides" });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -81,7 +81,7 @@ public sealed class BackwardMoveFeedbackTests(TevrinApiFactory factory)
         var writer = new RecordingResponder("writer", "# Draft\n\nThe tides.");
         var editor = new ScriptedResponder("editor", "# Edit\n\nroute: write\n", "# Edited\n\nroute: continue\n");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), writer, editor);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Editorial, new { topic = "Tides" });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -97,7 +97,7 @@ public sealed class BackwardMoveFeedbackTests(TevrinApiFactory factory)
         var trader = new RecordingResponder("trader", "# Proposal\n\nBuy ACME.");
         var risk = new ScriptedResponder("risk-manager", """{ "findings": ["K1: size 8% > 5%"] }""", Approve);
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), trader, new ScriptedResponder("sizer", """{ "size": 8 }"""), risk);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Veto, new { signal = "Buy ACME." });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -132,7 +132,7 @@ public sealed class BackwardMoveFeedbackTests(TevrinApiFactory factory)
             """{ "route": "write", "route_reason": "Add a source." }""",
             """{ "route": "continue" }""");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), writer, editor);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Editorial, new { topic = "Tides" });
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);

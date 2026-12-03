@@ -60,7 +60,7 @@ public sealed partial class ParallelDriverTests(TevrinApiFactory factory)
     public async Task FR343_both_branches_run_at_once_and_the_join_moves_the_run_to_the_decision()
     {
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Parallel);
 
         var branchJobs = await EnterGroupAsync(app, fixture.Project.Id, runId);
@@ -95,7 +95,7 @@ public sealed partial class ParallelDriverTests(TevrinApiFactory factory)
     public async Task FR343_section_4_64_a_failed_branch_holds_back_the_other_branchs_next_stage_until_a_retry()
     {
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.ParallelFail);
         var branchJobs = await EnterGroupAsync(app, fixture.Project.Id, runId);
 
@@ -127,7 +127,7 @@ public sealed partial class ParallelDriverTests(TevrinApiFactory factory)
     public async Task FR343_with_continue_the_join_completes_with_the_failed_branch_marked()
     {
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.ParallelContinue);
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -145,7 +145,7 @@ public sealed partial class ParallelDriverTests(TevrinApiFactory factory)
     public async Task FR343_cancelling_a_run_in_a_group_cancels_every_branch_job()
     {
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Parallel);
         var branchJobs = await EnterGroupAsync(app, fixture.Project.Id, runId);
 

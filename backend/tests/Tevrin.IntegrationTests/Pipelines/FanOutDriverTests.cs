@@ -69,7 +69,7 @@ public sealed class FanOutDriverTests(TevrinApiFactory factory)
     {
         var (app, forecasters, aggregator) = App(factory, 0.20, 0.50, 0.70);
         await using var _ = app;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Forecast);
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -120,7 +120,7 @@ public sealed class FanOutDriverTests(TevrinApiFactory factory)
     {
         var (app, _, _) = App(factory, 0.40, 0.45, 0.50);
         await using var _app = app;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Forecast);
 
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -134,7 +134,7 @@ public sealed class FanOutDriverTests(TevrinApiFactory factory)
     {
         var (app, forecasters, aggregator) = App(factory, 0.20, 0.50, 0.70);
         await using var _ = app;
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.ForecastLeak);
 
         // The fan-out's own job opens one execution (and one job) per branch.

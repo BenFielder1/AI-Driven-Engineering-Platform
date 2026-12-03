@@ -16,7 +16,7 @@ public static class VersionEndpoints
 {
     public static IEndpointRouteBuilder MapVersionEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/projects/{id:guid}")
+        var group = app.MapGroup("/api/projects/{id:guid}").ForSdlcProjectsOnly() // FR-442
             .WithTags("Versions")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

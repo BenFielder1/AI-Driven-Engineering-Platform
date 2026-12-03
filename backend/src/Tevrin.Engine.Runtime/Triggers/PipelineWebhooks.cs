@@ -35,7 +35,8 @@ public sealed partial class PipelineWebhooks(
     IProjectApprovalModes projects,
     ISecretProtector protector,
     TimeProvider time,
-    ILogger<PipelineWebhooks> logger)
+    ILogger<PipelineWebhooks> logger,
+    IProjectPackBindings? bindings = null)
 {
     public const string SecretPrefix = "whsec_";
 
@@ -53,7 +54,7 @@ public sealed partial class PipelineWebhooks(
 
     public async Task<Result<CreatedWebhook>> CreateAsync(Guid projectId, string pipelineId, Guid? userId, CancellationToken cancellationToken)
     {
-        var pipeline = TriggerChecks.Pipeline(registry, pipelineId, TriggerKind.Webhook);
+        var pipeline = await TriggerChecks.PipelineForAsync(registry, bindings, projectId, pipelineId, TriggerKind.Webhook, cancellationToken);
         if (pipeline.IsFailure)
         {
             return Result.Failure<CreatedWebhook>(pipeline.Error!);

@@ -23,7 +23,7 @@ public sealed partial class TriggerTests
     {
         var clock = new TriggerClock(MondayBeforeSix);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
         var path = $"{fixture.Path}/pipeline-schedules";
 
         var created = await ProjectApi.ReadAsync<PipelineScheduleDto>(await fixture.Owner.Client.PostAsJsonAsync(path, Schedule(), Ct), HttpStatusCode.Created);
@@ -42,7 +42,7 @@ public sealed partial class TriggerTests
     {
         var clock = new TriggerClock(MondayBeforeSix);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
         var preview = $"{fixture.Path}/pipeline-schedules/preview";
 
         var shown = await ProjectApi.ReadAsync<PipelineSchedulePreviewDto>(
@@ -70,7 +70,7 @@ public sealed partial class TriggerTests
     {
         var clock = new TriggerClock(MondayBeforeSix);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
 
         var pipelines = await ProjectApi.ReadAsync<List<PipelineSummaryDto>>(await fixture.Viewer.Client.GetAsync("/api/pipelines", Ct));
         Assert.Equal(RunControl.Host, pipelines.Single(p => p.Id == SdlcPack.PipelineId).RunControl);

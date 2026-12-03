@@ -15,7 +15,7 @@ public sealed partial class MapDriverTests
     {
         var log = new QaLog();
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), log);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.QaHandlers, Transcripts(200, 5, 50, 150));
         await DriveAsync(app, fixture.Project.Id, runId);
         var viewer = fixture.Viewer.Client;
@@ -63,7 +63,7 @@ public sealed partial class MapDriverTests
         var scorer = new RecordingResponder("qa-scorer", "{\"score\": 4}");
         var summariser = new RecordingResponder("qa-summariser", "{\"mean\": 4.0, \"count\": 1}");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), scorer, summariser);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Qa, Transcripts(1));
         var run = await RunAsync(app, runId);
 
@@ -81,7 +81,7 @@ public sealed partial class MapDriverTests
         var scorer = new RecordingResponder("qa-scorer", "{\"score\": 4}");
         var summariser = new RecordingResponder("qa-summariser", "{\"mean\": 4.0, \"count\": 3}");
         await using var app = FixtureFlowApp.Create(factory, new PositionLimit(), scorer, summariser);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var runId = await StartAsync(fixture, FlowFixturePack.Qa, Transcripts(3));
         await DriveAsync(app, fixture.Project.Id, runId);
         var firstItems = await ItemsAsync(app, runId);

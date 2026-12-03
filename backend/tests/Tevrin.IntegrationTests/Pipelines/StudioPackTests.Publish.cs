@@ -21,7 +21,7 @@ public sealed partial class StudioPackTests
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, StudioPack.PackId);
         await SeedProfileAsync(fixture);
 
         var first = await RunAsync(app, fixture);
@@ -42,7 +42,7 @@ public sealed partial class StudioPackTests
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, StudioPack.PackId);
         await SeedProfileAsync(fixture);
 
         var runId = await StartAsync(fixture);
@@ -66,7 +66,7 @@ public sealed partial class StudioPackTests
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, StudioPack.PackId);
         await SeedProfileAsync(fixture);
 
         var old = await StartAsync(fixture);
@@ -87,7 +87,7 @@ public sealed partial class StudioPackTests
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, StudioPack.PackId);
         await SeedProfileAsync(fixture);
         var runId = await RunAsync(app, fixture);
         await PickAsync(app, fixture, runId, "v3");

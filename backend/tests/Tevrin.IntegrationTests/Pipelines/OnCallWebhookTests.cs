@@ -53,7 +53,7 @@ public sealed class OnCallWebhookTests(TevrinApiFactory factory)
     {
         var turns = new FakeTurnLog();
         await using var app = App(factory, turns);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var log = app.Services.GetRequiredService<OnCallLog>();
         var clock = app.Services.GetRequiredService<TimeProvider>();
 

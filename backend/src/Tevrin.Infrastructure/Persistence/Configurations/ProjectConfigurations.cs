@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Infrastructure.Persistence.Identity;
 
@@ -20,7 +21,8 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
 {
     public void Configure(EntityTypeBuilder<Project> builder)
     {
-        builder.ToTable("projects");
+        // FR-440, §5: an SDLC project has no pack; an engine or app project always has one.
+        builder.ToTable("projects", t => t.HasCheckConstraint("ck_projects_kind_pack_id", "(kind = 'sdlc') = (pack_id IS NULL)"));
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Name).HasMaxLength(200).IsRequired();
@@ -41,6 +43,15 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(p => p.TagPrefix).HasColumnType("text").HasDefaultValue(ReleaseVersion.DefaultTagPrefix).IsRequired();
         builder.PrimitiveCollection(p => p.StackPacks).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]").IsRequired();
         builder.Property(p => p.RowVersion).IsXminRowVersion();
+
+        // FR-440, §5 (1.0.0): existing rows become sdlc (the column default); engine and app projects name their pack.
+        builder.Property(p => p.Kind).HasDefaultValue(ProjectKind.Sdlc).IsRequired();
+        builder.Property(p => p.Description).HasMaxLength(EngineProjectRules.DescriptionMaxLength);
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(p => p.PackId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(p => p.PackId);
+
+        // FR-440: the projects list filters by kind (sdlc by default, or engine).
+        builder.HasIndex(p => p.Kind);
 
         // current_release_version_id points at the version the lifecycle state belongs to. Its FK (ON DELETE SET NULL) is
         // DEFERRABLE INITIALLY DEFERRED and created in SQL by the ReleaseVersions migration, not mapped as a relationship:

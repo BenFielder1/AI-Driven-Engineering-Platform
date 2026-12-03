@@ -29,7 +29,7 @@ public static class DeploymentEndpoints
 
     public static IEndpointRouteBuilder MapDeploymentEndpoints(this IEndpointRouteBuilder app)
     {
-        var settings = app.MapGroup("/api/projects/{id:guid}/settings/deployment")
+        var settings = app.MapGroup("/api/projects/{id:guid}/settings/deployment").ForSdlcProjectsOnly() // FR-442
             .WithTags("Deployments")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -120,7 +120,7 @@ public static class DeploymentEndpoints
                 (StatusCodes.Status404NotFound, "NOT_FOUND (project or group)"),
                 (StatusCodes.Status409Conflict, "INVALID_STATE (setup is running, or nothing needs a retry) or CONFLICT"));
 
-        var deployments = app.MapGroup("/api/projects/{id:guid}/deployments")
+        var deployments = app.MapGroup("/api/projects/{id:guid}/deployments").ForSdlcProjectsOnly() // FR-442
             .WithTags("Deployments")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

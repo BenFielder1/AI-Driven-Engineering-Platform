@@ -1,6 +1,7 @@
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Domain.Entities;
 
@@ -14,6 +15,15 @@ public sealed class Project
     public string Slug { get; set; } = string.Empty;
 
     public string Idea { get; set; } = string.Empty;
+
+    /// <summary>FR-440, §4.101: what the project is for; never changes. Existing rows are <c>sdlc</c>.</summary>
+    public ProjectKind Kind { get; init; } = ProjectKind.Sdlc;
+
+    /// <summary>FR-441: an optional description (engine projects).</summary>
+    public string? Description { get; set; }
+
+    /// <summary>FR-440, FR-441: the pack an engine or app project runs (<see cref="PackRecord"/>); <c>null</c> for SDLC projects.</summary>
+    public Guid? PackId { get; init; }
 
     public Phase CurrentPhase { get; set; } = Phase.Refinement;
 

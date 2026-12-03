@@ -104,6 +104,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddTevrinInfrastructure(builder.Configuration);
 builder.AddTevrinAuth();
 builder.Services.AddScoped<ProjectCreator>();
+builder.Services.AddScoped<EngineProjectCreator>(); // FR-441
 
 // The Tevrin GitHub App (FR-80–FR-83, FR-86): connections, the repo picker, project repositories and the manifest flow.
 builder.Services.AddScoped<GitHubConnections>();
@@ -231,6 +232,7 @@ app.MapAdminUserEndpoints();
 app.MapAdminOperationsEndpoints();
 app.MapAdminIntegrationEndpoints();
 app.MapProjectEndpoints();
+app.MapEngineProjectEndpoints(); // FR-441
 app.MapProjectMemberEndpoints();
 app.MapProjectSettingsEndpoints();
 app.MapDeploymentEndpoints();

@@ -27,7 +27,7 @@ public sealed class RunControlTests(TevrinApiFactory factory)
     public async Task FR331_FR332_fixture_linear_runs_both_agents_stops_at_the_gate_and_completes_after_approval()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Contributor.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", Start(), Ct), HttpStatusCode.Created);
         Assert.Equal((FixtureLinearPack.PipelineId, "draft", 1), (run.PipelineId, run.CurrentStage, run.Checkpoint));
@@ -74,7 +74,7 @@ public sealed class RunControlTests(TevrinApiFactory factory)
     public async Task FR332_a_redelivered_stage_run_job_runs_no_agent_again()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", Start(), Ct), HttpStatusCode.Created);
         var first = Assert.Single(await FixtureLinearApp.QueuedDriverJobsAsync(app, fixture.Project.Id));
@@ -91,7 +91,7 @@ public sealed class RunControlTests(TevrinApiFactory factory)
     public async Task FR333_an_owner_cancels_a_run_its_jobs_are_cancelled_and_a_second_cancel_is_RUN_NOT_ACTIVE()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", Start(), Ct), HttpStatusCode.Created);
         var cancel = $"/api/pipeline-runs/{run.Id}/cancel";
@@ -112,7 +112,7 @@ public sealed class RunControlTests(TevrinApiFactory factory)
     public async Task FR333_rollback_to_an_invalid_checkpoint_is_INVALID_TARGET_VERSION_and_a_valid_one_re_enters_its_stage()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", Start(), Ct), HttpStatusCode.Created);
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -129,7 +129,7 @@ public sealed class RunControlTests(TevrinApiFactory factory)
     public async Task FR335_a_run_without_its_input_waits_on_input_and_continues_when_it_is_submitted()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Contributor.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", new { pipelineId = FixtureLinearPack.PipelineId, approvalMode = "advisory" }, Ct),
             HttpStatusCode.Created);
@@ -160,7 +160,7 @@ public sealed class RunControlTests(TevrinApiFactory factory)
     public async Task FR331_an_input_that_fails_its_schema_is_INPUT_INVALID_with_the_paths_and_an_undeclared_key_is_VALIDATION()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var invalid = await Problems.AssertAsync(
             await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", Start(new { brief = new { words = "many" } }), Ct),
             HttpStatusCode.BadRequest, ErrorCodes.InputInvalid);
@@ -175,7 +175,7 @@ public sealed class RunControlTests(TevrinApiFactory factory)
     public async Task FR331_D_0_8_0_18_two_concurrent_starts_give_one_run_and_RUN_ALREADY_ACTIVE()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var url = $"{fixture.Path}/pipeline-runs";
 
         var responses = await Task.WhenAll(
@@ -191,7 +191,7 @@ public sealed class RunControlTests(TevrinApiFactory factory)
     public async Task FR333_retry_is_CONFLICT_while_the_run_waits_on_a_gate()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", Start(), Ct), HttpStatusCode.Created);
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
@@ -204,7 +204,7 @@ public sealed class RunControlTests(TevrinApiFactory factory)
     public async Task FR335_an_input_submitted_while_the_run_is_active_keeps_one_driver_job_and_the_run_continues()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Contributor.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", new { pipelineId = FixtureLinearPack.PipelineId, approvalMode = "advisory" }, Ct),
             HttpStatusCode.Created);
@@ -221,7 +221,7 @@ public sealed class RunControlTests(TevrinApiFactory factory)
     public async Task FR332_an_engine_run_is_not_running_because_of_another_runs_jobs()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(
             await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", Start(), Ct), HttpStatusCode.Created);
         Assert.Equal(GenericRunStatus.Running, (await GetRunAsync(fixture.Owner.Client, run.Id)).Status);

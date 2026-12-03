@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
+using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Access;
 
 namespace Tevrin.Api.Features.Analysis;
@@ -15,7 +16,7 @@ public static class AnalysisEndpoints
 {
     public static IEndpointRouteBuilder MapAnalysisEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/projects/{id:guid}/analysis")
+        var group = app.MapGroup("/api/projects/{id:guid}/analysis").ForSdlcProjectsOnly() // FR-442
             .WithTags("Analysis")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

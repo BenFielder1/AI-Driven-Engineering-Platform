@@ -42,7 +42,7 @@ public sealed class OutcomeScoreTests(TevrinApiFactory factory)
     public async Task FR353_a_brier_score_on_an_agent_run_is_stored_listed_and_averaged_in_the_prompt_comparison()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var (run, agentRuns) = await RunToGateAsync(app, fixture);
         var scored = agentRuns[0];
         var outcomes = $"/api/pipeline-runs/{run.Id}/outcomes";
@@ -101,8 +101,8 @@ public sealed class OutcomeScoreTests(TevrinApiFactory factory)
     public async Task FR353_a_target_from_another_run_is_NOT_FOUND()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
-        using var other = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
+        using var other = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var (run, _) = await RunToGateAsync(app, fixture);
         var (_, otherAgentRuns) = await RunToGateAsync(app, other);
 
@@ -119,7 +119,7 @@ public sealed class OutcomeScoreTests(TevrinApiFactory factory)
     public async Task FR353_a_prediction_out_of_range_is_VALIDATION_and_a_viewer_may_list_but_not_score()
     {
         await using var app = FixtureLinearApp.Create(factory);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
         var (run, agentRuns) = await RunToGateAsync(app, fixture);
         var outcomes = $"/api/pipeline-runs/{run.Id}/outcomes";
 

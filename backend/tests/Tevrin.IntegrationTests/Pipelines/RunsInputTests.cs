@@ -113,7 +113,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
         var clock = new TriggerClock(MondayBeforeSix);
         var analyst = new RecordingResponder("trend-analyst", "Scores are steady.");
         await using var app = Create(factory, clock, analyst);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         var oneDay = await SeedQaRunAsync(app, id, TimeSpan.FromDays(1), "one-day");
         await SeedQaRunAsync(app, id, TimeSpan.FromDays(3), "three-days");
@@ -167,7 +167,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(Six);
         await using var app = Create(factory, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         var newer = await SeedQaRunAsync(app, id, TimeSpan.FromHours(2), "newer");
         var older = await SeedQaRunAsync(app, id, TimeSpan.FromDays(4), "older");
@@ -193,7 +193,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
         var analyst = new ScriptedResponder("trend-analyst", "Report one.", "Report two.");
         var recapper = new RecordingResponder("trend-recapper", "Recap.");
         await using var app = Create(factory, clock, analyst, recapper);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         await SeedQaRunAsync(app, id, TimeSpan.FromHours(1), "seed");
 
@@ -258,7 +258,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
         var clock = new TriggerClock(Six);
         var analyst = new RecordingResponder("trend-analyst", "Interviews are up.");
         await using var app = Create(factory, clock, analyst);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         var scored = await SeedQaRunAsync(app, id, TimeSpan.FromHours(2), "scored");
         await SeedQaRunAsync(app, id, TimeSpan.FromDays(2), "unscored");
@@ -283,7 +283,7 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
         var clock = new TriggerClock(Six);
         var analyst = new RecordingResponder("trend-analyst", "Forecasters are calibrated.");
         await using var app = Create(factory, clock, analyst);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "flow");
         var id = fixture.Project.Id;
         var scored = await SeedQaRunAsync(app, id, TimeSpan.FromHours(2), "scored");
 

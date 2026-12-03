@@ -27,7 +27,7 @@ public static class RunEndpoints
 
     public static IEndpointRouteBuilder MapRunEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/projects/{id:guid}/runs")
+        var group = app.MapGroup("/api/projects/{id:guid}/runs").ForSdlcProjectsOnly() // FR-442
             .WithTags("Runs")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);

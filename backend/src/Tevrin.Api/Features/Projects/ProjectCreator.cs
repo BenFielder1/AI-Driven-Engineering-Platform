@@ -193,7 +193,7 @@ public sealed partial class ProjectCreator(
     }
 
     /// <summary>The new project's LLM settings (FR-159): provider, models, the bound connection, and whether it was the default.</summary>
-    private sealed record LlmPlan(
+    internal sealed record LlmPlan(
         LlmProvider Provider,
         string DefaultModel,
         IReadOnlyDictionary<string, string> ModelsByAgent,
@@ -213,7 +213,7 @@ public sealed partial class ProjectCreator(
     /// valid connection for it, so the first run has a key (FR-79 binding semantics). Connections whose last check failed
     /// (<c>invalid</c>) count for nothing here: not for availability, the default, or the fallback binding.
     /// </summary>
-    private async Task<Result<LlmPlan>> PlanLlmAsync(CreateProjectLlmRequest? choice, Guid ownerId, CancellationToken cancellationToken)
+    internal async Task<Result<LlmPlan>> PlanLlmAsync(CreateProjectLlmRequest? choice, Guid ownerId, CancellationToken cancellationToken)
     {
         var connections = await db.LlmCredentials.AsNoTracking()
             .Where(c => c.UserId == ownerId)

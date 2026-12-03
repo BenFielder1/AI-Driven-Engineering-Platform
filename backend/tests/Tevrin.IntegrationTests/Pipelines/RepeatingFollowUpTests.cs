@@ -208,7 +208,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
 
         var clock = new TriggerClock(T0);
         await using var app = App(factory, script, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture);
 
         for (var day = 1; day <= 3; day++)
@@ -240,7 +240,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
         var script = new RecheckScript();
         var clock = new TriggerClock(T0);
         await using var app = App(factory, script, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture);
 
         for (var day = 1; day <= 3; day++)
@@ -264,7 +264,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
 
         var clock = new TriggerClock(T0);
         await using var app = App(factory, script, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture);
 
         for (var day = 1; day <= 3; day++)
@@ -286,7 +286,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
         var script = new RecheckScript();
         var clock = new TriggerClock(T0);
         await using var app = App(factory, script, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture);
         await RunDueCheckAsync(app, fixture, clock, 1);
         var pending = Assert.Single(await FixtureLinearApp.QueuedFollowUpJobsAsync(app, fixture.Project.Id));
@@ -314,7 +314,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
         };
         var clock = new TriggerClock(T0);
         await using var app = App(factory, script, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture);
 
         for (var day = 1; day <= 3; day++)
@@ -337,7 +337,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
         var script = new RecheckScript();
         var clock = new TriggerClock(T0);
         await using var app = App(factory, script, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture);
         var due = Assert.Single(await FixtureLinearApp.QueuedFollowUpJobsAsync(app, fixture.Project.Id));
 
@@ -362,7 +362,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(T0);
         await using var app = App(factory, new RecheckScript(), clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture, RecheckFixturePack.OneOffPipelineId);
         var due = Assert.Single(await FixtureLinearApp.QueuedFollowUpJobsAsync(app, fixture.Project.Id));
         Assert.Equal(("followup:1d", T0.AddDays(1)), (LabelOf(due), due.RunAfter));
@@ -381,7 +381,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(T0);
         await using var app = App(factory, new RecheckScript(), clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var run = await RunRowAsync(app, await CompletedRunAsync(app, fixture));
 
         var definition = await ProjectApi.ReadAsync<PipelineDefinitionDto>(
@@ -403,7 +403,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
         script.Answers.Enqueue(StageHandlerOutcome.Completed);
         var clock = new TriggerClock(T0);
         await using var app = App(factory, script, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture);
 
         var pending = await FollowUpDtoAsync(fixture, runId);
@@ -427,7 +427,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(T0);
         await using var app = App(factory, new RecheckScript(), clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture);
         await RunDueCheckAsync(app, fixture, clock, 1);
 
@@ -443,7 +443,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(T0);
         await using var app = App(factory, new RecheckScript(), clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture);
         var due = Assert.Single(await FixtureLinearApp.QueuedFollowUpJobsAsync(app, fixture.Project.Id));
 
@@ -478,7 +478,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
     {
         var clock = new TriggerClock(T0);
         await using var app = App(factory, new RecheckScript(), clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture, RecheckFixturePack.ScoredPipelineId);
 
         var created = await ProjectApi.ReadAsync<OutcomeScoreDto>(
@@ -503,7 +503,7 @@ public sealed class RepeatingFollowUpTests(TevrinApiFactory factory)
         script.Outcomes.Enqueue([new OutcomeObservation("hit", 0)]);
         var clock = new TriggerClock(T0);
         await using var app = App(factory, script, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "recheck");
         var runId = await CompletedRunAsync(app, fixture, RecheckFixturePack.ScoredPipelineId);
 
         await RunDueCheckAsync(app, fixture, clock, 1);

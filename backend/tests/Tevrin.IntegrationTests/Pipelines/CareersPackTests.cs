@@ -125,7 +125,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture, skip: [CareersArtifacts.MasterCv]);
 
         var problem = await Problems.AssertAsync(await PostStartAsync(fixture, Posting(InitechUrl)), HttpStatusCode.Conflict, ErrorCodes.SourceArtifactMissing);
@@ -142,7 +142,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture, MasterCvWithDuplicateId);
 
         var runId = await RunAsync(app, fixture, Posting(InitechUrl));
@@ -162,7 +162,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture);
 
         // The first posting runs to its review (still active, so it counts).
@@ -191,7 +191,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture);
 
         var a = await RunAsync(app, fixture, Posting(HooliUrl));
@@ -231,7 +231,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
             CvChecker = Script.Sequence(CareersAgents.CvFactChecker, LedRejected, Pass),
         };
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture);
 
         var runId = await RunAsync(app, fixture, Posting(InitechUrl));
@@ -292,7 +292,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     {
         var script = new Script { Tailor = Script.Sequence(CareersAgents.CvTailor, AttemptOneCv) };
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture);
 
         var runId = await RunAsync(app, fixture, Posting(InitechUrl));
@@ -317,7 +317,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture);
         var runId = await RunAsync(app, fixture, Posting(InitechUrl));
         Assert.Single(script.Tailor.Prompts);
@@ -356,7 +356,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture);
         var runId = await RunAsync(app, fixture, Posting(InitechUrl));
 
@@ -381,7 +381,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture);
         var runId = await RunAsync(app, fixture, Posting(InitechUrl));
 
@@ -422,7 +422,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture);
         var runId = await RunAsync(app, fixture, Posting(InitechUrl));
 
@@ -461,7 +461,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     {
         var script = new Script();
         await using var app = App(script);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedSourcesAsync(fixture);
         var runId = await RunAsync(app, fixture, Posting(InitechUrl));
         var scorer = Assert.Single(await RunsOfAsync(app, runId, CareersAgents.FitScorer));
@@ -489,7 +489,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
         var clock = new TriggerClock(DigestStageTime);
         var script = new Script();
         await using var app = App(script, clock);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, CareersPack.PackId);
         await SeedApplicationsAsync(app, fixture.Project.Id);
 
         var run = await ProjectApi.ReadAsync<PipelineRunDto>(

@@ -17,7 +17,7 @@ public sealed partial class ForecastPackTests
         var script = new Script();
         var markets = new FakePredictionMarkets { Read = _ => S.Market(closed: true) };
         await using var app = App(script, markets);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
 
         var runId = await RunAsync(app, fixture);
 
@@ -40,7 +40,7 @@ public sealed partial class ForecastPackTests
             Read = m => throw new PredictionMarketException(MarketDataErrorCodes.NotFound, $"Polymarket has no market '{m}'."),
         };
         await using var app = App(new Script(), markets);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
 
         var runId = await RunAsync(app, fixture, S.Request("no-such-market"));
 
@@ -62,7 +62,7 @@ public sealed partial class ForecastPackTests
             Read = m => throw new PredictionMarketException(MarketDataErrorCodes.NotFound, $"Polymarket has no market '{m}'."),
         };
         await using var app = App(new Script(), markets);
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
 
         var runId = await RunAsync(app, fixture, S.Request("no-such-market"));
 
@@ -78,7 +78,7 @@ public sealed partial class ForecastPackTests
     {
         var script = new Script();
         await using var app = App(script, new FakePredictionMarkets());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
 
         var runId = await RunAsync(app, fixture);
 
@@ -95,7 +95,7 @@ public sealed partial class ForecastPackTests
     {
         var script = new Script(S.ExampleB);
         await using var app = App(script, new FakePredictionMarkets());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
 
         var runId = await RunAsync(app, fixture);
 
@@ -113,7 +113,7 @@ public sealed partial class ForecastPackTests
     {
         var script = new Script();
         await using var app = App(script, new FakePredictionMarkets());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
 
         await RunAsync(app, fixture);
 
@@ -139,7 +139,7 @@ public sealed partial class ForecastPackTests
     {
         var script = new Script { Analyst = Script.Sequence(ForecastingAgents.NewsAnalyst, S.NewsBriefAttemptOne, S.NewsBrief) };
         await using var app = App(script, new FakePredictionMarkets());
-        using var fixture = await ProjectApi.FixtureAsync(app);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
 
         var runId = await RunAsync(app, fixture);
 
