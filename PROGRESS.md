@@ -122,7 +122,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] c. `scripts/ci/check-file-size.sh`, `scripts/ci/file-size-allowlist.txt`, CI step (FR-436)
 - [x] M84 Backend restructure — FR-431–FR-434, FR-436 (C# splits) — ef632a6
 - [x] M85 Frontend and CI restructure — FR-436 (TypeScript splits), FR-437, FR-438, FR-439 — ef632a6 + 860574b ([CI 47118085844](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844); ef632a6's run 47115416437 failed only the FR-329 names check, on a PROGRESS note quoting the old test-folder name)
-- [ ] Build PR 1 to `main`
+- [x] Build PR 1 to `main`: [#72](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/72), head dd00706 (CI green on 860574b, run 47118085844)
 
 **PR 2–PR 6 and the release:** see SPEC §12 (M86–M106).
 
