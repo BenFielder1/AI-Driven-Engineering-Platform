@@ -37,8 +37,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-446 | Engine project pages | 3.2 | frontend | M87 | done | |
 | FR-447 | Remove the SDLC Pipeline tab | 3.2 | frontend | M87 | done | |
 | FR-448 | Gate inbox for every kind | 3.2 | backend + frontend | M87 | done | |
-| FR-449 | Definition graph | 3.2 | backend | M88 | todo | |
-| FR-450 | Run graph | 3.2 | frontend | M88 | todo | |
+| FR-449 | Definition graph | 3.2 | backend | M88 | done | |
+| FR-450 | Run graph | 3.2 | frontend | M88 | done | |
 | FR-451 | Official packs in engine projects | 3.2 | frontend | M87 | done | |
 | FR-452 | User pack | 3.3 | backend + data | M89 | todo | |
 | FR-453 | Agents | 3.3 | backend + frontend | M90 | todo | |
@@ -129,7 +129,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] a. `projects.kind`, `pack_id`, the official `packs` rows, the list filter, `POST /api/engine-projects`, the kind rule, settings, the run move (§4.102)
   - [x] b. `DefinitionGraph.From` (pure, FR-449 domain part; started early, no contract change)
 - [x] M87 Engine project UI — FR-445–FR-448, FR-451 (047ca97; CI green: https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47183518778)
-- [ ] M88 Run graph — FR-449 (endpoint), FR-450
+- [x] M88 Run graph — FR-449 (endpoint), FR-450 (01bcd2c; [CI 47193917334](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47193917334))
 - [ ] Build PR 2 to `main`
 
 **PR 3–PR 6 and the release:** see SPEC §12 (M89–M106).
@@ -158,3 +158,5 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.
 - Docker Desktop redeploy and smoke test after PR 1 (no behaviour change expected; `web` footer shows 1.0.0).
+- After PR 2 on preview: an SDLC project with coach or careers runs shows the moved-runs notice and its runs appear under the new engine project (§4.102); create an engine project from each official pack; start a run, decide a gate from `/gates` and from the run page; check the run graph in a real browser (fan-out lanes aligned, dark theme, Graph/List toggle, keyboard on the list); `/engine` pages send `X-Robots-Tag: noindex`.
+- Docker Desktop redeploy and smoke test after PR 2 (the M86 migration and the start-up move run on the local database).
