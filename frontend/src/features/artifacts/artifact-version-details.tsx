@@ -1,7 +1,7 @@
 import { Link } from '../../lib/navigation'
 import type { ReactNode } from 'react'
 
-import { formatDateTime } from '../projects/labels'
+import { formatDateTime } from '../../lib/format'
 import { RelativeTime } from '../projects/relative-time'
 import { checkpointLabel } from '../versions/version-label'
 import { authorName } from './artifact-author'

@@ -1,15 +1,12 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Engine.Domain.Artifacts;
-using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
-using Tevrin.Engine.Runtime.Agents;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Engine.Runtime.Pipelines;
-using Tevrin.Engine.Runtime.Runs;
 using Tevrin.Pack.Careers;
 
-namespace Tevrin.Api.Pipelines;
+namespace Tevrin.Packs.Hosting;
 
 /// <summary>
 /// FR-378–FR-390: the job applications pack in the host. It registers the pack (its two definitions, schemas and prompts),
@@ -19,7 +16,7 @@ namespace Tevrin.Api.Pipelines;
 /// the generic agent stage job with the generic hooks (budget, token accounting, audit and redaction, D-0.8.0-7). Nothing
 /// is external: the pack has no tools and no external handlers (FR-388).
 /// </summary>
-public static class CareersPipelineRegistration
+internal static class CareersPipelineRegistration
 {
     public static IServiceCollection AddCareersPipelines(this IServiceCollection services)
     {
@@ -51,7 +48,7 @@ public static class CareersPipelineRegistration
 /// counts as corrupted, FR-20). FR-387: the fact-checker's warnings are those stored on the agent runs that produced the
 /// run's current <c>tailored_cv</c> and <c>cover_letter</c> (so a rejected attempt's never count).
 /// </summary>
-public sealed class CareersInputsSource(IEngineDbContext db) : ICareersInputsSource
+public sealed class CareersInputsSource(IEngineDbContext db) : PackInputsSource(db), ICareersInputsSource
 {
     private static readonly (string Stage, string Key)[] CheckedOutputs =
         [("tailor", CareersArtifacts.TailoredCv), ("letter", CareersArtifacts.CoverLetter)];
@@ -59,24 +56,13 @@ public sealed class CareersInputsSource(IEngineDbContext db) : ICareersInputsSou
     public async Task<string?> ReadArtifactAsync(Guid runId, string artifactKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(artifactKey);
-        var run = await db.PipelineRuns.AsNoTracking().FirstOrDefaultAsync(r => r.Id == runId, cancellationToken);
-        if (run is null)
-        {
-            return null;
-        }
-
-        if (run.PinnedArtifacts.ContainsKey(artifactKey))
-        {
-            var pinned = await ProjectArtifacts.PinnedAsync(db, run, [artifactKey], cancellationToken);
-            return pinned.FirstOrDefault(a => a.Type == artifactKey && Intact(a))?.Content;
-        }
-
-        return (await CurrentAsync(db, run, artifactKey, cancellationToken))?.Content;
+        var run = await FindRunAsync(runId, cancellationToken);
+        return run is null ? null : await PinnedOrCurrentAsync(run, artifactKey, cancellationToken);
     }
 
     public async Task<IReadOnlyList<FactCheckWarning>> ReadFactCheckWarningsAsync(Guid runId, CancellationToken cancellationToken)
     {
-        var run = await db.PipelineRuns.AsNoTracking().FirstOrDefaultAsync(r => r.Id == runId, cancellationToken);
+        var run = await FindRunAsync(runId, cancellationToken);
         if (run is null)
         {
             return [];
@@ -85,67 +71,17 @@ public sealed class CareersInputsSource(IEngineDbContext db) : ICareersInputsSou
         var warnings = new List<FactCheckWarning>();
         foreach (var (stage, key) in CheckedOutputs)
         {
-            if (await CurrentAsync(db, run, key, cancellationToken) is not { AgentRunId: { } agentRunId })
+            if (await CurrentAsync(run, key, cancellationToken) is not { AgentRunId: { } agentRunId })
             {
                 continue;
             }
 
-            var stored = await db.AgentRuns.AsNoTracking()
-                .Where(r => r.Id == agentRunId && r.PipelineRunId == runId)
-                .Select(r => r.ValidatorFindings)
-                .FirstOrDefaultAsync(cancellationToken);
-            warnings.AddRange(Warnings(stage, stored));
+            var stored = await StoredFindingsAsync(agentRunId, runId, cancellationToken);
+            warnings.AddRange(Warnings(stored, (path, claim, reason) => new FactCheckWarning(stage, path, claim, reason)));
         }
 
         return warnings;
     }
-
-    /// <summary>The run's newest current version of <paramref name="key"/> (its own, not a branch's or a map item's), or
-    /// <c>null</c>.</summary>
-    internal static async Task<Artifact?> CurrentAsync(IEngineDbContext db, PipelineRun run, string key, CancellationToken cancellationToken)
-    {
-        var versions = await db.Artifacts.AsNoTracking()
-            .Where(AgentStageScope.InSubject(run))
-            .Where(a => a.Type == key && a.Variant == null && a.ItemIndex == null
-                && a.Status != ArtifactStatus.Superseded && a.Status != ArtifactStatus.Invalidated
-                && a.Status != ArtifactStatus.Rejected && a.Status != ArtifactStatus.Corrupted)
-            .OrderByDescending(a => a.Version)
-            .ToListAsync(cancellationToken);
-        return versions.FirstOrDefault(Intact);
-    }
-
-    internal static bool Intact(Artifact artifact) =>
-        ArtifactRules.IntegrityOf(artifact.Status, artifact.Content, artifact.ContentHash) == ArtifactIntegrity.Ok;
-
-    /// <summary>The <c>warning</c> findings of a run's stored validator findings (FR-350's
-    /// <c>[{ agent, path?, claim?, reason, severity }]</c>), in the order stored.</summary>
-    internal static IEnumerable<FactCheckWarning> Warnings(string stage, string? stored)
-    {
-        if (string.IsNullOrEmpty(stored))
-        {
-            return [];
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(stored);
-            if (document.RootElement.ValueKind != JsonValueKind.Array)
-            {
-                return [];
-            }
-
-            return [.. document.RootElement.EnumerateArray()
-                .Where(f => f.ValueKind == JsonValueKind.Object && Text(f, "severity") == "warning" && Text(f, "reason") is not null)
-                .Select(f => new FactCheckWarning(stage, Text(f, "path"), Text(f, "claim"), Text(f, "reason")!))];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
-
-    private static string? Text(JsonElement item, string name) =>
-        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }
 
 /// <summary>
@@ -183,7 +119,7 @@ public sealed class CareersPostingHistorySource(IEngineDbContext db) : IPostingH
                     && a.Status != ArtifactStatus.Rejected && a.Status != ArtifactStatus.Corrupted)
                 .ToListAsync(cancellationToken);
         var current = rows
-            .Where(CareersInputsSource.Intact)
+            .Where(PackInputsSource.Intact)
             .GroupBy(a => (a.PipelineRunId!.Value, a.Type))
             .ToDictionary(g => g.Key, g => g.MaxBy(a => a.Version)!.Content);
 

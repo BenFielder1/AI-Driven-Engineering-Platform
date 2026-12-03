@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -7,54 +5,6 @@ using Tevrin.Api.Logging;
 using Tevrin.Domain.Common;
 
 namespace Tevrin.Api.Errors;
-
-/// <summary>ProblemDetails everywhere (§6): <c>errorCode</c> + <c>traceId</c> on every error body, including
-/// framework-produced ones (status-code pages, validation, auth challenges, rate limiting).</summary>
-public static class ProblemDetailsSetup
-{
-    public static IServiceCollection AddTevrinProblemDetails(this IServiceCollection services)
-    {
-        services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
-        {
-            var problem = context.ProblemDetails;
-            if (problem is HttpValidationProblemDetails validation)
-            {
-                CamelCaseErrorKeys(validation.Errors);
-            }
-
-            problem.Extensions[ApiProblems.TraceIdKey] = Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
-
-            var status = problem.Status ?? context.HttpContext.Response.StatusCode;
-            if (!problem.Extensions.ContainsKey(ApiProblems.ErrorCodeKey) && ApiProblems.DefaultCodeFor(status) is { } code)
-            {
-                problem.Extensions[ApiProblems.ErrorCodeKey] = code;
-            }
-        });
-        services.AddExceptionHandler<GlobalExceptionHandler>();
-        return services;
-    }
-
-    /// <summary>
-    /// Validation error keys name fields as they appear on the wire: camelCase per path segment
-    /// (<c>Git.RepoUrl</c> → <c>git.repoUrl</c>, <c>Channels[0].Target</c> → <c>channels[0].target</c>). The built-in
-    /// endpoint validation keys errors by CLR property name; domain validation already uses wire names.
-    /// </summary>
-    internal static void CamelCaseErrorKeys(IDictionary<string, string[]> errors)
-    {
-        foreach (var key in errors.Keys.ToList())
-        {
-            var wireKey = string.Join('.', key.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName));
-            if (wireKey == key)
-            {
-                continue;
-            }
-
-            var messages = errors[key];
-            errors.Remove(key);
-            errors[wireKey] = errors.TryGetValue(wireKey, out var existing) ? [.. existing, .. messages] : messages;
-        }
-    }
-}
 
 /// <summary>Maps exceptions to ProblemDetails: optimistic-concurrency failures → 409 <c>CONFLICT</c>, malformed
 /// requests → 400 <c>VALIDATION</c>, GitHub rate limits → 429 <c>GITHUB_RATE_LIMITED</c> with <c>Retry-After</c> (§4.14),

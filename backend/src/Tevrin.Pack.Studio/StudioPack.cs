@@ -9,7 +9,7 @@ namespace Tevrin.Pack.Studio;
 /// only the engine (D-0.7.0-23); the host binds the guards and the handler by name. The pipeline is engine-controlled
 /// (the default <see cref="IPipelinePack.RunControlOf"/>).
 /// </summary>
-public sealed class StudioPack : IPipelinePack
+public sealed class StudioPack : EmbeddedPack
 {
     /// <summary>The pack id (D-0.9.0-23): the namespace of its guard and handler names (<c>studio.render</c>).</summary>
     public const string PackId = "studio";
@@ -19,55 +19,23 @@ public sealed class StudioPack : IPipelinePack
 
     public const string DefinitionName = "content-studio.pipeline.yaml";
 
-    public string Id => PackId;
+    public override string Id => PackId;
 
-    public void Register(IPackRegistry registry)
-    {
-        ArgumentNullException.ThrowIfNull(registry);
-        using (var yaml = OpenDefinition(DefinitionName))
-        {
-            registry.AddDefinition(DefinitionName, yaml);
-        }
+    protected override IEnumerable<string> Definitions => [DefinitionName];
 
-        foreach (var artifact in StudioArtifacts.Json)
-        {
-            var schema = StudioArtifacts.SchemaOf(artifact);
-            registry.AddSchema(schema, ReadText("Schemas/" + schema));
-        }
+    protected override IEnumerable<string> Schemas => StudioArtifacts.Json.Select(StudioArtifacts.SchemaOf);
 
-        foreach (var prompt in StudioPrompts.All)
-        {
-            registry.AddPrompt(prompt, ReadText("Prompts/" + prompt + ".md"));
-        }
+    protected override IEnumerable<string> Prompts => StudioPrompts.All;
 
-        foreach (var jobType in StudioJobTypes.All)
-        {
-            registry.AddJobType(jobType);
-        }
+    protected override IEnumerable<string> JobTypes => StudioJobTypes.All;
 
-        foreach (var guard in StudioGuardNames.All)
-        {
-            registry.AddGuard(guard);
-        }
+    protected override IEnumerable<string> Guards => StudioGuardNames.All;
 
-        foreach (var handler in StudioHandlerNames.All)
-        {
-            registry.AddStageHandler(handler, external: false);
-        }
-    }
+    protected override IEnumerable<string> Handlers => StudioHandlerNames.All;
 
     /// <summary>An embedded definition, by its name (<see cref="DefinitionName"/>).</summary>
-    public static Stream OpenDefinition(string name) => Open("Definitions/" + name);
+    public static Stream OpenDefinition(string name) => OpenResource(typeof(StudioPack).Assembly, DefinitionsFolder + name);
 
     /// <summary>An embedded resource's text (UTF-8).</summary>
-    public static string ReadText(string resource)
-    {
-        using var stream = Open(resource);
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
-
-    private static Stream Open(string resource) =>
-        typeof(StudioPack).Assembly.GetManifestResourceStream(resource)
-        ?? throw new InvalidOperationException($"'{resource}' is not embedded in {typeof(StudioPack).Assembly.GetName().Name}.");
+    public static string ReadText(string resource) => ReadResource(typeof(StudioPack).Assembly, resource);
 }

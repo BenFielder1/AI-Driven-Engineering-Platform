@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- FR-431 (1.0.0): what every Tevrin host needs (JSON console logging with the redacted request scope, OpenTelemetry,
+       ProblemDetails with errorCode, forwarded headers, health endpoints, options validation, security headers).
+       References no Tevrin project: hosts reference it (architecture test HostingDependencyTests). -->
+  <PropertyGroup>
+    <RootNamespace>Tevrin.Hosting</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
+    <PackageReference Include="OpenTelemetry.Exporter.Console" />
+  </ItemGroup>
+
+</Project>

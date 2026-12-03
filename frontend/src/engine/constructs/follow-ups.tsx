@@ -1,5 +1,6 @@
 import type { RunFollowUp, RunFollowUpCheck } from '../api/types'
-import { formatDateTime, humanise } from '../format'
+import { humanise } from '../format'
+import { formatDateTime } from '../../lib/format'
 import { followUpLabel, readCheckLabel, type DefinitionLabels } from '../labels'
 
 const head = 'px-3 py-2 font-medium'

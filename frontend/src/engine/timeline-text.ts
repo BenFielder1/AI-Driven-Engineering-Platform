@@ -1,6 +1,7 @@
 import { copyForCode } from '../lib/errors'
 import type { TimelineItem } from './api/types'
-import { formatCost, formatDuration, formatNumber, formatPromptVersion, humanise } from './format'
+import { formatPromptVersion, humanise } from './format'
+import { formatCost, formatDuration, formatNumber } from '../lib/format'
 import { agentRunStatusLabels, artifactStatusLabels, branchLabel, followUpLabel, gateStatusText, itemLabel, type DefinitionLabels } from './labels'
 
 /** One timeline entry in words: a one-line title and the facts under it. Labels come from the definition (FR-305). */
@@ -123,7 +124,7 @@ export function describeEntry(item: TimelineItem, labels: DefinitionLabels): Ent
           item.promptVersion && `prompt ${formatPromptVersion(item.promptVersion)}`,
           tokens,
           item.cost != null && formatCost(item.cost),
-          item.durationMs != null && formatDuration(item.durationMs),
+          item.durationMs != null && formatDuration(item.durationMs, { hours: true }),
         ]),
         note: item.error ?? null,
         ...(splitFeedback(item.feedback) ? { feedback: splitFeedback(item.feedback) } : {}),

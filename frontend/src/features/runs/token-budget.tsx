@@ -2,7 +2,7 @@ import { Link } from '../../lib/navigation'
 
 import { Alert } from '../../components/ui/alert'
 import { messageFor } from '../../lib/errors'
-import { formatNumber } from '../projects/labels'
+import { formatNumber } from '../../lib/format'
 
 /** Share of the budget at which the meter warns that it's almost used up. */
 const NEARLY_USED = 0.9

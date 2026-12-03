@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states
 import { errorMessage } from '../../lib/errors'
 import { useLockProjectArtifactVersion, useProjectArtifactVersions } from '../api/project-artifact-hooks'
 import type { ProjectArtifactVersion } from '../api/types'
-import { formatDateTime } from '../format'
+import { formatDateTime } from '../../lib/format'
 import { artifactStatusLabels } from '../labels'
 import { canAddArtifactVersions, canLockArtifactVersions, type PipelineAccess } from '../run-control/access'
 import { AddVersionDialog } from './add-version-dialog'

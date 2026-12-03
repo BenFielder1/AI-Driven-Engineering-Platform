@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 
 import { panelClass } from '../../components/shared/panel-class'
 import { cn } from '../../lib/utils'
-import { formatDateTime, releaseVersionStatusLabels } from '../projects/labels'
+import { releaseVersionStatusLabels } from '../projects/labels'
+import { formatDateTime } from '../../lib/format'
 import { legacyPresetLabel } from '../stack/legacy-preset'
 import type { ReleaseVersion } from './versions-api'
 

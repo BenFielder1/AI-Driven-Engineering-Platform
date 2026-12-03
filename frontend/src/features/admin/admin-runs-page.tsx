@@ -11,13 +11,10 @@ import { useDocumentTitle } from '../../lib/use-document-title'
 import {
   agentKindLabels,
   agentKinds,
-  formatCost,
-  formatDateTime,
-  formatDuration,
-  formatNumber,
   llmProviderLabels,
   runStatusLabels,
 } from '../projects/labels'
+import { formatCost, formatDateTime, formatDuration, formatNumber } from '../../lib/format'
 import { RelativeTime } from '../projects/relative-time'
 import { RunStatusBadge } from '../runs/run-badges'
 import { RunDetails } from '../runs/run-details'

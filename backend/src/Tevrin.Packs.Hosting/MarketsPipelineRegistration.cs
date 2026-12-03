@@ -1,32 +1,28 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Engine.Domain.Artifacts;
-using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
-using Tevrin.Engine.Runtime.Agents;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Engine.Runtime.Pipelines;
-using Tevrin.Engine.Runtime.Runs;
-using Tevrin.Infrastructure.MarketData.Alpaca;
 using Tevrin.Pack.Markets;
 
-namespace Tevrin.Api.Pipelines;
+namespace Tevrin.Packs.Hosting;
 
 /// <summary>
 /// FR-418–FR-429: the market research desk pack in the host. It registers the pack (its definition, schemas and prompts),
 /// binds its guards and handlers by name, implements what they read besides the engine's facts
 /// (<see cref="MarketsInputsSource"/>), fills the rebuttals' <c>{{SIDE}}</c> and the post-mortem's <c>{{GRADES}}</c>
-/// (<see cref="MarketsContextProvider"/>, D-0.9.0-13), and supplies the price history: FR-419's read-only Alpaca adapter as
-/// the pack's <see cref="IPriceHistorySource"/>. Nothing is external: the pack has no tools and no external handlers, and
+/// (<see cref="MarketsContextProvider"/>, D-0.9.0-13). The price history, FR-419's read-only Alpaca adapter as the pack's
+/// <see cref="IPriceHistorySource"/>, lives in Tevrin.Infrastructure and the host binds it. Nothing is external: the pack has no tools and no external handlers, and
 /// nothing is traded (FR-425).
 /// </summary>
-public static class MarketsPipelineRegistration
+internal static class MarketsPipelineRegistration
 {
     public static IServiceCollection AddMarketsPipelines(this IServiceCollection services)
     {
         services.AddPipelinePack<MarketsPack>();
         services.AddScoped<IMarketsInputsSource, MarketsInputsSource>();
         services.AddScoped<IAgentContextProvider, MarketsContextProvider>();
-        services.AddAlpacaMarketData();
 
         services.AddPipelineGuard<UniverseGuard>(MarketsGuardNames.Universe);
         services.AddPipelineGuard<CaseGroundingGuard>(MarketsGuardNames.CaseGrounding);
@@ -44,38 +40,17 @@ public static class MarketsPipelineRegistration
 /// run pinned at its start; any other key is the run's newest current plain version (no variant, follow-up output or map
 /// item; not superseded, invalidated, rejected or corrupted, a failed integrity check counting as corrupted, FR-20).
 /// </summary>
-public sealed class MarketsInputsSource(IEngineDbContext db) : IMarketsInputsSource
+public sealed class MarketsInputsSource(IEngineDbContext db) : PackInputsSource(db), IMarketsInputsSource
 {
     public async Task<string?> ReadArtifactAsync(Guid runId, string artifactKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(artifactKey);
-        var run = await db.PipelineRuns.AsNoTracking().FirstOrDefaultAsync(r => r.Id == runId, cancellationToken);
-        if (run is null)
-        {
-            return null;
-        }
-
-        if (run.PinnedArtifacts.ContainsKey(artifactKey))
-        {
-            var pinned = await ProjectArtifacts.PinnedAsync(db, run, [artifactKey], cancellationToken);
-            return pinned.FirstOrDefault(a => a.Type == artifactKey && Intact(a))?.Content;
-        }
-
-        var versions = await db.Artifacts.AsNoTracking()
-            .Where(AgentStageScope.InSubject(run))
-            .Where(a => a.Type == artifactKey && a.Variant == null && a.ItemIndex == null
-                && a.Status != ArtifactStatus.Superseded && a.Status != ArtifactStatus.Invalidated
-                && a.Status != ArtifactStatus.Rejected && a.Status != ArtifactStatus.Corrupted)
-            .OrderByDescending(a => a.Version)
-            .ToListAsync(cancellationToken);
-        return versions.FirstOrDefault(Intact)?.Content;
+        var run = await FindRunAsync(runId, cancellationToken);
+        return run is null ? null : await PinnedOrCurrentAsync(run, artifactKey, cancellationToken);
     }
 
     public Task<DateTimeOffset?> ReadRunStartAsync(Guid runId, CancellationToken cancellationToken) =>
-        db.PipelineRuns.AsNoTracking().Where(r => r.Id == runId).Select(r => (DateTimeOffset?)r.StartedAt).FirstOrDefaultAsync(cancellationToken);
-
-    internal static bool Intact(Artifact artifact) =>
-        ArtifactRules.IntegrityOf(artifact.Status, artifact.Content, artifact.ContentHash) == ArtifactIntegrity.Ok;
+        Db.PipelineRuns.AsNoTracking().Where(r => r.Id == runId).Select(r => (DateTimeOffset?)r.StartedAt).FirstOrDefaultAsync(cancellationToken);
 }
 
 /// <summary>
@@ -104,7 +79,7 @@ public sealed class MarketsContextProvider(IEngineDbContext db) : IAgentContextP
                     .Where(a => a.PipelineRunId == request.RunId && a.Type == MarketsArtifacts.Grade && a.Variant != null
                         && a.Status != ArtifactStatus.Corrupted && a.Status != ArtifactStatus.Invalidated)
                     .ToListAsync(cancellationToken);
-                var newest = GradeRules.NewestCheck(grades.Where(MarketsInputsSource.Intact).Select(a => new GradeCheckOutput(a.Variant, a.CreatedAt, a.Content)));
+                var newest = GradeRules.NewestCheck(grades.Where(PackInputsSource.Intact).Select(a => new GradeCheckOutput(a.Variant, a.CreatedAt, a.Content)));
                 return [new AgentContextSection(MarketsPrompts.GradesContext, newest ?? NoGrades)];
             default:
                 return [];

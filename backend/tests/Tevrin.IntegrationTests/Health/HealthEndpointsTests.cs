@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Npgsql;
-using Tevrin.Api.Health;
+using Tevrin.Hosting;
 using Tevrin.Infrastructure;
 
 namespace Tevrin.IntegrationTests.Health;

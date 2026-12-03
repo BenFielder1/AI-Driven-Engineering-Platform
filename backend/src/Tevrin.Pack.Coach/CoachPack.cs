@@ -8,7 +8,7 @@ namespace Tevrin.Pack.Coach;
 /// (D-0.7.0-23); the host binds <see cref="VelocityLoadRulesGuard"/> to <see cref="CoachGuardNames.VelocityLoadRules"/>.
 /// The pipeline is engine-controlled (the default <see cref="IPipelinePack.RunControlOf"/>).
 /// </summary>
-public sealed class CoachPack : IPipelinePack
+public sealed class CoachPack : EmbeddedPack
 {
     /// <summary>The pack id: the namespace of its guard names (<c>coach.velocity-load-rules</c>).</summary>
     public const string PackId = "coach";
@@ -19,45 +19,19 @@ public sealed class CoachPack : IPipelinePack
     /// <summary>The definition's embedded resource (and source) name.</summary>
     public const string DefinitionName = "impulse-coach.pipeline.yaml";
 
-    public string Id => PackId;
+    public override string Id => PackId;
 
-    public void Register(IPackRegistry registry)
-    {
-        ArgumentNullException.ThrowIfNull(registry);
-        using (var yaml = Open("Definitions/" + DefinitionName))
-        {
-            registry.AddDefinition(DefinitionName, yaml);
-        }
+    protected override IEnumerable<string> Definitions => [DefinitionName];
 
-        foreach (var artifact in CoachArtifacts.All)
-        {
-            var schema = CoachArtifacts.SchemaOf(artifact);
-            registry.AddSchema(schema, ReadText("Schemas/" + schema));
-        }
+    protected override IEnumerable<string> Schemas => CoachArtifacts.All.Select(CoachArtifacts.SchemaOf);
 
-        foreach (var prompt in CoachPrompts.All)
-        {
-            registry.AddPrompt(prompt, ReadText("Prompts/" + prompt + ".md"));
-        }
+    protected override IEnumerable<string> Prompts => CoachPrompts.All;
 
-        foreach (var guard in CoachGuardNames.All)
-        {
-            registry.AddGuard(guard);
-        }
-    }
+    protected override IEnumerable<string> Guards => CoachGuardNames.All;
 
     /// <summary>The embedded <c>impulse-coach.pipeline.yaml</c>.</summary>
-    public static Stream OpenDefinition() => Open("Definitions/" + DefinitionName);
+    public static Stream OpenDefinition() => OpenResource(typeof(CoachPack).Assembly, DefinitionsFolder + DefinitionName);
 
     /// <summary>An embedded resource's text (UTF-8).</summary>
-    public static string ReadText(string resource)
-    {
-        using var stream = Open(resource);
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
-
-    private static Stream Open(string resource) =>
-        typeof(CoachPack).Assembly.GetManifestResourceStream(resource)
-        ?? throw new InvalidOperationException($"'{resource}' is not embedded in {typeof(CoachPack).Assembly.GetName().Name}.");
+    public static string ReadText(string resource) => ReadResource(typeof(CoachPack).Assembly, resource);
 }

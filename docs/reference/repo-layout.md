@@ -15,6 +15,8 @@ backend/
   src/Tevrin.Engine.Domain/   pure engine: definition model, validator, hash, state machine, cascade
   src/Tevrin.Engine.Runtime/  YAML loader, registry, job queue, LLM, artifact store, gates, run log, AgentStageRunner
   src/Tevrin.Engine.Api/      generic endpoints and hub events
+  src/Tevrin.Hosting/         shared host setup: logging, telemetry, ProblemDetails, health, security headers
+  src/Tevrin.Packs.Hosting/   AddOfficialPacks(): registers the five official packs (not SDLC)
   src/Tevrin.Pack.Sdlc/       the SDLC pack: sdlc.pipeline.yaml, key constants, SdlcPack
   src/Tevrin.Pack.Coach/      the Impulse coaching pack: definition, schemas, prompts, Velocity guard, CoachPack
   src/Tevrin.Pack.Careers/    the job applications pack (0.9.0): two pipelines, schemas, prompts, guards and handlers
@@ -39,7 +41,7 @@ deploy/
                             smoke-remote.sh
   railway/                  Railway ops docs (README.md) and variable inventory (variables.md)
 .railway/                   Railway infrastructure as code (railway.ts)
-.github/workflows/          ci.yml, deploy.yml, docs.yml (GitHub Pages)
+.github/workflows/          ci.yml, deploy.yml (+ reusable deploy-environment.yml), docs.yml (GitHub Pages)
 docs/                       this site: index, getting-started, guides, operations, reference, history, brand;
                             plus the frozen docs/0.1.0 ... docs/0.9.0 specs and build logs
 scripts/ci, scripts/perf    generated-file check, E2E seed for CI, perf scripts

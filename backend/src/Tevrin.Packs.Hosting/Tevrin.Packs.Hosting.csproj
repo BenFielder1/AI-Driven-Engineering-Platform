@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- FR-433 (1.0.0): the official packs in a host. AddOfficialPacks() registers the coach, careers, studio, forecasting
+       and markets packs with their guards, handlers and inputs sources. A host-side composition project: it references
+       the packs and the engine runtime, never a product project (Tevrin.{Api,Domain,Infrastructure}); no pack or engine
+       project references it (architecture tests). The market data adapters stay in Tevrin.Infrastructure, bound by the host. -->
+  <PropertyGroup>
+    <RootNamespace>Tevrin.Packs.Hosting</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tevrin.Engine.Runtime\Tevrin.Engine.Runtime.csproj" />
+    <ProjectReference Include="..\Tevrin.Pack.Coach\Tevrin.Pack.Coach.csproj" />
+    <ProjectReference Include="..\Tevrin.Pack.Careers\Tevrin.Pack.Careers.csproj" />
+    <ProjectReference Include="..\Tevrin.Pack.Studio\Tevrin.Pack.Studio.csproj" />
+    <ProjectReference Include="..\Tevrin.Pack.Forecasting\Tevrin.Pack.Forecasting.csproj" />
+    <ProjectReference Include="..\Tevrin.Pack.Markets\Tevrin.Pack.Markets.csproj" />
+  </ItemGroup>
+
+</Project>

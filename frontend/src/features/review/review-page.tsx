@@ -12,7 +12,6 @@ import {
   driftLevelLabels,
   escalationReasonLabels,
   findingSourceLabels,
-  formatDateTime,
   formatPercent,
   phaseLabels,
   reviewCategoryLabels,
@@ -21,6 +20,7 @@ import {
   reviewEscalationReasonDescriptions,
   reviewRunStatusLabels,
 } from '../projects/labels'
+import { formatDateTime } from '../../lib/format'
 import { useProjectAccess } from '../projects/project-context'
 import { useProjectState, type ProjectState } from '../projects/projects-api'
 import { PreviewDeploymentSection } from '../deployments/stage-deployment-sections'

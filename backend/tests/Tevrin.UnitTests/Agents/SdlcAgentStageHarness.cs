@@ -48,8 +48,9 @@ internal sealed class SdlcAgentStageHarness : IDisposable
         };
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
-        services.AddTevrinInfrastructure();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddTevrinInfrastructure(configuration);
         services.AddSdlcPipeline();
         services.AddSdlcAgentExtensions();
         services.AddSingleton(TimeProvider.System);

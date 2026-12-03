@@ -1,9 +1,11 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using IPNetwork = System.Net.IPNetwork;
 
-namespace Tevrin.Api.Hosting;
+namespace Tevrin.Hosting;
 
 /// <summary>
 /// FR-105: proxy hops trusted for <c>X-Forwarded-For</c>, <c>-Proto</c> and <c>-Host</c> (section <c>ForwardedHeaders</c>).
@@ -35,13 +37,10 @@ public static class ForwardedHeadersSetup
 {
     public static IServiceCollection AddTevrinForwardedHeaders(this IServiceCollection services)
     {
-        services.AddOptions<ForwardedHeadersSettings>()
-            .BindConfiguration(ForwardedHeadersSettings.SectionName)
-            .ValidateDataAnnotations()
+        services.AddValidatedOptions<ForwardedHeadersSettings>(ForwardedHeadersSettings.SectionName)
             .Validate(
                 s => s.KnownNetworks.All(n => IPNetwork.TryParse(n.Trim(), out _)),
-                "ForwardedHeaders:KnownNetworks entries must be CIDR ranges such as 10.0.0.0/8.")
-            .ValidateOnStart();
+                "ForwardedHeaders:KnownNetworks entries must be CIDR ranges such as 10.0.0.0/8.");
 
         // PostConfigure: runs after the host's own Configure for the environment switch, whatever the registration order.
         services.AddOptions<ForwardedHeadersOptions>()

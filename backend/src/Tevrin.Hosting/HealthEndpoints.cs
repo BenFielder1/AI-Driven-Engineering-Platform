@@ -1,18 +1,32 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-namespace Tevrin.Api.Health;
+namespace Tevrin.Hosting;
 
-/// <summary>Liveness and readiness probes (SPEC §6, §8 NFR-OBS). Public, no auth.</summary>
+/// <summary>Liveness and readiness probes (SPEC §6, §8 NFR-OBS) under the host's prefix
+/// (<see cref="TevrinHostingOptions.HealthPathPrefix"/>). Public, no auth.</summary>
 public static class HealthEndpoints
 {
     /// <summary>Tag for health checks that gate readiness.</summary>
     public const string ReadyTag = "ready";
 
+    /// <summary>Maps <c>{prefix}/live</c> and <c>{prefix}/ready</c> from the host's <see cref="TevrinHostingOptions"/>.</summary>
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/health").WithTags("Health");
+        ArgumentNullException.ThrowIfNull(app);
+        var options = app.ServiceProvider.GetRequiredService<TevrinHostingOptions>();
+        return app.MapHealthEndpoints(options.HealthPathPrefix, options.ReadySummary);
+    }
+
+    /// <summary>Maps <c>{prefix}/live</c> and <c>{prefix}/ready</c>.</summary>
+    public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder app, string prefix, string readySummary)
+    {
+        var group = app.MapGroup(prefix).WithTags("Health");
 
         group.MapGet("/live", GetLive)
             .WithName("GetHealthLive")
@@ -20,7 +34,7 @@ public static class HealthEndpoints
 
         group.MapGet("/ready", GetReady)
             .WithName("GetHealthReady")
-            .WithSummary("Readiness: the database is reachable and all EF Core migrations are applied.")
+            .WithSummary(readySummary)
             .Produces<HealthResponse>(StatusCodes.Status503ServiceUnavailable);
 
         return app;

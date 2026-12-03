@@ -18,13 +18,13 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 ## Requirements
 | ID | Summary | Spec § | Layer(s) | Phase | Status | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-430 | Start 1.0.0 | 3.1 | docs + backend + frontend | M83 | todo | |
+| FR-430 | Start 1.0.0 | 3.1 | docs + backend + frontend | M83 | done | a5b0953, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47107421623) |
 | FR-431 | Shared hosting library | 3.1 | backend | M84 | todo | |
 | FR-432 | Slim persistence registration | 3.1 | backend + data | M84 | todo | |
 | FR-433 | One official pack loader | 3.1 | backend | M84 | todo | |
 | FR-434 | One error-code table | 3.1 | backend | M84 | todo | |
-| FR-435 | Remove dead code | 3.1 | backend + frontend | M83 | todo | |
-| FR-436 | File-size ratchet | 3.1 | backend + frontend + CI | M83 | todo | |
+| FR-435 | Remove dead code | 3.1 | backend + frontend | M83 | done | a5b0953, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47107421623) |
+| FR-436 | File-size ratchet | 3.1 | backend + frontend + CI | M83 | doing | check + allowlist a5b0953, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47107421623); splits in M84/M85 |
 | FR-437 | Shared frontend formatters | 3.1 | frontend | M85 | todo | |
 | FR-438 | One deploy job | 3.1 | CI | M85 | todo | |
 | FR-439 | Proof of no behaviour change | 3.1 | backend + CI | M85 | todo | |
@@ -116,10 +116,10 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 ## Phases
 **PR 1: Foundations** (`build/tevrin-1.0.0-foundations`)
-- [ ] M83 Start 1.0.0 — FR-430, FR-435, FR-436 (check and allowlist)
-  - [ ] a. Version 1.0.0 in the three sources, changelog entry `date: null` with a Breaking highlight; CLAUDE.md and STACK.md say 1.0.0 is being built (FR-430)
-  - [ ] b. Dead code: backfill services, second `prettyJson`, unused `navigation.ts` compatibility hooks; upgrade page (FR-435)
-  - [ ] c. `scripts/ci/check-file-size.sh`, `scripts/ci/file-size-allowlist.txt`, CI step (FR-436)
+- [x] M83 Start 1.0.0 — FR-430, FR-435, FR-436 (check and allowlist) — a5b0953 ([CI 47107421623](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47107421623))
+  - [x] a. Version 1.0.0 in the three sources, changelog entry `date: null` with a Breaking highlight; CLAUDE.md and STACK.md say 1.0.0 is being built (FR-430)
+  - [x] b. Dead code: backfill services, second `prettyJson`, unused `navigation.ts` compatibility hooks; upgrade page (FR-435)
+  - [x] c. `scripts/ci/check-file-size.sh`, `scripts/ci/file-size-allowlist.txt`, CI step (FR-436)
 - [ ] M84 Backend restructure — FR-431–FR-434, FR-436 (C# splits)
 - [ ] M85 Frontend and CI restructure — FR-436 (TypeScript splits), FR-437, FR-438, FR-439
 - [ ] Build PR 1 to `main`
@@ -129,5 +129,12 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 ## Decisions
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
 
+- 2026-12-03 — M83: the start-up backfills removed are `LlmCredentialLast4Backfill` (added 0.2.0, fills 0.1.0 data) and `PipelineRunBackfillService` (added 0.7.0, fills 0.6.1 data). The lazy run creation for a project with no runs stays: the SDLC dual write and three tests use it. `openapi/api.json` has no diff (its `info.version` is the fixed `v1`), so FR-439 says "unchanged". The `backend/tests/Aide.*` folders were already gone; the spec no longer names them, so the FR-329 names check passes — Claude — SPEC updated: yes (FR-435, FR-439, §9.4, D-1.0.0-48)
+- 2026-12-03 — M83: the file-size ratchet compares the allowlist with `origin/main` (paths can't be added, counts can't rise); it starts doing so once the allowlist is on `main` — Claude — SPEC updated: no
+
+- 2026-12-03 — M84: `AddTevrinInfrastructure(services, configuration)` now takes the configuration and calls `AddTevrinPersistence()`, which registers Data Protection; its hosted key-ring service now starts before the SDLC re-pin and stack catalog start-up (no observable effect; the job worker still starts after the re-pin). `Tevrin.Hosting` has `UseTevrinSecurityHeaders`, but `Tevrin.Api` doesn't call it because `server.ts` sets those headers. The request-scope logger category is now `Tevrin.Hosting.RequestLogScope`. Market data adapters are bound by the host next to `AddOfficialPacks()`. The packs keep public `OpenDefinition`/`ReadText` as one-line calls into `EmbeddedPack`, because the pinned hash tests call them — Claude — SPEC updated: yes (FR-432)
+- 2026-12-03 — M85: the shared `formatDuration(ms, { hours })` keeps both old outputs: the engine passes `hours: true` ("2 h 04 min"), the SDLC pages don't ("124 min 05 s"). `labels.ts` stays on the allowlist at 650 lines. The deploy jobs show in Actions as "Deploy preview / Deploy to Railway" and "Deploy production / Deploy to Railway"; the production approval prompt is on the called job — Claude — SPEC updated: no
+
 ## Manual checks (Ben)
+- The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.
 - Docker Desktop redeploy and smoke test after PR 1 (no behaviour change expected; `web` footer shows 1.0.0).

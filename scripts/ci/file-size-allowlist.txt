@@ -13,13 +13,10 @@ backend/src/Tevrin.Api/Features/Projects/ProjectDtos.cs 718
 backend/src/Tevrin.Api/Features/Projects/ProjectEndpoints.cs 682
 backend/src/Tevrin.Api/Features/Projects/ProjectSettingsEndpoints.cs 836
 backend/src/Tevrin.Api/Features/Review/ReviewJob.cs 949
-backend/src/Tevrin.Api/Seed/DevSeeder.cs 1085
 backend/src/Tevrin.Domain/Deployments/DeploymentEnvInventory.cs 627
 backend/src/Tevrin.Domain/Review/ReviewSources.cs 848
-backend/src/Tevrin.Domain/Stack/StackCatalogLoader.cs 1781
 backend/src/Tevrin.Domain/Stack/StackCompatibility.cs 612
 backend/src/Tevrin.Domain/Stack/StackDetector.cs 848
-backend/src/Tevrin.Domain/Stack/StackProfile.cs 1211
 backend/src/Tevrin.Domain/Stack/StackResolver.cs 786
 backend/src/Tevrin.Domain/Stack/StackReviewChecks.cs 901
 backend/src/Tevrin.Engine.Domain/Pipelines/DefinitionHash.cs 611
@@ -32,8 +29,6 @@ backend/src/Tevrin.Engine.Runtime/Runs/EngineRunDriver.cs 766
 backend/src/Tevrin.Infrastructure/Agents/FakeAgentResponders.cs 689
 backend/src/Tevrin.Infrastructure/Bitbucket/BitbucketClient.cs 639
 backend/src/Tevrin.Infrastructure/Bitbucket/BitbucketGitProvider.Release.cs 741
-backend/src/Tevrin.Infrastructure/Git/GitProviders.cs 1081
-backend/src/Tevrin.Infrastructure/Git/WorkingCopies.cs 1307
 backend/src/Tevrin.Infrastructure/GitHub/GitHubApi.cs 748
 backend/src/Tevrin.Infrastructure/GitLab/GitLabClient.cs 601
 backend/src/Tevrin.Infrastructure/Platforms/PlatformValidators.cs 672
@@ -60,11 +55,7 @@ frontend/src/features/activity/activity-summary.ts 1076
 frontend/src/features/analysis/analysis-page.tsx 681
 frontend/src/features/deployments/deployment-target-card.tsx 629
 frontend/src/features/execution/build-check-panel.test.tsx 650
-frontend/src/features/projects/labels.ts 673
-frontend/src/features/projects/new-project-wizard.tsx 2100
+frontend/src/features/projects/labels.ts 650
 frontend/src/features/trackers/tracker-browse-dialog.tsx 711
-frontend/src/lib/errors.ts 1532
 frontend/src/mocks/handlers/analysis.ts 607
-frontend/src/mocks/handlers/deployments.ts 1765
 frontend/src/mocks/handlers/execution.ts 793
-frontend/src/mocks/handlers/projects.ts 1417

@@ -241,7 +241,7 @@ per environment):
 
 ## Deploys and the smoke test
 
-`.github/workflows/deploy.yml` (FR-110) runs these steps for each environment, using that environment's project token:
+`.github/workflows/deploy.yml` (FR-110) runs these steps for each environment through the reusable `.github/workflows/deploy-environment.yml` (FR-438), using that environment's project token:
 
 1. `railway config plan --detailed-exit-code`: any drift stops the deploy (CI never applies).
 2. `railway up --service api --environment <env> --ci`, then poll `railway deployment list --service api --json` for

@@ -30,7 +30,7 @@ public sealed class RepoSnapshotTests : IDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IConfiguration>(configuration);
-        services.AddTevrinInfrastructure();
+        services.AddTevrinInfrastructure(configuration);
         _services = services.BuildServiceProvider();
         _git = _services.GetRequiredService<IGitCli>();
         _workingCopies = _services.GetRequiredService<IWorkingCopies>();

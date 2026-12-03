@@ -4,7 +4,7 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useRunArtifactDiff, useRunArtifactVersion } from '../api/hooks'
 import type { ArtifactDefinition } from '../api/types'
 import { DiffView } from '../diff/diff-view'
-import { formatDateTime } from '../format'
+import { formatDateTime } from '../../lib/format'
 import { artifactStatusLabels } from '../labels'
 import { MarkdownView } from '../markdown/markdown-view'
 

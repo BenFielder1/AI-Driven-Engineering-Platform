@@ -54,9 +54,11 @@ backend/
   src/Tevrin.Engine.Domain/   pure engine: definition model, validator, hash, `PipelineStateMachine`, cascade, gate and artifact rules
   src/Tevrin.Engine.Runtime/  YAML loader, pipeline registry, job queue, LLM providers, artifact store, gates, notifications, run log, `AgentStageRunner`
   src/Tevrin.Engine.Api/      generic endpoints (definitions, pipeline runs, timeline, replay, gate inbox) and hub events
+  src/Tevrin.Hosting/         shared host setup: JSON console logging with the redacted request scope, OpenTelemetry, ProblemDetails with errorCode, forwarded headers, health endpoints, options validation, security headers; references no Tevrin project
+  src/Tevrin.Packs.Hosting/   `AddOfficialPacks()` registers the coach, careers, studio, forecasting and markets packs with their guards, handlers and inputs sources (the SDLC pack registration stays in `Tevrin.Api`); references `Tevrin.Engine.Runtime` and the five packs
   src/Tevrin.Pack.Sdlc/       the SDLC pack: Definitions/sdlc.pipeline.yaml, key constants (`SdlcAgents`, `SdlcArtifacts`, `SdlcGates`, `SdlcJobTypes`), `SdlcPack`
-  src/Tevrin.Pack.Coach/      the coach pack (0.8.0): Definitions/, Schemas/, Prompts/, key constants (`CoachAgents`, `CoachArtifacts`, `CoachGates`), `CoachPack`, the `coach.velocity-load-rules` guard (`VelocityLoadRulesGuard`)
-  src/Tevrin.Pack.Careers/    the careers pack (0.9.0): Definitions/ (`job-application`, `job-digest`), Schemas/, Prompts/, key constants (`CareersAgents`, `CareersArtifacts`, `CareersGates`, `CareersGuardNames`, `CareersHandlerNames`), `CareersPack`, its pure guards and handlers (fit, traceability, render, track, digest stats) and the inputs-source interfaces the host implements (`Tevrin.Api/Pipelines/CareersPipelineRegistration.cs`)
+  src/Tevrin.Pack.Coach/      the coach pack (0.8.0): Definitions/, Schemas/, Prompts/, key constants (`CoachAgents`, `CoachArtifacts`, `CoachGates`), `CoachPack` (official packs derive from `EmbeddedPack` in `Tevrin.Engine.Domain`), the `coach.velocity-load-rules` guard (`VelocityLoadRulesGuard`)
+  src/Tevrin.Pack.Careers/    the careers pack (0.9.0): Definitions/ (`job-application`, `job-digest`), Schemas/, Prompts/, key constants (`CareersAgents`, `CareersArtifacts`, `CareersGates`, `CareersGuardNames`, `CareersHandlerNames`), `CareersPack`, its pure guards and handlers (fit, traceability, render, track, digest stats) and the inputs-source interfaces the host implements (registered in `Tevrin.Packs.Hosting`)
   src/Tevrin.Pack.Studio/     the content studio pack (0.9.0): Definitions/ (`content-studio`), Schemas/, Prompts/, key constants, `StudioPack`, its pure guards (repeat topic, research grounding, script traceability, package rules, brief limits) and the production pack render
   src/Tevrin.Pack.Forecasting/ the forecasting desk (0.9.0): Definitions/ (`forecast`, `forecast-calibration`), Schemas/, Prompts/, `ForecastingPack`, its guards and handlers (snapshot, price, news grounding, combine, spread, resolve, calibration stats) and `IPredictionMarketSource`
   src/Tevrin.Pack.Markets/    the market research desk (0.9.0): Definitions/ (`market-research`), Schemas/, Prompts/, `MarketsPack`, its rules and handlers (snapshot, scan, case grounding, risk limits, record, grade) and `IPriceHistorySource`
@@ -76,7 +78,7 @@ frontend/
   src/engine/               engine UI (Pipeline tab, replay, gate inbox, prompt comparison): renders any definition; may not import src/features or src/app (ESLint boundary)
   src/server/               web-server helpers for server.ts (proxy, headers, CSP nonce, log redaction)
   server.ts                 custom Node server (dev and production)
-  src/lib/                  errors, permissions, config, query client
+  src/lib/                  errors (`errors.ts` over `errors/`), formatters (`format.ts`), permissions, config, query client
   src/mocks/                MSW handlers (typed with generated schemas), used by Vitest
   e2e/                      Playwright
 deploy/
@@ -91,7 +93,7 @@ scripts/ci/check-generated.sh  CI: fails if generated files differ from what is 
 scripts/ci/check-snapshots-frozen.sh  CI: fails if a characterisation snapshot differs from the M54 commit
 scripts/ci/check-version.sh    CI + release deploy: the three version sources agree (and equal the release tag)
 docker-compose.yml          dev-loop database only
-.github/workflows/ci.yml · deploy.yml   CI gate · Railway deploy (preview after CI on main, production on a published release or dispatch)
+.github/workflows/ci.yml · deploy.yml   CI gate · Railway deploy (preview after CI on main, production on a published release or dispatch); both environments run the reusable deploy-environment.yml
 .github/workflows/docs.yml         docs site build + link check, deployed to GitHub Pages (FR-226)
 SPEC.md · PROGRESS.md                          the version being built (none between versions)
 STACK.md · CLAUDE.md                           stack packs and conventions

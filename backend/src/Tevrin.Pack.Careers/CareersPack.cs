@@ -10,7 +10,7 @@ namespace Tevrin.Pack.Careers;
 /// host binds the guards and handlers by name. Both pipelines are engine-controlled (the default
 /// <see cref="IPipelinePack.RunControlOf"/>).
 /// </summary>
-public sealed class CareersPack : IPipelinePack
+public sealed class CareersPack : EmbeddedPack
 {
     /// <summary>The pack id (D-0.9.0-5): the namespace of its guard and handler names (<c>careers.track</c>).</summary>
     public const string PackId = "careers";
@@ -28,58 +28,25 @@ public sealed class CareersPack : IPipelinePack
     /// <summary>The definitions' embedded resource (and source) names.</summary>
     public static IReadOnlyList<string> DefinitionNames { get; } = [ApplicationDefinitionName, DigestDefinitionName];
 
-    public string Id => PackId;
+    public override string Id => PackId;
 
-    public void Register(IPackRegistry registry)
-    {
-        ArgumentNullException.ThrowIfNull(registry);
-        foreach (var name in DefinitionNames)
-        {
-            using var yaml = OpenDefinition(name);
-            registry.AddDefinition(name, yaml);
-        }
+    protected override IEnumerable<string> Definitions => DefinitionNames;
 
-        foreach (var artifact in CareersArtifacts.Json)
-        {
-            var schema = CareersArtifacts.SchemaOf(artifact);
-            registry.AddSchema(schema, ReadText("Schemas/" + schema));
-        }
+    protected override IEnumerable<string> Schemas => CareersArtifacts.Json.Select(CareersArtifacts.SchemaOf);
 
-        foreach (var prompt in CareersPrompts.All)
-        {
-            registry.AddPrompt(prompt, ReadText("Prompts/" + prompt + ".md"));
-        }
+    protected override IEnumerable<string> Prompts => CareersPrompts.All;
 
-        registry.AddContextName(CareersPrompts.StageIdContext);
+    protected override IEnumerable<string> ContextNames => [CareersPrompts.StageIdContext];
 
-        foreach (var jobType in CareersJobTypes.All)
-        {
-            registry.AddJobType(jobType);
-        }
+    protected override IEnumerable<string> JobTypes => CareersJobTypes.All;
 
-        foreach (var guard in CareersGuardNames.All)
-        {
-            registry.AddGuard(guard);
-        }
+    protected override IEnumerable<string> Guards => CareersGuardNames.All;
 
-        foreach (var handler in CareersHandlerNames.All)
-        {
-            registry.AddStageHandler(handler, external: false);
-        }
-    }
+    protected override IEnumerable<string> Handlers => CareersHandlerNames.All;
 
     /// <summary>An embedded definition, by its name (e.g. <see cref="ApplicationDefinitionName"/>).</summary>
-    public static Stream OpenDefinition(string name) => Open("Definitions/" + name);
+    public static Stream OpenDefinition(string name) => OpenResource(typeof(CareersPack).Assembly, DefinitionsFolder + name);
 
     /// <summary>An embedded resource's text (UTF-8).</summary>
-    public static string ReadText(string resource)
-    {
-        using var stream = Open(resource);
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
-
-    private static Stream Open(string resource) =>
-        typeof(CareersPack).Assembly.GetManifestResourceStream(resource)
-        ?? throw new InvalidOperationException($"'{resource}' is not embedded in {typeof(CareersPack).Assembly.GetName().Name}.");
+    public static string ReadText(string resource) => ReadResource(typeof(CareersPack).Assembly, resource);
 }

@@ -19,7 +19,7 @@ import {
   type AgentFeedback,
 } from '../api/feedback-hooks'
 import type { PipelineDefinition } from '../api/types'
-import { formatDateTime } from '../format'
+import { formatDateTime } from '../../lib/format'
 import { canAddFeedback, canDeleteFeedback, type PipelineAccess } from '../run-control/access'
 import { definitionAgentKeys } from './agent-keys'
 

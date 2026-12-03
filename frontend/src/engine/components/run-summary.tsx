@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Badge } from '../../components/ui/badge'
 import type { PipelineDefinition, PipelineRun } from '../api/types'
 import { FollowUps } from '../constructs/follow-ups'
-import { formatCost, formatDateTime, formatNumber } from '../format'
+import { formatCost, formatDateTime, formatNumber } from '../../lib/format'
 import { definitionLabels, runStatusLabels, runStatusTones } from '../labels'
 
 /** FR-300: a run's generic status as text (colour is decorative). */

@@ -8,12 +8,12 @@ namespace Tevrin.Api.Errors;
 /// <summary>
 /// The one mapping from error codes to ProblemDetails responses (CLAUDE.md rule 4). Every error body carries an
 /// <c>errorCode</c> from <see cref="ErrorCodes"/>; its status comes from <see cref="ErrorCodes.StatusCodeFor"/>.
-/// <c>traceId</c> is added by <see cref="ProblemDetailsSetup"/>.
+/// <c>traceId</c> is added by <see cref="Tevrin.Hosting.ProblemDetailsSetup"/>.
 /// </summary>
 public static class ApiProblems
 {
-    public const string ErrorCodeKey = "errorCode";
-    public const string TraceIdKey = "traceId";
+    public const string ErrorCodeKey = Tevrin.Hosting.ProblemKeys.ErrorCode;
+    public const string TraceIdKey = Tevrin.Hosting.ProblemKeys.TraceId;
     public const string DetailsKey = "details";
     public const string ReasonKey = "reason";
 

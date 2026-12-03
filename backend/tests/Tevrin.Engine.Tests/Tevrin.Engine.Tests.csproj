@@ -22,6 +22,8 @@
     <ProjectReference Include="../../src/Tevrin.Pack.Studio/Tevrin.Pack.Studio.csproj" />
     <ProjectReference Include="../../src/Tevrin.Pack.Forecasting/Tevrin.Pack.Forecasting.csproj" />
     <ProjectReference Include="../../src/Tevrin.Pack.Markets/Tevrin.Pack.Markets.csproj" />
+    <!-- FR-433 (1.0.0): the official packs host, only for its architecture rules. -->
+    <ProjectReference Include="../../src/Tevrin.Packs.Hosting/Tevrin.Packs.Hosting.csproj" />
   </ItemGroup>
 
   <ItemGroup>

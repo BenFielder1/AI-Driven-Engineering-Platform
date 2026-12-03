@@ -20,7 +20,7 @@ conventions.
 | Docs | Jekyll + `just-the-docs`, published to GitHub Pages | `docs/`, `.github/workflows/docs.yml` | Added in 0.6.0 (SPEC FR-225, FR-226). No stack pack: a static site built in CI |
 
 ## 1.0.0 (in progress)
-1.0.0 is being built in six PRs (SPEC §12). PR 1 adds no pack, package, service or secret. It restructures the code: `Tevrin.Hosting`, `Tevrin.Packs.Hosting`, a file-size ratchet in CI and a reusable deploy workflow. Later PRs add the `auth` and `consumer-api` hosts (OpenIddict 7.10.x). They are recorded here when they land.
+1.0.0 is being built in six PRs (SPEC §12). PR 1 adds no pack, package, service or secret. It restructures the code. Landed in PR 1: `Tevrin.Hosting` (shared host setup), `Tevrin.Packs.Hosting` (`AddOfficialPacks()`), `AddTevrinPersistence()`, a file-size ratchet in CI and a reusable deploy workflow. Later PRs add the `auth` and `consumer-api` hosts (OpenIddict 7.10.x). They are recorded here when they land.
 
 ## Engine (0.7.0)
 0.7.0 adds no pack. It extracts the orchestration into new projects inside the same `be-aspnet` and `fe-nextjs` layers:

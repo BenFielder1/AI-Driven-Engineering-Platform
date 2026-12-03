@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Tevrin.Api.Agents;
 using Tevrin.Api.Logging;
 using Tevrin.Domain.Common;
+using Tevrin.Hosting;
 using Tevrin.IntegrationTests.Support;
 using Tevrin.Pack.Sdlc;
 
