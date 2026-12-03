@@ -2,16 +2,14 @@ import type { ReactNode } from 'react'
 
 import { buttonClasses } from '../../../components/ui/button-classes'
 import type { PipelineDefinition, PipelineRun } from '../../../engine/api/types'
+import { RunGraph } from '../../../engine/canvas/run-graph'
 import { PipelineView } from '../../../engine/pages/pipeline-view'
 import { ReplayView } from '../../../engine/pages/replay-view'
 import { Link, useNavigate } from '../../../lib/navigation'
 import { engineRoutes, useEngineProject } from './engine-project-access'
 
-/**
- * FR-450 slot (M88): the run graph above the stage table. Until M88 draws it, nothing renders here and the stage table
- * is the run's only stage view.
- */
-const runGraphSlot: (run: PipelineRun, definition: PipelineDefinition | undefined) => ReactNode = () => null
+/** FR-450: the run graph above the stage table, which stays as its keyboard and screen-reader alternative. */
+const runGraphSlot: (run: PipelineRun, definition: PipelineDefinition | undefined) => ReactNode = (run) => <RunGraph run={run} />
 
 /**
  * /engine/:id/runs and /engine/:id/runs/:runId (FR-446): the engine's run view for this project, with the current run

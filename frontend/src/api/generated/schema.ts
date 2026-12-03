@@ -2729,6 +2729,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipelines/{pipelineId}/definitions/{hash}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-449: a pipeline definition by hash (registered or stored) as a flow chart: nodes (stages, gates, groups and their members, ends), edges (success, reject, veto, route, invalid, follow_up) and groups. 404 NOT_FOUND for an unknown pipeline or hash. */
+        get: operations["GetPipelineDefinitionGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipelines/{pipelineId}/prompt-stats": {
         parameters: {
             query?: never;
@@ -4777,6 +4794,70 @@ export interface components {
             action: components["schemas"]["FileAction"];
             protected: boolean;
         };
+        /** @description FR-449: one branch of a group: its id (as the members' `branch`), label and node ids in order. */
+        DefinitionGraphBranchDto: {
+            id: string;
+            label: string;
+            nodeIds: string[];
+        };
+        /**
+         * @description FR-449 (§4.106): a definition as a flow chart: its nodes (stages, gate-only stages, groups and their members, ends),
+         *     edges and groups, in the order DefinitionGraph DefinitionGraph.From(PipelineDefinition definition) gives them. Per-run state (stage status, iteration
+         *     count, pending gate) comes from the run and stage endpoints (FR-450), not from here.
+         */
+        DefinitionGraphDto: {
+            nodes: components["schemas"]["DefinitionGraphNodeDto"][];
+            edges: components["schemas"]["DefinitionGraphEdgeDto"][];
+            groups: components["schemas"]["DefinitionGraphGroupDto"][];
+        };
+        /**
+         * @description FR-449: one edge, `id` = `&lt;source&gt;-&gt;&lt;target&gt;:&lt;kind&gt;`. `label` is a loop's title,
+         *     `vetoed`, `fail` or a follow-up's schedule; `maxIterations` a reject or loop edge's fixed cap, or
+         *     `maxIterationsSetting` the project setting that holds it.
+         */
+        DefinitionGraphEdgeDto: {
+            id: string;
+            source: string;
+            target: string;
+            kind: components["schemas"]["GraphEdgeKind"];
+            label?: null | string;
+            /** Format: int32 */
+            maxIterations?: null | number;
+            maxIterationsSetting?: null | string;
+        };
+        /**
+         * @description FR-449: a group (the group node's id) and its branches; `selection` is a variants stage's selection
+         *                 (`gate` or the selecting agent's key), `null` otherwise.
+         */
+        DefinitionGraphGroupDto: {
+            id: string;
+            kind: components["schemas"]["GraphGroupKind"];
+            branches: components["schemas"]["DefinitionGraphBranchDto"][];
+            selection?: null | string;
+        };
+        /**
+         * @description FR-449: one node. `id` is the stage id, `&lt;stage&gt;/&lt;branch&gt;` for a member the definition doesn't name
+         *     as a stage, or an end's status name. `stageId` is the stage whose executions the node shows (`null` for an
+         *     end); `groupId` and `branch` place a member in its group; `status` is the pack status while the run is
+         *     in the stage (for an end, the status the run ends with) and `endStatus` an end's generic status.
+         */
+        DefinitionGraphNodeDto: {
+            id: string;
+            kind: components["schemas"]["GraphNodeKind"];
+            title: string;
+            stageId?: null | string;
+            groupId?: null | string;
+            branch?: null | string;
+            status?: null | string;
+            endStatus?: null | components["schemas"]["GenericRunStatus"];
+            /** @description Whether the stage is one of the definition's `start` stages. */
+            isStart?: boolean;
+            /** @description Whether the stage is a follow-up stage (FR-354), run after the run completes. */
+            isFollowUp?: boolean;
+            agent?: null | string;
+            handler?: null | string;
+            gate?: null | components["schemas"]["PipelineStageGateDto"];
+        };
         /** @description The build configuration Tevrin derived from the composition (§4.20); each field is `null` when it doesn't apply. */
         DeploymentBuildConfigDto: {
             framework: null | string;
@@ -5856,6 +5937,28 @@ export interface components {
             defaultBranchExists: boolean;
             reason: null | string;
         };
+        /**
+         * @description FR-449: why a run moves along an edge. GraphEdgeKind.Success is the forward flow (`on_success` or the next stage);
+         *     GraphEdgeKind.Reject a gate's `on_reject`; GraphEdgeKind.Veto an `on_veto` (to an earlier stage, or to the
+         *     completed end for `end: vetoed`); GraphEdgeKind.Route an agent's `routes` or a stage's `loop`;
+         *     GraphEdgeKind.Invalid an `on_invalid` that fails the run; GraphEdgeKind.FollowUp a follow-up queued once the run
+         *     completes. The order is the edge sort order.
+         * @enum {unknown}
+         */
+        GraphEdgeKind: "success" | "reject" | "veto" | "route" | "invalid" | "follow_up";
+        /**
+         * @description FR-449: the constructs a group stands for.
+         * @enum {unknown}
+         */
+        GraphGroupKind: "parallel" | "fan_out" | "variants" | "map" | "conversation";
+        /**
+         * @description FR-449: what a GraphNode draws. A stage's kind is its work (GraphNodeKind.Agent, GraphNodeKind.Handler,
+         *     GraphNodeKind.Manual) or, for a stage that is only an approval, GraphNodeKind.Gate; a stage that holds members is its
+         *     group's kind (GraphNodeKind.Parallel, GraphNodeKind.FanOut, GraphNodeKind.Variants, GraphNodeKind.Map,
+         *     GraphNodeKind.Conversation). GraphNodeKind.End is where a run finishes (a completed or failed status).
+         * @enum {unknown}
+         */
+        GraphNodeKind: "agent" | "handler" | "manual" | "gate" | "parallel" | "fan_out" | "variants" | "map" | "conversation" | "end";
         /**
          * @description The six Execution Guardian checks (§4.6).
          * @enum {unknown}
@@ -20220,6 +20323,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipelineDefinitionDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPipelineDefinitionGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipelineId: string;
+                hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionGraphDto"];
                 };
             };
             /** @description Unauthorized */

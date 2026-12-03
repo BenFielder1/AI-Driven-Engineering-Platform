@@ -28,18 +28,18 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-437 | Shared frontend formatters | 3.1 | frontend | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
 | FR-438 | One deploy job | 3.1 | CI | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
 | FR-439 | Proof of no behaviour change | 3.1 | backend + CI | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
-| FR-440 | Project kind | 3.2 | backend + data | M86 | todo | |
-| FR-441 | Create an engine project | 3.2 | backend + frontend | M86 | todo | |
-| FR-442 | Engine project settings | 3.2 | backend + frontend | M86 | todo | |
-| FR-443 | Kind rules on runs | 3.2 | backend | M86 | todo | |
-| FR-444 | Move existing non-SDLC runs | 3.2 | backend + data | M86 | todo | |
-| FR-445 | Navigation and lists | 3.2 | frontend | M87 | todo | |
-| FR-446 | Engine project pages | 3.2 | frontend | M87 | todo | |
-| FR-447 | Remove the SDLC Pipeline tab | 3.2 | frontend | M87 | todo | |
-| FR-448 | Gate inbox for every kind | 3.2 | backend + frontend | M87 | todo | |
+| FR-440 | Project kind | 3.2 | backend + data | M86 | done | |
+| FR-441 | Create an engine project | 3.2 | backend + frontend | M86 | done | |
+| FR-442 | Engine project settings | 3.2 | backend + frontend | M86 | done | |
+| FR-443 | Kind rules on runs | 3.2 | backend | M86 | done | |
+| FR-444 | Move existing non-SDLC runs | 3.2 | backend + data | M86 | done | |
+| FR-445 | Navigation and lists | 3.2 | frontend | M87 | done | |
+| FR-446 | Engine project pages | 3.2 | frontend | M87 | done | |
+| FR-447 | Remove the SDLC Pipeline tab | 3.2 | frontend | M87 | done | |
+| FR-448 | Gate inbox for every kind | 3.2 | backend + frontend | M87 | done | |
 | FR-449 | Definition graph | 3.2 | backend | M88 | todo | |
 | FR-450 | Run graph | 3.2 | frontend | M88 | todo | |
-| FR-451 | Official packs in engine projects | 3.2 | frontend | M87 | todo | |
+| FR-451 | Official packs in engine projects | 3.2 | frontend | M87 | done | |
 | FR-452 | User pack | 3.3 | backend + data | M89 | todo | |
 | FR-453 | Agents | 3.3 | backend + frontend | M90 | todo | |
 | FR-454 | Artefact templates | 3.3 | backend + frontend | M90 | todo | |
@@ -125,10 +125,10 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] Build PR 1 to `main`: [#72](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/72), head dd00706 (CI green on 860574b, run 47118085844)
 
 **PR 2: Engine projects** (`build/tevrin-1.0.0-engine-projects`)
-- [ ] M86 Project kinds — FR-440–FR-444
+- [x] M86 Project kinds — FR-440–FR-444 (9248c0b + fix b8c44bd; CI green with M87: https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47183518778)
   - [x] a. `projects.kind`, `pack_id`, the official `packs` rows, the list filter, `POST /api/engine-projects`, the kind rule, settings, the run move (§4.102)
   - [x] b. `DefinitionGraph.From` (pure, FR-449 domain part; started early, no contract change)
-- [ ] M87 Engine project UI — FR-445–FR-448, FR-451
+- [x] M87 Engine project UI — FR-445–FR-448, FR-451 (047ca97; CI green: https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47183518778)
 - [ ] M88 Run graph — FR-449 (endpoint), FR-450
 - [ ] Build PR 2 to `main`
 
@@ -152,6 +152,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-03 — M87: additive APIs for the UI — `GET /api/packs`, `ProjectSummaryDto.pendingGates`, `ProjectDto.movedTo` (`packId` is the official pack id string, e.g. `coach`; visible when the caller is a member of the target or an Admin), `PipelineGateInboxItemDto.projectKind`. Engine project names are limited to 100 characters, like SDLC projects; a moved project's name `"<P> · <K title>"` shortens P with "…" to fit. Inside an engine project the sidebar is the one nav (Overview, Runs, Project artifacts, Triggers for Owners, Pack for official packs, Settings); Project artifacts are also on the Runs page — Claude — SPEC updated: yes (§6)
 
 - 2026-12-03 — M87 review: an SDLC gate's "Open run" link goes to the project Overview, because an SDLC project's run is its lifecycle (there is no Pipeline tab since FR-447). The `/engine` pack-source filter (own, official) filters the loaded page only; every pack is official in PR 2, and PR 3 adds a server-side `packKind` filter with user packs. `/engine` is noindexed like the other app routes (FR-221) — Claude — SPEC updated: no
+
+- 2026-12-03 — M88: the graph components live in `src/engine/canvas/` (SPEC §7). A stage not yet entered reads "Pending", the stage table's word (FR-450 amended). Graph is the default view; the Graph/List choice is kept per browser. `@xyflow/react` 13.0.3 (MIT) loads only on the Runs and Pack pages; the layout is a small pure function (columns by longest path over success and follow-up edges). Selecting a node focuses its newest timeline entry, not the URL — Claude — SPEC updated: yes (FR-450)
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.

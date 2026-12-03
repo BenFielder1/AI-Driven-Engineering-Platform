@@ -1,9 +1,13 @@
+import { useEffect, useRef } from 'react'
+
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { useRunTimeline } from '../api/hooks'
+import { scrollBehavior, useStageFocus } from '../canvas/stage-focus'
 import type { TimelineItem } from '../api/types'
 import { formatDateTime } from '../../lib/format'
+import { cn } from '../../lib/utils'
 import { timelineKindLabels, type DefinitionLabels } from '../labels'
 import { describeEntry } from '../timeline-text'
 import { useNewEntriesAnnouncement } from './use-new-entries'
@@ -89,6 +93,20 @@ export function RunTimeline({ runId, labels }: { runId: string; labels: Definiti
   const timeline = useRunTimeline(runId)
   const items = timeline.data?.pages.flatMap((page) => page.items) ?? []
   const { announcement, paging } = useNewEntriesAnnouncement(items.length, timeline.isSuccess)
+  const focus = useStageFocus()
+  const listRef = useRef<HTMLOListElement>(null)
+  // FR-450: a stage picked in the run graph scrolls to (and focuses) its newest entry here.
+  useEffect(() => {
+    if (focus.seq === 0 || focus.stageId === null) {
+      return
+    }
+    const entries = listRef.current?.querySelectorAll<HTMLElement>(`[data-stage-id="${CSS.escape(focus.stageId)}"]`)
+    const target = entries && entries.length > 0 ? entries[entries.length - 1] : undefined
+    if (target) {
+      target.scrollIntoView({ block: 'center', behavior: scrollBehavior() })
+      target.focus({ preventScroll: true })
+    }
+  }, [focus.seq, focus.stageId])
   const liveRegion = (
     <p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="timeline-live-region">
       {announcement}
@@ -112,9 +130,18 @@ export function RunTimeline({ runId, labels }: { runId: string; labels: Definiti
   return (
     <div className="flex flex-col gap-3">
       {liveRegion}
-      <ol className="flex flex-col" aria-label="Timeline, oldest first">
+      <ol ref={listRef} className="flex flex-col" aria-label="Timeline, oldest first">
         {items.map((item) => (
-          <li key={`${item.kind}-${item.id}`} className="border-l-2 border-border py-2 pl-4">
+          <li
+            key={`${item.kind}-${item.id}`}
+            data-stage-id={item.stageId ?? undefined}
+            data-picked={focus.stageId !== null && item.stageId === focus.stageId ? 'true' : undefined}
+            tabIndex={-1}
+            className={cn(
+              'border-l-2 py-2 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              focus.stageId !== null && item.stageId === focus.stageId ? 'border-primary bg-muted/40' : 'border-border',
+            )}
+          >
             <TimelineEntry item={item} labels={labels} />
           </li>
         ))}

@@ -44,6 +44,22 @@ export function usePipelineDefinition(pipelineId: string | undefined, hash: stri
   })
 }
 
+/** FR-449, FR-450: a definition's graph. Like the definition, it never changes for a hash, so it never goes stale. */
+export function useDefinitionGraph(pipelineId: string | undefined, hash: string | undefined) {
+  return useQuery({
+    queryKey: engineKeys.definitionGraph(pipelineId ?? '', hash ?? ''),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET('/api/pipelines/{pipelineId}/definitions/{hash}/graph', {
+          params: { path: { pipelineId: pipelineId ?? '', hash: hash ?? '' } },
+          signal,
+        }),
+      ),
+    enabled: Boolean(pipelineId && hash),
+    staleTime: Infinity,
+  })
+}
+
 /** FR-298: prompt comparison for a pipeline, over one project. */
 export function usePromptStats(pipelineId: string | undefined, projectId: string) {
   return useQuery({

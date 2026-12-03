@@ -1,10 +1,12 @@
 import { screen, within } from '@testing-library/react'
+import { http } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { PipelineSummary } from '../../../engine/api/types'
 import { installRunControlMocks } from '../../../engine/run-control/pipeline-harness.test-utils'
 import { jobApplicationDefinition, jobDigestDefinition } from '../../../mocks/handlers/careers'
 import { runControlDb } from '../../../mocks/handlers/engine-run-control'
+import { server } from '../../../mocks/server'
 import type { Project } from '../../projects/projects-api'
 import { packScope } from './engine-project-access'
 import { engineMemberOf, officialPack, openEngine } from './engine-project.test-utils'
@@ -64,6 +66,31 @@ describe('FR-451: official packs in engine projects', () => {
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Job application', 'Job applications digest'])
     expect(within(screen.getByRole('region', { name: 'Job applications' })).queryByRole('button', { name: /start|edit|save|upload|delete/i })).not.toBeInTheDocument()
     expect(document.title).toBe('Pack · Morning runs · Tevrin')
+  })
+
+  it('FR450_FR451_pack_page_graph: each pipeline draws its read-only graph from its current hash, with no run state', async () => {
+    const seen: string[] = []
+    server.use(
+      http.get('*/api/pipelines/:pipelineId/definitions/:hash/graph', ({ params }) => {
+        seen.push(`${String(params.pipelineId)}@${String(params.hash)}`)
+        return undefined
+      }),
+    )
+    const { project } = engineMemberOf('viewer', careers())
+    const { user } = await openEngine(`/engine/${project.id}/pack`)
+
+    for (const [definition, title] of [[jobApplicationDefinition, 'Job application'], [jobDigestDefinition, 'Job applications digest']] as const) {
+      const card = await screen.findByRole('region', { name: title })
+      expect(await within(card).findByRole('group', { name: `${title} graph` })).toBeInTheDocument()
+      expect(seen).toContain(`${definition.pipelineId}@${definition.hash}`)
+    }
+    const application = screen.getByRole('region', { name: 'Job application' })
+    await user.click(within(application).getByRole('button', { name: 'List' }))
+    const list = await within(application).findByRole('list', { name: 'Job application graph, in order' })
+    expect(within(list).getByText('Scout the posting')).toBeInTheDocument()
+    // Definition only: no run states, and nothing to pick.
+    expect(within(list).queryByText(/^(Pending|Waiting|Active|Completed)$/)).not.toBeInTheDocument()
+    expect(within(list).queryAllByRole('button')).toEqual([])
   })
 
   it('FR451_pack_scope: an official pack scopes pipelines by its slug; no pack scopes none', () => {

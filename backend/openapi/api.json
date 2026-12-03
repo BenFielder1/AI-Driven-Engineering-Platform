@@ -14767,6 +14767,65 @@
         }
       }
     },
+    "/api/pipelines/{pipelineId}/definitions/{hash}/graph": {
+      "get": {
+        "tags": [
+          "Pipelines"
+        ],
+        "summary": "FR-449: a pipeline definition by hash (registered or stored) as a flow chart: nodes (stages, gates, groups and their members, ends), edges (success, reject, veto, route, invalid, follow_up) and groups. 404 NOT_FOUND for an unknown pipeline or hash.",
+        "operationId": "GetPipelineDefinitionGraph",
+        "parameters": [
+          {
+            "name": "pipelineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinitionGraphDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/pipelines/{pipelineId}/prompt-stats": {
       "get": {
         "tags": [
@@ -21789,6 +21848,215 @@
         },
         "description": "A file a step declares it creates or modifies (FR-29). `protected` marks a protected path (§4.6: .git/, .aide/, CI\nworkflows, lockfiles, .env files) — only an Owner-edited plan can declare one; the step may then write it."
       },
+      "DefinitionGraphBranchDto": {
+        "required": [
+          "id",
+          "label",
+          "nodeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "nodeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-449: one branch of a group: its id (as the members' `branch`), label and node ids in order."
+      },
+      "DefinitionGraphDto": {
+        "required": [
+          "nodes",
+          "edges",
+          "groups"
+        ],
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DefinitionGraphNodeDto"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DefinitionGraphEdgeDto"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DefinitionGraphGroupDto"
+            }
+          }
+        },
+        "description": "FR-449 (§4.106): a definition as a flow chart: its nodes (stages, gate-only stages, groups and their members, ends),\nedges and groups, in the order DefinitionGraph DefinitionGraph.From(PipelineDefinition definition) gives them. Per-run state (stage status, iteration\ncount, pending gate) comes from the run and stage endpoints (FR-450), not from here."
+      },
+      "DefinitionGraphEdgeDto": {
+        "required": [
+          "id",
+          "source",
+          "target",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphEdgeKind"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maxIterations": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxIterationsSetting": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-449: one edge, `id` = `&lt;source&gt;-&gt;&lt;target&gt;:&lt;kind&gt;`. `label` is a loop's title,\n`vetoed`, `fail` or a follow-up's schedule; `maxIterations` a reject or loop edge's fixed cap, or\n`maxIterationsSetting` the project setting that holds it."
+      },
+      "DefinitionGraphGroupDto": {
+        "required": [
+          "id",
+          "kind",
+          "branches"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphGroupKind"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DefinitionGraphBranchDto"
+            }
+          },
+          "selection": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-449: a group (the group node's id) and its branches; `selection` is a variants stage's selection\n            (`gate` or the selecting agent's key), `null` otherwise."
+      },
+      "DefinitionGraphNodeDto": {
+        "required": [
+          "id",
+          "kind",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphNodeKind"
+          },
+          "title": {
+            "type": "string"
+          },
+          "stageId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "groupId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "branch": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "endStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GenericRunStatus"
+              }
+            ]
+          },
+          "isStart": {
+            "type": "boolean",
+            "description": "Whether the stage is one of the definition's `start` stages."
+          },
+          "isFollowUp": {
+            "type": "boolean",
+            "description": "Whether the stage is a follow-up stage (FR-354), run after the run completes."
+          },
+          "agent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "handler": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "gate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The stage's entry gate (§4.53), or `null`.",
+                "$ref": "#/components/schemas/PipelineStageGateDto"
+              }
+            ]
+          }
+        },
+        "description": "FR-449: one node. `id` is the stage id, `&lt;stage&gt;/&lt;branch&gt;` for a member the definition doesn't name\nas a stage, or an end's status name. `stageId` is the stage whose executions the node shows (`null` for an\nend); `groupId` and `branch` place a member in its group; `status` is the pack status while the run is\nin the stage (for an end, the status the run ends with) and `endStatus` an end's generic status."
+      },
       "DeploymentBuildConfigDto": {
         "required": [
           "framework",
@@ -24950,6 +25218,42 @@
           }
         },
         "description": "Result of testing the saved Git settings (FR-10); `reason` says why when `ok` is false."
+      },
+      "GraphEdgeKind": {
+        "enum": [
+          "success",
+          "reject",
+          "veto",
+          "route",
+          "invalid",
+          "follow_up"
+        ],
+        "description": "FR-449: why a run moves along an edge. GraphEdgeKind.Success is the forward flow (`on_success` or the next stage);\nGraphEdgeKind.Reject a gate's `on_reject`; GraphEdgeKind.Veto an `on_veto` (to an earlier stage, or to the\ncompleted end for `end: vetoed`); GraphEdgeKind.Route an agent's `routes` or a stage's `loop`;\nGraphEdgeKind.Invalid an `on_invalid` that fails the run; GraphEdgeKind.FollowUp a follow-up queued once the run\ncompletes. The order is the edge sort order."
+      },
+      "GraphGroupKind": {
+        "enum": [
+          "parallel",
+          "fan_out",
+          "variants",
+          "map",
+          "conversation"
+        ],
+        "description": "FR-449: the constructs a group stands for."
+      },
+      "GraphNodeKind": {
+        "enum": [
+          "agent",
+          "handler",
+          "manual",
+          "gate",
+          "parallel",
+          "fan_out",
+          "variants",
+          "map",
+          "conversation",
+          "end"
+        ],
+        "description": "FR-449: what a GraphNode draws. A stage's kind is its work (GraphNodeKind.Agent, GraphNodeKind.Handler,\nGraphNodeKind.Manual) or, for a stage that is only an approval, GraphNodeKind.Gate; a stage that holds members is its\ngroup's kind (GraphNodeKind.Parallel, GraphNodeKind.FanOut, GraphNodeKind.Variants, GraphNodeKind.Map,\nGraphNodeKind.Conversation). GraphNodeKind.End is where a run finishes (a completed or failed status)."
       },
       "GuardianCheck": {
         "enum": [

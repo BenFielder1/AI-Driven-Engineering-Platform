@@ -4,6 +4,7 @@ import { ErrorState, LoadingState } from '../../../components/ui/states'
 import { useScopedPipelines } from '../../../engine/api/pipeline-scope'
 import { usePipelineDefinitions } from '../../../engine/api/run-control-hooks'
 import type { PipelineDefinition } from '../../../engine/api/types'
+import { DefinitionGraphView } from '../../../engine/canvas/run-graph'
 import { GateDescription } from '../../../engine/components/gate-description'
 import { JsonBlock } from '../../../engine/constructs/json-block'
 import { humanise } from '../../../engine/format'
@@ -84,7 +85,10 @@ function PipelineCard({ definition }: { definition: PipelineDefinition }) {
       <p className="mb-4 text-sm text-muted-foreground">
         Version {definition.version} · <span className="font-mono">{definition.hash.slice(0, 12)}</span>
       </p>
-      {/* FR-451 slot (M88): the pipeline's read-only graph goes here, above its stage list. */}
+      {/* FR-451: the pipeline's read-only graph (its current hash, no run), above its stage list. */}
+      <div className="mb-6">
+        <DefinitionGraphView pipelineId={definition.pipelineId} hash={definition.hash} title={definition.title} />
+      </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <section aria-labelledby={`${id}-stages`} className="min-w-0">
           <h4 id={`${id}-stages`} className="mb-2 text-sm font-semibold">

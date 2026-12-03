@@ -7,6 +7,7 @@ using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Graph;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Engine.Runtime.Pipelines;
@@ -36,6 +37,12 @@ public static class PipelineEndpoints
             .WithName("GetPipelineDefinition")
             .WithSummary("FR-299: a pipeline definition by hash (registered or stored): stages, artifacts and statuses; FR-362, FR-363: run control, approval modes, triggers, follow-ups, input artifacts with their JSON schemas, and each stage's constructs. 404 NOT_FOUND for an unknown hash.")
             .Produces<PipelineDefinitionDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        pipelines.MapGet("/{pipelineId}/definitions/{hash}/graph", GetDefinitionGraph)
+            .WithName("GetPipelineDefinitionGraph")
+            .WithSummary("FR-449: a pipeline definition by hash (registered or stored) as a flow chart: nodes (stages, gates, groups and their members, ends), edges (success, reject, veto, route, invalid, follow_up) and groups. 404 NOT_FOUND for an unknown pipeline or hash.")
+            .Produces<DefinitionGraphDto>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         pipelines.MapGet("/{pipelineId}/prompt-stats", GetPromptStats)
@@ -86,6 +93,23 @@ public static class PipelineEndpoints
             resolved.PackId,
             registry?.RunControlOf(pipelineId) ?? RunControl.Engine,
             name => schemas?.GetValueOrDefault(name)));
+    }
+
+    /// <summary>FR-449: the same lookup and access as <see cref="GetDefinition"/> (any signed-in user); the graph is pure.</summary>
+    private static async Task<Results<Ok<DefinitionGraphDto>, ProblemHttpResult>> GetDefinitionGraph(
+        string pipelineId,
+        string hash,
+        PipelineDefinitionResolver definitions,
+        IEngineProblems problems,
+        CancellationToken cancellationToken)
+    {
+        var resolved = hash.Length > 128 ? null : await definitions.ResolveAsync(hash, cancellationToken);
+        if (resolved is null || !string.Equals(resolved.Definition.Pipeline, pipelineId, StringComparison.Ordinal))
+        {
+            return problems.FromError(new DomainError(EngineErrorCodes.NotFound, "The pipeline definition was not found."));
+        }
+
+        return TypedResults.Ok(DefinitionGraphDtoMapper.ToDto(DefinitionGraph.From(resolved.Definition)));
     }
 
     private static async Task<Results<Ok<IReadOnlyList<PromptStatsDto>>, ProblemHttpResult>> GetPromptStats(

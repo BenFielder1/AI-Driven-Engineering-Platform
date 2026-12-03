@@ -7,6 +7,7 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useDocumentTitle } from '../../lib/use-document-title'
 import { usePipelineDefinition, usePipelineRun, usePipelineRuns, useRunGates, useRunStages } from '../api/hooks'
 import type { PipelineDefinition, PipelineRun } from '../api/types'
+import { StageFocusProvider } from '../canvas/stage-focus'
 import { PromptComparison } from '../components/prompt-comparison'
 import { RunGates } from '../components/run-gates'
 import { PipelineFeedback } from '../feedback/pipeline-feedback'
@@ -80,50 +81,53 @@ function RunDetail({
   const labels = definitionLabels(definition.data, gates.data)
 
   return (
-    <div className="flex flex-col gap-4">
-      {definition.isError && (
-        <Alert tone="warning" title="The pipeline definition couldn't load">
-          <p>Stage and artifact names show as keys until it loads.</p>
-        </Alert>
-      )}
-      <Section
-        id="pipeline-run"
-        title="Run"
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <SubmitInputAction run={run} definition={definition.data} access={access} />
-            {replayLink(run.id)}
-          </div>
-        }
-      >
-        <RunSummary run={run} definition={definition.data} />
-      </Section>
-      {/* FR-446: the run's pending gates, decided here by an Owner. */}
-      <RunGates runId={run.id} definition={definition.data} access={access} />
-      <OutcomesPanel run={run} definition={definition.data} access={access} />
-      {/* FR-450 (M88): the run graph slot, above the stage table. */}
-      {runGraph?.(run, definition.data)}
-      <Section id="pipeline-stages" title="Stages">
-        {stages.isPending ? (
-          <LoadingState label="Loading stages…" />
-        ) : stages.isError ? (
-          <ErrorState error={stages.error} onRetry={() => void stages.refetch()} title="The stages couldn't load" />
-        ) : (
-          <StageList stages={stages.data} definition={definition.data} />
+    // FR-450: a stage picked in the run graph focuses its timeline entries and artifact.
+    <StageFocusProvider>
+      <div className="flex flex-col gap-4">
+        {definition.isError && (
+          <Alert tone="warning" title="The pipeline definition couldn't load">
+            <p>Stage and artifact names show as keys until it loads.</p>
+          </Alert>
         )}
-      </Section>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Section id="pipeline-timeline" title="Timeline">
-          <RunTimeline runId={run.id} labels={labels} />
+        <Section
+          id="pipeline-run"
+          title="Run"
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <SubmitInputAction run={run} definition={definition.data} access={access} />
+              {replayLink(run.id)}
+            </div>
+          }
+        >
+          <RunSummary run={run} definition={definition.data} />
         </Section>
-        <Section id="pipeline-artifacts" title="Artifacts">
-          <RunArtifacts runId={run.id} definition={definition.data} />
+        {/* FR-446: the run's pending gates, decided here by an Owner. */}
+        <RunGates runId={run.id} definition={definition.data} access={access} />
+        <OutcomesPanel run={run} definition={definition.data} access={access} />
+        {/* FR-450 (M88): the run graph slot, above the stage table. */}
+        {runGraph?.(run, definition.data)}
+        <Section id="pipeline-stages" title="Stages">
+          {stages.isPending ? (
+            <LoadingState label="Loading stages…" />
+          ) : stages.isError ? (
+            <ErrorState error={stages.error} onRetry={() => void stages.refetch()} title="The stages couldn't load" />
+          ) : (
+            <StageList stages={stages.data} definition={definition.data} />
+          )}
+        </Section>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Section id="pipeline-timeline" title="Timeline">
+            <RunTimeline runId={run.id} labels={labels} />
+          </Section>
+          <Section id="pipeline-artifacts" title="Artifacts">
+            <RunArtifacts runId={run.id} definition={definition.data} />
+          </Section>
+        </div>
+        <Section id="pipeline-prompts" title="Prompt versions">
+          <PromptComparison pipelineId={run.pipelineId} projectId={projectId} />
         </Section>
       </div>
-      <Section id="pipeline-prompts" title="Prompt versions">
-        <PromptComparison pipelineId={run.pipelineId} projectId={projectId} />
-      </Section>
-    </div>
+    </StageFocusProvider>
   )
 }
 

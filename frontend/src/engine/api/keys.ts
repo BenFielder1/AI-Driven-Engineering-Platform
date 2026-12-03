@@ -7,6 +7,8 @@ export const engineKeys = {
   all: ['engine'] as const,
   pipelines: () => [...engineKeys.all, 'pipelines'] as const,
   definition: (pipelineId: string, hash: string) => [...engineKeys.all, 'definition', pipelineId, hash] as const,
+  /** FR-449: a definition's graph; immutable per hash, like the definition. */
+  definitionGraph: (pipelineId: string, hash: string) => [...engineKeys.all, 'definition-graph', pipelineId, hash] as const,
   promptStats: (pipelineId: string, projectId: string | null) =>
     [...engineKeys.all, 'prompt-stats', pipelineId, projectId ?? 'all'] as const,
   projectRuns: (projectId: string) => [...engineKeys.all, 'project', projectId, 'runs'] as const,

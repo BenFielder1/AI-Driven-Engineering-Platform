@@ -1,0 +1,188 @@
+import type { CSSProperties } from 'react'
+
+import type { BadgeTone } from '../../components/ui/badge'
+import type { DefinitionGraph, GraphEdge, GraphNode, PipelineRun, RunGate, RunStage } from '../api/types'
+import { humanise } from '../format'
+import type { GraphLayout } from './graph-layout'
+
+/** FR-450: the states a node of the run graph shows (the stage table's states and words, plus failed and vetoed from the run). */
+export type NodeRunState = 'pending' | 'active' | 'completed' | 'failed' | 'vetoed' | 'skipped'
+
+export const nodeStateLabels: Record<NodeRunState, string> = {
+  pending: 'Pending',
+  active: 'Active',
+  completed: 'Completed',
+  failed: 'Failed',
+  vetoed: 'Vetoed',
+  skipped: 'Skipped',
+}
+
+export const nodeStateTones: Record<NodeRunState, BadgeTone> = {
+  pending: 'neutral',
+  active: 'info',
+  completed: 'success',
+  failed: 'danger',
+  vetoed: 'danger',
+  skipped: 'neutral',
+}
+
+/** One node's run data: its state, how often its stage was entered, and the title of its pending gate. */
+export interface NodeRunData {
+  state: NodeRunState
+  iterations: number
+  pendingGate: string | null
+}
+
+export interface RunData {
+  run: PipelineRun
+  stages: readonly RunStage[]
+  gates: readonly RunGate[]
+}
+
+/**
+ * FR-450: each node's state from the run, its stages and its gates (the queries the stage table reads, so both show the
+ * same data and live updates reach both). A stage's members share its state. Failed: the run failed in that stage.
+ * Vetoed: the run completed in a stage whose only way to the completed end is a veto edge. An end node is completed
+ * (or failed) when the run finished with its status. A pending gate shows on the stage it guards, not on its members.
+ */
+export function nodeRunData(graph: DefinitionGraph, data: RunData): Map<string, NodeRunData> {
+  const stages = new Map(data.stages.map((s) => [s.id, s]))
+  const { run } = data
+  const result = new Map<string, NodeRunData>()
+  for (const node of graph.nodes) {
+    if (node.kind === 'end') {
+      const reached =
+        (node.endStatus === 'completed' && run.status === 'completed') || (node.endStatus === 'failed' && run.status === 'failed')
+      result.set(node.id, { state: reached ? (node.endStatus === 'failed' ? 'failed' : 'completed') : 'pending', iterations: 0, pendingGate: null })
+      continue
+    }
+    const stageId = node.stageId ?? node.id
+    const stage = stages.get(stageId)
+    const member = node.groupId != null && node.stageId === node.groupId
+    const pending = member ? undefined : data.gates.find((g) => g.status === 'pending' && g.stageId === stageId)
+    result.set(node.id, {
+      state: stateOf(graph, node, stage, run),
+      iterations: stage?.iterations ?? 0,
+      pendingGate: pending ? pending.title || humanise(pending.type) : null,
+    })
+  }
+  return result
+}
+
+function stateOf(graph: DefinitionGraph, node: GraphNode, stage: RunStage | undefined, run: PipelineRun): NodeRunState {
+  const stageId = node.stageId ?? node.id
+  const current = run.currentStage === stageId
+  if (current && run.status === 'failed') {
+    return 'failed'
+  }
+  if (current && run.status === 'completed' && endedByVeto(graph, stageId)) {
+    return 'vetoed'
+  }
+  switch (stage?.state) {
+    case 'active':
+      return 'active'
+    case 'completed':
+      return 'completed'
+    case 'skipped':
+      return 'skipped'
+    default:
+      return 'pending'
+  }
+}
+
+/** Whether a run completing in `stageId` got there through a veto: the stage has a veto edge to an end and no success edge to one. */
+function endedByVeto(graph: DefinitionGraph, stageId: string): boolean {
+  const ends = new Set(graph.nodes.filter((n) => n.kind === 'end').map((n) => n.id))
+  const from = new Set(graph.nodes.filter((n) => (n.stageId ?? n.id) === stageId).map((n) => n.id))
+  const out = (kind: GraphEdge['kind']) => graph.edges.some((e) => e.kind === kind && from.has(e.source) && ends.has(e.target))
+  return out('veto') && !out('success')
+}
+
+const edgeKindLabels: Record<GraphEdge['kind'], string | null> = {
+  success: null,
+  reject: 'Rejected',
+  veto: 'Veto',
+  route: 'Route',
+  invalid: 'Invalid',
+  follow_up: 'Follow-up',
+}
+
+/** An edge's caption: its kind (forward edges have none), label and iteration cap ("Route · Review cycle · up to 3"). */
+export function edgeCaption(edge: GraphEdge): string | null {
+  const cap =
+    edge.maxIterations != null
+      ? `up to ${String(edge.maxIterations)}`
+      : edge.maxIterationsSetting
+        ? `up to the ${humanise(edge.maxIterationsSetting).toLowerCase()} setting`
+        : null
+  const label = edge.label && edge.label !== 'vetoed' && edge.label !== 'fail' ? edge.label : null
+  const parts = [edgeKindLabels[edge.kind], label, cap].filter((p): p is string => Boolean(p))
+  return parts.length > 0 ? parts.join(' · ') : null
+}
+
+/** Edge colours by kind, from the design tokens (so they follow the light and dark themes). */
+export const edgeColours: Record<GraphEdge['kind'], string> = {
+  success: 'var(--color-muted-foreground)',
+  follow_up: 'var(--color-muted-foreground)',
+  route: 'var(--color-primary)',
+  reject: 'var(--color-warning)',
+  veto: 'var(--color-destructive)',
+  invalid: 'var(--color-destructive)',
+}
+
+/** How an edge is drawn: forward edges solid, follow-ups dashed, back and failure edges dotted, all in their kind's colour. */
+export function edgeStyle(kind: GraphEdge['kind']): CSSProperties {
+  const dash = kind === 'follow_up' ? '6 4' : kind === 'success' ? undefined : '2 3'
+  return { stroke: edgeColours[kind], strokeWidth: 1.5, ...(dash ? { strokeDasharray: dash } : {}) }
+}
+
+/** What a node is, for its second line: the agent or handler, a gate, a group's kind or an end. */
+export function nodeKindText(node: GraphNode): string {
+  switch (node.kind) {
+    case 'agent':
+      return node.agent ? `Agent · ${node.agent}` : 'Agent'
+    case 'handler':
+      return node.handler ? `Handler · ${node.handler}` : 'Handler'
+    case 'gate':
+      return 'Approval'
+    case 'end':
+      return node.endStatus === 'failed' ? 'Run fails' : 'Run completes'
+    case 'fan_out':
+      return 'Fan-out'
+    default:
+      return humanise(node.kind)
+  }
+}
+
+/** The gate badge text of a node that guards one ("Gate: Spec approval"). */
+export const gateText = (node: GraphNode) => (node.gate ? `Gate: ${humanise(node.gate.type)}` : null)
+
+/** One row of the list alternative: a node in reading order, with its depth inside groups and its lane's label. */
+export interface OutlineRow {
+  node: GraphNode
+  depth: number
+  lane: string | null
+}
+
+/** FR-450: the layout's reading order as rows (each group's members indented under it, with their lane's label). */
+export function outlineRows(layout: GraphLayout): OutlineRow[] {
+  const byId = new Map(layout.nodes.map((n) => [n.id, n]))
+  const depth = (id: string): number => {
+    let d = 0
+    let parent = byId.get(id)?.parentId ?? null
+    while (parent !== null && d < 16) {
+      d += 1
+      parent = byId.get(parent)?.parentId ?? null
+    }
+    return d
+  }
+  return layout.order.flatMap((id) => {
+    const laid = byId.get(id)
+    if (!laid) {
+      return []
+    }
+    const parent = laid.parentId ? byId.get(laid.parentId) : undefined
+    const lane = parent?.lanes.find((l) => laid.y >= l.y && laid.y < l.y + l.height)
+    return [{ node: laid.node, depth: depth(id), lane: lane && lane.label !== laid.node.title ? lane.label : null }]
+  })
+}
