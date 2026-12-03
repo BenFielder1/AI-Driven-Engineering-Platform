@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Projects;
+using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Support;
 
@@ -102,6 +104,19 @@ public static class ProjectApi
         await AddMemberInDbAsync(factory, project.Id, contributor.User!.Id, Tevrin.Domain.Access.ProjectRole.Contributor);
         await AddMemberInDbAsync(factory, project.Id, viewer.User!.Id, Tevrin.Domain.Access.ProjectRole.Viewer);
         return new ProjectFixture(project, owner, contributor, viewer, outsider);
+    }
+
+    /// <summary>
+    /// The SDLC definition's hash, stored if it isn't yet. Seeded run rows pin it only to satisfy the foreign key: an engine
+    /// project has no SDLC run to borrow the hash from (FR-440).
+    /// </summary>
+    public static async Task<string> SdlcDefinitionHashAsync(WebApplicationFactory<Program> factory, TevrinDbContext db)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        Assert.True(factory.Services.GetRequiredService<PipelineRegistry>().TryGet(SdlcPack.PipelineId, out var sdlc));
+        var now = DateTimeOffset.UtcNow;
+        await StoredDefinitions.StoreAsync(db, sdlc, now, Ct);
+        return StoredDefinitions.ToRecord(sdlc, now).Hash;
     }
 
     /// <summary>An official <c>packs</c> row whose slug is <paramref name="packId"/> (idempotent, safe in parallel).</summary>

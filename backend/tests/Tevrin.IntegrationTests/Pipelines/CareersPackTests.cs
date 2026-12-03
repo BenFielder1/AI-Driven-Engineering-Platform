@@ -516,7 +516,7 @@ public sealed class CareersPackTests(TevrinApiFactory factory)
     private static Task SeedApplicationsAsync(WebApplicationFactory<Program> app, Guid projectId) =>
         ProjectApi.WithDbAsync(app, async db =>
         {
-            var hash = await db.PipelineRuns.AsNoTracking().Where(r => r.ProjectId == projectId && r.SubjectId != null).Select(r => r.DefinitionHash).FirstAsync(Ct);
+            var hash = await ProjectApi.SdlcDefinitionHashAsync(app, db);
             var records = DigestRecords.Append(("Z", 99, DigestStageTime.AddDays(-40), 1, null, DigestStageTime.AddDays(-41)));
             foreach (var (company, fit, sentAt, interview, offer, start) in records)
             {

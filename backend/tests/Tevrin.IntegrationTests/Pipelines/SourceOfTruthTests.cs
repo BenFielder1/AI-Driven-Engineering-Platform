@@ -106,31 +106,35 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
         Assert.Equal(2, rows.Count);
         Assert.All(rows, a => Assert.Equal((ArtifactScope.Project, (Guid?)null, (Guid?)null), (a.Scope, a.ReleaseVersionId, a.PipelineRunId)));
 
-        // A project-scope row of an SDLC type next to the SDLC's own row of that type and version: the SDLC lists show
-        // the SDLC row and not the project-scope one, so the test fails if the SDLC filter lets project-scope rows through.
-        var id = fixture.Project.Id;
+        // A project-scope row of an SDLC type (and one of the CV's type) next to the SDLC's own row of that type and version,
+        // in an SDLC project (FR-442: an engine project has no SDLC lists): the SDLC lists show the SDLC row only, so the
+        // test fails if the SDLC filter lets project-scope rows through.
+        using var sdlc = await ProjectApi.FixtureAsync(app);
+        var id = sdlc.Project.Id;
         var seeded = await ProjectApi.WithDbAsync(app, async db =>
         {
             var releaseVersionId = (await db.PipelineRuns.AsNoTracking().FirstAsync(r => r.ProjectId == id && r.SubjectId != null, Ct)).SubjectId!.Value;
             var sdlcRow = NewArtifact(id, releaseVersionId, ArtifactScope.Run);
             var projectRow = NewArtifact(id, null, ArtifactScope.Project);
-            db.Artifacts.AddRange(sdlcRow, projectRow);
+            var cvRow = NewArtifact(id, null, ArtifactScope.Project, MasterCv);
+            db.Artifacts.AddRange(sdlcRow, projectRow, cvRow);
             await db.SaveChangesAsync(Ct);
-            return (Sdlc: sdlcRow.Id, Project: projectRow.Id);
+            return (Sdlc: sdlcRow.Id, Project: projectRow.Id, Cv: cvRow.Id);
         });
         Assert.Null(await ProjectApi.WithDbAsync(app, db => db.Artifacts.AsNoTracking().Where(a => a.Id == seeded.Project).Select(a => a.ReleaseVersionId).SingleAsync(Ct)));
 
-        var latest = await ProjectApi.ReadAsync<List<JsonElement>>(await fixture.Viewer.Client.GetAsync($"{fixture.Path}/artifacts", Ct));
+        var latest = await ProjectApi.ReadAsync<List<JsonElement>>(await sdlc.Viewer.Client.GetAsync($"{sdlc.Path}/artifacts", Ct));
         var history = await ProjectApi.ReadAsync<List<JsonElement>>(
-            await fixture.Viewer.Client.GetAsync($"{fixture.Path}/artifacts/{SdlcArtifacts.TechnicalSpecification}/history?allReleaseVersions=true", Ct));
+            await sdlc.Viewer.Client.GetAsync($"{sdlc.Path}/artifacts/{SdlcArtifacts.TechnicalSpecification}/history?allReleaseVersions=true", Ct));
         foreach (var list in new[] { latest, history })
         {
             var ids = list.Select(a => a.GetProperty("id").GetGuid()).ToList();
             Assert.Contains(seeded.Sdlc, ids);
             Assert.DoesNotContain(seeded.Project, ids);
-            Assert.DoesNotContain(locked.Id, ids);
-            Assert.DoesNotContain(draft.Id, ids);
+            Assert.DoesNotContain(seeded.Cv, ids);
         }
+
+        await Problems.AssertAsync(await fixture.Viewer.Client.GetAsync($"{fixture.Path}/artifacts", Ct), HttpStatusCode.Conflict, ErrorCodes.ProjectKindMismatch);
 
         var versions = await ProjectApi.ReadAsync<List<PipelineArtifactVersionDto>>(await fixture.Viewer.Client.GetAsync(ArtifactPath(fixture), Ct));
         Assert.Equal([2, 1], versions.Select(v => v.Version));
@@ -192,7 +196,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
         Assert.Equal((locked.Id, ArtifactStatus.Locked, locked.Hash), (again.Id, again.Status, again.Hash));
     }
 
-    private static Artifact NewArtifact(Guid projectId, Guid? releaseVersionId, ArtifactScope scope)
+    private static Artifact NewArtifact(Guid projectId, Guid? releaseVersionId, ArtifactScope scope, string type = SdlcArtifacts.TechnicalSpecification)
     {
         const string content = "{}";
         return new Artifact
@@ -200,7 +204,7 @@ public sealed class SourceOfTruthTests(TevrinApiFactory factory)
             ProjectId = projectId,
             ReleaseVersionId = releaseVersionId,
             Scope = scope,
-            Type = SdlcArtifacts.TechnicalSpecification,
+            Type = type,
             Version = 900,
             Content = content,
             ContentHash = ContentHash.Compute(content),

@@ -47,13 +47,13 @@ public sealed class RunsInputTests(TevrinApiFactory factory)
     /// <summary>
     /// A <c>fixture-qa</c> run row ended with <paramref name="status"/> <paramref name="ago"/> before <see cref="Six"/> (started
     /// an hour earlier; <c>null</c>: still active), with a superseded v1, the final v2 <paramref name="score"/> and a map item.
-    /// It's pinned to the project's SDLC definition hash, which only satisfies the foreign key. Returns its start time.
+    /// It's pinned to the SDLC definition hash, which only satisfies the foreign key. Returns its start time.
     /// </summary>
     private static Task<DateTimeOffset> SeedQaRunAsync(
         WebApplicationFactory<Program> app, Guid projectId, TimeSpan? ago, string score, GenericRunStatus status = GenericRunStatus.Completed) =>
         ProjectApi.WithDbAsync(app, async db =>
         {
-            var hash = await db.PipelineRuns.AsNoTracking().Where(r => r.ProjectId == projectId && r.SubjectId != null).Select(r => r.DefinitionHash).FirstAsync(Ct);
+            var hash = await ProjectApi.SdlcDefinitionHashAsync(app, db);
             var completedAt = Six - (ago ?? TimeSpan.Zero);
             var run = new PipelineRun
             {
