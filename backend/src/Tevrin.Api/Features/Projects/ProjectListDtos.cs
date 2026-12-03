@@ -37,6 +37,12 @@ public sealed record ProjectSummaryDto(
 
     /// <summary>FR-445: the pack an engine project runs (the pack-source filter); <c>null</c> for SDLC projects.</summary>
     public ProjectPackDto? Pack { get; init; }
+
+    /// <summary>
+    /// FR-445: the project's pending gates, counted as the KPI row's <c>awaitingGates</c> is: an SDLC project's gates on its
+    /// release versions, an engine project's on its pipeline runs.
+    /// </summary>
+    public required int PendingGates { get; init; }
 }
 
 /// <summary>

@@ -3,23 +3,23 @@ import { describe, expect, it } from 'vitest'
 
 import { signInAs } from '../../mocks/handlers/auth'
 import { seedParallelRun, seedQaRun } from '../../mocks/handlers/engine-constructs'
-import { seedProject } from '../../mocks/handlers/projects'
 import { renderRoute } from '../../test/render'
 import { isNewerMapProgress } from './pipeline-live'
+import { liveJoins, ROUTE_TESTS, runsPath, seedEngineProject } from '../engine-routes.test-utils'
 
 async function openPipeline(projectId: string, runId: string) {
-  const utils = await renderRoute(`/projects/${projectId}/pipeline?run=${runId}`)
+  const utils = await renderRoute(runsPath(projectId, runId))
   const stages = within(await screen.findByRole('region', { name: 'Stages' }))
   await waitFor(() => {
-    expect(utils.live.latest.joined(projectId)).toBe(1)
+    expect(liveJoins(utils.live, projectId)).toBe(1)
   })
   return { ...utils, stages }
 }
 
-describe('FR-363: live branch and map updates', () => {
+describe('FR-363: live branch and map updates', ROUTE_TESTS, () => {
   it('FR363_live_map_progress: a mapProgress message updates the map progress bar', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixtures')
     const qa = seedQaRun(project, { total: 200, failed: 3, open: 47 })
     const { live, stages } = await openPipeline(project.id, qa.run.id)
     const bar = await stages.findByRole('progressbar', { name: 'Items of Score the transcripts' })
@@ -45,7 +45,7 @@ describe('FR-363: live branch and map updates', () => {
 
   it('FR363_live_map_progress_stale: a stale mapProgress arriving after the final one is ignored', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixtures')
     const qa = seedQaRun(project, { total: 200, failed: 3, open: 47 })
     const { live, stages } = await openPipeline(project.id, qa.run.id)
     await stages.findByRole('progressbar', { name: 'Items of Score the transcripts' })
@@ -89,7 +89,7 @@ describe('FR-363: live branch and map updates', () => {
 
   it('FR363_live_lanes: a stageBranchUpdated message refreshes the lane states', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
+    const project = seedEngineProject('fixtures')
     const parallel = seedParallelRun(project)
     const { live, stages } = await openPipeline(project.id, parallel.run.id)
     const lanes = await stages.findByRole('list', { name: 'Lanes of Analysts' })
@@ -123,8 +123,8 @@ describe('FR-363: live branch and map updates', () => {
 
   it('FR363_live_other_project: branch and map messages for another project are ignored', async () => {
     signInAs()
-    const project = seedProject({ name: 'P' })
-    const other = seedProject({ name: 'Other' })
+    const project = seedEngineProject('fixtures')
+    const other = seedEngineProject('fixtures', { name: 'Other' })
     const qa = seedQaRun(project, { total: 200, failed: 3, open: 47 })
     const { live, stages } = await openPipeline(project.id, qa.run.id)
     const bar = await stages.findByRole('progressbar', { name: 'Items of Score the transcripts' })

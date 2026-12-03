@@ -124,6 +124,8 @@ export const errorMessages = {
   TRIGGER_NOT_SUPPORTED: "This pipeline can't be started that way.",
   // Declared outcomes (0.9.0 FR-374): no completed target stage, or its prediction is missing or outside [0, 1].
   OUTCOME_TARGET_MISSING: "This run didn't get far enough to record that outcome.",
+  // 1.0.0 §6, FR-443: a pipeline runs only on a project of the matching kind (§4.101).
+  PROJECT_KIND_MISMATCH: "This pipeline can't run in this project.",
   // §6 "(API only)": returned to webhook callers (FR-337, §4.72), never shown in the app. The copy is for completeness.
   WEBHOOK_SIGNATURE_INVALID: "The webhook signature is missing, invalid or stale.",
   WEBHOOK_REPLAY: "This webhook delivery was already received.",

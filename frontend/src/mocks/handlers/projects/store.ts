@@ -47,7 +47,10 @@ export interface StoredProject extends Omit<
     | 'presetVersion'
     | 'deploymentsEnabled'
     | 'previewMigrationsEnabled'
+    | 'movedTo'
   > {
+  /** FR-447, §4.102: the engine projects this SDLC project's runs were moved into (default: none). */
+  movedTo?: Project['movedTo']
   /** §4.21: a preview rollout has a migration step, even with no target. */
   previewMigrationsEnabled?: boolean
   members: StoredMember[]

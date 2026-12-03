@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { toApiError } from '../../lib/errors'
 import { engineKeys } from './keys'
-import type { MapItemStatus } from './types'
+import type { MapItemStatus, PipelineSummary } from './types'
 
 /** The data of an openapi-fetch result, or the API error (ProblemDetails → `ApiError`, mapped to copy in lib/errors). */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
@@ -16,11 +16,15 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
 /** Timeline and replay entries per page (the API's default; FR-300). */
 export const TIMELINE_PAGE_SIZE = 50
 
-/** FR-299: the registered pipelines. */
-export function usePipelines() {
+/**
+ * FR-299: the registered pipelines. FR-446, FR-451: `scope` keeps only the pipelines a project may run (its pack's);
+ * hosts pass it through `PipelineScopeProvider` (api/pipeline-scope.tsx) rather than here.
+ */
+export function usePipelines(scope?: (pipeline: PipelineSummary) => boolean) {
   return useQuery({
     queryKey: engineKeys.pipelines(),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/pipelines', { signal })),
+    select: scope ? (list: PipelineSummary[]) => list.filter(scope) : undefined,
   })
 }
 

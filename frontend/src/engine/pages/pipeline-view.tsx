@@ -6,8 +6,9 @@ import { SelectField } from '../../components/ui/select-field'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useDocumentTitle } from '../../lib/use-document-title'
 import { usePipelineDefinition, usePipelineRun, usePipelineRuns, useRunGates, useRunStages } from '../api/hooks'
-import type { PipelineRun } from '../api/types'
+import type { PipelineDefinition, PipelineRun } from '../api/types'
 import { PromptComparison } from '../components/prompt-comparison'
+import { RunGates } from '../components/run-gates'
 import { PipelineFeedback } from '../feedback/pipeline-feedback'
 import { OutcomesPanel } from '../outcomes/outcomes-panel'
 import { ProjectArtifactsSection } from '../project-artifacts/project-artifacts-section'
@@ -38,7 +39,21 @@ export interface PipelineViewProps {
    * adding and deleting feedback and the Triggers section show only for the roles SPEC §2 allows; without it, none do.
    */
   access?: PipelineAccess
+  /** The page's h2 (default "Pipeline"; an engine project's Runs page says "Runs"). */
+  title?: string
+  /** The empty state's sentence when the project has no runs. */
+  emptyDescription?: string
+  /**
+   * FR-450 slot: what the host draws above the stage table for the run on screen (M88's run graph). The stage table
+   * stays as its keyboard and screen-reader alternative. Nothing is drawn without it.
+   */
+  runGraph?: (run: PipelineRun, definition: PipelineDefinition | undefined) => ReactNode
+  /** Leave out sections the host shows on pages of their own (an engine project has Project artifacts and Triggers pages). */
+  sections?: { projectArtifacts?: boolean; triggers?: boolean }
 }
+
+const defaultEmptyDescription =
+  "A run starts when the project's pipeline does, or with Start run. Its stages, timeline and artifacts show here."
 
 const runOption = (run: PipelineRun) =>
   `${run.pipelineTitle} · started ${formatDateTime(run.startedAt)} · ${runStatusLabels[run.status]}`
@@ -48,11 +63,13 @@ function RunDetail({
   listed,
   replayLink,
   access,
+  runGraph,
 }: {
   projectId: string
   listed: PipelineRun
   replayLink: (runId: string) => ReactNode
   access: PipelineAccess
+  runGraph: PipelineViewProps['runGraph']
 }) {
   // The run's own query: live `pipelineRunUpdated` messages land here.
   const detail = usePipelineRun(listed.id)
@@ -81,7 +98,11 @@ function RunDetail({
       >
         <RunSummary run={run} definition={definition.data} />
       </Section>
+      {/* FR-446: the run's pending gates, decided here by an Owner. */}
+      <RunGates runId={run.id} definition={definition.data} access={access} />
       <OutcomesPanel run={run} definition={definition.data} access={access} />
+      {/* FR-450 (M88): the run graph slot, above the stage table. */}
+      {runGraph?.(run, definition.data)}
       <Section id="pipeline-stages" title="Stages">
         {stages.isPending ? (
           <LoadingState label="Loading stages…" />
@@ -121,6 +142,10 @@ export function PipelineView({
   runLink,
   documentTitle,
   access = noAccess,
+  title = 'Pipeline',
+  emptyDescription = defaultEmptyDescription,
+  runGraph,
+  sections = {},
 }: PipelineViewProps) {
   useDocumentTitle(documentTitle)
   usePipelineLive(projectId)
@@ -138,7 +163,7 @@ export function PipelineView({
         variant="not_started"
         headingLevel={3}
         title="No runs yet"
-        description="A run starts when the project's pipeline does, or with Start run. Its stages, timeline and artifacts show here."
+        description={emptyDescription}
       />
     )
   } else if (runId !== undefined && !runs.data.some((r) => r.id === runId)) {
@@ -164,7 +189,14 @@ export function PipelineView({
             </option>
           ))}
         </SelectField>
-        <RunDetail key={selected.id} projectId={projectId} listed={selected} replayLink={replayLink} access={access} />
+        <RunDetail
+          key={selected.id}
+          projectId={projectId}
+          listed={selected}
+          replayLink={replayLink}
+          access={access}
+          runGraph={runGraph}
+        />
       </div>
     )
   }
@@ -173,16 +205,16 @@ export function PipelineView({
     <section aria-labelledby="pipeline-title" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="pipeline-title" className="text-xl">
-          Pipeline
+          {title}
         </h2>
         <StartRunAction projectId={projectId} access={access} onStarted={onRunChange} />
       </div>
       {body}
-      <ProjectArtifactsSection projectId={projectId} access={access} />
+      {sections.projectArtifacts !== false && <ProjectArtifactsSection projectId={projectId} access={access} />}
       <Section id="pipeline-feedback" title="Feedback">
         <PipelineFeedback projectId={projectId} access={access} defaultPipelineId={shownPipelineId} />
       </Section>
-      {canManageTriggers(access) && (
+      {sections.triggers !== false && canManageTriggers(access) && (
         <Section id="pipeline-triggers" title="Triggers">
           <TriggersSection projectId={projectId} />
         </Section>

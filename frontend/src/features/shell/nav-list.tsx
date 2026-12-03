@@ -65,6 +65,7 @@ function StageMarkers({ status, mode }: { status: StageStatus; mode: SidebarMode
 function ItemLink({
   item,
   projectId,
+  engineProjectId,
   pathname,
   mode,
   stage,
@@ -72,13 +73,14 @@ function ItemLink({
 }: {
   item: NavItem
   projectId?: string
+  engineProjectId?: string
   pathname: string
   mode: SidebarMode
   stage?: StageStatus
   onNavigate?: () => void
 }) {
   const descriptionId = useId()
-  const href = hrefFor(item, { projectId })
+  const href = hrefFor(item, { projectId, engineProjectId })
   const active = matchesHref(pathname, href, item.exact)
   const Icon = item.icon
   // FR-54: done and current stages read as foreground; upcoming stages (and plain items) stay muted.
@@ -86,7 +88,7 @@ function ItemLink({
   const link = (
     <Link
       to={item.to}
-      params={projectId ? { projectId } : {}}
+      params={{ ...(projectId ? { projectId } : {}), ...(engineProjectId ? { id: engineProjectId } : {}) }}
       activeOptions={{ exact: item.exact === true, includeSearch: false }}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
@@ -134,6 +136,7 @@ export function NavList({
   sections,
   pathname,
   projectId,
+  engineProjectId,
   stages,
   mode,
   onNavigate,
@@ -141,6 +144,8 @@ export function NavList({
   sections: readonly NavSection[]
   pathname: string
   projectId?: string
+  /** FR-445: fills `$id` in engine project items. */
+  engineProjectId?: string
   stages?: readonly StageStatus[]
   mode: SidebarMode
   onNavigate?: () => void
@@ -153,6 +158,7 @@ export function NavList({
           section={section}
           pathname={pathname}
           projectId={projectId}
+          engineProjectId={engineProjectId}
           stages={stages}
           mode={mode}
           onNavigate={onNavigate}
@@ -166,6 +172,7 @@ function SectionBlock({
   section,
   pathname,
   projectId,
+  engineProjectId,
   stages,
   mode,
   onNavigate,
@@ -173,6 +180,8 @@ function SectionBlock({
   section: NavSection
   pathname: string
   projectId?: string
+  /** FR-445: fills `$id` in engine project items. */
+  engineProjectId?: string
   stages?: readonly StageStatus[]
   mode: SidebarMode
   onNavigate?: () => void
@@ -193,6 +202,7 @@ function SectionBlock({
             <ItemLink
               item={item}
               projectId={projectId}
+              engineProjectId={engineProjectId}
               pathname={pathname}
               mode={mode}
               stage={item.stage ? stages?.find((s) => s.stage === item.stage) : undefined}

@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest'
 
 import { signInAs } from '../mocks/handlers/auth'
 import { addTimelineItems, constructDefinitions, seedVariantsRun } from '../mocks/handlers/engine-constructs'
-import { seedProject } from '../mocks/handlers/projects'
 import { renderRoute } from '../test/render'
 import type { TimelineItem } from './api/types'
 import { definitionLabels } from './labels'
 import { describeEntry, splitFeedback } from './timeline-text'
+import { ROUTE_TESTS, runsPath, seedEngineProject } from './engine-routes.test-utils'
 
 const route = 'Sent back by edit (route)\nSource s2 is from 2019; find newer data'
 const veto = 'Vetoed at propose\nK1: size 8% > 5%\nK2: sector over 30%'
@@ -25,16 +25,16 @@ const run = (feedback: string | null): TimelineItem => ({
 
 async function openWithFeedback(feedback: string | null) {
   signInAs()
-  const project = seedProject({ name: 'P' })
+  const project = seedEngineProject('fixtures')
   const stored = seedVariantsRun(project)
   addTimelineItems(stored, [{ kind: 'agent_run', stageId: 'tagline', agentKey: 'writer', agentRunStatus: 'succeeded', feedback }])
-  await renderRoute(`/projects/${project.id}/pipeline?run=${stored.run.id}`)
+  await renderRoute(runsPath(project.id, stored.run.id))
   const timeline = within(await screen.findByRole('region', { name: 'Timeline' }))
   await timeline.findByText('writer run in Tagline', { exact: false })
   return timeline
 }
 
-describe('FR-393: feedback on a re-entered attempt', () => {
+describe('FR-393: feedback on a re-entered attempt', ROUTE_TESTS, () => {
   it('FR393_feedback_splits_into_cause_and_body', () => {
     expect(splitFeedback(route)).toEqual({ cause: 'Sent back by edit (route)', body: 'Source s2 is from 2019; find newer data', vetoCause: false })
     expect(splitFeedback(veto)).toEqual({ cause: 'Vetoed at propose', body: 'K1: size 8% > 5%\nK2: sector over 30%', vetoCause: true })

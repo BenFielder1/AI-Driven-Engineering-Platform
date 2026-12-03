@@ -6,16 +6,18 @@ import {
   Activity,
   Bell,
   Bot,
+  Boxes,
   ClipboardCheck,
   CloudUpload,
   Compass,
   DatabaseZap,
   FileStack,
   FileText,
+  Package,
   FolderGit2,
   FolderKanban,
   Gauge,
-  GitBranch,
+  History,
   House,
   Inbox,
   LayoutDashboard,
@@ -72,7 +74,7 @@ export interface NavItem {
 }
 
 export interface NavSection {
-  key: 'workspace' | 'admin' | 'lifecycle' | 'project'
+  key: 'workspace' | 'admin' | 'lifecycle' | 'project' | 'engine-project'
   /** Section label (11 px uppercase); the palette uses it as the group name. */
   label: string
   items: readonly NavItem[]
@@ -86,7 +88,9 @@ const WORKSPACE: NavSection = {
   items: [
     // FR-206, FR-207: Home is the signed-in landing page (the onboarding checklist, recent projects, unread notifications).
     { key: 'home', label: 'Home', to: '/home', icon: House, exact: true, keywords: ['dashboard', 'start', 'setup', 'checklist'] },
-    { key: 'projects', label: 'Projects', to: '/projects', icon: FolderKanban, keywords: ['list'] },
+    { key: 'projects', label: 'Projects', to: '/projects', icon: FolderKanban, keywords: ['list', 'sdlc', 'software'] },
+    // 1.0.0 FR-445: engine projects run a pack (official in PR 2). Marketplace and Apps join this list in PR 5 and PR 6.
+    { key: 'engine-projects', label: 'Engine projects', to: '/engine', icon: Boxes, keywords: ['engine', 'pack', 'pipelines', 'runs', 'coach'] },
     { key: 'notifications', label: 'Notifications', to: '/notifications', icon: Bell, badge: 'unread', keywords: ['inbox', 'unread'] },
     // 0.7.0 FR-307: the Gate inbox, pending gates across the projects the user can see.
     { key: 'gates', label: 'Gates', to: '/gates', icon: ShieldCheck, keywords: ['approvals', 'approve', 'reject', 'pending', 'inbox', 'review'] },
@@ -197,8 +201,6 @@ const PROJECT: NavSection = {
     { key: 'overview', label: 'Overview', to: '/projects/$projectId', icon: LayoutDashboard, exact: true },
     { key: 'artifacts', label: 'Artifacts', to: '/projects/$projectId/artifacts', icon: FileStack, keywords: ['spec', 'plan', 'versions'] },
     { key: 'runs', label: 'Agent runs', to: '/projects/$projectId/runs', icon: Bot, keywords: ['tokens', 'llm'] },
-    // 0.7.0 FR-306: the engine's view of the project's pipeline runs (stages, timeline, artifacts, replay, prompt versions).
-    { key: 'pipeline', label: 'Pipeline', to: '/projects/$projectId/pipeline', icon: GitBranch, keywords: ['run', 'stages', 'timeline', 'replay', 'prompts'] },
     { key: 'activity', label: 'Activity', to: '/projects/$projectId/activity', icon: Activity, keywords: ['events', 'history', 'audit'] },
     { key: 'settings', label: 'Settings', to: '/projects/$projectId/settings', icon: Settings, keywords: ['members', 'git', 'llm'] },
   ],
@@ -242,9 +244,52 @@ export function projectSections(options: ProjectNavOptions = {}): NavSection[] {
   return [lifecycle, { ...PROJECT, items }]
 }
 
+// ---- Engine project mode (1.0.0 FR-445, FR-446) -------------------------------------------------------------------
+
+/**
+ * Inside `/engine/:id`: the engine project's pages. An official-pack project has no builder pages (FR-451: no Agents,
+ * Tools, Flows or Pipelines items); Runs holds the run graph, stages, timeline, artifacts and Project artifacts (FR-446).
+ */
+const ENGINE_PROJECT: NavSection = {
+  key: 'engine-project',
+  label: 'Engine project',
+  items: [
+    { key: 'engine-overview', label: 'Overview', to: '/engine/$id', icon: LayoutDashboard, exact: true, keywords: ['pack', 'gates'] },
+    { key: 'engine-runs', label: 'Runs', to: '/engine/$id/runs', icon: History, keywords: ['run', 'stages', 'timeline', 'replay', 'prompts', 'graph'] },
+    { key: 'engine-artifacts', label: 'Project artifacts', to: '/engine/$id/artifacts', icon: FileStack, keywords: ['artifacts', 'source of truth', 'versions'] },
+    { key: 'engine-triggers', label: 'Triggers', to: '/engine/$id/triggers', icon: Workflow, keywords: ['schedules', 'webhooks', 'cron'] },
+    { key: 'engine-settings', label: 'Settings', to: '/engine/$id/settings', icon: Settings, keywords: ['members', 'llm', 'notifications', 'delete'] },
+  ],
+}
+
+/** FR-451: an official pack's read-only page (its graph, schemas and gates), before Settings. */
+const ENGINE_PACK_ITEM: NavItem = { key: 'engine-pack', label: 'Pack', to: '/engine/$id/pack', icon: Package, keywords: ['official', 'graph', 'schemas', 'gates'] }
+
+/** What decides the optional engine project items. */
+export interface EngineProjectNavOptions {
+  /** FR-451: the project runs an official pack, so its Pack page shows (before Settings). */
+  officialPack?: boolean
+  /** SPEC §2: Triggers is for Owners (and Admins); `false` hides it. Shown when omitted (breadcrumbs, route lookup). */
+  triggers?: boolean
+}
+
+/**
+ * Sidebar / drawer sections inside an engine project (FR-445, FR-446): Overview, Runs, Project artifacts, Triggers
+ * (Owner), Pack (official pack) and Settings. This is the engine project's only page nav, as Project is an SDLC
+ * project's.
+ */
+export function engineProjectSections(options: EngineProjectNavOptions = {}): NavSection[] {
+  const items = ENGINE_PROJECT.items.filter((item) => item.key !== 'engine-triggers' || options.triggers !== false)
+  if (options.officialPack) {
+    items.splice(items.length - 1, 0, ENGINE_PACK_ITEM)
+  }
+  return [{ ...ENGINE_PROJECT, items }]
+}
+
 /** Routes that aren't sidebar items but are in the palette and breadcrumbs. */
 const EXTRA_ITEMS: readonly NavItem[] = [
   { key: 'new-project', label: 'New project', to: '/projects/new', icon: Plus, keywords: ['create', 'start'] },
+  { key: 'new-engine-project', label: 'New engine project', to: '/engine/new', icon: Plus, keywords: ['create', 'engine', 'pack'] },
   { key: 'account', label: 'Account', to: '/account', icon: User, keywords: ['profile', 'api tokens', 'github'] },
 ]
 
@@ -254,11 +299,13 @@ const APPROVAL_ITEM: NavItem = { key: 'approval', label: 'Approval', to: '/appro
 
 export interface PathParams {
   projectId?: string
+  /** The engine project id for `/engine/$id/...` items. */
+  engineProjectId?: string
 }
 
-/** The concrete href of an item, e.g. `/projects/42/review`. */
+/** The concrete href of an item, e.g. `/projects/42/review` or `/engine/7/runs`. */
 export function hrefFor(item: Pick<NavItem, 'to'>, params: PathParams = {}): string {
-  return item.to.replace('$projectId', params.projectId ?? '$projectId')
+  return item.to.replace('$projectId', params.projectId ?? '$projectId').replace('$id', params.engineProjectId ?? '$id')
 }
 
 /** True when `pathname` is `href` or below it (or exactly `href` for exact items). Trailing slashes are ignored. */
@@ -277,6 +324,13 @@ export function projectIdFromPath(pathname: string): string | undefined {
   return id && id !== 'new' ? decodeURIComponent(id) : undefined
 }
 
+/** FR-445: the engine project id in a `/engine/:id/...` pathname (not `/engine/new`). */
+export function engineProjectIdFromPath(pathname: string): string | undefined {
+  const match = /^\/engine\/([^/]+)/.exec(pathname)
+  const id = match?.[1]
+  return id && id !== 'new' ? decodeURIComponent(id) : undefined
+}
+
 export interface FoundItem {
   item: NavItem
   section: NavSection | null
@@ -285,15 +339,18 @@ export interface FoundItem {
 /** The most specific nav item for a pathname (longest matching href), or undefined. */
 export function findNavItem(pathname: string, viewer: NavViewer): FoundItem | undefined {
   const projectId = projectIdFromPath(pathname)
+  const engineProjectId = engineProjectIdFromPath(pathname)
   const candidates: FoundItem[] = projectId
     ? projectSections({ deploymentsEnabled: true, migrationsEnabled: true, analysisEnabled: true }).flatMap((section) => section.items.map((item) => ({ item, section })))
-    : [
+    : engineProjectId
+      ? engineProjectSections({ officialPack: true }).flatMap((section) => section.items.map((item) => ({ item, section })))
+      : [
         ...workspaceSections(viewer).flatMap((section) => section.items.map((item) => ({ item, section }))),
         ...EXTRA_ITEMS.map((item) => ({ item, section: null })),
       ]
   let best: (FoundItem & { length: number }) | undefined
   for (const candidate of candidates) {
-    const href = hrefFor(candidate.item, { projectId })
+    const href = hrefFor(candidate.item, { projectId, engineProjectId })
     if (matchesHref(pathname, href, candidate.item.exact) && (!best || href.length > best.length)) {
       best = { ...candidate, length: href.length }
     }
@@ -316,6 +373,7 @@ export interface Crumb {
 export function crumbsFor(pathname: string, viewer: NavViewer, context: { projectName?: string } = {}): Crumb[] {
   const crumbs: Crumb[] = []
   const projectId = projectIdFromPath(pathname)
+  const engineProjectId = engineProjectIdFromPath(pathname)
   const found = findNavItem(pathname, viewer)
 
   if (projectId) {
@@ -333,10 +391,24 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
             ? settingsTabLabels[section]
             : found.item.key === 'artifacts' && type in artifactTypeLabels
               ? artifactTypeLabels[type]
-              : found.item.key === 'pipeline' && rest[0] === 'replay'
-                ? 'Replay'
-                : 'Details',
+              : 'Details',
         })
+      }
+    }
+  } else if (engineProjectId) {
+    // FR-445: Engine projects › project › section (› settings section, run, replay).
+    const projectHref = `/engine/${encodeURIComponent(engineProjectId)}`
+    crumbs.push({ label: 'Engine projects', href: '/engine' }, { label: context.projectName ?? 'Engine project', href: projectHref })
+    if (found && found.item.key !== 'engine-overview') {
+      const href = hrefFor(found.item, { engineProjectId })
+      crumbs.push({ label: found.item.label, href })
+      const rest = pathname.slice(href.length).split('/').filter(Boolean)
+      if (rest.length > 0) {
+        const section = found.item.key === 'engine-settings' ? parseSettingsTab(rest[0]) : undefined
+        crumbs.push(section ? { label: settingsTabLabels[section] } : { label: 'Run', href: `${href}/${rest[0] ?? ''}` })
+        if (found.item.key === 'engine-runs' && rest[1] === 'replay') {
+          crumbs.push({ label: 'Replay' })
+        }
       }
     }
   } else if (found?.section?.key === 'admin') {
@@ -346,6 +418,8 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
     }
   } else if (found?.item.key === 'new-project') {
     crumbs.push({ label: 'Projects', href: '/projects' }, { label: found.item.label })
+  } else if (found?.item.key === 'new-engine-project') {
+    crumbs.push({ label: 'Engine projects', href: '/engine' }, { label: found.item.label })
   } else if (found) {
     crumbs.push({ label: found.item.label })
   }
@@ -379,6 +453,7 @@ const PAGES_WITH_ACTIONS = new Set(['home', 'new-project'])
 export function paletteEntries(
   viewer: NavViewer,
   project?: { id: string; name: string; deploymentsEnabled?: boolean; migrationsEnabled?: boolean; analysisEnabled?: boolean },
+  engineProject?: { id: string; name: string } & EngineProjectNavOptions,
 ): PaletteEntry[] {
   const entries: PaletteEntry[] = []
   const add = (item: NavItem, group: string, params: PathParams = {}) => {
@@ -399,6 +474,13 @@ export function paletteEntries(
     })) {
       for (const item of section.items) {
         add(item, `${project.name} · ${section.label}`, { projectId: project.id })
+      }
+    }
+  }
+  if (engineProject) {
+    for (const section of engineProjectSections({ officialPack: engineProject.officialPack, triggers: engineProject.triggers })) {
+      for (const item of section.items) {
+        add(item, `${engineProject.name} · ${section.label}`, { engineProjectId: engineProject.id })
       }
     }
   }

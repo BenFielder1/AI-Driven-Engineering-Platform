@@ -4,6 +4,7 @@ import type { ProjectRole } from '../../../lib/permissions'
 import { authDb, nextId } from '../auth'
 import { bindCredential, connectionsDb } from '../connections'
 import { isLlmProviderEnabled } from '../llm'
+import { pipelinesDb } from '../pipeline-store'
 import { type Channel, emptyState, gitSettings, type LlmSettings, type Member, type Project, projectsDb, type ReleaseVersion, type State, type StoredChannel, type StoredMember, type StoredProject, type Summary } from './store'
 
 /** FR-436: release versions, project seeds and the project, member, LLM, channel and state DTOs. */
@@ -191,7 +192,22 @@ export function projectDto(project: StoredProject, userId: string): Project {
     kind: p.kind,
     description: p.description ?? null,
     pack: p.pack ?? null,
+    // §4.102: the moved-to engine projects the caller can see (tests seed only visible ones).
+    movedTo: p.movedTo ?? [],
   }
+}
+
+/**
+ * FR-445, `ProjectPendingGates`: an SDLC project's pending gates are its release-version gates; an engine (or app)
+ * project's are its pipeline runs' gates.
+ */
+export function pendingGatesOf(project: StoredProject): number {
+  if (project.kind === 'sdlc') {
+    return project.gates.filter((g) => g.status === 'pending').length
+  }
+  return pipelinesDb.runs
+    .filter((r) => r.run.projectId === project.id)
+    .reduce((n, r) => n + r.gates.filter((g) => g.status === 'pending').length, 0)
 }
 
 export function toSummary(project: StoredProject, userId: string): Summary {
@@ -214,6 +230,7 @@ export function toSummary(project: StoredProject, userId: string): Summary {
     kind: project.kind,
     description: project.description ?? null,
     pack: project.pack ?? null,
+    pendingGates: pendingGatesOf(project),
   }
 }
 

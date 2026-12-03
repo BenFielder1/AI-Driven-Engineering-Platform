@@ -6,6 +6,7 @@ using Tevrin.Api.Features.Admin;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Pipelines;
@@ -85,6 +86,7 @@ public static partial class ProjectEndpoints
                     .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
+        var pendingGates = await PendingGateGroupsAsync(db, [.. rows.Select(r => r.Id)], cancellationToken);
         var items = rows.Select(r =>
         {
             var pinned = Stack.RetiredPresets.Describe(catalog, r.Preset?.PresetId, r.Preset?.PresetVersion);
@@ -109,6 +111,7 @@ public static partial class ProjectEndpoints
                 Kind = r.Kind,
                 Description = r.Description,
                 Pack = r.Pack,
+                PendingGates = ProjectPendingGates.Count(r.Kind, pendingGates[r.Id]),
             };
         }).ToList();
         return TypedResults.Ok(new PagedResult<ProjectSummaryDto>(items, page, limit, total));
@@ -145,6 +148,20 @@ public static partial class ProjectEndpoints
         return TypedResults.Ok(counts is null
             ? new ProjectKpisDto(0, 0, 0, 0, 0)
             : new ProjectKpisDto(counts.Total, counts.Active, counts.InReview, counts.AwaitingGates, counts.Released));
+    }
+
+    /// <summary>
+    /// FR-445: the pending gates of the page's projects in one grouped query, by project and by what each gate belongs to
+    /// (release version, pipeline run); <see cref="ProjectPendingGates"/> counts them per project kind.
+    /// </summary>
+    private static async Task<ILookup<Guid, PendingGateGroup>> PendingGateGroupsAsync(TevrinDbContext db, List<Guid> projectIds, CancellationToken cancellationToken)
+    {
+        var groups = await db.ApprovalGates.AsNoTracking()
+            .Where(g => projectIds.Contains(g.ProjectId) && g.Status == GateStatus.Pending && (g.ReleaseVersionId != null || g.PipelineRunId != null))
+            .GroupBy(g => new { g.ProjectId, OnReleaseVersion = g.ReleaseVersionId != null, OnPipelineRun = g.PipelineRunId != null })
+            .Select(g => new PendingGateGroup(g.Key.ProjectId, g.Key.OnReleaseVersion, g.Key.OnPipelineRun, g.Count()))
+            .ToListAsync(cancellationToken);
+        return groups.ToLookup(g => g.ProjectId);
     }
 
     /// <summary>

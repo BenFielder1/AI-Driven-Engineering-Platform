@@ -38,12 +38,13 @@ internal sealed class ProjectRunAccessPolicy(IProjectAccess access, TevrinDbCont
             : db.ProjectMembers.Where(m => m.UserId == userId).Select(m => m.ProjectId);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, string>> ProjectNamesAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<Guid, InboxProject>> ProjectLabelsAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken)
     {
         var ids = projectIds.ToList();
         return await db.Projects.AsNoTracking()
             .Where(p => ids.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
+            .Select(p => new { p.Id, p.Name, p.Kind })
+            .ToDictionaryAsync(p => p.Id, p => new InboxProject(p.Name, p.Kind), cancellationToken);
     }
 }
 

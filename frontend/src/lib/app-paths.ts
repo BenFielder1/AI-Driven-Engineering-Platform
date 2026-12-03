@@ -32,9 +32,6 @@ export const appPaths = [
   '/projects/$projectId/deployments',
   '/projects/$projectId/execution',
   '/projects/$projectId/migrations',
-  // 0.7.0 FR-306: the engine's Pipeline tab and Replay.
-  '/projects/$projectId/pipeline',
-  '/projects/$projectId/pipeline/replay',
   '/projects/$projectId/planning',
   '/projects/$projectId/refinement',
   '/projects/$projectId/release',
@@ -43,6 +40,20 @@ export const appPaths = [
   '/projects/$projectId/settings',
   '/projects/$projectId/settings/$section',
   '/projects/$projectId/specification',
+  // 1.0.0 FR-445: engine projects (`/engine`), creating one (FR-441), and an engine project's pages (FR-446) and
+  // settings (FR-442). FR-447: the SDLC Pipeline tab and its replay are gone.
+  '/engine',
+  '/engine/new',
+  '/engine/$id',
+  '/engine/$id/runs',
+  '/engine/$id/runs/$runId',
+  '/engine/$id/runs/$runId/replay',
+  '/engine/$id/artifacts',
+  '/engine/$id/triggers',
+  // FR-451: an official pack's read-only page.
+  '/engine/$id/pack',
+  '/engine/$id/settings',
+  '/engine/$id/settings/$section',
   '/account',
   '/account/connections',
   '/connections',

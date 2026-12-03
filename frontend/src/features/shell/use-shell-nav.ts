@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { usePathname } from '../../lib/navigation'
-import { canViewAdmin } from '../../lib/permissions'
+import { canViewAdmin, effectiveProjectRole } from '../../lib/permissions'
 import { useCurrentVersionFlags } from '../analysis/version-flags'
 import type { User } from '../auth/auth-api'
 import { useDeploymentSettings } from '../deployments/deployments-api'
 import { projectQueryOptions, projectStateQueryOptions } from '../projects/projects-api'
-import { hasSupabaseBaasDatabase, projectIdFromPath, type NavViewer } from './nav-config'
+import { engineProjectIdFromPath, hasSupabaseBaasDatabase, projectIdFromPath, type NavViewer } from './nav-config'
 import { stageStatuses, type StageStatus } from './stage-states'
 
 export interface ShellNav {
@@ -28,6 +28,17 @@ export interface ShellNav {
   analysisEnabled: boolean
   /** Lifecycle stage states once /state has loaded. */
   stages: StageStatus[] | undefined
+  /** FR-445: set inside /engine/:id (engine project mode). */
+  engineProjectId: string | undefined
+  /**
+   * The engine project's name once loaded (GET /api/projects/{id}, shared cache with its pages); `undefined` while loading,
+   * and for a project the viewer can't see or that isn't an engine project. Its section nav and live updates wait for it.
+   */
+  engineProjectName: string | undefined
+  /** FR-451: the engine project runs an official pack, so its Pack page is in the nav. */
+  engineOfficialPack: boolean
+  /** SPEC §2: the viewer manages the engine project's triggers (Owner, or an Admin), so Triggers is in the nav. */
+  engineTriggers: boolean
 }
 
 /** What the shell needs to render nav-config for the current route and viewer. */
@@ -41,6 +52,10 @@ export function useShellNav(user: User): ShellNav {
   const supabase = projectId !== undefined && project.data?.stackPacks.includes('data-supabase') === true
   const settings = useDeploymentSettings(projectId ?? '', supabase)
   const flags = useCurrentVersionFlags(projectId, project.data?.releaseVersionId)
+  const engineProjectId = engineProjectIdFromPath(pathname)
+  const engineProject = useQuery({ ...projectQueryOptions(engineProjectId ?? ''), enabled: engineProjectId !== undefined })
+  // Only a loaded engine project: a 403/404 or an SDLC project's id under /engine has no engine pages (the layout says so).
+  const loadedEngine = engineProjectId !== undefined && engineProject.data?.kind === 'engine' ? engineProject.data : undefined
   return {
     pathname,
     viewer: { isAdmin: canViewAdmin(user) },
@@ -52,5 +67,9 @@ export function useShellNav(user: User): ShellNav {
     migrationsEnabled: supabase && hasSupabaseBaasDatabase(project.data?.stackPacks, settings.data?.databases),
     analysisEnabled: projectId !== undefined && flags.hasCode,
     stages: projectId && state.data ? stageStatuses(state.data, { analysis: flags.infers }) : undefined,
+    engineProjectId,
+    engineProjectName: loadedEngine?.name,
+    engineOfficialPack: loadedEngine?.pack?.kind === 'official',
+    engineTriggers: loadedEngine !== undefined && effectiveProjectRole(user, loadedEngine.myRole) === 'owner',
   }
 }

@@ -193,6 +193,8 @@ public static partial class ProjectEndpoints
         TevrinDbContext db,
         Stack.RetiredPresets presets,
         Databases.MigrationRunService migrations,
+        ICurrentUser currentUser,
+        SystemRoleLookup roles,
         CancellationToken cancellationToken)
     {
         var grant = await access.CheckAsync(id, ProjectAction.View, cancellationToken);
@@ -210,7 +212,10 @@ public static partial class ProjectEndpoints
                 await presets.ForProjectAsync(id, cancellationToken),
                 await DeploymentsEnabledAsync(db, id, cancellationToken),
                 await migrations.HasMigrationStepAsync(id, DeploymentEnvironment.Preview, cancellationToken),
-                await ProjectPacks.DtoAsync(db, project.PackId, cancellationToken)));
+                await ProjectPacks.DtoAsync(db, project.PackId, cancellationToken)) with
+            {
+                MovedTo = await ProjectMoves.MovedToAsync(db, roles, currentUser, id, project.Kind, cancellationToken),
+            });
     }
 
     private static async Task<Results<Ok<ProjectDto>, ValidationProblem, ProblemHttpResult>> UpdateProject(
@@ -223,6 +228,7 @@ public static partial class ProjectEndpoints
         Databases.MigrationRunService migrations,
         TimeProvider time,
         ILoggerFactory loggers,
+        SystemRoleLookup roles,
         CancellationToken cancellationToken)
     {
         var grant = await access.CheckAsync(id, ProjectAction.ChangeSettings, cancellationToken);
@@ -312,7 +318,10 @@ public static partial class ProjectEndpoints
             await presets.ForProjectAsync(id, cancellationToken),
             await DeploymentsEnabledAsync(db, id, cancellationToken),
             await migrations.HasMigrationStepAsync(id, DeploymentEnvironment.Preview, cancellationToken),
-            await ProjectPacks.DtoAsync(db, project.PackId, cancellationToken)));
+            await ProjectPacks.DtoAsync(db, project.PackId, cancellationToken)) with
+        {
+            MovedTo = await ProjectMoves.MovedToAsync(db, roles, currentUser, id, project.Kind, cancellationToken),
+        });
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteProject(

@@ -4,6 +4,8 @@ import { toAppRouterPattern } from '../../lib/app-paths'
 import { matchAppRoute } from '../../test/app-routes'
 import {
   crumbsFor,
+  engineProjectIdFromPath,
+  engineProjectSections,
   findNavItem,
   hrefFor,
   IMPORT_REPOSITORY_HREF,
@@ -29,10 +31,11 @@ function hasPage(to: string): boolean {
 }
 
 describe('FR-53: workspace navigation', () => {
-  it('FR53_nav_config / FR-206 / FR-307: Home, Projects, Notifications, Gates and Connections for everyone; Admin with its six pages for admins only', () => {
-    expect(labels(workspaceSections(user))).toEqual([{ label: 'Workspace', items: ['Home', 'Projects', 'Notifications', 'Gates', 'Connections'] }])
+  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav: Home, Projects, Engine projects, Notifications, Gates and Connections for everyone; Admin with its six pages for admins only', () => {
+    const workspace = ['Home', 'Projects', 'Engine projects', 'Notifications', 'Gates', 'Connections']
+    expect(labels(workspaceSections(user))).toEqual([{ label: 'Workspace', items: workspace }])
     expect(labels(workspaceSections(admin))).toEqual([
-      { label: 'Workspace', items: ['Home', 'Projects', 'Notifications', 'Gates', 'Connections'] },
+      { label: 'Workspace', items: workspace },
       { label: 'Admin', items: ['Overview', 'Users', 'Events', 'Agent runs', 'Dead letters', 'Integrations'] },
     ])
   })
@@ -55,18 +58,18 @@ describe('FR-53: workspace navigation', () => {
 })
 
 describe('FR-54: project navigation', () => {
-  it('FR54_nav_config: Lifecycle has the six stages in order, Project has Overview, Artifacts, Agent runs, Pipeline (FR-306), Activity and Settings', () => {
+  it('FR54_nav_config / FR447_no_pipeline_tab: Lifecycle has the six stages in order, Project has Overview, Artifacts, Agent runs, Activity and Settings (no Pipeline)', () => {
     expect(labels(projectSections())).toEqual([
       { label: 'Lifecycle', items: ['Refinement', 'Specification', 'Planning', 'Execution', 'Review', 'Release'] },
-      { label: 'Project', items: ['Overview', 'Artifacts', 'Agent runs', 'Pipeline', 'Activity', 'Settings'] },
+      { label: 'Project', items: ['Overview', 'Artifacts', 'Agent runs', 'Activity', 'Settings'] },
     ])
   })
 
   it('FR91_nav_deployments: Deployments shows between Activity and Settings only when the project has a deployment target', () => {
     expect(projectSections({ deploymentsEnabled: false })[1]?.items.map((i) => i.label)).not.toContain('Deployments')
     const project = projectSections({ deploymentsEnabled: true })[1]
-    expect(project?.items.map((i) => i.label)).toEqual(['Overview', 'Artifacts', 'Agent runs', 'Pipeline', 'Activity', 'Deployments', 'Settings'])
-    expect(hrefFor(project?.items[5] ?? { to: '/projects' }, { projectId: 'p1' })).toBe('/projects/p1/deployments')
+    expect(project?.items.map((i) => i.label)).toEqual(['Overview', 'Artifacts', 'Agent runs', 'Activity', 'Deployments', 'Settings'])
+    expect(hrefFor(project?.items[4] ?? { to: '/projects' }, { projectId: 'p1' })).toBe('/projects/p1/deployments')
     expect(paletteEntries(user, { id: 'p1', name: 'P' }).map((e) => e.label)).not.toContain('Deployments')
     expect(paletteEntries(user, { id: 'p1', name: 'P', deploymentsEnabled: true }).map((e) => e.label)).toContain('Deployments')
   })
@@ -126,7 +129,7 @@ describe('FR-53: breadcrumbs come from nav-config', () => {
 describe('FR-53: the command palette lists the same pages', () => {
   it('FR53_palette / FR-209 / FR-307: workspace pages (with Gates) plus Account (Home and New project are actions); admin pages for admins only', () => {
     const forUser = paletteEntries(user).map((e) => e.label)
-    expect(forUser).toEqual(['Projects', 'Notifications', 'Gates', 'Connections', 'Account'])
+    expect(forUser).toEqual(['Projects', 'Engine projects', 'Notifications', 'Gates', 'Connections', 'New engine project', 'Account'])
     expect(paletteEntries(admin).map((e) => e.href)).toContain('/admin/integrations')
   })
 
@@ -159,5 +162,78 @@ describe('FR-209: command palette actions', () => {
       { type: 'external', href: DOCS_URL },
     ])
     expect(IMPORT_REPOSITORY_HREF).toBe('/projects/new?source=import')
+  })
+})
+
+describe('FR-445: engine project navigation', () => {
+  it('FR445_engine_mode: any /engine/:id path, not /engine or /engine/new; Overview, Runs, Triggers and Settings with concrete hrefs', () => {
+    expect(engineProjectIdFromPath('/engine/e1/runs/r1')).toBe('e1')
+    expect(engineProjectIdFromPath('/engine')).toBeUndefined()
+    expect(engineProjectIdFromPath('/engine/new')).toBeUndefined()
+    expect(projectIdFromPath('/engine/e1')).toBeUndefined()
+    expect(engineProjectSections()[0]?.items.map((i) => i.label)).toEqual(['Overview', 'Runs', 'Project artifacts', 'Triggers', 'Settings'])
+    const [section] = engineProjectSections({ officialPack: true })
+    expect(section?.items.map((i) => i.label)).toEqual(['Overview', 'Runs', 'Project artifacts', 'Triggers', 'Pack', 'Settings'])
+    expect(section?.items.map((i) => hrefFor(i, { engineProjectId: 'e1' }))).toEqual([
+      '/engine/e1',
+      '/engine/e1/runs',
+      '/engine/e1/artifacts',
+      '/engine/e1/triggers',
+      '/engine/e1/pack',
+      '/engine/e1/settings',
+    ])
+    // FR-451: an official-pack engine project has no builder items.
+    expect(section?.items.map((i) => i.label)).not.toEqual(expect.arrayContaining(['Agents', 'Tools', 'Flows', 'Pipelines']))
+    expect(findNavItem('/engine/e1/runs/r1', user)?.item.label).toBe('Runs')
+    expect(findNavItem('/engine/new', user)?.item.label).toBe('New engine project')
+    expect(findNavItem('/engine', user)?.item.label).toBe('Engine projects')
+  })
+
+  it('FR446_engine_triggers_owner_only: Triggers shows unless the viewer may not manage triggers (SPEC §2)', () => {
+    const labels = (options: Parameters<typeof engineProjectSections>[0]) => engineProjectSections(options)[0]?.items.map((i) => i.label)
+    expect(labels({ officialPack: true, triggers: false })).toEqual(['Overview', 'Runs', 'Project artifacts', 'Pack', 'Settings'])
+    expect(labels({ triggers: true })).toEqual(['Overview', 'Runs', 'Project artifacts', 'Triggers', 'Settings'])
+    // The palette follows the same rule.
+    const entries = paletteEntries(user, undefined, { id: 'e1', name: 'Coach', officialPack: true, triggers: false })
+    expect(entries.filter((e) => e.group === 'Coach · Engine project').map((e) => e.label)).toEqual([
+      'Overview',
+      'Runs',
+      'Project artifacts',
+      'Pack',
+      'Settings',
+    ])
+  })
+
+  it('FR445_breadcrumbs: Engine projects › project › section (› settings section, run, replay)', () => {
+    const ctx = { projectName: 'Coach' }
+    expect(crumbsFor('/engine', user)).toEqual([{ label: 'Engine projects' }])
+    expect(crumbsFor('/engine/new', user)).toEqual([{ label: 'Engine projects', href: '/engine' }, { label: 'New engine project' }])
+    expect(crumbsFor('/engine/e1', user, ctx)).toEqual([{ label: 'Engine projects', href: '/engine' }, { label: 'Coach' }])
+    expect(crumbsFor('/engine/e1/settings/llm', user, ctx)).toEqual([
+      { label: 'Engine projects', href: '/engine' },
+      { label: 'Coach', href: '/engine/e1' },
+      { label: 'Settings', href: '/engine/e1/settings' },
+      { label: 'LLM' },
+    ])
+    expect(crumbsFor('/engine/e1/runs/r1/replay', user, ctx)).toEqual([
+      { label: 'Engine projects', href: '/engine' },
+      { label: 'Coach', href: '/engine/e1' },
+      { label: 'Runs', href: '/engine/e1/runs' },
+      { label: 'Run', href: '/engine/e1/runs/r1' },
+      { label: 'Replay' },
+    ])
+  })
+
+  it('FR445_palette: inside an engine project its pages come first, then the workspace', () => {
+    const entries = paletteEntries(user, undefined, { id: 'e1', name: 'Coach' })
+    expect(entries[0]).toMatchObject({ label: 'Overview', group: 'Coach · Engine project', href: '/engine/e1' })
+    expect(entries.find((e) => e.label === 'Settings')?.href).toBe('/engine/e1/settings')
+    expect(entries.find((e) => e.label === 'Engine projects')?.href).toBe('/engine')
+  })
+
+  it('FR445_nav_config: the engine project items point at routes that exist', () => {
+    for (const item of engineProjectSections({ officialPack: true }).flatMap((s) => s.items)) {
+      expect(hasPage(item.to), item.to).toBe(true)
+    }
   })
 })

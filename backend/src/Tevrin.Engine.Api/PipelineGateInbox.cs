@@ -62,27 +62,29 @@ public sealed class PipelineGateInbox(
         }
 
         var projectIds = gates.Select(g => g.ProjectId).Distinct().ToList();
-        var names = await access.ProjectNamesAsync(projectIds, cancellationToken);
+        var projects = projectIds.Count == 0 ? new Dictionary<Guid, InboxProject>() : await access.ProjectLabelsAsync(projectIds, cancellationToken);
         var decidable = projectIds.Count == 0 ? new HashSet<Guid>() : await decisions.DecidableProjectsAsync(projectIds, cancellationToken);
-        var items = gates.Select(g => ToItem(g, names, titles, decidable)).ToList();
+        var items = gates.Select(g => ToItem(g, projects, titles, decidable)).ToList();
         var next = ordered.Count > limit ? RunTimeline.Encode(page[^1].Key) : null;
         return new PipelineGateInboxPageDto(items, next);
     }
 
-    /// <summary>An inbox item: the gate with its project name, pipeline id and title, and whether the caller may decide
-    /// it (its project is in <paramref name="decidable"/>; escalation gates follow the same rule).</summary>
+    /// <summary>An inbox item: the gate with its project name and kind (FR-448; an unknown project reads as an unnamed
+    /// SDLC project), pipeline id and title, and whether the caller may decide it (its project is in
+    /// <paramref name="decidable"/>; escalation gates follow the same rule).</summary>
     public static PipelineGateInboxItemDto ToItem(
         PipelineGateDto gate,
-        IReadOnlyDictionary<Guid, string> projectNames,
+        IReadOnlyDictionary<Guid, InboxProject> projects,
         IReadOnlyDictionary<Guid, (string Id, string Title)> pipelines,
         IReadOnlySet<Guid> decidable)
     {
         ArgumentNullException.ThrowIfNull(gate);
-        ArgumentNullException.ThrowIfNull(projectNames);
+        ArgumentNullException.ThrowIfNull(projects);
         ArgumentNullException.ThrowIfNull(pipelines);
         ArgumentNullException.ThrowIfNull(decidable);
         (string Id, string Title) pipeline = pipelines.TryGetValue(gate.RunId, out var p) ? p : (string.Empty, string.Empty);
+        var project = projects.GetValueOrDefault(gate.ProjectId);
         return new PipelineGateInboxItemDto(
-            gate, projectNames.GetValueOrDefault(gate.ProjectId) ?? string.Empty, pipeline.Id, pipeline.Title, decidable.Contains(gate.ProjectId));
+            gate, project?.Name ?? string.Empty, project?.Kind ?? ProjectKind.Sdlc, pipeline.Id, pipeline.Title, decidable.Contains(gate.ProjectId));
     }
 }

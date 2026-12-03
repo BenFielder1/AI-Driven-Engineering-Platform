@@ -18,8 +18,11 @@ public enum EngineProjectSource
 /// <summary>FR-441, FR-444, §4.102 (1.0.0): engine project naming and creation rules.</summary>
 public static class EngineProjectRules
 {
-    /// <summary>The project name column's length (<c>projects.name</c>).</summary>
-    public const int NameMaxLength = 200;
+    /// <summary>
+    /// The longest project name (1.0.0 PR 2 decision): the limit of the SDLC wizard and of <c>PATCH /api/projects/{id}</c>,
+    /// so every project's name can be edited and saved unchanged. The <c>projects.name</c> column allows 200.
+    /// </summary>
+    public const int NameMaxLength = 100;
 
     public const int DescriptionMaxLength = 2000;
 
@@ -29,7 +32,7 @@ public static class EngineProjectRules
     public const string MovedNameSeparator = " · ";
 
     /// <summary>
-    /// FR-441: a new engine project needs a non-blank name (at most 200 characters), an optional description (at most
+    /// FR-441: a new engine project needs a non-blank name (at most 100 characters), an optional description (at most
     /// 2,000) and a source. Until PR 3 adds user packs only <see cref="EngineProjectSource.Official"/> is accepted, and it
     /// needs a <c>packId</c>; <c>blank</c> and <c>import</c> are <c>VALIDATION</c> on <c>source.type</c> (PR 2 decision).
     /// </summary>

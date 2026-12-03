@@ -10,7 +10,7 @@ import type { ShellNav } from './use-shell-nav'
 
 /** FR-53: breadcrumbs from nav-config. Below sm only the current page shows. */
 export function Breadcrumbs({ nav, className }: { nav: ShellNav; className?: string }) {
-  const crumbs = crumbsFor(nav.pathname, nav.viewer, { projectName: nav.projectName })
+  const crumbs = crumbsFor(nav.pathname, nav.viewer, { projectName: nav.projectName ?? nav.engineProjectName })
   if (crumbs.length === 0) {
     return <div className={className} />
   }
@@ -68,11 +68,16 @@ export function Header({
         </button>
         <Breadcrumbs nav={nav} className="flex-1" />
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-          {/* Only once the project loaded: a 403/404 project has no live updates. */}
-          {nav.projectId && nav.projectName !== undefined && (
+          {/* Only once the project loaded: a 403/404 project has no live updates. */}          {nav.projectId && nav.projectName !== undefined && (
             <div className="mr-1 flex items-center gap-2" data-slot="project-header-tools">
               <ProjectLive projectId={nav.projectId} />
               <VersionSwitcher projectId={nav.projectId} />
+            </div>
+          )}
+          {/* FR-445: an engine project page joins its project's live group too (runs, gates, artifacts). */}
+          {nav.engineProjectId && nav.engineProjectName !== undefined && (
+            <div className="mr-1 flex items-center gap-2" data-slot="project-header-tools">
+              <ProjectLive projectId={nav.engineProjectId} />
             </div>
           )}
           <div ref={actionSlotRef} data-slot="header-actions" className="flex items-center gap-2 empty:hidden sm:mr-1" />

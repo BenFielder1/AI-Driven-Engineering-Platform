@@ -6658,6 +6658,63 @@
         }
       }
     },
+    "/api/packs": {
+      "get": {
+        "tags": [
+          "Engine projects"
+        ],
+        "summary": "FR-441, FR-451: the packs an engine project can be bound to (any signed-in user). kind=official (default) lists the official packs, ordered by title, each with the pipelines it registers (id and title; never the SDLC pipeline); slug is the packId POST /api/engine-projects takes. kind=user lists nothing until user packs (PR 3). 400 VALIDATION for an unknown kind.",
+        "operationId": "ListPacks",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "user",
+                "official"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/stack": {
       "get": {
         "tags": [
@@ -20715,7 +20772,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "maxLength": 200,
+            "maxLength": 100,
             "minLength": 1,
             "type": "string"
           },
@@ -25833,6 +25890,27 @@
         ],
         "description": "A migration run's state (§5). Wire values: `running`, `succeeded`, `failed`."
       },
+      "MovedProjectDto": {
+        "required": [
+          "id",
+          "name",
+          "packId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "packId": {
+            "type": "string"
+          }
+        },
+        "description": "FR-444, FR-447: an engine project an SDLC project's runs of one official pack were moved into (§4.102). `packId`\nis the official pack's id (e.g. `coach`), as `POST /api/engine-projects` takes it."
+      },
       "NotificationChannelDto": {
         "required": [
           "id",
@@ -26236,6 +26314,50 @@
           "official"
         ],
         "description": "§5 (1.0.0): where a pack comes from."
+      },
+      "PackPipelineDto": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "description": "FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it."
+      },
+      "PackSummaryDto": {
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "pipelines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackPipelineDto"
+            }
+          }
+        },
+        "description": "FR-441, FR-451: a pack a new engine project can be bound to. `slug` is the id `POST /api/engine-projects`\ntakes as `source.packId` (e.g. `coach`); `pipelines` are the pipelines the pack registers."
       },
       "PagedResultOfAdminAgentRunDto": {
         "required": [
@@ -27155,6 +27277,7 @@
         "required": [
           "gate",
           "projectName",
+          "projectKind",
           "pipelineId",
           "pipelineTitle",
           "canDecide"
@@ -27167,6 +27290,9 @@
           "projectName": {
             "type": "string"
           },
+          "projectKind": {
+            "$ref": "#/components/schemas/ProjectKind"
+          },
           "pipelineId": {
             "type": "string"
           },
@@ -27177,7 +27303,7 @@
             "type": "boolean"
           }
         },
-        "description": "FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller\n            may approve or reject it (the decision endpoints' rule; FR-307: today only project Owners and Admins)."
+        "description": "FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller\n            may approve or reject it (the decision endpoints' rule; FR-307: today only project Owners and Admins). FR-448:\n            `projectKind` says which pages the row links to (an SDLC or an engine project)."
       },
       "PipelineGateInboxPageDto": {
         "required": [
@@ -29503,7 +29629,8 @@
           "presetVersion",
           "deploymentsEnabled",
           "stackPacks",
-          "kind"
+          "kind",
+          "movedTo"
         ],
         "type": "object",
         "properties": {
@@ -29652,6 +29779,13 @@
                 "$ref": "#/components/schemas/ProjectPackDto"
               }
             ]
+          },
+          "movedTo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovedProjectDto"
+            },
+            "description": "FR-444, FR-447: for an SDLC project, the engine projects its non-SDLC runs were moved into that the caller can\nsee (a member, or an Admin), by name; empty for other projects and when nothing was moved."
           }
         },
         "description": "A project as shown on its overview and settings pages (FR-5, FR-7). `myRole` is the caller's project role (`null`\nfor an Admin who isn't a member); a `null` `tokenBudget` means unlimited. `checkpoint` is the lifecycle\ncheckpoint within the current release version `releaseVersionId` (§4.10, D-V2-11: was `projectVersion`);\n`releasedVersion` is the highest released version (`null`: not released) and `developmentVersion` the\nversion in development (`null`: none) (FR-62). `idea` is the request of the version in development.\n`presetId`, `presetName` and `presetVersion` are history (FR-129): the retired 0.2.0 preset the current release\nversion was pinned to before it was migrated to a composition (all `null`: never pinned to a preset). `deploymentsEnabled`: the project has deployment settings (FR-88), so\nthe Deployments page is in its navigation (§7.2). `stackPacks` are the pack ids of the current release version's\nstack composition (FR-117, §5; empty: no stack), e.g. `[\"fe-react-vite\", \"be-aspnet\", \"vcs-github\"]`."
@@ -30113,7 +30247,8 @@
           "presetName",
           "presetVersion",
           "stackPacks",
-          "kind"
+          "kind",
+          "pendingGates"
         ],
         "type": "object",
         "properties": {
@@ -30214,6 +30349,11 @@
                 "$ref": "#/components/schemas/ProjectPackDto"
               }
             ]
+          },
+          "pendingGates": {
+            "type": "integer",
+            "description": "FR-445: the project's pending gates, counted as the KPI row's `awaitingGates` is: an SDLC project's gates on its\nrelease versions, an engine project's on its pipeline runs.",
+            "format": "int32"
           }
         },
         "description": "A row of the projects list (FR-6, FR-62). `myRole` is `null` for an Admin who isn't a member;\n`releasedVersion` / `developmentVersion` are the two version badges (`null` when not released / nothing in\ndevelopment); `checkpoint` was `projectVersion` (D-V2-11); `presetId`/`presetName`/`presetVersion`\nare history (FR-129: the retired preset the current version was migrated from; `null`: none); `stackPacks` the pack ids of the current version's\nstack composition (FR-117, the `pack` filter; empty: no stack)."

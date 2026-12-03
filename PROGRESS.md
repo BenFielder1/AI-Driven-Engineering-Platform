@@ -126,8 +126,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 **PR 2: Engine projects** (`build/tevrin-1.0.0-engine-projects`)
 - [ ] M86 Project kinds — FR-440–FR-444
-  - [ ] a. `projects.kind`, `pack_id`, the official `packs` rows, the list filter, `POST /api/engine-projects`, the kind rule, settings, the run move (§4.102)
-  - [ ] b. `DefinitionGraph.From` (pure, FR-449 domain part; started early, no contract change)
+  - [x] a. `projects.kind`, `pack_id`, the official `packs` rows, the list filter, `POST /api/engine-projects`, the kind rule, settings, the run move (§4.102)
+  - [x] b. `DefinitionGraph.From` (pure, FR-449 domain part; started early, no contract change)
 - [ ] M87 Engine project UI — FR-445–FR-448, FR-451
 - [ ] M88 Run graph — FR-449 (endpoint), FR-450
 - [ ] Build PR 2 to `main`
@@ -148,6 +148,10 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 - 2026-12-03 — M86b graph: gates are attributes of the stage they guard (a §4.53 gate guards entry and has no id); approval-only stages are `gate` nodes; groups are their stage's node with synthetic member ids (`forecast/forecaster-news`); `loop:` is a `route` edge with label and cap; `on_invalid` → `invalid` edge only for `then: fail`; the SDLC graph has no reject edges (its gate rejections are host-handled); edge kind `follow_up` on the wire — Claude — SPEC updated: yes (§4.106)
 - 2026-12-03 — M86: SDLC columns stay NOT NULL with neutral defaults for engine projects (nullable would make `ProjectDto` fields optional, a breaking contract change). The entity is `PackRecord` (`Pack` clashes with the `Tevrin.Pack` namespace); official packs are seeded in the migration with fixed GUIDs and have null `created_by`; `packs.created_at` added. FR-442 is an endpoint filter: git, stack, deployment, database and migration endpoints give 409 `PROJECT_KIND_MISMATCH` on engine projects. The kind check order is `NOT_FOUND`, `PROJECT_KIND_MISMATCH`, `RUN_CONTROLLED_BY_HOST`; a mismatched webhook call is rejected and a mismatched schedule fire records a failure — Claude — SPEC updated: yes (§4.101, §5)
+
+- 2026-12-03 — M87: additive APIs for the UI — `GET /api/packs`, `ProjectSummaryDto.pendingGates`, `ProjectDto.movedTo` (`packId` is the official pack id string, e.g. `coach`; visible when the caller is a member of the target or an Admin), `PipelineGateInboxItemDto.projectKind`. Engine project names are limited to 100 characters, like SDLC projects; a moved project's name `"<P> · <K title>"` shortens P with "…" to fit. Inside an engine project the sidebar is the one nav (Overview, Runs, Project artifacts, Triggers for Owners, Pack for official packs, Settings); Project artifacts are also on the Runs page — Claude — SPEC updated: yes (§6)
+
+- 2026-12-03 — M87 review: an SDLC gate's "Open run" link goes to the project Overview, because an SDLC project's run is its lifecycle (there is no Pipeline tab since FR-447). The `/engine` pack-source filter (own, official) filters the loaded page only; every pack is official in PR 2, and PR 3 adds a server-side `packKind` filter with user packs. `/engine` is noindexed like the other app routes (FR-221) — Claude — SPEC updated: no
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.

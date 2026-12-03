@@ -1253,6 +1253,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-441, FR-451: the packs an engine project can be bound to (any signed-in user). kind=official (default) lists the official packs, ordered by title, each with the pipelines it registers (id and title; never the SDLC pipeline); slug is the packId POST /api/engine-projects takes. kind=user lists nothing until user packs (PR 3). 400 VALIDATION for an unknown kind. */
+        get: operations["ListPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/stack": {
         parameters: {
             query?: never;
@@ -6184,6 +6201,16 @@ export interface components {
          */
         MigrationRunStatus: "running" | "succeeded" | "failed";
         /**
+         * @description FR-444, FR-447: an engine project an SDLC project's runs of one official pack were moved into (§4.102). `packId`
+         *     is the official pack's id (e.g. `coach`), as `POST /api/engine-projects` takes it.
+         */
+        MovedProjectDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            packId: string;
+        };
+        /**
          * @description A notification channel (FR-47). Secrets are never returned, only `hasSecret`. For `email` and
          *     `webhook`, `target` is the saved address or URL and the secret is a webhook's HMAC signing key. For
          *     `slack` and `teams`, the incoming-webhook URL is itself the secret (a bearer credential): it is stored
@@ -6350,6 +6377,22 @@ export interface components {
          * @enum {unknown}
          */
         PackKind: "user" | "official";
+        /** @description FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it. */
+        PackPipelineDto: {
+            id: string;
+            title: string;
+        };
+        /**
+         * @description FR-441, FR-451: a pack a new engine project can be bound to. `slug` is the id `POST /api/engine-projects`
+         *     takes as `source.packId` (e.g. `coach`); `pipelines` are the pipelines the pack registers.
+         */
+        PackSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            pipelines: components["schemas"]["PackPipelineDto"][];
+        };
         /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
         PagedResultOfAdminAgentRunDto: {
             items: components["schemas"]["AdminAgentRunDto"][];
@@ -6637,11 +6680,13 @@ export interface components {
         };
         /**
          * @description FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller
-         *                 may approve or reject it (the decision endpoints' rule; FR-307: today only project Owners and Admins).
+         *                 may approve or reject it (the decision endpoints' rule; FR-307: today only project Owners and Admins). FR-448:
+         *                 `projectKind` says which pages the row links to (an SDLC or an engine project).
          */
         PipelineGateInboxItemDto: {
             gate: components["schemas"]["PipelineGateDto"];
             projectName: string;
+            projectKind: components["schemas"]["ProjectKind"];
             pipelineId: string;
             pipelineTitle: string;
             canDecide: boolean;
@@ -7528,6 +7573,11 @@ export interface components {
             /** @description FR-441: the project's description (engine projects); `null` when none. */
             description?: null | string;
             pack?: null | components["schemas"]["ProjectPackDto"];
+            /**
+             * @description FR-444, FR-447: for an SDLC project, the engine projects its non-SDLC runs were moved into that the caller can
+             *     see (a member, or an Admin), by name; empty for other projects and when nothing was moved.
+             */
+            movedTo: components["schemas"]["MovedProjectDto"][];
         };
         /**
          * @description A project event pushed live to everyone viewing the project (FR-46): the SignalR `projectEvent` message.
@@ -7716,6 +7766,12 @@ export interface components {
             kind: components["schemas"]["ProjectKind"];
             description?: null | string;
             pack?: null | components["schemas"]["ProjectPackDto"];
+            /**
+             * Format: int32
+             * @description FR-445: the project's pending gates, counted as the KPI row's `awaitingGates` is: an SDLC project's gates on its
+             *     release versions, an engine project's on its pipeline runs.
+             */
+            pendingGates: number;
         };
         /** @description FR-353: an agent key and prompt version's mean outcome score on one metric, over its scored targets. */
         PromptOutcomeDto: {
@@ -14267,6 +14323,46 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPacks: {
+        parameters: {
+            query?: {
+                kind?: "user" | "official";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackSummaryDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

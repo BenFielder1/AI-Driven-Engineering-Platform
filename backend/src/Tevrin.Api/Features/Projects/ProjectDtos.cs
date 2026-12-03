@@ -28,7 +28,7 @@ namespace Tevrin.Api.Features.Projects;
 /// the Deployments page is in its navigation (§7.2). <c>stackPacks</c> are the pack ids of the current release version's
 /// stack composition (FR-117, §5; empty: no stack), e.g. <c>["fe-react-vite", "be-aspnet", "vcs-github"]</c>.
 /// </summary>
-public sealed record ProjectDto(
+public sealed partial record ProjectDto(
     Guid Id,
     string Name,
     string Slug,
@@ -658,7 +658,7 @@ public static class ProjectLimits
     /// <summary>FR-117: the longest pack id the projects list <c>pack</c> filter accepts.</summary>
     public const int PackMaxLength = 100;
 
-    public const int NameMaxLength = 100;
+    public const int NameMaxLength = EngineProjectRules.NameMaxLength;
     public const int IdeaMaxLength = 10_000;
     public const double MinComplianceThreshold = 0.50;
     public const double MaxComplianceThreshold = 1.00;

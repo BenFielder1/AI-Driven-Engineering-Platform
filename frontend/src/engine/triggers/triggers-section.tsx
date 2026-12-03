@@ -1,5 +1,5 @@
 import { ErrorState, LoadingState } from '../../components/ui/states'
-import { usePipelines } from '../api/hooks'
+import { useScopedPipelines } from '../api/pipeline-scope'
 import { usePipelineDefinitions } from '../api/run-control-hooks'
 import type { PipelineDefinition } from '../api/types'
 import { SchedulesPanel } from './schedules-panel'
@@ -12,7 +12,7 @@ const declares = (d: PipelineDefinition, kind: 'schedule' | 'webhook') => d.trig
  * declare those triggers (FR-305: nothing here names a pipeline).
  */
 export function TriggersSection({ projectId }: { projectId: string }) {
-  const pipelines = usePipelines()
+  const pipelines = useScopedPipelines()
   const engine = (pipelines.data ?? []).filter((p) => p.runControl === 'engine')
   const definitions = usePipelineDefinitions(engine)
 

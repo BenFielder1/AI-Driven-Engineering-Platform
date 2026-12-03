@@ -37,9 +37,26 @@ public sealed class EngineProjectRulesTests
     [Fact]
     public void FR441_name_and_description_have_limits()
     {
-        AssertProblem(EngineProjectRules.ValidateNew(new string('n', 201), null, EngineProjectSource.Official, "coach"), "name");
+        AssertProblem(EngineProjectRules.ValidateNew(new string('n', 101), null, EngineProjectSource.Official, "coach"), "name");
         AssertProblem(EngineProjectRules.ValidateNew("Coach", new string('d', 2001), EngineProjectSource.Official, "coach"), "description");
-        Assert.True(EngineProjectRules.ValidateNew(new string('n', 200), new string('d', 2000), EngineProjectSource.Official, "coach").IsSuccess);
+        Assert.True(EngineProjectRules.ValidateNew(new string('n', 100), new string('d', 2000), EngineProjectSource.Official, "coach").IsSuccess);
+    }
+
+    [Fact]
+    public void FR441_FR442_the_engine_project_name_limit_is_the_SDLC_create_and_edit_limit() =>
+        Assert.Equal(100, EngineProjectRules.NameMaxLength);
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(97)]
+    [InlineData(77)]
+    public void FR444_a_moved_name_always_fits_the_edit_limit_so_it_can_be_saved_unchanged(int sourceLength)
+    {
+        var name = EngineProjectRules.MovedProjectName(new string('p', sourceLength), "Market research desk");
+
+        Assert.True(name.Length <= EngineProjectRules.NameMaxLength);
+        Assert.EndsWith(" · Market research desk", name, StringComparison.Ordinal);
+        Assert.Equal(name, EngineProjectRules.MovedProjectName(new string('p', sourceLength), "Market research desk"));
     }
 
     [Fact]

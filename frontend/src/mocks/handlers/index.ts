@@ -22,7 +22,7 @@ import { pipelineGateHandlers } from './pipeline-gates'
 import { pipelineHandlers } from './pipelines'
 import { platformConnectionHandlers } from './platform-connections'
 import { projectArtifactHandlers } from './project-artifacts'
-import { projectHandlers } from './projects'
+import { engineProjectHandlers, projectHandlers } from './projects'
 import { reviewHandlers } from './review'
 import { runHandlers } from './runs'
 import { stackHandlers } from './stack'
@@ -34,6 +34,8 @@ export const handlers = [
   ...authHandlers,
   ...stackHandlers,
   ...projectHandlers,
+  // 1.0.0 FR-441: POST /api/engine-projects.
+  ...engineProjectHandlers,
   ...connectionHandlers,
   ...llmHandlers,
   ...platformConnectionHandlers,

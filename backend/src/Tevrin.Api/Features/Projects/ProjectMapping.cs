@@ -51,6 +51,7 @@ internal static class ProjectMapping
             Kind = p.Kind,
             Description = p.Description,
             Pack = pack,
+            MovedTo = [], // FR-444: GET and PATCH /api/projects/{id} fill it (ProjectMoves)
         };
 
     /// <summary>FR-440: the pack row as the project DTOs show it.</summary>

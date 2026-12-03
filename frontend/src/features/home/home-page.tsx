@@ -9,6 +9,7 @@ import { ProjectVersionBadges } from '../../components/shared/version-badge'
 import { Button } from '../../components/ui/button'
 import { buttonClasses } from '../../components/ui/button-classes'
 import { ErrorState } from '../../components/ui/states'
+import { formatNumber } from '../../lib/format'
 import { Link } from '../../lib/navigation'
 import { cn } from '../../lib/utils'
 import type { User } from '../auth/auth-api'
@@ -16,7 +17,7 @@ import { NotificationItem } from '../notifications/notification-item'
 import { PhaseBadge, StatusBadge } from '../projects/project-badges'
 import { RelativeTime } from '../projects/relative-time'
 import { setChecklistDismissed, useChecklistDismissed } from './checklist-dismissed'
-import { useRecentProjects, useUnreadNotifications } from './home-api'
+import { useRecentEngineProjects, useRecentProjects, useUnreadNotifications } from './home-api'
 import { SetupChecklist } from './setup-checklist'
 
 function HomePanel({ title, viewAll, children }: { title: string; viewAll?: ReactNode; children: ReactNode }) {
@@ -100,6 +101,69 @@ function RecentProjects() {
   )
 }
 
+/** FR-445: engine projects get their own section on Home, under their own heading. */
+function RecentEngineProjects() {
+  const projects = useRecentEngineProjects()
+  return (
+    <HomePanel
+      title="Recent engine projects"
+      viewAll={
+        projects.data && projects.data.total > 0 ? (
+          <Link to="/engine" className={viewAllClass} aria-label="View all engine projects">
+            View all
+          </Link>
+        ) : undefined
+      }
+    >
+      {projects.isPending && <SkeletonTable rows={2} columns={2} />}
+      {projects.isError && (
+        <ErrorState error={projects.error} onRetry={() => void projects.refetch()} title="Your engine projects couldn't load" />
+      )}
+      {projects.isSuccess && projects.data.items.length === 0 && (
+        <EmptyState
+          variant="no_data"
+          bare
+          headingLevel={3}
+          title="No engine projects yet"
+          description="Create an engine project to build or run a pack."
+          action={
+            <Link to="/engine/new" className={buttonClasses('secondary')}>
+              <Plus aria-hidden className="size-4" />
+              New engine project
+            </Link>
+          }
+        />
+      )}
+      {projects.isSuccess && projects.data.items.length > 0 && (
+        <ul aria-label="Recent engine projects" className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {projects.data.items.map((p) => (
+            <li key={p.id} className="flex flex-col gap-1 rounded-lg border border-border bg-background p-3">
+              <Link
+                to="/engine/$id"
+                params={{ id: p.id }}
+                className="font-medium break-words text-primary underline-offset-4 hover:underline"
+              >
+                {p.name}
+              </Link>
+              {p.pack && <p className="text-sm break-words text-muted-foreground">{p.pack.title}</p>}
+              {/* FR-445: the project's pending gates (`ProjectSummaryDto.pendingGates`), decided in the gate inbox. */}
+              {p.pendingGates > 0 && (
+                <Link to="/gates" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                  {formatNumber(p.pendingGates)} pending {p.pendingGates === 1 ? 'gate' : 'gates'}
+                  <span className="sr-only"> in {p.name}</span>
+                </Link>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Updated <RelativeTime iso={p.updatedAt} />
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </HomePanel>
+  )
+}
+
 function UnreadNotifications() {
   const unread = useUnreadNotifications()
   return (
@@ -131,8 +195,8 @@ function UnreadNotifications() {
 
 /**
  * /home (FR-207): the signed-in landing page. A greeting, the "Get set up" checklist (§4.30; dismissable, stored in
- * `tevrin.home.checklist-dismissed`; the pre-0.8.0 key is no longer read: FR-368), Recent projects (up to 6, last updated
- * first) and Unread notifications (up to 5).
+ * `tevrin.home.checklist-dismissed`; the pre-0.8.0 key is no longer read: FR-368), Recent projects (SDLC, up to 6, last
+ * updated first), Recent engine projects (FR-445, up to 4) and Unread notifications (up to 5).
  * Each panel loads, fails and retries on its own.
  */
 export function HomePage({ user }: { user: User }) {
@@ -161,7 +225,10 @@ export function HomePage({ user }: { user: User }) {
       <div className="flex flex-col gap-6">
         {!dismissed && <SetupChecklist user={user} />}
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[3fr_2fr]">
-          <RecentProjects />
+          <div className="flex min-w-0 flex-col gap-6">
+            <RecentProjects />
+            <RecentEngineProjects />
+          </div>
           <UnreadNotifications />
         </div>
       </div>

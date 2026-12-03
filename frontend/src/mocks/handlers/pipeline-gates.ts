@@ -27,6 +27,8 @@ function visiblePendingGates(pipelineId: string | null, gateType: string | null)
         items.push({
           gate,
           projectName: a.project.name,
+          // FR-448: which pages the row links to.
+          projectKind: a.project.kind,
           pipelineId: stored.run.pipelineId,
           pipelineTitle: title,
           // The project gate rule: Owners (and Admins) decide.

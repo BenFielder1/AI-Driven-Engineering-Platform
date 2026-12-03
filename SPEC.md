@@ -922,9 +922,10 @@ Three contracts. `api` is same-origin behind the web server, and its contract an
 
 | Method | Route | Purpose | Errors | Auth |
 | --- | --- | --- | --- | --- |
-| GET | `/api/projects?kind=` | `kind` filter (FR-440) | | member |
+| GET | `/api/projects?kind=` | `kind` filter (FR-440). `ProjectSummaryDto.pendingGates` counts pending gates (engine: run gates; SDLC: release-version gates). `ProjectDto.movedTo` lists the engine projects an SDLC project's runs moved to (§4.102) that the caller can see. `PipelineGateInboxItemDto.projectKind` names the gate's project kind (FR-448) | | member |
 | POST | `/api/engine-projects` | create (FR-441) | `VALIDATION → 400`, `NOT_FOUND → 404` (pack) | any user |
 | GET | `/api/pipelines/{pipelineId}/definitions/{hash}/graph` | graph (FR-449) | `NOT_FOUND → 404` | Viewer |
+| GET | `/api/packs?kind=official\|user` | packs with their pipelines `[{ id, slug, title, pipelines: [{ id, title }] }]` (FR-441, FR-451); `user` is empty until PR 3 | `VALIDATION → 400` | any user |
 | GET, PATCH | `/api/engine-projects/{id}/pack` | the pack and its counts | `CONFLICT → 409` | Viewer / Contributor |
 | GET, POST, PUT, DELETE | `/api/engine-projects/{id}/pack/{agents\|artifacts\|tools\|rules\|flows\|pipelines}[/{key}]` | component CRUD (FR-453–FR-459, FR-513) | `VALIDATION → 400`, `CONFLICT → 409`, `LIMIT_EXCEEDED → 409` | Viewer / Contributor |
 | PUT, PATCH, DELETE | `…/pack/secrets/{name}` | set or remove a pack secret's value (FR-455); set its description and who provides it (FR-522) | `VALIDATION → 400`, `CONFLICT → 409` (a `base` secret can't be consumer-provided) | Owner, browser session |

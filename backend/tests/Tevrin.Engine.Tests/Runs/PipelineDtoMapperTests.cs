@@ -1,4 +1,5 @@
 using Tevrin.Engine.Api;
+using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Pipelines;
@@ -114,7 +115,7 @@ public class PipelineDtoMapperTests
         var ownProject = Guid.CreateVersion7();
         var viewedProject = Guid.CreateVersion7();
         var runId = Guid.CreateVersion7();
-        var names = new Dictionary<Guid, string> { [ownProject] = "Mine", [viewedProject] = "Theirs" };
+        var names = new Dictionary<Guid, InboxProject> { [ownProject] = new("Mine", ProjectKind.Engine), [viewedProject] = new("Theirs", ProjectKind.Sdlc) };
         var pipelines = new Dictionary<Guid, (string Id, string Title)> { [runId] = ("fixture-review", "Fixture review") };
         HashSet<Guid> decidable = [ownProject];
         PipelineGateDto Gate(Guid projectId, string type) =>
@@ -124,12 +125,29 @@ public class PipelineDtoMapperTests
         var escalation = PipelineGateInbox.ToItem(Gate(ownProject, "escalation"), names, pipelines, decidable);
         var theirs = PipelineGateInbox.ToItem(Gate(viewedProject, "report_approval"), names, pipelines, decidable);
 
-        Assert.Equal((true, "Mine", "fixture-review", "Fixture review"), (mine.CanDecide, mine.ProjectName, mine.PipelineId, mine.PipelineTitle));
+        Assert.Equal((true, "Mine", ProjectKind.Engine, "fixture-review", "Fixture review"), (mine.CanDecide, mine.ProjectName, mine.ProjectKind, mine.PipelineId, mine.PipelineTitle));
         Assert.True(escalation.CanDecide);
-        Assert.Equal((false, "Theirs"), (theirs.CanDecide, theirs.ProjectName));
+        Assert.Equal((false, "Theirs", ProjectKind.Sdlc), (theirs.CanDecide, theirs.ProjectName, theirs.ProjectKind));
         var unknownRun = PipelineGateInbox.ToItem(
             PipelineDtoMapper.ToGateDto(new ApprovalGate { ProjectId = ownProject, Type = "x" }, Guid.CreateVersion7(), null, null, null), names, pipelines, decidable);
         Assert.Equal((string.Empty, string.Empty), (unknownRun.PipelineId, unknownRun.PipelineTitle));
+    }
+
+    [Fact]
+    public void FR448_an_inbox_item_carries_its_projects_kind_and_an_unknown_project_reads_as_unnamed_sdlc()
+    {
+        var engineProject = Guid.CreateVersion7();
+        var runId = Guid.CreateVersion7();
+        var projects = new Dictionary<Guid, InboxProject> { [engineProject] = new("Impulse · Impulse coaching", ProjectKind.Engine) };
+        var pipelines = new Dictionary<Guid, (string Id, string Title)> { [runId] = ("impulse-coach", "Impulse coaching") };
+        PipelineGateDto Gate(Guid projectId) =>
+            PipelineDtoMapper.ToGateDto(new ApprovalGate { ProjectId = projectId, Type = "plan_approval", CreatedAt = DateTimeOffset.UnixEpoch }, runId, null, null, null);
+
+        var engine = PipelineGateInbox.ToItem(Gate(engineProject), projects, pipelines, new HashSet<Guid>());
+        var unknown = PipelineGateInbox.ToItem(Gate(Guid.CreateVersion7()), projects, pipelines, new HashSet<Guid>());
+
+        Assert.Equal(("Impulse · Impulse coaching", ProjectKind.Engine), (engine.ProjectName, engine.ProjectKind));
+        Assert.Equal((string.Empty, ProjectKind.Sdlc), (unknown.ProjectName, unknown.ProjectKind));
     }
 
     private static ApprovalGate WithType(string type) => new() { Type = type, CreatedAt = DateTimeOffset.UnixEpoch };
