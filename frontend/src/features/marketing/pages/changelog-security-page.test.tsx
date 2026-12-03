@@ -25,7 +25,7 @@ describe('FR-219 Changelog', () => {
     expect(changelog.map((e) => e.version)).toEqual(['0.9.0', '0.8.0', '0.7.0', '0.6.1', '0.6.0', '0.5.0', '0.4.0', '0.3.0', '0.2.0', '0.1.0'])
     // FR-392, FR-367, FR-309: 0.9.0, 0.8.0, 0.7.0, 0.6.1 and 0.6.0: their release days
     // (FR-245, FR-230). Then the merge dates of PRs #28, #27, #23, #13 and #1 (gh pr view <n> --json mergedAt).
-    expect(changelog.map((e) => e.date)).toEqual(['2026-12-02', '2026-11-28', '2026-11-23', '2026-11-15', '2026-11-08', '2026-11-04', '2026-11-01', '2026-10-24', '2026-10-22', '2026-10-10'])
+    expect(changelog.map((e) => e.date)).toEqual(['2026-12-03', '2026-11-28', '2026-11-23', '2026-11-15', '2026-11-08', '2026-11-04', '2026-11-01', '2026-10-24', '2026-10-22', '2026-10-10'])
     for (const entry of changelog) {
       expect(entry.version, 'FR-229: x.y.z').toMatch(/^\d+\.\d+\.\d+$/)
       expect(entry.highlights.length, entry.version).toBeGreaterThanOrEqual(3)
@@ -45,7 +45,7 @@ describe('FR-219 Changelog', () => {
 
     // FR-392: 0.9.0 is listed first with its release date; no entry is "In preview". 0.8.0 follows with its release date.
     expect(entries).toHaveLength(10)
-    expect(within(nth(entries, 0)).getByText('2 Dec 2026')).toHaveAttribute('datetime', '2026-12-02')
+    expect(within(nth(entries, 0)).getByText('3 Dec 2026')).toHaveAttribute('datetime', '2026-12-03')
     expect(screen.queryAllByText('In preview')).toHaveLength(0)
     expect(within(nth(entries, 0)).getByRole('heading', { level: 2 })).not.toHaveTextContent('(as AIDE)')
     expect(within(nth(entries, 1)).getByText('28 Nov 2026')).toHaveAttribute('datetime', '2026-11-28')
