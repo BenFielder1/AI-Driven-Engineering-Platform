@@ -1,6 +1,6 @@
 import type { StatusTone } from '../../components/shared/status-badge'
 import type { PlatformResourceType } from '../connections/platform-connections-api'
-import { formatDateTime } from '../projects/labels'
+import { formatDateTime } from '../../lib/format'
 import { deploymentTargetLabels } from './deployment-format'
 import type { DatabaseCard, DeploymentTarget } from './deployments-api'
 

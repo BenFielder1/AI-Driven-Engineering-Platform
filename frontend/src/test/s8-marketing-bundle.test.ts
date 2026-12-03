@@ -61,6 +61,8 @@ describe('SPEC §8 first-load JS for /', () => {
     for (const forbidden of ['app/providers.tsx', 'lib/errors.ts', 'lib/query-client.ts', 'features/auth/auth-api.ts', 'components/ui/sheet.tsx', 'components/ui/sonner.tsx', 'features/projects/labels.ts']) {
       expect(local, forbidden).not.toContain(forbidden)
     }
+    // FR-436: the error copy lives in lib/errors/*, behind lib/errors.ts.
+    expect(local.filter((m) => m.startsWith('lib/errors/'))).toEqual([])
     for (const forbidden of ['@tanstack/react-query', 'sonner', 'radix-ui', 'zod', 'react-hook-form']) {
       expect([...packages], forbidden).not.toContain(forbidden)
     }

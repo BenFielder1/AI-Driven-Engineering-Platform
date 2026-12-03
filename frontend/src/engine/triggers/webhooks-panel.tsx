@@ -15,7 +15,7 @@ import {
   type PipelineWebhook,
 } from '../api/trigger-hooks'
 import type { PipelineDefinition } from '../api/types'
-import { formatDateTime } from '../format'
+import { formatDateTime } from '../../lib/format'
 import { absoluteUrl, signingExample } from './trigger-format'
 
 /** A secret on screen: held only in this component's state, gone on Done or a reload (FR-366). */

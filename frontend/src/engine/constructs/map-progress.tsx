@@ -6,7 +6,7 @@ import { SelectField } from '../../components/ui/select-field'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { useMapItems } from '../api/hooks'
 import type { MapItemStatus, MapProgress } from '../api/types'
-import { formatDateTime, formatNumber } from '../format'
+import { formatDateTime, formatNumber } from '../../lib/format'
 import { agentRunStatusLabels, itemLabel, mapItemStatusLabels, mapItemStatusTones } from '../labels'
 
 const statuses: MapItemStatus[] = ['open', 'completed', 'failed']

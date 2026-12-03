@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -6,7 +5,6 @@ using Microsoft.Extensions.Options;
 using Tevrin.Domain.Entities;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Engine.Runtime.Persistence;
-using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.Agents;
 using Tevrin.Infrastructure.Bitbucket;
 using Tevrin.Infrastructure.Deployments;
@@ -30,69 +28,16 @@ public static class DependencyInjection
 
     public const string MigrationsHistoryTable = "__ef_migrations_history";
 
-    public static IServiceCollection AddTevrinInfrastructure(this IServiceCollection services)
+    /// <summary>Everything the API host needs from this assembly: <see cref="PersistenceRegistration.AddTevrinPersistence"/>
+    /// (FR-432), then Git, LLM, deployments, trackers, the stack catalog and the start-up backfills.</summary>
+    public static IServiceCollection AddTevrinInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        // The connection string is read when the context is first resolved (not at registration),
-        // so tests and build-time OpenAPI generation can supply or omit it.
-        services.AddDbContext<TevrinDbContext>((sp, options) =>
-        {
-            // FR-368: only ConnectionStrings:Tevrin (the pre-0.8.0 name stops the API at startup, Configuration.LegacyConfigNames).
-            var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionStringName);
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                // Design-time tools (`migrations add`, `migrations bundle` in the image build) need no connection;
-                // the bundle receives it via --connection. At runtime a missing connection string is a config error.
-                if (!EF.IsDesignTime)
-                {
-                    throw new InvalidOperationException(
-                        $"Connection string 'ConnectionStrings:{ConnectionStringName}' is not configured.");
-                }
-
-                options.UseNpgsql(npgsql => npgsql.MigrationsHistoryTable(MigrationsHistoryTable));
-            }
-            else
-            {
-                options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable(MigrationsHistoryTable));
-            }
-
-            options.UseSnakeCaseNamingConvention();
-
-            // FR-46: committed project events are pushed live (the API replaces the no-op publisher).
-            options.AddInterceptors(sp.GetRequiredService<ProjectEventPublishingInterceptor>());
-
-            // FR-47 outbox: notification-worthy events queue their notification job in the same transaction.
-            options.AddInterceptors(sp.GetRequiredService<NotificationOutboxInterceptor>());
-
-            // §4.10: new projects get their first release version; version-scoped rows left unstamped get the current one.
-            options.AddInterceptors(sp.GetRequiredService<ReleaseVersionStampingInterceptor>());
-
-            // FR-292, FR-294: the project's pipeline run follows it, and new rows get their run (after the version stamping).
-            options.AddInterceptors(sp.GetRequiredService<PipelineRunSyncInterceptor>());
-
-            // §8: a span per stage execution once the save that closes it commits (after the run sync, which closes them).
-            options.AddInterceptors(sp.GetRequiredService<StageExecutionTracingInterceptor>());
-        });
-
-        // D-0.7.0-20: the engine reaches its tables through the same scoped context (one unit of work).
-        services.AddScoped<IEngineDbContext>(sp => sp.GetRequiredService<TevrinDbContext>());
+        services.AddTevrinPersistence(configuration);
         services.AddScoped<RunLogQueries>();
-        services.TryAddSingleton<IProjectEventPublisher, NullProjectEventPublisher>();
-        services.TryAddSingleton<ProjectEventPublishingInterceptor>();
-        services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<NotificationOutboxInterceptor>();
-        services.TryAddSingleton<ReleaseVersionStampingInterceptor>();
-        services.TryAddSingleton<StageExecutionTracingInterceptor>();
-        services.TryAddSingleton(sp => new PipelineRunSyncInterceptor(sp.GetService<PipelineRegistryHost>(), sp.GetRequiredService<TimeProvider>()));
 
-        // FR-79: fills last4 of LLM keys migrated from 0.1.0 projects (needs ISecretProtector from AddTevrinDataProtection).
-        services.AddHostedService<LlmCredentialLast4Backfill>();
-
-        // FR-321, D-0.7.0-41: runs pinned to the earlier 0.7.0 SDLC definition move to the current one, before the backfill
-        // and the job worker (registered later).
+        // FR-321, D-0.7.0-41: runs pinned to the earlier 0.7.0 SDLC definition move to the current one, before the job
+        // worker (registered later). FR-435 removed the 0.1.0 last4 and 0.6.1 pipeline-run start-up backfills (D-1.0.0-48).
         services.AddHostedService<SdlcRunRepinService>();
-
-        // FR-294, D-0.7.0-28: SDLC pipeline runs for 0.6.1 data, at start-up before the job worker (registered later) starts.
-        services.AddHostedService<PipelineRunBackfillService>();
 
         // LLM provider configuration (FR-22): defaults and which providers have a system key.
         services.AddOptions<LlmOptions>()

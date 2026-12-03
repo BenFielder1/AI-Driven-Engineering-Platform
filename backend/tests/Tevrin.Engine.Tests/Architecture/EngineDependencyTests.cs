@@ -19,7 +19,7 @@ namespace Tevrin.Engine.Tests.Architecture;
 /// project file's ProjectReference, PackageReference and FrameworkReference items, so an unused reference fails too.
 /// The Tevrin.Domain rule (d) stays in Tevrin.UnitTests (DomainDependencyTests).
 /// </summary>
-public class EngineDependencyTests
+public partial class EngineDependencyTests
 {
     /// <summary>Project files use Windows separators in <c>Include</c>; the tests also run on Linux.</summary>
     private const char WindowsSeparator = (char)92;

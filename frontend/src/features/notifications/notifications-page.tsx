@@ -4,7 +4,7 @@ import { Alert } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../components/ui/states'
 import { errorMessage } from '../../lib/errors'
-import { formatNumber } from '../projects/labels'
+import { formatNumber } from '../../lib/format'
 import { NotificationItem } from './notification-item'
 import { useMarkAllNotificationsRead, useNotifications } from './notifications-api'
 

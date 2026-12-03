@@ -16,6 +16,7 @@ COPY global.json Directory.Build.props Directory.Packages.props dotnet-tools.jso
 COPY src/Tevrin.Api/Tevrin.Api.csproj src/Tevrin.Api/
 COPY src/Tevrin.Domain/Tevrin.Domain.csproj src/Tevrin.Domain/
 COPY src/Tevrin.Infrastructure/Tevrin.Infrastructure.csproj src/Tevrin.Infrastructure/
+COPY src/Tevrin.Hosting/Tevrin.Hosting.csproj src/Tevrin.Hosting/
 COPY src/Tevrin.Engine.Domain/Tevrin.Engine.Domain.csproj src/Tevrin.Engine.Domain/
 COPY src/Tevrin.Engine.Runtime/Tevrin.Engine.Runtime.csproj src/Tevrin.Engine.Runtime/
 COPY src/Tevrin.Engine.Api/Tevrin.Engine.Api.csproj src/Tevrin.Engine.Api/
@@ -25,6 +26,7 @@ COPY src/Tevrin.Pack.Careers/Tevrin.Pack.Careers.csproj src/Tevrin.Pack.Careers/
 COPY src/Tevrin.Pack.Studio/Tevrin.Pack.Studio.csproj src/Tevrin.Pack.Studio/
 COPY src/Tevrin.Pack.Forecasting/Tevrin.Pack.Forecasting.csproj src/Tevrin.Pack.Forecasting/
 COPY src/Tevrin.Pack.Markets/Tevrin.Pack.Markets.csproj src/Tevrin.Pack.Markets/
+COPY src/Tevrin.Packs.Hosting/Tevrin.Packs.Hosting.csproj src/Tevrin.Packs.Hosting/
 RUN dotnet tool restore
 RUN RID="linux-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')" \
  && dotnet restore src/Tevrin.Api/Tevrin.Api.csproj \

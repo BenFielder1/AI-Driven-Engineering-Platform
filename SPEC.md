@@ -1,0 +1,1358 @@
+# Tevrin — Specification (1.0.0)
+
+2026-12-03 · Ben Fielder · **1.0.0**, built on 0.9.0. Earlier versions: [`docs/0.1.0/SPEC.md`](docs/0.1.0/SPEC.md) … [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md). Stack: [`STACK.md`](STACK.md). Sources:
+- Ben's brief (2026-12-03): separate engine projects from SDLC projects; let users build their own engine packs (agents, artefact templates, tools, communication flows, a drag-and-drop pipeline canvas); visualise runs; publish packs to a public or private marketplace; developer apps with OAuth credentials and a per-pack scope; a separate auth server (OpenIddict) and a separate public consumer API; integration docs; an architecture diagram; a refactoring pass; a plan to ship in several PRs.
+- The two interview rounds of 2026-12-03 (D-1.0.0-1 to D-1.0.0-8).
+- Research on OpenIddict as of 2026-12-03 (§8.1) and a survey of the codebase (§9.4).
+- **Ben's follow-up (2026-12-03):** make the five compiled packs data where possible, with rules users can add as those packs use. A catalogue of all 31 compiled guards and handlers (§4.121), research on .NET expression libraries (§8.2), and a third interview (D-1.0.0-30 to D-1.0.0-34) led to §3.8.
+- **Ben's answers to the open questions (2026-12-03):** recorded as D-1.0.0-43 to D-1.0.0-52. They fix the public domains, add consumer-supplied secrets (§3.9), and settle what waits for 1.1.0.
+
+> **How this spec relates to 0.1.0–0.9.0.** 1.0.0 is an increment on 0.9.0. **Everything in the earlier specs stays in force unless this document amends it** (§3.0). New requirements continue from **FR-430**, domain rules from **§4.101**, decisions use **`D-1.0.0-n`**, and milestones continue from **M83**. Earlier tests stay green unless an amendment changes what they assert. When one does, update the test and name the amendment in it.
+
+**Words used here**
+
+| Word | Meaning |
+| --- | --- |
+| **SDLC project** | A project as it is today: a repository and the Refinement → Release lifecycle. `kind = sdlc` |
+| **Engine project** | A workspace with no repository that holds one pack and its runs. `kind = engine` |
+| **Pack** | A bundle the engine runs: agents, artefact templates, tools, communication flows and one or more pipelines. A **user pack** is data built in an engine project. An **official pack** is compiled into Tevrin (coach, careers, studio, forecasting, markets) |
+| **Pack version** | An immutable snapshot of a pack. Runs pin one |
+| **Workflow** | What a consumer calls a published pack. The consumer API says `workflows` |
+| **Developer app** | An OAuth client a user registers so their own software can run workflows |
+| **App workspace** | A hidden project (`kind = app`) that holds one app's runs of one pack for one subject (§4.112) |
+| **Rule** | A pack component with no code: a **check** (returns findings), a **computation** (builds a JSON artefact from formulas) or a **data source** (a declared HTTPS `GET`) (§3.8) |
+| **Formula** | A short expression in Tevrin's own bounded language (§4.117) |
+| **Hosts** | `api` (private, behind the web server), `auth` (public) and `consumer-api` (public) |
+
+## 1. Overview
+
+Until 0.9.0, Tevrin had one kind of project, and every pack was C# compiled into the product. A coaching run lived in the Pipeline tab of an SDLC project that needed a repository it never used. 1.0.0 turns the engine into a product of its own:
+
+1. **Two kinds of project.** SDLC projects keep the governed software lifecycle and lose the Pipeline tab. **Engine projects** are new: they have their own list, and the old Pipeline page is the base of their pages.
+2. **A pack builder.** In an engine project a user creates or uploads agents, artefact templates, HTTP tools and communication flows, and wires them into a pipeline on a drag-and-drop canvas. The result is a pack stored as data. No user code runs on Tevrin.
+3. **Runs you can see.** Each run is drawn as the pipeline graph with live stage status. Users switch between runs, read the artefacts and decide gates inside the project.
+4. **A marketplace.** An owner publishes a pack version as public, or as private with an email invite list. The five official packs are listed too.
+5. **Developer apps.** A user registers an app and gets OAuth client credentials. The app requests access to a workflow and is granted that workflow's scope. It then starts and reads runs through a public **consumer API**. The app owner sees those runs in Tevrin.
+6. **Two new servers.** An OAuth 2.0 authorization server (`auth`, built on OpenIddict) with dynamic client registration, and the consumer API (`consumer-api`). Both are public. The existing API stays private.
+7. **Rules without code.** Users add checks, computations and data sources to a pack from a catalogue, with formulas for scores and thresholds. The five official packs are rebuilt on the same parts wherever their behaviour stays identical, so most of their C# goes (§3.8).
+8. **A smaller codebase per part.** Shared hosting code, one pack loader, one error-code table and a file-size ratchet (§3.1).
+
+Success means:
+- A user with no repository creates an engine project, builds a two-agent pipeline with a gate on the canvas, runs it on the Fake provider and approves the gate, without leaving the engine project.
+- The same pack is published, an app is registered, access is requested, and a script using only the documented requests gets a token, starts a run, approves the gate and reads the artefact.
+- A token without a pack's scope **never** starts or reads a run of that pack: the token endpoint refuses the scope, and the consumer API refuses the call.
+- A private pack is invisible (404) to every account not on its invite list.
+- An HTTP tool **never** reaches a private address, and a destructive one never runs without an approval.
+- After PR 1, `backend/openapi/api.json`, every definition hash and every SDLC characterisation snapshot are unchanged.
+- A user builds a check that rejects a draft citing a fact id that doesn't exist, with no code, and sees the finding fed back to the agent.
+- Each official guard or handler listed as **Convert** in §4.121 is data, and every existing test of it passes with its assertions unchanged.
+- Every §4 worked example is a unit test.
+
+**In scope:** the refactoring (§3.1); engine projects and the move of existing non-SDLC runs (§3.2); the pack builder and HTTP tools (§3.3); consumer-supplied secrets (§3.9); rules, formulas, data sources and the conversion of the official packs (§3.8); the auth server and developer apps (§3.4); the marketplace and access grants (§3.5); the consumer API, app runs and app webhooks (§3.6); docs and release (§3.7).
+
+**Out of scope:**
+- **User code on Tevrin:** no uploaded guards, handlers, scripts or containers. Formulas are bounded expressions with no loops, no user functions and no I/O (§4.117), not code (D-1.0.0-1, D-1.0.0-34).
+- **A template language for rendering documents.** The two Markdown renders stay compiled. To be looked at for the next version (D-1.0.0-49).
+- **Writing requests in data sources.** A data source is a `GET`. Agents' HTTP tools may still write (§4.107).
+- **Converting the coach load rules**, and any official check that fails the parity rule (§4.121). They stay compiled.
+- **MCP servers** as tools (D-1.0.0-1).
+- **User sign-in through the IdP:** no authorization-code flow, consent screen, refresh tokens or "Sign in with Tevrin". The Tevrin web app keeps its cookie sign-in (D-1.0.0-2).
+- **Billing, pricing and payouts.** App runs use the app owner's LLM keys (D-1.0.0-3).
+- **Installing another user's marketplace pack into an engine project.** Marketplace packs are consumed by apps. Engine projects run their own pack or an official one. Not in 1.0.0; perhaps later (D-1.0.0-44).
+- **Shared ownership of an app** (teams). An app belongs to one user (D-1.0.0-8).
+- **Reviews, ratings, featured listings and moderation queues.** An admin can withdraw a listing (FR-481).
+- **Squashing migrations**, and slimming the SDLC onto the engine (D-1.0.0-7). Both are noted in §9.4 as later work.
+- **RFC 7592 client management, `private_key_jwt` and "Sign in with Tevrin"**: likely 1.1.0 (D-1.0.0-45). mTLS and DPoP are not planned.
+- **A fourth worker host.** Jobs still run inside `api` (D-1.0.0-16).
+
+## 2. Users and permissions
+
+System roles (User, Admin) and project roles (Viewer, Contributor, Owner) are unchanged. Engine projects reuse project membership. A developer app has exactly one owner. An admin who isn't a member counts as Owner, as today.
+
+| Action | Who | Unauthorised |
+| --- | --- | --- |
+| Create an engine project; register a developer app | Any signed-in user | 401 `UNAUTHENTICATED` |
+| Read an engine project, its pack, runs and artefacts | Viewer and up | 404 `NOT_FOUND` |
+| Edit agents, artefact templates, tools, rules, flows and pipelines; import files; test a tool or a rule; start a draft run; submit an input; retry a stage | Contributor and up | 403 `FORBIDDEN` |
+| Set or replace a pack secret (used by tools and data sources) | Owner | 403 `FORBIDDEN` |
+| Set who provides each pack secret (publisher, either, consumer) | Owner of the pack's engine project | 403 `FORBIDDEN` |
+| Decide gates; cancel or roll back a run; manage schedules and webhooks; lock a project artefact | Owner (as 0.8.0) | 403 `FORBIDDEN` |
+| Publish a version; edit the listing and invite list; unlist; withdraw; block or unblock an app | Owner of the pack's engine project | 403 `FORBIDDEN` |
+| Browse the marketplace; open a public listing | Any signed-in user | 401 |
+| Open a private listing | Accounts whose **verified** email is invited, the pack's project members, admins | 404 `NOT_FOUND` |
+| Read, edit, disable or delete an app; rotate its secret; request or remove access; set its LLM binding and webhooks; read its runs; decide its gates | The app's owner | 404 `NOT_FOUND` |
+| Give, replace or remove an app's own value for a workflow's secret | The app's owner, in a browser session | 404 `NOT_FOUND`; 403 `FORBIDDEN` with a PAT |
+| See which apps have access to a pack, with run counts only | Owner of the pack's engine project | 403 `FORBIDDEN` |
+| Read every app; disable an app; withdraw any listing; unlist an official pack | Admin | 403 `FORBIDDEN` |
+| Call the consumer API | A developer app's access token (§4.111) | 401 / 403 / 404 as §4.111 |
+| Register a client at `POST /connect/register` | Holder of a valid initial access token (FR-474) | 401 `invalid_token` |
+
+A pack's publisher **never** reads a consumer app's runs, inputs or artefacts. A publisher **never** reads a consumer's secret values, and a consumer never reads the publisher's. A consumer **never** reads a pack's prompts, its tools' URLs, headers or secrets, or any schema other than those of its inputs and outputs.
+
+Auth: the web app is unchanged (`tevrin.auth` cookie, `tevrin_pat_…` tokens). Developer apps use OAuth 2.0 client credentials against `auth`. Personal access tokens do **not** authenticate to the consumer API, and OAuth access tokens do **not** authenticate to `api`.
+
+## 3. Functional requirements
+
+### 3.0 Amended earlier requirements
+
+| Earlier | What changes | Where |
+| --- | --- | --- |
+| 0.7.0 FR-306 (a Pipeline tab on every project) | SDLC projects have no Pipeline tab or `/pipeline` routes. The page moves to engine projects | FR-446, FR-447 |
+| 0.8.0 FR-334 (an engine run starts on any project) | A pipeline runs only on a project of the matching kind | FR-443, §4.101 |
+| 0.9.0 FR-372 (Project artifacts on the Pipeline tab) | The section lives on the engine project's Runs page | FR-446 |
+| 0.9.0 §1 "runtime definition upload stays out" | Definitions, prompts, schemas and tools can come from the database | FR-463, FR-464 |
+| 0.7.0 definition pinning (prompts and schemas read from the current build by name) | Runs of a user pack also pin a pack version, and read prompts, schemas and tools from it. Official packs are unchanged | FR-464 |
+| 0.8.0 tools (always compiled `IAgentTool`) | A user pack's tools are declared HTTP requests run by one engine tool executor | FR-455, FR-456 |
+| 0.7.0–0.9.0 guards and handlers (compiled, named by packs; the engine passes a guard only the stage output) | A stage may name a **rule** instead. The engine supplies declared inputs to rules, guards and handlers alike | FR-509, FR-512, FR-515, FR-516 |
+| 0.9.0 FR-408, FR-419 (market data only through compiled host adapters) | The desks read market data through declared data sources where parity holds. "Packs make no network calls" still holds for pack assemblies: the engine makes the call | FR-516, FR-518 |
+| 0.9.0 pack definitions (`version: 1`) | A converted pipeline gets a new definition version. Runs pinned to a 0.9.0 definition keep working through aliases | FR-519 |
+| STACK "the API has no public domain", "routes live under `/api`" | Still true for `api`. `auth` serves `/connect/*` and `/.well-known/*`; `consumer-api` serves `/v1/*`. Both are public | FR-468, FR-490 |
+| `/gates` inbox links only SDLC artefacts | Every gate links to its run in the right project or app | FR-448 |
+| FR-3 registration (email not verified) | Adds optional email verification, needed only for private invites | FR-483 |
+| CLAUDE.md rule 5, layout and commands; STACK.md conventions | Updated for three hosts and the new projects | FR-430 |
+
+### 3.1 Foundations and refactoring (PR 1: M83–M85)
+
+Behaviour does not change in this PR. Evidence for each item is in §9.4.
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-430 | **Start 1.0.0.** The three version sources say `1.0.0`, and the changelog entry has `date: null` and a **Breaking** highlight (the Pipeline tab moves). `SPEC.md` and `PROGRESS.md` are at the root. CLAUDE.md and STACK.md describe the build, and are updated again as each PR adds a host or project | docs + backend + frontend |
+| FR-431 | **Shared hosting library.** A new `Tevrin.Hosting` project holds what every host needs: JSON console logging with the redacted request scope, OpenTelemetry setup, ProblemDetails with `errorCode`, forwarded headers, health endpoints (`/…/health/live`, `/…/health/ready`), options validation and security headers. `Tevrin.Api` uses it and loses its own copies | backend |
+| FR-432 | **Slim persistence registration.** `AddTevrinPersistence()` (in `Tevrin.Infrastructure/Persistence`) registers the `TevrinDbContext`, its interceptors and the secret protector, and nothing else. `AddTevrinInfrastructure()` calls it and adds the rest (Git, LLM, deployments, trackers, catalogs). The host binds the market data adapters (`AddPolymarketMarketData()`, `AddAlpacaMarketData()`) next to `AddOfficialPacks()`. The context, its migrations and the one migration bundle stay where they are | backend + data |
+| FR-433 | **One official pack loader.** An `EmbeddedPack` base in `Tevrin.Engine.Domain` reads a pack's embedded `Definitions/`, `Schemas/` and `Prompts/` by convention and registers them. The five packs derive from it and lose their copies of `Open`, `ReadText` and the registration loops. A new `Tevrin.Packs.Hosting` project references the five packs and exposes `AddOfficialPacks()`, which registers each pack with its guards, handlers and inputs sources (moved from `Tevrin.Api/Pipelines/*Registration.cs`, sharing one `PackInputsSource` base). `Tevrin.Api` calls it. The SDLC pack's registration stays in `Tevrin.Api` | backend |
+| FR-434 | **One error-code table.** `Tevrin.Domain.Common.ErrorCodes` re-exports the engine's constants instead of declaring the 34 strings again. A test fails if a code string is declared in two places | backend |
+| FR-435 | **Remove dead code**: the empty test folders left over from the rename (already gone from git; FR-435 confirms they stay gone); the second `prettyJson`; the TanStack porting recipe and unused compatibility hooks in `lib/navigation.ts` (only those with no caller). The one-off start-up backfill services are removed: `LlmCredentialLast4Backfill` (added in 0.2.0 for 0.1.0 data) and `PipelineRunBackfillService` (added in 0.7.0 for 0.6.1 data). The lazy run creation for a project with no runs stays, because the SDLC dual write uses it: Ben confirmed both Railway environments have run them (D-1.0.0-48). The upgrade page says an instance must have run 0.9.0 once before upgrading to 1.0.0 | backend + frontend |
+| FR-436 | **File-size ratchet.** `scripts/ci/check-file-size.sh` (§4.116) runs in CI. PR 1 splits, by responsibility and with no behaviour change: `StackCatalogLoader.cs` (1,781 lines), `WorkingCopies.cs` (1,307), `StackProfile.cs` (1,211), `GitProviders.cs` (1,081), `DevSeeder.cs` (1,085), `new-project-wizard.tsx` (2,100), `lib/errors.ts` (1,532, split by area behind the same single export), `mocks/handlers/deployments.ts` (1,765) and `mocks/handlers/projects.ts` (1,417) | backend + frontend + CI |
+| FR-437 | **Shared frontend formatters.** `formatDateTime`, `formatNumber`, `formatCost` and `formatDuration` live once in `src/lib/format.ts`. `src/engine` and `src/features` import them from there (the engine boundary allows `src/lib`) | frontend |
+| FR-438 | **One deploy job.** `.github/workflows/deploy.yml` calls a reusable workflow `deploy-environment.yml` for `preview` and `production` instead of two near-identical 230-line jobs. Triggers, approvals, the drift check, the order of `railway up` and the smoke test are unchanged | CI |
+| FR-439 | **Proof of no behaviour change.** After PR 1: `backend/openapi/api.json` is unchanged from 0.9.0 (its `info.version` is the fixed string `v1`); every pinned definition hash test passes unedited; the characterisation snapshots are unchanged; no migration is added | backend + CI |
+
+**FR-430–FR-439 acceptance**
+- Given PR 1's head, when CI runs `check-generated.sh`, `check-snapshots-frozen.sh` and the hash tests, then all pass with no snapshot or hash edited (FR-439).
+- Given `Tevrin.Pack.Coach`, then it has no `GetManifestResourceStream` call, and `impulse-coach`'s definition hash equals the 0.9.0 value (FR-433).
+- Given a new 700-line `.cs` file, then `check-file-size.sh` fails and names it. Given `StackProfile.cs` grows past its allowlisted size, then it fails (FR-436, §4.116).
+- Given `EngineErrorCodes.RunAlreadyActive`, then `ErrorCodes.RunAlreadyActive` is the same constant, and a grep-based test finds `"RUN_ALREADY_ACTIVE"` declared once (FR-434).
+- Given PR 1's head, then `check-version.sh` passes with `1.0.0` in all three sources and the changelog's newest entry has `date: null` (FR-430).
+- Given a push to `main` and a published release, then `deploy.yml` runs the same steps for each environment as before (FR-438).
+- Given `Tevrin.Api/Program.cs`, then logging, telemetry, ProblemDetails, forwarded headers and health checks are registered by `Tevrin.Hosting` calls, and a test host that calls only `AddTevrinPersistence()` resolves `TevrinDbContext` without registering a Git or LLM service (FR-431, FR-432).
+- Given the repo after M83, then no test folder from before the rename exists and `prettyJson` and each formatter are defined once (FR-435, FR-437).
+
+### 3.2 Engine projects (PR 2: M86–M88)
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-440 | **Project kind.** `projects.kind` is `sdlc`, `engine` or `app` (§4.101). Existing rows become `sdlc`. `GET /api/projects` returns only `sdlc` unless `?kind=engine` is given; `kind=app` is never listed. `ProjectDto` carries `kind`. The SDLC run sync (`PipelineRunSyncInterceptor`) acts only on `sdlc` projects | backend + data |
+| FR-441 | **Create an engine project.** `POST /api/engine-projects` takes `{ name, description?, source }`, where `source` is `{ type: "blank" }`, `{ type: "official", packId }` or `{ type: "import" }` followed by a pack upload (FR-462). It needs no idea and no repository, and creates no SDLC run. The creator is its Owner. A blank or imported project gets one user pack (FR-452). An official one is bound to that pack | backend + frontend |
+| FR-442 | **Engine project settings.** The sections are General, Members, LLM, Notifications and Danger (delete), reusing the existing endpoints and components. Git, Stack and Deployment sections are absent | backend + frontend |
+| FR-443 | **Kind rules on runs.** A non-SDLC pipeline starts only on an `engine` or `app` project whose pack owns it. The SDLC pipeline runs only on `sdlc` projects. Anything else gives 409 `PROJECT_KIND_MISMATCH`. Schedules and webhooks follow the same rule | backend |
+| FR-444 | **Move existing non-SDLC runs.** A migration and a one-off job move each SDLC project's coach, careers, studio, forecasting and markets data into new engine projects (§4.102). Run ids, artefact ids, webhook ids and secrets, and schedule ids are kept, so webhook URLs keep working | backend + data |
+| FR-445 | **Navigation and lists.** The workspace nav is Home, **Projects** (SDLC), **Engine projects**, **Marketplace**, **Apps**, Notifications, Gates, Connections (Marketplace and Apps appear in PR 5 and PR 6). `/engine` lists engine projects with search, sort, a pack-source filter (own, official) and pending-gate counts. `/projects` lists only SDLC projects. Home shows both, in separate sections. The ⌘K palette and breadcrumbs follow `nav-config.ts` | frontend |
+| FR-446 | **Engine project pages**, built from `engine/pages/pipeline-view.tsx`: **Overview** (pack, latest runs, pending gates, next step), **Runs** (run list and switcher, the run graph of FR-450, summary, outcomes, stages, timeline, artefacts, prompt versions, feedback), **Replay**, **Project artifacts** and **Triggers**. The current run is in the URL (`/engine/{id}/runs/{runId}`). Start run and Submit input are as 0.8.0 | frontend |
+| FR-447 | **Remove the SDLC Pipeline tab.** The nav item and the routes `/projects/{id}/pipeline` and `/pipeline/replay` are removed. An SDLC project whose runs were moved shows a dismissible notice on its Overview linking to the new engine projects | frontend |
+| FR-448 | **Gate inbox for every kind.** `/gates` lists pending gates from SDLC projects, engine projects and the user's apps. Each row names its project or app and links to the run. The hard-coded `SDLC_PIPELINE_ID` branch for links is removed | backend + frontend |
+| FR-449 | **Definition graph.** A pure function `DefinitionGraph.From(definition)` in `Tevrin.Engine.Domain` returns nodes (stages, gates, groups for parallel, fan-out, map, conversation and variants) and edges (success, reject, veto, route, invalid, follow-up) (§4.106). `GET /api/pipelines/{pipelineId}/definitions/{hash}/graph` returns it | backend |
+| FR-450 | **Run graph.** The Runs page draws the FR-449 graph with `@xyflow/react`, laid out automatically, read-only. Each node shows its stage status (waiting, active, completed, failed, vetoed, skipped), iteration count and pending gate, and updates live. Selecting a node scrolls to its timeline entries and artefacts. The stage table stays as the keyboard and screen-reader alternative, and both show the same data. It works for every definition, official or user | frontend |
+| FR-451 | **Official packs in engine projects.** An engine project created from an official pack offers that pack's pipelines in Start run and has no builder pages. Its pack page shows the pack's read-only graph, artefact schemas and gate descriptions | frontend |
+
+**FR-440–FR-451 acceptance**
+- Given a user, when they `POST /api/engine-projects` with `{ name: "Coach", source: { type: "official", packId: "coach" } }`, then 201, `kind` is `engine`, no SDLC run exists, and `GET /api/projects` doesn't list it while `?kind=engine` does (FR-440, FR-441).
+- Given an SDLC project, when a Contributor starts `impulse-coach` on it, then 409 `PROJECT_KIND_MISMATCH`. Given an engine project bound to `coach`, then 201 (FR-443).
+- Given §4.102's example, then after the migration the SDLC project has no non-SDLC runs, two engine projects exist with the same members, and `POST /api/hooks/pipelines/{webhookId}` with the old id and secret starts a run in the new engine project (FR-444).
+- Given a run at a pending gate, then its node shows the gate, an Owner decides it on that page, and a Viewer sees no decide control (FR-446, FR-450).
+- Given `forecast`'s definition, then `DefinitionGraph.From` returns a fan-out group holding its three forecaster branches with edges into the aggregating stage, and the endpoint returns the same graph for that hash (FR-449).
+- Given the graph and the stage table for the §4.106 example, then both list the same stages with the same statuses, and every node is reachable by keyboard (FR-450).
+- Given `/projects/{id}/pipeline`, then the app's not-found page renders, and `route-parity.test.ts` has no entry for it (FR-447).
+- Given an engine project's settings, then the sections are General, Members, LLM, Notifications and Danger, and `/engine/{id}/settings/git` is not found (FR-442).
+- Given a user with one SDLC and one engine project, then `/projects` lists only the first, `/engine` only the second, and Home shows each under its own heading (FR-445).
+- Given pending gates in an SDLC project, an engine project and an app workspace, then `/gates` lists all three, each linking to its run page (FR-448).
+- Given an engine project bound to `careers`, then Start run offers `job-application` and `job-digest`, and the nav has no Agents, Tools, Flows or Pipelines items (FR-451).
+
+### 3.3 Pack builder (PR 3: M89–M92)
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-452 | **User pack.** Each blank or imported engine project owns one pack: `title`, `slug` (unset until first publish), and its components. Component keys and limits are in §4.103. Every component edit uses the `xmin` token (409 `CONFLICT` on a stale write) | backend + data |
+| FR-453 | **Agents.** An agent has `key`, `title`, `description`, a prompt (Markdown, with the engine's existing placeholders), an optional `model` preference and a list of the pack's tools it may call. Saving a changed prompt raises its prompt version by one, so prompt comparison keeps working. The Agents page lists agents, edits one, shows which pipelines use it, and previews the prompt with sample inputs. Upload: a `.md` file with front matter | backend + frontend |
+| FR-454 | **Artefact templates.** A template has `key`, `title`, `format` (`json`, `markdown`, `text`), `approval`, `cascade`, `input`, `scope`, and for `json` a JSON Schema (draft 2020-12, as the engine checks today). For `markdown` it may have a skeleton the producing agent receives. The page offers a field-list schema builder with a raw JSON toggle, and checks a pasted sample against the schema. Upload: a `.schema.json` file | backend + frontend |
+| FR-455 | **HTTP tools.** A tool has `key`, `title`, `description` (the text the model sees), an input JSON Schema, `method`, a URL template, headers that may use the pack's named secrets, and a `tier` (§4.107). **Pack secrets** are named values stored encrypted per pack, shown never, and replaced only by an Owner. Tools and data sources (FR-516) share them. The Tools page edits a tool and shows which agents may call it. Upload: a `.tool.json` file (without secret values) | backend + frontend + data |
+| FR-456 | **HTTP tool runtime.** One engine executor runs every user tool as an `IAgentTool`, under §4.107: HTTPS only, public addresses only, no redirects, time and size caps, tier rules and approval gates as 0.8.0 (FR-359 onwards), calls recorded redacted on the agent run. Tool responses reach the model in a delimited data block. Failures are tool results, not stage failures, except a blocked call | backend |
+| FR-457 | **Test a tool.** `POST …/tools/{key}/test` runs one call with sample arguments under the same rules and returns status, duration, and the first 4,000 characters of the response, redacted. A `destructive` tool asks for confirmation in the UI first. Calls are rate-limited (10 per minute per user) and audited | backend + frontend |
+| FR-458 | **Communication flows.** A flow is a named, reusable arrangement of agents: `conversation` (participants with roles, opener, `max_turns`, a stop phrase), `debate` (two or more parallel branches, joined), `ensemble` (fan-out to several agents in isolation, then an aggregating agent), `map` (one agent per item of an array, then an optional reducing agent) or `variants` (n drafts, picked by a gate or an agent). Each compiles to the matching 0.8.0 construct (§4.105). The Flows page edits a flow with a small diagram of who speaks to whom. Upload: a `.flow.yaml` file | backend + frontend |
+| FR-459 | **Pipelines.** A pack has 1–5 pipelines. Each is stored as a **canvas document** (nodes, edges, positions, per-node settings; §4.106) in `canvas` mode, or as YAML text in `yaml` mode. A pipeline imported from YAML that the canvas can't express opens in `yaml` mode, with a read-only graph beside the text | backend + data |
+| FR-460 | **Compile and validate.** `POST …/pipelines/{id}/validate` compiles the canvas document to a definition, runs the existing definition validator plus the user-pack rules (§4.105), and returns diagnostics `{ code, message, nodeId?, edgeId?, path }`. Compile is a pure function in `Tevrin.Engine.Domain`. A saved document may be invalid; a run or a publish needs zero errors | backend |
+| FR-461 | **Canvas editor.** A palette (Agent, Gate, Flow, End) and the pack's agents, flows and artefact templates. Users drag nodes on, connect them, and edit the selected node in an inspector (agent, inputs, output artefact, validator agents and retry policy, veto, gate type, approval modes and description, tool policy). It has undo and redo, auto-layout, zoom, a minimap, autosave, and live diagnostics on nodes and edges. Everything the mouse does has a keyboard path, and an outline panel lists nodes and edges as text (§7) | frontend |
+| FR-462 | **Import and export.** A pack exports as a `.zip` (`tevrin-pack.yaml` manifest, `agents/*.md`, `artifacts/*.schema.json`, `tools/*.tool.json`, `rules/*.rule.yaml`, `flows/*.flow.yaml`, `pipelines/*.pipeline.yaml`), without secret values. Import accepts that zip or single files, replaces components with the same key after a confirmation that lists them, and reports every problem at once. Limits and checks are in §4.103 | backend + frontend |
+| FR-463 | **Pack snapshots.** A snapshot is the pack's behaviour as canonical JSON with a SHA-256 content hash (§4.104). Starting a draft run stores the current snapshot as a `draft` version if that hash isn't stored yet. Snapshots are immutable | backend + data |
+| FR-464 | **Dynamic packs in the engine.** The pipeline registry gains a second source that reads pack versions from the database. A run of a user pack stores `pack_version_id`, and resolves its definition, prompts, schemas and tools from that version only. Loaded versions are cached by hash. Official packs resolve as before. A user pack can't shadow an official pipeline id, guard, handler or tool name | backend + data |
+| FR-465 | **User-pack rules.** A user pack's definition may not name a guard or a handler, may call only its own tools, and stays within the limits of §4.105. Violations are `DEF_USER_PACK_*` diagnostics | backend |
+| FR-466 | **Draft runs.** A Contributor starts a run of any valid pipeline of the draft pack in its engine project. Triggers, gates, feedback, outcomes and replay work as for official packs. Editing the pack never changes a run already started | backend + frontend |
+| FR-467 | **Pack readiness.** `GET …/pack` returns, per pipeline, its error and warning counts, plus the components no pipeline uses and the secret names that tools or data sources use but that have no value. The engine project's Overview shows this as a checklist with links, and says whether the pack can run and whether it can be published | backend + frontend |
+
+**FR-452–FR-467 acceptance**
+- Given §4.106's canvas document, when it is validated, then the diagnostics are empty and the compiled definition equals the example's. Given the edge from `review` removed, then one diagnostic names node `review` (FR-460).
+- Given a pipeline YAML using `routes`, when imported, then the pipeline is in `yaml` mode and its graph renders (FR-459).
+- Given a draft run started at snapshot `A`, when an agent's prompt is edited and a second run started, then the first run still uses the old prompt, the second uses the new one, and the two runs pin different versions (FR-463, FR-464, FR-466).
+- Given each row of §4.107's table, then the tool call has that outcome (FR-456).
+- Given a tool with `tier: destructive`, when an agent calls it, then a `tool_approval` gate is raised and no request is sent until an Owner approves (FR-456).
+- Given a stage naming `careers.cv-traceability` in a user pack, then `DEF_USER_PACK_CODE` at that stage (FR-465).
+- Given an exported zip, when imported into a blank engine project, then the two packs' snapshot hashes are equal, and every tool has no secret values (FR-462, §4.104).
+- Given a zip with a 3 MB file, an unknown file type and a path `../x`, then import returns three problems and changes nothing (FR-462, §4.103).
+- Given two browsers editing one pipeline, when the second saves a stale document, then 409 `CONFLICT`, and the UI offers reload (FR-452).
+- Given a Viewer, then every builder page is read-only and the Tools page shows no secret values or controls (FR-455).
+- Given a pack with one valid pipeline, one pipeline with two errors, an unused agent and a tool that uses a `TOKEN` secret with no value, then the Overview checklist shows each of the four with a link, and says the pack can't be published (FR-467).
+- Given an agent at prompt version 3, when its prompt text is saved changed, then it is version 4; saving only its title leaves it at 3 (FR-453).
+- Given a `json` template whose schema requires `title`, when a sample without `title` is checked, then the page names the missing property; given an invalid schema, then saving gives 400 `VALIDATION` (FR-454).
+- Given a tool test, then the response shows status and duration with secrets redacted, an audit event is written, and the eleventh test in a minute gets 429 `RATE_LIMITED` (FR-457).
+- Given an `ensemble` flow of three agents and an aggregator placed on the canvas, then the compiled definition has a `fan_out` stage with those three agents followed by an agent stage with `aggregate.from` naming it (FR-458, §4.105).
+- Given the canvas with keyboard only, when a user adds an Agent node, connects it to a Gate node and undoes the connection, then the outline panel lists the same nodes and edges after each step (FR-461).
+
+### 3.4 Auth server and developer apps (PR 5: M99–M100)
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-468 | **The auth host.** A new ASP.NET project `Tevrin.Auth` runs OpenIddict Server (§8.1). It serves `GET /.well-known/openid-configuration`, `GET /.well-known/jwks`, `POST /connect/token`, `POST /connect/register` (FR-474) and the health endpoints. Only the **client credentials** grant is enabled. Authorization, device, userinfo, end-session, introspection and revocation endpoints are off. The issuer is the configured public URL (`Auth:Issuer`), never inferred from the request | backend |
+| FR-469 | **Tokens and keys.** Access tokens are signed JWTs (`at+jwt`), not encrypted, valid for 30 minutes, with `iss`, `aud` = the consumer API's resource (`Auth:ConsumerAudience`), `client_id`, `scope` and `jti`. Signing and encryption certificates load from configuration (`Auth:SigningCertificates[]`, `Auth:EncryptionCertificates[]`, PFX in base64 with a password). Several may be listed, for rotation (§8.1). Development and the E2E mode use ephemeral keys; any other environment **fails to start** without a certificate | backend + deploy |
+| FR-470 | **Scopes at the token endpoint.** Each pack has one OpenIddict scope, `pack:<slug>` (§4.109), whose resource is the consumer API. A client may request only scopes it has permission for. A request naming an unknown scope **or** one the client lacks gets 400 `invalid_scope` with the same description, so a private pack's existence doesn't leak. A request with no `scope` gets a token with no pack scopes. Worked examples: §4.110 | backend |
+| FR-471 | **OpenIddict store.** The OpenIddict entities use `Guid` keys and live in `TevrinDbContext` as `openiddict_applications`, `openiddict_authorizations`, `openiddict_scopes` and `openiddict_tokens`, with snake_case columns, added by one migration. A hosted service in `auth` prunes tokens and authorizations older than 14 days, once a day | backend + data |
+| FR-472 | **Developer apps.** `POST/GET/PATCH/DELETE /api/apps…` manage a user's apps: `name` (unique per owner), `description`, `websiteUrl?`. Creating one creates the OpenIddict application (confidential, client credentials) in the same transaction and returns `clientId` and, once, `clientSecret`. A user has at most 20 apps. Deleting an app removes its client and access grants; its runs stay until the workspaces are deleted (§4.112) | backend + data |
+| FR-473 | **Credentials.** The client secret is shown once and stored only as OpenIddict's hash. `POST /api/apps/{id}/secret` replaces it at once (the old secret stops working). `POST /api/apps/{id}/disable` and `/enable` switch the app: a disabled app gets `invalid_client` at the token endpoint and 403 `APP_DISABLED` at the consumer API. These routes need a browser session, not a PAT | backend |
+| FR-474 | **Dynamic client registration.** `POST /connect/register` on `auth` implements RFC 7591 for one profile: `grant_types: ["client_credentials"]`, `token_endpoint_auth_method` `client_secret_basic` or `client_secret_post`, `client_name` required, `client_uri?`. It needs an **initial access token** as a Bearer token (FR-475). It creates the same app and client as FR-472, owned by the token's user, and returns 201 with `client_id`, `client_secret`, `client_id_issued_at`, `client_secret_expires_at: 0` and the metadata. Other metadata (`redirect_uris`, `response_types`, other grants) gives 400 `invalid_client_metadata`. The discovery document lists `registration_endpoint`. OpenIddict has no built-in registration (§8.1), so this endpoint is ours and calls `IOpenIddictApplicationManager` | backend |
+| FR-475 | **Initial access tokens.** `POST /api/apps/initial-access-tokens` (browser session) returns `tevrin_iat_…` once. It is stored as a SHA-256 hash, valid for 1 hour and for **one** registration. A user has at most 5 unexpired ones | backend + data |
+| FR-476 | **Apps pages.** `/apps` lists the user's apps with status, workflow count and last use. `/apps/new` creates one and shows the credentials once, with copy buttons and a warning that the secret won't be shown again. `/apps/{id}` shows the client id, the token endpoint, the consumer API base URL, a ready-to-run token request, rotate, disable and delete. A panel creates an initial access token and shows the registration request | frontend |
+| FR-477 | **Auth host hardening.** Rate limits per IP and per client on `/connect/token` (30 per minute) and `/connect/register` (10 per hour). Failed client authentication, registrations, secret rotations and disables write audit events. No request body or secret is logged. Responses carry `Cache-Control: no-store`. The host uses no cookies and no Data Protection keys | backend |
+| FR-478 | **Run and deploy the auth host.** One backend image serves all hosts, chosen by `TEVRIN_HOST` (`api`, `auth`, `consumer`) in `entrypoint.sh`; unset means `api`. Dev port 5081. Kubernetes: an `auth` Deployment and a LoadBalancer Service on `localhost:8081`. Railway: an `auth` service with a public domain, no volume, readiness on `/health/ready`, and the certificate variables. `deploy.yml` deploys it after `api`, checks that `auth` **has** a public domain and `api` still has none, and the smoke test fetches the discovery document and checks its `issuer`. CI's image job smoke-tests the `auth` mode | deploy + CI |
+
+**FR-468–FR-478 acceptance**
+- Given `GET https://<auth>/.well-known/openid-configuration`, then `issuer` equals `Auth:Issuer`, `grant_types_supported` is `["client_credentials"]`, and `registration_endpoint` and `jwks_uri` are present (FR-468, FR-474).
+- Given `ASPNETCORE_ENVIRONMENT=Production` and no signing certificate, when `auth` starts, then it exits non-zero with one log line naming `Auth:SigningCertificates` (FR-469).
+- Given a new app, when its credentials request a token with no scope, then 200 and a JWT whose `aud` is the consumer audience and whose lifetime is 1,800 s (FR-469).
+- Given each row of §4.110, then the token endpoint answers as listed (FR-470).
+- Given a user with 20 apps, when they create another, then 409 `LIMIT_EXCEEDED`; given a second app with the first one's name, then 409 `CONFLICT`; given an app deleted, then its client id gets `invalid_client` (FR-472).
+- Given a rotated secret, then the old secret gets 401 `invalid_client` and the new one 200 (FR-473).
+- Given a valid initial access token, when `POST /connect/register` is called twice with it, then the first is 201 and the second is 401 `invalid_token`, and one app exists (FR-474, FR-475).
+- Given a registration body with `redirect_uris`, then 400 `invalid_client_metadata` and no app is created (FR-474).
+- Given a PAT, when it calls `POST /api/apps/{id}/secret`, then 403 `FORBIDDEN` (FR-473).
+- Given the deployed preview, then `api` has no public domain and `auth` answers the discovery request over HTTPS (FR-478).
+- Given the FR-471 migration, then its tables are named `openiddict_*` with snake_case columns, and tokens older than 14 days are gone after the pruning service runs (FR-471).
+- Given `/apps/new`, when an app is created, then the secret is shown once with a copy button, and reloading `/apps/{id}` shows the client id but never the secret (FR-476).
+- Given 31 token requests from one client in a minute, then the last gets 429; given a failed client authentication, then an audit event is written and no log line contains the secret (FR-477).
+
+### 3.5 Marketplace and access (PR 6: M101–M102)
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-479 | **Publish a version.** An Owner publishes the current draft as version `x.y.z` with release notes. The version must be semver and greater than every published version of the pack (`VERSION_INVALID`, `VERSION_NOT_GREATER`), every pipeline must validate (`PACK_INVALID`), and the content hash must differ from the latest published version (`CONFLICT`). The first publish sets the pack's `slug` (§4.103), which never changes after. A published version is immutable | backend + data |
+| FR-480 | **Listing.** A pack has one listing: `visibility` (`public` or `private`), `summary` (≤ 160 characters), `description` (Markdown, ≤ 10,000), up to 5 tags, and `status` (`listed`, `unlisted`, `withdrawn`). Unlisted hides it from browsing and from new access requests; existing access keeps working. The listing page shows, from the latest version and without the publisher writing it: the pipelines, each input's schema, the gates, the scope name, and **the hosts its tools and data sources call** | backend + frontend + data |
+| FR-481 | **Withdraw.** An Owner (or an admin) withdraws a pack, or one version. A withdrawn pack is hidden, refuses new runs (409 `PACK_VERSION_UNAVAILABLE`) and every app's access to it stops (403 `ACCESS_REVOKED`). A withdrawn version refuses new runs of that version. Active runs finish. Withdrawing a pack can be undone by its Owner; app access then has to be requested again | backend |
+| FR-482 | **Private invite list.** A private listing has up to 200 invited email addresses. Matching is in §4.108. Adding or removing an address takes effect at once: removing one stops that account's apps' access to the pack (`ACCESS_REVOKED`). Invited addresses are visible only to the pack's Owners. No email is sent in 1.0.0 unless SMTP is configured, in which case the invite sends one notification with the listing link | backend + frontend + data |
+| FR-483 | **Verified email.** An account's email is verified when it signed in through GitHub, GitLab or Bitbucket (as today), when it confirms a link sent by `POST /api/auth/verify-email` (needs SMTP), or when an admin marks it verified. The Account page shows the state and the action. Only verified emails match an invite | backend + frontend |
+| FR-484 | **Official packs in the marketplace.** At start-up, `api` makes sure each official pack has a `packs` row (`kind = official`, slug = its pack id), a scope `pack:<id>`, and a public listing published by "Tevrin" at the product version. The sync is idempotent. An admin can unlist one per instance (for example `markets` with no Alpaca keys) | backend |
+| FR-485 | **Marketplace pages.** `/marketplace` lists the packs the user may see, with search over title, summary and tags, filters (official, public, private-invited, tag) and paging. `/marketplace/{slug}` shows the FR-480 detail, the versions with notes, and a **Use in an app** panel: pick one of your apps, request access, then see the exact token and start-run requests filled in for that app and pack | frontend |
+| FR-486 | **Request access.** `POST /api/apps/{appId}/access` with `{ packSlug }` grants the app the pack's scope at once when the app's owner may see the listing (§4.108) and the listing is `listed`. It adds the `scp:pack:<slug>` permission to the client and records the grant. An app holds at most 50 active grants. Repeating the request is a no-op (200). A blocked app gets 403 `ACCESS_BLOCKED` | backend + data |
+| FR-487 | **Remove, block and unblock.** The app's owner removes a grant (`DELETE /api/apps/{appId}/access/{slug}`), and may request it again. The pack's Owner blocks an app (the grant ends and new requests are refused) and may unblock it. The state machine is §4.109. Every change removes or restores the client's scope permission in the same transaction, and takes effect at the consumer API on the next request (§4.111) | backend |
+| FR-488 | **Publisher's view.** The engine project's **Publish** page shows versions, the listing, the invite list, and the apps with access: app name, owner display name, granted date, state, and run counts for the last 30 days per version. It shows **no** run content, inputs, subjects or consumer secret values | backend + frontend |
+
+**FR-479–FR-488 acceptance**
+- Given a pack at `1.2.0`, when `1.2.0` or `1.1.9` is published, then 409 `VERSION_NOT_GREATER`; `1.2` gives 400 `VERSION_INVALID`; an unchanged draft as `1.3.0` gives 409 `CONFLICT` (FR-479).
+- Given a first publish with slug `acme-triage`, then scope `pack:acme-triage` exists, and a later attempt to change the slug gives 400 `VALIDATION` (FR-479, §4.109).
+- Given each row of §4.108's table, then the listing is visible or 404 as listed, and an access request is granted or refused as listed (FR-482, FR-486).
+- Given an app with access, when the pack's Owner removes the app owner's email from the invite list, then the app's next consumer API call gets 403 `ACCESS_REVOKED`, and its next token request for that scope gets `invalid_scope` (FR-482, FR-487).
+- Given a pack whose tool calls `https://api.acme.test/…`, then its listing shows "Sends data to: api.acme.test" (FR-480).
+- Given a withdrawn pack with an active run, then the run completes, and a new run gives 409 `PACK_VERSION_UNAVAILABLE` (FR-481).
+- Given a fresh database, when `api` starts twice, then five official listings and five scopes exist, once each (FR-484).
+- Given a password account with an unverified email that is on an invite list, then the private listing is 404 until the email is verified (FR-483, §4.108).
+- Given the Publish page, then no response it loads contains a run id, an input or a subject key of a consumer app (FR-488).
+- Given `/marketplace` searched for a tag, then only visible listings with that tag are shown; given the **Use in an app** panel after access is granted, then its snippets contain that app's client id and the pack's scope and no secret (FR-485).
+
+### 3.6 Consumer API and app runs (PR 6: M103–M104)
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-489 | **The consumer host.** A new ASP.NET project `Tevrin.ConsumerApi` serves `/v1/*` and the health endpoints. It validates access tokens locally with OpenIddict Validation: issuer `Auth:Issuer`, signing keys from the auth host's JWKS (fetched over the private network where there is one, cached, refreshed on an unknown key id), audience `Auth:ConsumerAudience`. It accepts **only** those tokens: no cookie, no PAT. It registers the official packs (FR-433) and the dynamic pack source (FR-464) so it can validate inputs, but runs **no job worker** | backend |
+| FR-490 | **Authorisation.** Every request is decided by §4.111, in that order: token, app state, pack visibility, scope, grant. The decision is a pure function with the table as its tests. Scope and grant are both required: the token must carry `pack:<slug>`, and the grant must be active in the database at request time, so removal doesn't wait for token expiry | backend |
+| FR-491 | **Discover.** `GET /v1/workflows` lists the packs the app has active access to. `GET /v1/workflows/{slug}` returns the pack's title, latest and available versions, and per pipeline: id, title, triggers, approval modes, the inputs with their JSON Schemas, the gates with descriptions, the output artefacts, and the workflow's secrets that a consumer may or must provide, each with its description, the hosts it is sent to and whether this app has set it (never a value). `?version=` selects a version | backend |
+| FR-492 | **Start a run.** `POST /v1/workflows/{slug}/runs` takes `{ pipeline, inputs?, approvalMode?, subject?, version? }`. It resolves the app workspace for the subject (§4.112), creating it on first use, checks inputs against the schemas (400 `INPUT_INVALID`), and starts the run on the newest published version unless `version` is given. It honours `Idempotency-Key` (§4.113) and the limits of §4.113. It returns 201 with the run and a `Location` header | backend + data |
+| FR-493 | **Read runs.** `GET /v1/workflows/{slug}/runs` (filters `subject`, `status`, `pipeline`; cursor paging, newest first), `GET /v1/runs/{runId}`, `/stages`, `/timeline`, `/artifacts`, `/artifacts/{key}/versions/{version}` and `/outcomes`. The DTOs are the engine's, minus host-only fields. Agent prompts and tool request details are **not** returned: timeline entries of agent runs carry status, timings and the output artefact reference only | backend |
+| FR-494 | **Act on runs.** `GET /v1/runs/{runId}/gates`; `POST /v1/runs/{runId}/gates/{gateId}/approve` and `/reject` with `{ comment?, choice? }`; `POST /v1/runs/{runId}/inputs/{artifactKey}`; `POST /v1/runs/{runId}/cancel`; `POST /v1/runs/{runId}/outcomes`. A gate decided through the API records the actor as `app:<clientId>` and an optional `decidedBy` label the app supplies (≤ 200 characters) | backend |
+| FR-495 | **Errors and limits.** Errors are ProblemDetails with `errorCode` (§6). 401 and 403 carry `WWW-Authenticate: Bearer` with `error="invalid_token"` or `error="insufficient_scope", scope="pack:<slug>"` (RFC 6750). Rate limits and quotas (§4.113) answer 429 with `Retry-After`. Request bodies are capped at 1 MB | backend |
+| FR-496 | **Contract.** The consumer API's OpenAPI document is generated at build to `backend/openapi/consumer-api.json`, committed, checked by `check-generated.sh`, and has a `clientCredentials` security scheme naming the token URL. Changes after 1.0.0 are additive within `/v1` | backend + CI |
+| FR-497 | **LLM binding for app runs.** An app has an LLM binding (provider, model, and one of the owner's LLM connections), set on the app's Settings page. Runs in the app's workspaces use it. With no usable binding, a start is refused with 409 `PROVIDER_NOT_CONFIGURED`. The publisher's keys are never used (§4.115) | backend + frontend + data |
+| FR-498 | **App webhooks.** An app may register up to 5 HTTPS webhook URLs with a signing secret and chosen events (§4.114). Deliveries are jobs sent by `api`, signed with the 0.8.0 scheme (`X-Tevrin-Signature: t=…,v1=…`), retried 5 times with back-off, and listed with their status on the app's Webhooks page. URLs obey the SSRF rules of §4.107. Secrets rotate with a 24-hour overlap, as pipeline webhooks do | backend + frontend + data |
+| FR-499 | **Live updates across hosts.** A write made by `consumer-api` (a started run, a decided gate) reaches browsers connected to `api`: hosts other than `api` publish project events with PostgreSQL `NOTIFY` on channel `tevrin_live` (ids only, under 1 KB), and `api` listens and relays them to its SignalR groups. No broker is added (§10 D1 stays) | backend |
+| FR-500 | **App runs in Tevrin.** `/apps/{id}/runs` lists the app's runs across workflows and subjects, with filters (workflow, version, subject, status, date) and paging. `/apps/{id}/runs/{runId}` shows the run graph, timeline, artefacts and outcomes with the same components as engine projects, and lets the owner decide gates, submit inputs and cancel. `/apps/{id}/access` lists grants with their state and a remove control. Prompts stay hidden for packs the owner didn't publish | frontend + backend |
+| FR-501 | **Run and deploy the consumer host.** `TEVRIN_HOST=consumer`, dev port 5082. Kubernetes: a `consumer-api` Deployment and a LoadBalancer Service on `localhost:8082`. Railway: a `consumer-api` service with a public domain, no volume, and `Auth__Issuer`, `Auth__ConsumerAudience` and the database variables. `deploy.yml` deploys it last, and the smoke test runs §3.7's quick-start against it with a seeded pack on `preview`. CI's image job smoke-tests the `consumer` mode, and an E2E spec runs the whole path on the Fake provider | deploy + CI |
+| FR-502 | **Host boundaries.** Architecture tests check: `Tevrin.Auth` and `Tevrin.ConsumerApi` don't reference `Tevrin.Api`; `Tevrin.Auth` references no `Tevrin.Engine.*` or `Tevrin.Pack.*`; both use only the `Persistence` and `Security` namespaces of `Tevrin.Infrastructure`; neither uses Data Protection; `Tevrin.Api` maps no `/v1` or `/connect` route. The earlier engine and pack rules stay | backend |
+
+**FR-489–FR-502 acceptance**
+- Given each row of §4.111, then the consumer API answers with that status, `errorCode` and `WWW-Authenticate` value (FR-490, FR-495).
+- Given a token with `pack:acme-triage`, when it starts a run of `pack:coach`'s pipeline, then 403 `INSUFFICIENT_SCOPE` and no run or workspace is created (FR-490).
+- Given a `tevrin_pat_` token or a `tevrin.auth` cookie, when it calls `/v1/workflows`, then 401. Given an OAuth access token, when it calls `/api/auth/me` on `api`, then 401 (FR-489).
+- Given §4.112's example, then two workspaces exist, and a run listed with `subject=u-17` doesn't include `u-18`'s (FR-492, FR-493).
+- Given §4.113's examples, then the replayed request returns the first run with `Idempotency-Replayed: true`, the changed body gets 409 `IDEMPOTENCY_CONFLICT`, and the eleventh active run gets 429 `QUOTA_EXCEEDED` (FR-492).
+- Given a run paused at a gate, when the app approves it with `decidedBy: "sam@acme.test"`, then the run continues, the gate's actor is `app:<clientId>`, and the owner's Tevrin page shows the decision and label (FR-494, FR-500).
+- Given an app with no LLM binding, when it starts a run, then 409 `PROVIDER_NOT_CONFIGURED` and no run exists (FR-497).
+- Given a subscribed webhook, when a run completes, then one `run.completed` delivery arrives whose signature verifies with `PipelineWebhookSignature.Verify` (FR-498, §4.114).
+- Given an owner's browser on `/apps/{id}/runs/{runId}`, when the app approves a gate through the API, then the page updates without a reload (FR-499).
+- Given `GET /v1/runs/{runId}/timeline` for a pack the app's owner didn't publish, then no entry contains prompt text or a tool URL (FR-493).
+- Given the E2E spec, then it registers an app, requests access, gets a token, starts a run, approves a gate through the API and reads the artefact (FR-501).
+- Given `GET /v1/workflows/acme-triage`, then it returns each pipeline's input schemas, gates and output artefacts for the latest version, and `?version=1.0.0` returns that version's (FR-491).
+- Given a `/v1` route added without rebuilding, then `check-generated.sh` fails on `consumer-api.json` (FR-496).
+- Given a reference from `Tevrin.ConsumerApi` to `Tevrin.Api`, or a `/v1` route mapped in `Tevrin.Api`, then an architecture test fails (FR-502).
+
+### 3.7 Docs and release (PR 6: M105; release PR: M106)
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-503 | **Integration guide** (`docs/guides/integrate-a-workflow.md`): register an app (UI and `POST /connect/register`), request access, get a token (`curl`, C#, TypeScript and Python), start a run, poll or receive webhooks and verify the signature, decide a gate, read artefacts, handle each §6 error, rotate a secret, and use `subject`. Every request in it is run by the FR-501 smoke test or E2E spec, so it can't go stale | docs |
+| FR-504 | **API and auth reference.** `docs/reference/consumer-api.md` is generated from `consumer-api.json` (routes, schemas, errors). `docs/reference/oauth.md` lists the endpoints, the grant, token claims, scopes, the registration profile, limits and lifetimes | docs + CI |
+| FR-505 | **Builder and marketplace guides**: engine projects, building a pack (agents, artefact templates, tools with the security rules, flows, the canvas), running and reviewing, publishing, private invites. `docs/guides/pipelines-and-packs.md` is updated. The five pack guides say "create an engine project from the pack" | docs |
+| FR-506 | **Architecture and operations.** `docs/reference/architecture.md` and the README carry the §9 diagrams. `docs/operations/` gains pages for the auth host (certificates, rotation), the consumer host, and **Upgrading to 1.0.0** (the move of runs, the removed Pipeline tab, new services, variables and domains). `deploy/railway/variables.md` and `secrets.env.example` list the new variables | docs + deploy |
+| FR-507 | **Sample app.** `examples/consumer-app/` is a small Node script that runs the guide's flow from environment variables. It replaces nothing and has no secrets | docs |
+| FR-508 | **Release 1.0.0** as CLAUDE.md "Releases": the changelog date, SPEC/PROGRESS moved to `docs/1.0.0/`, the Versions row, `docs/history/1.0.0.md` | docs + deploy |
+
+**FR-503–FR-508 acceptance**
+- Given the guide's quick start, when its commands run against a local stack with a seeded pack, then each returns the status the guide states (FR-503).
+- Given a route added to the consumer API without regenerating the reference, then CI fails (FR-504).
+- Given the docs build, then html-proofer passes and the architecture page renders the §9 diagrams (FR-505, FR-506).
+- Given `examples/consumer-app` with the four environment variables set, when it runs against a local stack, then it prints the completed run's artefact and exits 0 (FR-507).
+- Given the release PR, then `check-version.sh 1.0.0` passes and `docs/1.0.0/SPEC.md` exists with no root `SPEC.md` (FR-508).
+
+### 3.8 Rules, formulas and data sources (PR 4: M93–M98)
+
+Rules are generic engine features. Each is tested on an engine fixture before any pack uses it. New definition fields are left out of the canonical JSON when unused, so existing hashes don't change.
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-509 | **Inputs from the engine.** A rule, and a compiled guard or handler, declares named inputs (§4.120): the stage `output`; an artefact of the run (`current`, `pinned` for a project-scope artefact, or `all` versions); a `from_runs` list; the `aggregate` branch outputs; the run's `outcomes`; `run` (`id`, `startedAt`); and `now`. The engine resolves them and passes them in one fact, for `validate`, `requires`, `veto`, `stop`, `aggregate.disagreement` and handler stages alike. "Current" means what the five host `*InputsSource` classes mean today: the newest version with no variant or item index, not superseded, invalidated, rejected or corrupted, that passes the integrity check. A missing optional input is `null`; a missing required one fails the stage with `SOURCE_ARTIFACT_MISSING` | backend |
+| FR-510 | **Formula language.** `Tevrin.Engine.Domain` gains a pure parser and evaluator for the language of §4.117: decimal arithmetic, comparisons, null-safe field access, list and map literals, conditionals, and the list macros `all`, `exists`, `map`, `filter`. It has no loops, assignments, user functions or recursion, and it enforces the step, depth and size limits of §4.117. It adds no package (§8.2) | backend |
+| FR-511 | **Function catalogue.** Formulas call only the built-in functions of §4.118 (numbers, lists, text, dates, JSON). The text functions are the ones four packs copy today (the §4.80 number reader, the §4.89 normaliser, the §4.90 window exception), moved into the engine once. A function's behaviour never changes after release: a different behaviour is a new function name | backend |
+| FR-512 | **Check kinds.** A check rule holds an ordered list of checks, each of a kind from §4.119: `require`, `each`, `references`, `unique`, `quote_in_source`, `numbers_grounded`, `banned_phrases`, `length`. A check has an optional `id` (such as `T5`), a `when` condition and a message template. Findings come out in check order, then document order, as plain strings in today's form `<id>: <message>` | backend |
+| FR-513 | **Rules in a pack.** Rules are a component of a user pack (`key`, `type`, `title`, `definition`, examples), with the same CRUD, limits, conflict handling, usage listing, upload (`.rule.yaml`), export and snapshot rules as the other components. A stage names one with `rule:` wherever a guard is allowed, and with `compute:` or `fetch:` where a handler is (§4.120). The canvas inspector offers the pack's check rules for a node's validation, requirements and veto, and the palette gains **Compute** and **Data source** nodes | backend + frontend + data |
+| FR-514 | **Examples and the rule tester.** A rule holds up to 20 examples: named sample inputs with the expected findings (or expected output). The Rules page runs a rule on pasted or saved samples and shows the findings, the computed output, each formula's value and any formula error with its position. `POST …/rules/{key}/test` does the same. Validation runs every example: a failing one is the diagnostic `RULE_EXAMPLE_FAILED`, so the pack can't run or be published until the rule and its examples agree | backend + frontend |
+| FR-515 | **Computations.** A `compute` rule builds a JSON artefact from formulas, with keys written in declared order (§4.120). It may declare `fail_when` (a condition with a message), `wait_when` (so a follow-up stage waits, as a handler returning `Waiting` does) and `outcomes` (metric, value formula, optional `when`), which the engine records as FR-395 does and skips for a metric that already has a current score. It runs as a handler stage, a follow-up stage, or a map item or reduce step | backend |
+| FR-516 | **Data sources.** A `fetch` rule declares up to 3 HTTPS `GET` requests, made in order, each able to use the responses before it: a URL template filled from formulas, headers that may use pack secrets, and the statuses that mean "not found". An optional `shape` turns the responses into the stage's output artefact. Requests obey the address, redirect and secret rules of §4.107, with a 10 s timeout, 2 retries on a timeout or 5xx, and a 2 MB response cap. A fetch needs no approval, because it only reads. Failures are the stage errors `FETCH_NOT_FOUND` and `FETCH_UNAVAILABLE`, or `TOOL_CALL_BLOCKED`. A pipeline has at most 10 fetch stages | backend |
+| FR-517 | **Official secrets and error codes.** An official pack's data sources take their secret values from instance configuration (`Packs:Official:<packId>:Secrets:<NAME>`). The existing `MarketData:Alpaca:*` and `MarketData:Polymarket:BaseUrl` settings keep their names and bind to them, so no deployed variable changes. An official definition may map fetch failures to its own codes (`error_codes: { not_found, unavailable }`), so the desks keep `MARKET_DATA_NOT_FOUND` and `MARKET_DATA_UNAVAILABLE`. A user pack may not (`DEF_USER_PACK_FIELD`) | backend + deploy |
+| FR-518 | **Convert the official packs.** Each guard and handler of the five packs is handled as §4.121 says: **Convert** items become rules in the pack's embedded resources; **Try** items are converted and kept only if they pass the parity rule; **Stay** items remain compiled, and read their inputs through FR-509. Every `*InputsSource` class in `Tevrin.Packs.Hosting` that no compiled item still needs is deleted, as are the packs' copies of the text code. Each converted pipeline's definition `version` goes up by one. PROGRESS.md records the outcome of every item | backend |
+| FR-519 | **Old runs keep working.** An official pack declares aliases from each 0.9.0 guard or handler name it converted to the rule that replaced it. A run pinned to a 0.9.0 definition resolves those names through the aliases, so it isn't `DEFINITION_UNAVAILABLE`, and its follow-ups (forecast resolution up to 400 days, grades up to 45) finish under the new rules | backend |
+| FR-520 | **Catalogue endpoint and docs.** `GET /api/rules/catalogue` returns every check kind and function with its parameters, description and an example, generated from the code's own metadata. The Rules editor uses it for completion and inline help, and `docs/reference/rules.md` is generated from it in CI. A guide, `docs/guides/rules-and-formulas.md`, builds one check, one computation and one data source step by step | backend + frontend + docs |
+| FR-521 | **Safety of rules.** A rule evaluation is bounded (§4.117) and cancellable. `matches` uses the non-backtracking regex engine with a 500-character pattern cap and a 100 ms timeout. Formula errors are findings or stage errors, never unhandled exceptions. Rule inputs are data: nothing in an artefact can change which rule runs. Counters record evaluations, findings, limit hits and fetch outcomes per pack | backend |
+
+**FR-509–FR-521 acceptance**
+- Given a `veto` rule that declares `{ profile: { artifact: search_profile, version: pinned } }`, then it receives the pinned version; given no version is pinned and the input is optional, then `profile` is `null` (FR-509).
+- Given each row of §4.117's table, then the formula has that value or error (FR-510).
+- Given each row of §4.118's examples, then the function returns that value; given a formula calling `eval(…)`, then `FORMULA_UNKNOWN_NAME` when the rule is saved (FR-511).
+- Given §4.119's example rule and its three sample scripts, then the findings are exactly those listed, in that order (FR-512).
+- Given a stage with `validate: [{ rule: citations }]` whose rule returns findings on attempt 1, then no validator agent runs for attempt 1 and the findings are the retry feedback, as FR-377 does for guards (FR-513).
+- Given a rule with an example expecting no findings, when the rule is edited so that the example now yields one, then validation reports `RULE_EXAMPLE_FAILED` naming the rule and example, and a publish gives 409 `PACK_INVALID` (FR-514).
+- Given §4.120's `fit-score` computation and 0.9.0 §4.79's worked example, then the artefact's bytes equal those `careers.fit-score` writes today (FR-515).
+- Given a follow-up `compute` whose `wait_when` is true, then the check records `Waiting` and no outcomes; when it becomes false, then the declared outcomes are recorded once, and a metric with a current score is skipped (FR-515).
+- Given a data source whose URL resolves to `10.0.0.5`, then the stage fails with `TOOL_CALL_BLOCKED` and no request is sent; given a 404 listed as not found, then `FETCH_NOT_FOUND`; given three timeouts, then `FETCH_UNAVAILABLE` after 2 retries (FR-516).
+- Given the forecasting desk after conversion and an unknown market slug, then the stage error is still `MARKET_DATA_NOT_FOUND`; given a user pack with `error_codes`, then `DEF_USER_PACK_FIELD` (FR-517).
+- Given a **Convert** item, then no class implements its old name, and its existing unit, integration and golden tests pass with their assertions unchanged (§4.121). Given a **Try** item that failed parity, then it is still compiled and PROGRESS.md says which test differed (FR-518).
+- Given a `forecast` run started on 0.9.0 and waiting on its daily `resolve` check, when 1.0.0 is deployed, then the next check runs through the alias and records the same outcomes the compiled handler would have (FR-519).
+- Given a function added to the catalogue without regenerating `docs/reference/rules.md`, then CI fails (FR-520).
+- Given `matches(text, "(a+)+$")` on a long run of `a`, then it returns within the timeout or reports `FORMULA_LIMIT`, and the job worker isn't blocked (FR-521).
+
+### 3.9 Consumer-supplied secrets (PR 6: M101–M103)
+
+A pack's tools and data sources may need credentials. Until now the publisher's were used for every run. These requirements let a consumer bring their own, and let a publisher require that (D-1.0.0-47).
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-522 | **Who provides a secret.** Each pack secret has a `description` and `provided_by`: `publisher` (the default: the publisher's value is used for every run), `either` (a consumer's value is used when they have given one, else the publisher's) or `consumer` (a consumer must give their own; the publisher's value is used only for runs in the publisher's own engine project). An Owner sets it on the Tools or Rules page and on the Publish page. `name`, `description` and `provided_by` are part of the snapshot, so a published version fixes them. A secret used as a data source's `base` must be `publisher`. The marketplace listing shows, per secret, who provides it and the hosts it is sent to | backend + frontend + data |
+| FR-523 | **A consumer's values.** On an app's Access page, the owner sees each granted workflow's `either` and `consumer` secrets with their description, the hosts the latest version sends them to, and a state: not set, set (last 4 characters), or needs confirming. They give, replace or remove a value, and in doing so confirm the hosts listed. Values are stored encrypted per (app, pack, name), are never shown again, and need a browser session. Removing access keeps the values, so re-requesting access doesn't lose them; deleting the app deletes them | backend + frontend + data |
+| FR-524 | **Using the right value.** For a run in an app workspace, each secret resolves by §4.122. When a `consumer` secret that the run's version uses has no value, or a consumer's value isn't confirmed for a host that version sends it to, the start is refused with 409 `SECRET_REQUIRED` naming the secrets, and no run is created. Access is still granted without secrets, so the owner can read what is needed first. A secret's source (publisher or consumer) is recorded on each tool call and fetch, never its value | backend |
+
+**FR-522–FR-524 acceptance**
+- Given a pack secret `CRM_TOKEN` set to `consumer` with the publisher's own value, when the publisher runs the pack in its engine project, then the publisher's value is sent; when an app with no value starts a run, then 409 `SECRET_REQUIRED` listing `CRM_TOKEN`, and no request reaches the tool's host (FR-522, FR-524).
+- Given each row of §4.122's table, then the value used, or the refusal, is as listed (FR-524).
+- Given a secret used as a data source's `base`, when an Owner sets it to `consumer`, then 409 `CONFLICT` (FR-522).
+- Given an app owner who sets `CRM_TOKEN`, then the Access page shows it as set with its last 4 characters, no API response contains the value, and the publisher's Publish page shows nothing about it (FR-523).
+- Given a PAT, or a consumer API access token, when it tries to set a secret value, then 403 `FORBIDDEN` or 404, and nothing is stored (FR-523).
+- Given a value confirmed for `api.acme.test`, when version 1.1.0 of the pack also sends `CRM_TOKEN` to `hooks.acme.test`, then a run on 1.1.0 is refused with `SECRET_REQUIRED` until the owner confirms the new host, while a run pinned to 1.0.0 still starts (FR-524).
+- Given `GET /v1/workflows/acme-triage`, then it lists `CRM_TOKEN` as consumer-provided with its hosts and `set: false`, and no value (FR-491, FR-523).
+- Given a run that used a consumer's value, then its recorded tool call shows `secret source: consumer` and `Authorization: [redacted]` (FR-524).
+
+## 4. Domain rules
+
+### 4.101 Project kinds
+
+| | `sdlc` | `engine` | `app` |
+| --- | --- | --- | --- |
+| Created by | the new-project wizard | `POST /api/engine-projects` | the consumer API, on first use of a subject (§4.112) |
+| Repository, idea, stack, deployments, releases | yes | no | no |
+| SDLC run and lifecycle columns | yes | none (columns null) | none |
+| Pack | none (the SDLC pipeline) | exactly one: its own user pack, or one official pack | one published pack, of any publisher |
+| Listed in | `/projects` | `/engine` | nowhere (reached through `/apps/{id}/runs`) |
+| Members | as today | as today | the app's owner, as Owner; not editable |
+| Deleted by | Owner | Owner (refused with 409 `CONFLICT` while its pack has a `listed` or `unlisted` listing: withdraw first) | deleting the app, or the workspace |
+
+A project's kind never changes. `PROJECT_KIND_MISMATCH` examples: `impulse-coach` on an `sdlc` project; `sdlc` on an `engine` project; `job-application` on an engine project bound to `coach`.
+
+### 4.102 Moving existing non-SDLC runs (FR-444)
+
+For each `sdlc` project **P** and each official pack **K** for which P has at least one run, schedule, webhook, project-scope artefact or feedback entry of K's pipelines:
+1. Create an engine project named `"<P's name> · <K's title>"`, bound to K, with P's members and roles, P's LLM settings and notification settings, and `created_at` = now.
+2. Re-point to it, by `project_id`: K's pipeline runs and their stage executions, artefacts, gates, agent runs, outcome scores, jobs; K's schedules, webhooks and deliveries; K's agent feedback; and audit events that reference those runs. Ids don't change.
+3. Record `(P, K, new project)` in `engine_project_moves`.
+
+The move runs in one transaction per (P, K). It is idempotent: a pair already in `engine_project_moves` is skipped. P's SDLC data is untouched. Paused or active runs keep their state, and their queued jobs carry the new `project_id`.
+
+**Example.** Project "Impulse" (members: Ana Owner, Raj Viewer) has the SDLC run, 4 `impulse-coach` runs with one webhook, and 2 `job-application` runs. After the move: "Impulse" has only its SDLC run; "Impulse · Impulse coaching" (engine, `coach`) has 4 runs and the webhook; "Impulse · Job applications" (engine, `careers`) has 2 runs; Ana is Owner and Raj Viewer of both; `engine_project_moves` has 2 rows. Running the job again changes nothing.
+
+### 4.103 Keys, slugs and limits
+
+- **Component key** (agent, template, tool, flow, pipeline): `^[a-z][a-z0-9_]{1,39}$` for artefact templates (they are artefact keys), `^[a-z][a-z0-9-]{1,39}$` for the others. Unique per kind within a pack. A key in use by a pipeline can't be deleted (409 `CONFLICT`, naming the users).
+- **Pack slug**: `^[a-z][a-z0-9-]{2,39}$`, no `--`, not ending in `-`, unique across all packs (case-insensitive), not reserved. Reserved: `sdlc`, `coach`, `careers`, `studio`, `forecasting`, `markets`, `tevrin`, `engine`, `official`, `admin`, `api`, `auth`, `new`. `PACK_SLUG_TAKEN` (409) when taken or reserved.
+- **Limits per pack**: 30 agents, 50 artefact templates, 20 tools, 60 rules (each ≤ 20 checks and ≤ 20 examples), 20 secrets, 20 flows, 5 pipelines, 60 nodes per pipeline. A prompt ≤ 60,000 characters; a schema ≤ 100 KB; a canvas document ≤ 500 KB. Over a limit: 409 `LIMIT_EXCEEDED`, naming the limit.
+- **Import**: a zip ≤ 5 MB with ≤ 200 entries, each ≤ 2 MB uncompressed and 20 MB in total; only the FR-462 paths and extensions; UTF-8 text only; no absolute paths, `..` segments or symlinks; YAML read with the engine's `SafeYamlReader`. Any failure gives 400 `IMPORT_INVALID` with every problem listed, and nothing is changed.
+
+| Slug | Result |
+| --- | --- |
+| `acme-triage` | accepted |
+| `Acme` | 400 `VALIDATION` (uppercase) |
+| `ab` | 400 `VALIDATION` (too short) |
+| `coach` | 409 `PACK_SLUG_TAKEN` (reserved) |
+| `acme--triage`, `acme-` | 400 `VALIDATION` |
+
+### 4.104 Snapshots and versions
+
+A snapshot is this JSON object, with keys sorted, no insignificant whitespace, and components sorted by key:
+
+`{ "format": 1, "agents": [{ key, title, description, prompt, promptVersion, model, tools }], "artifacts": [{ key, title, format, schema, skeleton, approval, cascade, input, scope }], "tools": [{ key, title, description, inputSchema, method, url, headers, secretNames, tier }], "rules": [{ key, type, definition }], "flows": [...], "pipelines": [{ id, definition: <the engine's canonical definition JSON> }] }`
+
+- The **content hash** is the lowercase hex SHA-256 of its UTF-8 bytes. Canvas positions, the pack title, the listing and secret **values** are not in it.
+- Pack versions: `draft` (no version number, created by draft runs), `published` (`x.y.z`), `withdrawn`. `(pack_id, content_hash)` is unique among drafts; a published version always gets its own row.
+- Version order is semver precedence on three numeric parts. Pre-release and build tags are not allowed (`VERSION_INVALID`).
+- Draft versions with no runs are deleted after 30 days.
+
+A rule's examples (FR-514) are not in the hash: they are tests, not behaviour.
+
+**Examples.** Moving a node on the canvas doesn't change the hash. Changing one character of a prompt does. Replacing a tool's secret value doesn't. Renaming a secret does. Two packs built from the same export have equal hashes.
+
+### 4.105 What a user pack may contain
+
+A user pack's pipeline is an engine definition under these extra rules. Each failure is a diagnostic at the stage or field.
+
+| Rule | Code |
+| --- | --- |
+| No `handler:`, `handlers:`, `requires: guard`, `validate: guard`, `veto: guard`, `stop: guard`, `aggregate.disagreement.guard`, `map.handler` or `reduce.handler`. Use the agent or phrase form, or from PR 4 the rule form (`rule:`, `compute:`, `fetch:`; §4.120) | `DEF_USER_PACK_CODE` |
+| `tools:` names only the pack's own tools; `prompt:` only its own agents; `rule:`, `compute:` and `fetch:` only its own rules; artefact keys only its own templates | `DEF_USER_PACK_REFERENCE` |
+| The pipeline id is `<key>` in the builder and `<slug>.<key>` once published; it can't equal an official pipeline id | `DEF_USER_PACK_REFERENCE` |
+| `job_type`, `enqueue_on_enter`, `settings`, `concurrency.exclusive_jobs` and `status_changes` are not allowed | `DEF_USER_PACK_FIELD` |
+| Limits: ≤ 60 stages counting branch stages; `map.max_items` ≤ 200; `map.max_parallel` ≤ 8; `conversation.max_turns` ≤ 40; `limits.revisions` ≤ 20; `on_invalid.max_attempts` ≤ 5 | `DEF_USER_PACK_LIMIT` |
+
+Flows compile as follows:
+
+| Flow kind | Engine construct |
+| --- | --- |
+| `conversation` | a stage with `conversation: { participants, opener, max_turns, stop: { phrase } }` |
+| `debate` | `parallel: { branches, join: all }`, one branch per side, each a list of agent stages |
+| `ensemble` | a stage with `fan_out: { agents }`, then an agent stage with `aggregate: { from }` |
+| `map` | a stage with `map: { over, agent }` and optional `reduce: { agent }` |
+| `variants` | a stage with `variants: { count, select: gate \| { agent } }` |
+
+Everything else in the definition language (`routes`, `followups`, `outcomes`, `from_runs`, `loop`, `feedback`) is allowed in `yaml` mode and is checked by the existing validator.
+
+### 4.106 Canvas document, compile and graph
+
+A canvas document is `{ nodes: [{ id, type, position: { x, y }, data }], edges: [{ id, source, target, kind }] }`.
+
+- Node `type`: `agent` (`data`: `agent`, `inputs[]`, `output`, `validators[]`, `onInvalid`, `veto`, `toolPolicy`), `gate` (`gateType`, `approves`, `modes[]`, `description`), `flow` (`flow`, `inputs[]`, `output`) and `end` (`status`: `completed` or `failed`). Node ids are stage ids: `^[a-z][a-z0-9_]{1,39}$`.
+- Edge `kind`: `success` (default), `reject` (from a gate to an earlier node), `veto` (from an agent to an earlier node or an `end`).
+- **Compile** (`CanvasCompiler.Compile`, pure): stages are emitted in topological order of `success` edges, ties by `y` then `x` then id. `start` is the node with no incoming `success` edge. Each stage's `status` is its id with `generic: active`; an `end` node gives a status with `generic: completed` or `failed`. Triggers default to `[manual, webhook, schedule]` and approval modes to those the gates use.
+- **Structural diagnostics**: no start or more than one (`CANVAS_START`); a node unreachable from start (`CANVAS_UNREACHABLE`); a `success` cycle (`CANVAS_CYCLE`; loops go through `reject` or `veto` edges); a non-`end` node with no outgoing `success` edge (`CANVAS_DEAD_END`); a `reject` edge not from a gate, or to a node that isn't upstream (`CANVAS_EDGE`); an input artefact no upstream node produces and that isn't `input: true` or `scope: project` (`CANVAS_INPUT`).
+- **Graph** (`DefinitionGraph.From`, FR-449) is the inverse for display. **Round trip:** for a definition `d`, if `Compile(Layout(From(d)))` has the same canonical JSON as `d`, the pipeline is editable in `canvas` mode; otherwise it is `yaml` mode (FR-459). Layout is deterministic (layered, left to right).
+
+**Example.** Nodes `draft` (agent `writer`, inputs `[brief]`, output `post_draft`, validators `[editor]`, `onInvalid: { retry: 3, then: escalate }`), `review` (gate `post_approval`, approves `post_draft`, modes `[strict]`) and `done` (end, `completed`); edges `draft→review` (success), `review→done` (success), `review→draft` (reject). It compiles to a definition with `start: [draft]`; stage `draft` with `agent: { key: writer, prompt: writer }`, `inputs: [brief]`, `output: post_draft`, a validator agent `editor` and `on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }`; stage `review` with `gate: { type: post_approval, modes: [strict], approves: post_draft }` and `on_reject` to `draft`; statuses `draft` and `review` (active) and `done` (completed). Its graph has 3 nodes and 3 edges, and round-trips. The exact YAML is the golden file `Fixtures/canvas-review.pipeline.yaml`, which M92 adds and which must load with the existing loader.
+
+Removing `review→done` gives `CANVAS_DEAD_END` at `review`. Adding `done→draft` (success) gives `CANVAS_EDGE` (an `end` has no outgoing edges).
+
+### 4.107 HTTP tools
+
+**Definition.** `method` is `GET`, `POST`, `PUT`, `PATCH` or `DELETE`. The URL is `https://<fixed host>[:443]/<path>?<query>`; `{name}` placeholders are allowed in the path and query only, each naming a top-level `string`, `number`, `integer` or `boolean` property of the input schema, and are percent-encoded. Headers are static; a header value may contain `{{secret.NAME}}`. `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Cookie` and `Proxy-*` can't be set. For methods with a body, the body is the JSON of the arguments not used in the URL.
+
+**Tier.** The minimum tier is `read` for `GET`, `write` for `POST`, `PUT` and `PATCH`, and `destructive` for `DELETE`. The author may raise it, not lower it. `read` and `write` run when the stage's tool policy allows; `destructive` raises a `tool_approval` gate first (0.8.0 rules).
+
+**Call rules** (`HttpToolRules`, pure, plus the executor):
+1. Arguments are validated against the input schema. Invalid: the model gets an error result.
+2. The host is resolved once. Every resolved address must be public: not loopback, private (10/8, 172.16/12, 192.168/16), link-local (169.254/16, fe80::/10), CGNAT (100.64/10), unique-local (fc00::/7), multicast, unspecified, or an IPv4-mapped form of those. The connection goes to the checked address (no second lookup). Port 443 only. Instance settings `Tools:Http:DeniedHosts` and `Tools:Http:AllowPrivateNetworks` (default `false`; `true` in Development) apply.
+3. Redirects are not followed (a 3xx is returned as the result).
+4. Timeout 10 s. Request body ≤ 64 KB. Response body read up to 256 KB; more gives an error result `TOOL_RESPONSE_TOO_LARGE`. `GET` is retried twice on a timeout or 5xx; other methods are never retried.
+5. The result given to the model is `{ status, body }` (JSON parsed when the content type is JSON, else text), in a delimited data block. A non-2xx is a result, not a failure, with the body cut to 2,000 characters.
+6. Secrets and `Authorization`-like header values are redacted from the recorded call, logs, timeline and the test response.
+7. A stage makes at most the existing tool-call limit (`TOOL_LIMIT`).
+
+| # | Tool | Arguments | Outcome |
+| --- | --- | --- | --- |
+| 1 | `GET https://api.acme.test/orders/{id}?expand={expand}` | `{ id: "A 1", expand: true }` | request to `/orders/A%201?expand=true`; result `{ status: 200, body }` |
+| 2 | `POST https://api.acme.test/tickets`, header `Authorization: Bearer {{secret.TOKEN}}` | `{ title: "x" }` | body `{"title":"x"}`; the recorded call shows `Authorization: [redacted]` |
+| 3 | `GET https://internal.acme.test/` resolving to `10.0.0.5` | `{}` | blocked: stage error `TOOL_CALL_BLOCKED`, no request sent |
+| 4 | `GET https://169.254.169.254/latest/meta-data` | `{}` | refused when saved: 400 `VALIDATION` (literal non-public address) |
+| 5 | `GET http://api.acme.test/` | | refused when saved: 400 `VALIDATION` (not HTTPS) |
+| 6 | `GET https://api.acme.test/a` answering 302 to `https://evil.test/` | `{}` | result `{ status: 302 }`; no second request |
+| 7 | `DELETE https://api.acme.test/orders/{id}` saved with `tier: read` | | refused when saved: 400 `VALIDATION` (below the minimum tier) |
+| 8 | `DELETE …/orders/{id}` at run time | `{ id: "7" }` | `tool_approval` gate; request sent only after approval; a rejection gives the model a refusal result |
+| 9 | `GET https://api.acme.test/big` answering 1 MB | `{}` | error result `TOOL_RESPONSE_TOO_LARGE` |
+| 10 | `GET https://{host}/x` | | refused when saved: 400 `VALIDATION` (placeholder in the host) |
+
+### 4.108 Listing visibility and invites
+
+A user **may see** a listing when it isn't `withdrawn` and: it is `public`; or they are a member of the pack's engine project; or they are an admin; or it is `private` and their account's email is verified and equals an invited address. Comparison is case-insensitive on the whole address after trimming. No sub-address or dot rewriting is done. A listing the user may not see is 404 everywhere, including access requests.
+
+An **access request** succeeds when the app's owner may see the listing as an invited or public viewer (membership or admin alone also counts) and the listing is `listed`.
+
+Invites: `Ana@Acme.test`, `raj@acme.test`.
+
+| Account email | Verified | Sees the private listing | Access request |
+| --- | --- | --- | --- |
+| `ana@acme.test` | yes | yes | granted |
+| `raj@acme.test` | no | 404 | 404 |
+| `raj+dev@acme.test` | yes | 404 | 404 |
+| `eve@other.test` | yes | 404 | 404 |
+| a Viewer of the pack's engine project, any email | — | yes | granted |
+| `ana@acme.test`, listing `unlisted` | yes | yes (by direct link, not in browse) | 409 `PACK_NOT_LISTED` |
+
+### 4.109 Scopes and access states
+
+- A pack's scope is `pack:<slug>`, created at first publish and never renamed or reused. Official packs: `pack:coach`, `pack:careers`, `pack:studio`, `pack:forecasting`, `pack:markets`. One scope covers every version and pipeline of the pack.
+- A grant is per (app, pack): `none → active` (request); `active → removed` (the app's owner); `removed → active` (request again); `active | removed → blocked` (the pack's Owner or an admin); `blocked → removed` (unblock; the app must request again); `active → revoked` (the pack is withdrawn, or the owner's email leaves the invite list, or a private listing's owner loses verification); `revoked → active` (request again, if §4.108 allows).
+- Only `active` carries the client's `scp:pack:<slug>` permission. The permission and the grant change in one transaction.
+
+| From | Event | To | Token for that scope | Consumer API |
+| --- | --- | --- | --- | --- |
+| none | request (visible, listed) | active | issued | allowed |
+| active | owner removes | removed | `invalid_scope` | 403 `ACCESS_REVOKED` |
+| active | publisher blocks | blocked | `invalid_scope` | 403 `ACCESS_REVOKED` |
+| blocked | request | blocked | — | 403 `ACCESS_BLOCKED` on the request |
+| active | pack withdrawn | revoked | `invalid_scope` | 403 `ACCESS_REVOKED` |
+
+### 4.110 Token requests
+
+Client `c1` has active access to `pack:acme-triage` only. `pack:secret-pack` is a private pack `c1` can't see. `pack:nope` doesn't exist.
+
+| Request (`grant_type=client_credentials`) | Response |
+| --- | --- |
+| `scope=pack:acme-triage` | 200, `scope: "pack:acme-triage"`, `expires_in: 1800`, `token_type: "Bearer"` |
+| no `scope` | 200, no pack scope |
+| `scope=pack:acme-triage pack:coach` | 400 `invalid_scope` (one scope not permitted fails the whole request) |
+| `scope=pack:secret-pack` | 400 `invalid_scope`, same description as the next row |
+| `scope=pack:nope` | 400 `invalid_scope` |
+| wrong secret | 401 `invalid_client` |
+| disabled app | 401 `invalid_client` |
+| `grant_type=password` or `authorization_code` | 400 `unsupported_grant_type` |
+| `scope=openid` | 400 `invalid_scope` |
+
+### 4.111 Consumer API authorisation
+
+Checks run in this order; the first that fails decides. "The pack" is the one in the path, or the run's pack for `/v1/runs/{runId}/…`.
+
+| # | Check | Failure |
+| --- | --- | --- |
+| 1 | A Bearer token is present, signed by the issuer, unexpired, with the consumer audience | 401 `UNAUTHENTICATED`, `error="invalid_token"` |
+| 2 | The token's client is an existing, enabled app | 403 `APP_DISABLED` |
+| 3 | For run routes: the run is in one of this app's workspaces | 404 `NOT_FOUND` |
+| 4 | The app has, or has ever had, a grant for the pack | 404 `NOT_FOUND` (an unknown or unseen pack looks the same) |
+| 5 | The token carries `pack:<slug>` | 403 `INSUFFICIENT_SCOPE`, `error="insufficient_scope", scope="pack:<slug>"` |
+| 6 | The grant is `active` and the pack isn't withdrawn | 403 `ACCESS_REVOKED` |
+
+`GET /v1/workflows` needs only checks 1 and 2. Reads of an existing run need 1–6, so removing access also stops reads.
+
+**Examples** (app `c1` as §4.110, run `r1` belongs to `c1`, run `r9` to another app):
+
+| Call | Token scope | Result |
+| --- | --- | --- |
+| `POST /v1/workflows/acme-triage/runs` | `pack:acme-triage` | 201 |
+| same | none | 403 `INSUFFICIENT_SCOPE` |
+| `POST /v1/workflows/coach/runs` | `pack:acme-triage` | 404 (never granted) |
+| `GET /v1/runs/r9` | `pack:acme-triage` | 404 |
+| `GET /v1/runs/r1` after the publisher blocks `c1` | `pack:acme-triage` (still unexpired) | 403 `ACCESS_REVOKED` |
+| any call, token expired | | 401 `UNAUTHENTICATED` |
+| any call, token issued by another issuer or for another audience | | 401 `UNAUTHENTICATED` |
+
+### 4.112 App workspaces and subjects
+
+- A run started by an app lives in a project of kind `app`, the **workspace** for `(app, pack, subject)`. It is created on the first run for that triple, named `"<app name> / <slug> / <subject>"`, with the app's owner as Owner.
+- `subject` is an app-chosen string matching `^[A-Za-z0-9._:@-]{1,128}$`, typically the app's own user or tenant id. Omitted means `default`. Tevrin treats it as an opaque label and never as an identity.
+- Everything the engine scopes to a project is therefore scoped per subject: `scope: project` artefacts, `from_runs` windows, agent feedback and run concurrency. No engine query changes.
+- An app has at most 10,000 workspaces per pack (429 `QUOTA_EXCEEDED`). `DELETE /api/apps/{id}/workspaces/{workspaceId}` (owner, in Tevrin) deletes a workspace and its runs; deleting the app deletes all of them.
+
+**Example.** App `c1` starts `impulse-coach` runs with `subject: "u-17"` twice and `subject: "u-18"` once. Two workspaces exist. `u-17`'s second run reads the `athlete_profile` its workspace holds and the session logs of its first run, and nothing of `u-18`'s. `GET /v1/workflows/coach/runs?subject=u-17` returns 2 runs.
+
+### 4.113 Idempotency, rate limits and quotas
+
+- **Idempotency.** `Idempotency-Key` (1–128 visible ASCII characters) on `POST /v1/workflows/{slug}/runs`. For 24 hours, the same app, key and request body return the first response's run with 200 and `Idempotency-Replayed: true`. The same key with a different body is 409 `IDEMPOTENCY_CONFLICT`. Bodies are compared by SHA-256 of the raw bytes. Without the header, every call starts a run.
+- **Rate limit.** 120 requests per minute per client across `/v1` (fixed window); over it, 429 `RATE_LIMITED` with `Retry-After`.
+- **Quotas.** At most 10 active runs per app, and 1,000 run starts per app per day (UTC); over either, 429 `QUOTA_EXCEEDED`, naming the quota. Run concurrency per pipeline stays as the definition says (`RUN_ALREADY_ACTIVE`).
+- All four numbers are options (`Consumer:Limits:*`), validated at start-up.
+
+**Examples.** Key `k1` with body B at 10:00 → 201, run `r1`. Key `k1`, body B at 10:05 → 200, `r1`, replayed. Key `k1`, body B′ → 409. Key `k1`, body B, 25 hours later → 201, run `r2`. With 10 active runs, another start → 429 `QUOTA_EXCEEDED` (`activeRuns`).
+
+### 4.114 App webhook events
+
+Events: `run.started`, `run.completed`, `run.failed`, `run.cancelled`, `run.vetoed`, `gate.pending`, `gate.decided`, `input.required`. The body is `{ id, type, createdAt, app: { id, clientId }, workflow: { slug, version }, run: { id, pipeline, status, subject }, gate?: { id, type, stage } }`. It carries no artefact content: the app reads that through the API.
+
+Headers: `X-Tevrin-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`, `X-Tevrin-Delivery: <id>`, `X-Tevrin-Event: <type>`. Verification is 0.8.0 §4.72 unchanged (300 s tolerance; the previous secret is accepted for 24 hours after a rotation).
+
+Delivery: a 2xx within 10 s is success. Otherwise it retries after 1 min, 5 min, 30 min, 2 h and 12 h, then is marked failed. A webhook with 20 consecutive failed deliveries is paused and the owner notified. Deliveries are kept 30 days.
+
+### 4.115 LLM credentials by project kind
+
+| Project kind | Provider and model | Credential |
+| --- | --- | --- |
+| `sdlc`, `engine` | the project's LLM settings, as today | as today |
+| `app` | the app's LLM binding; an agent's `model` preference applies only if the binding's provider offers it, else the binding's model | the app owner's connection named in the binding |
+
+A missing or unusable binding refuses the start (409 `PROVIDER_NOT_CONFIGURED`). A credential that fails later fails the stage with the existing `CREDENTIAL_INVALID`, and the owner sees it on the app's runs page. The publisher's connections are never read for another user's run.
+
+### 4.116 File-size ratchet
+
+`check-file-size.sh` counts lines of tracked `.cs`, `.ts` and `.tsx` files, excluding `Migrations/`, `src/api/generated/`, `*.Designer.cs`, snapshots and golden files. The limit is **600** lines. `scripts/ci/file-size-allowlist.txt` lists the files over the limit at the start of 1.0.0 with their line counts. The check fails when a file not on the list exceeds 600, or a listed file exceeds its recorded count. A listed file that drops to 600 or below must be removed from the list (the check says so). The list can only shrink.
+
+**Examples.** New `Foo.cs` with 601 lines: fail. Listed `ReviewJob.cs` (949) at 949: pass; at 950: fail; at 580 and still listed: fail ("remove from the allowlist").
+
+### 4.117 Formula language
+
+**Values:** `null`, booleans, numbers (decimal, 28 significant digits), strings, lists, maps. JSON numbers are read as decimals, never as doubles. There is no date type: dates are ISO 8601 strings handled by functions.
+
+**Syntax:** literals; names of inputs; `a.b`, `a["k"]`, `a[0]`; `+ - * / %`; `== != < <= > >=`; `&& || !`; `cond ? x : y`; `x in list`; list `[…]` and map `{ "k": v }` literals; calls `f(x, y)`; and the macros `list.all(x, cond)`, `list.exists(x, cond)`, `list.map(x, expr)`, `list.filter(x, cond)`. `+` also joins two strings or two lists.
+
+**Semantics:**
+- Field or index access on `null`, a missing key, or an index out of range gives `null`. This matches the packs' tolerant readers.
+- `==` compares by value. Ordering comparisons with `null`, or between different types, are `false`.
+- Arithmetic on anything but numbers, division by zero, and a macro on a non-list are evaluation errors (`FORMULA_EVAL`).
+- `&&`, `||` and `? :` evaluate only the side they need.
+- Evaluation is deterministic: no clock, no randomness. `now` is an input the engine supplies.
+
+**Limits:** source ≤ 2,000 characters; nesting depth ≤ 32; ≤ 100,000 steps per evaluation (one per node visited and per macro iteration); a string ≤ 100,000 characters; a result ≤ 256 KB as JSON. Exceeding one is `FORMULA_LIMIT`.
+
+**Errors:** `FORMULA_SYNTAX` and `FORMULA_UNKNOWN_NAME` are found when the rule is saved, with a position. `FORMULA_EVAL` and `FORMULA_LIMIT` happen at run time: in a check they become the finding `<rule key>: <error>` (the attempt is rejected, as a guard's `FormatException` is today); in a computation or data source they fail the stage.
+
+| Formula | Inputs | Result |
+| --- | --- | --- |
+| `1 + 2 * 3` | | `7` |
+| `0.1 + 0.2 == 0.3` | | `true` (decimal) |
+| `job.salary.max` | `job = { "title": "x" }` | `null` |
+| `job.salary.max > 50000` | same | `false` |
+| `size(m.evidence) > 0` | `m = { "evidence": [] }` | `false` |
+| `max(ps) - min(ps)` | `ps = [0.40, 0.55, 0.70]` | `0.30` |
+| `max(ps) - min(ps) >= 0.25` | same | `true` |
+| `round(100 * sum(rs.map(r, r.w * r.m)) / sum(rs.map(r, r.w)), 0)` | `rs = [{w:3,m:1},{w:3,m:0.5},{w:1,m:0}]` | `64` (450 / 7 = 64.28…) |
+| `rs.filter(r, r.kind == "must" && r.m == 0).map(r, r.id)` | two musts, one with `m` 0 and id `r2` | `["r2"]` |
+| `x > 3 ? "high" : "low"` | `x = 2` | `"low"` |
+| `1 / 0` | | `FORMULA_EVAL` |
+| `"a" * 2` | | `FORMULA_EVAL` |
+| `range(1000).map(i, range(1000).map(j, i * j))` | | `FORMULA_LIMIT` (steps) |
+| `while (true) {}` | | `FORMULA_SYNTAX` |
+| `foo(1)` | | `FORMULA_UNKNOWN_NAME` |
+
+### 4.118 Function catalogue
+
+| Group | Functions |
+| --- | --- |
+| Numbers | `round(x, places)` (half away from zero, as every pack rounds today), `fixed(x, places)` (the same, written with trailing zeros kept), `abs`, `floor`, `ceil`, `min(list)`, `max(list)`, `sum(list)`, `mean(list)`, `stdev(list)` (sample), `sqrt`, `ln` |
+| Lists and maps | `size`, `range(n)` (0 to n−1, n ≤ 10,000), `distinct`, `sort(list)`, `sort_by(list, key)` (stable), `reverse`, `first`, `last`, `take(list, n)`, `flatten`, `keys`, `values`, `has(map, key)` |
+| Text | `lower`, `upper`, `trim`, `length`, `contains`, `starts_with`, `ends_with`, `split`, `join`, `truncate(text, n)`, `words(text)` (whitespace-split count), `matches(text, pattern)`, `normalise(text)` (0.9.0 §4.89: curly quotes and dashes made straight, whitespace collapsed, lower-case), `slug(text)`, `numbers(text)` (0.9.0 §4.80), `numbers(text, { "skip_windows": true })` (0.9.0 §4.90: leaves out lengths of time such as "30-day"), `contains_phrase(text, phrase)` (whole words, case-insensitive), `url_identity(url)` (0.9.0 §4.78's normalised URL) |
+| Dates | `date(text)` (the calendar date of an ISO date or date-time, in its own offset), `days_between(a, b)`, `hours_between(a, b)`, `add_days(date, n)` |
+| JSON | `parse_json(text)` (`null` when it doesn't parse), `to_text(value)` |
+
+Each function's exact behaviour is the code it replaces, and the tests of that code move with it. Where the table below and that code disagree, the code's existing tests win and this table is corrected. `sqrt` and `ln` compute in double precision, as the markets pack does today.
+
+| Call | Result |
+| --- | --- |
+| `round(2.5, 0)`, `round(-2.5, 0)`, `round(0.125, 2)` | `3`, `-3`, `0.13` |
+| `fixed(0.25, 3)` written to JSON | `0.250` |
+| `mean([0.40, 0.55, 0.70])` | `0.55` |
+| `numbers("Cut costs by 40% across 3 teams")` | `[40, 3]` |
+| `numbers("1,200 users")` | `[1200]` |
+| `numbers("a 30-day trial for 5 users", { "skip_windows": true })` | `[5]` |
+| `normalise("Hello   World")` | `"hello world"` |
+| `slug("Why Rust? (Part 2)")` | `"why-rust-part-2"` |
+| `words("one two  three")` | `3` |
+| `days_between("2026-03-01", "2026-03-22")` | `21` |
+| `parse_json("[\"Yes\",\"No\"]")` | `["Yes", "No"]` |
+
+### 4.119 Check kinds
+
+Every check has `kind`, optional `id`, optional `when` (skip the check unless true) and `message`. In a message, `{name}` inserts a formula's value and `{path}` the document path of the item (`experience[0].bullets[1]`).
+
+| Kind | Parameters | Finding when |
+| --- | --- | --- |
+| `require` | `that` (condition) | `that` is false |
+| `each` | `over` (list), `as`, optional `where`, `that` | for each item passing `where`, `that` is false |
+| `references` | `ids` (list formula), `in` (list formula of valid ids), optional `over` and `as` to check per item | an id isn't in the valid list (one finding per missing id, as `{id}`) |
+| `unique` | `values` (list formula) | a value occurs more than once (one finding per value, with its count) |
+| `quote_in_source` | `over`, `as`, `quote`, `source` (formulas), optional `min` and `max` length | the normalised quote is outside the length range, or isn't a substring of the normalised source |
+| `numbers_grounded` | `over`, `as`, `text`, `sources` (list of texts or numbers), optional `skip_windows`, `allow_absolute` | a number in `text` isn't among the sources' numbers (each unsupported value reported once, as `{value}`) |
+| `banned_phrases` | `texts` (list formula), `phrases` (list formula) | a phrase occurs in a text, case-insensitively |
+| `length` | `value` (text or list), `unit` (`characters`, `words`, `items`), `min`, `max` | the length is outside the range |
+
+**Example rule** (`citations`, used on a `validate:`):
+
+```yaml
+key: citations
+type: check
+inputs:
+  script: output
+  notes: { artifact: research_notes }
+checks:
+  - id: S1
+    kind: each
+    over: script.lines
+    as: l
+    where: l.kind == "claim"
+    that: size(l.factIds) > 0
+    message: "{path} is a claim with no fact"
+  - id: S2
+    kind: references
+    over: script.lines
+    as: l
+    ids: l.factIds
+    in: notes.facts.map(f, f.id)
+    message: "{path} cites {id}, which isn't in the research notes"
+  - id: S3
+    kind: numbers_grounded
+    over: script.lines
+    as: l
+    where: l.kind == "claim"
+    text: l.text
+    sources: notes.facts.filter(f, f.id in l.factIds).map(f, f.claim)
+    skip_windows: true
+    message: "{path} states {value}, which its facts don't support"
+```
+
+With notes holding `f1` ("Revenue grew 12% in 2025") and `f2`:
+
+| Script lines | Findings |
+| --- | --- |
+| claim "Revenue grew 12% in 2025" citing `[f1]` | none |
+| claim "Revenue grew 15%" citing `[f1, f9]`; then claim "It was a good year" citing `[]` | `S1: lines[1] is a claim with no fact`, then `S2: lines[0] cites f9, which isn't in the research notes`, then `S3: lines[0] states 15, which its facts don't support` |
+| opinion "I think 99% agree" citing `[]` | none (S1 and S3 apply to claims only) |
+
+### 4.120 Rules in definitions: inputs, computations and data sources
+
+**Where a rule may be named**
+
+| Place | 0.9.0 form | Rule form |
+| --- | --- | --- |
+| `validate:`, `requires:`, `veto:` entries | `{ guard: <pack>.<name> }` | `{ rule: <key> }` (a check rule) |
+| `conversation.stop`, `aggregate.disagreement` | `{ guard: … }` | `{ rule: <key> }` |
+| a handler stage, a follow-up stage, `map`, `reduce` | `handler: <pack>.<name>` | `compute: <key>` or `fetch: <key>` |
+
+A `veto` or `requires` rule vetoes or blocks when it returns any finding. A `disagreement` rule's findings are stored as a warning, as today. Using a rule of the wrong type, or an input a place can't supply (`aggregate` outside an aggregating stage, `output` on a `requires`), is `DEF_RULE_INPUT`.
+
+**Inputs** (`inputs:` on a rule, written `name: source`):
+
+| Source | Value |
+| --- | --- |
+| `output` | the stage's output, parsed when it is JSON |
+| `{ artifact: <key> }` | the run's current version; add `version: pinned` for the pinned project-scope version, `version: all` for every locked or superseded version in order, `optional: true` to allow `null` |
+| `{ from_runs: { pipeline, artifact, window, status, with_outcomes } }` | the 0.8.0 list: items `{ label, content, outcomes? }` |
+| `aggregate` | the branch outputs: items `{ label, content }` |
+| `outcomes` | the run's current scores: items `{ metric, branch, value, score }` |
+| `run` | `{ id, startedAt }` |
+| `now` | the engine's clock, as an ISO string |
+| `{ validator_warnings: <artifact key> }` | the warnings the validator agents recorded for that artefact's current version |
+
+**A computation:**
+
+```yaml
+key: fit-score
+type: compute
+inputs:
+  job: { artifact: job }
+  fit: { artifact: fit_assessment }
+let:
+  rows: >
+    job.requirements.map(r, { "id": r.id, "kind": r.kind,
+      "w": r.kind == "must" ? 3 : 1,
+      "m": fit.matches.filter(x, x.requirementId == r.id)
+              .map(x, x.status == "met" ? 1 : x.status == "partial" ? 0.5 : 0) })
+  score: >
+    round(100 * sum(rows.map(r, r.w * (size(r.m) > 0 ? first(r.m) : 0)))
+              / sum(rows.map(r, r.w)), 0)
+  must_missing: >
+    rows.filter(r, r.kind == "must" && (size(r.m) == 0 || first(r.m) == 0)).map(r, r.id)
+  raw_band: 'score >= 75 ? "strong" : score >= 60 ? "good" : score >= 40 ? "weak" : "poor"'
+output:
+  format: indented
+  value:
+    score: score
+    band: 'size(must_missing) > 0 && (raw_band == "strong" || raw_band == "good") ? "weak" : raw_band'
+    mustMissing: must_missing
+```
+
+- `let` names are evaluated in order, each once, and may use the ones above them.
+- `output.value` is a tree whose leaves are formulas. Keys are written in the order given. `format` is `indented` (2 spaces, `\n`) or `compact`.
+- All formulas in one rule share one 100,000-step budget.
+- The example shows the shape. The real `fit-score` rule must write every field the compiled handler writes today (the counts and `dealBreakersHit` too), which the parity rule checks.
+
+A follow-up computation adds, for example, `wait_when: '!market.closed || market.resolution == null'` and `outcomes: [{ metric: desk, value: 'market.resolution == "yes" ? 1 : 0', when: 'market.resolution != "void"' }]`.
+
+**A data source:**
+
+```yaml
+key: polymarket-market
+type: fetch
+inputs:
+  request: { artifact: forecast_request }
+base: secret("BASE_URL")
+requests:
+  - name: market
+    path: "/markets/slug/{slug}"
+    params: { slug: request.market }
+    not_found: [404]
+shape:
+  slug: market.slug
+  question: market.question
+  outcomes: parse_json(market.outcomes)
+```
+
+- A request's URL is `base` + `path`. `base` is a fixed `https://host` string, or `secret("NAME")` so an operator can point an official pack at another base URL. The host can't come from a run's data.
+- `{name}` placeholders fill the path and query only, from `params`, and are percent-encoded.
+- Header values may be `secret("NAME")` or fixed text.
+- Each response is parsed as JSON and is available to later requests and to `shape` under its `name`. A response that isn't JSON is `FETCH_UNAVAILABLE`.
+
+### 4.121 Converting the official packs, and the parity rule
+
+**Parity rule.** A guard or handler may be replaced by a rule only if every existing test of it (the pack's unit tests, the integration tests and the golden files) passes with **its assertions unchanged**. Only the way a test invokes the unit may change. Findings must match in text and order, and artefacts byte for byte. An item that can't meet this stays compiled, and that is an acceptable result.
+
+| Pack | Item | Does | Plan |
+| --- | --- | --- | --- |
+| coach | `velocity-load-rules` | R1–R5: weekly volume, hard-session spacing, taper windows, rest days | **Stay.** Bucketing sessions into weeks needs state a formula doesn't have. Reads its inputs through FR-509 |
+| careers | `master-cv-valid` | M1–M3: id format and uniqueness, contact present | **Convert** (check) |
+| careers | `duplicate-posting` | D1: the same posting within 180 days, by normalised URL | **Try** (check with `url_identity` and `from_runs`). It needs runs of every status but cancelled, and the tie-break by run id |
+| careers | `fit-evidence` | E1–E3: each requirement matched once, evidence present and real | **Convert** (check) |
+| careers | `fit-score` | the weighted score and bands | **Convert** (compute; §4.120) |
+| careers | `fit-threshold` | F1–F2: score below the minimum, deal-breakers | **Convert** (check) |
+| careers | `cv-traceability` | T1–T7: every line cites real items, numbers grounded, fields equal the master CV | **Try** (check). T5's "number texts per item kind" and the per-field findings of T3 and T7 are the risk |
+| careers | `letter-traceability` | L1–L4 | **Try** (check for L1, L2, L4). L3's applying-phrase search stays compiled unless it fits `contains_phrase` exactly |
+| careers | `render-application` | the application pack Markdown (golden file) | **Stay** |
+| careers | `track` | the application record | **Convert** (compute) |
+| careers | `digest-stats` | statuses, rates and means over 30 days of runs | **Try** (compute over `from_runs`) |
+| studio | `brief-limits` | total source length ≤ 200,000 | **Convert** (check) |
+| studio | `repeat-topic` | V1: the same topic slug within 365 days | **Try** (check with `slug` and `from_runs`). Its window uses completion time and leaves out vetoed runs |
+| studio | `research-grounding` | R1–R4: fact ids, verbatim quotes, grounded numbers | **Convert** (check) |
+| studio | `script-traceability` | S1–S6: cited claims, grounded numbers, runtime, banned phrases | **Convert** (check; §4.119's example is S1–S3) |
+| studio | `package-rules` | P1–P3: lengths, grounded numbers, banned phrases | **Convert** (check) |
+| studio | `render` | the production pack Markdown (golden file) | **Stay** |
+| forecasting | `market-snapshot` | reads the market and its event from Polymarket | **Try** (fetch + shape). Parsing a slug or URL, and inferring the resolution, are the risk |
+| forecasting | `market-open` | O1–O3: closed, not binary, ends within 24 h | **Convert** (check) |
+| forecasting | `market-price` | reads the Yes price | **Try** (fetch + shape) |
+| forecasting | `news-grounding` | N1–N3 | **Convert** (check) |
+| forecasting | `combine` | mean, spread, edge, stance | **Convert** (compute over `aggregate`; uses `fixed`) |
+| forecasting | `spread` | S1: the disagreement warning | **Convert** (check) |
+| forecasting | `resolve` | daily: wait, or record 1 or 0 for forecasters, desk and market | **Try** (fetch + compute with `wait_when` and `outcomes`) |
+| forecasting | `calibration-stats` | mean Brier per forecaster, skill, tenths buckets | **Try** (compute over `from_runs`) |
+| markets | `price-snapshot` | reads bars and the asset from Alpaca; moving averages, volatility, 52-week range | **Try** for the two requests (fetch). The statistics stay compiled unless a computation matches them exactly |
+| markets | `universe` | U1–U3: tradable, not restricted, enough bars | **Convert** (check) |
+| markets | `case-grounding` | C1–C3 on five artefact kinds: refs resolve, numbers grounded | **Try** (one check rule per artefact, with `allow_absolute`) |
+| markets | `risk-limits` | K1–K5: position, sector, stop, conviction, shorts | **Convert** (check) |
+| markets | `record` | the decision record | **Convert** (compute; uses `truncate`) |
+| markets | `grade` | daily: returns after 1, 5 and 20 trading days | **Try** (fetch + compute). Counting completed sessions is the risk |
+
+That is 16 **Convert**, 12 **Try** and 3 **Stay**. If every Try item of a desk passes, its adapter in `Tevrin.Infrastructure/MarketData` has no caller left and is deleted with its tests, whose recorded fixtures move to the data source's tests (D-1.0.0-51). The host context providers (`STAGE_ID`, `SIDE`, `GRADES`) and the validator agents' job types stay compiled.
+
+**Aliases** (FR-519). A converted name maps to its rule: `careers.fit-score → fit-score`. A 0.9.0 definition that says `handler: careers.fit-score` runs the `fit-score` computation with the inputs the rule declares.
+
+**Example.** Take `careers.fit-threshold`. After conversion, `FitGuards.cs` no longer has `FitThresholdGuard`; its unit tests call the rule through the pack's test helper with the same inputs and assert the same finding strings; and the careers integration tests pass unedited. Had one finding's text differed by a character, the item would have stayed compiled.
+
+### 4.122 Which secret value a run uses
+
+A **use** of a secret is a tool header or a data source header or `base` that names it. The **hosts** of a secret in a pack version are the hosts of every use of it in that version.
+
+For one secret and one run:
+
+| Run is in | `provided_by` | Consumer's value | Value used |
+| --- | --- | --- | --- |
+| the publisher's engine project | any | — | the publisher's; if none, the call fails as an unset secret does today |
+| an app workspace | `publisher` | — | the publisher's |
+| an app workspace | `either` | set and confirmed for the version's hosts | the consumer's |
+| an app workspace | `either` | not set | the publisher's |
+| an app workspace | `either` | set, but not confirmed for a host the version uses | refused: `SECRET_REQUIRED` (never a silent fall back to the publisher's) |
+| an app workspace | `consumer` | set and confirmed | the consumer's |
+| an app workspace | `consumer` | not set, or not confirmed for a host | refused: `SECRET_REQUIRED` |
+
+- A consumer's value is **confirmed** for the set of hosts shown when it was saved. A version whose hosts for that secret are a subset of the confirmed set needs nothing more.
+- The check runs when a run starts, against the version the run pins. A secret that no stage of that pipeline can reach doesn't block the start.
+- If a value is removed while a run is active, a later call that needs it fails the stage with `SECRET_REQUIRED`, and the owner can set it and retry the stage.
+- Changing `provided_by` takes effect in the next published version, because it is part of the snapshot.
+
+**Example.** Pack `acme-triage` 1.0.0 has `CRM_TOKEN` (`consumer`), used by tool `lookup` at `api.acme.test`, and `GEO_KEY` (`either`), used by a data source at `geo.example`. App `c1` set `CRM_TOKEN` (confirmed `api.acme.test`) and no `GEO_KEY`. A run uses the consumer's `CRM_TOKEN` and the publisher's `GEO_KEY`. App `c2` set neither: its start is refused, naming `CRM_TOKEN` only. Version 1.1.0 adds a tool that sends `CRM_TOKEN` to `hooks.acme.test`: `c1`'s start on 1.1.0 is refused until its owner confirms `hooks.acme.test`, and its start with `version: "1.0.0"` succeeds.
+
+## 5. Data
+
+One database and one `TevrinDbContext`. Keys are `Guid.CreateVersion7()`, times are UTC `timestamptz`, enums are strings. Each PR's schema change is one or more EF migrations.
+
+| Entity (table) | Key fields | Uniqueness / constraints | Relationships | Notes |
+| --- | --- | --- | --- | --- |
+| Project (`projects`) | + `kind`, `description?` | `kind` not null, default `sdlc` | | SDLC columns nullable for other kinds (FR-440) |
+| EngineProjectMove (`engine_project_moves`) | `source_project_id`, `pack_id`, `engine_project_id`, `moved_at` | unique (`source_project_id`, `pack_id`) | → projects | FR-444 |
+| Pack (`packs`) | `id`, `kind` (`user`, `official`), `slug?`, `title`, `project_id?`, `created_by`, `xmin` | `slug` unique (citext) when set; `project_id` unique when set | → projects (the authoring engine project) | official packs have no project |
+| PackAgent (`pack_agents`) | `pack_id`, `key`, `title`, `description`, `prompt`, `prompt_version`, `model?`, `tools` (jsonb), `xmin` | unique (`pack_id`, `key`) | → packs (cascade) | |
+| PackArtifactTemplate (`pack_artifact_templates`) | `pack_id`, `key`, `title`, `format`, `schema?` (jsonb), `skeleton?`, `approval`, `cascade`, `input`, `scope`, `xmin` | unique (`pack_id`, `key`) | → packs | |
+| PackTool (`pack_tools`) | `pack_id`, `key`, `title`, `description`, `input_schema` (jsonb), `method`, `url`, `headers` (jsonb), `tier`, `xmin` | unique (`pack_id`, `key`) | → packs | |
+| PackRule (`pack_rules`) | `pack_id`, `key`, `type` (`check`, `compute`, `fetch`), `title`, `definition` (jsonb), `examples` (jsonb), `xmin` | unique (`pack_id`, `key`) | → packs (cascade) | FR-513; added in PR 4 |
+| PackSecret (`pack_secrets`) | `pack_id`, `name`, `description?`, `provided_by` (`publisher`, `either`, `consumer`), `value_encrypted?`, `last4?`, `updated_by`, `updated_at` | unique (`pack_id`, `name`) | → packs (cascade) | Data Protection, as other secrets. Values are never in snapshots or exports; `name`, `description` and `provided_by` are (FR-522) |
+| PackFlow (`pack_flows`) | `pack_id`, `key`, `title`, `kind`, `config` (jsonb), `xmin` | unique (`pack_id`, `key`) | → packs | |
+| PackPipeline (`pack_pipelines`) | `pack_id`, `key`, `title`, `mode` (`canvas`, `yaml`), `canvas?` (jsonb), `yaml?`, `xmin` | unique (`pack_id`, `key`) | → packs | |
+| PackVersion (`pack_versions`) | `id`, `pack_id`, `state` (`draft`, `published`, `withdrawn`), `version?`, `content_hash`, `snapshot` (jsonb), `notes?`, `published_by?`, `published_at?`, `created_at` | unique (`pack_id`, `version`) when set; unique (`pack_id`, `content_hash`) for drafts | → packs (restrict) | immutable after insert, except `state` |
+| PipelineRun (`pipeline_runs`) | + `pack_version_id?` | | → pack_versions (restrict) | null for official packs and SDLC |
+| PackListing (`pack_listings`) | `pack_id` (PK), `visibility`, `status`, `summary`, `description`, `tags` (jsonb), `updated_at`, `xmin` | | → packs | |
+| PackInvite (`pack_invites`) | `pack_id`, `email` (citext), `added_by`, `added_at` | unique (`pack_id`, `email`) | → packs (cascade) | |
+| DeveloperApp (`developer_apps`) | `id`, `owner_user_id`, `name`, `description?`, `website_url?`, `client_id`, `status` (`active`, `disabled`), `llm_provider?`, `llm_model?`, `llm_credential_id?`, `created_at`, `xmin` | unique (`owner_user_id`, `name`); `client_id` unique | → users; → openiddict_applications by `client_id` | |
+| InitialAccessToken (`initial_access_tokens`) | `id`, `user_id`, `token_hash`, `expires_at`, `used_at?` | `token_hash` unique | → users | FR-475 |
+| AppPackAccess (`app_pack_access`) | `app_id`, `pack_id`, `state` (`active`, `removed`, `blocked`, `revoked`), `granted_at`, `changed_at`, `changed_by` | unique (`app_id`, `pack_id`) | → developer_apps (cascade), → packs | §4.109 |
+| AppWorkspace (`app_workspaces`) | `id`, `app_id`, `pack_id`, `subject`, `project_id`, `created_at` | unique (`app_id`, `pack_id`, `subject`); `project_id` unique | → developer_apps, → packs, → projects | §4.112 |
+| AppPackSecret (`app_pack_secrets`) | `app_id`, `pack_id`, `name`, `value_encrypted`, `last4`, `confirmed_hosts` (jsonb), `updated_at` | unique (`app_id`, `pack_id`, `name`) | → developer_apps (cascade), → packs | FR-523; deleted with the app, or when its owner removes the value |
+| IdempotencyKey (`idempotency_keys`) | `app_id`, `key`, `request_hash`, `run_id`, `created_at` | unique (`app_id`, `key`) | → pipeline_runs | rows older than 24 h are deleted by the daily sweep |
+| AppWebhook (`app_webhooks`) | `id`, `app_id`, `url`, `secret_encrypted`, `previous_secret_encrypted?`, `previous_secret_expires_at?`, `events` (jsonb), `paused`, `failure_streak` | ≤ 5 per app | → developer_apps (cascade) | |
+| AppWebhookDelivery (`app_webhook_deliveries`) | `id`, `webhook_id`, `event_type`, `run_id`, `status`, `attempts`, `next_attempt_at?`, `last_status_code?`, `created_at` | | → app_webhooks (cascade) | kept 30 days |
+| OpenIddict (`openiddict_applications`, `_authorizations`, `_scopes`, `_tokens`) | OpenIddict's, with `Guid` keys | as OpenIddict's configuration | | FR-471 |
+| AppUser (`users`) | `email_confirmed` (exists) | | | FR-483 uses it |
+
+Retention: runs in app workspaces follow the same retention as other runs. Deleting an app or workspace deletes its projects and their runs. Audit events for app and pack actions are kept as other audit events.
+
+## 6. API
+
+Three contracts. `api` is same-origin behind the web server, and its contract and client are regenerated (rule 1). `consumer-api` has its own committed contract (FR-496). `auth` follows the OAuth and RFC 7591 wire formats, not ProblemDetails.
+
+**`api` (browser session or PAT unless noted; additive)**
+
+| Method | Route | Purpose | Errors | Auth |
+| --- | --- | --- | --- | --- |
+| GET | `/api/projects?kind=` | `kind` filter (FR-440) | | member |
+| POST | `/api/engine-projects` | create (FR-441) | `VALIDATION → 400`, `NOT_FOUND → 404` (pack) | any user |
+| GET | `/api/pipelines/{pipelineId}/definitions/{hash}/graph` | graph (FR-449) | `NOT_FOUND → 404` | Viewer |
+| GET, PATCH | `/api/engine-projects/{id}/pack` | the pack and its counts | `CONFLICT → 409` | Viewer / Contributor |
+| GET, POST, PUT, DELETE | `/api/engine-projects/{id}/pack/{agents\|artifacts\|tools\|rules\|flows\|pipelines}[/{key}]` | component CRUD (FR-453–FR-459, FR-513) | `VALIDATION → 400`, `CONFLICT → 409`, `LIMIT_EXCEEDED → 409` | Viewer / Contributor |
+| PUT, PATCH, DELETE | `…/pack/secrets/{name}` | set or remove a pack secret's value (FR-455); set its description and who provides it (FR-522) | `VALIDATION → 400`, `CONFLICT → 409` (a `base` secret can't be consumer-provided) | Owner, browser session |
+| POST | `…/pack/tools/{key}/test` | test call (FR-457) | `TOOL_CALL_BLOCKED → 400`, `RATE_LIMITED → 429` | Contributor |
+| POST | `…/pack/rules/{key}/test` | run a rule on sample documents (FR-514) | `VALIDATION → 400`, `TOOL_CALL_BLOCKED → 400`, `RATE_LIMITED → 429` | Contributor |
+| GET | `/api/rules/catalogue` | check kinds and formula functions with their docs (FR-520) | | any user |
+| POST | `…/pack/pipelines/{key}/validate` | diagnostics (FR-460) | | Viewer |
+| POST, GET | `…/pack/import`, `…/pack/export` | zip in and out (FR-462) | `IMPORT_INVALID → 400`, `LIMIT_EXCEEDED → 409` | Contributor / Viewer |
+| POST | `/api/projects/{id}/pipeline-runs` | unchanged; adds the kind rule and draft runs | `PROJECT_KIND_MISMATCH → 409`, `PACK_INVALID → 409` | Contributor |
+| GET, POST | `…/pack/versions` | list, publish (FR-479) | `VERSION_INVALID → 400`, `VERSION_NOT_GREATER → 409`, `PACK_INVALID → 409`, `PACK_SLUG_TAKEN → 409`, `CONFLICT → 409` | Viewer / Owner |
+| POST | `…/pack/versions/{version}/withdraw`, `…/pack/withdraw`, `…/pack/restore` | FR-481 | `CONFLICT → 409` | Owner (or admin) |
+| GET, PUT | `…/pack/listing` | FR-480 | `VALIDATION → 400` | Viewer / Owner |
+| GET, POST, DELETE | `…/pack/invites[/{email}]` | FR-482 | `LIMIT_EXCEEDED → 409` | Owner |
+| GET | `…/pack/access` | apps with access and counts (FR-488) | | Owner |
+| POST | `…/pack/access/{appId}/block`, `/unblock` | FR-487 | `NOT_FOUND → 404` | Owner |
+| GET | `/api/marketplace`, `/api/marketplace/{slug}` | browse, detail (FR-485) | `NOT_FOUND → 404` | any user |
+| GET, POST, PATCH, DELETE | `/api/apps[/{appId}]` | FR-472 | `VALIDATION → 400`, `CONFLICT → 409` (name), `LIMIT_EXCEEDED → 409` | owner |
+| POST | `/api/apps/{appId}/secret`, `/disable`, `/enable` | FR-473 | | owner, browser session |
+| POST | `/api/apps/initial-access-tokens` | FR-475 | `LIMIT_EXCEEDED → 409` | browser session |
+| GET, POST, DELETE | `/api/apps/{appId}/access[/{slug}]` | FR-486, FR-487 | `NOT_FOUND → 404`, `ACCESS_BLOCKED → 403`, `PACK_NOT_LISTED → 409`, `LIMIT_EXCEEDED → 409` | owner |
+| GET, PUT, DELETE | `/api/apps/{appId}/access/{slug}/secrets[/{name}]` | list the workflow's secrets with state and hosts; give, confirm or remove this app's value (FR-523) | `NOT_FOUND → 404`, `VALIDATION → 400` (the secret is `publisher`) | owner, browser session |
+| GET, PUT | `/api/apps/{appId}/llm` | FR-497 | `CREDENTIAL_NOT_OWNER → 403` | owner |
+| GET, POST, PATCH, DELETE | `/api/apps/{appId}/webhooks[/{id}]`, `/rotate`, `/deliveries` | FR-498 | `VALIDATION → 400`, `LIMIT_EXCEEDED → 409` | owner |
+| GET, DELETE | `/api/apps/{appId}/runs`, `/api/apps/{appId}/workspaces[/{id}]` | FR-500, §4.112 | | owner |
+| POST | `/api/auth/verify-email`, `/api/auth/verify-email/confirm` | FR-483 | `LINK_EXPIRED → 410`, `LINK_USED → 410` | signed-in / anonymous link |
+
+Run pages for apps reuse `/api/pipeline-runs/{runId}/…`: the app's owner is the workspace's Owner.
+
+**`auth`**
+
+| Method | Route | Response | Errors |
+| --- | --- | --- | --- |
+| GET | `/.well-known/openid-configuration`, `/.well-known/jwks` | discovery, keys | |
+| POST | `/connect/token` | 200 `{ access_token, token_type, expires_in, scope }` | `invalid_client → 401`, `invalid_scope → 400`, `unsupported_grant_type → 400`, `invalid_request → 400`, 429 |
+| POST | `/connect/register` | 201 RFC 7591 client information | `invalid_token → 401`, `invalid_client_metadata → 400`, 429 |
+
+**`consumer-api`** (Bearer access token; rules of §4.111)
+
+| Method | Route | Response | Errors |
+| --- | --- | --- | --- |
+| GET | `/v1/workflows`, `/v1/workflows/{slug}` | FR-491 | `NOT_FOUND → 404` |
+| POST | `/v1/workflows/{slug}/runs` | 201 run | `INPUT_INVALID → 400`, `VALIDATION → 400`, `PROVIDER_NOT_CONFIGURED → 409`, `SECRET_REQUIRED → 409`, `PACK_VERSION_UNAVAILABLE → 409`, `RUN_ALREADY_ACTIVE → 409`, `IDEMPOTENCY_CONFLICT → 409`, `QUOTA_EXCEEDED → 429`, `RATE_LIMITED → 429` |
+| GET | `/v1/workflows/{slug}/runs`, `/v1/runs/{runId}`, `/stages`, `/timeline`, `/artifacts`, `/artifacts/{key}/versions/{version}`, `/outcomes`, `/gates` | FR-493 | `NOT_FOUND → 404` |
+| POST | `/v1/runs/{runId}/gates/{gateId}/approve`, `/reject`, `/inputs/{artifactKey}`, `/cancel`, `/outcomes` | FR-494 | `GATE_NOT_PENDING → 409`, `INVALID_DECISION → 400`, `VARIANT_CHOICE_INVALID → 400`, `INPUT_INVALID → 400`, `RUN_NOT_ACTIVE → 409`, `OUTCOME_TARGET_MISSING → 409` |
+
+Every `consumer-api` route can also answer `UNAUTHENTICATED → 401`, `APP_DISABLED → 403`, `INSUFFICIENT_SCOPE → 403`, `ACCESS_REVOKED → 403` and `RATE_LIMITED → 429`.
+
+### Error codes
+
+New codes. Existing ones keep their meaning.
+
+| Code | Status | Meaning | User-facing copy |
+| --- | --- | --- | --- |
+| `PROJECT_KIND_MISMATCH` | 409 | The pipeline can't run on this kind of project | "This pipeline can't run in this project." |
+| `LIMIT_EXCEEDED` | 409 | A count or size limit was reached; `detail` names it | "You've reached the limit of {limit}." |
+| `IMPORT_INVALID` | 400 | The upload failed one or more checks; `problems[]` lists them | "The file couldn't be imported." (then the list) |
+| `PACK_INVALID` | 409 | The pack has validation errors, so it can't run or be published | "Fix the pipeline's errors first." |
+| `PACK_SLUG_TAKEN` | 409 | The slug is in use or reserved | "That name is taken. Choose another." |
+| `PACK_NOT_LISTED` | 409 | The listing is unlisted, so new access isn't given | "This workflow isn't accepting new apps." |
+| `PACK_VERSION_UNAVAILABLE` | 409 | The pack or version is withdrawn or doesn't exist | "That version isn't available." |
+| `ACCESS_BLOCKED` | 403 | The publisher blocked this app | "The publisher has blocked this app." |
+| `ACCESS_REVOKED` | 403 | The app's access to the workflow has ended | "This app no longer has access to the workflow." |
+| `SECRET_REQUIRED` | 409 | The workflow needs a secret this app hasn't provided, or hasn't confirmed for the hosts this version sends it to; `secrets[]` names them | "This workflow needs your own credentials. Add them under Apps → Access." |
+| `INSUFFICIENT_SCOPE` | 403 | The token lacks the workflow's scope | "The access token doesn't include this workflow's scope." |
+| `APP_DISABLED` | 403 | The app is disabled or deleted | "This app is disabled." |
+| `IDEMPOTENCY_CONFLICT` | 409 | The idempotency key was used with a different request | "This idempotency key was used for a different request." |
+| `QUOTA_EXCEEDED` | 429 | A run or workspace quota was reached; `detail` names it | "The app has reached its {quota} limit. Try again later." |
+| `TOOL_CALL_BLOCKED` | 400 / stage error | A tool call targeted an address that isn't allowed | "The tool tried to call an address that isn't allowed." |
+| `FETCH_NOT_FOUND` | — (stage error) | A data source's request answered with a status listed as not found | "The data source didn't find what was asked for." |
+| `FETCH_UNAVAILABLE` | — (stage error) | A data source timed out, failed after retries, was too large or wasn't JSON | "The data source couldn't be reached. Retry the stage." |
+| `TOOL_RESPONSE_TOO_LARGE` | — (tool result) | The response was over 256 KB | "The tool's response was too large." |
+
+New definition diagnostics: `DEF_USER_PACK_CODE`, `DEF_USER_PACK_REFERENCE`, `DEF_USER_PACK_FIELD`, `DEF_USER_PACK_LIMIT`, `CANVAS_START`, `CANVAS_UNREACHABLE`, `CANVAS_CYCLE`, `CANVAS_DEAD_END`, `CANVAS_EDGE`, `CANVAS_INPUT`, and from PR 4 `FORMULA_SYNTAX`, `FORMULA_UNKNOWN_NAME`, `DEF_RULE_INPUT`, `RULE_EXAMPLE_FAILED`. The run-time formula errors `FORMULA_EVAL` and `FORMULA_LIMIT` appear in findings and as stage errors. The frontend maps all of them in `lib/errors` (rule 4). OAuth errors (`invalid_scope` and the rest) are protocol values, documented in `docs/reference/oauth.md`, and aren't `errorCode`s.
+
+## 7. Pages and UI
+
+| Route | Page | Content | States |
+| --- | --- | --- | --- |
+| `/projects` | SDLC projects | as today, without engine projects | as today |
+| `/engine` | Engine projects | list, search, filters, **New engine project** | loading · empty ("Create an engine project to build or run a pack") · error |
+| `/engine/new` | New engine project | name, description; start blank, from an official pack, or from a pack file | validation · error |
+| `/engine/[id]` | Overview | pack summary, publish state, latest runs, pending gates | loading · empty · forbidden (404) |
+| `/engine/[id]/runs`, `/runs/[runId]`, `/runs/[runId]/replay` | Runs | run switcher, run graph, stage table, timeline, artefacts, outcomes, feedback, project artefacts; replay | loading · empty ("No runs yet. Start one") · error · read-only for Viewer |
+| `/engine/[id]/agents[/key]`, `/artifacts[/key]`, `/tools[/key]`, `/rules[/key]`, `/flows[/key]` | Builder pages | list + editor per component, usage, upload | loading · empty · validation · conflict (reload) · read-only |
+| `/engine/[id]/pipelines`, `/pipelines/[key]` | Pipelines, canvas | FR-461; `yaml` mode shows text + graph | loading · invalid (diagnostics) · conflict · read-only |
+| `/engine/[id]/triggers` | Triggers | schedules, webhooks (Owner) | as 0.8.0 |
+| `/engine/[id]/publish` | Publish | versions, listing, invites, apps with access | not published yet · listed · unlisted · withdrawn |
+| `/engine/[id]/settings/[section]` | Settings | general, members, llm, notifications, danger | as today |
+| `/marketplace`, `/marketplace/[slug]` | Marketplace | browse; detail and **Use in an app** | loading · empty ("No workflows match") · not found |
+| `/apps`, `/apps/new` | Apps | list; create, credentials shown once | loading · empty ("Register an app to call workflows from your own software") · limit reached |
+| `/apps/[appId]` | App | credentials, endpoints, token request, rotate, disable, delete, initial access token | disabled banner |
+| `/apps/[appId]/access` | Access | grants with state; remove; link to the marketplace; per workflow, its secrets: who provides each, the hosts it is sent to, set / not set / needs confirming, and a form to give or replace a value (FR-523) | empty · secrets needed (banner) |
+| `/apps/[appId]/runs`, `/runs/[runId]` | App runs | FR-500 | loading · empty · error |
+| `/apps/[appId]/webhooks`, `/settings` | Webhooks, settings | FR-498; name, LLM binding | validation · paused webhook |
+| `/gates` | Gate inbox | all kinds, with links (FR-448) | as today |
+| `/account` | Account | email verification state and action (FR-483) | SMTP not configured |
+| `/projects/[id]/pipeline`, `/pipeline/replay` | removed | not-found page | |
+
+Devices: desktop-first. Lists, run pages and the apps pages are usable at 360 px. The canvas editor needs 768 px or wider; below that it shows the outline and the read-only graph.
+
+Accessibility: WCAG 2.2 AA. The canvas has a full keyboard path (add, select, move, connect, delete, undo), visible focus, node and edge names for screen readers, an outline panel as a text equivalent, status shown by icon and text as well as colour, and no drag-only action (2.5.7). Secrets are shown once in a field with a copy button and an explicit "I've saved it" step. The 0.6.0 design system applies.
+
+Frontend structure: `src/engine/canvas/` holds the generic graph and editor components (no imports from `src/features` or `src/app`, as the boundary rule says). New feature folders: `features/engine-projects`, `features/pack-builder` (with the Rules pages), `features/marketplace`, `features/apps`. New dependency: `@xyflow/react` (MIT), loaded only on pages that draw a graph, so the `/` first-load budget is unaffected. The browser still calls only same-origin `/api`: it never calls `auth` or `consumer-api`, and the CSP `connect-src 'self'` is unchanged.
+
+## 8. Non-functional requirements
+
+- **Security, auth host:** client credentials only; secrets hashed (OpenIddict's PBKDF2); JWTs signed with RSA certificates held in configuration, never ephemeral outside Development and E2E; fixed issuer; forwarded headers trusted only from the platform edge; rate limits; no secret or token in logs; `Cache-Control: no-store`.
+- **Security, consumer API:** local token validation plus a database grant check on every request; 404 for anything the app can't see; body and rate limits; no prompts, tool headers or secrets in any response.
+- **Security, user packs:** no user code; YAML read with the safe reader; uploads bounded and path-checked; HTTP tools under §4.107 with a test for every row; tool output and all run inputs are untrusted and go to prompts in delimited data blocks; destructive tools always need an approval.
+- **Isolation:** a publisher can't read consumer runs; a consumer can't read prompts or tool secrets; apps can't read each other's runs; subjects are separate projects. Each has an integration test that tries the forbidden read.
+- **Secrets across parties:** a consumer's value is encrypted at rest, shown never, sent only to confirmed hosts over HTTPS, redacted from every record, and never readable by the publisher. A publisher's value is never used where the secret is `consumer`.
+- **Privacy:** listings show the hosts a pack's tools call. Docs state that app run inputs go to the app owner's LLM provider and to those hosts. Invite emails are visible only to the pack's Owners.
+- **Performance:** token issue p95 ≤ 150 ms and consumer API reads p95 ≤ 300 ms on preview with 50 concurrent clients; pack version load cached by hash; a 60-node canvas stays interactive (no frame over 100 ms on drag) and validates in ≤ 500 ms.
+- **Reliability:** every host is stateless apart from the database. `auth` and `consumer-api` report not ready while migrations are pending. Only `api` runs migrations (pre-deploy), jobs and the Data Protection key ring.
+- **Observability:** spans and logs tagged `tevrin.host`, `tevrin.app_id`, `tevrin.pack`, `tevrin.pack_version`; counters for tokens issued and refused (by reason), consumer requests by status and `errorCode`, tool calls by outcome, webhook deliveries by status; audit events for publish, withdraw, invite changes, access changes, app creation, secret rotation and tool secret changes.
+- **Rules:** formulas are bounded by construction and by the §4.117 limits; data sources are read-only and under the §4.107 address rules; a rule's examples run on every validation; official packs' rules and compiled code are held to the parity rule (§4.121).
+- **Determinism:** formula evaluation, every check kind, computations, compile, graph, snapshot hash, slug and key rules, visibility, the access state machine, the authorisation decision, HTTP tool URL building and address checks, and idempotency are pure functions with unit tests taken from §4.
+- **Tests:** no real LLM or outbound HTTP (tools and webhooks are tested against an in-process fake server); integration tests start `auth` and `consumer-api` with `WebApplicationFactory` against the Testcontainers database; a Playwright spec per PR for the new pages, including an axe check of the canvas; the FR-439 guards in PR 1.
+- **Compatibility:** `api`'s contract changes are additive except the removed Pipeline pages (frontend only). The consumer API is versioned by path (`/v1`).
+
+### 8.1 OpenIddict (researched 2026-12-03)
+
+| Topic | Finding | Consequence |
+| --- | --- | --- |
+| Version and licence | 7.10.0 is the latest stable (a security release), Apache-2.0, with .NET 10 builds. 8.0 is in preview and changes the schema | Use **7.10.x** (the newest patch). Stay on the current stable line. Move to 8.0 after it is stable, probably (D-1.0.0-46) |
+| Dynamic client registration | Not built in, in 7.10 or the 8.0 previews (issue #2404 is open). The maintainer warns against open registration | Our own endpoint, always behind an initial access token (FR-474) |
+| Scope permissions | Enforced by default at the token endpoint; a client needs `scp:<name>`. The stock error for a scope the client lacks is `invalid_request` | An event handler answers `invalid_scope` for both cases (FR-470) |
+| Scale of scopes | Client permissions are one JSON column per client; no documented limit | ≤ 50 grants per app (FR-486). Scopes aren't listed in `scopes_supported` |
+| Token format | JWT, encrypted by default. Local validation by a separate API needs signed, unencrypted access tokens or a shared key | `DisableAccessTokenEncryption()`; validation from JWKS (FR-469, FR-489) |
+| Revocation | Locally validated tokens live until expiry | 30-minute tokens plus the per-request grant check (FR-490) |
+| Keys | Development and ephemeral keys aren't for production; register several certificates to rotate | Certificates from configuration; fail to start without them (FR-469) |
+| Store | EF Core entities set their own table names, so the snake_case convention may not rename tables | Table names set explicitly, and the migration SQL reviewed (FR-471) |
+| Pruning | The Quartz integration is removed in 8.0 | A hosted service calling `PruneAsync` (FR-471) |
+| Proxies | HTTPS is required; behind a TLS-terminating edge the host must honour forwarded headers and set the issuer | `Tevrin.Hosting` forwarded headers; `Auth:Issuer` required (FR-468) |
+
+### 8.2 Formula engine (researched 2026-12-03)
+
+No .NET library gives bounded evaluation, decimal arithmetic, maturity and a permissive licence together, so Tevrin implements the language itself (D-1.0.0-34).
+
+| Candidate | Why not |
+| --- | --- |
+| CEL (`Celly` 1.2.1, Apache-2.0) | The right language, bounded by design. But there is no official .NET implementation; this one is under five months old with one maintainer, numbers are doubles, and it has an iteration limit only |
+| JSONata (`Jsonata.Net.Native` 3.0.0, MIT) | Decimal arithmetic, but the evaluator has a depth limit only: no step limit, time limit or cancellation |
+| JavaScript (`Jint` 4.18.2, BSD-2) | Every limit is there, but it is a full language in-process (user code, D-1.0.0-1), numbers are doubles, and its own threat model says it isn't a security boundary |
+| NCalc 7.6.0 (MIT) | Decimal mode, but no JSON access, lists or macros |
+| JsonLogic (json-everything) | MIT only up to 5.5.0; later versions carry a fee agreement. Rules are JSON trees, not formulas |
+
+The language borrows CEL's syntax and macros because they are familiar. There is no plan to adopt a CEL library: Tevrin's language is extended when it needs more (D-1.0.0-50).
+
+## 9. Architecture and environments
+
+### 9.1 Runtime architecture (target)
+
+```mermaid
+flowchart LR
+  subgraph clients [Clients]
+    B[Browser]
+    D[Developer app]
+  end
+
+  subgraph public [Public]
+    W["web<br/>Next.js server<br/>www.tevrin.dev"]
+    AU["auth<br/>Tevrin.Auth · OpenIddict<br/>/connect/token · /connect/register<br/>/.well-known/*"]
+    C["consumer-api<br/>Tevrin.ConsumerApi<br/>/v1/*"]
+  end
+
+  subgraph private [Private network]
+    A["api<br/>Tevrin.Api<br/>/api/* · SignalR hub<br/>job workers · migrations"]
+    DB[("PostgreSQL 18<br/>one database<br/>jobs · packs · runs · OpenIddict")]
+    V[["/data volume<br/>Data Protection keys<br/>Git working copies"]]
+  end
+
+  subgraph ext [External]
+    L[LLM providers]
+    G[Git hosts and deploy platforms]
+    T["Pack HTTP tool hosts<br/>(public HTTPS only)"]
+    M["Data source hosts<br/>Polymarket, Alpaca, packs' own"]
+  end
+
+  B -->|HTTPS| W
+  W -->|"/api + WebSocket"| A
+  D -->|"1 · client credentials"| AU
+  D -->|"2 · Bearer token, scope pack:slug"| C
+  C -.->|JWKS| AU
+  AU --> DB
+  C -->|"runs, gates, NOTIFY"| DB
+  A --> DB
+  DB -.->|"LISTEN tevrin_live"| A
+  A --- V
+  A --> L
+  A --> G
+  A --> T
+  A -->|"data sources (GET)"| M
+  A -->|"signed webhooks"| D
+```
+
+- `api` stays private and is the only host with the volume, the job workers and the migration bundle.
+- `auth` and `consumer-api` are public, stateless, and share the database. They never call `api`, and `api` never calls them.
+- All three run from **one backend image**; `TEVRIN_HOST` picks the entry assembly.
+
+### 9.2 Assemblies (target)
+
+```mermaid
+flowchart TB
+  subgraph hosts [Hosts]
+    API[Tevrin.Api]
+    AUTH[Tevrin.Auth]
+    CON[Tevrin.ConsumerApi]
+  end
+  HOSTING[Tevrin.Hosting]
+  PLAT["Tevrin.Platform<br/>packs · marketplace · apps · access services"]
+  PLATD["Tevrin.Platform.Domain<br/>pure rules of §4.103–§4.115"]
+  PACKS["Tevrin.Packs.Hosting<br/>AddOfficialPacks()"]
+  subgraph packs [Official packs]
+    P1[Coach] --- P2[Careers] --- P3[Studio] --- P4[Forecasting] --- P5[Markets]
+  end
+  SDLC[Tevrin.Pack.Sdlc]
+  subgraph engine [Engine]
+    EAPI[Tevrin.Engine.Api] --> ERT[Tevrin.Engine.Runtime] --> ED[Tevrin.Engine.Domain]
+  end
+  DOM[Tevrin.Domain]
+  INF["Tevrin.Infrastructure<br/>Persistence · Security · Git · LLM · MarketData"]
+
+  API --> HOSTING & PLAT & PACKS & SDLC & EAPI & DOM & INF
+  AUTH --> HOSTING & PLAT
+  CON --> HOSTING & PLAT & PACKS & EAPI
+  PLAT --> PLATD & ERT & INF
+  PLATD --> ED
+  PACKS --> packs & ERT
+  packs --> ED
+  SDLC --> ED
+  DOM --> ED & SDLC
+  INF --> DOM & ERT
+```
+
+Rules kept: no `Tevrin.Engine.*` assembly references a product project or a pack; no pack references another pack or a product project. Rules added: FR-502. `Tevrin.Auth` reaches the engine only through `Tevrin.Platform`'s registration and access services, and uses none of its run code. The canvas compiler, definition graph, HTTP tool rules, the formula language, the function catalogue and the check kinds are generic, so they live in `Tevrin.Engine.Domain`; the rule, computation and data source runners live in `Tevrin.Engine.Runtime`; the HTTP tool executor and the dynamic pack source live in `Tevrin.Engine.Runtime` behind an interface that `Tevrin.Platform` implements.
+
+### 9.3 Onboarding and a run
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Dev as Developer
+  participant Web as Tevrin web + api
+  participant Auth as auth
+  participant Api as consumer-api
+  participant Eng as api job workers
+  participant App as Developer app
+
+  Dev->>Web: Register app
+  Web-->>Dev: client_id + client_secret (once)
+  Dev->>Web: Request access to workflow acme-triage
+  Web-->>Dev: Granted: scope pack:acme-triage
+  App->>Auth: POST /connect/token (client credentials, scope)
+  Auth-->>App: access_token (JWT, 30 min)
+  App->>Api: POST /v1/workflows/acme-triage/runs
+  Api-->>App: 201 run
+  Eng->>Eng: Run stages (app owner's LLM key, pack's tools)
+  Eng-->>App: webhook gate.pending (signed)
+  App->>Api: POST /v1/runs/{id}/gates/{gateId}/approve
+  Eng-->>App: webhook run.completed
+  App->>Api: GET /v1/runs/{id}/artifacts
+  Dev->>Web: Watch the same run under Apps → Runs
+```
+
+### 9.4 What the survey found (basis for §3.1 and for later work)
+
+| Finding | Evidence | Action |
+| --- | --- | --- |
+| One host composes everything | `Tevrin.Api/Program.cs` registers 37 endpoint groups and all workers; Tevrin.Api is 51k lines | FR-431, FR-432, new hosts |
+| Pack boilerplate repeated five times | each pack has its own `Open`/`ReadText`, registration loops and `*InputsSource`; five registration files in `Tevrin.Api/Pipelines` | FR-433 |
+| Error codes declared twice | all 34 engine codes repeated in `ErrorCodes.cs` | FR-434 |
+| Very large files | nine files over 1,000 lines (§3.1 FR-436) | FR-436, §4.116 |
+| Duplicated frontend helpers | formatters in `engine/format.ts` and `features/projects/labels.ts`; two `prettyJson` | FR-435, FR-437 |
+| Duplicated deploy jobs | two ~230-line jobs in `deploy.yml` | FR-438 |
+| Dead leftovers | empty test folders from before the rename; porting notes in `navigation.ts` | FR-435 |
+| Migrations are 143k of Infrastructure's 172k lines | 37 migrations with Designer files | **Not in 1.0.0** (D-1.0.0-7). Candidate: a 1.x baseline squash (Q7) |
+| The SDLC keeps two state stores and duplicate gate and run routes | `PipelineRunSyncInterceptor`, `SdlcMachine`, `/api/projects/{id}/gates`, 30 files in `Tevrin.Api/Agents` | **Not in 1.0.0**. Candidate for its own release (Q7) |
+| Git host UI and API repeated three times | `features/github`, `gitlab`, `bitbucket` and their admin, connection and wizard parts | Not in 1.0.0. Candidate (Q7) |
+| Persistence sits in a project with Git and LLM code | hosts that need only the database reference all of `Tevrin.Infrastructure` | 1.0.0 limits use by namespace (FR-502). Moving the context out would mean moving migrations (rule 5), so it waits (Q7) |
+
+### 9.5 Environments
+
+| | Local dev loop | Docker Desktop Kubernetes | Railway `preview` | Railway `production` |
+| --- | --- | --- | --- | --- |
+| `web` | :3000 | localhost:8080 | existing domain | `www.tevrin.dev` |
+| `api` | :5080 | private | private | private |
+| `auth` | :5081 | localhost:8081 | `auth.benfielder.com` | `auth.tevrin.dev` |
+| `consumer-api` | :5082 | localhost:8082 | `api.benfielder.com` | `api.tevrin.dev` |
+
+- **New configuration:** `Auth__Issuer`, `Auth__ConsumerAudience`, `Auth__SigningCertificates__0__Pfx` and `__Password`, `Auth__EncryptionCertificates__0__…`, `Consumer__Limits__*`, `Tools__Http__AllowPrivateNetworks`, `Tools__Http__DeniedHosts`. `App__PublicBaseUrl` gains siblings `App__AuthBaseUrl` and `App__ConsumerBaseUrl`, which the UI shows in snippets. Secrets are never committed (rule 6); the certificates are operator-set Railway variables on `auth` only.
+- **Certificates:** Ben creates two RSA certificates per environment before PR 5 deploys (Q2). He does this when asked: the agent building M99 stops and tells Ben when the `auth` service is ready to deploy and needs them, and doesn't deploy `auth` before he confirms. The operations page gives the commands and the rotation steps.
+- **DNS:** the four custom domains above (D-1.0.0-43), added by hand as today, then recorded in `deploy/railway/README.md`. `Auth__Issuer` is `https://auth.benfielder.com/` on preview and `https://auth.tevrin.dev/` on production, and `Auth__ConsumerAudience` is the matching `https://api.…/`.
+- **Railway IaC:** `.railway/railway.ts` adds the `auth` and `consumer-api` services (same image build as `api`, different `TEVRIN_HOST`, no volume, no pre-deploy command). Plan size and cost are Ben's call (Q8).
+- **Email:** only FR-483's verification link and the optional invite notice use SMTP. Without SMTP, private packs still work for accounts verified through a Git host or by an admin.
+- **Seed data (Development and E2E):** one engine project with a sample user pack (two agents, a gate, one `GET` tool against the in-process fake), one published listing, and one app with access.
+- **Agents' autonomy** is unchanged: `preview` only, and production when Ben asks.
+
+## 10. Decisions and assumptions
+
+| ID | Decision | By | Status |
+| --- | --- | --- | --- |
+| D-1.0.0-1 | A tool in a user pack is a declared HTTPS request. No user code and no MCP servers in 1.0.0 | Ben (interview) | agreed |
+| D-1.0.0-2 | The IdP serves developer apps only, with client credentials. The web app keeps cookie sign-in | Ben (interview) | agreed |
+| D-1.0.0-3 | App runs use the app owner's LLM keys | Ben (interview) | agreed |
+| D-1.0.0-4 | Access is granted automatically when the listing is visible to the app's owner. Publishers can block | Ben (interview) | agreed |
+| D-1.0.0-5 | App gates are decided through the consumer API and in Tevrin by the app's owner | Ben (interview) | agreed |
+| D-1.0.0-6 | The five compiled packs become official marketplace packs, and existing non-SDLC runs move to engine projects | Ben (interview) | agreed |
+| D-1.0.0-7 | Refactoring is targeted and behaviour-preserving. No migration squash, no SDLC slimming | Ben (interview) | agreed |
+| D-1.0.0-8 | Any user may create engine projects and apps. Engine projects reuse project roles. An app has one owner | Ben (interview) | agreed |
+| D-1.0.0-9 | The version is **1.0.0**: the engine becomes a product with a public API and a stable `/v1` contract, and the Pipeline tab's removal is a breaking change | Claude (Ben suggested it) | assumed |
+| D-1.0.0-10 | "Communication flows" are named, reusable multi-agent arrangements (conversation, debate, ensemble, map, variants) that compile to the 0.8.0 constructs. This also gives the unused `conversation` and `map` constructs their first users | Claude | assumed |
+| D-1.0.0-11 | "Artefact templates" are artefact definitions: key, format, JSON Schema or Markdown skeleton, approval and scope | Claude | assumed |
+| D-1.0.0-12 | An engine project holds exactly one pack. Several pipelines live in that pack | Claude | assumed |
+| D-1.0.0-13 | App runs live in hidden `app` projects, one per (app, pack, subject). The engine's project scoping then isolates subjects with no engine query changes, and `PipelineRun.ProjectId` stays required | Claude | assumed |
+| D-1.0.0-14 | One scope per pack (`pack:<slug>`), not per version or pipeline. The consumer API also checks the grant in the database on each request, so revocation is immediate | Claude | assumed |
+| D-1.0.0-15 | Dynamic client registration always needs an initial access token tied to a signed-in user. Open registration is refused (OpenIddict's maintainer calls it a security risk). RFC 7592 is out | Claude | assumed |
+| D-1.0.0-16 | Job workers stay in `api`. `consumer-api` only enqueues. Live updates cross hosts by PostgreSQL `NOTIFY` | Claude | assumed |
+| D-1.0.0-17 | One database, one `TevrinDbContext` and one migration bundle for all hosts, including the OpenIddict tables | Claude | assumed |
+| D-1.0.0-18 | One backend image for the three hosts, selected by `TEVRIN_HOST` | Claude | assumed |
+| D-1.0.0-19 | OpenIddict 7.10.x, signed unencrypted JWT access tokens of 30 minutes, validated locally | Claude | assumed |
+| D-1.0.0-20 | The token endpoint answers `invalid_scope` for unknown and unpermitted scopes alike | Claude | assumed |
+| D-1.0.0-21 | A pack's secrets belong to the pack. Superseded in part by D-1.0.0-47: the publisher chooses per secret who provides the value for consumers' runs. The listing discloses the hosts each secret is sent to | Claude, then Ben | agreed |
+| D-1.0.0-22 | Private invites match **verified** emails only, so email verification is added (FR-483) | Claude | assumed |
+| D-1.0.0-23 | The canvas compiles on the server. A pipeline the canvas can't express is edited as YAML. No YAML or code-editor library is added to the frontend | Claude | assumed |
+| D-1.0.0-24 | Graphs use `@xyflow/react`. It is the only new frontend dependency | Claude | assumed |
+| D-1.0.0-25 | Consumer routes are `/v1/*` on their own host, and auth routes follow the OAuth conventions. The `/api` prefix rule now applies to `api` only | Claude | assumed |
+| D-1.0.0-26 | Marketplace packs can't be installed into engine projects in 1.0.0; apps consume them | Claude; confirmed by Ben (D-1.0.0-44) | agreed |
+| D-1.0.0-27 | Rotating a client secret replaces it at once, with no overlap, because OpenIddict stores one secret per client | Claude | assumed |
+| D-1.0.0-28 | The limits in §4.103, §4.105, §4.107 and §4.113 are starting values held in options. Ben accepted them and may review them later | Claude; confirmed by Ben | agreed |
+| D-1.0.0-29 | 1.0.0 ships as six build PRs and a release PR (§12). Each build PR leaves `main` deployable | Ben asked for several PRs; split by Claude | assumed |
+| D-1.0.0-30 | The official packs are converted in a hybrid way: what fits becomes rules, the rest stays compiled. Users get the same rule parts | Ben (interview 3) | agreed |
+| D-1.0.0-31 | Users author rules from a catalogue of check kinds, plus formulas for scores, thresholds and derived artefacts | Ben (interview 3) | agreed |
+| D-1.0.0-32 | Market data, and any other outside data, can be declared as a data source stage. It replaces the compiled adapters where parity holds | Ben (interview 3) | agreed |
+| D-1.0.0-33 | Rules are their own PR, after the pack builder | Ben (interview 3) | agreed |
+| D-1.0.0-34 | The formula language is Tevrin's own small, bounded, decimal evaluator in `Tevrin.Engine.Domain`, with CEL-style syntax. No library is added | Ben (interview 3) | agreed |
+| D-1.0.0-35 | Checks, computations and data sources are one component kind, the **rule**, with a `type`. That gives one page, one alias mechanism and one place for inputs | Claude | assumed |
+| D-1.0.0-36 | The parity rule (§4.121) decides each conversion: existing assertions must pass unchanged, otherwise the item stays compiled. The Convert, Try and Stay split is the plan, and PROGRESS.md records the result | Claude | assumed |
+| D-1.0.0-37 | Converted names are aliased so runs pinned to 0.9.0 definitions finish, including follow-ups due up to 400 days later. The aliases have no removal date | Claude | assumed |
+| D-1.0.0-38 | The coach load rules and the two Markdown renders stay compiled. No template language is added in 1.0.0 (D-1.0.0-49) | Claude; confirmed by Ben | agreed |
+| D-1.0.0-39 | Data sources are `GET` only and need no approval. Writing stays with agents' tools, under tiers and approvals | Claude | assumed |
+| D-1.0.0-40 | Secrets are per pack, shared by tools and data sources. Official packs take theirs from instance configuration under the existing variable names | Claude | assumed |
+| D-1.0.0-41 | Functions are frozen once released: new behaviour means a new name, so a published pack version never changes meaning | Claude | assumed |
+| D-1.0.0-42 | A rule's examples must pass before a pack runs or is published, and are not part of the content hash | Claude | assumed |
+| D-1.0.0-43 | Public domains: preview `auth.benfielder.com` and `api.benfielder.com`; production `auth.tevrin.dev` and `api.tevrin.dev` (was Q1) | Ben (answers) | agreed |
+| D-1.0.0-44 | Installing another user's marketplace pack into an engine project is not in 1.0.0, and may come later (was Q3) | Ben (answers) | agreed |
+| D-1.0.0-45 | RFC 7592 client management, `private_key_jwt` and "Sign in with Tevrin" are likely for 1.1.0, not 1.0.0 (was Q5) | Ben (answers) | agreed |
+| D-1.0.0-46 | OpenIddict stays on the current stable line (7.10.x). A move to 8.0 is probable once it is stable (was Q6) | Ben (answers) | agreed |
+| D-1.0.0-47 | Consumers can supply their own values for a pack's secrets. The publisher sets each secret to `publisher`, `either` or `consumer`; with `consumer`, the publisher's value is never used for a consumer's run, so the publisher bears no cost for it (was Q4; §3.9) | Ben (answers) | agreed |
+| D-1.0.0-48 | Both Railway environments have run the start-up backfills for 0.1.0 and 0.6.1 data, so FR-435 removes them (was Q10) | Ben (answers) | agreed |
+| D-1.0.0-49 | A template language for rendering documents is looked at for the next version (was Q13) | Ben (answers) | agreed |
+| D-1.0.0-50 | No CEL library later: Tevrin's formula language is built up when it needs more (was Q14) | Ben (answers) | agreed |
+| D-1.0.0-51 | A desk's market data adapter is deleted in 1.0.0 once all its items pass parity (was Q15) | Ben (answers) | agreed |
+| D-1.0.0-52 | A consumer's secret value is sent only to the hosts its owner saw and confirmed when setting it. A version that sends it elsewhere needs a new confirmation before it runs for that app (§4.122) | Claude | assumed |
+| D-1.0.0-53 | Consumer secret values are set only in Tevrin, in a browser session, never through the consumer API: only `api` holds the encryption keys | Claude | assumed |
+| D-1.0.0-54 | A secret used as a data source's `base` URL is always `publisher`, so a consumer can't redirect a pack's requests. Official packs' secrets stay `publisher` in 1.0.0 | Claude | assumed |
+
+## 11. Open questions
+
+Q1, Q3–Q6, Q9, Q10 and Q13–Q15 were answered on 2026-12-03 and are now D-1.0.0-43 to D-1.0.0-51 (Q9 is in D-1.0.0-28). The numbers of the rest are unchanged.
+
+| ID | Question | Who | Blocks |
+| --- | --- | --- | --- |
+| Q2 | Create the signing and encryption certificates for both environments and set the variables on `auth`. Ben will do this when told it is needed: the agent asks at M99, before the first `auth` deploy | Ben | PR 5 deploy |
+| Q7 | Which deferred refactor comes next: the migration baseline, the SDLC slimming, the Git host consolidation, or moving persistence to its own project? Unanswered. Recommendation for now: the SDLC slimming, as its own release, because it removes the most duplicated code | Ben | nothing |
+| Q8 | Railway plan and cost for two more services per environment. Ben will decide later: the agent asks at M99, with Q2 | Ben | PR 5 deploy |
+| Q11 | Should a publisher see anything about failures in consumers' runs (for example error codes per version), to fix their pack? Unanswered. Recommendation for now, which the spec applies: counts only | Ben | nothing |
+| Q12 | Is it acceptable that a **Try** item which fails parity stays compiled in 1.0.0, rather than changing its behaviour slightly to fit a rule? Unanswered. Recommendation for now, which the spec applies: it stays compiled | Ben | nothing |
+
+## 12. Milestones and pull requests
+
+1.0.0 ships as **six build PRs and one release PR**. Each build PR has its own branch, goes through the commit gate, merges to `main` and deploys to `preview`. PR 2 to PR 6 each start from `main` after the one before has merged. PR 5 (auth and apps) doesn't depend on PR 2, PR 3 or PR 4 and can be built alongside them on its own branch, as long as it merges before PR 6 starts.
+
+| PR | Branch | Milestones | What `preview` shows after it merges |
+| --- | --- | --- | --- |
+| 1 Foundations | `build/tevrin-1.0.0-foundations` | M83–M85 | Nothing new: 1.0.0 in the footer, same behaviour |
+| 2 Engine projects | `build/tevrin-1.0.0-engine-projects` | M86–M88 | Two project lists, official packs in engine projects, the run graph, moved runs |
+| 3 Pack builder | `build/tevrin-1.0.0-pack-builder` | M89–M92 | Build and run your own pack |
+| 4 Rules | `build/tevrin-1.0.0-rules` | M93–M98 | Add checks, computations and data sources to a pack; the official packs run on rules |
+| 5 Auth and apps | `build/tevrin-1.0.0-auth` | M99–M100 | The `auth` service; register apps and get tokens (no scopes to request yet) |
+| 6 Marketplace and consumer API | `build/tevrin-1.0.0-marketplace` | M101–M105 | Publish, request access, call the `consumer-api` service; docs |
+| Release | `release/1.0.0` | M106 | On Ben's confirmation |
+
+**PR 1: Foundations**
+1. **M83 Start 1.0.0** (FR-430, FR-435, FR-436's check and allowlist): version, root docs, the ratchet, dead code.
+2. **M84 Backend restructure** (after M83; FR-431–FR-434, FR-436's C# splits): `Tevrin.Hosting`, the persistence registration, the pack loader and `Tevrin.Packs.Hosting`, the error-code table.
+3. **M85 Frontend and CI restructure** (after M83; FR-436's TypeScript splits, FR-437, FR-438, FR-439): formatters, `errors`, the wizard, the mocks, the reusable deploy workflow, and the proof of no behaviour change.
+
+**PR 2: Engine projects**
+4. **M86 Project kinds** (FR-440–FR-444): the column and migration, the create endpoint, settings, the kind rule, and the move of existing runs with §4.102's example as an integration test.
+5. **M87 Engine project UI** (after M86; FR-445–FR-448, FR-451): navigation, lists, the pages built from the Pipeline view, the removed tab, the gate inbox.
+6. **M88 Run graph** (after M87; FR-449, FR-450): `DefinitionGraph`, its endpoint, the read-only graph with live status.
+
+**PR 3: Pack builder**
+7. **M89 Dynamic packs in the engine** (FR-452, FR-463–FR-466): the pack tables, snapshots, the database pack source, version pinning, the user-pack rules, draft runs. Tested with packs created through the API before any UI exists.
+8. **M90 Agents, artefact templates and flows** (after M89; FR-453, FR-454, FR-458, FR-462): CRUD, pages, import and export.
+9. **M91 HTTP tools** (after M89; FR-455–FR-457): the rules, the executor against the fake server, secrets, the page and the test call.
+10. **M92 Canvas** (after M90, M91, and M88 for the graph components; FR-459–FR-461, FR-467): the document, compile and diagnostics with the §4.106 golden file, the editor, `yaml` mode.
+
+**PR 4: Rules**
+11. **M93 Engine inputs and formulas** (FR-509–FR-511, FR-521): declared inputs for guards, handlers and rules; the formula language with §4.117's table; the function catalogue with §4.118's, taking over the packs' text tests.
+12. **M94 Checks and the Rules page** (after M93; FR-512–FR-514, FR-520): the check kinds, rules as a component, examples and the tester, the catalogue endpoint, the canvas inspector.
+13. **M95 Computations and data sources** (after M94; FR-515–FR-517): `compute` and `fetch` stages against the in-process fake server, pack secrets, official secrets and error codes, the canvas nodes.
+14. **M96 Convert careers and studio** (after M95; FR-518, FR-519): every Convert and Try item of the two packs under the parity rule, aliases, and the deleted inputs sources.
+15. **M97 Convert forecasting, markets and coach** (after M95; FR-518, FR-519): the same, with the data sources tested on the adapters' recorded fixtures; coach reads its inputs through FR-509. M96 and M97 don't depend on each other; build them one at a time, because both touch `Tevrin.Packs.Hosting`.
+16. **M98 Clean-up and guide** (after M96, M97; FR-518, FR-520): delete what no compiled item needs, including a desk's market data adapter once all its items pass parity, update the five pack guides, write the rules guide, and record every item's outcome in PROGRESS.md.
+
+**PR 5: Auth and apps**
+17. **M99 Auth host** (FR-468–FR-471, FR-477, FR-478): the project, OpenIddict, keys, the store and its migration, hardening, the image mode, Kubernetes, Railway and CI. Before the first `auth` deploy the agent stops and asks Ben for Q2 (certificates) and Q8 (Railway plan), and for the DNS records of D-1.0.0-43.
+18. **M100 Developer apps** (after M99; FR-472–FR-476): the app entity and API, credentials, the registration endpoint and initial access tokens, the Apps pages.
+
+**PR 6: Marketplace and consumer API**
+19. **M101 Publishing** (FR-479–FR-485, FR-522): versions, listings, withdraw, invites, email verification, official listings, the marketplace pages.
+20. **M102 Access** (after M101; FR-486–FR-488, FR-523): grants, scope permissions, block and unblock, the publisher's view, with §4.108–§4.110 as tests.
+21. **M103 Consumer host** (after M102; FR-489–FR-497, FR-499, FR-501, FR-502, FR-524): the project, validation, the §4.111 decision, endpoints, workspaces, idempotency, limits, the contract, the LLM binding, the live relay, the deploy and the E2E spec.
+22. **M104 App runs and webhooks** (after M103; FR-498, FR-500): deliveries, the app's runs, access and webhooks pages.
+23. **M105 Docs** (after M104; FR-503–FR-507): the guides, the references, the architecture and operations pages, the sample app.
+
+**Release**
+24. **M106 Release 1.0.0** (after M105, on Ben's confirmation; FR-508). Manual checks for Ben:
+    - Q2 and Q8 before the PR 5 and PR 6 deploys; DNS for the four domains of D-1.0.0-43.
+    - Set a consumer-provided secret for an app, run the workflow, then publish a version that sends the secret to a new host and confirm the run is refused until the app's owner confirms.
+    - After PR 2 on preview: every moved run opens in its engine project, and an existing webhook still starts a run.
+    - Build a pack on the canvas, run it, approve its gate.
+    - A tool test call against a real public endpoint, and one against a private address (blocked).
+    - After PR 4 on preview: a forecast on a live Polymarket market and a market-research run, compared with a 0.9.0 run of the same inputs; a 0.9.0 forecast still waiting on resolution gets its next daily check.
+    - Build a check and a computation on the Rules page and see a finding sent back to an agent.
+    - Publish privately, invite a second account, and confirm a third account gets 404.
+    - Run the integration guide's quick start against preview with a real LLM key.
+    - Rotate the signing certificate on preview following the operations page.
+    - The Docker Desktop redeploy and smoke test with all three hosts.

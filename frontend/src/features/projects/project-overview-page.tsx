@@ -31,9 +31,9 @@ import { VersionSummary } from '../versions/version-summary'
 import {
   artifactStatusLabels,
   artifactTypeLabels,
-  formatNumber,
   formatPercent,
 } from './labels'
+import { formatNumber } from '../../lib/format'
 import { useProjectAccess } from './project-context'
 import { useProjectState, type ProjectState } from './projects-api'
 import { RelativeTime } from './relative-time'

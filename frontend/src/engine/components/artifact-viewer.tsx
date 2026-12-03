@@ -4,11 +4,11 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useRunArtifactDiff, useRunArtifactVersion } from '../api/hooks'
 import type { ArtifactDefinition } from '../api/types'
 import { DiffView } from '../diff/diff-view'
-import { formatDateTime } from '../format'
+import { formatDateTime } from '../../lib/format'
 import { artifactStatusLabels } from '../labels'
 import { MarkdownView } from '../markdown/markdown-view'
 
-/** JSON content, pretty-printed when it parses (shown as stored otherwise). */
+/** JSON content, pretty-printed when it parses (shown as stored otherwise). The one definition (FR-435). */
 export function prettyJson(content: string): string {
   try {
     return JSON.stringify(JSON.parse(content), null, 2)

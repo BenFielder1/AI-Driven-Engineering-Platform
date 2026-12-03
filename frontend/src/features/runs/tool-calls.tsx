@@ -1,6 +1,6 @@
 import type { Schemas } from '../../api/client'
 import { toolCallErrorMessage } from '../../lib/errors'
-import { formatNumber } from '../projects/labels'
+import { formatNumber } from '../../lib/format'
 
 type ToolCall = Schemas['ToolCallDto']
 

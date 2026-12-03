@@ -6,7 +6,8 @@ import { ErrorState } from '../../components/ui/states'
 import { EvidenceBlock } from '../../components/shared/evidence-block'
 import { panelClass } from '../../components/shared/panel-class'
 import { cn } from '../../lib/utils'
-import { buildCheckStatusLabels, formatDuration, stepStatusLabels } from '../projects/labels'
+import { buildCheckStatusLabels, stepStatusLabels } from '../projects/labels'
+import { formatDuration } from '../../lib/format'
 import { RelativeTime } from '../projects/relative-time'
 import {
   useBuildChecks,

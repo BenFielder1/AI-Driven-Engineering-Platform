@@ -10,7 +10,7 @@ namespace Tevrin.Pack.Markets;
 /// implements <see cref="IPriceHistorySource"/>. The pipeline is engine-controlled (the default
 /// <see cref="IPipelinePack.RunControlOf"/>).
 /// </summary>
-public sealed class MarketsPack : IPipelinePack
+public sealed class MarketsPack : EmbeddedPack
 {
     /// <summary>The pack id (D-0.9.0-23): the namespace of its guard and handler names.</summary>
     public const string PackId = "markets";
@@ -20,60 +20,25 @@ public sealed class MarketsPack : IPipelinePack
 
     public const string DefinitionName = "market-research.pipeline.yaml";
 
-    public string Id => PackId;
+    public override string Id => PackId;
 
-    public void Register(IPackRegistry registry)
-    {
-        ArgumentNullException.ThrowIfNull(registry);
-        using (var yaml = OpenDefinition(DefinitionName))
-        {
-            registry.AddDefinition(DefinitionName, yaml);
-        }
+    protected override IEnumerable<string> Definitions => [DefinitionName];
 
-        foreach (var artifact in MarketsArtifacts.Json)
-        {
-            var schema = MarketsArtifacts.SchemaOf(artifact);
-            registry.AddSchema(schema, ReadText("Schemas/" + schema));
-        }
+    protected override IEnumerable<string> Schemas => MarketsArtifacts.Json.Select(MarketsArtifacts.SchemaOf);
 
-        foreach (var prompt in MarketsPrompts.All)
-        {
-            registry.AddPrompt(prompt, ReadText("Prompts/" + prompt + ".md"));
-        }
+    protected override IEnumerable<string> Prompts => MarketsPrompts.All;
 
-        foreach (var context in MarketsPrompts.ContextNames)
-        {
-            registry.AddContextName(context);
-        }
+    protected override IEnumerable<string> ContextNames => MarketsPrompts.ContextNames;
 
-        foreach (var jobType in MarketsJobTypes.All)
-        {
-            registry.AddJobType(jobType);
-        }
+    protected override IEnumerable<string> JobTypes => MarketsJobTypes.All;
 
-        foreach (var guard in MarketsGuardNames.All)
-        {
-            registry.AddGuard(guard);
-        }
+    protected override IEnumerable<string> Guards => MarketsGuardNames.All;
 
-        foreach (var handler in MarketsHandlerNames.All)
-        {
-            registry.AddStageHandler(handler, external: false);
-        }
-    }
+    protected override IEnumerable<string> Handlers => MarketsHandlerNames.All;
 
     /// <summary>An embedded definition, by its name (<see cref="DefinitionName"/>).</summary>
-    public static Stream OpenDefinition(string name) => Open("Definitions/" + name);
+    public static Stream OpenDefinition(string name) => OpenResource(typeof(MarketsPack).Assembly, DefinitionsFolder + name);
 
     /// <summary>An embedded resource's text (UTF-8).</summary>
-    public static string ReadText(string resource)
-    {
-        using var stream = Open(resource);
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
-
-    private static Stream Open(string resource) =>
-        typeof(MarketsPack).Assembly.GetManifestResourceStream(resource)
-        ?? throw new InvalidOperationException($"'{resource}' is not embedded in {typeof(MarketsPack).Assembly.GetName().Name}.");
+    public static string ReadText(string resource) => ReadResource(typeof(MarketsPack).Assembly, resource);
 }

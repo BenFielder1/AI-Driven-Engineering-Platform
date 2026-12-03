@@ -8,13 +8,10 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import {
   agentKindLabels,
   artifactTypeLabels,
-  formatCost,
-  formatDateTime,
-  formatDuration,
-  formatNumber,
   llmProviderLabels,
   phaseLabels,
 } from '../projects/labels'
+import { formatCost, formatDateTime, formatDuration, formatNumber } from '../../lib/format'
 import { checkpointLabel, useReleaseVersionNames } from '../versions/version-label'
 import { legacyPresetLabel, specialistText } from '../stack/legacy-preset'
 import { RunStatusBadge } from './run-badges'

@@ -36,7 +36,7 @@ public sealed class LlmOptionsTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IConfiguration>(configuration);
-        services.AddTevrinInfrastructure();
+        services.AddTevrinInfrastructure(configuration);
         if (anthropic is not null)
         {
             services.AddScoped(_ => anthropic);

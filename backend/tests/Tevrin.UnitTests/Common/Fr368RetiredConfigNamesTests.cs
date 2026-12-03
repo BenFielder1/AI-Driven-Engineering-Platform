@@ -147,9 +147,10 @@ public sealed class Fr368RetiredConfigNamesTests
     public void FR368_The_database_context_does_not_read_the_old_connection_string()
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IConfiguration>(Config((OldKey, "Host=old-host;Port=5432;Database=aide;Username=aide")));
+        var configuration = Config((OldKey, "Host=old-host;Port=5432;Database=aide;Username=aide"));
+        services.AddSingleton<IConfiguration>(configuration);
         services.AddLogging();
-        services.AddTevrinInfrastructure();
+        services.AddTevrinInfrastructure(configuration);
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
 
@@ -163,9 +164,10 @@ public sealed class Fr368RetiredConfigNamesTests
     {
         const string New = "Host=new-host;Port=5432;Database=tevrin;Username=tevrin";
         var services = new ServiceCollection();
-        services.AddSingleton<IConfiguration>(Config((NewKey, New)));
+        var configuration = Config((NewKey, New));
+        services.AddSingleton<IConfiguration>(configuration);
         services.AddLogging();
-        services.AddTevrinInfrastructure();
+        services.AddTevrinInfrastructure(configuration);
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
 

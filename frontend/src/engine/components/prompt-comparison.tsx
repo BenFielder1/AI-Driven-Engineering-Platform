@@ -1,7 +1,8 @@
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { usePromptStats } from '../api/hooks'
 import type { PromptStats } from '../api/types'
-import { formatAverage, formatCost, formatDuration, formatNumber, formatPromptVersion, formatRate } from '../format'
+import { formatAverage, formatPromptVersion, formatRate } from '../format'
+import { formatCost, formatDuration, formatNumber } from '../../lib/format'
 
 const head = 'px-3 py-2 font-medium'
 const scoreFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
@@ -89,8 +90,8 @@ function AgentTable({ agentKey, rows }: { agentKey: string; rows: readonly Promp
               <td className={num}>{formatAverage(row.avgInputTokens)}</td>
               <td className={num}>{formatAverage(row.avgOutputTokens)}</td>
               <td className={num}>{formatCost(row.avgCost)}</td>
-              <td className={num}>{row.avgLatencyMs === null ? '—' : formatDuration(row.avgLatencyMs)}</td>
-              <td className={num}>{formatDuration(row.avgDurationMs)}</td>
+              <td className={num}>{row.avgLatencyMs === null ? '—' : formatDuration(row.avgLatencyMs, { hours: true })}</td>
+              <td className={num}>{formatDuration(row.avgDurationMs, { hours: true })}</td>
               <td className={num}>{formatRate(row.failureRate)}</td>
               {metrics.map((metric) => (
                 <ScoreCell key={metric} row={row} metric={metric} />

@@ -1,11 +1,4 @@
-/** JSON text, pretty-printed when it parses (shown as stored otherwise). */
-export function prettyJson(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2)
-  } catch {
-    return text
-  }
-}
+import { prettyJson } from '../components/artifact-viewer'
 
 /**
  * FR-364: a long JSON payload (tool arguments, an external action's payload), pretty-printed in a scrolling monospace

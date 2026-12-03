@@ -9,7 +9,7 @@ namespace Tevrin.Pack.Forecasting;
 /// only the engine (D-0.7.0-23) and makes no network calls: the host implements <see cref="IPredictionMarketSource"/>.
 /// Both pipelines are engine-controlled (the default <see cref="IPipelinePack.RunControlOf"/>).
 /// </summary>
-public sealed class ForecastingPack : IPipelinePack
+public sealed class ForecastingPack : EmbeddedPack
 {
     /// <summary>The pack id (D-0.9.0-23): the namespace of its guard and handler names.</summary>
     public const string PackId = "forecasting";
@@ -26,56 +26,23 @@ public sealed class ForecastingPack : IPipelinePack
 
     public static IReadOnlyList<string> DefinitionNames { get; } = [ForecastDefinitionName, CalibrationDefinitionName];
 
-    public string Id => PackId;
+    public override string Id => PackId;
 
-    public void Register(IPackRegistry registry)
-    {
-        ArgumentNullException.ThrowIfNull(registry);
-        foreach (var name in DefinitionNames)
-        {
-            using var yaml = OpenDefinition(name);
-            registry.AddDefinition(name, yaml);
-        }
+    protected override IEnumerable<string> Definitions => DefinitionNames;
 
-        foreach (var artifact in ForecastingArtifacts.Json)
-        {
-            var schema = ForecastingArtifacts.SchemaOf(artifact);
-            registry.AddSchema(schema, ReadText("Schemas/" + schema));
-        }
+    protected override IEnumerable<string> Schemas => ForecastingArtifacts.Json.Select(ForecastingArtifacts.SchemaOf);
 
-        foreach (var prompt in ForecastingPrompts.All)
-        {
-            registry.AddPrompt(prompt, ReadText("Prompts/" + prompt + ".md"));
-        }
+    protected override IEnumerable<string> Prompts => ForecastingPrompts.All;
 
-        foreach (var jobType in ForecastingJobTypes.All)
-        {
-            registry.AddJobType(jobType);
-        }
+    protected override IEnumerable<string> JobTypes => ForecastingJobTypes.All;
 
-        foreach (var guard in ForecastingGuardNames.All)
-        {
-            registry.AddGuard(guard);
-        }
+    protected override IEnumerable<string> Guards => ForecastingGuardNames.All;
 
-        foreach (var handler in ForecastingHandlerNames.All)
-        {
-            registry.AddStageHandler(handler, external: false);
-        }
-    }
+    protected override IEnumerable<string> Handlers => ForecastingHandlerNames.All;
 
     /// <summary>An embedded definition, by its name (<see cref="DefinitionNames"/>).</summary>
-    public static Stream OpenDefinition(string name) => Open("Definitions/" + name);
+    public static Stream OpenDefinition(string name) => OpenResource(typeof(ForecastingPack).Assembly, DefinitionsFolder + name);
 
     /// <summary>An embedded resource's text (UTF-8).</summary>
-    public static string ReadText(string resource)
-    {
-        using var stream = Open(resource);
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
-
-    private static Stream Open(string resource) =>
-        typeof(ForecastingPack).Assembly.GetManifestResourceStream(resource)
-        ?? throw new InvalidOperationException($"'{resource}' is not embedded in {typeof(ForecastingPack).Assembly.GetName().Name}.");
+    public static string ReadText(string resource) => ReadResource(typeof(ForecastingPack).Assembly, resource);
 }

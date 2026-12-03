@@ -26,7 +26,7 @@ import {
   type GitLabInstanceSummary,
 } from '../gitlab/gitlab-api'
 import { GitLabLogo } from '../gitlab/gitlab-logo'
-import { formatDateTime } from '../projects/labels'
+import { formatDateTime } from '../../lib/format'
 import { RelativeTime } from '../projects/relative-time'
 import { isPast } from './connection-format'
 import { GitLabTokenDialog } from './gitlab-token-dialog'

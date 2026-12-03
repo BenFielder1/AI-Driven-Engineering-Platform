@@ -12,7 +12,7 @@ import { CredentialStatusBadge } from '../connections/credential-status-badge'
 import { PlatformLogo } from '../connections/platform-logos'
 import { isPlatformProvider } from '../connections/platform-connections-api'
 import type { Project } from '../projects/projects-api'
-import { formatDateTime } from '../projects/labels'
+import { formatDateTime } from '../../lib/format'
 import {
   databasePlatformNames,
   databaseProviderLabel,

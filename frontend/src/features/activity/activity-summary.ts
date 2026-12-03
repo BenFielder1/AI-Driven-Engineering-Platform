@@ -7,8 +7,6 @@ import {
   escalationDecisions,
   escalationReasonLabels,
   formatPercent,
-  formatDuration,
-  formatNumber,
   gateTypeLabels,
   gateTypes,
   llmProviderLabels,
@@ -16,6 +14,7 @@ import {
   allPhases,
   reviewDecisions,
 } from "../projects/labels";
+import { formatDuration, formatNumber } from "../../lib/format";
 import { jobDetailCodes, platformCopy } from "../../lib/errors";
 import { gitHostTermsOf } from "../../lib/git-host";
 import { databaseProviderLabel } from "../deployments/database-format";

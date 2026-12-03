@@ -1,0 +1,140 @@
+# Build progress (1.0.0)
+
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556) · Started: 2026-12-03 · Base: 4d94556
+
+1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
+
+**Gate:** GitHub Actions CI on the pushed head commit, after a static `stack-reviewer` pass (CLAUDE.md "Commit gate").
+Agents never run the full gate, Docker, Testcontainers or E2E locally.
+
+**Invariant for PR 1:** no behaviour change (FR-439). `openapi/api.json` is unchanged (its `info.version` is the fixed string `v1`), definition hashes and characterisation snapshots are unedited, and no migration is added.
+
+## Environment
+- Packs (STACK.md): `fe-nextjs`, `be-aspnet`, `data-efcore-postgres`, `vcs-github`, `deploy-railway`, `local-docker-desktop-k8s`. All installed.
+- Tools: .NET SDK 10.0.402, Node 24.14.1.
+- Local: Docker Desktop Kubernetes is **manual checks only** (Ben).
+- VCS CLI auth: gh yes (BenFielder1). Railway deploys run only through `.github/workflows/deploy.yml`.
+
+## Requirements
+| ID | Summary | Spec § | Layer(s) | Phase | Status | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| FR-430 | Start 1.0.0 | 3.1 | docs + backend + frontend | M83 | done | a5b0953, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47107421623) |
+| FR-431 | Shared hosting library | 3.1 | backend | M84 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-432 | Slim persistence registration | 3.1 | backend + data | M84 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-433 | One official pack loader | 3.1 | backend | M84 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-434 | One error-code table | 3.1 | backend | M84 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-435 | Remove dead code | 3.1 | backend + frontend | M83 | done | a5b0953, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47107421623) |
+| FR-436 | File-size ratchet | 3.1 | backend + frontend + CI | M83 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-437 | Shared frontend formatters | 3.1 | frontend | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-438 | One deploy job | 3.1 | CI | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-439 | Proof of no behaviour change | 3.1 | backend + CI | M85 | done | ef632a6 + 860574b, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844) |
+| FR-440 | Project kind | 3.2 | backend + data | M86 | todo | |
+| FR-441 | Create an engine project | 3.2 | backend + frontend | M86 | todo | |
+| FR-442 | Engine project settings | 3.2 | backend + frontend | M86 | todo | |
+| FR-443 | Kind rules on runs | 3.2 | backend | M86 | todo | |
+| FR-444 | Move existing non-SDLC runs | 3.2 | backend + data | M86 | todo | |
+| FR-445 | Navigation and lists | 3.2 | frontend | M87 | todo | |
+| FR-446 | Engine project pages | 3.2 | frontend | M87 | todo | |
+| FR-447 | Remove the SDLC Pipeline tab | 3.2 | frontend | M87 | todo | |
+| FR-448 | Gate inbox for every kind | 3.2 | backend + frontend | M87 | todo | |
+| FR-449 | Definition graph | 3.2 | backend | M88 | todo | |
+| FR-450 | Run graph | 3.2 | frontend | M88 | todo | |
+| FR-451 | Official packs in engine projects | 3.2 | frontend | M87 | todo | |
+| FR-452 | User pack | 3.3 | backend + data | M89 | todo | |
+| FR-453 | Agents | 3.3 | backend + frontend | M90 | todo | |
+| FR-454 | Artefact templates | 3.3 | backend + frontend | M90 | todo | |
+| FR-455 | HTTP tools | 3.3 | backend + frontend + data | M91 | todo | |
+| FR-456 | HTTP tool runtime | 3.3 | backend | M91 | todo | |
+| FR-457 | Test a tool | 3.3 | backend + frontend | M91 | todo | |
+| FR-458 | Communication flows | 3.3 | backend + frontend | M90 | todo | |
+| FR-459 | Pipelines | 3.3 | backend + data | M92 | todo | |
+| FR-460 | Compile and validate | 3.3 | backend | M92 | todo | |
+| FR-461 | Canvas editor | 3.3 | frontend | M92 | todo | |
+| FR-462 | Import and export | 3.3 | backend + frontend | M90 | todo | |
+| FR-463 | Pack snapshots | 3.3 | backend + data | M89 | todo | |
+| FR-464 | Dynamic packs in the engine | 3.3 | backend + data | M89 | todo | |
+| FR-465 | User-pack rules | 3.3 | backend | M89 | todo | |
+| FR-466 | Draft runs | 3.3 | backend + frontend | M89 | todo | |
+| FR-467 | Pack readiness | 3.3 | backend + frontend | M92 | todo | |
+| FR-468 | The auth host | 3.4 | backend | M99 | todo | |
+| FR-469 | Tokens and keys | 3.4 | backend + deploy | M99 | todo | |
+| FR-470 | Scopes at the token endpoint | 3.4 | backend | M99 | todo | |
+| FR-471 | OpenIddict store | 3.4 | backend + data | M99 | todo | |
+| FR-472 | Developer apps | 3.4 | backend + data | M100 | todo | |
+| FR-473 | Credentials | 3.4 | backend | M100 | todo | |
+| FR-474 | Dynamic client registration | 3.4 | backend | M100 | todo | |
+| FR-475 | Initial access tokens | 3.4 | backend + data | M100 | todo | |
+| FR-476 | Apps pages | 3.4 | frontend | M100 | todo | |
+| FR-477 | Auth host hardening | 3.4 | backend | M99 | todo | |
+| FR-478 | Run and deploy the auth host | 3.4 | deploy + CI | M99 | todo | |
+| FR-479 | Publish a version | 3.5 | backend + data | M101 | todo | |
+| FR-480 | Listing | 3.5 | backend + frontend + data | M101 | todo | |
+| FR-481 | Withdraw | 3.5 | backend | M101 | todo | |
+| FR-482 | Private invite list | 3.5 | backend + frontend + data | M101 | todo | |
+| FR-483 | Verified email | 3.5 | backend + frontend | M101 | todo | |
+| FR-484 | Official packs in the marketplace | 3.5 | backend | M101 | todo | |
+| FR-485 | Marketplace pages | 3.5 | frontend | M101 | todo | |
+| FR-486 | Request access | 3.5 | backend + data | M102 | todo | |
+| FR-487 | Remove, block and unblock | 3.5 | backend | M102 | todo | |
+| FR-488 | Publisher's view | 3.5 | backend + frontend | M102 | todo | |
+| FR-489 | The consumer host | 3.6 | backend | M103 | todo | |
+| FR-490 | Authorisation | 3.6 | backend | M103 | todo | |
+| FR-491 | Discover | 3.6 | backend | M103 | todo | |
+| FR-492 | Start a run | 3.6 | backend + data | M103 | todo | |
+| FR-493 | Read runs | 3.6 | backend | M103 | todo | |
+| FR-494 | Act on runs | 3.6 | backend | M103 | todo | |
+| FR-495 | Errors and limits | 3.6 | backend | M103 | todo | |
+| FR-496 | Contract | 3.6 | backend + CI | M103 | todo | |
+| FR-497 | LLM binding for app runs | 3.6 | backend + frontend + data | M103 | todo | |
+| FR-498 | App webhooks | 3.6 | backend + frontend + data | M104 | todo | |
+| FR-499 | Live updates across hosts | 3.6 | backend | M103 | todo | |
+| FR-500 | App runs in Tevrin | 3.6 | frontend + backend | M104 | todo | |
+| FR-501 | Run and deploy the consumer host | 3.6 | deploy + CI | M103 | todo | |
+| FR-502 | Host boundaries | 3.6 | backend | M103 | todo | |
+| FR-503 | Integration guide | 3.7 | docs | M105 | todo | |
+| FR-504 | API and auth reference | 3.7 | docs + CI | M105 | todo | |
+| FR-505 | Builder and marketplace guides | 3.7 | docs | M105 | todo | |
+| FR-506 | Architecture and operations | 3.7 | docs + deploy | M105 | todo | |
+| FR-507 | Sample app | 3.7 | docs | M105 | todo | |
+| FR-508 | Release 1.0.0 | 3.7 | docs + deploy | M106 | todo | |
+| FR-509 | Inputs from the engine | 3.8 | backend | M93 | todo | |
+| FR-510 | Formula language | 3.8 | backend | M93 | todo | |
+| FR-511 | Function catalogue | 3.8 | backend | M93 | todo | |
+| FR-512 | Check kinds | 3.8 | backend | M94 | todo | |
+| FR-513 | Rules in a pack | 3.8 | backend + frontend + data | M94 | todo | |
+| FR-514 | Examples and the rule tester | 3.8 | backend + frontend | M94 | todo | |
+| FR-515 | Computations | 3.8 | backend | M95 | todo | |
+| FR-516 | Data sources | 3.8 | backend | M95 | todo | |
+| FR-517 | Official secrets and error codes | 3.8 | backend + deploy | M95 | todo | |
+| FR-518 | Convert the official packs | 3.8 | backend | M96 | todo | |
+| FR-519 | Old runs keep working | 3.8 | backend | M96 | todo | |
+| FR-520 | Catalogue endpoint and docs | 3.8 | backend + frontend + docs | M94 | todo | |
+| FR-521 | Safety of rules | 3.8 | backend | M93 | todo | |
+| FR-522 | Who provides a secret | 3.9 | backend + frontend + data | M101 | todo | |
+| FR-523 | A consumer's values | 3.9 | backend + frontend + data | M102 | todo | |
+| FR-524 | Using the right value | 3.9 | backend | M103 | todo | |
+
+## Phases
+**PR 1: Foundations** (`build/tevrin-1.0.0-foundations`)
+- [x] M83 Start 1.0.0 — FR-430, FR-435, FR-436 (check and allowlist) — a5b0953 ([CI 47107421623](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47107421623))
+  - [x] a. Version 1.0.0 in the three sources, changelog entry `date: null` with a Breaking highlight; CLAUDE.md and STACK.md say 1.0.0 is being built (FR-430)
+  - [x] b. Dead code: backfill services, second `prettyJson`, unused `navigation.ts` compatibility hooks; upgrade page (FR-435)
+  - [x] c. `scripts/ci/check-file-size.sh`, `scripts/ci/file-size-allowlist.txt`, CI step (FR-436)
+- [x] M84 Backend restructure — FR-431–FR-434, FR-436 (C# splits) — ef632a6
+- [x] M85 Frontend and CI restructure — FR-436 (TypeScript splits), FR-437, FR-438, FR-439 — ef632a6 + 860574b ([CI 47118085844](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47118085844); ef632a6's run 47115416437 failed only the FR-329 names check, on a PROGRESS note quoting the old test-folder name)
+- [x] Build PR 1 to `main`: [#72](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/72), head dd00706 (CI green on 860574b, run 47118085844)
+
+**PR 2–PR 6 and the release:** see SPEC §12 (M86–M106).
+
+## Decisions
+- 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
+
+- 2026-12-03 — M83: the start-up backfills removed are `LlmCredentialLast4Backfill` (added 0.2.0, fills 0.1.0 data) and `PipelineRunBackfillService` (added 0.7.0, fills 0.6.1 data). The lazy run creation for a project with no runs stays: the SDLC dual write and three tests use it. `openapi/api.json` has no diff (its `info.version` is the fixed `v1`), so FR-439 says "unchanged". The empty test folders from before the rename were already gone; the spec no longer names them, so the FR-329 names check passes — Claude — SPEC updated: yes (FR-435, FR-439, §9.4, D-1.0.0-48)
+- 2026-12-03 — M83: the file-size ratchet compares the allowlist with `origin/main` (paths can't be added, counts can't rise); it starts doing so once the allowlist is on `main` — Claude — SPEC updated: no
+
+- 2026-12-03 — M84: `AddTevrinInfrastructure(services, configuration)` now takes the configuration and calls `AddTevrinPersistence()`, which registers Data Protection; its hosted key-ring service now starts before the SDLC re-pin and stack catalog start-up (no observable effect; the job worker still starts after the re-pin). `Tevrin.Hosting` has `UseTevrinSecurityHeaders`, but `Tevrin.Api` doesn't call it because `server.ts` sets those headers. The request-scope logger category is now `Tevrin.Hosting.RequestLogScope`. Market data adapters are bound by the host next to `AddOfficialPacks()`. The packs keep public `OpenDefinition`/`ReadText` as one-line calls into `EmbeddedPack`, because the pinned hash tests call them — Claude — SPEC updated: yes (FR-432)
+- 2026-12-03 — M85: the shared `formatDuration(ms, { hours })` keeps both old outputs: the engine passes `hours: true` ("2 h 04 min"), the SDLC pages don't ("124 min 05 s"). `labels.ts` stays on the allowlist at 650 lines. The deploy jobs show in Actions as "Deploy preview / Deploy to Railway" and "Deploy production / Deploy to Railway"; the production approval prompt is on the called job — Claude — SPEC updated: no
+
+## Manual checks (Ben)
+- The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.
+- Docker Desktop redeploy and smoke test after PR 1 (no behaviour change expected; `web` footer shows 1.0.0).

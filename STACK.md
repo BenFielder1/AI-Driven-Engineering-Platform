@@ -19,6 +19,9 @@ conventions.
 | Local | `local-docker-desktop-k8s` | `deploy/k8s/`, `deploy/scripts/` | app URL: http://localhost:8080. Kept from 0.2.0; the `web` image becomes the Next.js standalone server |
 | Docs | Jekyll + `just-the-docs`, published to GitHub Pages | `docs/`, `.github/workflows/docs.yml` | Added in 0.6.0 (SPEC FR-225, FR-226). No stack pack: a static site built in CI |
 
+## 1.0.0 (in progress)
+1.0.0 is being built in six PRs (SPEC §12). PR 1 adds no pack, package, service or secret. It restructures the code. Landed in PR 1: `Tevrin.Hosting` (shared host setup), `Tevrin.Packs.Hosting` (`AddOfficialPacks()`), `AddTevrinPersistence()`, a file-size ratchet in CI and a reusable deploy workflow. Later PRs add the `auth` and `consumer-api` hosts (OpenIddict 7.10.x). They are recorded here when they land.
+
 ## Engine (0.7.0)
 0.7.0 adds no pack. It extracts the orchestration into new projects inside the same `be-aspnet` and `fe-nextjs` layers:
 - **Backend projects** (`backend/`): `Tevrin.Engine.Domain` (pure), `Tevrin.Engine.Runtime`, `Tevrin.Engine.Api`, `Tevrin.Pack.Sdlc`, `Tevrin.Pack.Coach` (the 0.8.0 coach pack), `Tevrin.Pack.Careers`, `Tevrin.Pack.Studio`, `Tevrin.Pack.Forecasting` and `Tevrin.Pack.Markets` (the 0.9.0 packs) and `tests/Tevrin.Engine.Tests`, `tests/Tevrin.Pack.Coach.Tests`, `tests/Tevrin.Pack.Careers.Tests`, `tests/Tevrin.Pack.Studio.Tests`, `tests/Tevrin.Pack.Forecasting.Tests` and `tests/Tevrin.Pack.Markets.Tests`. The forecasting and markets packs declare their market data interfaces; the read-only adapters (Polymarket, Alpaca) live in `Tevrin.Infrastructure/MarketData/`. Dependency arrows: pack → engine, the product projects (`Tevrin.Api`, `Domain`, `Infrastructure`) → engine and pack, engine → nothing of ours. Architecture tests enforce it.

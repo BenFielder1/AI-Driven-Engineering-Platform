@@ -1,7 +1,7 @@
 import { Badge } from '../../components/ui/badge'
 import type { PipelineDefinition, RunStage } from '../api/types'
 import { StageConstructs } from '../constructs/stage-constructs'
-import { formatDateTime, formatDuration } from '../format'
+import { formatDateTime, formatDuration } from '../../lib/format'
 import { definitionLabels, stageStateLabels, stageStateTones } from '../labels'
 
 const head = 'px-3 py-2 font-medium'
@@ -68,7 +68,7 @@ export function StageList({ stages, definition }: { stages: readonly RunStage[];
                   <Time iso={stage.exitedAt} />
                 </td>
                 <td className={`${cell} text-right tabular-nums`}>
-                  {stage.durationMs === null ? '—' : formatDuration(stage.durationMs)}
+                  {stage.durationMs === null ? '—' : formatDuration(stage.durationMs, { hours: true })}
                 </td>
               </tr>
             ))}

@@ -7,13 +7,11 @@ import { Badge } from '../../components/ui/badge'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import {
   artifactTypeLabels,
-  formatDateTime,
-  formatDuration,
-  formatNumber,
   planRunStatusLabels,
   stepAttemptOutcomeLabels,
   stepStatusLabels,
 } from '../projects/labels'
+import { formatDateTime, formatDuration, formatNumber } from '../../lib/format'
 import { useProjectAccess } from '../projects/project-context'
 import { specialistText } from '../stack/legacy-preset'
 import { Commit, ViolationList } from './execution-steps'

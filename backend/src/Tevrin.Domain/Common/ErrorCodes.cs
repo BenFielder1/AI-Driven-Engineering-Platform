@@ -1,19 +1,21 @@
+using Tevrin.Engine.Domain.Common;
 
 namespace Tevrin.Domain.Common;
 
 /// <summary>
 /// Every <c>errorCode</c> from SPEC.md §6 (and the FRs), in one place so the backend, the spec and the
 /// frontend's copy table stay aligned. Guardian violation codes (§4.6) are listed separately: they are
-/// recorded on steps, not returned as HTTP errors.
+/// recorded on steps, not returned as HTTP errors. FR-434 (1.0.0): the engine's codes are declared once, in
+/// <see cref="EngineErrorCodes"/>, and re-exported here under the same names (<c>FR434_*</c> tests).
 /// </summary>
 public static class ErrorCodes
 {
     // Common (every route)
-    public const string Validation = "VALIDATION";
-    public const string Unauthenticated = "UNAUTHENTICATED";
-    public const string Forbidden = "FORBIDDEN";
-    public const string NotFound = "NOT_FOUND";
-    public const string Conflict = "CONFLICT";
+    public const string Validation = EngineErrorCodes.Validation;
+    public const string Unauthenticated = EngineErrorCodes.Unauthenticated;
+    public const string Forbidden = EngineErrorCodes.Forbidden;
+    public const string NotFound = EngineErrorCodes.NotFound;
+    public const string Conflict = EngineErrorCodes.Conflict;
 
     /// <summary>A cookie-authenticated mutation without a valid <c>X-XSRF-TOKEN</c> header (§8 antiforgery).</summary>
     public const string Antiforgery = "ANTIFORGERY";
@@ -26,17 +28,17 @@ public static class ErrorCodes
     public const string LastOwner = "LAST_OWNER";
 
     // Lifecycle, gates, artifacts
-    public const string PhasePreconditionFailed = "PHASE_PRECONDITION_FAILED";
-    public const string GatePending = "GATE_PENDING";
-    public const string BudgetExceeded = "BUDGET_EXCEEDED";
-    public const string WrongPhase = "WRONG_PHASE";
-    public const string ArtifactNotDraft = "ARTIFACT_NOT_DRAFT";
-    public const string ArtifactLocked = "ARTIFACT_LOCKED";
-    public const string GateNotPending = "GATE_NOT_PENDING";
+    public const string PhasePreconditionFailed = EngineErrorCodes.PhasePreconditionFailed;
+    public const string GatePending = EngineErrorCodes.GatePending;
+    public const string BudgetExceeded = EngineErrorCodes.BudgetExceeded;
+    public const string WrongPhase = EngineErrorCodes.WrongPhase;
+    public const string ArtifactNotDraft = EngineErrorCodes.ArtifactNotDraft;
+    public const string ArtifactLocked = EngineErrorCodes.ArtifactLocked;
+    public const string GateNotPending = EngineErrorCodes.GateNotPending;
     public const string InvalidDecision = "INVALID_DECISION";
 
     /// <summary>FR-301, SPEC §6: the run's pinned pipeline definition names guards, handlers or tools this build doesn't register.</summary>
-    public const string DefinitionUnavailable = "DEFINITION_UNAVAILABLE";
+    public const string DefinitionUnavailable = EngineErrorCodes.DefinitionUnavailable;
 
     /// <summary>
     /// FR-58: an artifact version can't be restored now; the ProblemDetails <c>reason</c> says why
@@ -52,7 +54,7 @@ public static class ErrorCodes
     public const string NotReleasing = "NOT_RELEASING";
     public const string ReleaseInProgress = "RELEASE_IN_PROGRESS";
     public const string MergeConflict = "MERGE_CONFLICT";
-    public const string InvalidTargetVersion = "INVALID_TARGET_VERSION";
+    public const string InvalidTargetVersion = EngineErrorCodes.InvalidTargetVersion;
     public const string RollbackBlocked = "ROLLBACK_BLOCKED";
     public const string RateLimited = "RATE_LIMITED";
 
@@ -210,7 +212,7 @@ public static class ErrorCodes
     public const string LinkUsed = "LINK_USED";
 
     // Agent runs (recorded on the run, not returned by an endpoint)
-    public const string MissingInput = "MISSING_INPUT";
+    public const string MissingInput = EngineErrorCodes.MissingInput;
 
     /// <summary>
     /// FR-29: a plan breaks the plan rules. Recorded on a plan generator run whose corrective re-run is still invalid, and
@@ -275,16 +277,16 @@ public static class ErrorCodes
     /// FR-71: a repo tool call beyond the run's limits (25 calls, 400 KB read); returned to the agent as the tool result,
     /// which must then answer with what it has. Unsafe tool paths reuse <see cref="Guardian.UnsafePath"/> (<c>UNSAFE_PATH</c>).
     /// </summary>
-    public const string ToolLimit = "TOOL_LIMIT";
+    public const string ToolLimit = EngineErrorCodes.ToolLimit;
 
     /// <summary>FR-27: an agent's structured (JSON) output could not be read, even after its corrective re-run.</summary>
     public const string InvalidOutput = "INVALID_OUTPUT";
 
     /// <summary>FR-22: the run's provider needs an API key and neither the project nor the system has one; never called.</summary>
-    public const string ProviderNotConfigured = "PROVIDER_NOT_CONFIGURED";
+    public const string ProviderNotConfigured = EngineErrorCodes.ProviderNotConfigured;
 
     /// <summary>FR-25: the provider failed (status, timeout or unreadable response); transient ones are retried first.</summary>
-    public const string ProviderError = "PROVIDER_ERROR";
+    public const string ProviderError = EngineErrorCodes.ProviderError;
 
     /// <summary>
     /// FR-157, FR-159: the LLM provider is disabled on this deployment (<c>Llm:Providers:&lt;P&gt;:Enabled=false</c>) or not
@@ -385,58 +387,58 @@ public static class ErrorCodes
     public const string InvalidState = "INVALID_STATE";
 
     /// <summary>FR-330, §6 (409): the pipeline's runs are started and moved by its own pages (<c>RunControl.Host</c>).</summary>
-    public const string RunControlledByHost = "RUN_CONTROLLED_BY_HOST";
+    public const string RunControlledByHost = EngineErrorCodes.RunControlledByHost;
 
     /// <summary>FR-331, §6 (409): the project already has an active run of this pipeline.</summary>
-    public const string RunAlreadyActive = "RUN_ALREADY_ACTIVE";
+    public const string RunAlreadyActive = EngineErrorCodes.RunAlreadyActive;
 
     /// <summary>FR-333, §6 (409): the run has finished.</summary>
-    public const string RunNotActive = "RUN_NOT_ACTIVE";
+    public const string RunNotActive = EngineErrorCodes.RunNotActive;
 
     /// <summary>FR-331, FR-335, §6 (400): the input doesn't match its schema (details list the paths).</summary>
-    public const string InputInvalid = "INPUT_INVALID";
+    public const string InputInvalid = EngineErrorCodes.InputInvalid;
 
     /// <summary>§6 (409): a project-wide artifact the run needs has no locked version.</summary>
-    public const string SourceArtifactMissing = "SOURCE_ARTIFACT_MISSING";
+    public const string SourceArtifactMissing = EngineErrorCodes.SourceArtifactMissing;
 
     /// <summary>FR-336, §6 (400): bad cron or timezone.</summary>
-    public const string ScheduleInvalid = "SCHEDULE_INVALID";
+    public const string ScheduleInvalid = EngineErrorCodes.ScheduleInvalid;
 
     /// <summary>FR-336, FR-337, §6 (409): the pipeline doesn't declare that trigger.</summary>
-    public const string TriggerNotSupported = "TRIGGER_NOT_SUPPORTED";
+    public const string TriggerNotSupported = EngineErrorCodes.TriggerNotSupported;
 
     /// <summary>FR-337, §4.72, §6 (401, API only): a bad, missing or stale webhook signature.</summary>
-    public const string WebhookSignatureInvalid = "WEBHOOK_SIGNATURE_INVALID";
+    public const string WebhookSignatureInvalid = EngineErrorCodes.WebhookSignatureInvalid;
 
     /// <summary>FR-337, §4.72, §6 (409, API only): the delivery id was already received in the last 24 hours.</summary>
-    public const string WebhookReplay = "WEBHOOK_REPLAY";
+    public const string WebhookReplay = EngineErrorCodes.WebhookReplay;
 
     /// <summary>FR-345, §4.65, §6 (job and run failure, not HTTP): a fan-out branch's rendered input held a sibling
     /// branch's output.</summary>
-    public const string FanoutIsolationBroken = "FANOUT_ISOLATION_BROKEN";
+    public const string FanoutIsolationBroken = EngineErrorCodes.FanoutIsolationBroken;
 
     /// <summary>FR-349, §4.67, §6: a variant choice outside <c>v1…vn</c>. An agent selector's fails its job (not HTTP); a
     /// <c>variant_select</c> gate's approve with one is refused (400).</summary>
-    public const string VariantChoiceInvalid = "VARIANT_CHOICE_INVALID";
+    public const string VariantChoiceInvalid = EngineErrorCodes.VariantChoiceInvalid;
 
     /// <summary>FR-350, §6: a validator agent's answer isn't valid JSON matching the verdict schema; fails the attempt's
     /// job (not HTTP).</summary>
-    public const string ValidatorInvalidOutput = "VALIDATOR_INVALID_OUTPUT";
+    public const string ValidatorInvalidOutput = EngineErrorCodes.ValidatorInvalidOutput;
 
     /// <summary>FR-355, §4.68, §6: a map stage's source has more than <c>max_items</c> elements; the stage fails and no item
     /// runs (a job failure, not HTTP).</summary>
-    public const string MapTooManyItems = "MAP_TOO_MANY_ITEMS";
+    public const string MapTooManyItems = EngineErrorCodes.MapTooManyItems;
 
     /// <summary>FR-359, §4.73, §6: a destructive tool call's saved tool loop state (redacted) would exceed 1 MB; the stage
     /// fails (a job failure, not HTTP).</summary>
-    public const string ToolStateTooLarge = "TOOL_STATE_TOO_LARGE";
+    public const string ToolStateTooLarge = EngineErrorCodes.ToolStateTooLarge;
 
     /// <summary>FR-360, §6: an <c>external_action</c> gate was rejected (or timed out) and the stage declares no
     /// <c>on_reject</c>; the stage fails (a job failure, not HTTP).</summary>
-    public const string ExternalActionRejected = "EXTERNAL_ACTION_REJECTED";
+    public const string ExternalActionRejected = EngineErrorCodes.ExternalActionRejected;
 
     /// <summary>FR-374, §4.83, §6 (409): the run has no prediction to score for a declared outcome.</summary>
-    public const string OutcomeTargetMissing = "OUTCOME_TARGET_MISSING";
+    public const string OutcomeTargetMissing = EngineErrorCodes.OutcomeTargetMissing;
 
     /// <summary>Execution Guardian violation codes (§4.6, D18).</summary>
     public static class Guardian

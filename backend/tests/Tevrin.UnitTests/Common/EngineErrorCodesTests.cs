@@ -4,8 +4,8 @@ using Tevrin.Engine.Domain.Common;
 namespace Tevrin.UnitTests.Common;
 
 /// <summary>
-/// FR-262: the engine's error codes are the same wire values as the host's error table (ErrorCodes.cs keeps literal values:
-/// the frontend's copy test reads them from the source).
+/// FR-262: the engine's error codes are the same wire values as the host's error table. FR-434 (1.0.0): ErrorCodes.cs
+/// re-exports the engine's constants instead of spelling them again (<see cref="Fr434ErrorCodeTableTests"/>).
 /// </summary>
 public class EngineErrorCodesTests
 {

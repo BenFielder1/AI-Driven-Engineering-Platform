@@ -2,7 +2,7 @@
 
 Tevrin (formerly AIDE, the AI-Driven Engineering Framework) coordinates specialised AI agents through a governed software lifecycle — Refinement → Specification → Planning → Execution → Review → Release — turning an idea into released software with versioned artifacts, approval gates, rollback and human oversight. It is for engineers and project owners who want AI-driven delivery with deterministic state and an audit trail.
 
-**`SPEC.md` is the source of truth.** No version is being built, so there is no root `SPEC.md` or `PROGRESS.md`; the latest released spec is [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md). When the next version starts, its spec and build log go at the root. Between versions there is no root `SPEC.md`. Read the relevant section before building a feature. If code and spec disagree, flag it rather than silently picking one. Requirement IDs are referenced in commits and PRs.
+**`SPEC.md` is the source of truth.** **1.0.0 is being built**: the root [`SPEC.md`](SPEC.md) and `PROGRESS.md` describe it. It ships as six build PRs and a release PR (SPEC §12); PR 1 is on `build/tevrin-1.0.0-foundations`. The latest released spec is [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md). Between versions there is no root `SPEC.md`. Read the relevant section before building a feature. If code and spec disagree, flag it rather than silently picking one. Requirement IDs are referenced in commits and PRs.
 
 ## Versions
 
@@ -19,7 +19,7 @@ Tevrin (formerly AIDE, the AI-Driven Engineering Framework) coordinates speciali
 | 0.8.0 | [`docs/0.8.0/SPEC.md`](docs/0.8.0/SPEC.md) | [`docs/0.8.0/PROGRESS.md`](docs/0.8.0/PROGRESS.md) | Built and merged (PR #66); released as tag `0.8.0`. The rename of the remaining `aide` identifiers, run control and triggers (schedules, signed webhooks), the Impulse coaching pack (`Tevrin.Pack.Coach`), flow, quality, scale and conversation constructs, tool tiers and approvals, and the engine UI for them. Frozen; never edit except to fix links |
 | 0.9.0 | [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md) | [`docs/0.9.0/PROGRESS.md`](docs/0.9.0/PROGRESS.md) | Built and merged (PR #68, #69 and #70); released as tag `0.9.0`. The `aide` fallbacks retired, declared outcomes, the careers (job applications), content studio, forecasting desk and market research desk packs, and read-only market data adapters. Frozen; never edit except to fix links |
 
-- **Version numbers are semver `x.y.z`** (SPEC FR-229, D-V6-24, D-V6-26). The versions first specified as v1–v6 are 0.1.0–0.6.0. A feature version raises the minor number (next: 0.10.0), a fix-only release the patch number. Use semver everywhere: folders (`docs/<x.y.z>/`), history pages (`docs/history/<x.y.z>.md`), prose, comments, test names and file names. Existing requirement and decision IDs keep their form (`D-V2-11`, `D-V6-n`); from 0.6.1 new decisions are `D-<x.y.z>-n` (e.g. `D-0.6.1-1`). The release version lives in `<Version>` in `backend/Directory.Build.props`, `version` in `frontend/package.json` (+ lock) and the newest entry of `frontend/src/features/marketing/content/changelog.ts`; `scripts/ci/check-version.sh` fails CI if they differ. Bump all three when a new version starts.
+- **Version numbers are semver `x.y.z`** (SPEC FR-229, D-V6-24, D-V6-26). The versions first specified as v1–v6 are 0.1.0–0.6.0. A feature version raises the minor number (1.0.0 is being built), a fix-only release the patch number. Use semver everywhere: folders (`docs/<x.y.z>/`), history pages (`docs/history/<x.y.z>.md`), prose, comments, test names and file names. Existing requirement and decision IDs keep their form (`D-V2-11`, `D-V6-n`); from 0.6.1 new decisions are `D-<x.y.z>-n` (e.g. `D-0.6.1-1`, and `D-1.0.0-n` for 1.0.0). 1.0.0 requirement IDs continue from FR-430. The release version lives in `<Version>` in `backend/Directory.Build.props`, `version` in `frontend/package.json` (+ lock) and the newest entry of `frontend/src/features/marketing/content/changelog.ts`; `scripts/ci/check-version.sh` fails CI if they differ. Bump all three when a new version starts.
 - The root `SPEC.md` and `PROGRESS.md` always describe the version being built. When a version is done, move both into `docs/<x.y.z>/` and add a row here. Then release it (see Releases).
 - **0.6.0 is an increment on 0.5.0 (and 0.1.0–0.4.0):** earlier requirements stay in force unless `SPEC.md` amends them. Requirement IDs continue across versions (0.2.0 starts at FR-53, 0.3.0 at FR-94, 0.4.0 at FR-113, 0.5.0 at FR-163, 0.6.0 at FR-196), and the spec-verifier checks the requirements of 0.1.0–0.6.0.
 - **Scaffolding:** 0.2.0, 0.4.0, 0.5.0 and 0.6.0 M0 were baseline checks, and 0.3.0 migrated the frontend in place. Never re-scaffold the repo.
@@ -54,9 +54,11 @@ backend/
   src/Tevrin.Engine.Domain/   pure engine: definition model, validator, hash, `PipelineStateMachine`, cascade, gate and artifact rules
   src/Tevrin.Engine.Runtime/  YAML loader, pipeline registry, job queue, LLM providers, artifact store, gates, notifications, run log, `AgentStageRunner`
   src/Tevrin.Engine.Api/      generic endpoints (definitions, pipeline runs, timeline, replay, gate inbox) and hub events
+  src/Tevrin.Hosting/         shared host setup: JSON console logging with the redacted request scope, OpenTelemetry, ProblemDetails with errorCode, forwarded headers, health endpoints, options validation, security headers; references no Tevrin project
+  src/Tevrin.Packs.Hosting/   `AddOfficialPacks()` registers the coach, careers, studio, forecasting and markets packs with their guards, handlers and inputs sources (the SDLC pack registration stays in `Tevrin.Api`); references `Tevrin.Engine.Runtime` and the five packs
   src/Tevrin.Pack.Sdlc/       the SDLC pack: Definitions/sdlc.pipeline.yaml, key constants (`SdlcAgents`, `SdlcArtifacts`, `SdlcGates`, `SdlcJobTypes`), `SdlcPack`
-  src/Tevrin.Pack.Coach/      the coach pack (0.8.0): Definitions/, Schemas/, Prompts/, key constants (`CoachAgents`, `CoachArtifacts`, `CoachGates`), `CoachPack`, the `coach.velocity-load-rules` guard (`VelocityLoadRulesGuard`)
-  src/Tevrin.Pack.Careers/    the careers pack (0.9.0): Definitions/ (`job-application`, `job-digest`), Schemas/, Prompts/, key constants (`CareersAgents`, `CareersArtifacts`, `CareersGates`, `CareersGuardNames`, `CareersHandlerNames`), `CareersPack`, its pure guards and handlers (fit, traceability, render, track, digest stats) and the inputs-source interfaces the host implements (`Tevrin.Api/Pipelines/CareersPipelineRegistration.cs`)
+  src/Tevrin.Pack.Coach/      the coach pack (0.8.0): Definitions/, Schemas/, Prompts/, key constants (`CoachAgents`, `CoachArtifacts`, `CoachGates`), `CoachPack` (official packs derive from `EmbeddedPack` in `Tevrin.Engine.Domain`), the `coach.velocity-load-rules` guard (`VelocityLoadRulesGuard`)
+  src/Tevrin.Pack.Careers/    the careers pack (0.9.0): Definitions/ (`job-application`, `job-digest`), Schemas/, Prompts/, key constants (`CareersAgents`, `CareersArtifacts`, `CareersGates`, `CareersGuardNames`, `CareersHandlerNames`), `CareersPack`, its pure guards and handlers (fit, traceability, render, track, digest stats) and the inputs-source interfaces the host implements (registered in `Tevrin.Packs.Hosting`)
   src/Tevrin.Pack.Studio/     the content studio pack (0.9.0): Definitions/ (`content-studio`), Schemas/, Prompts/, key constants, `StudioPack`, its pure guards (repeat topic, research grounding, script traceability, package rules, brief limits) and the production pack render
   src/Tevrin.Pack.Forecasting/ the forecasting desk (0.9.0): Definitions/ (`forecast`, `forecast-calibration`), Schemas/, Prompts/, `ForecastingPack`, its guards and handlers (snapshot, price, news grounding, combine, spread, resolve, calibration stats) and `IPredictionMarketSource`
   src/Tevrin.Pack.Markets/    the market research desk (0.9.0): Definitions/ (`market-research`), Schemas/, Prompts/, `MarketsPack`, its rules and handlers (snapshot, scan, case grounding, risk limits, record, grade) and `IPriceHistorySource`
@@ -76,7 +78,7 @@ frontend/
   src/engine/               engine UI (Pipeline tab, replay, gate inbox, prompt comparison): renders any definition; may not import src/features or src/app (ESLint boundary)
   src/server/               web-server helpers for server.ts (proxy, headers, CSP nonce, log redaction)
   server.ts                 custom Node server (dev and production)
-  src/lib/                  errors, permissions, config, query client
+  src/lib/                  errors (`errors.ts` over `errors/`), formatters (`format.ts`), permissions, config, query client
   src/mocks/                MSW handlers (typed with generated schemas), used by Vitest
   e2e/                      Playwright
 deploy/
@@ -91,7 +93,7 @@ scripts/ci/check-generated.sh  CI: fails if generated files differ from what is 
 scripts/ci/check-snapshots-frozen.sh  CI: fails if a characterisation snapshot differs from the M54 commit
 scripts/ci/check-version.sh    CI + release deploy: the three version sources agree (and equal the release tag)
 docker-compose.yml          dev-loop database only
-.github/workflows/ci.yml · deploy.yml   CI gate · Railway deploy (preview after CI on main, production on a published release or dispatch)
+.github/workflows/ci.yml · deploy.yml   CI gate · Railway deploy (preview after CI on main, production on a published release or dispatch); both environments run the reusable deploy-environment.yml
 .github/workflows/docs.yml         docs site build + link check, deployed to GitHub Pages (FR-226)
 SPEC.md · PROGRESS.md                          the version being built (none between versions)
 STACK.md · CLAUDE.md                           stack packs and conventions

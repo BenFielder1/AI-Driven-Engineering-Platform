@@ -10,12 +10,9 @@ import { useDocumentTitle } from '../../lib/use-document-title'
 import {
   agentKindLabels,
   agentKinds,
-  formatCost,
-  formatDateTime,
-  formatDuration,
-  formatNumber,
   llmProviderLabels,
 } from '../projects/labels'
+import { formatCost, formatDateTime, formatDuration, formatNumber } from '../../lib/format'
 import { useProjectAccess } from '../projects/project-context'
 import { oneOf } from '../projects/projects-search'
 import { RelativeTime } from '../projects/relative-time'

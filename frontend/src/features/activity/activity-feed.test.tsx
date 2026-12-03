@@ -8,7 +8,7 @@ import { addEvent, seedActivity } from "../../mocks/handlers/lifecycle";
 import { problem } from "../../mocks/handlers/problem";
 import { server } from "../../mocks/server";
 import { openOverviewAs } from "../../test/overview";
-import { formatDateTime } from "../projects/labels";
+import { formatDateTime } from "../../lib/format";
 
 const feedItems = () =>
   within(screen.getByRole("list", { name: "Activity" })).getAllByRole(

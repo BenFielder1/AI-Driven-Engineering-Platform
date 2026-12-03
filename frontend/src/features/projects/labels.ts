@@ -415,9 +415,6 @@ export const approvalDecisionLabels: Record<Schemas['ApprovalLinkDecision'], str
   reject: 'Reject',
 }
 
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-export const formatDateTime = (iso: string) => dateTimeFormat.format(new Date(iso))
-
 const relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 const relativeUnits: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 3600],
@@ -438,9 +435,6 @@ export function formatRelativeTime(iso: string, now: number = Date.now()): strin
   }
   return 'just now'
 }
-
-const numberFormat = new Intl.NumberFormat()
-export const formatNumber = (n: number) => numberFormat.format(n)
 
 /** FR-23: the five agents (the contract's `AgentKind`). */
 export const agentKinds = [
@@ -472,23 +466,6 @@ export const runStatusLabels: Record<Schemas['AgentRunStatus'], string> = {
   failed: 'Failed',
   cancelled: 'Cancelled',
 }
-
-/** "850 ms", "12.4 s", "3 min 05 s". */
-export function formatDuration(ms: number): string {
-  if (ms < 1000) {
-    return `${String(Math.round(ms))} ms`
-  }
-  const seconds = ms / 1000
-  if (seconds < 60) {
-    return `${seconds.toFixed(1)} s`
-  }
-  const whole = Math.round(seconds)
-  return `${String(Math.floor(whole / 60))} min ${String(whole % 60).padStart(2, '0')} s`
-}
-
-const costFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 })
-/** Estimated USD cost of a run (D15: an estimate from configured prices; unpriced models cost $0.00). */
-export const formatCost = (usd: number) => costFormat.format(usd)
 
 // ---- Review (FR-38–FR-41, §4.5, §4.7) ---------------------------------------------------------------------------
 

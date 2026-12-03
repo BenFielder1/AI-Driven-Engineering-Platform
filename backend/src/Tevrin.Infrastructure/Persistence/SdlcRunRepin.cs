@@ -64,7 +64,7 @@ public static class SdlcRunRepin
 }
 
 /// <summary>
-/// FR-321: the re-pin at start-up, before the run backfill and the job worker (hosted services start in order, and this one
+/// FR-321: the re-pin at start-up, before the job worker (hosted services start in order, and this one
 /// finishes in <see cref="StartAsync"/>). Skipped while migrations are pending. Logged once, when runs moved. Failures are
 /// logged and never stop the API; the next start tries again.
 /// </summary>

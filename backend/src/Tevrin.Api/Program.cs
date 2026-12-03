@@ -1,8 +1,5 @@
 using System.Text.Json.Serialization;
 using Npgsql;
-using OpenTelemetry.Metrics;
-using OpenTelemetry.Resources;
-using OpenTelemetry.Trace;
 using Tevrin.Api.Agents;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
@@ -38,7 +35,6 @@ using Tevrin.Api.Features.Tokens;
 using Tevrin.Api.Features.Trackers;
 using Tevrin.Api.Features.Versions;
 using Tevrin.Api.Health;
-using Tevrin.Api.Hosting;
 using Tevrin.Api.Jobs;
 using Tevrin.Api.Json;
 using Tevrin.Api.Logging;
@@ -48,62 +44,33 @@ using Tevrin.Engine.Api;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Notifications;
 using Tevrin.Engine.Runtime.Pipelines;
+using Tevrin.Hosting;
 using Tevrin.Infrastructure;
 using Tevrin.Infrastructure.Configuration;
-using Tevrin.Infrastructure.Security;
+using Tevrin.Infrastructure.MarketData.Alpaca;
+using Tevrin.Infrastructure.MarketData.Polymarket;
+using Tevrin.Packs.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Logging: structured JSON to stdout (SPEC §8 NFR-OBS).
-builder.Logging.ClearProviders();
-builder.Logging.AddJsonConsole(options =>
+// Logging (JSON console, redacted request scope), tracing and metrics, ProblemDetails with errorCode + traceId (§6) and
+// forwarded headers (FR-105): the shared hosting library (FR-431).
+builder.AddTevrinHosting(new TevrinHostingOptions
 {
-    options.IncludeScopes = true;
-    options.UseUtcTimestamp = true;
-    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+    ServiceName = "tevrin-api",
+    HealthPathPrefix = "/api/health",
+    ReadySummary = "Readiness: the database is reachable and all EF Core migrations are applied.",
+    // Approval links carry their token in the path (FR-48, NFR-SEC): logs and spans record the redacted path.
+    SensitivePathPrefixes = LogPaths.Prefixes,
+    // NFR-OBS: job and agent-run spans, tagged tevrin.project_id / tevrin.job_id / tevrin.run_id like their log scopes;
+    // §8: stage-execution and agent-stage spans from the engine.
+    TraceSources = [TevrinTelemetry.SourceName, Tevrin.Engine.Runtime.EngineTelemetry.SourceName],
+    // Notification requests are left out: Slack and Teams webhook URLs are credentials (NFR-SEC).
+    TraceHttpClientRequest = request => !NotificationHttp.IsNotificationRequest(request),
+    ConfigureTracing = tracing => tracing.AddNpgsql(),
+    DefaultErrorCodeFor = ApiProblems.DefaultCodeFor,
 });
-// The request scope (RequestId, RequestPath) comes from UseRequestLogScope, with approval tokens redacted (NFR-SEC).
-builder.Logging.AddRedactedRequestScope();
-
-// Tracing and metrics (OpenTelemetry). Console exporter only when Telemetry:ConsoleExporter=true (Development).
-var consoleExporter = builder.Configuration.GetValue("Telemetry:ConsoleExporter", false);
-builder.Services.AddOpenTelemetry()
-    .ConfigureResource(resource => resource.AddService("tevrin-api"))
-    .WithTracing(tracing =>
-    {
-        tracing
-            // NFR-OBS: job and agent-run spans, tagged tevrin.project_id / tevrin.job_id / tevrin.run_id like their log scopes.
-            .AddSource(TevrinTelemetry.SourceName)
-            // §8: stage-execution and agent-stage spans from the engine.
-            .AddSource(Tevrin.Engine.Runtime.EngineTelemetry.SourceName)
-            .AddAspNetCoreInstrumentation(o =>
-            {
-                o.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/api/health");
-                // Approval links carry their token in the path (FR-48, NFR-SEC): spans record the redacted path.
-                o.EnrichWithHttpRequest = TracePaths.Redact;
-                o.EnrichWithHttpResponse = (activity, response) => TracePaths.Redact(activity, response.HttpContext.Request);
-            })
-            // Notification requests are left out: Slack and Teams webhook URLs are credentials (NFR-SEC).
-            .AddHttpClientInstrumentation(o => o.FilterHttpRequestMessage = request => !NotificationHttp.IsNotificationRequest(request))
-            .AddNpgsql();
-        if (consoleExporter)
-        {
-            tracing.AddConsoleExporter();
-        }
-    })
-    .WithMetrics(metrics =>
-    {
-        metrics
-            .AddAspNetCoreInstrumentation()
-            .AddHttpClientInstrumentation();
-        if (consoleExporter)
-        {
-            metrics.AddConsoleExporter();
-        }
-    });
-
-// Errors: ProblemDetails with errorCode + traceId everywhere (§6).
-builder.Services.AddTevrinProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddValidation();
 
 // Domain enums on the wire use the snake_case names of SPEC.md and the database ("admin", "in_progress");
@@ -133,12 +100,8 @@ builder.Services.AddOpenApi(options =>
 });
 builder.Services.AddSingleton(TimeProvider.System);
 
-// Client IP, scheme and host behind one or more proxies (FR-105); the middleware itself is the
-// ASPNETCORE_FORWARDEDHEADERS_ENABLED switch.
-builder.Services.AddTevrinForwardedHeaders();
-
-builder.Services.AddTevrinInfrastructure();
-builder.Services.AddTevrinDataProtection(builder.Configuration);
+// FR-432: persistence (the context, its interceptors, the secret protector) and the rest of the infrastructure.
+builder.Services.AddTevrinInfrastructure(builder.Configuration);
 builder.AddTevrinAuth();
 builder.Services.AddScoped<ProjectCreator>();
 
@@ -169,11 +132,9 @@ builder.Services.AddSdlcJobHandlers();
 // Pipeline definitions (FR-275–FR-278, FR-290): the SDLC pack, its guards and providers. Loaded, validated and
 // health-checked only; lifecycle decisions still go through the SDLC state machine (M58).
 builder.Services.AddSdlcPipeline();
-builder.Services.AddCoachPipeline(); // FR-338–FR-341: the Impulse coaching pack
-builder.Services.AddCareersPipelines(); // FR-378–FR-390: the job applications pack
-builder.Services.AddStudioPipelines(); // FR-398–FR-405: the content studio pack
-builder.Services.AddForecastingPipelines(); // FR-407–FR-416: the forecasting desk pack and the Polymarket adapter
-builder.Services.AddMarketsPipelines(); // FR-418–FR-429: the market research desk pack and the Alpaca market data adapter
+builder.Services.AddOfficialPacks(); // FR-433: the coach, careers, studio, forecasting and markets packs (Tevrin.Packs.Hosting)
+builder.Services.AddPolymarketMarketData(); // FR-408: the forecasting desk's read-only Polymarket adapter
+builder.Services.AddAlpacaMarketData(); // FR-419: the market research desk's read-only Alpaca adapter
 
 // Artifacts: versions, approval, cascade, integrity, diff (FR-16–FR-21).
 builder.Services.AddScoped<ArtifactIntegrityGuard>();

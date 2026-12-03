@@ -13,8 +13,9 @@ using Tevrin.Pack.Sdlc;
 namespace Tevrin.IntegrationTests.Pipelines;
 
 /// <summary>
-/// FR-277, FR-292 (data side), FR-294, D-0.7.0-28: SDLC pipeline runs: the backfill of 0.6.1 data, the dual write that keeps
-/// the run equal to the project, and the stored definition the runs are pinned to.
+/// FR-277, FR-292 (data side), FR-294, D-0.7.0-28: SDLC pipeline runs: the lazy run creation for a project without runs, the
+/// dual write that keeps the run equal to the project, and the stored definition the runs are pinned to. FR-435 removed the
+/// start-up backfill and its tests (D-1.0.0-48).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class PipelineRunTests(TevrinApiFactory factory)
@@ -22,53 +23,6 @@ public sealed class PipelineRunTests(TevrinApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private LoadedPipelineDefinition Sdlc => SdlcRunDefinition.Current(factory.Services.GetRequiredService<PipelineRegistryHost>());
-
-    [Fact]
-    public async Task FR294_a_0_6_1_project_in_review_on_its_second_version_gets_two_runs_and_its_rows_are_linked()
-    {
-        using var fixture = await ProjectApi.FixtureAsync(factory, initialVersion: "0.2.0");
-        var id = fixture.Project.Id;
-        var (v1, v2) = await SeedSecondVersionInReviewAsync(id);
-        await MakeLegacyAsync(id);
-
-        var outcome = await ProjectApi.WithDbAsync(factory, db => PipelineRunBackfill.RunAsync(db, Sdlc, null, DateTimeOffset.UtcNow, Ct));
-
-        Assert.True(outcome.RunsCreated >= 2);
-        var runs = await RunsAsync(id);
-        Assert.Equal([v1, v2], runs.Select(r => r.SubjectId!.Value));
-        var (first, second) = (runs[0], runs[1]);
-        Assert.Equal(("release", "released", GenericRunStatus.Completed, 6, Sdlc.Hash), (first.CurrentStage, first.PackStatus, first.Status, first.Checkpoint, first.DefinitionHash));
-        Assert.NotNull(first.CompletedAt);
-        Assert.Equal(("review", "reviewing", GenericRunStatus.Active, 4, Sdlc.Hash), (second.CurrentStage, second.PackStatus, second.Status, second.Checkpoint, second.DefinitionHash));
-        Assert.Equal((ApprovalMode.Advisory, (DateTimeOffset?)null, 1), (second.ApprovalMode, second.CompletedAt, second.Iterations["review"]));
-
-        var links = await LinksAsync(id);
-        Assert.Equal(4, links.Select(l => l.Table).Distinct().Count());
-        Assert.All(links, l => Assert.Equal(l.ReleaseVersionId == v1 ? first.Id : second.Id, l.RunId));
-        Assert.Contains(links, l => l.ReleaseVersionId == v1);
-    }
-
-    [Fact]
-    public async Task D_0_7_0_28_the_backfill_is_idempotent_and_safe_to_run_concurrently()
-    {
-        using var fixture = await ProjectApi.FixtureAsync(factory, initialVersion: "0.2.0");
-        var id = fixture.Project.Id;
-        await SeedSecondVersionInReviewAsync(id);
-        await MakeLegacyAsync(id);
-
-        // Two replicas starting at once.
-        await Task.WhenAll(BackfillAsync(id), BackfillAsync(id));
-        var runs = await RunsAsync(id);
-        var links = await LinksAsync(id);
-
-        var again = await BackfillAsync(id);
-
-        Assert.Equal(new PipelineRunBackfill.Outcome(0, 0, 0), again);
-        Assert.Equal(2, runs.Count);
-        Assert.Equal(runs.Select(r => (r.Id, r.Status, r.Checkpoint)), (await RunsAsync(id)).Select(r => (r.Id, r.Status, r.Checkpoint)));
-        Assert.All(links, l => Assert.NotNull(l.RunId));
-        Assert.Equal(links, await LinksAsync(id));
-    }
 
     [Fact]
     public async Task D_0_7_0_28_a_project_without_runs_gets_them_on_its_next_lifecycle_write()
@@ -80,7 +34,7 @@ public sealed class PipelineRunTests(TevrinApiFactory factory)
 
         Ok(await LifecycleSeed.AdvanceAsync(fixture.Contributor.Client, id));
 
-        // The run is created and follows the project; rows written before it existed are linked by the start-up pass.
+        // The run is created and follows the project, and the new transition is linked to it.
         var project = await LifecycleSeed.ProjectAsync(factory, id);
         var run = Assert.Single(await RunsAsync(id));
         Assert.Equal(("specification", 2, project.CurrentReleaseVersionId), (run.CurrentStage, run.Checkpoint, run.SubjectId));
@@ -123,50 +77,6 @@ public sealed class PipelineRunTests(TevrinApiFactory factory)
 
         var run = await AssertInSyncAsync(id);
         Assert.Equal((ApprovalMode.Strict, 1), (run.ApprovalMode, run.Iterations["review"]));
-    }
-
-    [Fact]
-    public async Task D_0_7_0_28_the_start_up_pass_catches_up_after_a_0_6_1_build_started_a_new_version()
-    {
-        using var fixture = await ProjectApi.FixtureAsync(factory, initialVersion: "1.0.0");
-        var id = fixture.Project.Id;
-        var v1 = (await LifecycleSeed.ProjectAsync(factory, id)).CurrentReleaseVersionId!.Value;
-
-        // A 0.6.1 replica released 1.0.0 and started 1.1.0 (no run writes), and wrote a transition with no run.
-        var v2 = Guid.CreateVersion7();
-        await ProjectApi.WithDbAsync(factory, async db =>
-        {
-            var now = DateTimeOffset.UtcNow;
-            await db.Database.ExecuteSqlAsync(
-                $"UPDATE release_versions SET status = 'released', tag = 'v1.0.0', released_at = {now} WHERE id = {v1}", Ct);
-            await db.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO release_versions (id, project_id, version, status, tag_prefix, request, stack_source, created_at)
-                VALUES ({v2}, {id}, '1.1.0', 'in_development', 'v', 'More', 'manual', {now.AddSeconds(1)})
-                """,
-                Ct);
-            await db.Database.ExecuteSqlAsync(
-                $"""
-                UPDATE projects SET current_release_version_id = {v2}, current_phase = 'refinement', status = 'active', checkpoint = 1,
-                    review_cycle = 0, released_version = '1.0.0', development_version = '1.1.0'
-                WHERE id = {id}
-                """,
-                Ct);
-            await db.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO state_transitions (id, project_id, release_version_id, from_phase, to_phase, actor, reason, checkpoint, created_at)
-                VALUES ({Guid.CreateVersion7()}, {id}, {v2}, 'release', 'refinement', 'seed', 'Started version 1.1.0', 1, {now.AddSeconds(2)})
-                """,
-                Ct);
-        });
-
-        await BackfillAsync(id);
-
-        var runs = await RunsAsync(id);
-        Assert.Equal([v1, v2], runs.Select(r => r.SubjectId!.Value));
-        Assert.Equal(("release", "released", GenericRunStatus.Completed), (runs[0].CurrentStage, runs[0].PackStatus, runs[0].Status));
-        Assert.NotNull(runs[0].CompletedAt);
-        await AssertInSyncAsync(id);
     }
 
     [Fact]
@@ -304,103 +214,6 @@ public sealed class PipelineRunTests(TevrinApiFactory factory)
 
     private static void Ok(HttpResponseMessage response) =>
         Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {response.Content.ReadAsStringAsync().GetAwaiter().GetResult()}");
-
-    private async Task<PipelineRunBackfill.Outcome> BackfillAsync(Guid projectId)
-    {
-        await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
-        return await PipelineRunBackfill.RunAsync(db, Sdlc, projectId, DateTimeOffset.UtcNow, Ct);
-    }
-
-    /// <summary>A released 0.1.0 with a transition, gate, agent run and artifact, and 0.2.0 in review at checkpoint 4 (review
-    /// cycle 1) with the same rows. Returns the two release version ids.</summary>
-    private async Task<(Guid V1, Guid V2)> SeedSecondVersionInReviewAsync(Guid id)
-    {
-        var t0 = DateTimeOffset.UtcNow.AddDays(-2);
-        var v2 = await ProjectApi.WithDbAsync(factory, db => db.Projects.Where(p => p.Id == id).Select(p => p.CurrentReleaseVersionId!.Value).SingleAsync(Ct));
-        var v1 = await ProjectApi.WithDbAsync(factory, async db =>
-        {
-            var version = new ReleaseVersion
-            {
-                ProjectId = id,
-                Version = "0.1.0",
-                Status = ReleaseVersionStatus.Released,
-                Tag = "v0.1.0",
-                Request = "First",
-                CreatedAt = t0,
-                ReleasedAt = t0.AddHours(1),
-            };
-            db.ReleaseVersions.Add(version);
-            await db.SaveChangesAsync(Ct);
-            return version.Id;
-        });
-
-        await ProjectApi.WithDbAsync(factory, async db =>
-        {
-            var transitions = new[]
-            {
-                (Version: v1, From: Phase.Review, To: Phase.Release, Checkpoint: 6, At: t0.AddMinutes(10)),
-                (Version: v2, From: Phase.Refinement, To: Phase.Specification, Checkpoint: 2, At: DateTimeOffset.UtcNow.AddMinutes(-30)),
-                (Version: v2, From: Phase.Execution, To: Phase.Review, Checkpoint: 4, At: DateTimeOffset.UtcNow.AddMinutes(-20)),
-            };
-            foreach (var t in transitions)
-            {
-                db.StateTransitions.Add(new StateTransition
-                {
-                    ProjectId = id,
-                    ReleaseVersionId = t.Version,
-                    FromPhase = t.From,
-                    ToPhase = t.To,
-                    Actor = "seed",
-                    Reason = "seed",
-                    Checkpoint = t.Checkpoint,
-                    CreatedAt = t.At,
-                });
-            }
-
-            foreach (var (versionId, number) in new[] { (v1, 1), (v2, 2) })
-            {
-                var content = $"# Request {number}";
-                db.Artifacts.Add(new Artifact
-                {
-                    ProjectId = id,
-                    ReleaseVersionId = versionId,
-                    Type = SdlcArtifacts.ProjectRequest,
-                    Version = number,
-                    Content = content,
-                    ContentHash = ContentHash.Compute(content),
-                    Status = ArtifactStatus.Locked,
-                    CheckpointAtCreation = 1,
-                    CreatedAt = t0,
-                });
-                db.ApprovalGates.Add(new ApprovalGate
-                {
-                    ProjectId = id,
-                    ReleaseVersionId = versionId,
-                    Type = SdlcGates.SpecApproval,
-                    Status = GateStatus.Approved,
-                    CreatedAt = t0,
-                    DecidedAt = t0,
-                });
-                db.AgentRuns.Add(new AgentRun
-                {
-                    ProjectId = id,
-                    ReleaseVersionId = versionId,
-                    Agent = SdlcAgents.CodeReview,
-                    Stage = Phase.Review.ToWire(),
-                    Provider = LlmProvider.Fake,
-                    Model = "fake",
-                    PromptVersion = "1",
-                    Status = AgentRunStatus.Succeeded,
-                    CreatedAt = t0,
-                });
-            }
-
-            await db.SaveChangesAsync(Ct);
-        });
-        await LifecycleSeed.SetProjectAsync(factory, id, Phase.Review, 4, ApprovalMode.Advisory, reviewCycle: 1);
-        return (v1, v2);
-    }
 
     /// <summary>The project as a 0.6.1 build left it: no runs, no links.</summary>
     private Task MakeLegacyAsync(Guid id) =>

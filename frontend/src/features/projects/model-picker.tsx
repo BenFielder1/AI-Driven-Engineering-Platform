@@ -3,7 +3,7 @@ import { useState, type Ref } from 'react'
 import { SelectField } from '../../components/ui/select-field'
 import { TextField } from '../../components/ui/text-field'
 import type { LlmModel } from '../connections/connections-api'
-import { formatNumber } from './labels'
+import { formatNumber } from '../../lib/format'
 import { limits } from './schemas'
 
 /** The select value of "Other model id…" (never sent: the typed id is the field's value). */

@@ -17,5 +17,6 @@ How to run Tevrin yourself and keep it healthy.
 | [CI and the commit gate](ci.md) | What CI checks, and how changes reach `main` |
 | [Releases](releases.md) | Version numbers, tags, GitHub releases and the production deploy they start |
 | [Upgrading to 0.9.0](upgrading-to-0.9.0.md) | What stops working when the old product names are removed, and what to do |
+| [Upgrading to 1.0.0](upgrading-to-1.0.0.md) | What to do before upgrading, and the breaking changes in 1.0.0 |
 | [Pipeline definitions](pipeline-definitions.md) | Definition pinning, the readiness check and the run backfill |
 | [Market data](market-data.md) | Alpaca keys for the market research desk, and the Polymarket base URL |
