@@ -47,15 +47,15 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-456 | HTTP tool runtime | 3.3 | backend | M91 | done | |
 | FR-457 | Test a tool | 3.3 | backend + frontend | M91 | done | |
 | FR-458 | Communication flows | 3.3 | backend + frontend | M90 | done | |
-| FR-459 | Pipelines | 3.3 | backend + data | M92 | todo | |
-| FR-460 | Compile and validate | 3.3 | backend | M92 | todo | |
-| FR-461 | Canvas editor | 3.3 | frontend | M92 | todo | |
+| FR-459 | Pipelines | 3.3 | backend + data | M92 | done | |
+| FR-460 | Compile and validate | 3.3 | backend | M92 | done | |
+| FR-461 | Canvas editor | 3.3 | frontend | M92 | done | |
 | FR-462 | Import and export | 3.3 | backend + frontend | M90 | done | |
 | FR-463 | Pack snapshots | 3.3 | backend + data | M89 | done | |
 | FR-464 | Dynamic packs in the engine | 3.3 | backend + data | M89 | done | |
 | FR-465 | User-pack rules | 3.3 | backend | M89 | done | |
 | FR-466 | Draft runs | 3.3 | backend + frontend | M89 | done | |
-| FR-467 | Pack readiness | 3.3 | backend + frontend | M92 | todo | |
+| FR-467 | Pack readiness | 3.3 | backend + frontend | M92 | done | |
 | FR-468 | The auth host | 3.4 | backend | M99 | todo | |
 | FR-469 | Tokens and keys | 3.4 | backend + deploy | M99 | todo | |
 | FR-470 | Scopes at the token endpoint | 3.4 | backend | M99 | todo | |
@@ -139,7 +139,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] c. Runtime and API: blank projects get a user pack, `GET/PATCH …/pack`, component CRUD (agents, artefact templates, flows, pipelines in `yaml` mode), the database pack source, version pinning, draft runs
 - [x] M90 Agents, artefact templates and flows — FR-453, FR-454, FR-458, FR-462 (40ff9fa + fix d2cb314; [CI 47343231297](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47343231297))
 - [x] M91 HTTP tools — FR-455–FR-457 (40ff9fa + fix d2cb314; [CI 47343231297](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47343231297))
-- [ ] M92 Canvas — FR-459–FR-461, FR-467
+- [x] M92 Canvas — FR-459–FR-461, FR-467 (8517da9 + fix 1fd4e5b; [CI 47403805534](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47403805534))
 - [ ] Build PR 3 to `main`
 
 **PR 4–PR 6 and the release:** see SPEC §12 (M93–M106).
