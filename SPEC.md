@@ -1211,14 +1211,15 @@ sequenceDiagram
 
 | | Local dev loop | Docker Desktop Kubernetes | Railway `preview` | Railway `production` |
 | --- | --- | --- | --- | --- |
-| `web` | :3000 | localhost:8080 | existing domain | `www.tevrin.dev` |
+| `web` | :3000 | localhost:8080 | `tevrin.benfielder.com` (was `aide.benfielder.com`) | `www.tevrin.dev` |
 | `api` | :5080 | private | private | private |
-| `auth` | :5081 | localhost:8081 | `auth.benfielder.com` | `auth.tevrin.dev` |
-| `consumer-api` | :5082 | localhost:8082 | `api.benfielder.com` | `api.tevrin.dev` |
+| `auth` | :5081 | localhost:8081 | `auth.tevrin.benfielder.com` | `auth.tevrin.dev` |
+| `consumer-api` | :5082 | localhost:8082 | `api.tevrin.benfielder.com` | `api.tevrin.dev` |
 
 - **New configuration:** `Auth__Issuer`, `Auth__ConsumerAudience`, `Auth__SigningCertificates__0__Pfx` and `__Password`, `Auth__EncryptionCertificates__0__…`, `Consumer__Limits__*`, `Tools__Http__AllowPrivateNetworks`, `Tools__Http__DeniedHosts`. `App__PublicBaseUrl` gains siblings `App__AuthBaseUrl` and `App__ConsumerBaseUrl`, which the UI shows in snippets. Secrets are never committed (rule 6); the certificates are operator-set Railway variables on `auth` only.
 - **Certificates:** Ben creates two RSA certificates per environment before PR 5 deploys (Q2). He does this when asked: the agent building M99 stops and tells Ben when the `auth` service is ready to deploy and needs them, and doesn't deploy `auth` before he confirms. The operations page gives the commands and the rotation steps.
-- **DNS:** the four custom domains above (D-1.0.0-43), added by hand as today, then recorded in `deploy/railway/README.md`. `Auth__Issuer` is `https://auth.benfielder.com/` on preview and `https://auth.tevrin.dev/` on production, and `Auth__ConsumerAudience` is the matching `https://api.…/`.
+- **DNS:** the custom domains above (D-1.0.0-43, D-1.0.0-55), added by hand as today, then recorded in `deploy/railway/README.md`. `Auth__Issuer` is `https://auth.tevrin.benfielder.com/` on preview and `https://auth.tevrin.dev/` on production, and `Auth__ConsumerAudience` is the matching `https://api.…/`.
+- **Preview web domain move (D-1.0.0-55):** preview `web` moves from `aide.benfielder.com` to `tevrin.benfielder.com`. Ben adds the custom domain on `web` and its DNS record. Then `App__PublicBaseUrl` on `api` (preview), `RAILWAY_WEB_URL` in the `preview` GitHub environment, and the preview GitHub App's homepage and callback URLs change to `https://tevrin.benfielder.com`. Once the smoke test passes on the new domain, the old domain is removed. The repo's docs, IaC comments and variable inventory name the new domain.
 - **Railway IaC:** `.railway/railway.ts` adds the `auth` and `consumer-api` services (same image build as `api`, different `TEVRIN_HOST`, no volume, no pre-deploy command). Plan size and cost are Ben's call (Q8).
 - **Email:** only FR-483's verification link and the optional invite notice use SMTP. Without SMTP, private packs still work for accounts verified through a Git host or by an admin.
 - **Seed data (Development and E2E):** one engine project with a sample user pack (two agents, a gate, one `GET` tool against the in-process fake), one published listing, and one app with access.
@@ -1270,7 +1271,7 @@ sequenceDiagram
 | D-1.0.0-40 | Secrets are per pack, shared by tools and data sources. Official packs take theirs from instance configuration under the existing variable names | Claude | assumed |
 | D-1.0.0-41 | Functions are frozen once released: new behaviour means a new name, so a published pack version never changes meaning | Claude | assumed |
 | D-1.0.0-42 | A rule's examples must pass before a pack runs or is published, and are not part of the content hash | Claude | assumed |
-| D-1.0.0-43 | Public domains: preview `auth.benfielder.com` and `api.benfielder.com`; production `auth.tevrin.dev` and `api.tevrin.dev` (was Q1) | Ben (answers) | agreed |
+| D-1.0.0-43 | Public domains: preview `auth.tevrin.benfielder.com` and `api.tevrin.benfielder.com` (amended 2026-12-04, were `auth.benfielder.com` and `api.benfielder.com`); production `auth.tevrin.dev` and `api.tevrin.dev` (was Q1) | Ben (answers) | agreed |
 | D-1.0.0-44 | Installing another user's marketplace pack into an engine project is not in 1.0.0, and may come later (was Q3) | Ben (answers) | agreed |
 | D-1.0.0-45 | RFC 7592 client management, `private_key_jwt` and "Sign in with Tevrin" are likely for 1.1.0, not 1.0.0 (was Q5) | Ben (answers) | agreed |
 | D-1.0.0-46 | OpenIddict stays on the current stable line (7.10.x). A move to 8.0 is probable once it is stable (was Q6) | Ben (answers) | agreed |
@@ -1282,6 +1283,7 @@ sequenceDiagram
 | D-1.0.0-52 | A consumer's secret value is sent only to the hosts its owner saw and confirmed when setting it. A version that sends it elsewhere needs a new confirmation before it runs for that app (§4.122) | Claude | assumed |
 | D-1.0.0-53 | Consumer secret values are set only in Tevrin, in a browser session, never through the consumer API: only `api` holds the encryption keys | Claude | assumed |
 | D-1.0.0-54 | A secret used as a data source's `base` URL is always `publisher`, so a consumer can't redirect a pack's requests. Official packs' secrets stay `publisher` in 1.0.0 | Claude | assumed |
+| D-1.0.0-55 | Preview `web` moves from `aide.benfielder.com` to `tevrin.benfielder.com`, so preview's three domains sit under `tevrin.benfielder.com` (2026-12-04). Done with M99's DNS work, by the §9.5 steps; Ben may move it earlier by hand | Ben | agreed |
 
 ## 11. Open questions
 
@@ -1334,7 +1336,7 @@ Q1, Q3–Q6, Q9, Q10 and Q13–Q15 were answered on 2026-12-03 and are now D-1.0
 16. **M98 Clean-up and guide** (after M96, M97; FR-518, FR-520): delete what no compiled item needs, including a desk's market data adapter once all its items pass parity, update the five pack guides, write the rules guide, and record every item's outcome in PROGRESS.md.
 
 **PR 5: Auth and apps**
-17. **M99 Auth host** (FR-468–FR-471, FR-477, FR-478): the project, OpenIddict, keys, the store and its migration, hardening, the image mode, Kubernetes, Railway and CI. Before the first `auth` deploy the agent stops and asks Ben for Q2 (certificates) and Q8 (Railway plan), and for the DNS records of D-1.0.0-43.
+17. **M99 Auth host** (FR-468–FR-471, FR-477, FR-478): the project, OpenIddict, keys, the store and its migration, hardening, the image mode, Kubernetes, Railway and CI. Before the first `auth` deploy the agent stops and asks Ben for Q2 (certificates) and Q8 (Railway plan), and for the DNS records of D-1.0.0-43, and moves the preview `web` domain (D-1.0.0-55) in the same pass.
 18. **M100 Developer apps** (after M99; FR-472–FR-476): the app entity and API, credentials, the registration endpoint and initial access tokens, the Apps pages.
 
 **PR 6: Marketplace and consumer API**

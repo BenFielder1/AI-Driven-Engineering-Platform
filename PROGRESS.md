@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -186,6 +186,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-04 — M92 frontend: the canvas editor is pack-agnostic in `src/engine/canvas/editor/`. Keyboard path: palette buttons add a node, the inspector's "Connect to…" adds an edge, outline rows select and delete, and arrows move the selected node. Undo and redo keep 100 steps, and typing in one field counts as one step. Autosave is a PUT 800 ms after the last change, one at a time; a 409 stops it, and the unsaved document is kept after Reload. Validation runs 400 ms after a change. Positions are saved as whole numbers. New pipelines default to Canvas, with YAML on request, and the UI doesn't convert between modes — Claude — SPEC updated: no
 
 - 2026-12-04 — M92 review: pipeline create, update and validate accept at most 1 MB (500 KB of YAML grows when sent as a JSON string); YAML is capped at 500 KB; validate is rate-limited per user (`Auth:RateLimits:PipelineValidatePerMinute`, 120). §4.106 now states the trigger, approval-mode, validator-binding and reject-cap defaults the golden file shows. A canvas pipeline that doesn't compile exports as `pipelines/<key>.canvas.json` and imports back in canvas mode. Publishing (PR 6) must use `UserPackCompilation.CanPublish` — Claude — SPEC updated: yes (§4.106)
+
+- 2026-12-04 — Preview domains changed (Ben): `web` `tevrin.benfielder.com` (was `aide.benfielder.com`), `auth` `auth.tevrin.benfielder.com`, `consumer-api` `api.tevrin.benfielder.com`. Production is unchanged. The web move is batched with M99's DNS work (D-1.0.0-55, assumed timing); until then preview stays on `aide.benfielder.com`, and the repo's operations docs keep naming it — Ben — SPEC updated: yes (§9.5, §10 D-1.0.0-43 and D-1.0.0-55, §12 M99)
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.
