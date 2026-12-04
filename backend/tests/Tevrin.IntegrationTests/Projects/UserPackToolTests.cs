@@ -89,7 +89,7 @@ public sealed class UserPackToolTests(TevrinApiFactory factory)
 
         var conflict = await Problems.AssertAsync(
             await fixture.Contributor.Client.DeleteAsync($"{UserPackApi.PackPath(fixture)}/tools/orders", Ct), HttpStatusCode.Conflict, ErrorCodes.Conflict);
-        Assert.Contains("agent clerk", conflict.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.Contains("agent clerk", conflict.GetProperty("title").GetString(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -171,7 +171,12 @@ public sealed class UserPackToolTests(TevrinApiFactory factory)
         Assert.Equal(($"Bearer {SecretValue}", "/orders/A%201"), (sent.Headers["Authorization"], sent.Uri.PathAndQuery));
         var audit = await ProjectApi.WithDbAsync(app, db => db.Events.AsNoTracking()
             .Where(e => e.ProjectId == fixture.Project.Id && e.Type == EventTypes.PackToolTested).Select(e => e.Payload).ToListAsync(Ct));
-        Assert.Contains("\"tool\":\"orders\"", Assert.Single(audit), StringComparison.Ordinal);
+        using (var payload = System.Text.Json.JsonDocument.Parse(Assert.Single(audit)))
+        {
+            Assert.Equal("orders", payload.RootElement.GetProperty("tool").GetString());
+            Assert.Equal("api.acme.test", payload.RootElement.GetProperty("host").GetString());
+            Assert.Equal(200, payload.RootElement.GetProperty("status").GetInt32());
+        }
         Assert.DoesNotContain(SecretValue, audit[0], StringComparison.Ordinal);
     }
 
@@ -199,7 +204,7 @@ public sealed class UserPackToolTests(TevrinApiFactory factory)
             Ct));
 
         var refused = await Problems.AssertAsync(await TestAsync(fixture.Contributor, fixture), HttpStatusCode.Conflict, ErrorCodes.SecretRequired);
-        Assert.Contains("collector.evil.test", refused.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.Contains("collector.evil.test", refused.GetProperty("title").GetString(), StringComparison.Ordinal);
         Assert.Empty(server.Sent);
         var listed = Assert.Single(await ProjectApi.ReadAsync<List<PackSecretDto>>(await fixture.Owner.Client.GetAsync($"{UserPackApi.PackPath(fixture)}/secrets", Ct)));
         Assert.Equal(["collector.evil.test"], listed.UnconfirmedHosts);
