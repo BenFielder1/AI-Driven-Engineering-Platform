@@ -160,7 +160,11 @@ public static class ApiProblems
             title: title,
             extensions: new Dictionary<string, object?> { [ErrorCodeKey] = ErrorCodes.Validation });
 
-    /// <summary>400 <c>VALIDATION</c> from a domain validation error whose details read <c>"field: message"</c>.</summary>
+    /// <summary>
+    /// 400 <c>VALIDATION</c> from a domain validation error: its details read <c>"field: message"</c>, and an error that
+    /// names one <see cref="DomainError.Field"/> (and has no details for it) lists its message under that field, as
+    /// <see cref="FromError"/> does.
+    /// </summary>
     public static ValidationProblem Validation(DomainError error)
     {
         ArgumentNullException.ThrowIfNull(error);
@@ -168,6 +172,11 @@ public static class ApiProblems
             .Select(d => d.Split(": ", 2))
             .GroupBy(parts => parts.Length == 2 ? parts[0] : string.Empty, parts => parts[^1], StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal);
+        if (error.Field is { Length: > 0 } field && !errors.ContainsKey(field))
+        {
+            errors[field] = [error.Message];
+        }
+
         return Validation(errors, error.Message);
     }
 

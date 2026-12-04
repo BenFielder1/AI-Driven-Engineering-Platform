@@ -158,7 +158,7 @@ public sealed class UserPackPipelineTests(TevrinApiFactory factory)
         var problem = await Problems.AssertAsync(
             await fixture.Contributor.Client.PostAsync($"{UserPackApi.PackPath(fixture)}/artifacts", content, Ct), HttpStatusCode.BadRequest, ErrorCodes.Validation);
 
-        Assert.True(problem.GetProperty("errors").TryGetProperty(field, out _));
+        Assert.True(problem.TryGetProperty("errors", out var errors) && errors.TryGetProperty(field, out _), problem.ToString());
     }
 
     [Fact]
