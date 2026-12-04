@@ -168,8 +168,7 @@ public sealed class UserPackCanvasTests(TevrinApiFactory factory)
     public async Task FR459_FR460_a_yaml_over_500_KB_is_LIMIT_EXCEEDED_on_save_and_a_DEF_USER_PACK_LIMIT_diagnostic_on_validate()
     {
         using var fixture = await CanvasFixtureAsync();
-        var huge = "pipeline: big
-#" + new string('x', 500 * 1024);
+        var huge = "pipeline: big\n#" + new string('x', 500 * 1024);
 
         var saved = await Problems.AssertAsync(
             await fixture.Contributor.Client.PostAsJsonAsync($"{PackPath(fixture)}/pipelines", new { key = "big", title = "Big", mode = "yaml", yaml = huge }, Ct),
@@ -187,7 +186,7 @@ public sealed class UserPackCanvasTests(TevrinApiFactory factory)
         var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText?.StartsWith(UserPackApiRoute + "/pipelines", StringComparison.Ordinal) == true)
             .ToList();
-        static string? Method(RouteEndpoint e) => e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.FirstOrDefault();
+        static string? Method(RouteEndpoint e) => e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods is [var first, ..] ? first : null;
         var capped = endpoints.Where(e => Method(e) is "POST" or "PUT").ToList();
         var validate = Assert.Single(endpoints, e => e.RoutePattern.RawText!.EndsWith("/validate", StringComparison.Ordinal));
 
