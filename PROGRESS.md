@@ -140,7 +140,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M90 Agents, artefact templates and flows — FR-453, FR-454, FR-458, FR-462 (40ff9fa + fix d2cb314; [CI 47343231297](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47343231297))
 - [x] M91 HTTP tools — FR-455–FR-457 (40ff9fa + fix d2cb314; [CI 47343231297](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47343231297))
 - [x] M92 Canvas — FR-459–FR-461, FR-467 (8517da9 + fix 1fd4e5b; [CI 47403805534](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47403805534))
-- [ ] Build PR 3 to `main`
+- [x] Build PR 3 to `main`: [#74](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/74) (CI green on 1fd4e5b, run 47403805534)
 
 **PR 4–PR 6 and the release:** see SPEC §12 (M93–M106).
 
