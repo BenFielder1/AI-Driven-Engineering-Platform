@@ -259,7 +259,11 @@ public interface IExternalStageHandler : IStageHandler
 public sealed record ToolSpec(string Name, string Description, JsonElement InputSchema);
 
 /// <summary>A tool call's result: text for the model, and whether the call failed.</summary>
-public sealed record ToolResult(string Content, bool IsError = false);
+public sealed record ToolResult(string Content, bool IsError = false)
+{
+    /// <summary>FR-456 (1.0.0): an HTTP tool's call as recorded on the agent run (redacted); <c>null</c> for other tools.</summary>
+    public Packs.HttpToolCallDetail? Http { get; init; }
+}
 
 /// <summary>FR-280: a tool an agent stage lists in <c>agent.tools</c>. Bad arguments are an error result, not an
 /// exception.</summary>

@@ -11,11 +11,12 @@ namespace Tevrin.Api.Features.Packs;
 /// FR-452–FR-459 (1.0.0, M89): an engine project's own user pack and its components (§6). Viewers read; Contributors and
 /// above write (<see cref="ProjectAction.CreateDraft"/>). Writes send the row's <c>version</c> (409 <c>CONFLICT</c> when
 /// stale); a full pack is 409 <c>LIMIT_EXCEEDED</c>; a bad key 400 <c>VALIDATION</c>; a project without a user pack of its
-/// own 409 <c>PROJECT_KIND_MISMATCH</c>. Tools and secrets (M91), uploads, import and export (M90) come later.
+/// own 409 <c>PROJECT_KIND_MISMATCH</c>. Import and export (FR-462, M90) are in <see cref="UserPackTransferEndpoints"/>;
+/// secrets and the tool test (FR-455, FR-457, M91) in <see cref="UserPackToolEndpoints"/>.
 /// </summary>
 public static class UserPackEndpoints
 {
-    private const string Route = "/api/engine-projects/{id:guid}/pack";
+    internal const string Route = "/api/engine-projects/{id:guid}/pack";
 
     public static IEndpointRouteBuilder MapUserPackEndpoints(this IEndpointRouteBuilder app)
     {
@@ -36,6 +37,10 @@ public static class UserPackEndpoints
             group, "artifacts", "PackArtifactTemplate", "PackArtifactTemplates", "FR-454: artefact templates; a json template's schema must be valid JSON Schema (draft 2020-12)",
             (e, id, ct) => e.ListArtifactsAsync(id, ct), (e, id, k, ct) => e.GetArtifactAsync(id, k, ct), (e, id, r, ct) => e.CreateArtifactAsync(id, r, ct),
             (e, id, k, r, ct) => e.UpdateArtifactAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeleteArtifactAsync(id, k, v, ct), d => d.Key);
+        MapComponent<PackToolDto, CreatePackToolRequest, UpdatePackToolRequest>(
+            group, "tools", "PackTool", "PackTools", "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values",
+            (e, id, ct) => e.ListToolsAsync(id, ct), (e, id, k, ct) => e.GetToolAsync(id, k, ct), (e, id, r, ct) => e.CreateToolAsync(id, r, ct),
+            (e, id, k, r, ct) => e.UpdateToolAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeleteToolAsync(id, k, v, ct), d => d.Key);
         MapComponent<PackFlowDto, CreatePackFlowRequest, UpdatePackFlowRequest>(
             group, "flows", "PackFlow", "PackFlows", "FR-458: communication flows; config is a JSON object",
             (e, id, ct) => e.ListFlowsAsync(id, ct), (e, id, k, ct) => e.GetFlowAsync(id, k, ct), (e, id, r, ct) => e.CreateFlowAsync(id, r, ct),
@@ -44,6 +49,8 @@ public static class UserPackEndpoints
             group, "pipelines", "PackPipeline", "PackPipelines", "FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION)",
             (e, id, ct) => e.ListPipelinesAsync(id, ct), (e, id, k, ct) => e.GetPipelineAsync(id, k, ct), (e, id, r, ct) => e.CreatePipelineAsync(id, r, ct),
             (e, id, k, r, ct) => e.UpdatePipelineAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeletePipelineAsync(id, k, v, ct), d => d.Key);
+        UserPackTransferEndpoints.MapTransfer(group); // FR-462 (M90)
+        UserPackToolEndpoints.MapSecretsAndTests(group); // FR-455, FR-457 (M91)
         return app;
     }
 
@@ -103,7 +110,7 @@ public static class UserPackEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    private static async Task<Results<Ok<T>, ValidationProblem, ProblemHttpResult>> Run<T>(
+    internal static async Task<Results<Ok<T>, ValidationProblem, ProblemHttpResult>> Run<T>(
         IProjectAccess access, Guid id, ProjectAction action, Func<Task<Result<T>>> run, CancellationToken cancellationToken)
     {
         var grant = await access.CheckAsync(id, action, cancellationToken);
@@ -121,7 +128,7 @@ public static class UserPackEndpoints
         return result.Error!.Code == ErrorCodes.Validation ? ApiProblems.Validation(result.Error) : ApiProblems.FromError(result.Error);
     }
 
-    private static void Describe<T>(RouteHandlerBuilder builder, string operationId, string summary) =>
+    internal static void Describe<T>(RouteHandlerBuilder builder, string operationId, string summary) =>
         builder.WithName(operationId)
             .WithSummary(summary)
             .Produces<T>()

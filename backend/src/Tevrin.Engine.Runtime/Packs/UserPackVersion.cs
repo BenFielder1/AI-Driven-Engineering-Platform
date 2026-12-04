@@ -9,7 +9,8 @@ namespace Tevrin.Engine.Runtime.Packs;
 /// FR-464 (1.0.0): a user pack version as the engine runs it, read from its snapshot only (§4.104): each pipeline's
 /// definition (loaded, hashed, with <see cref="LoadedPipelineDefinition.PackId"/> = <see cref="EnginePackId"/>), each
 /// agent's prompt template (<see cref="UserPackAgents.TemplateSource"/>, carrying its prompt version) and each <c>json</c>
-/// template's schema (<c>&lt;key&gt;.schema.json</c>). Immutable; shared by every version with the same content hash.
+/// template's schema (<c>&lt;key&gt;.schema.json</c>). FR-456 (M91): each HTTP tool by key (no secret values: the snapshot
+/// names secrets only). Immutable; shared by every version with the same content hash.
 /// </summary>
 public sealed record UserPackVersion(
     string ContentHash,
@@ -17,6 +18,9 @@ public sealed record UserPackVersion(
     IReadOnlyDictionary<string, string> Prompts,
     IReadOnlyDictionary<string, string> Schemas)
 {
+    /// <summary>FR-456: the version's HTTP tools by key.</summary>
+    public IReadOnlyDictionary<string, UserPackTool> Tools { get; init; } = new Dictionary<string, UserPackTool>(StringComparer.Ordinal);
+
     /// <summary>The version's size for the caches: its snapshot's length in characters.</summary>
     public long Size { get; init; }
 
@@ -67,12 +71,42 @@ public sealed record UserPackVersion(
                     packId, key, definition, DefinitionHash.Compute(definition), DefinitionHash.CanonicalJson(definition), []);
             }
 
-            return new UserPackVersion(snapshot.ContentHash, pipelines, prompts, schemas) { Size = snapshot.Json.Length };
+            var tools = new Dictionary<string, UserPackTool>(StringComparer.Ordinal);
+            if (root.TryGetProperty("tools", out var toolList))
+            {
+                foreach (var tool in toolList.EnumerateArray())
+                {
+                    var parsed = ToolOf(tool);
+                    tools[parsed.Key] = parsed;
+                }
+            }
+
+            return new UserPackVersion(snapshot.ContentHash, pipelines, prompts, schemas) { Tools = tools, Size = snapshot.Json.Length };
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             return null;
         }
+    }
+
+    /// <summary>A snapshot tool (§4.104: <c>{ key, title, description, inputSchema, method, url, headers, secretNames, tier }</c>).</summary>
+    private static UserPackTool ToolOf(JsonElement tool)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var header in tool.GetProperty("headers").EnumerateObject())
+        {
+            headers[header.Name] = header.Value.GetString() ?? string.Empty;
+        }
+
+        return new UserPackTool(
+            tool.GetProperty("key").GetString()!,
+            tool.GetProperty("title").GetString() ?? string.Empty,
+            tool.GetProperty("description").GetString() ?? string.Empty,
+            tool.GetProperty("inputSchema").GetRawText(),
+            tool.GetProperty("method").GetString()!,
+            tool.GetProperty("url").GetString()!,
+            headers,
+            Tevrin.Engine.Domain.Common.EnumStrings.Parse<ToolTier>(tool.GetProperty("tier").GetString()!));
     }
 }
 

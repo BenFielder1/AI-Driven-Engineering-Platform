@@ -8143,6 +8143,458 @@
         }
       }
     },
+    "/api/engine-projects/{id}/pack/tools": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Lists them in key order (Viewer+).",
+        "operationId": "ListPackTools",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackToolDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.",
+        "operationId": "CreatePackTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePackToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackToolDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/tools/{key}": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. One by key (Viewer+).",
+        "operationId": "GetPackTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackToolDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Replaces one (Contributor+); send its version (409 CONFLICT when stale).",
+        "operationId": "UpdatePackTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackToolDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it).",
+        "operationId": "DeletePackTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/engine-projects/{id}/pack/flows": {
       "get": {
         "tags": [
@@ -9000,6 +9452,649 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/import": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-462: import a pack .zip or single pack files (Contributor+). 400 IMPORT_INVALID lists every problem; 409 CONFLICT (reason confirm_replace) lists the components it would replace until confirm=true; 409 LIMIT_EXCEEDED.",
+        "operationId": "ImportUserPack",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "$ref": "#/components/schemas/IFormFileCollection"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackImportResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackImportProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackImportProblemDetailsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/export": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-462: the pack as a .zip (Viewer+): tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, flows/*.flow.yaml, pipelines/*.pipeline.yaml; no secret values.",
+        "operationId": "ExportUserPack",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/secrets": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: the pack's secrets and the secrets its tools name, without values (Viewer+; last4 for Owners only).",
+        "operationId": "ListPackSecrets",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackSecretDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/secrets/{name}": {
+      "put": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: set or replace a secret's value (Owner, browser session); the value is never returned. 409 LIMIT_EXCEEDED past 20 secrets.",
+        "operationId": "SetPackSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPackSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackSecretDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455, FR-522, §4.122: describe a secret, say who provides it (only publisher until FR-522) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session).",
+        "operationId": "UpdatePackSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackSecretDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: remove a secret and its value (Owner, browser session). Tools naming it keep the name, with no value.",
+        "operationId": "DeletePackSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/tools/{key}/test": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-457: one call with sample arguments under §4.107 (Contributor+): status, duration and the first 4,000 characters, redacted. 400 TOOL_CALL_BLOCKED; 409 SECRET_REQUIRED (a secret with no value, or not confirmed for the host); 400 VALIDATION (arguments, or an unconfirmed destructive tool); 429 RATE_LIMITED past 10 a minute.",
+        "operationId": "TestPackTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestPackToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackToolTestResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -23340,6 +24435,81 @@
         },
         "description": "FR-459: a new pipeline."
       },
+      "CreatePackToolRequest": {
+        "required": [
+          "key",
+          "title",
+          "description",
+          "inputSchema",
+          "method",
+          "url",
+          "headers",
+          "tier"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputSchema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "method": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ToolTier"
+              }
+            ]
+          }
+        },
+        "description": "FR-455: a new tool (key: lower-case kebab, 3–40 characters). `tier` defaults to the method's minimum\n    (`read` for GET, `destructive` for DELETE, else `write`) and may be raised, never lowered."
+      },
       "CreatePipelineScheduleRequest": {
         "type": "object",
         "properties": {
@@ -27629,6 +28799,16 @@
           }
         }
       },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
+      "IFormFileCollection": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/IFormFile"
+        }
+      },
       "JobDto": {
         "required": [
           "id",
@@ -28834,6 +30014,7 @@
           "promptVersion",
           "model",
           "tools",
+          "usedBy",
           "version"
         ],
         "type": "object",
@@ -28866,12 +30047,18 @@
               "type": "string"
             }
           },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "version": {
             "type": "integer",
             "format": "uint32"
           }
         },
-        "description": "FR-453: an agent. `promptVersion` goes up by one whenever the prompt text changes."
+        "description": "FR-453: an agent. `promptVersion` goes up by one whenever the prompt text changes. `usedBy` is what uses it,\nthe list a refused delete names (§4.103): the keys of the `yaml` pipelines whose stages bind it (by key or\nprompt), in key order, then the flows that arrange it as `flow &lt;key&gt;`, in key order."
       },
       "PackArtifactTemplateDto": {
         "required": [
@@ -28884,6 +30071,7 @@
           "cascade",
           "input",
           "scope",
+          "usedBy",
           "version"
         ],
         "type": "object",
@@ -28925,12 +30113,34 @@
           "scope": {
             "$ref": "#/components/schemas/ArtifactScope"
           },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "version": {
             "type": "integer",
             "format": "uint32"
           }
         },
-        "description": "FR-454: an artefact template. `schema` is a JSON Schema (draft 2020-12) for a `json` template;\n    `skeleton` the starting text of a `markdown` one."
+        "description": "FR-454: an artefact template. `schema` is a JSON Schema (draft 2020-12) for a `json` template;\n    `skeleton` the starting text of a `markdown` one. `usedBy` are the keys of the `yaml` pipelines that\n    declare it, in key order (§4.103: a used template can't be deleted)."
+      },
+      "PackComponentRefDto": {
+        "required": [
+          "kind",
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "description": "FR-462: a component by kind (`agent`, `artifact`, `tool`, `rule`, `flow`,\n    `pipeline`) and key."
       },
       "PackFlowDto": {
         "required": [
@@ -28938,6 +30148,7 @@
           "title",
           "kind",
           "config",
+          "usedBy",
           "version"
         ],
         "type": "object",
@@ -28954,12 +30165,120 @@
           "config": {
             "$ref": "#/components/schemas/JsonElement"
           },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "version": {
             "type": "integer",
             "format": "uint32"
           }
         },
-        "description": "FR-458: a communication flow; `config` is its kind's settings object."
+        "description": "FR-458: a communication flow; `config` is its kind's settings object. `usedBy` are the keys of the\n    pipelines that place it, in key order (empty until canvas pipelines place flows, M92)."
+      },
+      "PackImportProblemDetailsDto": {
+        "required": [
+          "title",
+          "status",
+          "errorCode"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "details": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "problems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PackImportProblemDto"
+            }
+          },
+          "replaces": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PackComponentRefDto"
+            }
+          },
+          "traceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-462: the problem body of an import that changed nothing. 400 `IMPORT_INVALID` lists every problem in\n`problems`; 409 `CONFLICT` with `reason: confirm_replace` lists the components the import would replace\nin `replaces` (send the same upload again with `confirm=true`); 409 `LIMIT_EXCEEDED` names the limit in\n`reason`. `details` repeats the lists as text."
+      },
+      "PackImportProblemDto": {
+        "required": [
+          "path",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "description": "FR-462, §4.103: one problem with an upload, at the file (or zip entry) it is about; `path` is empty for\n    the upload as a whole."
+      },
+      "PackImportResultDto": {
+        "required": [
+          "added",
+          "replaced",
+          "pack"
+        ],
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackComponentRefDto"
+            }
+          },
+          "replaced": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackComponentRefDto"
+            }
+          },
+          "pack": {
+            "$ref": "#/components/schemas/UserPackDto"
+          }
+        },
+        "description": "FR-462: what an import added and replaced, and the pack after it."
       },
       "PackKind": {
         "enum": [
@@ -28983,6 +30302,77 @@
           }
         },
         "description": "FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it."
+      },
+      "PackSecretDto": {
+        "required": [
+          "name",
+          "description",
+          "providedBy",
+          "hasValue",
+          "last4",
+          "updatedAt",
+          "usedBy",
+          "confirmedHosts",
+          "unconfirmedHosts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providedBy": {
+            "$ref": "#/components/schemas/PackSecretProvider"
+          },
+          "hasValue": {
+            "type": "boolean"
+          },
+          "last4": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirmedHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unconfirmedHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-455: a pack secret, without its value. `hasValue` says whether an Owner has set one; `last4` (its last 4\ncharacters) is shown to Owners only. A secret a tool names but nobody has set is listed with `hasValue: false` and\nno `updatedAt`. `usedBy` are the tools whose headers name it. `providedBy` is `publisher` until\nconsumer-provided secrets arrive (FR-522). §4.122: `confirmedHosts` are the hosts the value may be sent to;\n`unconfirmedHosts` the hosts its tools send it to now that aren't confirmed (a call there is refused with\n`SECRET_REQUIRED` until an Owner confirms it)."
+      },
+      "PackSecretProvider": {
+        "enum": [
+          "publisher",
+          "either",
+          "consumer"
+        ],
+        "description": "§4.122: who supplies a pack secret's value (wire values `publisher`, `either`, `consumer`)."
       },
       "PackSummaryDto": {
         "required": [
@@ -29011,6 +30401,148 @@
           }
         },
         "description": "FR-441, FR-451: a pack a new engine project can be bound to. `slug` is the id `POST /api/engine-projects`\ntakes as `source.packId` (e.g. `coach`); `pipelines` are the pipelines the pack registers."
+      },
+      "PackToolCallDto": {
+        "required": [
+          "method",
+          "url",
+          "headers"
+        ],
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-457: the request a test sent, as recorded: credential headers and secrets are `[redacted]`."
+      },
+      "PackToolDto": {
+        "required": [
+          "key",
+          "title",
+          "description",
+          "inputSchema",
+          "method",
+          "url",
+          "headers",
+          "tier",
+          "secretNames",
+          "usedByAgents",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "inputSchema": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tier": {
+            "$ref": "#/components/schemas/ToolTier"
+          },
+          "secretNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "usedByAgents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-455, §4.107: an HTTP tool. `inputSchema` is a JSON Schema (draft 2020-12) object; `method` is `GET`,\n`POST`, `PUT`, `PATCH` or `DELETE`; `url` an https URL template whose `{name}` placeholders\nname input properties; `headers` static values that may name pack secrets as `{{secret.NAME}}` (never their\nvalues). `secretNames` are the secrets the headers name; `usedByAgents` the pack's agents that may call it."
+      },
+      "PackToolTestResultDto": {
+        "required": [
+          "status",
+          "durationMs",
+          "contentType",
+          "body",
+          "truncated",
+          "errorCode",
+          "message",
+          "request"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "request": {
+            "$ref": "#/components/schemas/PackToolCallDto"
+          }
+        },
+        "description": "FR-457: a test call's outcome. A response has its `status` and the first 4,000 characters of its body\n(`truncated` when longer), redacted; a call that failed without being blocked has an `errorCode`\n(`TIMEOUT`, `UNREACHABLE`, `TOOL_RESPONSE_TOO_LARGE`) and a `message`."
       },
       "PagedResultOfAdminAgentRunDto": {
         "required": [
@@ -34720,6 +36252,28 @@
         },
         "description": "An artifact version a run used as input (FR-23)."
       },
+      "SetPackSecretRequest": {
+        "required": [
+          "value",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-455: set (or replace) a secret's value (1–4,000 characters, no control characters); the description is\n    kept when omitted."
+      },
       "Severity": {
         "enum": [
           "minor",
@@ -36828,11 +38382,38 @@
         },
         "description": "A Guardian violation recorded on a step's last rejected attempt (§4.6, FR-32). Never contains secret values."
       },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
+      },
       "SystemRole": {
         "enum": [
           "user",
           "admin"
         ]
+      },
+      "TestPackToolRequest": {
+        "required": [
+          "arguments",
+          "confirm"
+        ],
+        "type": "object",
+        "properties": {
+          "arguments": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-457: a test call with sample `arguments` (a JSON object). A `destructive` tool's test needs\n    `confirm: true`."
       },
       "ToolCallDto": {
         "required": [
@@ -36865,6 +38446,14 @@
           }
         },
         "description": "A repository tool call made during an agent run (FR-71): the tool name, its arguments as given by the model, the bytes\nreturned and whether the result was cut to the tool's limit. `error` is the code of a refused call\n(`UNSAFE_PATH`, `TOOL_LIMIT`, `NOT_FOUND`, …), else `null`."
+      },
+      "ToolTier": {
+        "enum": [
+          "read",
+          "write",
+          "destructive"
+        ],
+        "description": "FR-358 (0.8.0): a tool's permission tier, registered by its pack (void IPackRegistry.AddTool(string name, ToolTier tier, bool external = false)).\nOrdered: a stage whose `tool_policy.max_tier` is a tier may list tools of that tier or below."
       },
       "TrackerConnectionSummaryDto": {
         "required": [
@@ -37671,6 +39260,115 @@
           }
         },
         "description": "FR-459: replace a pipeline's fields; the key is the route's."
+      },
+      "UpdatePackSecretRequest": {
+        "required": [
+          "description",
+          "providedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PackSecretProvider"
+              }
+            ]
+          },
+          "confirmedHosts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "§4.122: when given, the hosts the value may be sent to (replacing the confirmed ones); optional."
+          }
+        },
+        "description": "FR-455, FR-522, §4.122: describe a secret, say who provides it (only `publisher` until FR-522) and, when\n    `confirmedHosts` is given, replace the hosts its value may be sent to (at most 20)."
+      },
+      "UpdatePackToolRequest": {
+        "required": [
+          "title",
+          "description",
+          "inputSchema",
+          "method",
+          "url",
+          "headers",
+          "tier",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputSchema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "method": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ToolTier"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-455: replace a tool's fields; the key is the route's."
       },
       "UpdatePipelineScheduleRequest": {
         "type": "object",

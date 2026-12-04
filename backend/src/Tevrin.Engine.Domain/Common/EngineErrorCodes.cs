@@ -85,4 +85,19 @@ public static class EngineErrorCodes
     /// <summary>FR-466, FR-479, §6 (409, 1.0.0): the pack has validation errors, so it can't run or be published; the
     /// details list the diagnostics.</summary>
     public const string PackInvalid = "PACK_INVALID";
+
+    /// <summary>FR-462, §4.103, §6 (400, 1.0.0): a pack upload failed one or more checks; the problem lists every one as
+    /// <c>problems: [{ path, message }]</c> and nothing is changed.</summary>
+    public const string ImportInvalid = "IMPORT_INVALID";
+
+    /// <summary>FR-456, FR-457, §4.107, §6 (400 on a tool test; a stage error at run time, 1.0.0): a tool call targeted an
+    /// address that isn't allowed (not public, a denied host); no request was sent.</summary>
+    public const string ToolCallBlocked = "TOOL_CALL_BLOCKED";
+
+    /// <summary>FR-456, §4.107, §6 (a tool result, not HTTP, 1.0.0): the tool's response was over 256 KB.</summary>
+    public const string ToolResponseTooLarge = "TOOL_RESPONSE_TOO_LARGE";
+
+    /// <summary>FR-455, §4.122 (409 on a tool test; a stage error at run time): a call needs a pack secret that has no value,
+    /// or whose value isn't confirmed for the request's host. Nothing was sent.</summary>
+    public const string SecretRequired = "SECRET_REQUIRED";
 }

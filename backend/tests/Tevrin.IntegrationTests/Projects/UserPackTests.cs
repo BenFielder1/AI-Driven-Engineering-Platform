@@ -124,6 +124,36 @@ public sealed class UserPackTests(TevrinApiFactory factory)
     }
 
     [Fact]
+    public async Task FR453_FR454_FR458_agents_templates_and_flows_show_the_pipelines_and_flows_that_use_them()
+    {
+        using var fixture = await BlankFixtureAsync();
+        await BuildAsync(fixture);
+        var client = fixture.Contributor.Client;
+        var flow = await ProjectApi.ReadAsync<PackFlowDto>(
+            await client.PostAsJsonAsync(
+                $"{PackPath(fixture)}/flows",
+                new { key = "drafts", title = "Drafts", kind = "variants", config = new { agent = "writer", count = 2, select = "gate" } },
+                Ct),
+            HttpStatusCode.Created);
+        Assert.Empty(flow.UsedBy);
+
+        var agents = await ProjectApi.ReadAsync<List<PackAgentDto>>(await fixture.Viewer.Client.GetAsync($"{PackPath(fixture)}/agents", Ct), HttpStatusCode.OK);
+        Assert.Equal(["notes", "flow drafts"], Assert.Single(agents).UsedBy);
+        var writer = await ProjectApi.ReadAsync<PackAgentDto>(await client.GetAsync($"{PackPath(fixture)}/agents/writer", Ct), HttpStatusCode.OK);
+        Assert.Equal(["notes", "flow drafts"], writer.UsedBy);
+        var templates = await ProjectApi.ReadAsync<List<PackArtifactTemplateDto>>(await client.GetAsync($"{PackPath(fixture)}/artifacts", Ct), HttpStatusCode.OK);
+        Assert.Equal(["notes"], Assert.Single(templates).UsedBy);
+        var flows = await ProjectApi.ReadAsync<List<PackFlowDto>>(await client.GetAsync($"{PackPath(fixture)}/flows", Ct), HttpStatusCode.OK);
+        Assert.Empty(Assert.Single(flows).UsedBy);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{PackPath(fixture)}/pipelines/notes", Ct)).StatusCode);
+        var updated = await ProjectApi.ReadAsync<PackAgentDto>(
+            await client.PutAsJsonAsync($"{PackPath(fixture)}/agents/writer", new { title = "Writer", prompt = "Write.", version = writer.Version }, Ct),
+            HttpStatusCode.OK);
+        Assert.Equal(["flow drafts"], updated.UsedBy);
+    }
+
+    [Fact]
     public async Task FR452_a_full_pack_is_LIMIT_EXCEEDED()
     {
         using var fixture = await BlankFixtureAsync();

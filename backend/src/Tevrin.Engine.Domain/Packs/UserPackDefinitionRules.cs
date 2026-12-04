@@ -12,8 +12,8 @@ namespace Tevrin.Engine.Domain.Packs;
 /// <item><c>DEF_USER_PACK_CODE</c>: a guard or a handler anywhere (<c>handler</c>, <c>handlers</c>, a <c>guard</c> in
 /// <c>requires</c> (also a loop's), <c>validate</c> (also an <c>agents:</c> binding's), <c>veto</c>,
 /// <c>conversation.stop</c> or <c>aggregate.disagreement</c>, <c>map.handler</c>, <c>reduce.handler</c>).</item>
-/// <item><c>DEF_USER_PACK_REFERENCE</c>: a tool, agent prompt or artefact the pack doesn't own; a pipeline id other than
-/// the expected one, or an official one.</item>
+/// <item><c>DEF_USER_PACK_REFERENCE</c>: a tool, agent prompt or artefact the pack doesn't own; a tool a stage offers an
+/// agent whose component doesn't list it (FR-453); a pipeline id other than the expected one, or an official one.</item>
 /// <item><c>DEF_USER_PACK_FIELD</c>: a stage agent's <c>job_type</c> other than <c>agent.run</c>, <c>enqueue_on_enter</c>,
 /// <c>settings</c>, <c>concurrency.exclusive</c>, <c>status_changes</c>.</item>
 /// <item><c>DEF_USER_PACK_LIMIT</c>: the limits below.</item>
@@ -209,14 +209,14 @@ public static class UserPackDefinitionRules
             if (stage.Agent is { } agent)
             {
                 Prompt(agent.Key, agent.Prompt, path + ".agent");
-                Tools(agent.Tools, path + ".agent.tools");
+                Tools(agent.Prompt ?? agent.Key, agent.Tools, path + ".agent.tools");
             }
 
             for (var j = 0; j < stage.Agents.Count; j++)
             {
                 var binding = stage.Agents[j];
                 Prompt(binding.Key, binding.Prompt, $"{path}.agents[{j}]");
-                Tools(binding.Tools, $"{path}.agents[{j}].tools");
+                Tools(binding.Prompt ?? binding.Key, binding.Tools, $"{path}.agents[{j}].tools");
             }
         }
 
@@ -232,13 +232,20 @@ public static class UserPackDefinitionRules
             }
         }
 
-        private void Tools(IReadOnlyList<string> tools, string path)
+        /// <summary>The pack's own tools, each listed by the agent component <paramref name="agent"/> (FR-453).</summary>
+        private void Tools(string agent, IReadOnlyList<string> tools, string path)
         {
             for (var k = 0; k < tools.Count; k++)
             {
                 var tool = tools[k];
                 if (_tools.Contains(tool))
                 {
+                    if (scope.AgentTools.TryGetValue(agent, out var allowed) && !allowed.Contains(tool, StringComparer.Ordinal))
+                    {
+                        Add(DefinitionErrorCodes.UserPackReference, $"{path}[{k}]",
+                            $"The agent '{agent}' doesn't list the tool '{tool}'. Add it to the agent's tools first.");
+                    }
+
                     continue;
                 }
 

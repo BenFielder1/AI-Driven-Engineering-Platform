@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Features.Admin;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Common;
+using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.IntegrationTests.Pipelines;
 using Tevrin.IntegrationTests.Support;
@@ -44,13 +45,15 @@ public sealed class EngineProjectTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR441_import_is_VALIDATION_an_unknown_pack_is_NOT_FOUND_and_anonymous_is_401()
+    public async Task FR441_import_creates_an_empty_user_pack_an_unknown_pack_is_NOT_FOUND_and_anonymous_is_401()
     {
         using var owner = await ApiSession.RegisterAsync(factory);
 
-        await Problems.AssertAsync(
-            await owner.Client.PostAsJsonAsync("/api/engine-projects", new { name = "Import", source = new { type = "import" } }, Ct),
-            HttpStatusCode.BadRequest, ErrorCodes.Validation);
+        // FR-462 (M90): an import source starts as an empty user pack; the client then uploads to …/pack/import.
+        var imported = await ProjectApi.ReadAsync<ProjectDto>(
+            await owner.Client.PostAsJsonAsync("/api/engine-projects", new { name = ProjectApi.UniqueName("import"), source = new { type = "import" } }, Ct),
+            HttpStatusCode.Created);
+        Assert.Equal((PackKind.User, null), (imported.Pack!.Kind, imported.Pack.Slug));
         await Problems.AssertAsync(
             await owner.Client.PostAsJsonAsync("/api/engine-projects", new { name = " ", source = new { type = "official", packId = CoachPack.PackId } }, Ct),
             HttpStatusCode.BadRequest, ErrorCodes.Validation);

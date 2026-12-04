@@ -142,6 +142,46 @@ public static class ApiProblems
         return TypedResults.Problem(title: error.Message, statusCode: StatusFor(error.Code), extensions: extensions);
     }
 
+    /// <summary>FR-462: the upload's problems on an <c>IMPORT_INVALID</c> problem, each <c>{ path, message }</c>.</summary>
+    public const string ProblemsKey = "problems";
+
+    /// <summary>FR-462: the components an import would replace, each <c>{ kind, key }</c>, on its confirmation <c>CONFLICT</c>.</summary>
+    public const string ReplacesKey = "replaces";
+
+    /// <summary>FR-462: the <c>reason</c> of the <c>CONFLICT</c> asking to confirm an import's replacements.</summary>
+    public const string ConfirmReplaceReason = "confirm_replace";
+
+    /// <summary>400 <c>IMPORT_INVALID</c> (FR-462, §4.103) with every problem in <c>problems</c> and, as text, in <c>details</c>.</summary>
+    public static ProblemHttpResult ImportInvalid(IReadOnlyList<Features.Packs.PackImportProblemDto> problems)
+    {
+        ArgumentNullException.ThrowIfNull(problems);
+        return TypedResults.Problem(
+            title: problems.Count == 1 ? "The upload has a problem; nothing was imported." : $"The upload has {problems.Count} problems; nothing was imported.",
+            statusCode: StatusFor(ErrorCodes.ImportInvalid),
+            extensions: new Dictionary<string, object?>
+            {
+                [ErrorCodeKey] = ErrorCodes.ImportInvalid,
+                [ProblemsKey] = problems,
+                [DetailsKey] = problems.Select(p => p.Path.Length == 0 ? p.Message : $"{p.Path}: {p.Message}").ToList(),
+            });
+    }
+
+    /// <summary>409 <c>CONFLICT</c> (FR-462) asking to confirm an import that replaces <paramref name="replaces"/>.</summary>
+    public static ProblemHttpResult ImportConfirm(IReadOnlyList<Features.Packs.PackComponentRefDto> replaces)
+    {
+        ArgumentNullException.ThrowIfNull(replaces);
+        return TypedResults.Problem(
+            title: $"The import replaces {replaces.Count} component{(replaces.Count == 1 ? string.Empty : "s")}. Confirm to replace them.",
+            statusCode: StatusFor(ErrorCodes.Conflict),
+            extensions: new Dictionary<string, object?>
+            {
+                [ErrorCodeKey] = ErrorCodes.Conflict,
+                [ReasonKey] = ConfirmReplaceReason,
+                [ReplacesKey] = replaces,
+                [DetailsKey] = replaces.Select(r => $"{r.Kind} {r.Key}").ToList(),
+            });
+    }
+
     /// <summary>400 <c>STACK_INCOMPATIBLE</c> (FR-116) with the <c>violations</c> extension and the reasons as <c>details</c>.</summary>
     public static ProblemHttpResult StackIncompatible(IReadOnlyList<Domain.Stack.StackViolation> violations)
     {

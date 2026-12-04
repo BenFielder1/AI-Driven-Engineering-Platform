@@ -78,6 +78,58 @@ internal sealed partial class UserPackEditor
         return found.IsFailure ? Result.Failure<TDto>(found.Error!) : Result.Success(toDto(found.Value));
     }
 
+    /// <summary>FR-453, FR-454, FR-458: lists a kind whose rows show what uses them; the usage is worked out once.</summary>
+    private async Task<Result<IReadOnlyList<TDto>>> ListUsedAsync<T, TDto>(
+        Guid projectId, DbSet<T> set, Func<T, UserPackUsers, TDto> toDto, CancellationToken cancellationToken)
+        where T : class
+    {
+        var pack = await PackOfAsync(projectId, cancellationToken);
+        if (pack.IsFailure)
+        {
+            return Result.Failure<IReadOnlyList<TDto>>(pack.Error!);
+        }
+
+        var packId = pack.Value.Id;
+        var rows = await set.AsNoTracking()
+            .Where(e => EF.Property<Guid>(e, PackIdColumn) == packId)
+            .OrderBy(e => EF.Property<string>(e, KeyColumn))
+            .ToListAsync(cancellationToken);
+        var users = rows.Count == 0 ? new UserPackUsers() : await UsersAsync(packId, cancellationToken);
+        return Result.Success<IReadOnlyList<TDto>>([.. rows.Select(r => toDto(r, users))]);
+    }
+
+    private async Task<Result<TDto>> GetUsedAsync<T, TDto>(
+        Guid projectId, DbSet<T> set, string key, Func<T, UserPackUsers, TDto> toDto, CancellationToken cancellationToken)
+        where T : class
+    {
+        var found = await FindAsync(projectId, set, key, cancellationToken);
+        return found.IsFailure ? Result.Failure<TDto>(found.Error!) : Result.Success(toDto(found.Value, await UsersAsync(found.Value, cancellationToken)));
+    }
+
+    /// <summary>Saves, then answers with the row and what uses it (a pipeline may name a component before it exists).</summary>
+    private async Task<Result<TDto>> SavedUsedAsync<T, TDto>(T row, Func<T, UserPackUsers, TDto> toDto, CancellationToken cancellationToken)
+        where T : class =>
+        await SaveAsync(cancellationToken) is { } error
+            ? Result.Failure<TDto>(error)
+            : Result.Success(toDto(row, await UsersAsync(row, cancellationToken)));
+
+    private Task<UserPackUsers> UsersAsync<T>(T row, CancellationToken cancellationToken)
+        where T : class =>
+        UsersAsync((Guid)db.Entry(row).Property(PackIdColumn).CurrentValue!, cancellationToken);
+
+    /// <summary>What uses each agent, template and flow: only the pipelines and flows are read (tools' users are agents,
+    /// read by <c>AgentToolsAsync</c>).</summary>
+    private async Task<UserPackUsers> UsersAsync(Guid packId, CancellationToken cancellationToken)
+    {
+        var flows = await db.PackFlows.AsNoTracking().Where(f => f.PackId == packId).ToListAsync(cancellationToken);
+        var pipelines = await db.PackPipelines.AsNoTracking().Where(p => p.PackId == packId).ToListAsync(cancellationToken);
+        return UserPackUsage.UsersOf(new UserPackContent
+        {
+            Flows = [.. flows.Select(f => new UserPackFlow(f.Key, f.Title, f.Kind, f.Config))],
+            Pipelines = [.. pipelines.Select(p => new UserPackPipeline(p.Key, p.Title, p.Mode, p.Canvas, p.Yaml))],
+        });
+    }
+
     /// <summary>The tracked component <paramref name="key"/> of the project's user pack, or <c>NOT_FOUND</c>.</summary>
     private async Task<Result<T>> FindAsync<T>(Guid projectId, DbSet<T> set, string key, CancellationToken cancellationToken)
         where T : class
@@ -160,11 +212,14 @@ internal sealed partial class UserPackEditor
         {
             var packId = (Guid)db.Entry(row.Value).Property(PackIdColumn).CurrentValue!;
             var content = await UserPackContents.LoadAsync(db, packId, cancellationToken);
-            if (UserPackUsage.PipelinesUsing(content, kind, key) is { Count: > 0 } users)
+
+            // The pipelines, then (FR-458) the flows arranging an agent as "flow <key>" and (FR-455) the agents that may
+            // call a tool as "agent <key>": the same list a component's usedBy shows.
+            if (UserPackUsage.UsersOf(content).Of(kind, key) is { Count: > 0 } users)
             {
                 return Result.Failure(new DomainError(ErrorCodes.Conflict, $"'{key}' is used by {string.Join(", ", users)}; remove it there first.")
                 {
-                    Details = [.. users],
+                    Details = users,
                 });
             }
         }

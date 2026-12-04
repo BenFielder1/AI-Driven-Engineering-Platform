@@ -105,6 +105,10 @@ public sealed class TevrinApiFactory : WebApplicationFactory<Program>, IAsyncLif
                 services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
             }
 
+            // FR-456, FR-457: no HTTP tool resolves a real host or sends a request; tool tests swap in ScriptedToolTransport.
+            services.AddSingleton<Tevrin.Engine.Runtime.Tools.IHostAddressResolver, StubToolResolver>();
+            services.AddSingleton<Tevrin.Engine.Runtime.Tools.IHttpToolTransport, NoNetworkToolTransport>();
+
         });
 
         // Tests share one client IP; the limits themselves are tested with their real values in RateLimitTests.

@@ -223,7 +223,17 @@ public sealed partial class AgentStageRunner
                 store.Touch(run);
                 await store.SaveChangesAsync(CancellationToken.None);
                 LogToolRunning(logger, run.Id, gateType, gate.Id, state.Pending.Tool);
-                decided = await executor.RunApprovedAsync(call, gateType, cancellationToken);
+                try
+                {
+                    decided = await executor.RunApprovedAsync(call, gateType, cancellationToken);
+                }
+                catch (Tools.ToolCallBlockedException ex)
+                {
+                    // FR-455, FR-456, §4.107, §4.122: an approved HTTP call refused before sending; the stage fails.
+                    await EndSavedCallAsync(saved, AgentRunStatus.Failed, $"{ex.ErrorCode}: {ex.StageMessage}", time.GetUtcNow());
+                    throw new JobFailedException(ex.StageMessage, transient: false, ex.ErrorCode);
+                }
+
                 break;
         }
 

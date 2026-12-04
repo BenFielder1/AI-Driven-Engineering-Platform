@@ -88,6 +88,15 @@ public sealed partial class AgentStageRunner
             await EndFailedCallAsync(attempt, extension, new AgentRunFailureDecision(failure));
             throw Failed(failure);
         }
+        catch (Tools.ToolCallBlockedException ex)
+        {
+            // FR-455, FR-456, §4.107, §4.122: a blocked HTTP tool call (address or secret) sent nothing and isn't a tool
+            // result: the stage fails with TOOL_CALL_BLOCKED or SECRET_REQUIRED.
+            await RecordCallAsync(attempt, started, firstToken, executor, options, paid);
+            var failure = new AgentStageFailure(ex.ErrorCode, ex.StageMessage);
+            await EndFailedCallAsync(attempt, extension, new AgentRunFailureDecision(failure));
+            throw Failed(failure);
+        }
         catch (LlmProviderException ex)
         {
             var message = SecretRedaction.SanitizeProviderError(ex.Message, resolved.ApiKey);

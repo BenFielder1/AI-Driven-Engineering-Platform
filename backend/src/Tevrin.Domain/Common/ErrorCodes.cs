@@ -413,6 +413,19 @@ public static class ErrorCodes
     /// <summary>FR-466, FR-479, §6 (409): the pack has validation errors, so it can't run or be published.</summary>
     public const string PackInvalid = EngineErrorCodes.PackInvalid;
 
+    /// <summary>FR-462, §4.103, §6 (400): a pack upload failed one or more checks; <c>problems[]</c> lists them.</summary>
+    public const string ImportInvalid = EngineErrorCodes.ImportInvalid;
+
+    /// <summary>FR-456, FR-457, §4.107, §6 (400 on a tool test; a stage error at run time): a tool call targeted an address
+    /// that isn't allowed.</summary>
+    public const string ToolCallBlocked = EngineErrorCodes.ToolCallBlocked;
+
+    /// <summary>FR-456, §4.107, §6 (a tool result, not HTTP): the tool's response was over 256 KB.</summary>
+    public const string ToolResponseTooLarge = EngineErrorCodes.ToolResponseTooLarge;
+
+    /// <summary>FR-455, FR-524, §4.122, §6 (409): a needed secret has no value, or isn't confirmed for the request's host.</summary>
+    public const string SecretRequired = EngineErrorCodes.SecretRequired;
+
     /// <summary>FR-336, §6 (400): bad cron or timezone.</summary>
     public const string ScheduleInvalid = EngineErrorCodes.ScheduleInvalid;
 
@@ -562,6 +575,9 @@ public static class ErrorCodes
         [LimitExceeded] = 409,
         [PackSlugTaken] = 409,
         [PackInvalid] = 409,
+        [ImportInvalid] = 400,
+        [ToolCallBlocked] = 400,
+        [SecretRequired] = 409,
     };
 
     /// <summary>Every code that an endpoint can return, with its HTTP status (SPEC §6).</summary>

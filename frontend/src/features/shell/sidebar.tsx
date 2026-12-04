@@ -102,7 +102,7 @@ export function ShellNavigation({
         {nav.engineProjectName !== undefined && (
           <nav aria-label="Engine project sections">
             <NavList
-              sections={engineProjectSections({ officialPack: nav.engineOfficialPack, triggers: nav.engineTriggers })}
+              sections={engineProjectSections({ officialPack: nav.engineOfficialPack, userPack: nav.engineUserPack, triggers: nav.engineTriggers })}
               pathname={nav.pathname}
               engineProjectId={nav.engineProjectId}
               mode={mode}

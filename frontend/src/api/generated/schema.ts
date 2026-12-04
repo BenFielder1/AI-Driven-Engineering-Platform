@@ -1431,6 +1431,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/engine-projects/{id}/pack/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Lists them in key order (Viewer+). */
+        get: operations["ListPackTools"];
+        put?: never;
+        /** FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full. */
+        post: operations["CreatePackTool"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/tools/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. One by key (Viewer+). */
+        get: operations["GetPackTool"];
+        /** FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Replaces one (Contributor+); send its version (409 CONFLICT when stale). */
+        put: operations["UpdatePackTool"];
+        post?: never;
+        /** FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it). */
+        delete: operations["DeletePackTool"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/engine-projects/{id}/pack/flows": {
         parameters: {
             query?: never;
@@ -1500,6 +1537,93 @@ export interface paths {
         post?: never;
         /** FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it). */
         delete: operations["DeletePackPipeline"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-462: import a pack .zip or single pack files (Contributor+). 400 IMPORT_INVALID lists every problem; 409 CONFLICT (reason confirm_replace) lists the components it would replace until confirm=true; 409 LIMIT_EXCEEDED. */
+        post: operations["ImportUserPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-462: the pack as a .zip (Viewer+): tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, flows/*.flow.yaml, pipelines/*.pipeline.yaml; no secret values. */
+        get: operations["ExportUserPack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-455: the pack's secrets and the secrets its tools name, without values (Viewer+; last4 for Owners only). */
+        get: operations["ListPackSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** FR-455: set or replace a secret's value (Owner, browser session); the value is never returned. 409 LIMIT_EXCEEDED past 20 secrets. */
+        put: operations["SetPackSecret"];
+        post?: never;
+        /** FR-455: remove a secret and its value (Owner, browser session). Tools naming it keep the name, with no value. */
+        delete: operations["DeletePackSecret"];
+        options?: never;
+        head?: never;
+        /** FR-455, FR-522, §4.122: describe a secret, say who provides it (only publisher until FR-522) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session). */
+        patch: operations["UpdatePackSecret"];
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/tools/{key}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-457: one call with sample arguments under §4.107 (Contributor+): status, duration and the first 4,000 characters, redacted. 400 TOOL_CALL_BLOCKED; 409 SECRET_REQUIRED (a secret with no value, or not confirmed for the host); 400 VALIDATION (arguments, or an unconfirmed destructive tool); 429 RATE_LIMITED past 10 a minute. */
+        post: operations["TestPackTool"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4717,6 +4841,22 @@ export interface components {
             mode: components["schemas"]["UserPackPipelineMode"];
             yaml: null | string;
         };
+        /**
+         * @description FR-455: a new tool (key: lower-case kebab, 3–40 characters). `tier` defaults to the method's minimum
+         *         (`read` for GET, `destructive` for DELETE, else `write`) and may be raised, never lowered.
+         */
+        CreatePackToolRequest: {
+            key: null | string;
+            title: null | string;
+            description: null | string;
+            inputSchema: null | components["schemas"]["JsonElement"];
+            method: null | string;
+            url: null | string;
+            headers: null | {
+                [key: string]: string;
+            };
+            tier: null | components["schemas"]["ToolTier"];
+        };
         /** @description FR-336: schedule a pipeline that declares `trigger: { kind: schedule }`. */
         CreatePipelineScheduleRequest: {
             pipelineId?: string;
@@ -6217,6 +6357,9 @@ export interface components {
                 reason: string;
             }[];
         };
+        /** Format: binary */
+        IFormFile: string;
+        IFormFileCollection: components["schemas"]["IFormFile"][];
         /** @description A background job (§4.9): the job queued by a dead-letter retry (FR-51). */
         JobDto: {
             /** Format: uuid */
@@ -6683,7 +6826,11 @@ export interface components {
             /** @description The variant label (FR-349) of the artifact version; the plain version when omitted. */
             variant?: null | string;
         };
-        /** @description FR-453: an agent. `promptVersion` goes up by one whenever the prompt text changes. */
+        /**
+         * @description FR-453: an agent. `promptVersion` goes up by one whenever the prompt text changes. `usedBy` is what uses it,
+         *     the list a refused delete names (§4.103): the keys of the `yaml` pipelines whose stages bind it (by key or
+         *     prompt), in key order, then the flows that arrange it as `flow &lt;key&gt;`, in key order.
+         */
         PackAgentDto: {
             key: string;
             title: string;
@@ -6693,12 +6840,14 @@ export interface components {
             promptVersion: number;
             model: null | string;
             tools: string[];
+            usedBy: string[];
             /** Format: uint32 */
             version: number;
         };
         /**
          * @description FR-454: an artefact template. `schema` is a JSON Schema (draft 2020-12) for a `json` template;
-         *         `skeleton` the starting text of a `markdown` one.
+         *         `skeleton` the starting text of a `markdown` one. `usedBy` are the keys of the `yaml` pipelines that
+         *         declare it, in key order (§4.103: a used template can't be deleted).
          */
         PackArtifactTemplateDto: {
             key: string;
@@ -6710,17 +6859,61 @@ export interface components {
             cascade: components["schemas"]["CascadeMode"];
             input: boolean;
             scope: components["schemas"]["ArtifactScope"];
+            usedBy: string[];
             /** Format: uint32 */
             version: number;
         };
-        /** @description FR-458: a communication flow; `config` is its kind's settings object. */
+        /**
+         * @description FR-462: a component by kind (`agent`, `artifact`, `tool`, `rule`, `flow`,
+         *         `pipeline`) and key.
+         */
+        PackComponentRefDto: {
+            kind: string;
+            key: string;
+        };
+        /**
+         * @description FR-458: a communication flow; `config` is its kind's settings object. `usedBy` are the keys of the
+         *         pipelines that place it, in key order (empty until canvas pipelines place flows, M92).
+         */
         PackFlowDto: {
             key: string;
             title: string;
             kind: components["schemas"]["UserPackFlowKind"];
             config: components["schemas"]["JsonElement"];
+            usedBy: string[];
             /** Format: uint32 */
             version: number;
+        };
+        /**
+         * @description FR-462: the problem body of an import that changed nothing. 400 `IMPORT_INVALID` lists every problem in
+         *     `problems`; 409 `CONFLICT` with `reason: confirm_replace` lists the components the import would replace
+         *     in `replaces` (send the same upload again with `confirm=true`); 409 `LIMIT_EXCEEDED` names the limit in
+         *     `reason`. `details` repeats the lists as text.
+         */
+        PackImportProblemDetailsDto: {
+            title: string;
+            /** Format: int32 */
+            status: number;
+            errorCode: string;
+            reason?: null | string;
+            details?: null | string[];
+            problems?: null | components["schemas"]["PackImportProblemDto"][];
+            replaces?: null | components["schemas"]["PackComponentRefDto"][];
+            traceId?: null | string;
+        };
+        /**
+         * @description FR-462, §4.103: one problem with an upload, at the file (or zip entry) it is about; `path` is empty for
+         *         the upload as a whole.
+         */
+        PackImportProblemDto: {
+            path: string;
+            message: string;
+        };
+        /** @description FR-462: what an import added and replaced, and the pack after it. */
+        PackImportResultDto: {
+            added: components["schemas"]["PackComponentRefDto"][];
+            replaced: components["schemas"]["PackComponentRefDto"][];
+            pack: components["schemas"]["UserPackDto"];
         };
         /**
          * @description §5 (1.0.0): where a pack comes from.
@@ -6733,6 +6926,31 @@ export interface components {
             title: string;
         };
         /**
+         * @description FR-455: a pack secret, without its value. `hasValue` says whether an Owner has set one; `last4` (its last 4
+         *     characters) is shown to Owners only. A secret a tool names but nobody has set is listed with `hasValue: false` and
+         *     no `updatedAt`. `usedBy` are the tools whose headers name it. `providedBy` is `publisher` until
+         *     consumer-provided secrets arrive (FR-522). §4.122: `confirmedHosts` are the hosts the value may be sent to;
+         *     `unconfirmedHosts` the hosts its tools send it to now that aren't confirmed (a call there is refused with
+         *     `SECRET_REQUIRED` until an Owner confirms it).
+         */
+        PackSecretDto: {
+            name: string;
+            description: null | string;
+            providedBy: components["schemas"]["PackSecretProvider"];
+            hasValue: boolean;
+            last4: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            usedBy: string[];
+            confirmedHosts: string[];
+            unconfirmedHosts: string[];
+        };
+        /**
+         * @description §4.122: who supplies a pack secret's value (wire values `publisher`, `either`, `consumer`).
+         * @enum {unknown}
+         */
+        PackSecretProvider: "publisher" | "either" | "consumer";
+        /**
          * @description FR-441, FR-451: a pack a new engine project can be bound to. `slug` is the id `POST /api/engine-projects`
          *     takes as `source.packId` (e.g. `coach`); `pipelines` are the pipelines the pack registers.
          */
@@ -6742,6 +6960,53 @@ export interface components {
             slug: string;
             title: string;
             pipelines: components["schemas"]["PackPipelineDto"][];
+        };
+        /** @description FR-457: the request a test sent, as recorded: credential headers and secrets are `[redacted]`. */
+        PackToolCallDto: {
+            method: string;
+            url: string;
+            headers: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description FR-455, §4.107: an HTTP tool. `inputSchema` is a JSON Schema (draft 2020-12) object; `method` is `GET`,
+         *     `POST`, `PUT`, `PATCH` or `DELETE`; `url` an https URL template whose `{name}` placeholders
+         *     name input properties; `headers` static values that may name pack secrets as `{{secret.NAME}}` (never their
+         *     values). `secretNames` are the secrets the headers name; `usedByAgents` the pack's agents that may call it.
+         */
+        PackToolDto: {
+            key: string;
+            title: string;
+            description: string;
+            inputSchema: components["schemas"]["JsonElement"];
+            method: string;
+            url: string;
+            headers: {
+                [key: string]: string;
+            };
+            tier: components["schemas"]["ToolTier"];
+            secretNames: string[];
+            usedByAgents: string[];
+            /** Format: uint32 */
+            version: number;
+        };
+        /**
+         * @description FR-457: a test call's outcome. A response has its `status` and the first 4,000 characters of its body
+         *     (`truncated` when longer), redacted; a call that failed without being blocked has an `errorCode`
+         *     (`TIMEOUT`, `UNREACHABLE`, `TOOL_RESPONSE_TOO_LARGE`) and a `message`.
+         */
+        PackToolTestResultDto: {
+            /** Format: int32 */
+            status: null | number;
+            /** Format: int64 */
+            durationMs: number;
+            contentType: null | string;
+            body: null | string;
+            truncated: boolean;
+            errorCode: null | string;
+            message: null | string;
+            request: components["schemas"]["PackToolCallDto"];
         };
         /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
         PagedResultOfAdminAgentRunDto: {
@@ -8702,6 +8967,14 @@ export interface components {
             version: number;
         };
         /**
+         * @description FR-455: set (or replace) a secret's value (1–4,000 characters, no control characters); the description is
+         *         kept when omitted.
+         */
+        SetPackSecretRequest: {
+            value: null | string;
+            description: null | string;
+        };
+        /**
          * @description Severity of a review finding or drift area (§4.7).
          * @enum {unknown}
          */
@@ -9307,8 +9580,18 @@ export interface components {
             message: string;
             path: null | string;
         };
+        /** Format: binary */
+        Stream: string;
         /** @enum {unknown} */
         SystemRole: "user" | "admin";
+        /**
+         * @description FR-457: a test call with sample `arguments` (a JSON object). A `destructive` tool's test needs
+         *         `confirm: true`.
+         */
+        TestPackToolRequest: {
+            arguments: null | components["schemas"]["JsonElement"];
+            confirm: boolean;
+        };
         /**
          * @description A repository tool call made during an agent run (FR-71): the tool name, its arguments as given by the model, the bytes
          *     returned and whether the result was cut to the tool's limit. `error` is the code of a refused call
@@ -9322,6 +9605,12 @@ export interface components {
             truncated: boolean;
             error: null | string;
         };
+        /**
+         * @description FR-358 (0.8.0): a tool's permission tier, registered by its pack (void IPackRegistry.AddTool(string name, ToolTier tier, bool external = false)).
+         *     Ordered: a stage whose `tool_policy.max_tier` is a tier may list tools of that tier or below.
+         * @enum {unknown}
+         */
+        ToolTier: "read" | "write" | "destructive";
         /** @description A connection in the Issue trackers section. `id` is what to send as `connectionId`; `status` is `valid`, `invalid` or `insufficient_scope`; `detail` the Jira site, Linear organisation, GitHub login or GitLab instance. */
         TrackerConnectionSummaryDto: {
             /** Format: uuid */
@@ -9547,6 +9836,30 @@ export interface components {
             title: null | string;
             mode: components["schemas"]["UserPackPipelineMode"];
             yaml: null | string;
+            /** Format: uint32 */
+            version: number;
+        };
+        /**
+         * @description FR-455, FR-522, §4.122: describe a secret, say who provides it (only `publisher` until FR-522) and, when
+         *         `confirmedHosts` is given, replace the hosts its value may be sent to (at most 20).
+         */
+        UpdatePackSecretRequest: {
+            description: null | string;
+            providedBy: null | components["schemas"]["PackSecretProvider"];
+            /** @description §4.122: when given, the hosts the value may be sent to (replacing the confirmed ones); optional. */
+            confirmedHosts?: null | string[];
+        };
+        /** @description FR-455: replace a tool's fields; the key is the route's. */
+        UpdatePackToolRequest: {
+            title: null | string;
+            description: null | string;
+            inputSchema: null | components["schemas"]["JsonElement"];
+            method: null | string;
+            url: null | string;
+            headers: null | {
+                [key: string]: string;
+            };
+            tier: null | components["schemas"]["ToolTier"];
             /** Format: uint32 */
             version: number;
         };
@@ -15911,6 +16224,352 @@ export interface operations {
             };
         };
     };
+    ListPackTools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackToolDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreatePackTool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePackToolRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackToolDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPackTool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackToolDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePackTool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePackToolRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackToolDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeletePackTool: {
+        parameters: {
+            query?: {
+                version?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListPackFlows: {
         parameters: {
             query?: never;
@@ -16594,6 +17253,488 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportUserPack: {
+        parameters: {
+            query?: {
+                confirm?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    files: components["schemas"]["IFormFileCollection"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackImportResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PackImportProblemDetailsDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PackImportProblemDetailsDto"];
+                };
+            };
+        };
+    };
+    ExportUserPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": components["schemas"]["Stream"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPackSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackSecretDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetPackSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPackSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackSecretDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeletePackSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePackSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePackSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackSecretDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    TestPackTool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestPackToolRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackToolTestResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

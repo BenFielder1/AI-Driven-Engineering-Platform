@@ -52,6 +52,19 @@ export const appPaths = [
   '/engine/$id/triggers',
   // FR-451: an official pack's read-only page.
   '/engine/$id/pack',
+  // FR-453, FR-454, FR-458, FR-459: a user pack's builder pages (artefact templates under `templates`, because
+  // `artifacts` is Project artifacts).
+  '/engine/$id/agents',
+  '/engine/$id/agents/$key',
+  '/engine/$id/templates',
+  '/engine/$id/templates/$key',
+  // FR-455: HTTP tools (and the pack's secrets).
+  '/engine/$id/tools',
+  '/engine/$id/tools/$key',
+  '/engine/$id/flows',
+  '/engine/$id/flows/$key',
+  '/engine/$id/pipelines',
+  '/engine/$id/pipelines/$key',
   '/engine/$id/settings',
   '/engine/$id/settings/$section',
   '/account',

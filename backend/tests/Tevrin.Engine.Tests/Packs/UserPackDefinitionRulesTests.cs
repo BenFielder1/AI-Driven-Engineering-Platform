@@ -115,6 +115,17 @@ public sealed class UserPackDefinitionRulesTests
             Diagnostics(Edit("tools: [lookup]", "tools: [lookup, sdlc.read-file, other]")));
 
     [Fact]
+    public void FR453_a_stage_offering_an_agent_a_pack_tool_its_component_doesnt_list_is_DEF_USER_PACK_REFERENCE()
+    {
+        var scope = UserPackScope.For(Content with { Agents = [Writer with { Tools = [] }, Editor] }, "triage", null, Official);
+
+        var error = Assert.Single(UserPackDefinitionRules.Validate(Parse(PipelineYaml), scope));
+
+        Assert.Equal((Reference, "stages[0].agent.tools[0]"), (error.Code, error.Path));
+        Assert.Contains("'writer' doesn't list the tool 'lookup'", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FR465_4_105_an_official_tool_says_so()
     {
         var error = Assert.Single(UserPackDefinitionRules.Validate(Parse(Edit("tools: [lookup]", "tools: [sdlc.read-file]")), Scope));

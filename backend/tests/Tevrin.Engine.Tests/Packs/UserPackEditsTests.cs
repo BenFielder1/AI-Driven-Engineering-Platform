@@ -64,4 +64,67 @@ public sealed class UserPackEditsTests
         Assert.Equal(["triage"], UserPackUsage.PipelinesUsing(Content, PackComponentKind.Tool, "lookup"));
         Assert.Empty(UserPackUsage.PipelinesUsing(Content, PackComponentKind.Agent, "critic"));
     }
+
+    [Fact]
+    public void FR453_FR458_an_agent_is_used_by_its_pipelines_in_key_order_then_its_flows()
+    {
+        var content = Content with
+        {
+            Pipelines = [Triage with { Key = "zeta" }, Triage, Triage with { Key = "alpha" }],
+            Flows =
+            [
+                new UserPackFlow("panel", "Panel", UserPackFlowKind.Map, """{"agent":"writer","reducer":"editor"}"""),
+                new UserPackFlow("drafts", "Drafts", UserPackFlowKind.Variants, """{"agent":"writer","count":2,"select":"gate"}"""),
+            ],
+        };
+
+        var users = UserPackUsage.UsersOf(content);
+
+        Assert.Equal(["alpha", "triage", "zeta", "flow drafts", "flow panel"], users.Of(PackComponentKind.Agent, "writer"));
+        Assert.Equal(["alpha", "triage", "zeta", "flow panel"], users.Of(PackComponentKind.Agent, "editor"));
+        Assert.Empty(users.Of(PackComponentKind.Agent, "critic"));
+    }
+
+    [Fact]
+    public void FR454_a_template_is_used_by_the_pipelines_that_declare_it_and_FR458_a_flow_by_none_until_the_canvas()
+    {
+        var content = Content with
+        {
+            Flows = [new UserPackFlow("drafts", "Drafts", UserPackFlowKind.Variants, """{"agent":"writer","count":2,"select":"gate"}""")],
+        };
+
+        var users = UserPackUsage.UsersOf(content);
+
+        Assert.Equal(["triage"], users.Of(PackComponentKind.ArtifactTemplate, "brief"));
+        Assert.Equal(["triage"], users.Of(PackComponentKind.ArtifactTemplate, "post_draft"));
+        Assert.Empty(users.Of(PackComponentKind.Flow, "drafts"));
+    }
+
+    [Fact]
+    public void FR453_a_pipeline_that_doesnt_parse_uses_nothing_and_a_key_only_in_its_text_isnt_a_use()
+    {
+        var content = Content with
+        {
+            Pipelines =
+            [
+                Triage,
+                new UserPackPipeline("broken", "Broken", UserPackPipelineMode.Yaml, null, PipelineYaml.Replace("stages:", "stages: [", StringComparison.Ordinal)),
+                new UserPackPipeline("mention", "Mention", UserPackPipelineMode.Yaml, null, PipelineYaml.Replace("title: Triage", "title: Triage by critic", StringComparison.Ordinal)),
+            ],
+        };
+
+        var users = UserPackUsage.UsersOf(content);
+
+        Assert.Equal(["mention", "triage"], users.Of(PackComponentKind.Agent, "writer"));
+        Assert.Empty(users.Of(PackComponentKind.Agent, "critic"));
+    }
+
+    [Fact]
+    public void FR455_a_tool_is_used_by_its_pipelines_then_the_agents_that_may_call_it()
+    {
+        var users = UserPackUsage.UsersOf(Content);
+
+        Assert.Equal(["triage", "agent writer"], users.Of(PackComponentKind.Tool, "lookup"));
+        Assert.Equal(["triage"], users.PipelinesOf(PackComponentKind.Tool, "lookup"));
+    }
 }

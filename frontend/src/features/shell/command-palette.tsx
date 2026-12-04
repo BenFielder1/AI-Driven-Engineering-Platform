@@ -23,7 +23,7 @@ export function CommandPalette({ open, onOpenChange, nav }: { open: boolean; onO
           analysisEnabled: nav.analysisEnabled,
         } : undefined,
     // FR-445: inside an engine project, its pages come first.
-    nav.engineProjectId && nav.engineProjectName !== undefined ? { id: nav.engineProjectId, name: nav.engineProjectName, officialPack: nav.engineOfficialPack, triggers: nav.engineTriggers } : undefined,
+    nav.engineProjectId && nav.engineProjectName !== undefined ? { id: nav.engineProjectId, name: nav.engineProjectName, officialPack: nav.engineOfficialPack, userPack: nav.engineUserPack, triggers: nav.engineTriggers } : undefined,
   )
   const groups = [...new Set(entries.map((e) => e.group))]
 

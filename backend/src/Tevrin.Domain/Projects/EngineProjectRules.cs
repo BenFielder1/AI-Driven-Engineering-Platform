@@ -34,8 +34,8 @@ public static class EngineProjectRules
     /// <summary>
     /// FR-441: a new engine project needs a non-blank name (at most 100 characters), an optional description (at most
     /// 2,000) and a source. <see cref="EngineProjectSource.Official"/> needs a <c>packId</c>;
-    /// <see cref="EngineProjectSource.Blank"/> (1.0.0 PR 3) needs nothing more (a <c>packId</c> is ignored);
-    /// <see cref="EngineProjectSource.Import"/> is <c>VALIDATION</c> on <c>source.type</c> until pack uploads land (M90).
+    /// <see cref="EngineProjectSource.Blank"/> (1.0.0 PR 3) and <see cref="EngineProjectSource.Import"/> (M90: an empty user
+    /// pack the client then fills with <c>POST …/pack/import</c>, FR-462) need nothing more (a <c>packId</c> is ignored).
     /// </summary>
     public static Result ValidateNew(string? name, string? description, EngineProjectSource? source, string? packId)
     {
@@ -65,10 +65,10 @@ public static class EngineProjectRules
             case EngineProjectSource.Official when packId!.Trim().Length > PackIdMaxLength:
                 problems.Add($"source.packId: Use at most {PackIdMaxLength} characters.");
                 break;
-            case EngineProjectSource.Official or EngineProjectSource.Blank:
+            case EngineProjectSource.Official or EngineProjectSource.Blank or EngineProjectSource.Import:
                 break;
             default:
-                problems.Add("source.type: Importing a pack isn't available yet; start from a blank or an official pack.");
+                problems.Add("source.type: Choose blank, official or import.");
                 break;
         }
 

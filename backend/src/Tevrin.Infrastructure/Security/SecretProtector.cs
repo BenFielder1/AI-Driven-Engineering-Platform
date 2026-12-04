@@ -54,6 +54,9 @@ public static class SecretPurposes
 
     /// <summary>FR-176: the Bitbucket account's primary confirmed email for co-author trailers (<c>git_connections.commit_email_encrypted</c>).</summary>
     public const string GitHostCommitEmail = "Aide.Secrets.GitHostCommitEmail";
+
+    /// <summary>FR-455 (1.0.0): a user pack's secret values (<c>pack_secrets.value_encrypted</c>), its own purpose.</summary>
+    public const string PackSecret = "Tevrin.Secrets.PackSecret";
 }
 
 /// <summary>§8: a <see cref="ISecretProtector"/> per secret kind (purpose), e.g. <see cref="SecretPurposes.GitHubUserToken"/>.</summary>

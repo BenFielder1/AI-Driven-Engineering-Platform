@@ -231,8 +231,33 @@ describe('FR-445: engine project navigation', () => {
     expect(entries.find((e) => e.label === 'Engine projects')?.href).toBe('/engine')
   })
 
+  it('FR453_pack_builder_nav: a user pack project gets a Pack builder section (no Pack item; FR-455 Tools)', () => {
+    const sections = engineProjectSections({ userPack: true })
+    expect(sections.map((s) => s.label)).toEqual(['Engine project', 'Pack builder'])
+    expect(sections[0]?.items.map((i) => i.label)).toEqual(['Overview', 'Runs', 'Project artifacts', 'Triggers', 'Settings'])
+    expect(sections[1]?.items.map((i) => [i.label, hrefFor(i, { engineProjectId: 'e1' })])).toEqual([
+      ['Agents', '/engine/e1/agents'],
+      ['Artefact templates', '/engine/e1/templates'],
+      ['Tools', '/engine/e1/tools'],
+      ['Flows', '/engine/e1/flows'],
+      ['Pipelines', '/engine/e1/pipelines'],
+    ])
+    expect(findNavItem('/engine/e1/agents/writer', user)?.item.label).toBe('Agents')
+    expect(findNavItem('/engine/e1/tools/crm-lookup', user)?.item.label).toBe('Tools')
+    expect(crumbsFor('/engine/e1/templates/post_draft', user, { projectName: 'Triage desk' })).toEqual([
+      { label: 'Engine projects', href: '/engine' },
+      { label: 'Triage desk', href: '/engine/e1' },
+      { label: 'Artefact templates', href: '/engine/e1/templates' },
+      { label: 'post_draft' },
+    ])
+    const entries = paletteEntries(user, undefined, { id: 'e1', name: 'Triage desk', userPack: true })
+    expect(entries.filter((e) => e.group.startsWith('Triage desk')).map((e) => e.label)).toEqual(
+      expect.arrayContaining(['Agents', 'Artefact templates', 'Flows', 'Pipelines']),
+    )
+  })
+
   it('FR445_nav_config: the engine project items point at routes that exist', () => {
-    for (const item of engineProjectSections({ officialPack: true }).flatMap((s) => s.items)) {
+    for (const item of [...engineProjectSections({ officialPack: true }), ...engineProjectSections({ userPack: true })].flatMap((s) => s.items)) {
       expect(hasPage(item.to), item.to).toBe(true)
     }
   })

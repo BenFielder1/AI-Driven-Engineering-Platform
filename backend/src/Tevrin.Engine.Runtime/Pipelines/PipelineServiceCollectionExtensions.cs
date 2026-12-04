@@ -24,6 +24,13 @@ public static class PipelineServiceCollectionExtensions
         // user packs).
         services.TryAddSingleton<Packs.UserPackVersionCache>();
         services.TryAddScoped<Packs.UserPackRuns>();
+
+        // FR-456 (1.0.0): the one executor of user packs' HTTP tools, with the real resolver and pinned-address transport
+        // (tests replace both). The host binds Tools:Http and registers its Tools.IPackSecretSource.
+        services.AddOptions<Tools.HttpToolOptions>();
+        services.TryAddSingleton<Tools.IHostAddressResolver, Tools.DnsHostAddressResolver>();
+        services.TryAddSingleton<Tools.IHttpToolTransport, Tools.SocketsHttpToolTransport>();
+        services.TryAddSingleton<Tools.HttpToolCaller>();
         return services;
     }
 

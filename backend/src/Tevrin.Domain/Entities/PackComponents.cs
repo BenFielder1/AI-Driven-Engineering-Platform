@@ -147,6 +147,10 @@ public sealed class PackSecret
 
     public string? Last4 { get; set; }
 
+    /// <summary>FR-455, §4.122 (M91): the hosts an Owner confirmed the value may be sent to (normalised: lower-case, no
+    /// trailing dot). Setting a value confirms the hosts of the tools using it then.</summary>
+    public IReadOnlyList<string> ConfirmedHosts { get; set; } = [];
+
     /// <summary>Who last changed the secret; <c>null</c> once that user is deleted.</summary>
     public Guid? UpdatedBy { get; set; }
 

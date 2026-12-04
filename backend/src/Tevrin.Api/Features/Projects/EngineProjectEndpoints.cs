@@ -78,7 +78,8 @@ public sealed partial class EngineProjectCreator(TevrinDbContext db, ProjectCrea
         }
 
         var now = time.GetUtcNow();
-        var blank = request.Source!.Type == EngineProjectSource.Blank;
+        // FR-441, FR-462 (M90): an import source starts as a blank user pack; the client then uploads the pack to it.
+        var blank = request.Source!.Type is EngineProjectSource.Blank or EngineProjectSource.Import;
         PackRecord? pack;
         if (blank)
         {
@@ -134,7 +135,7 @@ public sealed partial class EngineProjectCreator(TevrinDbContext db, ProjectCrea
         db.AddEvent(
             EventTypes.ProjectCreated,
             project.Id,
-            new { projectId = project.Id, name = project.Name, actor, kind = "engine", packId = pack.Slug, source = blank ? "blank" : "official" },
+            new { projectId = project.Id, name = project.Name, actor, kind = "engine", packId = pack.Slug, source = request.Source.Type.ToWire() },
             actor,
             now);
         await db.SaveChangesAsync(cancellationToken);

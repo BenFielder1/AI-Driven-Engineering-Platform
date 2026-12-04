@@ -107,6 +107,8 @@ builder.AddTevrinAuth();
 builder.Services.AddScoped<ProjectCreator>();
 builder.Services.AddScoped<EngineProjectCreator>(); // FR-441
 builder.Services.AddScoped<Tevrin.Api.Features.Packs.UserPackEditor>(); // FR-452–FR-459
+// FR-456 (M91): HTTP tool settings (Tools:Http: DeniedHosts, AllowPrivateNetworks; true in Development).
+builder.Services.Configure<Tevrin.Engine.Runtime.Tools.HttpToolOptions>(builder.Configuration.GetSection(Tevrin.Engine.Runtime.Tools.HttpToolOptions.SectionName));
 
 // The Tevrin GitHub App (FR-80–FR-83, FR-86): connections, the repo picker, project repositories and the manifest flow.
 builder.Services.AddScoped<GitHubConnections>();

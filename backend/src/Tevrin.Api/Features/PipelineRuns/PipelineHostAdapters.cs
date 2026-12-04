@@ -205,6 +205,7 @@ public static class PipelineApiHosting
         services.AddScoped<Tevrin.Engine.Runtime.Triggers.IProjectApprovalModes, ProjectApprovalModes>();
         services.AddScoped<IProjectPackBindings, ProjectPackBindings>(); // FR-443: the kind rule on run starts and triggers
         services.AddScoped<Engine.Runtime.Packs.IUserPackStore, Packs.UserPackStore>(); // FR-463, FR-464: the database pack source
+        services.AddScoped<Engine.Runtime.Tools.IPackSecretSource, Packs.PackSecretSource>(); // FR-456: a run's pack secrets
         services.AddEngineRunDriver(); // FR-331–FR-335: the run driver (stage.run) and run control
         services.AddScoped<IPipelineTransitionSource, StateTransitionSource>();
         services.AddSingleton<IEngineProblems, EngineProblems>();

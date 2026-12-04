@@ -40,7 +40,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-449 | Definition graph | 3.2 | backend | M88 | done | |
 | FR-450 | Run graph | 3.2 | frontend | M88 | done | |
 | FR-451 | Official packs in engine projects | 3.2 | frontend | M87 | done | |
-| FR-452 | User pack | 3.3 | backend + data | M89 | todo | |
+| FR-452 | User pack | 3.3 | backend + data | M89 | done | |
 | FR-453 | Agents | 3.3 | backend + frontend | M90 | todo | |
 | FR-454 | Artefact templates | 3.3 | backend + frontend | M90 | todo | |
 | FR-455 | HTTP tools | 3.3 | backend + frontend + data | M91 | todo | |
@@ -51,10 +51,10 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-460 | Compile and validate | 3.3 | backend | M92 | todo | |
 | FR-461 | Canvas editor | 3.3 | frontend | M92 | todo | |
 | FR-462 | Import and export | 3.3 | backend + frontend | M90 | todo | |
-| FR-463 | Pack snapshots | 3.3 | backend + data | M89 | todo | |
-| FR-464 | Dynamic packs in the engine | 3.3 | backend + data | M89 | todo | |
-| FR-465 | User-pack rules | 3.3 | backend | M89 | todo | |
-| FR-466 | Draft runs | 3.3 | backend + frontend | M89 | todo | |
+| FR-463 | Pack snapshots | 3.3 | backend + data | M89 | done | |
+| FR-464 | Dynamic packs in the engine | 3.3 | backend + data | M89 | done | |
+| FR-465 | User-pack rules | 3.3 | backend | M89 | done | |
+| FR-466 | Draft runs | 3.3 | backend + frontend | M89 | done | |
 | FR-467 | Pack readiness | 3.3 | backend + frontend | M92 | todo | |
 | FR-468 | The auth host | 3.4 | backend | M99 | todo | |
 | FR-469 | Tokens and keys | 3.4 | backend + deploy | M99 | todo | |
@@ -133,7 +133,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] Build PR 2 to `main`: [#73](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/73) (CI green on 01bcd2c, run 47193917334), merged as f8a5d1a
 
 **PR 3: Pack builder** (`build/tevrin-1.0.0-pack-builder`)
-- [ ] M89 Dynamic packs in the engine — FR-452, FR-463–FR-466
+- [x] M89 Dynamic packs in the engine — FR-452, FR-463–FR-466 (7a31381 + fix 824f2df; [CI 47305821242](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47305821242))
   - [x] a. Data: `packs` user columns, `pack_agents`, `pack_artifact_templates`, `pack_tools`, `pack_secrets`, `pack_flows`, `pack_pipelines`, `pack_versions`, `pipeline_runs.pack_version_id` (§5)
   - [x] b. Domain: keys and limits (§4.103), canonical snapshot and hash (§4.104), user-pack rules (§4.105, `DEF_USER_PACK_*`)
   - [x] c. Runtime and API: blank projects get a user pack, `GET/PATCH …/pack`, component CRUD (agents, artefact templates, flows, pipelines in `yaml` mode), the database pack source, version pinning, draft runs
@@ -170,6 +170,16 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-03 — M89b: snapshots use the definition hash's canonical JSON rules; a pipeline is hashed as its compiled definition, so canvas positions, titles and rule examples don't change the hash. Open for later milestones: the user-pack rules flag only a stage agent's `job_type` (bindings get job types from the pack source); a published id `<slug>.<key>` needs the dot allowed by the definition validator (M101); the canvas compiler writes `map.max_items` (engine default 1000, user-pack limit 200; M92); `rule:`, `compute:` and `fetch:` references are checked in PR 4 — Claude — SPEC updated: no
 
 - 2026-12-04 — M89c: a blank engine project gets a user pack (title = project name, no slug). A draft pipeline's id is its key (the user-pack rules reject official names, and it resolves only in its own project). User-pack agent bindings get job type `user-agent.<stageId>.<agentKey>`; stages still run on `stage.run`. `GET /api/pipelines`, `…/definitions/{hash}` and `…/graph` take an optional `projectId` and return a user pack's pipelines only to that project's viewers. Canvas-mode pipelines are refused (400) until M92, and agents may name only pack tools (none until M91). A pack agent's `model` applies to stage agents; `agents:` bindings use the project's LLM settings. Stored JSON (schemas, flow configs) rejects exponents, `-0`, duplicate keys and NUL characters, so jsonb keeps the snapshot hash stable. Compiled versions are cached in size-limited LRU caches — Claude — SPEC updated: no
+
+- 2026-12-04 — M90 backend: `POST …/pack/import` takes one zip or single files (multipart `files`). Every problem gives 400 `IMPORT_INVALID` with `problems[]`; replacing same-key components gives 409 `CONFLICT` (`reason: confirm_replace`, `replaces[]`) until resent with `?confirm=true`, then applies in one transaction. Export is deterministic (sorted entries, fixed timestamps), so export then import gives the same snapshot hash. A template's key comes from its file name; markdown and text templates live in `tevrin-pack.yaml`; an imported agent keeps the file's `prompt_version`. `source: import` creates an empty user pack, and the client then uploads. Tools import arrives with M91. `FlowCompiler` turns each flow kind into its §4.105 construct; the ensemble's fan-out stage carries an unused primary agent, because the engine requires one — Claude — SPEC updated: no
+
+- 2026-12-04 — M91 backend: a tool's host is resolved once and every address must be public; the connection goes to the checked address (TLS keeps the URL host), with no proxy, redirects or cookies. Responses reach the model as `{status, body}` in `<tool_result trust="untrusted">`. Credential headers, secret-using headers and secret values are redacted in records, messages and test results. Run-time tools come from the pinned snapshot; secret values are read from the pack at call time (Data Protection purpose `Tevrin.Secrets.PackSecret`). An agent component's `tools` list is what it may call; a stage's YAML `tools:` still decides what the stage offers (the canvas compiler writes it in M92). Secret values ≤ 4,000 characters; only `provided_by: publisher` until PR 6. `Tools:Http:AllowPrivateNetworks` is true only in Development — Claude — SPEC updated: no
+
+- 2026-12-04 — M90 frontend: artefact templates live at `/engine/[id]/templates`, because `/artifacts` is Project artifacts (FR-446); the builder pages sit under a "Pack builder" nav section for user packs only. Create mode is `?new=1` ("new" is a valid key). Single-file uploads on each page go through `…/pack/import`. The template sample check reuses the engine UI's JSON Schema checker (the CSP forbids `eval`). For user packs the pipeline scope fetches with `?projectId=`, so Start run, Triggers, Project artifacts and Feedback offer draft pipelines — Claude — SPEC updated: yes (§7)
+
+- 2026-12-04 — M91 frontend: the pack secrets panel is on the Tools page, since tools use secrets. Secret values are write-only (cleared after save, never shown; Owners see the last 4). Component DTOs carry `usedBy` (pipeline keys, then `flow <key>` for agents, `agent <key>` for tools) — the same list a refused delete names — Claude — SPEC updated: yes (§7)
+
+- 2026-12-04 — M90/M91 review: a pack secret is sent only to hosts an Owner has confirmed (the §4.122 confirmed-hosts rule applied to publisher secrets). Setting a value confirms the hosts of the tools that use it then; a tool moved to another host by a Contributor (edit or import) is refused with `SECRET_REQUIRED` until an Owner confirms the new host, so Contributors can edit and test tools without being able to send an Owner's secret to their own server. A stage may offer an agent only the tools its component lists (`DEF_USER_PACK_REFERENCE`) — Claude — SPEC updated: yes (FR-455)
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.

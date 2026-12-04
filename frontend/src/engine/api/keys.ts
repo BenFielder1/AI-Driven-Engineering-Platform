@@ -6,9 +6,14 @@
 export const engineKeys = {
   all: ['engine'] as const,
   pipelines: () => [...engineKeys.all, 'pipelines'] as const,
-  definition: (pipelineId: string, hash: string) => [...engineKeys.all, 'definition', pipelineId, hash] as const,
+  /** FR-466: the pipelines read through one project (a user pack's drafts); under `pipelines()`, so both refresh together. */
+  projectPipelines: (projectId: string) => [...engineKeys.pipelines(), 'project', projectId] as const,
+  /** FR-466: `projectId` when read through a project (a user pack's draft); the content is the same for a hash. */
+  definition: (pipelineId: string, hash: string, projectId: string | null = null) =>
+    [...engineKeys.all, 'definition', pipelineId, hash, projectId ?? 'registry'] as const,
   /** FR-449: a definition's graph; immutable per hash, like the definition. */
-  definitionGraph: (pipelineId: string, hash: string) => [...engineKeys.all, 'definition-graph', pipelineId, hash] as const,
+  definitionGraph: (pipelineId: string, hash: string, projectId: string | null = null) =>
+    [...engineKeys.all, 'definition-graph', pipelineId, hash, projectId ?? 'registry'] as const,
   promptStats: (pipelineId: string, projectId: string | null) =>
     [...engineKeys.all, 'prompt-stats', pipelineId, projectId ?? 'all'] as const,
   projectRuns: (projectId: string) => [...engineKeys.all, 'project', projectId, 'runs'] as const,

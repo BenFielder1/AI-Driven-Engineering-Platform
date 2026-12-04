@@ -4,18 +4,29 @@ using Tevrin.Engine.Runtime.Pipelines;
 namespace Tevrin.Engine.Runtime.Packs;
 
 /// <summary>
-/// §4.103 (1.0.0): a component key in use by a pipeline can't be deleted. Which of a pack's <c>yaml</c> pipelines use an
-/// agent (a stage's or binding's key or prompt) or an artefact template (a declared artefact); a pipeline that doesn't
-/// parse uses nothing. Flows are placed only on the canvas (M92), so no YAML pipeline uses one.
+/// §4.103 (1.0.0): a component key in use by a pipeline can't be deleted, and FR-453, FR-454, FR-458 show which pipelines
+/// use it. Which of a pack's <c>yaml</c> pipelines use an agent (a stage's or binding's key or prompt), an artefact
+/// template (a declared artefact) or a tool (an agent's <c>tools</c>); a pipeline that doesn't parse uses nothing. Flows
+/// are placed only on the canvas (M92), so no YAML pipeline uses one yet. An agent a flow arranges is used by that flow
+/// (FR-458), and a tool an agent may call by that agent (FR-455).
 /// </summary>
 public static class UserPackUsage
 {
     /// <summary>The keys of the pipelines that use component <paramref name="key"/> of <paramref name="kind"/>, in key order.</summary>
     public static IReadOnlyList<string> PipelinesUsing(UserPackContent content, PackComponentKind kind, string key)
     {
-        ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(key);
-        var users = new List<string>();
+        return UsersOf(content).PipelinesOf(kind, key);
+    }
+
+    /// <summary>
+    /// Everything that uses each component of <paramref name="content"/>, in one pass: every pipeline is parsed once and
+    /// every flow's settings read once.
+    /// </summary>
+    public static UserPackUsers UsersOf(UserPackContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var users = new UserPackUsers();
         foreach (var pipeline in content.Pipelines.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             if (pipeline.Mode != UserPackPipelineMode.Yaml || string.IsNullOrWhiteSpace(pipeline.Yaml)
@@ -24,22 +35,85 @@ public static class UserPackUsage
                 continue;
             }
 
-            var uses = kind switch
+            var agents = new HashSet<string>(StringComparer.Ordinal);
+            var tools = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var stage in definition.AllStages)
             {
-                PackComponentKind.Agent => definition.AllStages.Any(s =>
-                    (s.Agent is { } agent && (agent.Key == key || agent.Prompt == key))
-                    || s.Agents.Any(b => b.Key == key || b.Prompt == key)),
-                PackComponentKind.ArtifactTemplate => definition.Artifacts.Any(a => a.Key == key),
-                PackComponentKind.Tool => definition.AllStages.Any(s =>
-                    (s.Agent?.Tools.Contains(key) ?? false) || s.Agents.Any(b => b.Tools.Contains(key))),
-                _ => false,
-            };
-            if (uses)
-            {
-                users.Add(pipeline.Key);
+                if (stage.Agent is { } agent)
+                {
+                    agents.Add(agent.Key);
+                    if (agent.Prompt is { } prompt)
+                    {
+                        agents.Add(prompt);
+                    }
+
+                    tools.UnionWith(agent.Tools);
+                }
+
+                foreach (var binding in stage.Agents)
+                {
+                    agents.Add(binding.Key);
+                    if (binding.Prompt is { } prompt)
+                    {
+                        agents.Add(prompt);
+                    }
+
+                    tools.UnionWith(binding.Tools);
+                }
             }
+
+            users.AddPipeline(PackComponentKind.Agent, agents, pipeline.Key);
+            users.AddPipeline(PackComponentKind.ArtifactTemplate, definition.Artifacts.Select(a => a.Key), pipeline.Key);
+            users.AddPipeline(PackComponentKind.Tool, tools, pipeline.Key);
+        }
+
+        foreach (var flow in content.Flows.OrderBy(f => f.Key, StringComparer.Ordinal))
+        {
+            users.AddOther(PackComponentKind.Agent, UserPackFlows.AgentsOf(flow), $"flow {flow.Key}");
+        }
+
+        foreach (var agent in content.Agents.OrderBy(a => a.Key, StringComparer.Ordinal))
+        {
+            users.AddOther(PackComponentKind.Tool, agent.Tools, $"agent {agent.Key}");
         }
 
         return users;
+    }
+}
+
+/// <summary>
+/// What uses each component of a user pack (<see cref="UserPackUsage.UsersOf"/>). <see cref="Of"/> lists the pipelines'
+/// keys in key order, then the flows as <c>flow &lt;key&gt;</c> and the agents as <c>agent &lt;key&gt;</c>, each in key
+/// order: the list a refused delete names (§4.103).
+/// </summary>
+public sealed class UserPackUsers
+{
+    private readonly Dictionary<(PackComponentKind Kind, string Key), List<string>> _pipelines = [];
+    private readonly Dictionary<(PackComponentKind Kind, string Key), List<string>> _others = [];
+
+    /// <summary>The keys of the pipelines that use component <paramref name="key"/> of <paramref name="kind"/>, in key order.</summary>
+    public IReadOnlyList<string> PipelinesOf(PackComponentKind kind, string key) =>
+        _pipelines.TryGetValue((kind, key), out var users) ? [.. users] : [];
+
+    /// <summary>Everything that uses component <paramref name="key"/> of <paramref name="kind"/>: pipelines, then flows and agents.</summary>
+    public IReadOnlyList<string> Of(PackComponentKind kind, string key) =>
+        [.. PipelinesOf(kind, key), .. _others.TryGetValue((kind, key), out var users) ? users : []];
+
+    internal void AddPipeline(PackComponentKind kind, IEnumerable<string> keys, string pipeline) => Add(_pipelines, kind, keys, pipeline);
+
+    internal void AddOther(PackComponentKind kind, IEnumerable<string> keys, string user) => Add(_others, kind, keys, user);
+
+    // Users arrive in key order, once each; a component a user names twice is listed once.
+    private static void Add(Dictionary<(PackComponentKind Kind, string Key), List<string>> into, PackComponentKind kind, IEnumerable<string> keys, string user)
+    {
+        foreach (var key in keys.Distinct(StringComparer.Ordinal))
+        {
+            if (!into.TryGetValue((kind, key), out var users))
+            {
+                into[(kind, key)] = users = [];
+            }
+
+            users.Add(user);
+        }
     }
 }

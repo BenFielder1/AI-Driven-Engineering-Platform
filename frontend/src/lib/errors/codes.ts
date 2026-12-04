@@ -130,6 +130,14 @@ export const errorMessages = {
   LIMIT_EXCEEDED: "You've reached this pack's limit. Remove something first.",
   PACK_SLUG_TAKEN: "That name is taken. Choose another.",
   PACK_INVALID: "Fix the pipeline's errors first.",
+  // FR-462: the upload's problems[] follow this line in the UI.
+  IMPORT_INVALID: "The file couldn't be imported.",
+  // FR-456, FR-457, §4.107: a blocked tool call (400 on a tool test; a stage error at run time) and a tool result.
+  TOOL_CALL_BLOCKED: "The tool tried to call an address that isn't allowed.",
+  TOOL_RESPONSE_TOO_LARGE: "The tool's response was too large.",
+  // FR-455, FR-524, §4.122 (409): a secret has no value, or isn't confirmed for the host it would be sent to. The §6 line
+  // is the app workspace's; the pack builder words it for Owners in its own context (errors/packs.ts).
+  SECRET_REQUIRED: "This workflow needs your own credentials. Add them under Apps → Access.",
   // §6 "(API only)": returned to webhook callers (FR-337, §4.72), never shown in the app. The copy is for completeness.
   WEBHOOK_SIGNATURE_INVALID: "The webhook signature is missing, invalid or stale.",
   WEBHOOK_REPLAY: "This webhook delivery was already received.",

@@ -162,6 +162,13 @@ public static partial class AuthSetup
             PerIpPerMinute(context, o => o.RegisterPerMinute, AuthConstants.RegisterRateLimit));
         options.AddPolicy(AuthConstants.WebhookRateLimit, context =>
             PerIpPerMinute(context, o => o.WebhookPerMinute, AuthConstants.WebhookRateLimit));
+        options.AddPolicy(AuthConstants.ToolTestRateLimit, context =>
+        {
+            // FR-457: per signed-in user (the endpoint requires one; an anonymous request is partitioned by IP and gets 401).
+            var settings = context.RequestServices.GetRequiredService<IOptions<TevrinAuthOptions>>().Value.RateLimits;
+            var caller = context.User.GetUserId()?.ToString() ?? $"ip:{context.Connection.RemoteIpAddress}";
+            return RateLimitPartition.GetFixedWindowLimiter($"{AuthConstants.ToolTestRateLimit}:{caller}", _ => PerMinute(settings.ToolTestPerMinute));
+        });
         options.OnRejected = async (context, _) =>
         {
             var http = context.HttpContext;
@@ -184,14 +191,17 @@ public static partial class AuthSetup
     {
         var settings = context.RequestServices.GetRequiredService<IOptions<TevrinAuthOptions>>().Value.RateLimits;
         var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        return RateLimitPartition.GetFixedWindowLimiter($"{policy}:{ip}", _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = limit(settings),
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true,
-        });
+        return RateLimitPartition.GetFixedWindowLimiter($"{policy}:{ip}", _ => PerMinute(limit(settings)));
     }
+
+    /// <summary>A fixed one-minute window of <paramref name="permits"/> requests, with no queue.</summary>
+    public static FixedWindowRateLimiterOptions PerMinute(int permits) => new()
+    {
+        PermitLimit = permits,
+        Window = TimeSpan.FromMinutes(1),
+        QueueLimit = 0,
+        AutoReplenishment = true,
+    };
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Rate limit exceeded for {Path}")]
     private static partial void LogRateLimited(ILogger logger, string path);

@@ -17,8 +17,8 @@ public sealed class EngineProjectRulesTests
         Assert.True(EngineProjectRules.ValidateNew("Triage", null, EngineProjectSource.Blank, packId).IsSuccess);
 
     [Fact]
-    public void FR441_import_is_validation_until_pack_uploads_land() =>
-        AssertProblem(EngineProjectRules.ValidateNew("Coach", null, EngineProjectSource.Import, null), "source.type");
+    public void FR441_FR462_an_import_source_needs_no_pack_id() =>
+        Assert.True(EngineProjectRules.ValidateNew("Imported", null, EngineProjectSource.Import, null).IsSuccess);
 
     [Fact]
     public void FR441_a_missing_source_is_validation() =>

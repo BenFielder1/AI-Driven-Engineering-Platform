@@ -18,6 +18,7 @@ import { resetPipelinesDb } from '../mocks/handlers/pipeline-store'
 import { resetProjectsDb } from '../mocks/handlers/projects'
 import { resetStackDb } from '../mocks/handlers/stack'
 import { resetTrackersDb } from '../mocks/handlers/trackers'
+import { resetUserPacksDb } from '../mocks/handlers/user-pack-store'
 import { server } from '../mocks/server'
 import { router } from './memory-router'
 
@@ -83,6 +84,7 @@ afterEach(() => {
   resetProjectsDb()
   resetNotificationsDb()
   resetPipelinesDb()
+  resetUserPacksDb()
   resetPipelineGraphs()
   resetAdminDb()
   resetConnectionsDb()

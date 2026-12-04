@@ -119,6 +119,7 @@ internal sealed class PackSecretConfiguration : IEntityTypeConfiguration<PackSec
         builder.Property(s => s.ProvidedBy).IsRequired();
         builder.Property(s => s.ValueEncrypted).HasColumnType("text");
         builder.Property(s => s.Last4).HasColumnType("text");
+        builder.Property(s => s.ConfirmedHosts).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired(); // FR-455, M91
 
         builder.HasIndex(s => new { s.PackId, s.Name }).IsUnique();
         builder.HasOne<PackRecord>().WithMany().HasForeignKey(s => s.PackId).OnDelete(DeleteBehavior.Cascade);

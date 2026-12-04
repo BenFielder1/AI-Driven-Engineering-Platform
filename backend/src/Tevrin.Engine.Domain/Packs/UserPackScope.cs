@@ -50,6 +50,10 @@ public sealed record UserPackScope
 
     public IReadOnlyCollection<string> Tools { get; init; } = [];
 
+    /// <summary>FR-453: the tools each of the pack's agents may call (its component's <c>tools</c>), by agent key. A stage may
+    /// offer an agent only these.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> AgentTools { get; init; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
     /// <summary>FR-513 (PR 4): the pack's rule keys (for <c>rule:</c>, <c>compute:</c> and <c>fetch:</c>).</summary>
     public IReadOnlyCollection<string> Rules { get; init; } = [];
 
@@ -67,6 +71,7 @@ public sealed record UserPackScope
             Agents = [.. content.Agents.Select(a => a.Key)],
             ArtifactTemplates = [.. content.Artifacts.Select(a => a.Key)],
             Tools = [.. content.Tools.Select(t => t.Key)],
+            AgentTools = content.Agents.ToDictionary(a => a.Key, a => a.Tools, StringComparer.Ordinal),
             Rules = [.. content.Rules.Select(r => r.Key)],
             Official = official,
         };

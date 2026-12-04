@@ -13,20 +13,42 @@ export const engineRoutes = {
   triggers: '/engine/$id/triggers',
   pack: '/engine/$id/pack',
   settings: '/engine/$id/settings/$section',
+  // FR-453, FR-454, FR-458, FR-459: a user pack's builder pages (artefact templates are `templates`: `artifacts` is
+  // Project artifacts, FR-446).
+  agents: '/engine/$id/agents',
+  agent: '/engine/$id/agents/$key',
+  templates: '/engine/$id/templates',
+  template: '/engine/$id/templates/$key',
+  // FR-455: HTTP tools, with the pack's secrets on the list page.
+  tools: '/engine/$id/tools',
+  tool: '/engine/$id/tools/$key',
+  flows: '/engine/$id/flows',
+  flow: '/engine/$id/flows/$key',
+  pipelines: '/engine/$id/pipelines',
+  pipeline: '/engine/$id/pipelines/$key',
 } as const
 
 /** An engine project bound to an official pack (FR-451): it has a Pack page and no builder pages. */
 export const isOfficialPack = (project: Project) => project.pack?.kind === 'official'
 
+/** FR-452: a blank or imported engine project owns a user pack, edited on the builder pages. */
+export const isUserPack = (project: Project) => project.pack?.kind === 'user'
+
 /**
- * FR-443, FR-451: the pipelines an engine project may run are its pack's. An official pack's pipelines carry the pack's
- * slug as their `packId` (the registry's pack id). A project with no pack (or an unpublished user pack, until PR 3
- * registers user packs) runs none.
+ * FR-443, FR-451, FR-466: the pipelines an engine project may run are its pack's. An official pack's pipelines carry the
+ * pack's slug as their `packId` (the registry's pack id). A user pack's draft pipelines are read through the project
+ * (`pipelineProjectId`), which lists only them, so all of those are in scope. A project with no pack runs none.
  */
 export function packScope(project: Project): PipelineScope {
+  if (isUserPack(project)) {
+    return () => true
+  }
   const packId = project.pack?.slug ?? null
   return (pipeline) => packId !== null && pipeline.packId === packId
 }
+
+/** FR-466: a user pack's pipelines and definitions are read through its project; an official pack's from the registry. */
+export const pipelineProjectId = (project: Project): string | null => (isUserPack(project) ? project.id : null)
 
 export interface EngineProjectAccess {
   project: Project
