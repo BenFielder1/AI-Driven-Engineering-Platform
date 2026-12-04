@@ -58,17 +58,36 @@ public static class UserPackEdits
         isObject ? null : Invalid("config", "A flow's settings are a JSON object.");
 
     /// <summary>
-    /// FR-459 (M89): a pipeline is saved in <c>yaml</c> mode with its YAML text. <c>canvas</c> mode arrives with the canvas
-    /// editor (M92), so it is refused until then rather than stored unchecked.
+    /// FR-459: a <c>yaml</c> pipeline is saved with its YAML text, a <c>canvas</c> one with its document (a JSON object,
+    /// <paramref name="canvas"/>). Either may be invalid as a pipeline: compiling it is the validate endpoint's and the
+    /// run's (FR-460); only a run or a publish needs it to compile.
     /// </summary>
-    public static DomainError? CheckPipeline(UserPackPipelineMode mode, string? yaml)
+    public static DomainError? CheckPipeline(UserPackPipelineMode mode, string? yaml, string? canvas = null)
     {
-        if (mode != UserPackPipelineMode.Yaml)
+        if (mode == UserPackPipelineMode.Canvas)
         {
-            return Invalid("mode", "Canvas pipelines aren't available yet; save the pipeline as YAML.");
+            return IsObject(canvas) ? null : Invalid("canvas", "A canvas pipeline needs its document: { nodes, edges }.");
         }
 
         return string.IsNullOrWhiteSpace(yaml) ? Invalid("yaml", "A yaml pipeline needs its YAML.") : null;
+    }
+
+    private static bool IsObject(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>FR-452: a pack's title is 1–200 characters after trimming.</summary>

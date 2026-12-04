@@ -90,10 +90,14 @@ public static class UserPackComponentChecks
         return errors;
     }
 
-    /// <summary>FR-459 (M89): a title and, in <c>yaml</c> mode, the YAML.</summary>
-    public static DomainError? Pipeline(string? title, UserPackPipelineMode mode, string? yaml) =>
+    /// <summary>FR-459: a title and, in <c>yaml</c> mode, the YAML; in <c>canvas</c> mode the document (a JSON object within
+    /// 500 KB and 60 nodes, storable as <c>jsonb</c>).</summary>
+    public static DomainError? Pipeline(string? title, UserPackPipelineMode mode, string? yaml, string? canvas = null) =>
         UserPackEdits.CheckTitle(title, TitleMaxLength)
-        ?? UserPackEdits.CheckPipeline(mode, yaml)
+        ?? UserPackEdits.CheckPipeline(mode, yaml, canvas)
+        ?? (mode == UserPackPipelineMode.Canvas && PackLimits.CheckCanvas(canvas) is { } limit ? limit with { Field = "canvas" } : null)
+        ?? (PackLimits.CheckYaml(yaml) is { } yamlLimit ? yamlLimit with { Field = "yaml" } : null)
+        ?? (mode == UserPackPipelineMode.Canvas ? UserPackEdits.CheckStoredJson("canvas", canvas) : null)
         ?? UserPackEdits.CheckText(("title", title), ("yaml", yaml));
 
     private static DomainError? SchemaError(string schema)

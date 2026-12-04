@@ -13,6 +13,10 @@ public enum PackFileKind
     Rule = 4,
     Flow = 5,
     Pipeline = 6,
+
+    /// <summary>FR-459, FR-462: a canvas pipeline's document (<c>pipelines/&lt;key&gt;.canvas.json</c>), exported when it
+    /// doesn't compile so the user's work isn't lost, and imported back in <c>canvas</c> mode.</summary>
+    Canvas = 7,
 }
 
 /// <summary>FR-462: one pack file read as UTF-8 text; <see cref="Key"/> is its file name without the extension.</summary>
@@ -53,6 +57,7 @@ public static class PackArchive
         (PackFileKind.Rule, "rules", ".rule.yaml"),
         (PackFileKind.Flow, "flows", ".flow.yaml"),
         (PackFileKind.Pipeline, "pipelines", ".pipeline.yaml"),
+        (PackFileKind.Canvas, "pipelines", ".canvas.json"),
         (PackFileKind.Agent, "agents", ".md"),
     ];
 
@@ -183,7 +188,7 @@ public static class PackArchive
     }
 
     private const string UnknownType =
-        "Unknown file type. A pack holds tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, rules/*.rule.yaml, flows/*.flow.yaml and pipelines/*.pipeline.yaml.";
+        "Unknown file type. A pack holds tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, rules/*.rule.yaml, flows/*.flow.yaml, pipelines/*.pipeline.yaml and pipelines/*.canvas.json.";
 
     private const string TooLarge = "The file is larger than 2 MB.";
 

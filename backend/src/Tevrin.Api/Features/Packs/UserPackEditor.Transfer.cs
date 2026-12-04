@@ -132,7 +132,7 @@ internal sealed partial class UserPackEditor
         {
             var pipeline = merged.Pipelines.First(p => p.Key == key);
             var row = pipelineRows.GetValueOrDefault(key) ?? db.PackPipelines.Add(new PackPipeline { PackId = packId, Key = key }).Entity;
-            (row.Title, row.Mode, row.Yaml, row.Canvas) = (pipeline.Title, pipeline.Mode, pipeline.Yaml, null);
+            (row.Title, row.Mode, row.Yaml, row.Canvas) = (pipeline.Title, pipeline.Mode, pipeline.Yaml, pipeline.Canvas);
         }
     }
 

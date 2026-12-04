@@ -174,7 +174,7 @@ public sealed class UserPackTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR454_an_invalid_schema_is_VALIDATION_and_FR459_canvas_mode_is_VALIDATION()
+    public async Task FR454_an_invalid_schema_is_VALIDATION_and_FR459_canvas_mode_without_a_document_is_VALIDATION()
     {
         using var fixture = await BlankFixtureAsync();
         var client = fixture.Contributor.Client;

@@ -1,5 +1,6 @@
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Packs;
+using Tevrin.Engine.Domain.Packs.Canvas;
 using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Packs;
@@ -55,8 +56,11 @@ public static class PackImportPlanner
             (i, _) => new UserPackTool(i.Key, i.Title.Trim(), i.Description.Trim(), i.InputSchema, i.Method, i.Url, i.Headers, i.Tier ?? MinimumTier(i.Method)));
         var flows = Merge(existing.Flows, f => f.Key, import.Flows, i => i.Key, PackComponentKind.Flow, added, replaced,
             (i, _) => new UserPackFlow(i.Key, i.Title.Trim(), i.Kind, i.Config));
+        var components = existing with { Agents = agents, Artifacts = templates, Tools = tools, Flows = flows };
         var pipelines = Merge(existing.Pipelines, p => p.Key, import.Pipelines, i => i.Key, PackComponentKind.Pipeline, added, replaced,
-            (i, old) => new UserPackPipeline(i.Key, (string.IsNullOrWhiteSpace(i.Title) ? old?.Title ?? i.Key : i.Title).Trim(), UserPackPipelineMode.Yaml, null, i.Yaml));
+            (i, old) => i.Canvas is { } canvas
+                ? new UserPackPipeline(i.Key, (string.IsNullOrWhiteSpace(i.Title) ? old?.Title ?? i.Key : i.Title).Trim(), UserPackPipelineMode.Canvas, canvas, null)
+                : Pipeline(components, i.Key, (string.IsNullOrWhiteSpace(i.Title) ? old?.Title ?? i.Key : i.Title).Trim(), i.Yaml));
         var merged = existing with { Agents = agents, Artifacts = templates, Tools = tools, Flows = flows, Pipelines = pipelines };
 
         var toolKeys = merged.Tools.Select(t => t.Key).ToList();
@@ -92,7 +96,7 @@ public static class PackImportPlanner
         foreach (var pipeline in import.Pipelines)
         {
             var p = merged.Pipelines.First(x => x.Key == pipeline.Key);
-            Add(problems, pipeline.Path, UserPackComponentChecks.Pipeline(p.Title, p.Mode, p.Yaml));
+            Add(problems, pipeline.Path, UserPackComponentChecks.Pipeline(p.Title, p.Mode, p.Yaml, p.Canvas));
         }
 
         var limits = new List<DomainError>();
@@ -112,6 +116,20 @@ public static class PackImportPlanner
         }
 
         return new PackImportPlan(problems, limits, added, replaced, merged);
+    }
+
+    /// <summary>
+    /// FR-459: an imported pipeline opens in <c>canvas</c> mode when the canvas can express it exactly (its layout compiles
+    /// back to the same definition, <see cref="CanvasExpressibility.ToCanvas"/>), else in <c>yaml</c> mode with its text.
+    /// </summary>
+    public static UserPackPipeline Pipeline(UserPackContent components, string key, string title, string yaml)
+    {
+        ArgumentNullException.ThrowIfNull(components);
+        ArgumentNullException.ThrowIfNull(yaml);
+        var definition = UserPackCompiler.ParseYaml(components, yaml);
+        return definition is not null && CanvasExpressibility.ToCanvas(definition, components, title) is { } document
+            ? new UserPackPipeline(key, title, UserPackPipelineMode.Canvas, CanvasDocumentWriter.Write(document), null)
+            : new UserPackPipeline(key, title, UserPackPipelineMode.Yaml, null, yaml);
     }
 
     /// <summary>FR-462: the components the plan replaces, as <c>"&lt;kind&gt; &lt;key&gt;"</c> lines for a confirmation.</summary>

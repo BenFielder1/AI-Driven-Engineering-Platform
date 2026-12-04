@@ -24,6 +24,7 @@ public static class PackLimits
     public const int MaxPromptCharacters = 60_000;
     public const int MaxSchemaBytes = 100 * 1024;
     public const int MaxCanvasBytes = 500 * 1024;
+    public const int MaxYamlBytes = 500 * 1024;
 
     /// <summary>The limit names (<see cref="DomainError.Reason"/>).</summary>
     public static class Names
@@ -41,6 +42,7 @@ public static class PackLimits
         public const string Prompt = "prompt";
         public const string Schema = "schema";
         public const string Canvas = "canvas";
+        public const string Yaml = "yaml";
     }
 
     /// <summary>§4.103: the most components of <paramref name="kind"/> a pack may hold.</summary>
@@ -106,6 +108,10 @@ public static class PackLimits
             : null;
     }
 
+    /// <summary>A yaml-mode pipeline's text is at most 500 KB, as a canvas document is (M92 review).</summary>
+    public static DomainError? CheckYaml(string? yaml) =>
+        Bytes(yaml) <= MaxYamlBytes ? null : Exceeded(Names.Yaml, "A pipeline's YAML can be at most 500 KB.");
+
     /// <summary>A rule has at most <see cref="MaxRuleChecks"/> checks and <see cref="MaxRuleExamples"/> examples.</summary>
     public static DomainError? CheckRule(int checks, int examples)
     {
@@ -161,6 +167,7 @@ public static class PackLimits
         foreach (var pipeline in content.Pipelines.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             Add(errors, CheckCanvas(pipeline.Canvas), $"pipelines.{pipeline.Key}.canvas");
+            Add(errors, CheckYaml(pipeline.Yaml), $"pipelines.{pipeline.Key}.yaml");
         }
 
         return errors;

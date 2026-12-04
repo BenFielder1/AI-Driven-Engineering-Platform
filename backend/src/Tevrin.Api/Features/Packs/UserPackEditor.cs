@@ -15,14 +15,16 @@ namespace Tevrin.Api.Features.Packs;
 /// <see cref="UserPackCompiler.SchemaProblem"/>, usage in <see cref="UserPackUsage"/>); this class loads, applies and saves.
 /// A project that isn't bound to a user pack of its own is <c>PROJECT_KIND_MISMATCH</c>; a stale <c>version</c> or a
 /// key already used is <c>CONFLICT</c>. Access is checked by the endpoints. Tools, secrets and the tool test (FR-455–FR-457,
-/// M91) are in <c>UserPackEditor.Tools.cs</c> and <c>UserPackEditor.Secrets.cs</c>.
+/// M91) are in <c>UserPackEditor.Tools.cs</c> and <c>UserPackEditor.Secrets.cs</c>; pipelines, validation and readiness
+/// (FR-459, FR-460, FR-467, M92) in <c>UserPackEditor.Pipelines.cs</c>.
 /// </summary>
 internal sealed partial class UserPackEditor(
     TevrinDbContext db,
     Infrastructure.Security.ISecretProtectors protectors,
     Domain.Access.ICurrentUser currentUser,
     TimeProvider time,
-    Engine.Runtime.Tools.HttpToolCaller toolCaller)
+    Engine.Runtime.Tools.HttpToolCaller toolCaller,
+    UserPackRuns runs)
 {
     private const string UniqueViolation = "23505";
 
@@ -262,70 +264,6 @@ internal sealed partial class UserPackEditor(
 
     private static PackFlowDto ToDto(PackFlow f, UserPackUsers users) =>
         new(f.Key, f.Title, f.Kind, JsonOf(f.Config) ?? default, users.Of(PackComponentKind.Flow, f.Key), f.RowVersion);
-
-    // ---- pipelines (FR-459) ----
-
-    public Task<Result<IReadOnlyList<UserPackPipelineDto>>> ListPipelinesAsync(Guid projectId, CancellationToken cancellationToken) =>
-        ListAsync(projectId, db.PackPipelines, ToDto, cancellationToken);
-
-    public Task<Result<UserPackPipelineDto>> GetPipelineAsync(Guid projectId, string key, CancellationToken cancellationToken) =>
-        GetAsync(projectId, db.PackPipelines, key, ToDto, cancellationToken);
-
-    public Task<Result<UserPackPipelineDto>> CreatePipelineAsync(Guid projectId, CreatePackPipelineRequest request, CancellationToken cancellationToken) =>
-        InPackTransactionAsync(() => CreatePipelineCoreAsync(projectId, request, cancellationToken), cancellationToken);
-
-    private async Task<Result<UserPackPipelineDto>> CreatePipelineCoreAsync(Guid projectId, CreatePackPipelineRequest request, CancellationToken cancellationToken)
-    {
-        var pack = await NewComponentAsync(projectId, db.PackPipelines, PackComponentKind.Pipeline, request.Key, cancellationToken);
-        if (pack.IsFailure)
-        {
-            return Result.Failure<UserPackPipelineDto>(pack.Error!);
-        }
-
-        var pipeline = new PackPipeline { PackId = pack.Value.Id, Key = request.Key! };
-        if (Apply(pipeline, request.Title, request.Mode, request.Yaml) is { } invalid)
-        {
-            return Result.Failure<UserPackPipelineDto>(invalid);
-        }
-
-        db.PackPipelines.Add(pipeline);
-        return await SavedAsync(pipeline, ToDto, cancellationToken);
-    }
-
-    public async Task<Result<UserPackPipelineDto>> UpdatePipelineAsync(Guid projectId, string key, UpdatePackPipelineRequest request, CancellationToken cancellationToken)
-    {
-        var pipeline = await FindAsync(projectId, db.PackPipelines, key, cancellationToken);
-        if (pipeline.IsFailure)
-        {
-            return Result.Failure<UserPackPipelineDto>(pipeline.Error!);
-        }
-
-        Expect(pipeline.Value, request.Version);
-        return Apply(pipeline.Value, request.Title, request.Mode, request.Yaml) is { } invalid
-            ? Result.Failure<UserPackPipelineDto>(invalid)
-            : await SavedAsync(pipeline.Value, ToDto, cancellationToken);
-    }
-
-    public Task<Result> DeletePipelineAsync(Guid projectId, string key, uint? version, CancellationToken cancellationToken) =>
-        DeleteAsync(projectId, db.PackPipelines, PackComponentKind.Pipeline, key, version, cancellationToken);
-
-    private static DomainError? Apply(PackPipeline pipeline, string? title, UserPackPipelineMode mode, string? yaml)
-    {
-        // M89: yaml mode only (UserPackEdits.CheckPipeline); the YAML is validated when the pack runs (FR-466).
-        var error = UserPackComponentChecks.Pipeline(title, mode, yaml);
-        if (error is not null)
-        {
-            return error;
-        }
-
-        pipeline.Title = title!.Trim();
-        pipeline.Mode = mode;
-        pipeline.Yaml = yaml;
-        pipeline.Canvas = null;
-        return null;
-    }
-
-    private static UserPackPipelineDto ToDto(PackPipeline p) => new(p.Key, p.Title, p.Mode, p.Yaml, p.RowVersion);
 
     private static string? JsonText(JsonElement? value) =>
         value is { ValueKind: not (JsonValueKind.Undefined or JsonValueKind.Null) } json ? json.GetRawText() : null;

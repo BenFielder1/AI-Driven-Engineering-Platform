@@ -1,6 +1,5 @@
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Packs;
-using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Packs;
@@ -8,7 +7,7 @@ namespace Tevrin.Engine.Runtime.Packs;
 /// <summary>A draft run about to start: the pack, the snapshot it will pin and the pipeline's loaded definition.</summary>
 public sealed record UserPackDraftRun(Guid PackId, PackSnapshot Snapshot, UserPackVersion Version, LoadedPipelineDefinition Pipeline);
 
-/// <summary>A user pack's pipelines as its draft compiles now, and whether the whole pack is valid (so can run).</summary>
+/// <summary>A user pack's pipelines that compile now (FR-466: those can run), and whether every pipeline compiles.</summary>
 public sealed record UserPackDraftPipelines(IReadOnlyList<LoadedPipelineDefinition> Pipelines, bool PackValid);
 
 /// <summary>
@@ -23,8 +22,9 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
 {
     /// <summary>
     /// The draft run of <paramref name="pipelineId"/> in <paramref name="projectId"/>'s user pack: <c>null</c> when the
-    /// project has no user pack; <c>NOT_FOUND</c> when the pack has no such pipeline; <c>PACK_INVALID</c> (details: every
-    /// diagnostic) when any pipeline of the pack doesn't compile, since the snapshot holds them all.
+    /// project has no user pack; <c>NOT_FOUND</c> when the pack has no such pipeline; <c>PACK_INVALID</c> (details: that
+    /// pipeline's diagnostics) when it doesn't compile. Other pipelines' errors don't matter: the snapshot holds only the
+    /// pipelines that compile (FR-466, M92).
     /// </summary>
     public async Task<Result<UserPackDraftRun>?> PrepareDraftAsync(Guid projectId, string pipelineId, CancellationToken cancellationToken)
     {
@@ -41,9 +41,9 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
 
         // FR-466: a draft run compiles in the builder, where a pipeline's id is its key (§4.105).
         var compiled = UserPackCompiler.Compile(draft.Content, slug: null, OfficialNames());
-        if (!compiled.IsValid)
+        if (!compiled.Definitions.ContainsKey(pipelineId) || !compiled.CanRun)
         {
-            return Result.Failure<UserPackDraftRun>(Invalid(compiled.Diagnostics));
+            return Result.Failure<UserPackDraftRun>(Invalid(compiled.DiagnosticsOf(pipelineId)));
         }
 
         var version = UserPackVersion.FromSnapshot(compiled.Snapshot!)
@@ -56,10 +56,10 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
 
     /// <summary>
     /// FR-466: the pipelines of <paramref name="projectId"/>'s user pack that compile now, in key order (a pipeline with
-    /// diagnostics is left out; <see cref="UserPackDraftPipelines.PackValid"/> says whether the whole pack can run), or
-    /// <c>null</c> when the project has no user pack. When the pack is valid their pack id is the version's
-    /// (<c>user.&lt;content hash&gt;</c>) and the version is cached, so its schemas resolve; otherwise it is
-    /// <see cref="UserPackIds.Prefix"/> alone.
+    /// diagnostics is left out; <see cref="UserPackDraftPipelines.PackValid"/> says whether every pipeline compiles), or
+    /// <c>null</c> when the project has no user pack. Their pack id is always the draft snapshot's version
+    /// (<c>user.&lt;content hash&gt;</c>), and the version is cached so its schemas resolve; with no valid pipeline the list
+    /// is empty.
     /// </summary>
     public async Task<UserPackDraftPipelines?> DraftPipelinesAsync(Guid projectId, CancellationToken cancellationToken)
     {
@@ -69,17 +69,13 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
         }
 
         var compiled = UserPackCompiler.Compile(draft.Content, slug: null, OfficialNames());
-        if (compiled.IsValid && UserPackVersion.FromSnapshot(compiled.Snapshot!) is { } version)
+        if (!compiled.CanRun || UserPackVersion.FromSnapshot(compiled.Snapshot!) is not { } version)
         {
-            version = cache.Add(version);
-            return new UserPackDraftPipelines([.. version.Pipelines.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Value)], true);
+            return new UserPackDraftPipelines([], false);
         }
 
-        var packId = UserPackIds.Prefix.TrimEnd('.');
-        return new UserPackDraftPipelines(
-            [.. compiled.Definitions.OrderBy(d => d.Key, StringComparer.Ordinal).Select(d =>
-                new LoadedPipelineDefinition(packId, d.Key, d.Value, DefinitionHash.Compute(d.Value), DefinitionHash.CanonicalJson(d.Value), []))],
-            false);
+        version = cache.Add(version);
+        return new UserPackDraftPipelines([.. version.Pipelines.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Value)], compiled.IsValid);
     }
 
     /// <summary>FR-463: the <c>draft</c> version the run pins (stored when its hash isn't yet), inside the caller's

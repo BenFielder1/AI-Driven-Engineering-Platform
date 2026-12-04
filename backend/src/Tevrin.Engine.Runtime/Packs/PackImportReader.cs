@@ -22,9 +22,11 @@ public sealed record ImportedTemplate(string Path, string Key, ImportedTemplateM
 /// <summary>FR-458: a flow read from <c>flows/&lt;key&gt;.flow.yaml</c>; <see cref="Config"/> is its settings as JSON.</summary>
 public sealed record ImportedFlow(string Path, string Key, string Title, UserPackFlowKind Kind, string Config);
 
-/// <summary>FR-459: a <c>yaml</c> mode pipeline from <c>pipelines/&lt;key&gt;.pipeline.yaml</c>. <see cref="Title"/> is the
-/// manifest's, else the YAML's <c>title:</c>, else <c>null</c>.</summary>
-public sealed record ImportedPipeline(string Path, string Key, string? Title, string Yaml);
+/// <summary>FR-459: a pipeline from <c>pipelines/&lt;key&gt;.pipeline.yaml</c> (<see cref="Yaml"/>), or a canvas document
+/// from <c>pipelines/&lt;key&gt;.canvas.json</c> (<see cref="Canvas"/>, imported in <c>canvas</c> mode as written;
+/// <see cref="Yaml"/> is then empty). <see cref="Title"/> is the manifest's, else the YAML's <c>title:</c>, else
+/// <c>null</c>.</summary>
+public sealed record ImportedPipeline(string Path, string Key, string? Title, string Yaml, string? Canvas = null);
 
 /// <summary>FR-455 (M91): an HTTP tool read from <c>tools/&lt;key&gt;.tool.json</c> (no secret values: headers name secrets
 /// as <c>{{secret.NAME}}</c>). <see cref="Tier"/> is <c>null</c> when the file gives none (the method's minimum).</summary>
@@ -66,7 +68,9 @@ public sealed record PackImport(
 /// <item><c>artifacts/&lt;key&gt;.schema.json</c>: a <c>json</c> template's JSON Schema; the key is the file name (not
 /// <c>$id</c> or <c>title</c>).</item>
 /// <item><c>flows/&lt;key&gt;.flow.yaml</c>: <c>title</c>, <c>kind</c> and <c>config</c>.</item>
-/// <item><c>pipelines/&lt;key&gt;.pipeline.yaml</c>: the pipeline's YAML, stored as written (<c>yaml</c> mode).</item>
+/// <item><c>pipelines/&lt;key&gt;.pipeline.yaml</c>: the pipeline's YAML (<c>canvas</c> mode when the canvas can express
+/// it, else <c>yaml</c> mode). <c>pipelines/&lt;key&gt;.canvas.json</c>: a canvas document, stored as written
+/// (<c>canvas</c> mode); one key has one of the two.</item>
 /// <item><c>tools/&lt;key&gt;.tool.json</c> (M91): <c>title</c>, <c>description</c>, <c>inputSchema</c>, <c>method</c>,
 /// <c>url</c>, <c>headers</c> and <c>tier</c>, with no secret values (a header names a secret as
 /// <c>{{secret.NAME}}</c>).</item>
@@ -94,7 +98,8 @@ public static class PackImportReader
         var keys = new HashSet<(PackFileKind, string)>();
         foreach (var file in files.Files.Where(f => f.Kind != PackFileKind.Manifest))
         {
-            if (!keys.Add((file.Kind, file.Key)))
+            // A pipeline's YAML and its canvas document share the pipeline's key.
+            if (!keys.Add((file.Kind == PackFileKind.Canvas ? PackFileKind.Pipeline : file.Kind, file.Key)))
             {
                 problems.Add(new PackImportProblem(file.Path, $"'{file.Key}' is in the upload twice."));
                 continue;
@@ -105,7 +110,7 @@ public static class PackImportReader
                 PackFileKind.Agent => PackComponentKind.Agent,
                 PackFileKind.Artifact => PackComponentKind.ArtifactTemplate,
                 PackFileKind.Flow => PackComponentKind.Flow,
-                PackFileKind.Pipeline => PackComponentKind.Pipeline,
+                PackFileKind.Pipeline or PackFileKind.Canvas => PackComponentKind.Pipeline,
                 PackFileKind.Tool => PackComponentKind.Tool,
                 _ => PackComponentKind.Rule,
             };
@@ -138,6 +143,9 @@ public static class PackImportReader
                     break;
                 case PackFileKind.Pipeline when Pipeline(file, fields, pipelineTitles.GetValueOrDefault(file.Key)) is { } pipeline:
                     pipelines.Add(pipeline);
+                    break;
+                case PackFileKind.Canvas when CanvasPipeline(file, fields, pipelineTitles.GetValueOrDefault(file.Key)) is { } canvas:
+                    pipelines.Add(canvas);
                     break;
             }
         }
@@ -341,6 +349,25 @@ public static class PackImportReader
         var title = manifestTitle
             ?? (root is { ValueKind: JsonValueKind.Object } map && map.TryGetProperty("title", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null);
         return new ImportedPipeline(file.Path, file.Key, title, file.Text);
+    }
+
+    private static ImportedPipeline? CanvasPipeline(PackFile file, Fields fields, string? manifestTitle)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(file.Text);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                return new ImportedPipeline(file.Path, file.Key, manifestTitle, string.Empty, file.Text);
+            }
+        }
+        catch (JsonException)
+        {
+            // Reported below.
+        }
+
+        fields.Problem(null, "A canvas document is a JSON object: { nodes, edges }.");
+        return null;
     }
 
     private static (Dictionary<string, ImportedTemplateMeta> Metas, Dictionary<string, string> PipelineTitles) Manifest(PackFile file, List<PackImportProblem> problems)

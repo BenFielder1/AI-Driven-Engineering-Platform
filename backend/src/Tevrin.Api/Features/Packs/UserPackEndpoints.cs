@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Domain.Access;
@@ -46,9 +47,19 @@ public static class UserPackEndpoints
             (e, id, ct) => e.ListFlowsAsync(id, ct), (e, id, k, ct) => e.GetFlowAsync(id, k, ct), (e, id, r, ct) => e.CreateFlowAsync(id, r, ct),
             (e, id, k, r, ct) => e.UpdateFlowAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeleteFlowAsync(id, k, v, ct), d => d.Key);
         MapComponent<UserPackPipelineDto, CreatePackPipelineRequest, UpdatePackPipelineRequest>(
-            group, "pipelines", "PackPipeline", "PackPipelines", "FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION)",
+            group, "pipelines", "PackPipeline", "PackPipelines", "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text",
             (e, id, ct) => e.ListPipelinesAsync(id, ct), (e, id, k, ct) => e.GetPipelineAsync(id, k, ct), (e, id, r, ct) => e.CreatePipelineAsync(id, r, ct),
-            (e, id, k, r, ct) => e.UpdatePipelineAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeletePipelineAsync(id, k, v, ct), d => d.Key);
+            (e, id, k, r, ct) => e.UpdatePipelineAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeletePipelineAsync(id, k, v, ct), d => d.Key,
+            writes: w => w.WithMetadata(new RequestSizeLimitAttribute(MaxPipelineRequestBytes)));
+        var validate = group.MapPost("/pipelines/{key}/validate",
+                (Guid id, string key, ValidatePackPipelineRequest? request, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
+                    Run(access, id, ProjectAction.View, () => editor.ValidatePipelineAsync(id, key, request, ct), ct))
+            .WithMetadata(new RequestSizeLimitAttribute(MaxPipelineRequestBytes))
+            .RequireRateLimiting(AuthConstants.PipelineValidateRateLimit);
+        Describe<IReadOnlyList<PipelineDiagnosticDto>>(validate,
+            "ValidatePackPipeline",
+            "FR-460: compiles the pipeline (or the unsaved canvas or yaml in the body) and lists its diagnostics; empty when it can run (Viewer+). A canvas or YAML over 500 KB is a DEF_USER_PACK_LIMIT diagnostic; 429 RATE_LIMITED past the per-user rate.");
+        validate.ProducesProblem(StatusCodes.Status429TooManyRequests);
         UserPackTransferEndpoints.MapTransfer(group); // FR-462 (M90)
         UserPackToolEndpoints.MapSecretsAndTests(group); // FR-455, FR-457 (M91)
         return app;
@@ -65,7 +76,8 @@ public static class UserPackEndpoints
         Func<UserPackEditor, Guid, TCreate, CancellationToken, Task<Result<TDto>>> create,
         Func<UserPackEditor, Guid, string, TUpdate, CancellationToken, Task<Result<TDto>>> update,
         Func<UserPackEditor, Guid, string, uint?, CancellationToken, Task<Result>> delete,
-        Func<TDto, string> keyOf)
+        Func<TDto, string> keyOf,
+        Action<RouteHandlerBuilder>? writes = null)
         where TCreate : notnull
         where TUpdate : notnull
     {
@@ -84,6 +96,7 @@ public static class UserPackEndpoints
                 })
             .WithName($"Create{singular}")
             .WithSummary($"{summary}. Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.")
+            .Add(writes)
             .Produces<TDto>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -91,7 +104,7 @@ public static class UserPackEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         Describe<TDto>(group.MapPut($"/{segment}/{{key}}", (Guid id, string key, TUpdate request, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
-                Run(access, id, ProjectAction.CreateDraft, () => update(editor, id, key, request, ct), ct)),
+                Run(access, id, ProjectAction.CreateDraft, () => update(editor, id, key, request, ct), ct)).Add(writes),
             $"Update{singular}", $"{summary}. Replaces one (Contributor+); send its version (409 CONFLICT when stale).");
         group.MapDelete($"/{segment}/{{key}}", async (Guid id, string key, uint? version, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
                 {
@@ -108,6 +121,19 @@ public static class UserPackEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    /// <summary>
+    /// M92 review: the largest pipeline create, update or validate body. A canvas document or YAML is at most 500 KB
+    /// (§4.103); the rest allows for the JSON framing and string escaping of a 500 KB YAML. Over it, Kestrel refuses the
+    /// body before it is read.
+    /// </summary>
+    public const long MaxPipelineRequestBytes = 1024 * 1024;
+
+    private static RouteHandlerBuilder Add(this RouteHandlerBuilder builder, Action<RouteHandlerBuilder>? configure)
+    {
+        configure?.Invoke(builder);
+        return builder;
     }
 
     internal static async Task<Results<Ok<T>, ValidationProblem, ProblemHttpResult>> Run<T>(

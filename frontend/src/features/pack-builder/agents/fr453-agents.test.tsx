@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { http } from 'msw'
 import { describe, expect, it } from 'vitest'
 
+import { ROUTE_TESTS } from '../../../engine/engine-routes.test-utils'
 import { problem } from '../../../mocks/handlers/problem'
 import { fixtures, nextVersion, userPacksDb } from '../../../mocks/handlers/user-pack-store'
 import { server } from '../../../mocks/server'
@@ -15,7 +16,7 @@ import { placeholdersOf, renderPreview } from './prompt-preview'
 const writer = () => fixtures.agent('writer', { title: 'Writer', promptVersion: 3 })
 const triage = () => fixtures.pipeline('triage', { title: 'Triage' })
 
-describe('FR-453: agents', () => {
+describe('FR-453: agents', ROUTE_TESTS, () => {
   it('FR453_list: lists the pack agents with their prompt version, and the builder nav shows for a user pack', async () => {
     const { project } = userPackMemberOf('contributor', { agents: [writer()] })
     await openEngine(`/engine/${project.id}/agents`)

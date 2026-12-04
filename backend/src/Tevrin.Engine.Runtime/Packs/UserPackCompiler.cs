@@ -1,25 +1,49 @@
 using Tevrin.Engine.Domain.Packs;
+using Tevrin.Engine.Domain.Packs.Canvas;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Packs;
 
-/// <summary>A problem with one pipeline of a user pack: the pipeline's key, then the definition error (§4.49, §4.105).</summary>
+/// <summary>A problem with one pipeline of a user pack: the pipeline's key, then the definition error (§4.49, §4.105). For a
+/// <c>canvas</c> pipeline (FR-460) it names the node or edge it is about when known.</summary>
 public sealed record UserPackDiagnostic(string Pipeline, string Code, string Path, string Message)
 {
+    public string? NodeId { get; init; }
+
+    public string? EdgeId { get; init; }
+
     public override string ToString() => $"{Code} at {Pipeline}:{Path}: {Message}";
 }
 
 /// <summary>
-/// The outcome of compiling a user pack: every pipeline's diagnostics and, when there are none, the definitions by
-/// pipeline key and the pack's snapshot (§4.104).
+/// The outcome of compiling a user pack: every pipeline's diagnostics, the definitions of the pipelines that compile with
+/// none (by key), and the snapshot of the pack with only those pipelines (§4.104; components stay whole), or <c>null</c>
+/// when no pipeline compiles. FR-466 (M92 decision): a valid pipeline runs while another has errors (<see cref="CanRun"/>);
+/// publishing needs every pipeline valid (<see cref="IsValid"/>).
 /// </summary>
 public sealed record UserPackCompilation(
     IReadOnlyList<UserPackDiagnostic> Diagnostics,
     IReadOnlyDictionary<string, PipelineDefinition> Definitions,
     PackSnapshot? Snapshot)
 {
+    /// <summary>Every pipeline compiles with no diagnostics (what a publish needs).</summary>
     public bool IsValid => Diagnostics.Count == 0 && Snapshot is not null;
+
+    /// <summary>At least one pipeline compiles, so the draft can run it.</summary>
+    public bool CanRun => Snapshot is not null;
+
+    /// <summary>
+    /// FR-467: the pack can be published: every pipeline compiles and no secret its tools use is missing.
+    /// </summary>
+    /// <remarks>
+    /// Publishing (PR 6) must check this, never <see cref="CanRun"/> or the presence of a <see cref="Snapshot"/>: a draft
+    /// snapshot leaves out the pipelines that don't compile, and a published version must hold every pipeline.
+    /// </remarks>
+    public bool CanPublish(int missingSecrets) => IsValid && missingSecrets == 0;
+
+    /// <summary>The diagnostics of pipeline <paramref name="key"/>.</summary>
+    public IReadOnlyList<UserPackDiagnostic> DiagnosticsOf(string key) => [.. Diagnostics.Where(d => d.Pipeline == key)];
 }
 
 /// <summary>
@@ -27,8 +51,9 @@ public sealed record UserPackCompilation(
 /// engine's loader, its <c>agents:</c> bindings get their user-agent job types
 /// (<see cref="UserPackAgents.WithBindingJobTypes"/>), and it is checked by the definition validator against the pack's
 /// own catalog (<see cref="CatalogFor"/>, with the bindings' user-agent job types) and by the user-pack rules (<see cref="UserPackDefinitionRules"/>). A
-/// <c>canvas</c> pipeline compiles from M92 (until then it is a <c>DEF_PARSE</c> diagnostic). With no diagnostics the
-/// snapshot holds every pipeline's definition.
+/// <c>canvas</c> pipeline (M92) is compiled by <see cref="CanvasCompiler"/> and then checked the same way, each definition
+/// problem naming the node its stage came from. The snapshot holds the definitions of the pipelines with no diagnostics
+/// (FR-466: an invalid pipeline is left out, as an export leaves out a canvas that doesn't compile).
 /// </summary>
 public static class UserPackCompiler
 {
@@ -42,14 +67,16 @@ public static class UserPackCompiler
         foreach (var pipeline in content.Pipelines.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             var (definition, errors) = CompileOne(content, pipeline, slug, official, catalog);
-            diagnostics.AddRange(errors.Select(e => new UserPackDiagnostic(pipeline.Key, e.Code, e.Path, e.Message)));
+            diagnostics.AddRange(errors);
             if (definition is not null && errors.Count == 0)
             {
                 definitions[pipeline.Key] = definition;
             }
         }
 
-        var snapshot = diagnostics.Count == 0 ? PackSnapshot.From(content, definitions) : null;
+        var snapshot = definitions.Count == 0
+            ? null
+            : PackSnapshot.From(content with { Pipelines = [.. content.Pipelines.Where(p => definitions.ContainsKey(p.Key))] }, definitions);
         return new UserPackCompilation(diagnostics, definitions, snapshot);
     }
 
@@ -99,30 +126,83 @@ public static class UserPackCompiler
         return JsonSchemaCheck.Problem(schema, new Dictionary<string, string>(StringComparer.Ordinal));
     }
 
-    private static (PipelineDefinition? Definition, IReadOnlyList<DefinitionError> Errors) CompileOne(
+    /// <summary>
+    /// FR-460: compiles one pipeline of <paramref name="content"/> (which may be a draft the editor hasn't saved) and returns
+    /// its definition, when it compiles, and every diagnostic.
+    /// </summary>
+    public static (PipelineDefinition? Definition, IReadOnlyList<UserPackDiagnostic> Diagnostics) CompilePipeline(
+        UserPackContent content, UserPackPipeline pipeline, string? slug, OfficialPackNames official)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(pipeline);
+        ArgumentNullException.ThrowIfNull(official);
+        return CompileOne(content, pipeline, slug, official, CatalogFor(content, official));
+    }
+
+    /// <summary>
+    /// FR-459: a <c>yaml</c> pipeline parsed and given the user pack's job types and agent models, as a run would see it
+    /// (no validation), or <c>null</c> when the YAML doesn't parse.
+    /// </summary>
+    public static PipelineDefinition? ParseYaml(UserPackContent content, string yaml)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(yaml);
+        return PipelineDefinitionLoader.Parse(yaml) is { Definition: { } parsed, Errors.Count: 0 } ? Prepared(content, parsed) : null;
+    }
+
+    private static PipelineDefinition Prepared(UserPackContent content, PipelineDefinition parsed)
+    {
+        var models = content.Agents.GroupBy(a => a.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Model, StringComparer.Ordinal);
+        return UserPackAgents.WithAgentModels(UserPackAgents.WithBindingJobTypes(parsed), models);
+    }
+
+    private static (PipelineDefinition? Definition, IReadOnlyList<UserPackDiagnostic> Diagnostics) CompileOne(
         UserPackContent content, UserPackPipeline pipeline, string? slug, OfficialPackNames official, PackCatalog catalog)
     {
-        if (pipeline.Mode != UserPackPipelineMode.Yaml)
+        UserPackDiagnostic Of(DefinitionError e, string? nodeId = null) => new(pipeline.Key, e.Code, e.Path, e.Message) { NodeId = nodeId };
+        var scope = UserPackScope.For(content, pipeline.Key, slug, official);
+        if (pipeline.Mode == UserPackPipelineMode.Canvas)
         {
-            return (null, [new DefinitionError(DefinitionErrorCodes.Parse, "$", "Canvas pipelines can't run yet; switch the pipeline to YAML.")]);
+            if (PackLimits.CheckCanvas(pipeline.Canvas) is { } tooLarge)
+            {
+                return (null, [new UserPackDiagnostic(pipeline.Key, DefinitionErrorCodes.UserPackLimit, "$", tooLarge.Message)]);
+            }
+
+            var canvas = CanvasCompiler.Compile(pipeline.Canvas, content, scope.PipelineId, pipeline.Title);
+            if (canvas.Definition is not { } compiled)
+            {
+                return (null, [.. canvas.Diagnostics.Select(d => new UserPackDiagnostic(pipeline.Key, d.Code, d.Path, d.Message) { NodeId = d.NodeId, EdgeId = d.EdgeId })]);
+            }
+
+            var canvasErrors = Check(compiled, catalog, scope, []);
+            return (compiled, [.. canvasErrors.Select(e => Of(e, canvas.NodeOf(e.Path)))]);
         }
 
         if (string.IsNullOrWhiteSpace(pipeline.Yaml))
         {
-            return (null, [new DefinitionError(DefinitionErrorCodes.Parse, "$", "The pipeline has no YAML.")]);
+            return (null, [Of(new DefinitionError(DefinitionErrorCodes.Parse, "$", "The pipeline has no YAML."))]);
+        }
+
+        if (PackLimits.CheckYaml(pipeline.Yaml) is { } yamlTooLarge)
+        {
+            return (null, [new UserPackDiagnostic(pipeline.Key, DefinitionErrorCodes.UserPackLimit, "$", yamlTooLarge.Message)]);
         }
 
         var parsed = PipelineDefinitionLoader.Parse(pipeline.Yaml);
         if (parsed.Definition is not { } parsedDefinition)
         {
-            return (null, parsed.Errors);
+            return (null, [.. parsed.Errors.Select(e => Of(e))]);
         }
 
-        var models = content.Agents.GroupBy(a => a.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Model, StringComparer.Ordinal);
-        var definition = UserPackAgents.WithAgentModels(UserPackAgents.WithBindingJobTypes(parsedDefinition), models);
+        var definition = Prepared(content, parsedDefinition);
+        return (definition, [.. Check(definition, catalog, scope, parsed.Errors).Select(e => Of(e))]);
+    }
+
+    /// <summary>The definition validator (with the bindings' user-agent job types) and the user-pack rules.</summary>
+    private static IReadOnlyList<DefinitionError> Check(PipelineDefinition definition, PackCatalog catalog, UserPackScope scope, IReadOnlyList<DefinitionError> parseErrors)
+    {
         var withJobTypes = catalog with { JobTypes = UserPackAgents.JobTypesOf(definition) };
-        var errors = DefinitionErrorCodes.Merge(parsed.Errors, PipelineDefinitionValidator.Validate(definition, withJobTypes));
-        var scope = UserPackScope.For(content, pipeline.Key, slug, official);
-        return (definition, [.. errors, .. UserPackDefinitionRules.Validate(definition, scope)]);
+        var errors = DefinitionErrorCodes.Merge(parseErrors, PipelineDefinitionValidator.Validate(definition, withJobTypes));
+        return [.. errors, .. UserPackDefinitionRules.Validate(definition, scope)];
     }
 }

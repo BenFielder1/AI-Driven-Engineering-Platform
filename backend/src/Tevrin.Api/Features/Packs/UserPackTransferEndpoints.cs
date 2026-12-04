@@ -39,7 +39,7 @@ public static class UserPackTransferEndpoints
 
         group.MapGet("/export", ExportAsync)
             .WithName("ExportUserPack")
-            .WithSummary("FR-462: the pack as a .zip (Viewer+): tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, flows/*.flow.yaml, pipelines/*.pipeline.yaml; no secret values.")
+            .WithSummary("FR-462: the pack as a .zip (Viewer+): tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, flows/*.flow.yaml, pipelines/*.pipeline.yaml (and pipelines/*.canvas.json for a canvas that does not compile); no secret values.")
             .Produces<Stream>(StatusCodes.Status200OK, "application/zip")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)

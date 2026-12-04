@@ -1512,10 +1512,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). Lists them in key order (Viewer+). */
+        /** FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Lists them in key order (Viewer+). */
         get: operations["ListPackPipelines"];
         put?: never;
-        /** FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full. */
+        /** FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full. */
         post: operations["CreatePackPipeline"];
         delete?: never;
         options?: never;
@@ -1530,13 +1530,30 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). One by key (Viewer+). */
+        /** FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. One by key (Viewer+). */
         get: operations["GetPackPipeline"];
-        /** FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). Replaces one (Contributor+); send its version (409 CONFLICT when stale). */
+        /** FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Replaces one (Contributor+); send its version (409 CONFLICT when stale). */
         put: operations["UpdatePackPipeline"];
         post?: never;
-        /** FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it). */
+        /** FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it). */
         delete: operations["DeletePackPipeline"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/pipelines/{key}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-460: compiles the pipeline (or the unsaved canvas or yaml in the body) and lists its diagnostics; empty when it can run (Viewer+). A canvas or YAML over 500 KB is a DEF_USER_PACK_LIMIT diagnostic; 429 RATE_LIMITED past the per-user rate. */
+        post: operations["ValidatePackPipeline"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1566,7 +1583,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-462: the pack as a .zip (Viewer+): tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, flows/*.flow.yaml, pipelines/*.pipeline.yaml; no secret values. */
+        /** FR-462: the pack as a .zip (Viewer+): tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, flows/*.flow.yaml, pipelines/*.pipeline.yaml (and pipelines/*.canvas.json for a canvas that does not compile); no secret values. */
         get: operations["ExportUserPack"];
         put?: never;
         post?: never;
@@ -4834,12 +4851,16 @@ export interface components {
             kind: components["schemas"]["UserPackFlowKind"];
             config: null | components["schemas"]["JsonElement"];
         };
-        /** @description FR-459: a new pipeline. */
+        /**
+         * @description FR-459: a new pipeline: `yaml` mode with `yaml`, or `canvas` mode with `canvas` (a JSON
+         *         object, ≤ 500 KB and 60 nodes).
+         */
         CreatePackPipelineRequest: {
             key: null | string;
             title: null | string;
             mode: components["schemas"]["UserPackPipelineMode"];
             yaml: null | string;
+            canvas?: unknown;
         };
         /**
          * @description FR-455: a new tool (key: lower-case kebab, 3–40 characters). `tier` defaults to the method's minimum
@@ -7190,6 +7211,19 @@ export interface components {
             /** @description FR-373, FR-375: the declared outcomes a run can record (empty when none). */
             outcomes?: components["schemas"]["PipelineOutcomeDefinitionDto"][];
         };
+        /**
+         * @description FR-460: one diagnostic. `code` is a `CANVAS_*` or `DEF_*` code; `nodeId` and `edgeId` name the
+         *     canvas node or edge when known. A canvas problem's `path` points into the document (`nodes[1].data.agent`,
+         *     `edges[0]`); a definition problem's into the compiled definition (`stages[1].gate`), with the node that stage
+         *     came from.
+         */
+        PipelineDiagnosticDto: {
+            code: string;
+            message: string;
+            nodeId: null | string;
+            edgeId: null | string;
+            path: string;
+        };
         /** @description A line of an artifact diff (FR-21); `skipped` counts the unchanged lines a `skipped` entry stands for. */
         PipelineDiffLineDto: {
             kind: components["schemas"]["DiffLineKind"];
@@ -7462,6 +7496,16 @@ export interface components {
         /** @description FR-373: an outcome's target, `{ stage }`. */
         PipelineOutcomeTargetDto: {
             stage: string;
+        };
+        /** @description FR-467: one pipeline's diagnostic counts (every diagnostic is an error today, so `warnings` is 0). */
+        PipelineReadinessDto: {
+            key: string;
+            title: string;
+            mode: components["schemas"]["UserPackPipelineMode"];
+            /** Format: int32 */
+            errors: number;
+            /** Format: int32 */
+            warnings: number;
         };
         /**
          * @description FR-300: a pipeline run. `status` is the generic status derived on read (§4.57); `packStatus` the pack's own.
@@ -9710,6 +9754,11 @@ export interface components {
          * @enum {unknown}
          */
         TriggerKind: "manual" | "schedule" | "webhook";
+        /** @description FR-467, §4.122: the hosts tools send a secret to that no Owner has confirmed (calls there are refused). */
+        UnconfirmedSecretHostsDto: {
+            name: string;
+            hosts: string[];
+        };
         /** @description The number of the caller's unread notifications (the bell badge). */
         UnreadNotificationCountDto: {
             /** Format: int32 */
@@ -9838,6 +9887,7 @@ export interface components {
             yaml: null | string;
             /** Format: uint32 */
             version: number;
+            canvas?: unknown;
         };
         /**
          * @description FR-455, FR-522, §4.122: describe a secret, say who provides it (only `publisher` until FR-522) and, when
@@ -9945,7 +9995,10 @@ export interface components {
             /** Format: int32 */
             secrets: number;
         };
-        /** @description FR-452: an engine project's own user pack. `slug` stays `null` until it is first published. */
+        /**
+         * @description FR-452: an engine project's own user pack. `slug` stays `null` until it is first published.
+         *         `readiness` (FR-467) is the Overview checklist.
+         */
         UserPackDto: {
             /** Format: uuid */
             id: string;
@@ -9954,6 +10007,7 @@ export interface components {
             counts: components["schemas"]["UserPackCountsDto"];
             /** Format: uint32 */
             version: number;
+            readiness: components["schemas"]["UserPackReadinessDto"];
         };
         /**
          * @description FR-458: the kind of a communication flow (each compiles to its 0.8.0 construct, §4.105).
@@ -9961,14 +10015,16 @@ export interface components {
          */
         UserPackFlowKind: "conversation" | "debate" | "ensemble" | "map" | "variants";
         /**
-         * @description FR-459: a pipeline. In M89 only `yaml` mode is saved (canvas mode arrives with the canvas editor).
-         *         Its id is its key while the pack is in the builder (§4.105).
+         * @description FR-459: a pipeline: in `canvas` mode its document (`canvas`, §4.106: `{ nodes, edges }`), in `yaml`
+         *     mode its text (`yaml`); the other is `null`. Its id is its key while the pack is in the builder (§4.105). A
+         *     saved pipeline may be invalid; `…/validate` lists its diagnostics.
          */
         UserPackPipelineDto: {
             key: string;
             title: string;
             mode: components["schemas"]["UserPackPipelineMode"];
             yaml: null | string;
+            canvas: null | components["schemas"]["JsonElement"];
             /** Format: uint32 */
             version: number;
         };
@@ -9977,6 +10033,28 @@ export interface components {
          * @enum {unknown}
          */
         UserPackPipelineMode: "canvas" | "yaml";
+        /**
+         * @description FR-467: whether the pack is ready. `pipelines` in key order; `unusedComponents` the agents, artefact templates,
+         *     tools and flows no pipeline uses (`kind`: `agent`, `artifact`, `tool`, `flow`);
+         *     `missingSecrets` the secret names tools use that have no value. `canRun`: at least one pipeline compiles (a
+         *     draft run pins the valid pipelines, FR-466); `canPublish`: every pipeline compiles and no secret is missing.
+         */
+        UserPackReadinessDto: {
+            pipelines: components["schemas"]["PipelineReadinessDto"][];
+            unusedComponents: components["schemas"]["PackComponentRefDto"][];
+            missingSecrets: string[];
+            unconfirmedSecretHosts: components["schemas"]["UnconfirmedSecretHostsDto"][];
+            canRun: boolean;
+            canPublish: boolean;
+        };
+        /**
+         * @description FR-460: what to validate instead of the saved pipeline (an unsaved edit): `canvas` (canvas mode) or
+         *         `yaml` (yaml mode). With neither, the saved pipeline is validated.
+         */
+        ValidatePackPipelineRequest: {
+            canvas: null | components["schemas"]["JsonElement"];
+            yaml: null | string;
+        };
         /**
          * @description A violation found by a deterministic check or the review agent (§4.7). `file` and `evidence` are set when known.
          *     FR-246, FR-250 (0.6.1 part 2): a deterministic finding has its `findingId` (`finding:&lt;kind&gt;:&lt;subject&gt;`, or a
@@ -17253,6 +17331,87 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ValidatePackPipeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ValidatePackPipelineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineDiagnosticDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

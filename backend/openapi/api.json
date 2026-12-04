@@ -9052,7 +9052,7 @@
         "tags": [
           "User packs"
         ],
-        "summary": "FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). Lists them in key order (Viewer+).",
+        "summary": "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Lists them in key order (Viewer+).",
         "operationId": "ListPackPipelines",
         "parameters": [
           {
@@ -9135,7 +9135,7 @@
         "tags": [
           "User packs"
         ],
-        "summary": "FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.",
+        "summary": "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.",
         "operationId": "CreatePackPipeline",
         "parameters": [
           {
@@ -9227,7 +9227,7 @@
         "tags": [
           "User packs"
         ],
-        "summary": "FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). One by key (Viewer+).",
+        "summary": "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. One by key (Viewer+).",
         "operationId": "GetPackPipeline",
         "parameters": [
           {
@@ -9315,7 +9315,7 @@
         "tags": [
           "User packs"
         ],
-        "summary": "FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). Replaces one (Contributor+); send its version (409 CONFLICT when stale).",
+        "summary": "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Replaces one (Contributor+); send its version (409 CONFLICT when stale).",
         "operationId": "UpdatePackPipeline",
         "parameters": [
           {
@@ -9413,7 +9413,7 @@
         "tags": [
           "User packs"
         ],
-        "summary": "FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION). Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it).",
+        "summary": "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it).",
         "operationId": "DeletePackPipeline",
         "parameters": [
           {
@@ -9488,6 +9488,125 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/pipelines/{key}/validate": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-460: compiles the pipeline (or the unsaved canvas or yaml in the body) and lists its diagnostics; empty when it can run (Viewer+). A canvas or YAML over 500 KB is a DEF_USER_PACK_LIMIT diagnostic; 429 RATE_LIMITED past the per-user rate.",
+        "operationId": "ValidatePackPipeline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ValidatePackPipelineRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PipelineDiagnosticDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9611,7 +9730,7 @@
         "tags": [
           "User packs"
         ],
-        "summary": "FR-462: the pack as a .zip (Viewer+): tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, flows/*.flow.yaml, pipelines/*.pipeline.yaml; no secret values.",
+        "summary": "FR-462: the pack as a .zip (Viewer+): tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, flows/*.flow.yaml, pipelines/*.pipeline.yaml (and pipelines/*.canvas.json for a canvas that does not compile); no secret values.",
         "operationId": "ExportUserPack",
         "parameters": [
           {
@@ -24431,9 +24550,10 @@
               "null",
               "string"
             ]
-          }
+          },
+          "canvas": { }
         },
-        "description": "FR-459: a new pipeline."
+        "description": "FR-459: a new pipeline: `yaml` mode with `yaml`, or `canvas` mode with `canvas` (a JSON\n    object, ≤ 500 KB and 60 nodes)."
       },
       "CreatePackToolRequest": {
         "required": [
@@ -31130,6 +31250,40 @@
         },
         "description": "FR-299: a pipeline definition by hash: its stages, artifacts and statuses."
       },
+      "PipelineDiagnosticDto": {
+        "required": [
+          "code",
+          "message",
+          "nodeId",
+          "edgeId",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "edgeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "description": "FR-460: one diagnostic. `code` is a `CANVAS_*` or `DEF_*` code; `nodeId` and `edgeId` name the\ncanvas node or edge when known. A canvas problem's `path` points into the document (`nodes[1].data.agent`,\n`edges[0]`); a definition problem's into the compiled definition (`stages[1].gate`), with the node that stage\ncame from."
+      },
       "PipelineDiffLineDto": {
         "required": [
           "kind",
@@ -31933,6 +32087,36 @@
           }
         },
         "description": "FR-373: an outcome's target, `{ stage }`."
+      },
+      "PipelineReadinessDto": {
+        "required": [
+          "key",
+          "title",
+          "mode",
+          "errors",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/UserPackPipelineMode"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-467: one pipeline's diagnostic counts (every diagnostic is an error today, so `warnings` is 0)."
       },
       "PipelineRunDto": {
         "required": [
@@ -38818,6 +39002,25 @@
         ],
         "description": "FR-284: 0.7.0 ran only TriggerKind.Manual (D-0.7.0-3); 0.8.0 adds schedules and webhooks (FR-336, FR-337)."
       },
+      "UnconfirmedSecretHostsDto": {
+        "required": [
+          "name",
+          "hosts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-467, §4.122: the hosts tools send a secret to that no Owner has confirmed (calls there are refused)."
+      },
       "UnreadNotificationCountDto": {
         "required": [
           "unreadCount"
@@ -39257,7 +39460,8 @@
           "version": {
             "type": "integer",
             "format": "uint32"
-          }
+          },
+          "canvas": { }
         },
         "description": "FR-459: replace a pipeline's fields; the key is the route's."
       },
@@ -39625,7 +39829,8 @@
           "slug",
           "title",
           "counts",
-          "version"
+          "version",
+          "readiness"
         ],
         "type": "object",
         "properties": {
@@ -39648,9 +39853,12 @@
           "version": {
             "type": "integer",
             "format": "uint32"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/UserPackReadinessDto"
           }
         },
-        "description": "FR-452: an engine project's own user pack. `slug` stays `null` until it is first published."
+        "description": "FR-452: an engine project's own user pack. `slug` stays `null` until it is first published.\n    `readiness` (FR-467) is the Overview checklist."
       },
       "UserPackFlowKind": {
         "enum": [
@@ -39668,6 +39876,7 @@
           "title",
           "mode",
           "yaml",
+          "canvas",
           "version"
         ],
         "type": "object",
@@ -39687,12 +39896,22 @@
               "string"
             ]
           },
+          "canvas": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
           "version": {
             "type": "integer",
             "format": "uint32"
           }
         },
-        "description": "FR-459: a pipeline. In M89 only `yaml` mode is saved (canvas mode arrives with the canvas editor).\n    Its id is its key while the pack is in the builder (§4.105)."
+        "description": "FR-459: a pipeline: in `canvas` mode its document (`canvas`, §4.106: `{ nodes, edges }`), in `yaml`\nmode its text (`yaml`); the other is `null`. Its id is its key while the pack is in the builder (§4.105). A\nsaved pipeline may be invalid; `…/validate` lists its diagnostics."
       },
       "UserPackPipelineMode": {
         "enum": [
@@ -39700,6 +39919,76 @@
           "yaml"
         ],
         "description": "FR-459: how a pipeline is edited."
+      },
+      "UserPackReadinessDto": {
+        "required": [
+          "pipelines",
+          "unusedComponents",
+          "missingSecrets",
+          "unconfirmedSecretHosts",
+          "canRun",
+          "canPublish"
+        ],
+        "type": "object",
+        "properties": {
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineReadinessDto"
+            }
+          },
+          "unusedComponents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackComponentRefDto"
+            }
+          },
+          "missingSecrets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unconfirmedSecretHosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnconfirmedSecretHostsDto"
+            }
+          },
+          "canRun": {
+            "type": "boolean"
+          },
+          "canPublish": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-467: whether the pack is ready. `pipelines` in key order; `unusedComponents` the agents, artefact templates,\ntools and flows no pipeline uses (`kind`: `agent`, `artifact`, `tool`, `flow`);\n`missingSecrets` the secret names tools use that have no value. `canRun`: at least one pipeline compiles (a\ndraft run pins the valid pipelines, FR-466); `canPublish`: every pipeline compiles and no secret is missing."
+      },
+      "ValidatePackPipelineRequest": {
+        "required": [
+          "canvas",
+          "yaml"
+        ],
+        "type": "object",
+        "properties": {
+          "canvas": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "yaml": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-460: what to validate instead of the saved pipeline (an unsaved edit): `canvas` (canvas mode) or\n    `yaml` (yaml mode). With neither, the saved pipeline is validated."
       },
       "ViolationDto": {
         "required": [

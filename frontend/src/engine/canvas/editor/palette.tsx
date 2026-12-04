@@ -1,0 +1,97 @@
+import type { DragEvent } from 'react'
+
+import { cn } from '../../../lib/utils'
+import { nodeTypeLabels, nodeTypes, PALETTE_MIME, type CanvasNodeData, type CanvasNodeType, type PalettePayload } from './canvas-document'
+import type { EditorAction } from './canvas-history'
+
+/** A pack component the palette offers (FR-461: the pack's agents, flows and artefact templates). */
+export interface CatalogItem {
+  key: string
+  title: string
+}
+export interface CatalogFlow extends CatalogItem {
+  kind: string
+  /** A debate's branch names (for `branchOutputs`). */
+  branches: string[]
+}
+/** What the host pack has, for the palette and the inspector's choices. Pack-agnostic: the host fills it. */
+export interface CanvasCatalog {
+  agents: CatalogItem[]
+  artifacts: CatalogItem[]
+  flows: CatalogFlow[]
+}
+
+interface Entry {
+  id: string
+  label: string
+  name: string
+  payload: PalettePayload
+}
+
+const itemClass =
+  'w-full cursor-grab rounded-md border border-border bg-card px-3 py-1.5 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+/**
+ * FR-461: the palette. Each item adds its node: drag it onto the canvas, or press Enter (or click) to place it next to
+ * the selected node. A pack agent adds an Agent node using it, a flow a Flow node, an artefact template an Agent node
+ * that produces it.
+ */
+export function Palette({ catalog, dispatch }: { catalog: CanvasCatalog; dispatch: (action: EditorAction) => void }) {
+  const base: Entry[] = nodeTypes.map((type: CanvasNodeType) => ({ id: type, label: nodeTypeLabels[type], name: `Add ${nodeTypeLabels[type]} node`, payload: { nodeType: type } }))
+  const groups: { title: string; entries: Entry[] }[] = [
+    { title: 'Nodes', entries: base },
+    {
+      title: 'Agents',
+      entries: catalog.agents.map((a) => ({ id: `agent-${a.key}`, label: a.title, name: `Add agent ${a.title}`, payload: { nodeType: 'agent', preset: { agent: a.key } } })),
+    },
+    {
+      title: 'Flows',
+      entries: catalog.flows.map((f) => ({ id: `flow-${f.key}`, label: f.title, name: `Add flow ${f.title}`, payload: { nodeType: 'flow', preset: { flow: f.key } } })),
+    },
+    {
+      title: 'Artefact templates',
+      entries: catalog.artifacts.map((t) => ({
+        id: `artifact-${t.key}`,
+        label: t.title,
+        name: `Add an agent producing ${t.title}`,
+        payload: { nodeType: 'agent', preset: { output: t.key } satisfies CanvasNodeData },
+      })),
+    },
+  ]
+  const add = (payload: PalettePayload) => {
+    dispatch({ type: 'add-node', nodeType: payload.nodeType, ...(payload.preset ? { preset: payload.preset } : {}) })
+  }
+  return (
+    <nav aria-label="Palette" className="flex flex-col gap-3">
+      <h3 className="text-sm font-semibold">Palette</h3>
+      {groups
+        .filter((g) => g.entries.length > 0)
+        .map((g) => (
+          <div key={g.title} className="flex flex-col gap-1">
+            <h4 className="text-xs font-medium text-muted-foreground">{g.title}</h4>
+            <ul className="flex flex-col gap-1">
+              {g.entries.map((entry) => (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    draggable
+                    aria-label={entry.name}
+                    className={cn(itemClass)}
+                    onDragStart={(e: DragEvent) => {
+                      e.dataTransfer.setData(PALETTE_MIME, JSON.stringify(entry.payload))
+                      e.dataTransfer.effectAllowed = 'copy'
+                    }}
+                    onClick={() => {
+                      add(entry.payload)
+                    }}
+                  >
+                    {entry.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+    </nav>
+  )
+}

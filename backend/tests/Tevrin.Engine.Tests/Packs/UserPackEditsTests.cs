@@ -35,9 +35,11 @@ public sealed class UserPackEditsTests
     }
 
     [Fact]
-    public void FR459_canvas_mode_is_refused_until_the_canvas_editor_and_yaml_mode_needs_yaml()
+    public void FR459_canvas_mode_needs_a_document_object_and_yaml_mode_needs_yaml()
     {
-        Assert.Equal("mode", UserPackEdits.CheckPipeline(UserPackPipelineMode.Canvas, null)!.Field);
+        Assert.Equal("canvas", UserPackEdits.CheckPipeline(UserPackPipelineMode.Canvas, null)!.Field);
+        Assert.Equal("canvas", UserPackEdits.CheckPipeline(UserPackPipelineMode.Canvas, null, "[]")!.Field);
+        Assert.Null(UserPackEdits.CheckPipeline(UserPackPipelineMode.Canvas, null, CanvasFixture.Document));
         Assert.Equal("yaml", UserPackEdits.CheckPipeline(UserPackPipelineMode.Yaml, " ")!.Field);
         Assert.Null(UserPackEdits.CheckPipeline(UserPackPipelineMode.Yaml, PipelineYaml));
     }

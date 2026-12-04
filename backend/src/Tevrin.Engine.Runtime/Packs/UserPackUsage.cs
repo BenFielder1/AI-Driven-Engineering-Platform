@@ -1,4 +1,5 @@
 using Tevrin.Engine.Domain.Packs;
+using Tevrin.Engine.Domain.Packs.Canvas;
 using Tevrin.Engine.Runtime.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Packs;
@@ -6,9 +7,11 @@ namespace Tevrin.Engine.Runtime.Packs;
 /// <summary>
 /// §4.103 (1.0.0): a component key in use by a pipeline can't be deleted, and FR-453, FR-454, FR-458 show which pipelines
 /// use it. Which of a pack's <c>yaml</c> pipelines use an agent (a stage's or binding's key or prompt), an artefact
-/// template (a declared artefact) or a tool (an agent's <c>tools</c>); a pipeline that doesn't parse uses nothing. Flows
-/// are placed only on the canvas (M92), so no YAML pipeline uses one yet. An agent a flow arranges is used by that flow
-/// (FR-458), and a tool an agent may call by that agent (FR-455).
+/// template (a declared artefact) or a tool (an agent's <c>tools</c>); a pipeline that doesn't parse uses nothing. A
+/// <c>canvas</c> pipeline (M92) uses what its nodes name, read from the document even when it doesn't compile: agents
+/// (a node's agent, validators and veto agents, and the agents of the flows it places), flows, artefact templates, and
+/// the tools of those agents (the compiler offers each agent its own tools). An agent a flow arranges is used by that
+/// flow (FR-458), and a tool an agent may call by that agent (FR-455).
 /// </summary>
 public static class UserPackUsage
 {
@@ -29,6 +32,12 @@ public static class UserPackUsage
         var users = new UserPackUsers();
         foreach (var pipeline in content.Pipelines.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
+            if (pipeline.Mode == UserPackPipelineMode.Canvas)
+            {
+                AddCanvas(users, content, pipeline);
+                continue;
+            }
+
             if (pipeline.Mode != UserPackPipelineMode.Yaml || string.IsNullOrWhiteSpace(pipeline.Yaml)
                 || PipelineDefinitionLoader.Parse(pipeline.Yaml).Definition is not { } definition)
             {
@@ -78,6 +87,27 @@ public static class UserPackUsage
         }
 
         return users;
+    }
+
+    private static void AddCanvas(UserPackUsers users, UserPackContent content, UserPackPipeline pipeline)
+    {
+        if (CanvasDocumentReader.Read(pipeline.Canvas).Document is not { } document)
+        {
+            return;
+        }
+
+        var flowKeys = document.Nodes.Select(n => n.Type == CanvasNodeType.Flow ? n.Data.Flow : null).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var agents = document.Nodes
+            .SelectMany(n => (n.Data.Agent is { } a && n.Type == CanvasNodeType.Agent ? [a] : Array.Empty<string>()).Concat(n.Data.Validators).Concat(n.Data.Veto))
+            .Concat(content.Flows.Where(f => flowKeys.Contains(f.Key)).SelectMany(UserPackFlows.AgentsOf))
+            .ToHashSet(StringComparer.Ordinal);
+        var templates = document.Nodes.SelectMany(n =>
+            n.Data.Inputs.Concat(n.Data.BranchOutputs.Values).Concat(new[] { n.Data.Output, n.Data.Approves, n.Data.BranchOutput }.OfType<string>()));
+        var tools = content.Agents.Where(a => agents.Contains(a.Key)).SelectMany(a => a.Tools);
+        users.AddPipeline(PackComponentKind.Agent, agents.Order(StringComparer.Ordinal), pipeline.Key);
+        users.AddPipeline(PackComponentKind.ArtifactTemplate, templates, pipeline.Key);
+        users.AddPipeline(PackComponentKind.Tool, tools, pipeline.Key);
+        users.AddPipeline(PackComponentKind.Flow, flowKeys, pipeline.Key);
     }
 }
 

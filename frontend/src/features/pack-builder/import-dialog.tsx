@@ -27,7 +27,7 @@ export const packFileTypes = {
   template: '.json',
   tool: '.json',
   flow: '.yaml,.yml',
-  pipeline: '.yaml,.yml',
+  pipeline: '.yaml,.yml,.json',
 } as const
 
 /** FR-462: every problem of a refused upload, at the file it is about. */

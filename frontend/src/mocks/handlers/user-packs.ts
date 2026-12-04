@@ -6,6 +6,7 @@ import { antiforgeryFailure } from './auth'
 import { intakeDefinition } from './engine-run-control'
 import { problem } from './problem'
 import { access, record, type Access } from './projects'
+import { compiles, packReadiness, pipelineDiagnostics, pipelineNames, validateHandler } from './user-pack-canvas'
 import {
   nextVersion,
   packOfProject,
@@ -55,8 +56,6 @@ export function packAccess(id: unknown, request: Request, write: boolean): { a: 
   const pack = packOfProject(a.project.id)
   return pack ? { a, pack } : problem(409, 'PROJECT_KIND_MISMATCH', 'This project has no pack of its own.')
 }
-
-const wordIn = (text: string, key: string) => new RegExp(`(^|[^a-z0-9_-])${key}($|[^a-z0-9_-])`, 'm').test(text)
 
 /** A schema the engine refuses (a `type` that isn't a JSON type), as UserPackCompiler.SchemaProblem would. */
 function schemaProblem(schema: unknown): string | null {
@@ -109,8 +108,15 @@ function checkFields(kind: Kind, body: Record<string, unknown>): Record<string, 
   if (kind === 'tools') {
     Object.assign(errors, checkTool(body))
   }
-  if (kind === 'pipelines' && (typeof body.yaml !== 'string' || body.yaml.trim() === '')) {
-    errors.yaml = ['A yaml pipeline needs its YAML.']
+  if (kind === 'pipelines') {
+    if (body.mode === 'canvas') {
+      const canvas = body.canvas as { nodes?: unknown } | null | undefined
+      if (typeof canvas !== 'object' || canvas === null || !Array.isArray(canvas.nodes)) {
+        errors.canvas = ['A canvas pipeline needs its document: { nodes, edges }.']
+      }
+    } else if (typeof body.yaml !== 'string' || body.yaml.trim() === '') {
+      errors.yaml = ['A yaml pipeline needs its YAML.']
+    }
   }
   return errors
 }
@@ -170,7 +176,9 @@ function toComponent(kind: Kind, key: string, body: Record<string, unknown>, pre
     case 'flows':
       return { key, title, kind: body.kind as MockFlow['kind'], config: body.config ?? {}, usedBy: [], version }
     case 'pipelines':
-      return { key, title, mode: 'yaml', yaml: String(body.yaml), version }
+      return body.mode === 'canvas'
+        ? { key, title, mode: 'canvas', yaml: null, canvas: body.canvas ?? null, version }
+        : { key, title, mode: 'yaml', yaml: String(body.yaml), canvas: null, version }
   }
 }
 
@@ -200,7 +208,7 @@ function usersOf(pack: StoredUserPack, kind: Kind, key: string): string[] {
   if (kind === 'pipelines') {
     return []
   }
-  const pipelines = pack.pipelines.filter((p) => p.yaml !== null && wordIn(p.yaml, key)).map((p) => p.key).sort()
+  const pipelines = pack.pipelines.filter((p) => pipelineNames(p, key)).map((p) => p.key).sort()
   const flows = kind === 'agents' ? pack.flows.filter((f) => namesKey(f.config, key)).map((f) => `flow ${f.key}`).sort() : []
   const agents = kind === 'tools' ? pack.agents.filter((a) => a.tools.includes(key)).map((a) => `agent ${a.key}`).sort() : []
   return [...pipelines, ...flows, ...agents]
@@ -230,6 +238,7 @@ export const packDto = (pack: StoredUserPack): Schemas['UserPackDto'] => ({
     secrets: pack.secrets.length,
   },
   version: pack.version,
+  readiness: packReadiness(pack),
 })
 
 function componentHandlers(kind: Kind) {
@@ -383,7 +392,7 @@ function readUpload({ name, text }: Upload): MockZip {
     return { flows: [{ key, title: key, kind, config: {}, usedBy: [], version: nextVersion() }] }
   }
   if (name.endsWith('.pipeline.yaml')) {
-    return { pipelines: [{ key, title: key, mode: 'yaml', yaml: text, version: nextVersion() }] }
+    return { pipelines: [{ key, title: key, mode: 'yaml', yaml: text, canvas: null, version: nextVersion() }] }
   }
   return { problems: [{ path: name, message: 'This file type is not part of a pack.' }] }
 }
@@ -473,7 +482,7 @@ export const userPackDraftHandlers = [
     if (a instanceof Response) {
       return a
     }
-    return HttpResponse.json(pack.pipelines.filter((p) => !pack.broken.includes(p.key)).map(draftSummary))
+    return HttpResponse.json(pack.pipelines.filter((p) => compiles(pack, p)).map(draftSummary))
   }),
   http.get('*/api/pipelines/:pipelineId/definitions/:hash', ({ request, params }) => {
     const pack = draftPack(request)
@@ -483,13 +492,21 @@ export const userPackDraftHandlers = [
     }
     return HttpResponse.json<Schemas['PipelineDefinitionDto']>({ ...intakeDefinition, pipelineId: pipeline.key, title: pipeline.title, hash: String(params.hash), packId: 'user.0f0e0d' })
   }),
-  // FR-466: a draft run of a pack with errors.
-  http.post('*/api/projects/:id/pipeline-runs', ({ params }) => {
+  // FR-466: a draft run of a pipeline with errors (only that pipeline's diagnostics; others' errors don't block it).
+  http.post('*/api/projects/:id/pipeline-runs', async ({ request, params }) => {
     const pack = packOfProject(String(params.id))
-    if (!pack || pack.diagnostics.length === 0) {
+    if (!pack) {
       return undefined
     }
-    return problem(409, 'PACK_INVALID', "Fix the pipeline's errors first.", { details: pack.diagnostics })
+    const body = (await request.clone().json().catch(() => ({}))) as { pipelineId?: unknown }
+    const pipelineId = typeof body.pipelineId === 'string' ? body.pipelineId : ''
+    const pipeline = pack.pipelines.find((p) => p.key === pipelineId)
+    const own = pack.diagnostics.filter((d) => !/^[a-z][a-z0-9-]*: /.test(d) || d.startsWith(`${pipelineId}: `))
+    const details = [...own, ...(pipeline ? pipelineDiagnostics(pack, pipeline).map((d) => `${pipelineId}: ${d.message}`) : [])]
+    if (details.length === 0) {
+      return undefined
+    }
+    return problem(409, 'PACK_INVALID', "Fix the pipeline's errors first.", { details })
   }),
 ]
 
@@ -515,6 +532,7 @@ export const userPackHandlers = [
     return HttpResponse.json(packDto(r.pack))
   }),
   ...transferHandlers,
+  validateHandler(packOfProject),
   ...componentHandlers('agents'),
   ...componentHandlers('artifacts'),
   ...componentHandlers('tools'),

@@ -148,6 +148,21 @@ public sealed class PackKeysAndLimitsTests
     }
 
     [Fact]
+    public void FR459_a_pipelines_yaml_is_at_most_500_KB_refused_on_save_and_a_diagnostic_when_compiled()
+    {
+        var tooLarge = PipelineYaml + "#" + new string('x', 500 * 1024);
+        var pipeline = new UserPackPipeline("triage", "Triage", UserPackPipelineMode.Yaml, null, tooLarge);
+
+        var (_, diagnostics) = Tevrin.Engine.Runtime.Packs.UserPackCompiler.CompilePipeline(Content, pipeline, null, Official);
+        var saved = Tevrin.Engine.Runtime.Packs.UserPackComponentChecks.Pipeline("Triage", UserPackPipelineMode.Yaml, tooLarge);
+
+        Assert.Null(PackLimits.CheckYaml(new string('x', 500 * 1024)));
+        Assert.Equal(PackLimits.Names.Yaml, PackLimits.CheckYaml(new string('x', 500 * 1024 + 1))?.Reason);
+        Assert.Equal(("DEF_USER_PACK_LIMIT", "$"), (Assert.Single(diagnostics).Code, diagnostics[0].Path));
+        Assert.Equal((EngineErrorCodes.LimitExceeded, "yaml"), (saved?.Code, saved?.Field));
+    }
+
+    [Fact]
     public void FR452_4_103_a_rule_has_at_most_20_checks_and_20_examples()
     {
         Assert.Null(PackLimits.CheckRule(20, 20));

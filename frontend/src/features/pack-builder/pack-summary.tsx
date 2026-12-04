@@ -13,6 +13,7 @@ import { engineRoutes, useEngineProject } from '../engine-projects/project/engin
 import { canEditPack } from './builder-common'
 import { ImportDialog, packFileTypes } from './import-dialog'
 import { useExportPack, useUserPack, type UserPack } from './pack-api'
+import { PackReadiness } from './pack-readiness'
 
 const countLinks = (pack: UserPack) =>
   [
@@ -74,8 +75,8 @@ function TransferActions({ pack }: { pack: UserPack }) {
 }
 
 /**
- * FR-452, FR-462, FR-466: the Overview's card for a project's own pack: its title and components (each linked to its
- * builder page), the draft pipelines Start run offers, and Export / Import.
+ * FR-452, FR-462, FR-466, FR-467: the Overview's card for a project's own pack: its title and components (each linked to
+ * its builder page), the draft pipelines Start run offers, the readiness checklist, and Export / Import.
  */
 export function UserPackCard() {
   const { project } = useEngineProject()
@@ -123,6 +124,7 @@ export function UserPackCard() {
                 : "No pipeline compiles yet, so there is nothing to run. Fix the pipelines' errors first."}
             </Alert>
           ))}
+        <PackReadiness projectId={project.id} readiness={pack.data.readiness} />
       </div>
     </Section>
   )

@@ -165,7 +165,32 @@ export const fixtures = {
     title: `${key.charAt(0).toUpperCase()}${key.slice(1)}`,
     mode: 'yaml',
     yaml: `pipeline: ${key}\nversion: 1\ntitle: ${key}\nstages:\n  - id: draft\n    agent: { key: writer, prompt: writer }\n    output: post_draft\n`,
+    canvas: null,
+    version: nextVersion(),
+    ...overrides,
+  }),
+  /** FR-459: a canvas-mode pipeline holding `canvas` (§4.106's document by default: draft → review → done). */
+  canvasPipeline: (key: string, canvas: unknown = reviewCanvas(), overrides: Partial<MockPipeline> = {}): MockPipeline => ({
+    key,
+    title: `${key.charAt(0).toUpperCase()}${key.slice(1)}`,
+    mode: 'canvas',
+    yaml: null,
+    canvas,
     version: nextVersion(),
     ...overrides,
   }),
 }
+
+/** §4.106's example document: `draft` (agent writer) → `review` (gate approving post_draft) → `done`, and review → draft (reject). */
+export const reviewCanvas = () => ({
+  nodes: [
+    { id: 'draft', type: 'agent', position: { x: 0, y: 0 }, data: { agent: 'writer', inputs: ['brief'], output: 'post_draft', validators: ['editor'], onInvalid: { retry: 3, then: 'escalate' }, veto: [], toolPolicy: 'read' } },
+    { id: 'review', type: 'gate', position: { x: 280, y: 0 }, data: { gateType: 'post_approval', approves: 'post_draft', modes: ['strict'] } },
+    { id: 'done', type: 'end', position: { x: 560, y: 0 }, data: { status: 'completed' } },
+  ],
+  edges: [
+    { id: 'e_draft_review', source: 'draft', target: 'review', kind: 'success' },
+    { id: 'e_review_done', source: 'review', target: 'done', kind: 'success' },
+    { id: 'e_review_draft', source: 'review', target: 'draft', kind: 'reject' },
+  ],
+})

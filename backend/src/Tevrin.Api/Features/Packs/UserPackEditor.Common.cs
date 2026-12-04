@@ -49,7 +49,7 @@ internal sealed partial class UserPackEditor
             await db.PackFlows.CountAsync(f => f.PackId == id, cancellationToken),
             await db.PackPipelines.CountAsync(p => p.PackId == id, cancellationToken),
             await db.PackSecrets.CountAsync(s => s.PackId == id, cancellationToken));
-        return new UserPackDto(pack.Id, pack.Slug, pack.Title, counts, pack.RowVersion);
+        return new UserPackDto(pack.Id, pack.Slug, pack.Title, counts, pack.RowVersion, await ReadinessAsync(id, cancellationToken));
     }
 
     private async Task<Result<IReadOnlyList<TDto>>> ListAsync<T, TDto>(

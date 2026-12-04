@@ -82,6 +82,28 @@ public sealed class UserPackRunsTests
     }
 
     [Fact]
+    public async Task FR466_a_valid_pipeline_runs_while_another_has_two_errors_which_is_PACK_INVALID_alone()
+    {
+        var broken = new UserPackPipeline("broken", "Broken", UserPackPipelineMode.Canvas,
+            """{ "nodes": [{ "id": "solo", "type": "agent", "data": { "agent": "ghost" } }] }""", null);
+        var store = new FakeStore { Content = Content with { Pipelines = [Triage, broken] } };
+        var runs = new UserPackRuns(Host(), new UserPackVersionCache(), store);
+
+        var valid = await runs.PrepareDraftAsync(ProjectId, "triage", Ct);
+        var invalid = await runs.PrepareDraftAsync(ProjectId, "broken", Ct);
+        var listed = await runs.DraftPipelinesAsync(ProjectId, Ct);
+
+        Assert.True(valid!.IsSuccess);
+        Assert.Equal(["triage"], UserPackVersion.FromSnapshot(valid.Value.Snapshot)!.Pipelines.Keys);
+        Assert.Equal("PACK_INVALID", invalid!.Error!.Code);
+        Assert.Equal(2, invalid.Error.Details.Count);
+        Assert.All(invalid.Error.Details, d => Assert.Contains(" at broken:", d, StringComparison.Ordinal));
+        Assert.Equal(["triage"], listed!.Pipelines.Select(p => p.Definition!.Pipeline));
+        Assert.False(listed.PackValid);
+        Assert.StartsWith("user.", listed.Pipelines[0].PackId, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task FR464_a_project_without_a_user_pack_or_pipeline_finds_nothing()
     {
         var none = new UserPackRuns(Host(), new UserPackVersionCache(), new FakeStore());
@@ -123,7 +145,8 @@ public sealed class UserPackRunsTests
         Assert.StartsWith("user.", pipeline.PackId, StringComparison.Ordinal);
         Assert.True(cache.TryGet(pipeline.PackId, out _));
         Assert.False(invalid!.PackValid);
-        Assert.Equal(("triage", "user", pipeline.Hash), (Assert.Single(invalid.Pipelines).Definition!.Pipeline, invalid.Pipelines[0].PackId, invalid.Pipelines[0].Hash));
+        // The broken pipeline is left out of the snapshot, so the version is the valid pack's (same content hash).
+        Assert.Equal(("triage", pipeline.PackId, pipeline.Hash), (Assert.Single(invalid.Pipelines).Definition!.Pipeline, invalid.Pipelines[0].PackId, invalid.Pipelines[0].Hash));
         Assert.Null(await new UserPackRuns(Host(), cache, new FakeStore()).DraftPipelinesAsync(ProjectId, Ct));
     }
 

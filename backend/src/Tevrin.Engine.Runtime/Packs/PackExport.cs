@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Packs;
+using Tevrin.Engine.Domain.Packs.Canvas;
+using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Packs;
 
@@ -14,8 +16,11 @@ namespace Tevrin.Engine.Runtime.Packs;
 /// template's settings and every pipeline's title), <c>agents/&lt;key&gt;.md</c>, <c>artifacts/&lt;key&gt;.schema.json</c>
 /// (json templates with a schema), <c>tools/&lt;key&gt;.tool.json</c> (headers keep their <c>{{secret.NAME}}</c>
 /// references: a pack holds no secret value to export), <c>flows/&lt;key&gt;.flow.yaml</c> and
-/// <c>pipelines/&lt;key&gt;.pipeline.yaml</c> (<c>yaml</c> mode pipelines; canvas mode arrives in M92). Rules arrive in
-/// PR 4.
+/// <c>pipelines/&lt;key&gt;.pipeline.yaml</c>: a <c>yaml</c> pipeline's text, or a <c>canvas</c> pipeline's compiled
+/// definition as canonical JSON (JSON is YAML, and the loader reads it back to the same definition; positions aren't
+/// behaviour, and the import lays the canvas out again, FR-459). A canvas pipeline that doesn't compile has no definition,
+/// so its document is exported as written, as <c>pipelines/&lt;key&gt;.canvas.json</c> (with its title in the manifest),
+/// and imports back in <c>canvas</c> mode: the user's work is kept. Rules arrive in PR 4.
 /// </summary>
 public static class PackExport
 {
@@ -38,9 +43,7 @@ public static class PackExport
             .Select(a => ($"artifacts/{a.Key}{UserPackAgents.SchemaSuffix}", a.Schema!)));
         files.AddRange(content.Tools.Select(t => ($"tools/{t.Key}.tool.json", Tool(t))));
         files.AddRange(content.Flows.Select(f => ($"flows/{f.Key}.flow.yaml", Flow(f))));
-        files.AddRange(content.Pipelines
-            .Where(p => p is { Mode: UserPackPipelineMode.Yaml, Yaml: not null })
-            .Select(p => ($"pipelines/{p.Key}.pipeline.yaml", p.Yaml!)));
+        files.AddRange(Pipelines(content).Select(p => ($"pipelines/{p.Pipeline.Key}{(p.Document ? ".canvas.json" : ".pipeline.yaml")}", p.Text)));
         return [.. files.OrderBy(f => f.Path, StringComparer.Ordinal)];
     }
 
@@ -87,7 +90,12 @@ public static class PackExport
             }
         }
 
-        var pipelines = content.Pipelines.Where(p => p is { Mode: UserPackPipelineMode.Yaml, Yaml: not null }).OrderBy(p => p.Key, StringComparer.Ordinal).ToList();
+        // A compiled canvas carries its title in its definition; a YAML pipeline or a canvas document needs it here.
+        var pipelines = Pipelines(content)
+            .Where(p => p.Document || p.Pipeline.Mode == UserPackPipelineMode.Yaml)
+            .Select(p => p.Pipeline)
+            .OrderBy(p => p.Key, StringComparer.Ordinal)
+            .ToList();
         if (pipelines.Count > 0)
         {
             yaml.Append("pipelines:\n");
@@ -99,6 +107,24 @@ public static class PackExport
         }
 
         return yaml.ToString();
+    }
+
+    /// <summary>The exported pipelines with their file text (see the class remarks).</summary>
+    private static IEnumerable<(UserPackPipeline Pipeline, string Text, bool Document)> Pipelines(UserPackContent content)
+    {
+        foreach (var pipeline in content.Pipelines)
+        {
+            if (pipeline is { Mode: UserPackPipelineMode.Yaml, Yaml: not null })
+            {
+                yield return (pipeline, pipeline.Yaml, false);
+            }
+            else if (pipeline is { Mode: UserPackPipelineMode.Canvas, Canvas: not null })
+            {
+                yield return CanvasCompiler.Compile(pipeline.Canvas, content, pipeline.Key, pipeline.Title).Definition is { } definition
+                    ? (pipeline, DefinitionHash.CanonicalJson(definition) + "\n", false)
+                    : (pipeline, pipeline.Canvas, true);
+            }
+        }
     }
 
     private static string Agent(UserPackAgent agent)

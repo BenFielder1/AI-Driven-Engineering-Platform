@@ -41,16 +41,16 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-450 | Run graph | 3.2 | frontend | M88 | done | |
 | FR-451 | Official packs in engine projects | 3.2 | frontend | M87 | done | |
 | FR-452 | User pack | 3.3 | backend + data | M89 | done | |
-| FR-453 | Agents | 3.3 | backend + frontend | M90 | todo | |
-| FR-454 | Artefact templates | 3.3 | backend + frontend | M90 | todo | |
-| FR-455 | HTTP tools | 3.3 | backend + frontend + data | M91 | todo | |
-| FR-456 | HTTP tool runtime | 3.3 | backend | M91 | todo | |
-| FR-457 | Test a tool | 3.3 | backend + frontend | M91 | todo | |
-| FR-458 | Communication flows | 3.3 | backend + frontend | M90 | todo | |
+| FR-453 | Agents | 3.3 | backend + frontend | M90 | done | |
+| FR-454 | Artefact templates | 3.3 | backend + frontend | M90 | done | |
+| FR-455 | HTTP tools | 3.3 | backend + frontend + data | M91 | done | |
+| FR-456 | HTTP tool runtime | 3.3 | backend | M91 | done | |
+| FR-457 | Test a tool | 3.3 | backend + frontend | M91 | done | |
+| FR-458 | Communication flows | 3.3 | backend + frontend | M90 | done | |
 | FR-459 | Pipelines | 3.3 | backend + data | M92 | todo | |
 | FR-460 | Compile and validate | 3.3 | backend | M92 | todo | |
 | FR-461 | Canvas editor | 3.3 | frontend | M92 | todo | |
-| FR-462 | Import and export | 3.3 | backend + frontend | M90 | todo | |
+| FR-462 | Import and export | 3.3 | backend + frontend | M90 | done | |
 | FR-463 | Pack snapshots | 3.3 | backend + data | M89 | done | |
 | FR-464 | Dynamic packs in the engine | 3.3 | backend + data | M89 | done | |
 | FR-465 | User-pack rules | 3.3 | backend | M89 | done | |
@@ -137,8 +137,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] a. Data: `packs` user columns, `pack_agents`, `pack_artifact_templates`, `pack_tools`, `pack_secrets`, `pack_flows`, `pack_pipelines`, `pack_versions`, `pipeline_runs.pack_version_id` (§5)
   - [x] b. Domain: keys and limits (§4.103), canonical snapshot and hash (§4.104), user-pack rules (§4.105, `DEF_USER_PACK_*`)
   - [x] c. Runtime and API: blank projects get a user pack, `GET/PATCH …/pack`, component CRUD (agents, artefact templates, flows, pipelines in `yaml` mode), the database pack source, version pinning, draft runs
-- [ ] M90 Agents, artefact templates and flows — FR-453, FR-454, FR-458, FR-462
-- [ ] M91 HTTP tools — FR-455–FR-457
+- [x] M90 Agents, artefact templates and flows — FR-453, FR-454, FR-458, FR-462 (40ff9fa + fix d2cb314; [CI 47343231297](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47343231297))
+- [x] M91 HTTP tools — FR-455–FR-457 (40ff9fa + fix d2cb314; [CI 47343231297](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47343231297))
 - [ ] M92 Canvas — FR-459–FR-461, FR-467
 - [ ] Build PR 3 to `main`
 
@@ -181,8 +181,16 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 - 2026-12-04 — M90/M91 review: a pack secret is sent only to hosts an Owner has confirmed (the §4.122 confirmed-hosts rule applied to publisher secrets). Setting a value confirms the hosts of the tools that use it then; a tool moved to another host by a Contributor (edit or import) is refused with `SECRET_REQUIRED` until an Owner confirms the new host, so Contributors can edit and test tools without being able to send an Owner's secret to their own server. A stage may offer an agent only the tools its component lists (`DEF_USER_PACK_REFERENCE`) — Claude — SPEC updated: yes (FR-455)
 
+- 2026-12-04 — M92 backend: the canvas compiler orders stages by the success edges (ties by position, then id) and gives each agent stage its component's model and `tools:`. A reject edge defaults to 3 iterations, and the golden file is `Engine.Tests/Fixtures/canvas-review.pipeline.yaml` (§4.106). An imported YAML opens in canvas mode only if laying it out and compiling it reproduces the same definition; otherwise it stays `yaml`. Export writes a canvas pipeline's compiled definition. Draft runs follow FR-466: a draft snapshot holds only the pipelines that compile, so a valid pipeline runs while another has errors. `canRun` means at least one valid pipeline; `canPublish` needs every pipeline valid and no missing secrets (unconfirmed hosts are listed but don't block it). No rule produces warnings yet — Claude — SPEC updated: no
+
+- 2026-12-04 — M92 frontend: the canvas editor is pack-agnostic in `src/engine/canvas/editor/`. Keyboard path: palette buttons add a node, the inspector's "Connect to…" adds an edge, outline rows select and delete, and arrows move the selected node. Undo and redo keep 100 steps, and typing in one field counts as one step. Autosave is a PUT 800 ms after the last change, one at a time; a 409 stops it, and the unsaved document is kept after Reload. Validation runs 400 ms after a change. Positions are saved as whole numbers. New pipelines default to Canvas, with YAML on request, and the UI doesn't convert between modes — Claude — SPEC updated: no
+
+- 2026-12-04 — M92 review: pipeline create, update and validate accept at most 1 MB (500 KB of YAML grows when sent as a JSON string); YAML is capped at 500 KB; validate is rate-limited per user (`Auth:RateLimits:PipelineValidatePerMinute`, 120). §4.106 now states the trigger, approval-mode, validator-binding and reject-cap defaults the golden file shows. A canvas pipeline that doesn't compile exports as `pipelines/<key>.canvas.json` and imports back in canvas mode. Publishing (PR 6) must use `UserPackCompilation.CanPublish` — Claude — SPEC updated: yes (§4.106)
+
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.
 - Docker Desktop redeploy and smoke test after PR 1 (no behaviour change expected; `web` footer shows 1.0.0).
 - After PR 2 on preview: an SDLC project with coach or careers runs shows the moved-runs notice and its runs appear under the new engine project (§4.102); create an engine project from each official pack; start a run, decide a gate from `/gates` and from the run page; check the run graph in a real browser (fan-out lanes aligned, dark theme, Graph/List toggle, keyboard on the list); `/engine` pages send `X-Robots-Tag: noindex`.
 - Docker Desktop redeploy and smoke test after PR 2 (the M86 migration and the start-up move run on the local database).
+- After PR 3 on preview: create a blank engine project; add an agent, a json template, a flow and a tool with a secret; build a canvas pipeline by mouse (drag from the palette, connect nodes; jsdom can't test these) and with the keyboard only; start a draft run and check its graph; edit a prompt, start a second run and confirm the first kept the old prompt; export the pack, import it into another blank project; point a tool at another host as a Contributor and check the test call says SECRET_REQUIRED until an Owner confirms the host.
+- Docker Desktop redeploy and smoke test after PR 3 (migrations M89UserPacks and M91PackSecretHosts).

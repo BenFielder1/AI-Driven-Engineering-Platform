@@ -105,6 +105,9 @@ const calls = {
   },
 }
 
+/** FR-461: one pipeline save as a plain call (autosave sends from outside a component, e.g. after the editor closed). */
+export const updatePackPipeline = (projectId: string, key: string, body: UpdateBody<'pipelines'>) => calls.update.pipelines(projectId, key, body)
+
 /** FR-452, FR-467: the project's own user pack, with its component counts. */
 export function useUserPack(projectId: string) {
   return useQuery({
