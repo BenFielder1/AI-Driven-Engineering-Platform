@@ -6602,7 +6602,7 @@
         "tags": [
           "Engine projects"
         ],
-        "summary": "FR-441: create an engine project (any signed-in user; the caller becomes its Owner). source is { type: official, packId } (an official pack's id, e.g. coach); blank and import come with user packs (PR 3) and give 400 VALIDATION until then. No idea, repository or SDLC run is created. 400 VALIDATION; 404 NOT_FOUND for an unknown official pack.",
+        "summary": "FR-441: create an engine project (any signed-in user; the caller becomes its Owner). source is { type: official, packId } (an official pack's id, e.g. coach) or { type: blank } (a new user pack titled after the project, FR-452); import comes with pack uploads and gives 400 VALIDATION until then. No idea, repository or SDLC run is created. 400 VALIDATION; 404 NOT_FOUND for an unknown official pack.",
         "operationId": "CreateEngineProject",
         "requestBody": {
           "content": {
@@ -7056,6 +7056,3200 @@
           },
           "413": {
             "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-452: the project's own user pack with its component counts (Viewer+).",
+        "operationId": "GetUserPack",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPackDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-452: rename the pack (Contributor+); send its version.",
+        "operationId": "UpdateUserPack",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserPackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPackDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/agents": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-453: agents; a changed prompt raises promptVersion by one. Lists them in key order (Viewer+).",
+        "operationId": "ListPackAgents",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackAgentDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-453: agents; a changed prompt raises promptVersion by one. Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.",
+        "operationId": "CreatePackAgent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePackAgentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackAgentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/agents/{key}": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-453: agents; a changed prompt raises promptVersion by one. One by key (Viewer+).",
+        "operationId": "GetPackAgent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackAgentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-453: agents; a changed prompt raises promptVersion by one. Replaces one (Contributor+); send its version (409 CONFLICT when stale).",
+        "operationId": "UpdatePackAgent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackAgentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackAgentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-453: agents; a changed prompt raises promptVersion by one. Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it).",
+        "operationId": "DeletePackAgent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/artifacts": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-454: artefact templates; a json template's schema must be valid JSON Schema (draft 2020-12). Lists them in key order (Viewer+).",
+        "operationId": "ListPackArtifactTemplates",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackArtifactTemplateDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-454: artefact templates; a json template's schema must be valid JSON Schema (draft 2020-12). Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.",
+        "operationId": "CreatePackArtifactTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePackArtifactTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackArtifactTemplateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/artifacts/{key}": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-454: artefact templates; a json template's schema must be valid JSON Schema (draft 2020-12). One by key (Viewer+).",
+        "operationId": "GetPackArtifactTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackArtifactTemplateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-454: artefact templates; a json template's schema must be valid JSON Schema (draft 2020-12). Replaces one (Contributor+); send its version (409 CONFLICT when stale).",
+        "operationId": "UpdatePackArtifactTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackArtifactTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackArtifactTemplateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-454: artefact templates; a json template's schema must be valid JSON Schema (draft 2020-12). Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it).",
+        "operationId": "DeletePackArtifactTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/tools": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Lists them in key order (Viewer+).",
+        "operationId": "ListPackTools",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackToolDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.",
+        "operationId": "CreatePackTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePackToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackToolDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/tools/{key}": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. One by key (Viewer+).",
+        "operationId": "GetPackTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackToolDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Replaces one (Contributor+); send its version (409 CONFLICT when stale).",
+        "operationId": "UpdatePackTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackToolDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values. Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it).",
+        "operationId": "DeletePackTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/flows": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-458: communication flows; config is a JSON object. Lists them in key order (Viewer+).",
+        "operationId": "ListPackFlows",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackFlowDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-458: communication flows; config is a JSON object. Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.",
+        "operationId": "CreatePackFlow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePackFlowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackFlowDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/flows/{key}": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-458: communication flows; config is a JSON object. One by key (Viewer+).",
+        "operationId": "GetPackFlow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackFlowDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-458: communication flows; config is a JSON object. Replaces one (Contributor+); send its version (409 CONFLICT when stale).",
+        "operationId": "UpdatePackFlow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackFlowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackFlowDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-458: communication flows; config is a JSON object. Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it).",
+        "operationId": "DeletePackFlow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/pipelines": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Lists them in key order (Viewer+).",
+        "operationId": "ListPackPipelines",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserPackPipelineDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.",
+        "operationId": "CreatePackPipeline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePackPipelineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPackPipelineDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/pipelines/{key}": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. One by key (Viewer+).",
+        "operationId": "GetPackPipeline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPackPipelineDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Replaces one (Contributor+); send its version (409 CONFLICT when stale).",
+        "operationId": "UpdatePackPipeline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackPipelineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPackPipelineDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-459: pipelines; canvas mode with its document (§4.106), or yaml mode with its text. Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it).",
+        "operationId": "DeletePackPipeline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/pipelines/{key}/validate": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-460: compiles the pipeline (or the unsaved canvas or yaml in the body) and lists its diagnostics; empty when it can run (Viewer+). A canvas or YAML over 500 KB is a DEF_USER_PACK_LIMIT diagnostic; 429 RATE_LIMITED past the per-user rate.",
+        "operationId": "ValidatePackPipeline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ValidatePackPipelineRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PipelineDiagnosticDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/import": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-462: import a pack .zip or single pack files (Contributor+). 400 IMPORT_INVALID lists every problem; 409 CONFLICT (reason confirm_replace) lists the components it would replace until confirm=true; 409 LIMIT_EXCEEDED.",
+        "operationId": "ImportUserPack",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "files"
+                ],
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "$ref": "#/components/schemas/IFormFileCollection"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackImportResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackImportProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackImportProblemDetailsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/export": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-462: the pack as a .zip (Viewer+): tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, tools/*.tool.json, flows/*.flow.yaml, pipelines/*.pipeline.yaml (and pipelines/*.canvas.json for a canvas that does not compile); no secret values.",
+        "operationId": "ExportUserPack",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/secrets": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: the pack's secrets and the secrets its tools name, without values (Viewer+; last4 for Owners only).",
+        "operationId": "ListPackSecrets",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackSecretDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/secrets/{name}": {
+      "put": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: set or replace a secret's value (Owner, browser session); the value is never returned. 409 LIMIT_EXCEEDED past 20 secrets.",
+        "operationId": "SetPackSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPackSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackSecretDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455, FR-522, §4.122: describe a secret, say who provides it (only publisher until FR-522) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session).",
+        "operationId": "UpdatePackSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackSecretDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-455: remove a secret and its value (Owner, browser session). Tools naming it keep the name, with no value.",
+        "operationId": "DeletePackSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/tools/{key}/test": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-457: one call with sample arguments under §4.107 (Contributor+): status, duration and the first 4,000 characters, redacted. 400 TOOL_CALL_BLOCKED; 409 SECRET_REQUIRED (a secret with no value, or not confirmed for the host); 400 VALIDATION (arguments, or an unconfirmed destructive tool); 429 RATE_LIMITED past 10 a minute.",
+        "operationId": "TestPackTool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestPackToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackToolTestResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14679,8 +17873,18 @@
         "tags": [
           "Pipelines"
         ],
-        "summary": "FR-299: the registered pipelines (id, title, version, current definition hash, pack).",
+        "summary": "FR-299: the registered pipelines (id, title, version, current definition hash, pack). FR-466: with projectId (a project the caller can view) on a project with its own user pack, that pack's pipelines instead, as its draft compiles now (pipelines with errors left out; pack user.<content hash>, or user when another pipeline of the pack has errors). 404 NOT_FOUND for a project the caller can't see.",
         "operationId": "ListPipelines",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "401": {
             "description": "Unauthorized",
@@ -14704,6 +17908,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -14713,7 +17927,7 @@
         "tags": [
           "Pipelines"
         ],
-        "summary": "FR-299: a pipeline definition by hash (registered or stored): stages, artifacts and statuses; FR-362, FR-363: run control, approval modes, triggers, follow-ups, input artifacts with their JSON schemas, and each stage's constructs. 404 NOT_FOUND for an unknown hash.",
+        "summary": "FR-299: a pipeline definition by hash (registered or stored): stages, artifacts and statuses; FR-362, FR-363: run control, approval modes, triggers, follow-ups, input artifacts with their JSON schemas, and each stage's constructs. FR-466: a user pack's definition only through a project the caller can view (a run there pinned to it, or with projectId that project's current draft). 404 NOT_FOUND for an unknown hash.",
         "operationId": "GetPipelineDefinition",
         "parameters": [
           {
@@ -14730,6 +17944,14 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -14772,7 +17994,7 @@
         "tags": [
           "Pipelines"
         ],
-        "summary": "FR-449: a pipeline definition by hash (registered or stored) as a flow chart: nodes (stages, gates, groups and their members, ends), edges (success, reject, veto, route, invalid, follow_up) and groups. 404 NOT_FOUND for an unknown pipeline or hash.",
+        "summary": "FR-449: a pipeline definition by hash (registered or stored) as a flow chart: nodes (stages, gates, groups and their members, ends), edges (success, reject, veto, route, invalid, follow_up) and groups. FR-466: a user pack's definition as on the definition endpoint (projectId optional). 404 NOT_FOUND for an unknown pipeline or hash.",
         "operationId": "GetPipelineDefinitionGraph",
         "parameters": [
           {
@@ -14789,6 +18011,14 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -19030,6 +22260,12 @@
         ],
         "description": "Project approval mode (§4.2)."
       },
+      "ArtifactApproval": {
+        "enum": [
+          "required",
+          "auto_lock"
+        ]
+      },
       "ArtifactAuthorDto": {
         "required": [
           "user",
@@ -20065,6 +23301,14 @@
           }
         },
         "description": "FR-259: the live `buildCheckUpdated` message, pushed on the project's live channel (the execution event stream)\nwhen a build check starts, changes state, has fix steps planned, or (D-0.6.1-23) while waiting its sources change or its\nfix planning starts: the project, and the check as the list endpoint\nreturns it. Not an HTTP response: the schema is added to the OpenAPI components for the generated client."
+      },
+      "CascadeMode": {
+        "enum": [
+          "downstream",
+          "self_and_downstream",
+          "none"
+        ],
+        "description": "§4.54: what approving a new version of the artifact invalidates."
       },
       "CategoryScoreDto": {
         "required": [
@@ -21126,6 +24370,265 @@
           }
         },
         "description": "FR-353, FR-374: an outcome score for a run, in one of two forms. The 0.8.0 free-form body\n`{ target, metric, kind, value, prediction?, observedAt, source }` stores a score as given (§4.74). The 0.9.0\ndeclared form `{ metric, value, observedAt?, note? }` (no `target`, `kind`, `prediction` or\n`source`) records a metric the run's definition declares (FR-373): the engine resolves the target and prediction\n(§4.83) and supersedes the run's earlier score for the metric. A body with any of the free-form-only fields is the\nfree-form body, so 0.8.0 clients are unchanged."
+      },
+      "CreatePackAgentRequest": {
+        "required": [
+          "key",
+          "title",
+          "description",
+          "prompt",
+          "model",
+          "tools"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prompt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tools": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-453: a new agent (key: lower-case kebab, 3–40 characters). `tools` name the pack's own tools."
+      },
+      "CreatePackArtifactTemplateRequest": {
+        "required": [
+          "key",
+          "title",
+          "format",
+          "schema",
+          "skeleton",
+          "approval",
+          "cascade",
+          "input",
+          "scope"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "$ref": "#/components/schemas/UserPackArtifactFormat"
+          },
+          "schema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "skeleton": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approval": {
+            "$ref": "#/components/schemas/ArtifactApproval"
+          },
+          "cascade": {
+            "$ref": "#/components/schemas/CascadeMode"
+          },
+          "input": {
+            "type": "boolean"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ArtifactScope"
+          }
+        },
+        "description": "FR-454: a new artefact template (key: lower-case snake_case)."
+      },
+      "CreatePackFlowRequest": {
+        "required": [
+          "key",
+          "title",
+          "kind",
+          "config"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/UserPackFlowKind"
+          },
+          "config": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "FR-458: a new flow."
+      },
+      "CreatePackPipelineRequest": {
+        "required": [
+          "key",
+          "title",
+          "mode",
+          "yaml"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mode": {
+            "$ref": "#/components/schemas/UserPackPipelineMode"
+          },
+          "yaml": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canvas": { }
+        },
+        "description": "FR-459: a new pipeline: `yaml` mode with `yaml`, or `canvas` mode with `canvas` (a JSON\n    object, ≤ 500 KB and 60 nodes)."
+      },
+      "CreatePackToolRequest": {
+        "required": [
+          "key",
+          "title",
+          "description",
+          "inputSchema",
+          "method",
+          "url",
+          "headers",
+          "tier"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputSchema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "method": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ToolTier"
+              }
+            ]
+          }
+        },
+        "description": "FR-455: a new tool (key: lower-case kebab, 3–40 characters). `tier` defaults to the method's minimum\n    (`read` for GET, `destructive` for DELETE, else `write`) and may be raised, never lowered."
       },
       "CreatePipelineScheduleRequest": {
         "type": "object",
@@ -23320,7 +26823,7 @@
             "description": "The official pack's id, for `type: official`."
           }
         },
-        "description": "FR-441: where a new engine project's pack comes from. `official` with `packId` (e.g. `coach`) binds the\nproject to that official pack. `blank` and `import` come with user packs (PR 3): until then they are 400\n`VALIDATION`."
+        "description": "FR-441: where a new engine project's pack comes from. `official` with `packId` (e.g. `coach`) binds the\nproject to that official pack. `blank` creates a new, empty user pack titled after the project (FR-452).\n`import` comes with pack uploads (M90): until then it is 400 `VALIDATION`."
       },
       "EscalationDecision": {
         "enum": [
@@ -25416,6 +28919,16 @@
           }
         }
       },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
+      "IFormFileCollection": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/IFormFile"
+        }
+      },
       "JobDto": {
         "required": [
           "id",
@@ -26612,6 +30125,281 @@
         },
         "description": "FR-353: what an outcome score is about: `{ agentRunId }` or `{ artifactKey, version, variant? }`."
       },
+      "PackAgentDto": {
+        "required": [
+          "key",
+          "title",
+          "description",
+          "prompt",
+          "promptVersion",
+          "model",
+          "tools",
+          "usedBy",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "promptVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-453: an agent. `promptVersion` goes up by one whenever the prompt text changes. `usedBy` is what uses it,\nthe list a refused delete names (§4.103): the keys of the `yaml` pipelines whose stages bind it (by key or\nprompt), in key order, then the flows that arrange it as `flow &lt;key&gt;`, in key order."
+      },
+      "PackArtifactTemplateDto": {
+        "required": [
+          "key",
+          "title",
+          "format",
+          "schema",
+          "skeleton",
+          "approval",
+          "cascade",
+          "input",
+          "scope",
+          "usedBy",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "$ref": "#/components/schemas/UserPackArtifactFormat"
+          },
+          "schema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "skeleton": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approval": {
+            "$ref": "#/components/schemas/ArtifactApproval"
+          },
+          "cascade": {
+            "$ref": "#/components/schemas/CascadeMode"
+          },
+          "input": {
+            "type": "boolean"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ArtifactScope"
+          },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-454: an artefact template. `schema` is a JSON Schema (draft 2020-12) for a `json` template;\n    `skeleton` the starting text of a `markdown` one. `usedBy` are the keys of the `yaml` pipelines that\n    declare it, in key order (§4.103: a used template can't be deleted)."
+      },
+      "PackComponentRefDto": {
+        "required": [
+          "kind",
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "description": "FR-462: a component by kind (`agent`, `artifact`, `tool`, `rule`, `flow`,\n    `pipeline`) and key."
+      },
+      "PackFlowDto": {
+        "required": [
+          "key",
+          "title",
+          "kind",
+          "config",
+          "usedBy",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/UserPackFlowKind"
+          },
+          "config": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-458: a communication flow; `config` is its kind's settings object. `usedBy` are the keys of the\n    pipelines that place it, in key order (empty until canvas pipelines place flows, M92)."
+      },
+      "PackImportProblemDetailsDto": {
+        "required": [
+          "title",
+          "status",
+          "errorCode"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "details": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "problems": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PackImportProblemDto"
+            }
+          },
+          "replaces": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PackComponentRefDto"
+            }
+          },
+          "traceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-462: the problem body of an import that changed nothing. 400 `IMPORT_INVALID` lists every problem in\n`problems`; 409 `CONFLICT` with `reason: confirm_replace` lists the components the import would replace\nin `replaces` (send the same upload again with `confirm=true`); 409 `LIMIT_EXCEEDED` names the limit in\n`reason`. `details` repeats the lists as text."
+      },
+      "PackImportProblemDto": {
+        "required": [
+          "path",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "description": "FR-462, §4.103: one problem with an upload, at the file (or zip entry) it is about; `path` is empty for\n    the upload as a whole."
+      },
+      "PackImportResultDto": {
+        "required": [
+          "added",
+          "replaced",
+          "pack"
+        ],
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackComponentRefDto"
+            }
+          },
+          "replaced": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackComponentRefDto"
+            }
+          },
+          "pack": {
+            "$ref": "#/components/schemas/UserPackDto"
+          }
+        },
+        "description": "FR-462: what an import added and replaced, and the pack after it."
+      },
       "PackKind": {
         "enum": [
           "user",
@@ -26634,6 +30422,77 @@
           }
         },
         "description": "FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it."
+      },
+      "PackSecretDto": {
+        "required": [
+          "name",
+          "description",
+          "providedBy",
+          "hasValue",
+          "last4",
+          "updatedAt",
+          "usedBy",
+          "confirmedHosts",
+          "unconfirmedHosts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providedBy": {
+            "$ref": "#/components/schemas/PackSecretProvider"
+          },
+          "hasValue": {
+            "type": "boolean"
+          },
+          "last4": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirmedHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unconfirmedHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-455: a pack secret, without its value. `hasValue` says whether an Owner has set one; `last4` (its last 4\ncharacters) is shown to Owners only. A secret a tool names but nobody has set is listed with `hasValue: false` and\nno `updatedAt`. `usedBy` are the tools whose headers name it. `providedBy` is `publisher` until\nconsumer-provided secrets arrive (FR-522). §4.122: `confirmedHosts` are the hosts the value may be sent to;\n`unconfirmedHosts` the hosts its tools send it to now that aren't confirmed (a call there is refused with\n`SECRET_REQUIRED` until an Owner confirms it)."
+      },
+      "PackSecretProvider": {
+        "enum": [
+          "publisher",
+          "either",
+          "consumer"
+        ],
+        "description": "§4.122: who supplies a pack secret's value (wire values `publisher`, `either`, `consumer`)."
       },
       "PackSummaryDto": {
         "required": [
@@ -26662,6 +30521,148 @@
           }
         },
         "description": "FR-441, FR-451: a pack a new engine project can be bound to. `slug` is the id `POST /api/engine-projects`\ntakes as `source.packId` (e.g. `coach`); `pipelines` are the pipelines the pack registers."
+      },
+      "PackToolCallDto": {
+        "required": [
+          "method",
+          "url",
+          "headers"
+        ],
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-457: the request a test sent, as recorded: credential headers and secrets are `[redacted]`."
+      },
+      "PackToolDto": {
+        "required": [
+          "key",
+          "title",
+          "description",
+          "inputSchema",
+          "method",
+          "url",
+          "headers",
+          "tier",
+          "secretNames",
+          "usedByAgents",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "inputSchema": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tier": {
+            "$ref": "#/components/schemas/ToolTier"
+          },
+          "secretNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "usedByAgents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-455, §4.107: an HTTP tool. `inputSchema` is a JSON Schema (draft 2020-12) object; `method` is `GET`,\n`POST`, `PUT`, `PATCH` or `DELETE`; `url` an https URL template whose `{name}` placeholders\nname input properties; `headers` static values that may name pack secrets as `{{secret.NAME}}` (never their\nvalues). `secretNames` are the secrets the headers name; `usedByAgents` the pack's agents that may call it."
+      },
+      "PackToolTestResultDto": {
+        "required": [
+          "status",
+          "durationMs",
+          "contentType",
+          "body",
+          "truncated",
+          "errorCode",
+          "message",
+          "request"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "request": {
+            "$ref": "#/components/schemas/PackToolCallDto"
+          }
+        },
+        "description": "FR-457: a test call's outcome. A response has its `status` and the first 4,000 characters of its body\n(`truncated` when longer), redacted; a call that failed without being blocked has an `errorCode`\n(`TIMEOUT`, `UNREACHABLE`, `TOOL_RESPONSE_TOO_LARGE`) and a `message`."
       },
       "PagedResultOfAdminAgentRunDto": {
         "required": [
@@ -27248,6 +31249,40 @@
           }
         },
         "description": "FR-299: a pipeline definition by hash: its stages, artifacts and statuses."
+      },
+      "PipelineDiagnosticDto": {
+        "required": [
+          "code",
+          "message",
+          "nodeId",
+          "edgeId",
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "edgeId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "description": "FR-460: one diagnostic. `code` is a `CANVAS_*` or `DEF_*` code; `nodeId` and `edgeId` name the\ncanvas node or edge when known. A canvas problem's `path` points into the document (`nodes[1].data.agent`,\n`edges[0]`); a definition problem's into the compiled definition (`stages[1].gate`), with the node that stage\ncame from."
       },
       "PipelineDiffLineDto": {
         "required": [
@@ -28053,6 +32088,36 @@
         },
         "description": "FR-373: an outcome's target, `{ stage }`."
       },
+      "PipelineReadinessDto": {
+        "required": [
+          "key",
+          "title",
+          "mode",
+          "errors",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/UserPackPipelineMode"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-467: one pipeline's diagnostic counts (every diagnostic is an error today, so `warnings` is 0)."
+      },
       "PipelineRunDto": {
         "required": [
           "id",
@@ -28308,6 +32373,14 @@
               "description": "FR-354, FR-363: one follow-up of a run: its stage and label (`followup:&lt;duration&gt;`), when it is due\n(`null` until the run completes, which schedules it) and, once it has run, its stage execution's times and outcome."
             },
             "description": "FR-354, FR-363: the run's follow-ups in declared order, with due times once the run completed."
+          },
+          "packVersionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-464 (1.0.0): the user pack version a run of a user pack is pinned to; `null` for official packs.",
+            "format": "uuid"
           }
         },
         "description": "FR-300: a pipeline run. `status` is the generic status derived on read (§4.57); `packStatus` the pack's own.\n`hashShort` is the first 12 characters of the pinned definition hash. `cost` and the token totals sum the\nrun's agent runs."
@@ -30209,7 +34282,7 @@
             "type": "string"
           }
         },
-        "description": "FR-440, §5 `packs`: the pack an engine or app project runs. `kind` is `official` (one of the packs Tevrin\nships; `slug` is its id, e.g. `coach`) or `user` (PR 3)."
+        "description": "FR-440, §5 `packs`: the pack an engine or app project runs. `kind` is `official` (one of the packs Tevrin\nships; `slug` is its id, e.g. `coach`) or `user` (FR-452: the project's own pack; `slug` is `null`\nuntil it is published)."
       },
       "ProjectRole": {
         "enum": [
@@ -32363,6 +36436,28 @@
         },
         "description": "An artifact version a run used as input (FR-23)."
       },
+      "SetPackSecretRequest": {
+        "required": [
+          "value",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-455: set (or replace) a secret's value (1–4,000 characters, no control characters); the description is\n    kept when omitted."
+      },
       "Severity": {
         "enum": [
           "minor",
@@ -34471,11 +38566,38 @@
         },
         "description": "A Guardian violation recorded on a step's last rejected attempt (§4.6, FR-32). Never contains secret values."
       },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
+      },
       "SystemRole": {
         "enum": [
           "user",
           "admin"
         ]
+      },
+      "TestPackToolRequest": {
+        "required": [
+          "arguments",
+          "confirm"
+        ],
+        "type": "object",
+        "properties": {
+          "arguments": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-457: a test call with sample `arguments` (a JSON object). A `destructive` tool's test needs\n    `confirm: true`."
       },
       "ToolCallDto": {
         "required": [
@@ -34508,6 +38630,14 @@
           }
         },
         "description": "A repository tool call made during an agent run (FR-71): the tool name, its arguments as given by the model, the bytes\nreturned and whether the result was cut to the tool's limit. `error` is the code of a refused call\n(`UNSAFE_PATH`, `TOOL_LIMIT`, `NOT_FOUND`, …), else `null`."
+      },
+      "ToolTier": {
+        "enum": [
+          "read",
+          "write",
+          "destructive"
+        ],
+        "description": "FR-358 (0.8.0): a tool's permission tier, registered by its pack (void IPackRegistry.AddTool(string name, ToolTier tier, bool external = false)).\nOrdered: a stage whose `tool_policy.max_tier` is a tier may list tools of that tier or below."
       },
       "TrackerConnectionSummaryDto": {
         "required": [
@@ -34872,6 +39002,25 @@
         ],
         "description": "FR-284: 0.7.0 ran only TriggerKind.Manual (D-0.7.0-3); 0.8.0 adds schedules and webhooks (FR-336, FR-337)."
       },
+      "UnconfirmedSecretHostsDto": {
+        "required": [
+          "name",
+          "hosts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-467, §4.122: the hosts tools send a secret to that no Owner has confirmed (calls there are refused)."
+      },
       "UnreadNotificationCountDto": {
         "required": [
           "unreadCount"
@@ -35140,6 +39289,291 @@
         },
         "description": "Replaces the project's notification channels (FR-47)."
       },
+      "UpdatePackAgentRequest": {
+        "required": [
+          "title",
+          "description",
+          "prompt",
+          "model",
+          "tools",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prompt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tools": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-453: replace an agent's fields; the key is the route's."
+      },
+      "UpdatePackArtifactTemplateRequest": {
+        "required": [
+          "title",
+          "format",
+          "schema",
+          "skeleton",
+          "approval",
+          "cascade",
+          "input",
+          "scope",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "$ref": "#/components/schemas/UserPackArtifactFormat"
+          },
+          "schema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "skeleton": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "approval": {
+            "$ref": "#/components/schemas/ArtifactApproval"
+          },
+          "cascade": {
+            "$ref": "#/components/schemas/CascadeMode"
+          },
+          "input": {
+            "type": "boolean"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ArtifactScope"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-454: replace an artefact template's fields; the key is the route's."
+      },
+      "UpdatePackFlowRequest": {
+        "required": [
+          "title",
+          "kind",
+          "config",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/UserPackFlowKind"
+          },
+          "config": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-458: replace a flow's fields; the key is the route's."
+      },
+      "UpdatePackPipelineRequest": {
+        "required": [
+          "title",
+          "mode",
+          "yaml",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mode": {
+            "$ref": "#/components/schemas/UserPackPipelineMode"
+          },
+          "yaml": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          },
+          "canvas": { }
+        },
+        "description": "FR-459: replace a pipeline's fields; the key is the route's."
+      },
+      "UpdatePackSecretRequest": {
+        "required": [
+          "description",
+          "providedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PackSecretProvider"
+              }
+            ]
+          },
+          "confirmedHosts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "§4.122: when given, the hosts the value may be sent to (replacing the confirmed ones); optional."
+          }
+        },
+        "description": "FR-455, FR-522, §4.122: describe a secret, say who provides it (only `publisher` until FR-522) and, when\n    `confirmedHosts` is given, replace the hosts its value may be sent to (at most 20)."
+      },
+      "UpdatePackToolRequest": {
+        "required": [
+          "title",
+          "description",
+          "inputSchema",
+          "method",
+          "url",
+          "headers",
+          "tier",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputSchema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "method": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ToolTier"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-455: replace a tool's fields; the key is the route's."
+      },
       "UpdatePipelineScheduleRequest": {
         "type": "object",
         "properties": {
@@ -35283,6 +39717,26 @@
         },
         "description": "Partial update of a project (FR-7). Omitted fields are unchanged."
       },
+      "UpdateUserPackRequest": {
+        "required": [
+          "title",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-452: rename the pack (1–200 characters); `version` is the pack's token."
+      },
       "UserDto": {
         "required": [
           "id",
@@ -35322,6 +39776,219 @@
           }
         },
         "description": "The signed-in user (or a user, for admins)."
+      },
+      "UserPackArtifactFormat": {
+        "enum": [
+          "json",
+          "markdown",
+          "text"
+        ],
+        "description": "FR-454: an artefact template's format. UserPackArtifactFormat.Text is new in 1.0.0 (the engine's own artefacts are\n            `json` or `markdown`)."
+      },
+      "UserPackCountsDto": {
+        "required": [
+          "agents",
+          "artifacts",
+          "tools",
+          "flows",
+          "pipelines",
+          "secrets"
+        ],
+        "type": "object",
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "artifacts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tools": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pipelines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "secrets": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-452: how many of each component a user pack holds."
+      },
+      "UserPackDto": {
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "counts",
+          "version",
+          "readiness"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/UserPackCountsDto"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/UserPackReadinessDto"
+          }
+        },
+        "description": "FR-452: an engine project's own user pack. `slug` stays `null` until it is first published.\n    `readiness` (FR-467) is the Overview checklist."
+      },
+      "UserPackFlowKind": {
+        "enum": [
+          "conversation",
+          "debate",
+          "ensemble",
+          "map",
+          "variants"
+        ],
+        "description": "FR-458: the kind of a communication flow (each compiles to its 0.8.0 construct, §4.105)."
+      },
+      "UserPackPipelineDto": {
+        "required": [
+          "key",
+          "title",
+          "mode",
+          "yaml",
+          "canvas",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/UserPackPipelineMode"
+          },
+          "yaml": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canvas": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-459: a pipeline: in `canvas` mode its document (`canvas`, §4.106: `{ nodes, edges }`), in `yaml`\nmode its text (`yaml`); the other is `null`. Its id is its key while the pack is in the builder (§4.105). A\nsaved pipeline may be invalid; `…/validate` lists its diagnostics."
+      },
+      "UserPackPipelineMode": {
+        "enum": [
+          "canvas",
+          "yaml"
+        ],
+        "description": "FR-459: how a pipeline is edited."
+      },
+      "UserPackReadinessDto": {
+        "required": [
+          "pipelines",
+          "unusedComponents",
+          "missingSecrets",
+          "unconfirmedSecretHosts",
+          "canRun",
+          "canPublish"
+        ],
+        "type": "object",
+        "properties": {
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineReadinessDto"
+            }
+          },
+          "unusedComponents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackComponentRefDto"
+            }
+          },
+          "missingSecrets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unconfirmedSecretHosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnconfirmedSecretHostsDto"
+            }
+          },
+          "canRun": {
+            "type": "boolean"
+          },
+          "canPublish": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-467: whether the pack is ready. `pipelines` in key order; `unusedComponents` the agents, artefact templates,\ntools and flows no pipeline uses (`kind`: `agent`, `artifact`, `tool`, `flow`);\n`missingSecrets` the secret names tools use that have no value. `canRun`: at least one pipeline compiles (a\ndraft run pins the valid pipelines, FR-466); `canPublish`: every pipeline compiles and no secret is missing."
+      },
+      "ValidatePackPipelineRequest": {
+        "required": [
+          "canvas",
+          "yaml"
+        ],
+        "type": "object",
+        "properties": {
+          "canvas": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "yaml": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-460: what to validate instead of the saved pipeline (an unsaved edit): `canvas` (canvas mode) or\n    `yaml` (yaml mode). With neither, the saved pipeline is validated."
       },
       "ViolationDto": {
         "required": [
@@ -35446,6 +40113,9 @@
     },
     {
       "name": "Pipeline triggers"
+    },
+    {
+      "name": "User packs"
     },
     {
       "name": "Project members"

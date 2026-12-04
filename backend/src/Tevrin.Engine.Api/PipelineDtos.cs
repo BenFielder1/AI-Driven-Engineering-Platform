@@ -154,6 +154,9 @@ public sealed record PipelineRunDto(
 
     /// <summary>FR-354, FR-363: the run's follow-ups in declared order, with due times once the run completed.</summary>
     public IReadOnlyList<PipelineRunFollowUpDto> FollowUps { get; init; } = [];
+
+    /// <summary>FR-464 (1.0.0): the user pack version a run of a user pack is pinned to; <c>null</c> for official packs.</summary>
+    public Guid? PackVersionId { get; init; }
 }
 
 /// <summary>FR-352: a project-scope artifact version a run pinned.</summary>

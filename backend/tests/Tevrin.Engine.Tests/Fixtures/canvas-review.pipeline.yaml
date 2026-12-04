@@ -1,0 +1,44 @@
+# §4.106 golden file (M92, FR-460): the definition the §4.106 example canvas document compiles to (CanvasCompilerTests).
+# Nodes draft (agent writer, inputs [brief], output post_draft, validators [editor], onInvalid { retry: 3, then: escalate }),
+# review (gate post_approval, approves post_draft, modes [strict]) and done (end, completed); edges draft→review and
+# review→done (success) and review→draft (reject). The engine requires three lines the example doesn't spell out: the
+# validator agent's binding (agents:), the triggers' input artefact (a webhook needs one; the start stage's input: true
+# artefact), and the reject loop's cap (max_iterations, the reject edge's default 3).
+pipeline: canvas-review
+version: 1
+title: Canvas review
+triggers:
+  - { kind: manual }
+  - { kind: webhook, input: brief }
+  - { kind: schedule, input: brief }
+approval_modes: [strict]
+default_approval_mode: strict
+start: [draft]
+
+artifacts:
+  brief:      { title: Brief, format: markdown, approval: auto_lock, cascade: downstream, input: true }
+  post_draft: { title: Post draft, format: markdown, approval: required, cascade: downstream }
+
+statuses:
+  draft:  { generic: active }
+  review: { generic: active }
+  done:   { generic: completed }
+
+stages:
+  - id: draft
+    title: Draft
+    status: draft
+    agent: { key: writer, prompt: writer }
+    agents:
+      - { key: editor, job_type: user-agent.draft.editor }
+    inputs: [brief]
+    output: post_draft
+    validate:
+      - { agent: editor }
+    on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
+
+  - id: review
+    title: Review
+    status: review
+    gate: { type: post_approval, modes: [strict], approves: post_draft }
+    on_reject: { to: draft, max_iterations: 3 }

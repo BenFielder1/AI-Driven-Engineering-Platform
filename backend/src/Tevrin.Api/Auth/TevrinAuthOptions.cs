@@ -31,6 +31,14 @@ public sealed class TevrinAuthOptions
         /// <summary>FR-337: pipeline webhook calls per minute per client IP (the anonymous hook route).</summary>
         [Range(1, 100_000)]
         public int WebhookPerMinute { get; set; } = 120;
+
+        /// <summary>FR-457: tool tests per minute per user (§6: 10).</summary>
+        [Range(1, 100_000)]
+        public int ToolTestPerMinute { get; set; } = 10;
+
+        /// <summary>FR-460: pipeline validations per minute per user (the builder validates as the user edits).</summary>
+        [Range(1, 100_000)]
+        public int PipelineValidatePerMinute { get; set; } = 120;
     }
 }
 
@@ -73,4 +81,10 @@ public static class AuthConstants
 
     /// <summary>FR-337: the anonymous pipeline webhook route.</summary>
     public const string WebhookRateLimit = "pipeline-webhook";
+
+    /// <summary>FR-457: a user pack's tool tests, per signed-in user.</summary>
+    public const string ToolTestRateLimit = "pack-tool-test";
+
+    /// <summary>FR-460: a user pack's pipeline validations, per signed-in user.</summary>
+    public const string PipelineValidateRateLimit = "pack-pipeline-validate";
 }

@@ -11,7 +11,7 @@ namespace Tevrin.Engine.Runtime.Runs;
 /// FR-351: the agent feedback store's human side. People list and add entries for an agent key of a pipeline in a
 /// project, and soft-delete them (a deleted entry keeps its row and is never injected again, §4.75).
 /// </summary>
-public sealed class AgentFeedbackEntries(IEngineDbContext db, PipelineRegistry registry, TimeProvider time)
+public sealed class AgentFeedbackEntries(IEngineDbContext db, PipelineRegistry registry, TimeProvider time, PipelineDefinitionResolver? definitions = null)
 {
     /// <summary>The most entries a list returns.</summary>
     public const int MaxListed = 200;
@@ -20,7 +20,7 @@ public sealed class AgentFeedbackEntries(IEngineDbContext db, PipelineRegistry r
     /// pipeline or an agent key the pipeline doesn't declare.</summary>
     public async Task<Result<IReadOnlyList<AgentFeedback>>> ListAsync(Guid projectId, string pipelineId, string agentKey, CancellationToken cancellationToken)
     {
-        if (Known(pipelineId, agentKey) is { } missing)
+        if (await KnownAsync(projectId, pipelineId, agentKey, cancellationToken) is { } missing)
         {
             return Result.Failure<IReadOnlyList<AgentFeedback>>(missing);
         }
@@ -37,7 +37,7 @@ public sealed class AgentFeedbackEntries(IEngineDbContext db, PipelineRegistry r
     public async Task<Result<AgentFeedback>> CreateAsync(
         Guid projectId, string pipelineId, string agentKey, string? text, Guid? userId, CancellationToken cancellationToken)
     {
-        if (Known(pipelineId, agentKey) is { } missing)
+        if (await KnownAsync(projectId, pipelineId, agentKey, cancellationToken) is { } missing)
         {
             return Result.Failure<AgentFeedback>(missing);
         }
@@ -77,8 +77,24 @@ public sealed class AgentFeedbackEntries(IEngineDbContext db, PipelineRegistry r
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private DomainError? Known(string pipelineId, string agentKey) =>
-        registry.TryGet(pipelineId, out var loaded) && loaded.Definition is { } definition && FeedbackInjectionRules.DeclaresAgent(definition, agentKey)
+    /// <summary>
+    /// <c>null</c> when the pipeline declares the agent: a registered pipeline's current definition, or (FR-466) a user
+    /// pack's pipeline as the project's newest run of it pinned it.
+    /// </summary>
+    private async Task<DomainError?> KnownAsync(Guid projectId, string pipelineId, string agentKey, CancellationToken cancellationToken)
+    {
+        var definition = registry.TryGet(pipelineId, out var loaded) ? loaded.Definition : null;
+        if (definition is null && definitions is not null)
+        {
+            var run = await db.PipelineRuns.AsNoTracking()
+                .Where(r => r.ProjectId == projectId && r.PipelineId == pipelineId && r.PackVersionId != null)
+                .OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            definition = run is null ? null : (await definitions.ResolveAsync(run, cancellationToken))?.Definition;
+        }
+
+        return definition is not null && FeedbackInjectionRules.DeclaresAgent(definition, agentKey)
             ? null
             : new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{pipelineId}' has no agent '{agentKey}'.");
+    }
 }

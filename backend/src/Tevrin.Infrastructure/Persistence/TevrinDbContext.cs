@@ -31,6 +31,27 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
     /// <summary>§5 <c>packs</c> (1.0.0): the packs engine and app projects run.</summary>
     public DbSet<PackRecord> Packs => Set<PackRecord>();
 
+    /// <summary>FR-453 <c>pack_agents</c> (1.0.0, PR 3): a user pack's agents.</summary>
+    public DbSet<PackAgent> PackAgents => Set<PackAgent>();
+
+    /// <summary>FR-454 <c>pack_artifact_templates</c>.</summary>
+    public DbSet<PackArtifactTemplate> PackArtifactTemplates => Set<PackArtifactTemplate>();
+
+    /// <summary>FR-455 <c>pack_tools</c>.</summary>
+    public DbSet<PackTool> PackTools => Set<PackTool>();
+
+    /// <summary>FR-455 <c>pack_secrets</c> (values encrypted, never returned).</summary>
+    public DbSet<PackSecret> PackSecrets => Set<PackSecret>();
+
+    /// <summary>FR-458 <c>pack_flows</c>.</summary>
+    public DbSet<PackFlow> PackFlows => Set<PackFlow>();
+
+    /// <summary>FR-459 <c>pack_pipelines</c>.</summary>
+    public DbSet<PackPipeline> PackPipelines => Set<PackPipeline>();
+
+    /// <summary>FR-463 <c>pack_versions</c>: immutable snapshots (only <c>state</c> changes).</summary>
+    public DbSet<PackVersion> PackVersions => Set<PackVersion>();
+
     /// <summary>FR-444 <c>engine_project_moves</c>.</summary>
     public DbSet<EngineProjectMove> EngineProjectMoves => Set<EngineProjectMove>();
 
@@ -131,6 +152,14 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
         MapEnum<ProjectStatus>(configurationBuilder);
         MapEnum<Engine.Domain.Pipelines.ProjectKind>(configurationBuilder);
         MapEnum<PackKind>(configurationBuilder);
+        MapEnum<Engine.Domain.Packs.UserPackArtifactFormat>(configurationBuilder);
+        MapEnum<PackSecretProvider>(configurationBuilder);
+        MapEnum<Engine.Domain.Packs.UserPackFlowKind>(configurationBuilder);
+        MapEnum<Engine.Domain.Packs.UserPackPipelineMode>(configurationBuilder);
+        MapEnum<PackVersionState>(configurationBuilder);
+        MapEnum<Engine.Domain.Pipelines.ArtifactApproval>(configurationBuilder);
+        MapEnum<Engine.Domain.Pipelines.CascadeMode>(configurationBuilder);
+        MapEnum<Engine.Domain.Pipelines.ToolTier>(configurationBuilder);
         MapEnum<StepStatus>(configurationBuilder);
         MapEnum<StepOrigin>(configurationBuilder);
         MapEnum<BuildCheckStatus>(configurationBuilder);

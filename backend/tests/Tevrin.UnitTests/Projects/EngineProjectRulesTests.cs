@@ -11,10 +11,14 @@ public sealed class EngineProjectRulesTests
         Assert.True(EngineProjectRules.ValidateNew("Coach", null, EngineProjectSource.Official, "coach").IsSuccess);
 
     [Theory]
-    [InlineData(EngineProjectSource.Blank)]
-    [InlineData(EngineProjectSource.Import)]
-    public void FR441_blank_and_import_are_validation_until_user_packs_land(EngineProjectSource source) =>
-        AssertProblem(EngineProjectRules.ValidateNew("Coach", null, source, null), "source.type");
+    [InlineData(null)]
+    [InlineData("coach")]
+    public void FR441_a_blank_source_needs_no_pack_id(string? packId) =>
+        Assert.True(EngineProjectRules.ValidateNew("Triage", null, EngineProjectSource.Blank, packId).IsSuccess);
+
+    [Fact]
+    public void FR441_FR462_an_import_source_needs_no_pack_id() =>
+        Assert.True(EngineProjectRules.ValidateNew("Imported", null, EngineProjectSource.Import, null).IsSuccess);
 
     [Fact]
     public void FR441_a_missing_source_is_validation() =>

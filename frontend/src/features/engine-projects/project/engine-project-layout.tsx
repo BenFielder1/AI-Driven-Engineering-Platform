@@ -11,7 +11,7 @@ import { Link } from '../../../lib/navigation'
 import { useDocumentTitle } from '../../../lib/use-document-title'
 import { currentView, ProjectContext, ReleaseViewContext } from '../../projects/project-context'
 import { useProject, type Project } from '../../projects/projects-api'
-import { packScope } from './engine-project-access'
+import { packScope, pipelineProjectId } from './engine-project-access'
 
 function EngineProjectNotFound() {
   useDocumentTitle('Engine project not found')
@@ -81,7 +81,7 @@ export function EngineProjectLayout({ projectId, children }: { projectId: string
   return (
     <ProjectContext value={project.data}>
       <ReleaseViewContext value={currentView}>
-        <PipelineScopeProvider scope={scope}>
+        <PipelineScopeProvider scope={scope} projectId={pipelineProjectId(project.data)}>
           <EngineProjectHeader project={project.data} />
           {children}
         </PipelineScopeProvider>

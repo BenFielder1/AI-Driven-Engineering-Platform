@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Llm;
 
@@ -16,13 +17,16 @@ namespace Tevrin.Engine.Runtime.Agents;
 /// secret-redacted (<see cref="SecretRedaction.Redact"/>) and at most <see cref="AgentToolExecutor.MaxLoggedArgumentLength"/>
 /// characters. FR-358 (0.8.0): <see cref="Tier"/> is the called tool's registered tier at call time (<c>read</c>,
 /// <c>write</c> or <c>destructive</c>), refused calls included; <c>null</c> (left out of the JSON) for a tool the stage
-/// doesn't list, for an executor without a tier policy, and in rows written before 0.8.0.
+/// doesn't list, for an executor without a tier policy, and in rows written before 0.8.0. FR-456 (1.0.0): <see cref="Http"/>
+/// is an HTTP tool's request as sent, redacted (method, URL, headers with credentials as <c>[redacted]</c>, status, duration);
+/// <c>null</c> (left out) for other tools.
 /// </summary>
 public sealed record AgentToolCallRecord(
     string Tool,
     string Arguments,
     bool IsError,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tier = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tier = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HttpToolCallDetail? Http = null);
 
 /// <summary>
 /// FR-358: a tool a stage lists, as the runner resolves it for one call: its registered name, the bound tool, its tier in
@@ -173,7 +177,7 @@ public sealed partial class AgentToolExecutor : ILlmToolExecutor
             }
         }
 
-        Record(toolCall, result.IsError);
+        Record(toolCall, result.IsError, result.Http);
         return new LlmToolResult(toolCall.Id, result.Content, result.IsError);
     }
 
@@ -286,7 +290,7 @@ public sealed partial class AgentToolExecutor : ILlmToolExecutor
             throw;
         }
 
-        Record(toolCall, result.IsError);
+        Record(toolCall, result.IsError, result.Http);
         return new LlmToolResult(toolCall.Id, result.Content, result.IsError);
     }
 
@@ -303,8 +307,8 @@ public sealed partial class AgentToolExecutor : ILlmToolExecutor
         return new LlmToolResult(toolCall.Id, content, IsError: true);
     }
 
-    private void Record(LlmToolCall toolCall, bool isError) =>
-        _calls.Add(new AgentToolCallRecord(Shorten(toolCall.Name, MaxLoggedToolNameLength), LoggedArguments(toolCall.ArgumentsJson), isError, TierOf(toolCall)));
+    private void Record(LlmToolCall toolCall, bool isError, HttpToolCallDetail? http = null) =>
+        _calls.Add(new AgentToolCallRecord(Shorten(toolCall.Name, MaxLoggedToolNameLength), LoggedArguments(toolCall.ArgumentsJson), isError, TierOf(toolCall), http));
 
     /// <summary>FR-358: the called tool's tier as recorded (<c>null</c>: not listed, or no tier policy).</summary>
     private string? TierOf(LlmToolCall toolCall) =>
@@ -418,9 +422,10 @@ public sealed partial class AgentToolExecutor : ILlmToolExecutor
                 return await tool.InvokeAsync(args.RootElement.Clone(), cancellationToken);
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not (OperationCanceledException or Tools.ToolCallBlockedException))
         {
-            // FR-317: rethrown as is, so the run fails as 0.6.1's did (PROVIDER_ERROR, transient by exception type).
+            // FR-317: rethrown as is, so the run fails as 0.6.1's did (PROVIDER_ERROR, transient by exception type). FR-456:
+            // a blocked HTTP tool call is never a tool result: it fails the stage with TOOL_CALL_BLOCKED.
             var handled = _session.OnToolException(toolCall, ex);
             if (handled is null)
             {

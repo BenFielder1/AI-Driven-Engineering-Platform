@@ -87,7 +87,7 @@ public static partial class PipelineRunEndpoints
             return problems.FromError(created.Error!);
         }
 
-        var dto = ToVersionDto(artifacts.Find(pipelineId, key).Value.Artifact, created.Value, await CreatorNamesAsync(access, [created.Value], cancellationToken));
+        var dto = ToVersionDto((await artifacts.FindAsync(id, pipelineId, key, cancellationToken)).Value.Artifact, created.Value, await CreatorNamesAsync(access, [created.Value], cancellationToken));
         return TypedResults.Created($"/api/projects/{id}/pipelines/{pipelineId}/artifacts/{key}", dto);
     }
 
@@ -106,7 +106,7 @@ public static partial class PipelineRunEndpoints
             return problems.FromError(locked.Error!);
         }
 
-        return TypedResults.Ok(ToVersionDto(artifacts.Find(pipelineId, key).Value.Artifact, locked.Value, await CreatorNamesAsync(access, [locked.Value], cancellationToken)));
+        return TypedResults.Ok(ToVersionDto((await artifacts.FindAsync(id, pipelineId, key, cancellationToken)).Value.Artifact, locked.Value, await CreatorNamesAsync(access, [locked.Value], cancellationToken)));
     }
 
     /// <summary>FR-372: the display names of the people who created <paramref name="versions"/>.</summary>

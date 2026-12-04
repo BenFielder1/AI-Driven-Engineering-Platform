@@ -2,8 +2,9 @@ import { http, HttpResponse } from 'msw'
 
 import type { Schemas } from '../../../api/client'
 import type { ProjectRole } from '../../../lib/permissions'
-import { antiforgeryFailure, currentUser, unauthenticated } from '../auth'
+import { antiforgeryFailure, currentUser, nextId, unauthenticated } from '../auth'
 import { problem } from '../problem'
+import { createUserPack } from '../user-pack-store'
 import { record, validation } from './access'
 import { projectDto, seedProject, slugify } from './model'
 import type { StoredProject } from './store'
@@ -81,7 +82,7 @@ export const engineProjectHandlers = [
     }
     return HttpResponse.json<Schemas['PackSummaryDto'][]>(kind === 'user' ? [] : officialPackCatalog())
   }),
-  // FR-441: create an engine project. Until PR 3 only `source: { type: "official", packId }` is accepted.
+  // FR-441: create an engine project: from an official pack, or (PR 3) blank or for an import, with an empty user pack.
   http.post('*/api/engine-projects', async ({ request }) => {
     const user = currentUser()
     if (!user) {
@@ -103,19 +104,38 @@ export const engineProjectHandlers = [
     if (description.length > DESCRIPTION_MAX) {
       errors.description = [`Use at most ${String(DESCRIPTION_MAX)} characters.`]
     }
-    if (body?.source.type !== 'official') {
-      errors['source.type'] = ['Only official packs can be used for now.']
-    } else if (!body.source.packId?.trim()) {
+    const type = body?.source.type
+    if (type !== 'official' && type !== 'blank' && type !== 'import') {
+      errors['source.type'] = ['Choose blank, official or import.']
+    } else if (type === 'official' && !body?.source.packId?.trim()) {
       errors['source.packId'] = ['Choose an official pack.']
     }
     if (Object.keys(errors).length > 0) {
       return validation(errors)
     }
+    const now = new Date().toISOString()
+    if (type !== 'official') {
+      // FR-452: a blank or imported project owns a user pack titled after it (no slug until published).
+      const pack = { id: nextId(), kind: 'user' as const, slug: null, title: name }
+      const project = seedProject({
+        idea: '',
+        stackPacks: [],
+        slug: slugify(name),
+        name,
+        description: description || null,
+        kind: 'engine',
+        pack,
+        createdAt: now,
+        updatedAt: now,
+        members: [{ userId: user.id, role: 'owner' }],
+      })
+      createUserPack(project.id, { id: pack.id, title: name })
+      return HttpResponse.json<Schemas['ProjectDto']>(projectDto(project, user.id), { status: 201 })
+    }
     const packId = body?.source.packId?.trim() ?? ''
     if (!officialPack(packId)) {
       return problem(404, 'NOT_FOUND', 'The pack was not found.')
     }
-    const now = new Date().toISOString()
     const project = seedEngineProject({
       name,
       description: description || null,

@@ -37,6 +37,8 @@ export interface ShellNav {
   engineProjectName: string | undefined
   /** FR-451: the engine project runs an official pack, so its Pack page is in the nav. */
   engineOfficialPack: boolean
+  /** FR-452: the engine project owns a user pack, so the Pack builder pages are in the nav. */
+  engineUserPack: boolean
   /** SPEC §2: the viewer manages the engine project's triggers (Owner, or an Admin), so Triggers is in the nav. */
   engineTriggers: boolean
 }
@@ -70,6 +72,7 @@ export function useShellNav(user: User): ShellNav {
     engineProjectId,
     engineProjectName: loadedEngine?.name,
     engineOfficialPack: loadedEngine?.pack?.kind === 'official',
+    engineUserPack: loadedEngine?.pack?.kind === 'user',
     engineTriggers: loadedEngine !== undefined && effectiveProjectRole(user, loadedEngine.myRole) === 'owner',
   }
 }

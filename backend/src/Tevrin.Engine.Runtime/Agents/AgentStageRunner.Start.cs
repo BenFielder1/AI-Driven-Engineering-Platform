@@ -4,6 +4,7 @@ using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Llm;
@@ -190,6 +191,11 @@ public sealed partial class AgentStageRunner
     /// </summary>
     private List<StageTool> StageTools(AgentAttempt attempt)
     {
+        if (UserPackIds.IsUserPack(attempt.PackId))
+        {
+            return UserPackStageTools(attempt);
+        }
+
         var registry = registryHost.Registry;
         var maxTier = ToolTierRules.MaxTierOf(attempt.Stage.ToolPolicy);
         var tools = new List<StageTool>(attempt.Agent.Tools.Count);
@@ -203,6 +209,47 @@ public sealed partial class AgentStageRunner
             }
 
             tools.Add(new StageTool(name, tool, tier, registry?.IsExternal(PipelineComponentKind.Tool, name) ?? false));
+        }
+
+        return tools;
+    }
+
+    /// <summary>
+    /// FR-456, FR-464 (1.0.0): a user pack's tools come from the run's pinned version (its snapshot: key, description,
+    /// schema, request and tier, never a secret value) and run through the one HTTP tool executor
+    /// (<see cref="Tools.HttpAgentTool"/>); none is external. Their secrets are read from the pack by name at call time
+    /// (<see cref="Tools.IPackSecretSource"/>).
+    /// </summary>
+    private List<StageTool> UserPackStageTools(AgentAttempt attempt)
+    {
+        if (attempt.Agent.Tools.Count == 0)
+        {
+            return [];
+        }
+
+        if (userPacks is null || !userPacks.TryGet(attempt.PackId, out var version))
+        {
+            throw Permanent("The run's pack version isn't loaded, so its tools can't run.");
+        }
+
+        var caller = services.GetService(typeof(Tools.HttpToolCaller)) as Tools.HttpToolCaller
+            ?? throw Permanent("HTTP tools aren't available on this host.");
+        var source = services.GetService(typeof(Tools.IPackSecretSource)) as Tools.IPackSecretSource;
+        var run = attempt.Run;
+        Tools.PackSecretLookup secrets = (names, token) => source is null
+            ? Task.FromResult<IReadOnlyDictionary<string, PackSecretValue>>(new Dictionary<string, PackSecretValue>(StringComparer.Ordinal))
+            : source.GetAsync(run, names, token);
+        var maxTier = ToolTierRules.MaxTierOf(attempt.Stage.ToolPolicy);
+        var tools = new List<StageTool>(attempt.Agent.Tools.Count);
+        foreach (var name in attempt.Agent.Tools)
+        {
+            var tool = version.Tools.GetValueOrDefault(name) ?? throw Permanent($"Tool '{name}' is not in the pack version.");
+            if (!ToolTierRules.IsOffered(maxTier, tool.Tier))
+            {
+                LogToolNotOffered(logger, run.Id, attempt.Stage.Id, attempt.Agent.Key, name, tool.Tier.ToWire(), maxTier.ToWire());
+            }
+
+            tools.Add(new StageTool(name, new Tools.HttpAgentTool(tool, caller, secrets), tool.Tier, External: false));
         }
 
         return tools;

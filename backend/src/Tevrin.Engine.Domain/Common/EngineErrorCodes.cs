@@ -75,4 +75,29 @@ public static class EngineErrorCodes
     /// <summary>FR-443, §4.101, §6 (409, 1.0.0): the pipeline can't run on this kind of project (a non-SDLC pipeline on an SDLC
     /// project or on an engine project bound to another pack; the SDLC pipeline on an engine project).</summary>
     public const string ProjectKindMismatch = "PROJECT_KIND_MISMATCH";
+
+    /// <summary>FR-452, §4.103, §6 (409, 1.0.0): a count or size limit of a user pack was reached; the detail names it.</summary>
+    public const string LimitExceeded = "LIMIT_EXCEEDED";
+
+    /// <summary>FR-479, §4.103, §6 (409, 1.0.0): the pack slug is in use or reserved.</summary>
+    public const string PackSlugTaken = "PACK_SLUG_TAKEN";
+
+    /// <summary>FR-466, FR-479, §6 (409, 1.0.0): the pack has validation errors, so it can't run or be published; the
+    /// details list the diagnostics.</summary>
+    public const string PackInvalid = "PACK_INVALID";
+
+    /// <summary>FR-462, §4.103, §6 (400, 1.0.0): a pack upload failed one or more checks; the problem lists every one as
+    /// <c>problems: [{ path, message }]</c> and nothing is changed.</summary>
+    public const string ImportInvalid = "IMPORT_INVALID";
+
+    /// <summary>FR-456, FR-457, §4.107, §6 (400 on a tool test; a stage error at run time, 1.0.0): a tool call targeted an
+    /// address that isn't allowed (not public, a denied host); no request was sent.</summary>
+    public const string ToolCallBlocked = "TOOL_CALL_BLOCKED";
+
+    /// <summary>FR-456, §4.107, §6 (a tool result, not HTTP, 1.0.0): the tool's response was over 256 KB.</summary>
+    public const string ToolResponseTooLarge = "TOOL_RESPONSE_TOO_LARGE";
+
+    /// <summary>FR-455, §4.122 (409 on a tool test; a stage error at run time): a call needs a pack secret that has no value,
+    /// or whose value isn't confirmed for the request's host. Nothing was sent.</summary>
+    public const string SecretRequired = "SECRET_REQUIRED";
 }

@@ -38,7 +38,7 @@ public sealed partial class EngineRunDriver
 
         if (artifact is { Format: ArtifactFormat.Json, Schema: { } schema })
         {
-            var packId = (await definitions.ResolveAsync(run.DefinitionHash, cancellationToken))?.PackId
+            var packId = (await definitions.ResolveAsync(run, cancellationToken))?.PackId
                 ?? throw new JobFailedException($"Pipeline run {run.Id} is pinned to a definition this build can't run.", transient: false, EngineErrorCodes.DefinitionUnavailable);
             var errors = schemas.Validate(packId, schema, content);
             if (errors.Count > 0)

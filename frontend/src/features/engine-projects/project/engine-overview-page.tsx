@@ -14,7 +14,8 @@ import { StartRunAction } from '../../../engine/run-control/run-control-actions'
 import { formatDateTime } from '../../../lib/format'
 import { Link, useNavigate } from '../../../lib/navigation'
 import { useDocumentTitle } from '../../../lib/use-document-title'
-import { engineRoutes, isOfficialPack, useEngineProject } from './engine-project-access'
+import { UserPackCard } from '../../pack-builder/pack-summary'
+import { engineRoutes, isOfficialPack, isUserPack, useEngineProject } from './engine-project-access'
 import { LATEST_RUNS, nextStep } from './next-step'
 
 function RunLink({ projectId, run, children }: { projectId: string; run: PipelineRun; children: ReactNode }) {
@@ -63,6 +64,10 @@ function NextStepCard({ runs }: { runs: readonly PipelineRun[] }) {
 function PackCard() {
   const { project } = useEngineProject()
   const pipelines = useScopedPipelines()
+  if (isUserPack(project)) {
+    // FR-452, FR-462: the project's own pack, with its builder pages and Export / Import.
+    return <UserPackCard />
+  }
   return (
     <Section
       id="engine-pack"

@@ -19,6 +19,18 @@ public static class PipelineServiceCollectionExtensions
         services.TryAddSingleton(sp => sp.GetRequiredService<PipelineRegistryHost>().GetRegistry());
         services.TryAddSingleton<PipelineDefinitionsHealthCheck>();
         services.AddHostedService<PipelineRegistryStartup>();
+
+        // FR-464 (1.0.0): the database pack source (the host registers its Packs.IUserPackStore; without one there are no
+        // user packs).
+        services.TryAddSingleton<Packs.UserPackVersionCache>();
+        services.TryAddScoped<Packs.UserPackRuns>();
+
+        // FR-456 (1.0.0): the one executor of user packs' HTTP tools, with the real resolver and pinned-address transport
+        // (tests replace both). The host binds Tools:Http and registers its Tools.IPackSecretSource.
+        services.AddOptions<Tools.HttpToolOptions>();
+        services.TryAddSingleton<Tools.IHostAddressResolver, Tools.DnsHostAddressResolver>();
+        services.TryAddSingleton<Tools.IHttpToolTransport, Tools.SocketsHttpToolTransport>();
+        services.TryAddSingleton<Tools.HttpToolCaller>();
         return services;
     }
 

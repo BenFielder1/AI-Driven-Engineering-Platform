@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Persistence;
 
@@ -31,8 +32,34 @@ public sealed record ResolvedDefinition(string Hash, string PackId, PipelineDefi
 /// registered, or when every guard, handler and tool it names is registered in this build (§6
 /// <c>DEFINITION_UNAVAILABLE</c>).
 /// </summary>
-public sealed class PipelineDefinitionResolver(PipelineRegistryHost registryHost, IEngineDbContext db, PipelineDefinitionCache cache)
+public sealed class PipelineDefinitionResolver(
+    PipelineRegistryHost registryHost, IEngineDbContext db, PipelineDefinitionCache cache, Packs.UserPackRuns? userPacks = null)
 {
+    /// <summary>
+    /// FR-464 (1.0.0): <paramref name="run"/>'s pinned definition. A run of a user pack resolves from its pinned version's
+    /// snapshot only (definition, and through <see cref="ResolvedDefinition.PackId"/> its prompts and schemas), so editing
+    /// the pack never changes it; <c>null</c> when the version is missing, doesn't match its hash or doesn't hold the run's
+    /// pipeline at the run's hash. Every other run resolves by hash (<see cref="ResolveAsync(string, CancellationToken)"/>).
+    /// </summary>
+    public async Task<ResolvedDefinition?> ResolveAsync(PipelineRun run, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        if (run.PackVersionId is not { } versionId)
+        {
+            return await ResolveAsync(run.DefinitionHash, cancellationToken);
+        }
+
+        if (userPacks is null || await userPacks.LoadVersionAsync(versionId, cancellationToken) is not { } version
+            || !version.Pipelines.TryGetValue(run.PipelineId, out var loaded)
+            || !string.Equals(loaded.Hash, run.DefinitionHash, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        // A user pack names no guard or handler, and its tools come from its version (M91), so it is always runnable.
+        return new ResolvedDefinition(run.DefinitionHash, version.EnginePackId, loaded.Definition!, true);
+    }
+
     /// <summary>The definition with <paramref name="hash"/>, or <c>null</c> when it is neither registered nor stored
     /// (or the stored row doesn't match its hash or doesn't parse).</summary>
     public async Task<ResolvedDefinition?> ResolveAsync(string hash, CancellationToken cancellationToken)

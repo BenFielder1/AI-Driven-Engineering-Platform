@@ -7,6 +7,7 @@ using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Domain.Triggers;
+using Tevrin.Engine.Runtime.Packs;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Engine.Runtime.Runs;
@@ -36,7 +37,8 @@ public sealed partial class PipelineWebhooks(
     ISecretProtector protector,
     TimeProvider time,
     ILogger<PipelineWebhooks> logger,
-    IProjectPackBindings? bindings = null)
+    IProjectPackBindings? bindings = null,
+    UserPackRuns? userPacks = null)
 {
     public const string SecretPrefix = "whsec_";
 
@@ -54,7 +56,7 @@ public sealed partial class PipelineWebhooks(
 
     public async Task<Result<CreatedWebhook>> CreateAsync(Guid projectId, string pipelineId, Guid? userId, CancellationToken cancellationToken)
     {
-        var pipeline = await TriggerChecks.PipelineForAsync(registry, bindings, projectId, pipelineId, TriggerKind.Webhook, cancellationToken);
+        var pipeline = await TriggerChecks.PipelineForAsync(registry, bindings, projectId, pipelineId, TriggerKind.Webhook, cancellationToken, userPacks);
         if (pipeline.IsFailure)
         {
             return Result.Failure<CreatedWebhook>(pipeline.Error!);
@@ -215,7 +217,8 @@ public sealed partial class PipelineWebhooks(
 
     private async Task<Result<WebhookReceipt>> HandleAsync(PipelineWebhook webhook, byte[] body, CancellationToken cancellationToken)
     {
-        var pipeline = TriggerChecks.Pipeline(registry, webhook.PipelineId, TriggerKind.Webhook);
+        var found = await TriggerChecks.FindAsync(registry, userPacks, webhook.ProjectId, webhook.PipelineId, cancellationToken);
+        var pipeline = found.IsFailure ? found : TriggerChecks.Pipeline(found.Value, TriggerKind.Webhook);
         if (pipeline.IsFailure)
         {
             return Result.Failure<WebhookReceipt>(pipeline.Error!);

@@ -18,8 +18,9 @@ describe('FR-447: the SDLC Pipeline tab is gone', () => {
   })
 
   it('FR447_route_parity: no app path or page serves /projects/{id}/pipeline', () => {
-    expect(appPaths.filter((p) => p.includes('/pipeline'))).toEqual([])
-    expect(pageFiles.filter((f) => f.includes('/pipeline/'))).toEqual([])
+    // Engine projects have a Pipelines builder page (FR-459); only SDLC project paths are checked here.
+    expect(appPaths.filter((p) => p.startsWith('/projects/') && p.includes('/pipeline'))).toEqual([])
+    expect(pageFiles.filter((f) => f.includes('[projectId]') && f.includes('/pipeline/'))).toEqual([])
   })
 
   it('FR447_no_nav_item: the project sidebar has no Pipeline item', async () => {

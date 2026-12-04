@@ -1,7 +1,8 @@
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
 
 import { api, type Schemas } from '../../api/client'
-import { unwrap } from './hooks'
+import { definitionQuery, unwrap } from './hooks'
+import { usePipelineProjectId } from './scope-context'
 import { engineKeys } from './keys'
 import type { PipelineDefinition, PipelineRun, PipelineSummary } from './types'
 
@@ -13,13 +14,14 @@ const asInputs = (inputs: Record<string, unknown>): InputsBody => inputs as Inpu
 
 /** FR-362: the definitions of the given pipelines (each at its registered hash), sharing the definition cache. */
 export function usePipelineDefinitions(pipelines: readonly PipelineSummary[]) {
+  const projectId = usePipelineProjectId()
   return useQueries({
     queries: pipelines.map((p) => ({
-      queryKey: engineKeys.definition(p.id, p.hash),
+      queryKey: engineKeys.definition(p.id, p.hash, projectId),
       queryFn: async ({ signal }: { signal: AbortSignal }) =>
         unwrap(
           await api.GET('/api/pipelines/{pipelineId}/definitions/{hash}', {
-            params: { path: { pipelineId: p.id, hash: p.hash } },
+            params: { path: { pipelineId: p.id, hash: p.hash }, query: definitionQuery(projectId) },
             signal,
           }),
         ),

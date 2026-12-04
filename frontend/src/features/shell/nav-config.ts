@@ -38,6 +38,7 @@ import {
   Users,
   ShieldCheck,
   Workflow,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -74,7 +75,7 @@ export interface NavItem {
 }
 
 export interface NavSection {
-  key: 'workspace' | 'admin' | 'lifecycle' | 'project' | 'engine-project'
+  key: 'workspace' | 'admin' | 'lifecycle' | 'project' | 'engine-project' | 'pack-builder'
   /** Section label (11 px uppercase); the palette uses it as the group name. */
   label: string
   items: readonly NavItem[]
@@ -265,25 +266,40 @@ const ENGINE_PROJECT: NavSection = {
 /** FR-451: an official pack's read-only page (its graph, schemas and gates), before Settings. */
 const ENGINE_PACK_ITEM: NavItem = { key: 'engine-pack', label: 'Pack', to: '/engine/$id/pack', icon: Package, keywords: ['official', 'graph', 'schemas', 'gates'] }
 
+/** FR-453, FR-454, FR-455, FR-458, FR-459: a user pack's builder pages, in their own section after the engine project's. */
+const PACK_BUILDER: NavSection = {
+  key: 'pack-builder',
+  label: 'Pack builder',
+  items: [
+    { key: 'pack-agents', label: 'Agents', to: '/engine/$id/agents', icon: Bot, keywords: ['prompt', 'model', 'builder'] },
+    { key: 'pack-templates', label: 'Artefact templates', to: '/engine/$id/templates', icon: FileText, keywords: ['artifacts', 'schema', 'json', 'markdown'] },
+    { key: 'pack-tools', label: 'Tools', to: '/engine/$id/tools', icon: Wrench, keywords: ['http', 'api', 'secrets', 'tier', 'test call'] },
+    { key: 'pack-flows', label: 'Flows', to: '/engine/$id/flows', icon: Users, keywords: ['conversation', 'debate', 'ensemble', 'map', 'variants'] },
+    { key: 'pack-pipelines', label: 'Pipelines', to: '/engine/$id/pipelines', icon: ListTree, keywords: ['yaml', 'definition', 'stages'] },
+  ],
+}
+
 /** What decides the optional engine project items. */
 export interface EngineProjectNavOptions {
   /** FR-451: the project runs an official pack, so its Pack page shows (before Settings). */
   officialPack?: boolean
+  /** FR-452: the project owns a user pack, so the Pack builder section shows. */
+  userPack?: boolean
   /** SPEC §2: Triggers is for Owners (and Admins); `false` hides it. Shown when omitted (breadcrumbs, route lookup). */
   triggers?: boolean
 }
 
 /**
  * Sidebar / drawer sections inside an engine project (FR-445, FR-446): Overview, Runs, Project artifacts, Triggers
- * (Owner), Pack (official pack) and Settings. This is the engine project's only page nav, as Project is an SDLC
- * project's.
+ * (Owner), Pack (official pack) and Settings, then for a user pack the Pack builder (FR-453–FR-459). This is the engine
+ * project's only page nav, as Project is an SDLC project's.
  */
 export function engineProjectSections(options: EngineProjectNavOptions = {}): NavSection[] {
   const items = ENGINE_PROJECT.items.filter((item) => item.key !== 'engine-triggers' || options.triggers !== false)
   if (options.officialPack) {
     items.splice(items.length - 1, 0, ENGINE_PACK_ITEM)
   }
-  return [{ ...ENGINE_PROJECT, items }]
+  return options.userPack ? [{ ...ENGINE_PROJECT, items }, PACK_BUILDER] : [{ ...ENGINE_PROJECT, items }]
 }
 
 /** Routes that aren't sidebar items but are in the palette and breadcrumbs. */
@@ -343,7 +359,7 @@ export function findNavItem(pathname: string, viewer: NavViewer): FoundItem | un
   const candidates: FoundItem[] = projectId
     ? projectSections({ deploymentsEnabled: true, migrationsEnabled: true, analysisEnabled: true }).flatMap((section) => section.items.map((item) => ({ item, section })))
     : engineProjectId
-      ? engineProjectSections({ officialPack: true }).flatMap((section) => section.items.map((item) => ({ item, section })))
+      ? engineProjectSections({ officialPack: true, userPack: true }).flatMap((section) => section.items.map((item) => ({ item, section })))
       : [
         ...workspaceSections(viewer).flatMap((section) => section.items.map((item) => ({ item, section }))),
         ...EXTRA_ITEMS.map((item) => ({ item, section: null })),
@@ -405,7 +421,12 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
       const rest = pathname.slice(href.length).split('/').filter(Boolean)
       if (rest.length > 0) {
         const section = found.item.key === 'engine-settings' ? parseSettingsTab(rest[0]) : undefined
-        crumbs.push(section ? { label: settingsTabLabels[section] } : { label: 'Run', href: `${href}/${rest[0] ?? ''}` })
+        if (found.section?.key === 'pack-builder') {
+          // A builder component's editor: its key.
+          crumbs.push({ label: decodeURIComponent(rest[0] ?? '') })
+        } else {
+          crumbs.push(section ? { label: settingsTabLabels[section] } : { label: 'Run', href: `${href}/${rest[0] ?? ''}` })
+        }
         if (found.item.key === 'engine-runs' && rest[1] === 'replay') {
           crumbs.push({ label: 'Replay' })
         }
@@ -478,7 +499,7 @@ export function paletteEntries(
     }
   }
   if (engineProject) {
-    for (const section of engineProjectSections({ officialPack: engineProject.officialPack, triggers: engineProject.triggers })) {
+    for (const section of engineProjectSections({ officialPack: engineProject.officialPack, userPack: engineProject.userPack, triggers: engineProject.triggers })) {
       for (const item of section.items) {
         add(item, `${engineProject.name} · ${section.label}`, { engineProjectId: engineProject.id })
       }

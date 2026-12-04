@@ -211,7 +211,7 @@ public sealed class EngineRunControl(
             return Result.Failure<Artifact>(new DomainError(EngineErrorCodes.NotFound, $"'{key}' is not an input of this run's pipeline."));
         }
 
-        var packId = registry.TryGet(run.PipelineId, out var loaded) ? loaded.PackId : (await definitions.ResolveAsync(run.DefinitionHash, cancellationToken))!.PackId;
+        var packId = run.PackVersionId is null && registry.TryGet(run.PipelineId, out var loaded) ? loaded.PackId : (await definitions.ResolveAsync(run, cancellationToken))!.PackId;
         var content = RunInputs.Content(artifact, value, packId, schemas);
         if (content.IsFailure)
         {
@@ -451,7 +451,7 @@ public sealed class EngineRunControl(
             return (null, RunControlErrors.NotActive());
         }
 
-        var resolved = await definitions.ResolveAsync(run.DefinitionHash, cancellationToken);
+        var resolved = await definitions.ResolveAsync(run, cancellationToken);
         return resolved is { Available: true }
             ? (resolved.Definition, null)
             : (null, new DomainError(EngineErrorCodes.DefinitionUnavailable, "This run uses a pipeline definition this version of Tevrin can't run."));

@@ -34,6 +34,10 @@ Server settings use Tevrin names since 0.8.0 (for example `ConnectionStrings__Te
 | `Auth:RateLimits:LoginPerMinute` | Login attempts per IP per minute | `5` | no |
 | `Auth:RateLimits:RegisterPerMinute` | Registrations per IP per minute | `5` | no |
 | `Auth:RateLimits:WebhookPerMinute` | Pipeline webhook calls (`POST /api/hooks/pipelines/{id}`) per IP per minute | `120` | no |
+| `Auth:RateLimits:ToolTestPerMinute` | Pack tool test calls (`POST …/pack/tools/{key}/test`) per user per minute | `10` | no |
+| `Auth:RateLimits:PipelineValidatePerMinute` | Pack pipeline validations (`POST …/pack/pipelines/{key}/validate`) per user per minute | `120` | no |
+| `Tools:Http:AllowPrivateNetworks` | Lets user-pack HTTP tools call private addresses. Development only | `false` | no |
+| `Tools:Http:DeniedHosts` | Extra hosts user-pack HTTP tools may not call | empty | no |
 | `Live:AllowedOrigins` (`Live__AllowedOrigins__0`, ...) | Extra browser origins allowed on the SignalR hub | empty | no |
 | `Jobs:Enabled` | Run the background job worker | `true` | no |
 | `Jobs:PollInterval` | Idle poll interval | `00:00:02` | no |

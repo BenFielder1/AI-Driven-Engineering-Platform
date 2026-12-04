@@ -7,6 +7,7 @@ using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Agents;
 using Tevrin.Engine.Runtime.Jobs;
+using Tevrin.Engine.Runtime.Packs;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Engine.Runtime.Pipelines;
 
@@ -29,7 +30,8 @@ public sealed record StartPipelineRun(
 /// FR-331, D-0.8.0-18: starts engine-controlled runs, for the start endpoint and (from step c) schedule and webhook
 /// triggers. The open-run check and the insert run in one transaction under a transaction-scoped advisory lock on
 /// (project, pipeline) (<see cref="RunStartLock"/>), so two concurrent starts give one run. FR-443: the kind rule is
-/// checked through the host's <see cref="IProjectPackBindings"/> (when it registers one) for every start.
+/// checked through the host's <see cref="IProjectPackBindings"/> (when it registers one) for every start. FR-466 (1.0.0): a
+/// pipeline id no pack registers is looked up in the project's own user pack (<see cref="UserPackRuns"/>): a draft run.
 /// </summary>
 public sealed class PipelineRunStarter(
     IEngineDbContext db,
@@ -37,7 +39,8 @@ public sealed class PipelineRunStarter(
     ArtifactSchemas schemas,
     JobEnqueuer jobs,
     TimeProvider time,
-    IProjectPackBindings? bindings = null)
+    IProjectPackBindings? bindings = null,
+    UserPackRuns? userPacks = null)
 {
     /// <summary>
     /// Creates the run (no subject, pinned to the pipeline's current definition hash, at its first start stage, checkpoint 1),
@@ -51,16 +54,39 @@ public sealed class PipelineRunStarter(
     public async Task<Result<PipelineRun>> StartAsync(StartPipelineRun request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!registry.TryGet(request.PipelineId, out var loaded) || loaded.Definition is not { } definition)
+        LoadedPipelineDefinition loaded;
+        UserPackDraftRun? draft = null;
+        if (registry.TryGet(request.PipelineId, out var registered) && registered.Definition is not null)
         {
-            return Result.Failure<PipelineRun>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{request.PipelineId}' was not found."));
+            loaded = registered;
+
+            // FR-443: before the run-control check, so the SDLC pipeline on an engine project is a kind mismatch (and an
+            // official pipeline on a user pack's project).
+            if (await ProjectKindCheck.CheckAsync(bindings, request.ProjectId, loaded, cancellationToken) is { } mismatch)
+            {
+                return Result.Failure<PipelineRun>(mismatch);
+            }
+        }
+        else
+        {
+            // FR-466: a pipeline of the project's own user pack, compiled now (PACK_INVALID with every diagnostic). Its id
+            // is a key of that pack, so it is looked up only for that project: elsewhere it is NOT_FOUND.
+            var prepared = userPacks is null ? null : await userPacks.PrepareDraftAsync(request.ProjectId, request.PipelineId, cancellationToken);
+            if (prepared is null)
+            {
+                return Result.Failure<PipelineRun>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{request.PipelineId}' was not found."));
+            }
+
+            if (prepared.IsFailure)
+            {
+                return Result.Failure<PipelineRun>(prepared.Error!);
+            }
+
+            draft = prepared.Value;
+            loaded = draft.Pipeline;
         }
 
-        // FR-443: before the run-control check, so the SDLC pipeline on an engine project is a kind mismatch.
-        if (await ProjectKindCheck.CheckAsync(bindings, request.ProjectId, loaded, cancellationToken) is { } mismatch)
-        {
-            return Result.Failure<PipelineRun>(mismatch);
-        }
+        var definition = loaded.Definition!;
 
         if (loaded.RunControl == RunControl.Host)
         {
@@ -115,6 +141,9 @@ public sealed class PipelineRunStarter(
         }
 
         await StoredDefinitions.StoreForEngineAsync(db, loaded, now, cancellationToken);
+
+        // FR-463, FR-464: a draft run pins its snapshot, stored as a draft version when its hash isn't yet.
+        Guid? packVersionId = draft is null ? null : await userPacks!.StoreDraftAsync(draft, now, cancellationToken);
         var state = PipelineStateMachine.Start(definition, definition.Start[0]);
         var run = new PipelineRun
         {
@@ -130,6 +159,7 @@ public sealed class PipelineRunStarter(
             Iterations = state.Iterations,
             PinnedArtifacts = pins.Value,
             StartedAt = now,
+            PackVersionId = packVersionId,
         };
         db.PipelineRuns.Add(run);
         foreach (var (artifact, content) in contents)

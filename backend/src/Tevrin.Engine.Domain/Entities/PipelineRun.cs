@@ -81,6 +81,12 @@ public sealed class PipelineRun
 
     public DateTimeOffset? CompletedAt { get; set; }
 
+    /// <summary>
+    /// FR-464 (1.0.0): the user pack version a run of a user pack is pinned to; its definition, prompts and schemas come
+    /// from that version's snapshot only. <c>null</c> for official packs and the SDLC.
+    /// </summary>
+    public Guid? PackVersionId { get; init; }
+
     /// <summary>Optimistic concurrency token (PostgreSQL <c>xmin</c>).</summary>
     public uint RowVersion { get; set; }
 }

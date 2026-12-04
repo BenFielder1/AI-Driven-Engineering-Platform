@@ -15,7 +15,13 @@ namespace Tevrin.Engine.Runtime.Runs;
 /// endpoints (one history per project, no run and no release version); a run pins the newest locked version of each at
 /// its start, and every stage of the run reads the pinned version (<see cref="PinnedAsync"/>).
 /// </summary>
-public sealed class ProjectArtifacts(IEngineDbContext db, PipelineRegistry registry, ArtifactSchemas schemas, TimeProvider time)
+public sealed class ProjectArtifacts(
+    IEngineDbContext db,
+    PipelineRegistry registry,
+    ArtifactSchemas schemas,
+    TimeProvider time,
+    Packs.UserPackRuns? userPacks = null,
+    PipelineDefinitionResolver? definitions = null)
 {
     /// <summary>
     /// The pins of a new run of <paramref name="definition"/> in <paramref name="projectId"/>
@@ -62,7 +68,7 @@ public sealed class ProjectArtifacts(IEngineDbContext db, PipelineRegistry regis
     public async Task<Result<(ArtifactDefinition Artifact, IReadOnlyList<Artifact> Versions)>> ListAsync(
         Guid projectId, string pipelineId, string key, CancellationToken cancellationToken)
     {
-        var found = Find(pipelineId, key);
+        var found = await FindAsync(projectId, pipelineId, key, cancellationToken);
         if (found.IsFailure)
         {
             return Result.Failure<(ArtifactDefinition, IReadOnlyList<Artifact>)>(found.Error!);
@@ -79,7 +85,7 @@ public sealed class ProjectArtifacts(IEngineDbContext db, PipelineRegistry regis
     public async Task<Result<Artifact>> CreateAsync(
         Guid projectId, string pipelineId, string key, JsonElement value, Guid? userId, CancellationToken cancellationToken)
     {
-        var found = Find(pipelineId, key);
+        var found = await FindAsync(projectId, pipelineId, key, cancellationToken);
         if (found.IsFailure)
         {
             return Result.Failure<Artifact>(found.Error!);
@@ -142,7 +148,7 @@ public sealed class ProjectArtifacts(IEngineDbContext db, PipelineRegistry regis
     public async Task<Result<Artifact>> LockAsync(
         Guid projectId, string pipelineId, string key, int version, Guid? userId, CancellationToken cancellationToken)
     {
-        var found = Find(pipelineId, key);
+        var found = await FindAsync(projectId, pipelineId, key, cancellationToken);
         if (found.IsFailure)
         {
             return Result.Failure<Artifact>(found.Error!);
@@ -174,6 +180,45 @@ public sealed class ProjectArtifacts(IEngineDbContext db, PipelineRegistry regis
 
     private IQueryable<Artifact> Versions(Guid projectId, string key) =>
         db.Artifacts.Where(a => a.ProjectId == projectId && a.Scope == ArtifactScope.Project && a.Type == key);
+
+    /// <summary>
+    /// FR-466 (1.0.0): the project-scope artifact <paramref name="key"/> of <paramref name="pipelineId"/> as
+    /// <paramref name="projectId"/> sees it: a registered pipeline's (<see cref="Find"/>), else a pipeline of the project's
+    /// own user pack: its draft as it compiles now (that version's templates and schemas), or when the draft doesn't
+    /// compile, the version the project's newest run of it pinned. Else <c>NOT_FOUND</c>.
+    /// </summary>
+    public async Task<Result<(ArtifactDefinition Artifact, string PackId)>> FindAsync(
+        Guid projectId, string pipelineId, string key, CancellationToken cancellationToken)
+    {
+        var registered = Find(pipelineId, key);
+        if (registered.IsSuccess || userPacks is null || registry.TryGet(pipelineId, out _))
+        {
+            return registered;
+        }
+
+        PipelineDefinition? definition = null;
+        string? packId = null;
+        var draft = await userPacks.PrepareDraftAsync(projectId, pipelineId, cancellationToken);
+        if (draft is { IsSuccess: true })
+        {
+            (definition, packId) = (draft.Value.Pipeline.Definition, draft.Value.Version.EnginePackId);
+        }
+        else if (draft is not null && definitions is not null)
+        {
+            var run = await db.PipelineRuns.AsNoTracking()
+                .Where(r => r.ProjectId == projectId && r.PipelineId == pipelineId && r.PackVersionId != null)
+                .OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (run is not null && await definitions.ResolveAsync(run, cancellationToken) is { } resolved)
+            {
+                (definition, packId) = (resolved.Definition, resolved.PackId);
+            }
+        }
+
+        return definition?.FindArtifact(key) is { Scope: ArtifactScope.Project } artifact
+            ? Result.Success((artifact, packId!))
+            : registered;
+    }
 
     /// <summary>The project-scope artifact <paramref name="key"/> of a registered pipeline, and its pack; else <c>NOT_FOUND</c>.</summary>
     public Result<(ArtifactDefinition Artifact, string PackId)> Find(string pipelineId, string key)

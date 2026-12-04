@@ -181,7 +181,10 @@ export const pipelineGraphHandlers = [
   http.get('*/api/pipelines/:pipelineId/definitions/:hash/graph', async ({ request, params }) => {
     const pipelineId = String(params.pipelineId)
     const hash = String(params.hash)
-    const response = await fetch(new URL(`/api/pipelines/${encodeURIComponent(pipelineId)}/definitions/${encodeURIComponent(hash)}`, request.url), {
+    // The same query (FR-466: `projectId` reads a user pack's draft definitions).
+    const definitionUrl = new URL(`/api/pipelines/${encodeURIComponent(pipelineId)}/definitions/${encodeURIComponent(hash)}`, request.url)
+    definitionUrl.search = new URL(request.url).search
+    const response = await fetch(definitionUrl, {
       headers: request.headers,
     })
     if (!response.ok) {

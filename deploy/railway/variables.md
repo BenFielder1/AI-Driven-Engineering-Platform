@@ -27,6 +27,8 @@ of every API key are in the [README configuration reference](../../README.md#con
 | `DataProtection__KeysPath` | literal | `/data/keys` | yes | On the `api-data` volume. **Back it up** (see README) |
 | `DataProtection__ApplicationName` | literal | `aide` | yes | Never change it: the key ring is bound to it. Kept as `aide` through the 0.8.0 rename (D-0.8.0-16) |
 | `Auth__Cookie__SecurePolicy` | literal | `Always` | yes | §8 security |
+| `Tools__Http__AllowPrivateNetworks` | literal | unset (`false`) | no | 1.0.0 FR-456: keep unset. `true` lets user-pack HTTP tools call private addresses; only `appsettings.Development.json` sets it |
+| `Tools__Http__DeniedHosts__0` … | literal | unset | no | 1.0.0 FR-456: extra hosts user-pack HTTP tools may not call, one per index |
 | `Seed__Enabled` | literal | `false` | yes | FR-108. No seed admin on Railway: register the first Admin yourself |
 | `Telemetry__ConsoleExporter` | literal | `false` | yes | JSON logs only |
 | `ConnectionStrings__Tevrin` | reference | `Host=${{postgres.PGHOST}};Port=${{postgres.PGPORT}};Database=${{postgres.PGDATABASE}};Username=${{postgres.PGUSER}};Password=${{postgres.PGPASSWORD}}` | yes | D-V3-9. Private network. Used by the app and by the pre-deploy migration bundle. Since 0.9.0 the app no longer reads the pre-0.8.0 name and refuses to start if only that name is set (FR-368); `railway config plan` shows a leftover one for removal |

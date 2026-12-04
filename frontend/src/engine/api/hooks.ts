@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { toApiError } from '../../lib/errors'
 import { engineKeys } from './keys'
+import { usePipelineProjectId } from './scope-context'
 import type { MapItemStatus, PipelineSummary } from './types'
 
 /** The data of an openapi-fetch result, or the API error (ProblemDetails → `ApiError`, mapped to copy in lib/errors). */
@@ -18,24 +19,30 @@ export const TIMELINE_PAGE_SIZE = 50
 
 /**
  * FR-299: the registered pipelines. FR-446, FR-451: `scope` keeps only the pipelines a project may run (its pack's);
- * hosts pass it through `PipelineScopeProvider` (api/pipeline-scope.tsx) rather than here.
+ * hosts pass it through `PipelineScopeProvider` (api/pipeline-scope.tsx) rather than here. FR-466: with `projectId`
+ * the list is read through that project (a user pack's draft pipelines that compile).
  */
-export function usePipelines(scope?: (pipeline: PipelineSummary) => boolean) {
+export function usePipelines(scope?: (pipeline: PipelineSummary) => boolean, projectId: string | null = null) {
   return useQuery({
-    queryKey: engineKeys.pipelines(),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/pipelines', { signal })),
+    queryKey: projectId === null ? engineKeys.pipelines() : engineKeys.projectPipelines(projectId),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/pipelines', { params: { query: projectId === null ? {} : { projectId } }, signal })),
     select: scope ? (list: PipelineSummary[]) => list.filter(scope) : undefined,
   })
 }
 
+/** FR-466: the `projectId` query of a definition read (a user pack's draft is readable only through its project). */
+export const definitionQuery = (projectId: string | null) => (projectId === null ? {} : { projectId })
+
 /** FR-299: a run's pinned definition. Definitions are immutable per hash, so they never go stale. */
 export function usePipelineDefinition(pipelineId: string | undefined, hash: string | undefined) {
+  const projectId = usePipelineProjectId()
   return useQuery({
-    queryKey: engineKeys.definition(pipelineId ?? '', hash ?? ''),
+    queryKey: engineKeys.definition(pipelineId ?? '', hash ?? '', projectId),
     queryFn: async ({ signal }) =>
       unwrap(
         await api.GET('/api/pipelines/{pipelineId}/definitions/{hash}', {
-          params: { path: { pipelineId: pipelineId ?? '', hash: hash ?? '' } },
+          params: { path: { pipelineId: pipelineId ?? '', hash: hash ?? '' }, query: definitionQuery(projectId) },
           signal,
         }),
       ),
@@ -46,12 +53,13 @@ export function usePipelineDefinition(pipelineId: string | undefined, hash: stri
 
 /** FR-449, FR-450: a definition's graph. Like the definition, it never changes for a hash, so it never goes stale. */
 export function useDefinitionGraph(pipelineId: string | undefined, hash: string | undefined) {
+  const projectId = usePipelineProjectId()
   return useQuery({
-    queryKey: engineKeys.definitionGraph(pipelineId ?? '', hash ?? ''),
+    queryKey: engineKeys.definitionGraph(pipelineId ?? '', hash ?? '', projectId),
     queryFn: async ({ signal }) =>
       unwrap(
         await api.GET('/api/pipelines/{pipelineId}/definitions/{hash}/graph', {
-          params: { path: { pipelineId: pipelineId ?? '', hash: hash ?? '' } },
+          params: { path: { pipelineId: pipelineId ?? '', hash: hash ?? '' }, query: definitionQuery(projectId) },
           signal,
         }),
       ),

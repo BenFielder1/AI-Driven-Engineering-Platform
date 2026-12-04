@@ -28,6 +28,8 @@ import { reviewHandlers } from './review'
 import { runHandlers } from './runs'
 import { stackHandlers } from './stack'
 import { trackerHandlers } from './trackers'
+import { userPackToolHandlers } from './user-pack-tools'
+import { userPackHandlers } from './user-packs'
 import { versionHandlers } from './versions'
 
 export const handlers = [
@@ -37,6 +39,11 @@ export const handlers = [
   ...projectHandlers,
   // 1.0.0 FR-441: POST /api/engine-projects.
   ...engineProjectHandlers,
+  // 1.0.0 FR-452–FR-466: the user pack API, a user pack's draft pipelines and PACK_INVALID (before the registry
+  // and run-control handlers, which they fall through to for every other project).
+  ...userPackHandlers,
+  // 1.0.0 FR-455, FR-457: a user pack's secrets and the tool test.
+  ...userPackToolHandlers,
   ...connectionHandlers,
   ...llmHandlers,
   ...platformConnectionHandlers,

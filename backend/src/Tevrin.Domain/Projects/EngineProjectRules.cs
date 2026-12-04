@@ -5,7 +5,7 @@ namespace Tevrin.Domain.Projects;
 /// <summary>FR-441 (1.0.0): where a new engine project's pack comes from.</summary>
 public enum EngineProjectSource
 {
-    /// <summary>An empty user pack (PR 3, FR-452).</summary>
+    /// <summary>An empty user pack (FR-452), titled after the project.</summary>
     Blank = 0,
 
     /// <summary>One of the official packs, by its id (<c>packId</c>).</summary>
@@ -33,8 +33,9 @@ public static class EngineProjectRules
 
     /// <summary>
     /// FR-441: a new engine project needs a non-blank name (at most 100 characters), an optional description (at most
-    /// 2,000) and a source. Until PR 3 adds user packs only <see cref="EngineProjectSource.Official"/> is accepted, and it
-    /// needs a <c>packId</c>; <c>blank</c> and <c>import</c> are <c>VALIDATION</c> on <c>source.type</c> (PR 2 decision).
+    /// 2,000) and a source. <see cref="EngineProjectSource.Official"/> needs a <c>packId</c>;
+    /// <see cref="EngineProjectSource.Blank"/> (1.0.0 PR 3) and <see cref="EngineProjectSource.Import"/> (M90: an empty user
+    /// pack the client then fills with <c>POST …/pack/import</c>, FR-462) need nothing more (a <c>packId</c> is ignored).
     /// </summary>
     public static Result ValidateNew(string? name, string? description, EngineProjectSource? source, string? packId)
     {
@@ -64,10 +65,10 @@ public static class EngineProjectRules
             case EngineProjectSource.Official when packId!.Trim().Length > PackIdMaxLength:
                 problems.Add($"source.packId: Use at most {PackIdMaxLength} characters.");
                 break;
-            case EngineProjectSource.Official:
+            case EngineProjectSource.Official or EngineProjectSource.Blank or EngineProjectSource.Import:
                 break;
             default:
-                problems.Add("source.type: Only official packs can be used for now.");
+                problems.Add("source.type: Choose blank, official or import.");
                 break;
         }
 

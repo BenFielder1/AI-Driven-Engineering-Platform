@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Tevrin.Domain.Entities;
+using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Infrastructure.Persistence.Identity;
 
 namespace Tevrin.Infrastructure.Persistence.Configurations;
@@ -24,11 +25,183 @@ internal sealed class PackRecordConfiguration : IEntityTypeConfiguration<PackRec
         builder.HasIndex(p => p.Slug).IsUnique().HasFilter("slug IS NOT NULL");
         builder.HasIndex(p => p.ProjectId).IsUnique().HasFilter("project_id IS NOT NULL");
 
-        // The authoring project (PR 3); deleting it leaves the pack's row, unbound (PR 3 decides what a user pack's
-        // deletion does to the projects that run it).
-        builder.HasOne<Project>().WithMany().HasForeignKey(p => p.ProjectId).OnDelete(DeleteBehavior.SetNull);
+        // FR-452 (PR 3): a user pack belongs to its authoring engine project and goes with it (with its components and
+        // versions). The delete is still refused while another project runs the pack (projects.pack_id, RESTRICT) or any
+        // other project's run pins one of its versions (pipeline_runs.pack_version_id). Official packs have no project.
+        builder.HasOne<Project>().WithMany().HasForeignKey(p => p.ProjectId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(p => p.CreatedBy).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(p => p.CreatedBy);
+    }
+}
+
+/// <summary>FR-453, §5 <c>pack_agents</c>: unique key per pack; goes with the pack.</summary>
+internal sealed class PackAgentConfiguration : IEntityTypeConfiguration<PackAgent>
+{
+    public void Configure(EntityTypeBuilder<PackAgent> builder)
+    {
+        builder.ToTable("pack_agents");
+        builder.HasKey(a => a.Id);
+        builder.Property(a => a.Id).ValueGeneratedNever();
+        builder.Property(a => a.Key).HasMaxLength(PackComponentLimits.KeyMaxLength).IsRequired();
+        builder.Property(a => a.Title).HasMaxLength(PackComponentLimits.TitleMaxLength).IsRequired();
+        builder.Property(a => a.Description).HasColumnType("text").IsRequired();
+        builder.Property(a => a.Prompt).HasMaxLength(PackComponentLimits.PromptMaxLength).IsRequired();
+        builder.Property(a => a.PromptVersion).HasDefaultValue(1).HasSentinel(0).IsRequired();
+        builder.Property(a => a.Model).HasMaxLength(PackComponentLimits.ModelMaxLength);
+        builder.Property(a => a.Tools).HasJsonbConversion().IsRequired();
+        builder.Property(a => a.RowVersion).IsXminRowVersion();
+
+        builder.HasIndex(a => new { a.PackId, a.Key }).IsUnique();
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(a => a.PackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>FR-454, §5 <c>pack_artifact_templates</c>: unique key per pack; goes with the pack.</summary>
+internal sealed class PackArtifactTemplateConfiguration : IEntityTypeConfiguration<PackArtifactTemplate>
+{
+    public void Configure(EntityTypeBuilder<PackArtifactTemplate> builder)
+    {
+        builder.ToTable("pack_artifact_templates");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+        builder.Property(t => t.Key).HasMaxLength(PackComponentLimits.KeyMaxLength).IsRequired();
+        builder.Property(t => t.Title).HasMaxLength(PackComponentLimits.TitleMaxLength).IsRequired();
+        builder.Property(t => t.Format).IsRequired();
+        builder.Property(t => t.Schema).HasColumnType("jsonb");
+        builder.Property(t => t.Skeleton).HasColumnType("text");
+        builder.Property(t => t.Approval).IsRequired();
+        builder.Property(t => t.Cascade).IsRequired();
+        builder.Property(t => t.Scope).IsRequired();
+        builder.Property(t => t.RowVersion).IsXminRowVersion();
+
+        builder.HasIndex(t => new { t.PackId, t.Key }).IsUnique();
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(t => t.PackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>FR-455, §4.107, §5 <c>pack_tools</c>: unique key per pack; goes with the pack.</summary>
+internal sealed class PackToolConfiguration : IEntityTypeConfiguration<PackTool>
+{
+    public void Configure(EntityTypeBuilder<PackTool> builder)
+    {
+        builder.ToTable("pack_tools", t => t.HasCheckConstraint(
+            "ck_pack_tools_method", "method IN ('GET', 'POST', 'PUT', 'PATCH', 'DELETE')"));
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+        builder.Property(t => t.Key).HasMaxLength(PackComponentLimits.KeyMaxLength).IsRequired();
+        builder.Property(t => t.Title).HasMaxLength(PackComponentLimits.TitleMaxLength).IsRequired();
+        builder.Property(t => t.Description).HasColumnType("text").IsRequired();
+        builder.Property(t => t.InputSchema).HasColumnType("jsonb").IsRequired();
+        builder.Property(t => t.Method).HasMaxLength(PackComponentLimits.HttpMethodMaxLength).IsRequired();
+        builder.Property(t => t.Url).HasMaxLength(PackComponentLimits.UrlMaxLength).IsRequired();
+        builder.Property(t => t.Headers).HasJsonbConversion().IsRequired();
+        builder.Property(t => t.Tier).IsRequired();
+        builder.Property(t => t.RowVersion).IsXminRowVersion();
+
+        builder.HasIndex(t => new { t.PackId, t.Key }).IsUnique();
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(t => t.PackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>
+/// FR-455, §5 <c>pack_secrets</c>: unique name per pack; goes with the pack. The value is stored like every other secret:
+/// Data Protection ciphertext in a <c>text</c> column, with its last 4 characters beside it.
+/// </summary>
+internal sealed class PackSecretConfiguration : IEntityTypeConfiguration<PackSecret>
+{
+    public void Configure(EntityTypeBuilder<PackSecret> builder)
+    {
+        builder.ToTable("pack_secrets");
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.Property(s => s.Name).HasMaxLength(PackComponentLimits.SecretNameMaxLength).IsRequired();
+        builder.Property(s => s.Description).HasColumnType("text");
+        builder.Property(s => s.ProvidedBy).IsRequired();
+        builder.Property(s => s.ValueEncrypted).HasColumnType("text");
+        builder.Property(s => s.Last4).HasColumnType("text");
+        builder.Property(s => s.ConfirmedHosts).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired(); // FR-455, M91
+
+        builder.HasIndex(s => new { s.PackId, s.Name }).IsUnique();
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(s => s.PackId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UpdatedBy).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(s => s.UpdatedBy);
+    }
+}
+
+/// <summary>FR-458, §5 <c>pack_flows</c>: unique key per pack; goes with the pack.</summary>
+internal sealed class PackFlowConfiguration : IEntityTypeConfiguration<PackFlow>
+{
+    public void Configure(EntityTypeBuilder<PackFlow> builder)
+    {
+        builder.ToTable("pack_flows");
+        builder.HasKey(f => f.Id);
+        builder.Property(f => f.Id).ValueGeneratedNever();
+        builder.Property(f => f.Key).HasMaxLength(PackComponentLimits.KeyMaxLength).IsRequired();
+        builder.Property(f => f.Title).HasMaxLength(PackComponentLimits.TitleMaxLength).IsRequired();
+        builder.Property(f => f.Kind).IsRequired();
+        builder.Property(f => f.Config).HasColumnType("jsonb").IsRequired();
+        builder.Property(f => f.RowVersion).IsXminRowVersion();
+
+        builder.HasIndex(f => new { f.PackId, f.Key }).IsUnique();
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(f => f.PackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>FR-459, §5 <c>pack_pipelines</c>: unique key per pack; goes with the pack.</summary>
+internal sealed class PackPipelineConfiguration : IEntityTypeConfiguration<PackPipeline>
+{
+    public void Configure(EntityTypeBuilder<PackPipeline> builder)
+    {
+        builder.ToTable("pack_pipelines");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.Key).HasMaxLength(PackComponentLimits.KeyMaxLength).IsRequired();
+        builder.Property(p => p.Title).HasMaxLength(PackComponentLimits.TitleMaxLength).IsRequired();
+        builder.Property(p => p.Mode).IsRequired();
+        builder.Property(p => p.Canvas).HasColumnType("jsonb");
+        builder.Property(p => p.Yaml).HasColumnType("text");
+        builder.Property(p => p.RowVersion).IsXminRowVersion();
+
+        builder.HasIndex(p => new { p.PackId, p.Key }).IsUnique();
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(p => p.PackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>
+/// FR-463, §4.104, §5 <c>pack_versions</c>: a published version number is unique per pack; a draft is stored once per
+/// content hash (published versions always get their own row, so the hash index is partial). A draft has no version
+/// number and every other state has one. The versions go with their pack (its authoring project's delete), which a run
+/// pinning one of them still refuses (<c>pipeline_runs.pack_version_id</c>).
+/// </summary>
+internal sealed class PackVersionConfiguration : IEntityTypeConfiguration<PackVersion>
+{
+    public void Configure(EntityTypeBuilder<PackVersion> builder)
+    {
+        builder.ToTable("pack_versions", t => t.HasCheckConstraint(
+            "ck_pack_versions_state_version", "(state = 'draft') = (version IS NULL)"));
+        builder.HasKey(v => v.Id);
+        builder.Property(v => v.Id).ValueGeneratedNever();
+        builder.Property(v => v.State).IsRequired();
+        builder.Property(v => v.Version).HasMaxLength(PackComponentLimits.VersionMaxLength);
+        builder.Property(v => v.ContentHash).HasMaxLength(PackComponentLimits.ContentHashLength).IsFixedLength().IsRequired();
+        builder.Property(v => v.Snapshot).HasColumnType("jsonb").IsRequired();
+        builder.Property(v => v.Notes).HasColumnType("text");
+
+        builder.HasIndex(v => new { v.PackId, v.Version })
+            .IsUnique()
+            .HasFilter("version IS NOT NULL")
+            .HasDatabaseName("ux_pack_versions_pack_id_version");
+        builder.HasIndex(v => new { v.PackId, v.ContentHash })
+            .IsUnique()
+            .HasFilter("state = 'draft'")
+            .HasDatabaseName("ux_pack_versions_pack_id_content_hash_draft");
+
+        // The pack's versions, newest first (and the pack cascade).
+        builder.HasIndex(v => new { v.PackId, v.CreatedAt }).IsDescending(false, true);
+
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(v => v.PackId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(v => v.PublishedBy).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(v => v.PublishedBy);
     }
 }
 
