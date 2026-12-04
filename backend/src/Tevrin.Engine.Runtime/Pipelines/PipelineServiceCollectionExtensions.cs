@@ -19,6 +19,11 @@ public static class PipelineServiceCollectionExtensions
         services.TryAddSingleton(sp => sp.GetRequiredService<PipelineRegistryHost>().GetRegistry());
         services.TryAddSingleton<PipelineDefinitionsHealthCheck>();
         services.AddHostedService<PipelineRegistryStartup>();
+
+        // FR-464 (1.0.0): the database pack source (the host registers its Packs.IUserPackStore; without one there are no
+        // user packs).
+        services.TryAddSingleton<Packs.UserPackVersionCache>();
+        services.TryAddScoped<Packs.UserPackRuns>();
         return services;
     }
 

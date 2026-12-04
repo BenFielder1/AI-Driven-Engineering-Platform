@@ -86,13 +86,30 @@ public static class DefinitionErrorCodes
     /// <summary>FR-373 (0.9.0): an outcome metric name that is missing, not a lower-case name or declared twice.</summary>
     public const string OutcomeMetric = "DEF_OUTCOME_METRIC";
 
-    /// <summary>Every code, in §4.49 table order.</summary>
+    /// <summary>FR-465, §4.105 (1.0.0): a user pack's definition names a guard or a handler (<c>handler:</c>,
+    /// <c>handlers:</c>, a <c>guard</c> in <c>requires</c>, <c>validate</c>, <c>veto</c>, <c>stop</c> or
+    /// <c>aggregate.disagreement</c>, <c>map.handler</c>, <c>reduce.handler</c>).</summary>
+    public const string UserPackCode = "DEF_USER_PACK_CODE";
+
+    /// <summary>FR-465, §4.105: a user pack's definition names a tool, agent prompt or artefact the pack doesn't own, or
+    /// its pipeline id isn't the expected one or equals an official pipeline id.</summary>
+    public const string UserPackReference = "DEF_USER_PACK_REFERENCE";
+
+    /// <summary>FR-465, §4.105: a field a user pack may not use (<c>job_type</c> other than <c>agent.run</c>,
+    /// <c>enqueue_on_enter</c>, <c>settings</c>, <c>concurrency.exclusive</c>, <c>status_changes</c>).</summary>
+    public const string UserPackField = "DEF_USER_PACK_FIELD";
+
+    /// <summary>FR-465, §4.105: a user pack's definition is over one of the §4.105 limits.</summary>
+    public const string UserPackLimit = "DEF_USER_PACK_LIMIT";
+
+    /// <summary>Every code, in §4.49 table order, then the §4.105 user-pack codes.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         Parse, DuplicateId, UnknownStage, UnknownArtifact, UnknownStatus, UnknownGuard, UnknownHandler, UnknownTool,
         UnknownJobType, StageKind, UnreachableStage, UncappedLoop, LoopForward, SchemaNotFound, ArtifactNoProducer,
         UnknownSetting, TriggerNotSupported, UnknownPrompt, ScopeInput, BranchInput, RouteTarget, ToolTier,
         FanOutAgent, FollowUpStage, MapSource, ConversationParticipants, OutcomeTarget, OutcomeKind, OutcomeMetric, FollowUpRepeat,
+        UserPackCode, UserPackReference, UserPackField, UserPackLimit,
     ];
 
     /// <summary>

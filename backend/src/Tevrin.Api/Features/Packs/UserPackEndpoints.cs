@@ -1,0 +1,133 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Tevrin.Api.Auth;
+using Tevrin.Api.Errors;
+using Tevrin.Domain.Access;
+using Tevrin.Domain.Common;
+using Tevrin.Engine.Domain.Common;
+
+namespace Tevrin.Api.Features.Packs;
+
+/// <summary>
+/// FR-452–FR-459 (1.0.0, M89): an engine project's own user pack and its components (§6). Viewers read; Contributors and
+/// above write (<see cref="ProjectAction.CreateDraft"/>). Writes send the row's <c>version</c> (409 <c>CONFLICT</c> when
+/// stale); a full pack is 409 <c>LIMIT_EXCEEDED</c>; a bad key 400 <c>VALIDATION</c>; a project without a user pack of its
+/// own 409 <c>PROJECT_KIND_MISMATCH</c>. Tools and secrets (M91), uploads, import and export (M90) come later.
+/// </summary>
+public static class UserPackEndpoints
+{
+    private const string Route = "/api/engine-projects/{id:guid}/pack";
+
+    public static IEndpointRouteBuilder MapUserPackEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup(Route).WithTags("User packs").RequireAuthorization();
+
+        Describe<UserPackDto>(group.MapGet("", (Guid id, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
+                Run(access, id, ProjectAction.View, () => editor.GetPackAsync(id, ct), ct)),
+            "GetUserPack", "FR-452: the project's own user pack with its component counts (Viewer+).");
+        Describe<UserPackDto>(group.MapPatch("", (Guid id, UpdateUserPackRequest request, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
+                Run(access, id, ProjectAction.CreateDraft, () => editor.UpdatePackAsync(id, request, ct), ct)),
+            "UpdateUserPack", "FR-452: rename the pack (Contributor+); send its version.");
+
+        MapComponent<PackAgentDto, CreatePackAgentRequest, UpdatePackAgentRequest>(
+            group, "agents", "PackAgent", "PackAgents", "FR-453: agents; a changed prompt raises promptVersion by one",
+            (e, id, ct) => e.ListAgentsAsync(id, ct), (e, id, k, ct) => e.GetAgentAsync(id, k, ct), (e, id, r, ct) => e.CreateAgentAsync(id, r, ct),
+            (e, id, k, r, ct) => e.UpdateAgentAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeleteAgentAsync(id, k, v, ct), d => d.Key);
+        MapComponent<PackArtifactTemplateDto, CreatePackArtifactTemplateRequest, UpdatePackArtifactTemplateRequest>(
+            group, "artifacts", "PackArtifactTemplate", "PackArtifactTemplates", "FR-454: artefact templates; a json template's schema must be valid JSON Schema (draft 2020-12)",
+            (e, id, ct) => e.ListArtifactsAsync(id, ct), (e, id, k, ct) => e.GetArtifactAsync(id, k, ct), (e, id, r, ct) => e.CreateArtifactAsync(id, r, ct),
+            (e, id, k, r, ct) => e.UpdateArtifactAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeleteArtifactAsync(id, k, v, ct), d => d.Key);
+        MapComponent<PackFlowDto, CreatePackFlowRequest, UpdatePackFlowRequest>(
+            group, "flows", "PackFlow", "PackFlows", "FR-458: communication flows; config is a JSON object",
+            (e, id, ct) => e.ListFlowsAsync(id, ct), (e, id, k, ct) => e.GetFlowAsync(id, k, ct), (e, id, r, ct) => e.CreateFlowAsync(id, r, ct),
+            (e, id, k, r, ct) => e.UpdateFlowAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeleteFlowAsync(id, k, v, ct), d => d.Key);
+        MapComponent<UserPackPipelineDto, CreatePackPipelineRequest, UpdatePackPipelineRequest>(
+            group, "pipelines", "PackPipeline", "PackPipelines", "FR-459: pipelines; yaml mode only until the canvas editor (canvas is 400 VALIDATION)",
+            (e, id, ct) => e.ListPipelinesAsync(id, ct), (e, id, k, ct) => e.GetPipelineAsync(id, k, ct), (e, id, r, ct) => e.CreatePipelineAsync(id, r, ct),
+            (e, id, k, r, ct) => e.UpdatePipelineAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeletePipelineAsync(id, k, v, ct), d => d.Key);
+        return app;
+    }
+
+    private static void MapComponent<TDto, TCreate, TUpdate>(
+        RouteGroupBuilder group,
+        string segment,
+        string singular,
+        string plural,
+        string summary,
+        Func<UserPackEditor, Guid, CancellationToken, Task<Result<IReadOnlyList<TDto>>>> list,
+        Func<UserPackEditor, Guid, string, CancellationToken, Task<Result<TDto>>> get,
+        Func<UserPackEditor, Guid, TCreate, CancellationToken, Task<Result<TDto>>> create,
+        Func<UserPackEditor, Guid, string, TUpdate, CancellationToken, Task<Result<TDto>>> update,
+        Func<UserPackEditor, Guid, string, uint?, CancellationToken, Task<Result>> delete,
+        Func<TDto, string> keyOf)
+        where TCreate : notnull
+        where TUpdate : notnull
+    {
+        Describe<IReadOnlyList<TDto>>(group.MapGet($"/{segment}", (Guid id, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
+                Run(access, id, ProjectAction.View, () => list(editor, id, ct), ct)),
+            $"List{plural}", $"{summary}. Lists them in key order (Viewer+).");
+        Describe<TDto>(group.MapGet($"/{segment}/{{key}}", (Guid id, string key, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
+                Run(access, id, ProjectAction.View, () => get(editor, id, key, ct), ct)),
+            $"Get{singular}", $"{summary}. One by key (Viewer+).");
+        group.MapPost($"/{segment}", async (Guid id, TCreate request, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
+                {
+                    var result = await Run(access, id, ProjectAction.CreateDraft, () => create(editor, id, request, ct), ct);
+                    return result.Result is Ok<TDto> ok
+                        ? (Results<Created<TDto>, ValidationProblem, ProblemHttpResult>)TypedResults.Created($"{Route.Replace("{id:guid}", id.ToString(), StringComparison.Ordinal)}/{segment}/{keyOf(ok.Value!)}", ok.Value)
+                        : result.Result is ValidationProblem invalid ? invalid : (ProblemHttpResult)result.Result;
+                })
+            .WithName($"Create{singular}")
+            .WithSummary($"{summary}. Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.")
+            .Produces<TDto>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        Describe<TDto>(group.MapPut($"/{segment}/{{key}}", (Guid id, string key, TUpdate request, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
+                Run(access, id, ProjectAction.CreateDraft, () => update(editor, id, key, request, ct), ct)),
+            $"Update{singular}", $"{summary}. Replaces one (Contributor+); send its version (409 CONFLICT when stale).");
+        group.MapDelete($"/{segment}/{{key}}", async (Guid id, string key, uint? version, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
+                {
+                    var grant = await access.CheckAsync(id, ProjectAction.CreateDraft, ct);
+                    var deleted = grant.IsFailure ? Result.Failure(grant.Error!) : await delete(editor, id, key, version, ct);
+                    return deleted.IsFailure
+                        ? (Results<NoContent, ValidationProblem, ProblemHttpResult>)ApiProblems.FromError(deleted.Error!)
+                        : TypedResults.NoContent();
+                })
+            .WithName($"Delete{singular}")
+            .WithSummary($"{summary}. Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it).")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    private static async Task<Results<Ok<T>, ValidationProblem, ProblemHttpResult>> Run<T>(
+        IProjectAccess access, Guid id, ProjectAction action, Func<Task<Result<T>>> run, CancellationToken cancellationToken)
+    {
+        var grant = await access.CheckAsync(id, action, cancellationToken);
+        if (grant.IsFailure)
+        {
+            return ApiProblems.FromError(grant.Error!);
+        }
+
+        var result = await run();
+        if (result.IsSuccess)
+        {
+            return TypedResults.Ok(result.Value);
+        }
+
+        return result.Error!.Code == ErrorCodes.Validation ? ApiProblems.Validation(result.Error) : ApiProblems.FromError(result.Error);
+    }
+
+    private static void Describe<T>(RouteHandlerBuilder builder, string operationId, string summary) =>
+        builder.WithName(operationId)
+            .WithSummary(summary)
+            .Produces<T>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+}

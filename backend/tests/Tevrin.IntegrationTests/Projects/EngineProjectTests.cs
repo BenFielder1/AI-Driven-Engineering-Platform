@@ -44,13 +44,10 @@ public sealed class EngineProjectTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR441_blank_and_import_are_VALIDATION_an_unknown_pack_is_NOT_FOUND_and_anonymous_is_401()
+    public async Task FR441_import_is_VALIDATION_an_unknown_pack_is_NOT_FOUND_and_anonymous_is_401()
     {
         using var owner = await ApiSession.RegisterAsync(factory);
 
-        await Problems.AssertAsync(
-            await owner.Client.PostAsJsonAsync("/api/engine-projects", new { name = "Blank", source = new { type = "blank" } }, Ct),
-            HttpStatusCode.BadRequest, ErrorCodes.Validation);
         await Problems.AssertAsync(
             await owner.Client.PostAsJsonAsync("/api/engine-projects", new { name = "Import", source = new { type = "import" } }, Ct),
             HttpStatusCode.BadRequest, ErrorCodes.Validation);

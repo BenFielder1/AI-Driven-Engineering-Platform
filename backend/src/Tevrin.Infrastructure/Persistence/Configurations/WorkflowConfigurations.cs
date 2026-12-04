@@ -42,8 +42,19 @@ internal sealed class ApprovalGateConfiguration : IEntityTypeConfiguration<Appro
 /// run belongs to a project and goes with it (FR-7).</summary>
 internal sealed class PipelineRunConfiguration : IEntityTypeConfiguration<PipelineRun>
 {
-    public void Configure(EntityTypeBuilder<PipelineRun> builder) =>
+    /// <summary>FR-464 (1.0.0): the pack version a user pack's run is pinned to (<see cref="PipelineRun.PackVersionId"/>).</summary>
+    public const string PackVersionIdProperty = nameof(PipelineRun.PackVersionId);
+
+    public void Configure(EntityTypeBuilder<PipelineRun> builder)
+    {
         builder.HasOne<Project>().WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
+
+        // FR-464, §5: null for official packs and the SDLC. A pinned version can't be deleted while a run uses it; NO ACTION
+        // (checked at the end of the statement) so the run and the version can still go in one project delete.
+        builder.Property<Guid?>(PackVersionIdProperty);
+        builder.HasOne<PackVersion>().WithMany().HasForeignKey(PackVersionIdProperty).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(PackVersionIdProperty);
+    }
 }
 
 /// <summary>FR-336: <c>pipeline_schedules</c> is configured by the engine (<see cref="TevrinEngineModel"/>); a schedule goes

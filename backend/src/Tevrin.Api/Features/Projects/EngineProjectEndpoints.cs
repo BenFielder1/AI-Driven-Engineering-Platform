@@ -24,7 +24,7 @@ public static class EngineProjectEndpoints
             .WithTags("Engine projects")
             .RequireAuthorization()
             .WithName("CreateEngineProject")
-            .WithSummary("FR-441: create an engine project (any signed-in user; the caller becomes its Owner). source is { type: official, packId } (an official pack's id, e.g. coach); blank and import come with user packs (PR 3) and give 400 VALIDATION until then. No idea, repository or SDLC run is created. 400 VALIDATION; 404 NOT_FOUND for an unknown official pack.")
+            .WithSummary("FR-441: create an engine project (any signed-in user; the caller becomes its Owner). source is { type: official, packId } (an official pack's id, e.g. coach) or { type: blank } (a new user pack titled after the project, FR-452); import comes with pack uploads and gives 400 VALIDATION until then. No idea, repository or SDLC run is created. 400 VALIDATION; 404 NOT_FOUND for an unknown official pack.")
             .Produces<ProjectDto>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -58,10 +58,12 @@ internal static class ProjectPacks
 }
 
 /// <summary>
-/// FR-441: creates an engine project in one <c>SaveChanges</c>: the project (kind <c>engine</c>, bound to the official
-/// pack), the creator's Owner membership, LLM settings (the §4.24 default for the creator, as a new SDLC project gets;
-/// none when no provider is usable, so the project reads the server default), empty notification settings and the
-/// <c>PROJECT_CREATED</c> event. No Git settings, release version, SDLC run or job.
+/// FR-441: creates an engine project: the project (kind <c>engine</c>, bound to the official pack, or to a new user pack
+/// for a blank source), the creator's Owner membership, LLM settings (the §4.24 default for the creator, as a new SDLC
+/// project gets; none when no provider is usable, so the project reads the server default), empty notification settings
+/// and the <c>PROJECT_CREATED</c> event. No Git settings, release version, SDLC run or job. FR-452: a blank source's user
+/// pack (kind <c>user</c>, no slug, titled after the project) and its project refer to each other, so they are saved in
+/// one transaction: the pack, then the project, then the pack's <c>project_id</c>.
 /// </summary>
 public sealed partial class EngineProjectCreator(TevrinDbContext db, ProjectCreator projects, TimeProvider time, ILogger<EngineProjectCreator> logger)
 {
@@ -75,16 +77,32 @@ public sealed partial class EngineProjectCreator(TevrinDbContext db, ProjectCrea
             return Result.Failure<(Project, PackRecord)>(validation.Error!);
         }
 
-        // PR 2: official packs only (validated above). The slug is citext, so the id matches case-insensitively.
-        var packId = request.Source!.PackId!.Trim();
-        var pack = await db.Packs.AsNoTracking().FirstOrDefaultAsync(p => p.Kind == PackKind.Official && p.Slug == packId, cancellationToken);
-        if (pack is null)
+        var now = time.GetUtcNow();
+        var blank = request.Source!.Type == EngineProjectSource.Blank;
+        PackRecord? pack;
+        if (blank)
         {
-            return Result.Failure<(Project, PackRecord)>(new DomainError(ErrorCodes.NotFound, "The pack was not found.") { Field = "source.packId" });
+            pack = new PackRecord { Kind = PackKind.User, Title = request.Name.Trim(), CreatedBy = ownerId, CreatedAt = now };
+        }
+        else
+        {
+            // The slug is citext, so the id matches case-insensitively.
+            var packId = request.Source.PackId!.Trim();
+            pack = await db.Packs.AsNoTracking().FirstOrDefaultAsync(p => p.Kind == PackKind.Official && p.Slug == packId, cancellationToken);
+            if (pack is null)
+            {
+                return Result.Failure<(Project, PackRecord)>(new DomainError(ErrorCodes.NotFound, "The pack was not found.") { Field = "source.packId" });
+            }
         }
 
-        var now = time.GetUtcNow();
         var description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        await using var transaction = blank ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        if (blank)
+        {
+            db.Packs.Add(pack);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         var project = new Project
         {
             Kind = ProjectKind.Engine,
@@ -116,11 +134,18 @@ public sealed partial class EngineProjectCreator(TevrinDbContext db, ProjectCrea
         db.AddEvent(
             EventTypes.ProjectCreated,
             project.Id,
-            new { projectId = project.Id, name = project.Name, actor, kind = "engine", packId = pack.Slug },
+            new { projectId = project.Id, name = project.Name, actor, kind = "engine", packId = pack.Slug, source = blank ? "blank" : "official" },
             actor,
             now);
         await db.SaveChangesAsync(cancellationToken);
-        LogCreated(logger, project.Id, pack.Slug);
+        if (transaction is not null)
+        {
+            pack.ProjectId = project.Id;
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        LogCreated(logger, project.Id, pack.Slug ?? "user");
         return Result.Success((project, pack));
     }
 

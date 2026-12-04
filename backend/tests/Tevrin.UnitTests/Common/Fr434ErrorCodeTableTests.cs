@@ -21,8 +21,9 @@ public sealed partial class Fr434ErrorCodeTableTests
         var host = Constants(typeof(ErrorCodes));
         var engine = Constants(typeof(EngineErrorCodes));
 
-        // 34 at FR-434; FR-443 (1.0.0 PR 2) adds PROJECT_KIND_MISMATCH.
-        Assert.Equal(35, engine.Count);
+        // 34 at FR-434; FR-443 (1.0.0 PR 2) adds PROJECT_KIND_MISMATCH; FR-452 (PR 3) LIMIT_EXCEEDED and PACK_SLUG_TAKEN;
+        // FR-466 PACK_INVALID.
+        Assert.Equal(38, engine.Count);
         Assert.All(engine, e => Assert.Equal(e.Value, host.GetValueOrDefault(e.Key)));
     }
 

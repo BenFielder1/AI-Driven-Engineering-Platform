@@ -362,6 +362,11 @@ public static partial class ProjectEndpoints
         {
             return ConcurrentEdit();
         }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.ForeignKeyViolation })
+        {
+            // Something outside the project still refers to it (e.g. a pack version a run elsewhere pins): 409, not 500.
+            return ApiProblems.Of(ErrorCodes.Conflict, "Something else still uses this project, so it can't be deleted yet.");
+        }
 
         workspaces.TryDelete(project.Id);
         var logger = loggers.CreateLogger(typeof(ProjectEndpoints));

@@ -26,7 +26,7 @@ public sealed partial class PipelineRunOutcomes
         var now = time.GetUtcNow();
         // The declared metrics are the run's pinned definition's; one this build can't read is DEFINITION_UNAVAILABLE (409),
         // as on the other run endpoints. Recording runs no stage, so a resolved definition needn't be runnable here.
-        if (await definitions.ResolveAsync(run.DefinitionHash, cancellationToken) is not { } resolved)
+        if (await definitions.ResolveAsync(run, cancellationToken) is not { } resolved)
         {
             return Result.Failure<OutcomeScoreDto>(new DomainError(
                 EngineErrorCodes.DefinitionUnavailable, "This run uses a pipeline definition this version of Tevrin can't run."));

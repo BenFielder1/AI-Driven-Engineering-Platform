@@ -9,6 +9,7 @@ using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Domain.Triggers;
 using Tevrin.Engine.Runtime.Agents;
 using Tevrin.Engine.Runtime.Jobs;
+using Tevrin.Engine.Runtime.Packs;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Engine.Runtime.Runs;
@@ -64,7 +65,8 @@ public sealed partial class PipelineSchedules(
     JobEnqueuer jobs,
     TimeProvider time,
     ILogger<PipelineSchedules> logger,
-    IProjectPackBindings? bindings = null)
+    IProjectPackBindings? bindings = null,
+    UserPackRuns? userPacks = null)
 {
     /// <summary>The actor of trigger events (no user).</summary>
     public const string SystemActor = "tevrin-system";
@@ -80,7 +82,7 @@ public sealed partial class PipelineSchedules(
     public async Task<Result<PipelineSchedule>> CreateAsync(CreateSchedule request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var pipeline = await TriggerChecks.PipelineForAsync(registry, bindings, request.ProjectId, request.PipelineId, TriggerKind.Schedule, cancellationToken);
+        var pipeline = await TriggerChecks.PipelineForAsync(registry, bindings, request.ProjectId, request.PipelineId, TriggerKind.Schedule, cancellationToken, userPacks);
         if (pipeline.IsFailure)
         {
             return Result.Failure<PipelineSchedule>(pipeline.Error!);
@@ -131,12 +133,15 @@ public sealed partial class PipelineSchedules(
 
         if (change.Inputs is not null)
         {
-            if (!registry.TryGet(schedule.PipelineId, out var loaded) || loaded.Definition is null)
+            var found = await TriggerChecks.FindAsync(registry, userPacks, schedule.ProjectId, schedule.PipelineId, cancellationToken);
+            if (found.IsFailure)
             {
-                return Result.Failure<PipelineSchedule>(new DomainError(EngineErrorCodes.TriggerNotSupported, "This pipeline can't be started that way."));
+                return Result.Failure<PipelineSchedule>(found.Error!.Code == EngineErrorCodes.NotFound
+                    ? new DomainError(EngineErrorCodes.TriggerNotSupported, "This pipeline can't be started that way.")
+                    : found.Error);
             }
 
-            var inputs = TriggerChecks.Inputs(loaded, change.Inputs, schemas);
+            var inputs = TriggerChecks.Inputs(found.Value, change.Inputs, schemas);
             if (inputs.IsFailure)
             {
                 return Result.Failure<PipelineSchedule>(inputs.Error!);
@@ -310,7 +315,8 @@ public sealed partial class PipelineSchedules(
     private async Task<(string Outcome, Guid? RunId, string? ErrorCode)> OnActiveAsync(
         PipelineSchedule schedule, IReadOnlyDictionary<string, JsonElement> inputs, CancellationToken cancellationToken)
     {
-        if (!registry.TryGet(schedule.PipelineId, out var loaded) || loaded.Definition is not { } definition
+        var found = await TriggerChecks.FindAsync(registry, userPacks, schedule.ProjectId, schedule.PipelineId, cancellationToken);
+        if (found.IsFailure || found.Value.Definition is not { } definition
             || definition.TriggerOf(TriggerKind.Schedule) is not { OnActive: TriggerOnActive.Submit, Input: { } key }
             || !inputs.TryGetValue(key, out var value)
             || await TriggerChecks.ActiveRunAsync(db, schedule.ProjectId, schedule.PipelineId, cancellationToken) is not { } run)
@@ -360,20 +366,52 @@ public sealed class TriggerFireJobHandler(PipelineSchedules schedules) : IJobHan
 public static class TriggerChecks
 {
     /// <summary>
-    /// FR-443: as <see cref="Pipeline"/> for a trigger being created on <paramref name="projectId"/>, after the kind rule
+    /// FR-443: as <see cref="Pipeline(PipelineRegistry, string, TriggerKind)"/> for a trigger being created on <paramref name="projectId"/>, after the kind rule
     /// (<c>PROJECT_KIND_MISMATCH</c>, checked right after <c>NOT_FOUND</c>, as a run start does).
     /// </summary>
     public static async Task<Result<LoadedPipelineDefinition>> PipelineForAsync(
-        PipelineRegistry registry, IProjectPackBindings? bindings, Guid projectId, string pipelineId, TriggerKind kind, CancellationToken cancellationToken)
+        PipelineRegistry registry, IProjectPackBindings? bindings, Guid projectId, string pipelineId, TriggerKind kind, CancellationToken cancellationToken,
+        UserPackRuns? userPacks = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        if (registry.TryGet(pipelineId, out var loaded) && loaded.Definition is not null
-            && await ProjectKindCheck.CheckAsync(bindings, projectId, loaded, cancellationToken) is { } mismatch)
+        if (registry.TryGet(pipelineId, out var loaded) && loaded.Definition is not null)
         {
-            return Result.Failure<LoadedPipelineDefinition>(mismatch);
+            if (await ProjectKindCheck.CheckAsync(bindings, projectId, loaded, cancellationToken) is { } mismatch)
+            {
+                return Result.Failure<LoadedPipelineDefinition>(mismatch);
+            }
+
+            return Pipeline(loaded, kind);
         }
 
-        return Pipeline(registry, pipelineId, kind);
+        // FR-466: a pipeline of the project's own user pack, as its current draft compiles.
+        var found = await FindAsync(registry, userPacks, projectId, pipelineId, cancellationToken);
+        return found.IsFailure ? found : Pipeline(found.Value, kind);
+    }
+
+    /// <summary>
+    /// FR-466 (1.0.0): the pipeline <paramref name="pipelineId"/> as a trigger of <paramref name="projectId"/> sees it: the
+    /// registered definition, else the project's own user pack's pipeline as its draft compiles now (<c>PACK_INVALID</c>
+    /// when it doesn't); else <c>NOT_FOUND</c>.
+    /// </summary>
+    public static async Task<Result<LoadedPipelineDefinition>> FindAsync(
+        PipelineRegistry registry, UserPackRuns? userPacks, Guid projectId, string pipelineId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        if (registry.TryGet(pipelineId, out var loaded) && loaded.Definition is not null)
+        {
+            return Result.Success(loaded);
+        }
+
+        var prepared = userPacks is null ? null : await userPacks.PrepareDraftAsync(projectId, pipelineId, cancellationToken);
+        if (prepared is null)
+        {
+            return Result.Failure<LoadedPipelineDefinition>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{pipelineId}' was not found."));
+        }
+
+        return prepared.IsFailure
+            ? Result.Failure<LoadedPipelineDefinition>(prepared.Error!)
+            : Result.Success(prepared.Value.Pipeline);
     }
 
     /// <summary>The engine-controlled pipeline declaring <paramref name="kind"/>: else <c>NOT_FOUND</c>,
@@ -381,11 +419,19 @@ public static class TriggerChecks
     public static Result<LoadedPipelineDefinition> Pipeline(PipelineRegistry registry, string pipelineId, TriggerKind kind)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        if (!registry.TryGet(pipelineId, out var loaded) || loaded.Definition is not { } definition)
+        if (!registry.TryGet(pipelineId, out var loaded) || loaded.Definition is null)
         {
             return Result.Failure<LoadedPipelineDefinition>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{pipelineId}' was not found."));
         }
 
+        return Pipeline(loaded, kind);
+    }
+
+    /// <summary>As <see cref="Pipeline(PipelineRegistry, string, TriggerKind)"/> for a pipeline already found.</summary>
+    public static Result<LoadedPipelineDefinition> Pipeline(LoadedPipelineDefinition loaded, TriggerKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(loaded);
+        var definition = loaded.Definition!;
         if (loaded.RunControl == RunControl.Host)
         {
             return Result.Failure<LoadedPipelineDefinition>(RunControlErrors.ControlledByHost());

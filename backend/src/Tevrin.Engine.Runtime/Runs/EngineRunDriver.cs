@@ -108,7 +108,7 @@ public sealed partial class EngineRunDriver(
             return;
         }
 
-        var resolved = await definitions.ResolveAsync(run.DefinitionHash, cancellationToken);
+        var resolved = await definitions.ResolveAsync(run, cancellationToken);
         if (resolved is not { Available: true })
         {
             throw new JobFailedException(

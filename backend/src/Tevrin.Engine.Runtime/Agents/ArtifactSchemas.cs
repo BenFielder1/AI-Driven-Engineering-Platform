@@ -11,9 +11,14 @@ namespace Tevrin.Engine.Runtime.Agents;
 /// one private registry under <c>https://schemas.tevrin.invalid/&lt;pack&gt;/</c>, so refs between a pack's own files
 /// resolve and nothing is fetched (singleton).
 /// </summary>
-public sealed class ArtifactSchemas(PipelineRegistry registry)
+public sealed class ArtifactSchemas(PipelineRegistry registry, Packs.UserPackVersionCache? userPacks = null)
 {
+    /// <summary>FR-464: the budget of the built user pack schemas, in characters of schema source.</summary>
+    public const long UserPackSchemaBudget = 16L * 1024 * 1024;
+
+    // The official packs are a fixed set; user pack versions grow with every draft, so theirs are size-limited.
     private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, JsonSchema>> _byPack = new(StringComparer.Ordinal);
+    private readonly Packs.SizedLruCache<string, IReadOnlyDictionary<string, JsonSchema>> _byUserPack = new(UserPackSchemaBudget, StringComparer.Ordinal);
 
     /// <summary>The schema errors of <paramref name="content"/> against <paramref name="schemaName"/> of pack
     /// <paramref name="packId"/>; empty when valid. Content that isn't JSON is one error at <c>/</c>.</summary>
@@ -54,8 +59,28 @@ public sealed class ArtifactSchemas(PipelineRegistry registry)
 
     private static string Pointer(string location) => string.IsNullOrEmpty(location) ? "/" : location;
 
-    private IReadOnlyDictionary<string, JsonSchema> SchemasOf(string packId) =>
-        _byPack.GetOrAdd(packId, id => Build(id, registry.Packs.FirstOrDefault(p => p.PackId == id)?.Schemas ?? new Dictionary<string, string>()));
+    /// <summary>FR-464: a user pack version's schemas come from its snapshot (<see cref="Packs.UserPackVersionCache"/>; its
+    /// engine pack id names its content, so they are built once); an official pack's from its registration.</summary>
+    private IReadOnlyDictionary<string, JsonSchema> SchemasOf(string packId)
+    {
+        if (Tevrin.Engine.Domain.Packs.UserPackIds.IsUserPack(packId))
+        {
+            if (userPacks is null || !userPacks.TryGet(packId, out var version))
+            {
+                // Not cached: the version is loaded (by the run's resolution) before its schemas are used.
+                return new Dictionary<string, JsonSchema>(StringComparer.Ordinal);
+            }
+
+            if (_byUserPack.TryGet(packId, out var cached))
+            {
+                return cached;
+            }
+
+            return _byUserPack.GetOrAdd(packId, Build(packId, version.Schemas), version.Schemas.Values.Sum(v => (long)v.Length));
+        }
+
+        return _byPack.GetOrAdd(packId, id => Build(id, registry.Packs.FirstOrDefault(p => p.PackId == id)?.Schemas ?? new Dictionary<string, string>()));
+    }
 
     /// <summary>Builds every schema of the pack; one that refers to another not built yet is retried after it.</summary>
     private static Dictionary<string, JsonSchema> Build(string packId, IReadOnlyDictionary<string, string> sources)

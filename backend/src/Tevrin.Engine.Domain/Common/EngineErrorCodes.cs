@@ -75,4 +75,14 @@ public static class EngineErrorCodes
     /// <summary>FR-443, §4.101, §6 (409, 1.0.0): the pipeline can't run on this kind of project (a non-SDLC pipeline on an SDLC
     /// project or on an engine project bound to another pack; the SDLC pipeline on an engine project).</summary>
     public const string ProjectKindMismatch = "PROJECT_KIND_MISMATCH";
+
+    /// <summary>FR-452, §4.103, §6 (409, 1.0.0): a count or size limit of a user pack was reached; the detail names it.</summary>
+    public const string LimitExceeded = "LIMIT_EXCEEDED";
+
+    /// <summary>FR-479, §4.103, §6 (409, 1.0.0): the pack slug is in use or reserved.</summary>
+    public const string PackSlugTaken = "PACK_SLUG_TAKEN";
+
+    /// <summary>FR-466, FR-479, §6 (409, 1.0.0): the pack has validation errors, so it can't run or be published; the
+    /// details list the diagnostics.</summary>
+    public const string PackInvalid = "PACK_INVALID";
 }

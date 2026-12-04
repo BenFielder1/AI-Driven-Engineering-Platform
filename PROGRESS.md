@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -130,9 +130,19 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] b. `DefinitionGraph.From` (pure, FR-449 domain part; started early, no contract change)
 - [x] M87 Engine project UI — FR-445–FR-448, FR-451 (047ca97; CI green: https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47183518778)
 - [x] M88 Run graph — FR-449 (endpoint), FR-450 (01bcd2c; [CI 47193917334](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47193917334))
-- [x] Build PR 2 to `main`: [#73](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/73) (CI green on 01bcd2c, run 47193917334)
+- [x] Build PR 2 to `main`: [#73](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/73) (CI green on 01bcd2c, run 47193917334), merged as f8a5d1a
 
-**PR 3–PR 6 and the release:** see SPEC §12 (M89–M106).
+**PR 3: Pack builder** (`build/tevrin-1.0.0-pack-builder`)
+- [ ] M89 Dynamic packs in the engine — FR-452, FR-463–FR-466
+  - [x] a. Data: `packs` user columns, `pack_agents`, `pack_artifact_templates`, `pack_tools`, `pack_secrets`, `pack_flows`, `pack_pipelines`, `pack_versions`, `pipeline_runs.pack_version_id` (§5)
+  - [x] b. Domain: keys and limits (§4.103), canonical snapshot and hash (§4.104), user-pack rules (§4.105, `DEF_USER_PACK_*`)
+  - [x] c. Runtime and API: blank projects get a user pack, `GET/PATCH …/pack`, component CRUD (agents, artefact templates, flows, pipelines in `yaml` mode), the database pack source, version pinning, draft runs
+- [ ] M90 Agents, artefact templates and flows — FR-453, FR-454, FR-458, FR-462
+- [ ] M91 HTTP tools — FR-455–FR-457
+- [ ] M92 Canvas — FR-459–FR-461, FR-467
+- [ ] Build PR 3 to `main`
+
+**PR 4–PR 6 and the release:** see SPEC §12 (M93–M106).
 
 ## Decisions
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
@@ -154,6 +164,12 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-03 — M87 review: an SDLC gate's "Open run" link goes to the project Overview, because an SDLC project's run is its lifecycle (there is no Pipeline tab since FR-447). The `/engine` pack-source filter (own, official) filters the loaded page only; every pack is official in PR 2, and PR 3 adds a server-side `packKind` filter with user packs. `/engine` is noindexed like the other app routes (FR-221) — Claude — SPEC updated: no
 
 - 2026-12-03 — M88: the graph components live in `src/engine/canvas/` (SPEC §7). A stage not yet entered reads "Pending", the stage table's word (FR-450 amended). Graph is the default view; the Graph/List choice is kept per browser. `@xyflow/react` 13.0.3 (MIT) loads only on the Runs and Pack pages; the layout is a small pure function (columns by longest path over success and follow-up edges). Selecting a node focuses its newest timeline entry, not the URL — Claude — SPEC updated: yes (FR-450)
+
+- 2026-12-03 — M89a: deleting an engine project deletes its user pack (`packs.project_id` cascades), and with it the components and `pack_versions`; §5's restrict on `pack_versions` would make an engine project with a draft run impossible to delete. `pipeline_runs.pack_version_id` is NO ACTION, so a version that another project's run pins still blocks the delete, while a project's own runs and versions go together. A pack bound to another project (`projects.pack_id` restrict) also blocks it. Draft snapshots are unique per (`pack_id`, `content_hash`); published versions always get their own row. Pack secret values use the Data Protection secret protectors, like LLM credentials — Claude — SPEC updated: yes (§5)
+
+- 2026-12-03 — M89b: snapshots use the definition hash's canonical JSON rules; a pipeline is hashed as its compiled definition, so canvas positions, titles and rule examples don't change the hash. Open for later milestones: the user-pack rules flag only a stage agent's `job_type` (bindings get job types from the pack source); a published id `<slug>.<key>` needs the dot allowed by the definition validator (M101); the canvas compiler writes `map.max_items` (engine default 1000, user-pack limit 200; M92); `rule:`, `compute:` and `fetch:` references are checked in PR 4 — Claude — SPEC updated: no
+
+- 2026-12-04 — M89c: a blank engine project gets a user pack (title = project name, no slug). A draft pipeline's id is its key (the user-pack rules reject official names, and it resolves only in its own project). User-pack agent bindings get job type `user-agent.<stageId>.<agentKey>`; stages still run on `stage.run`. `GET /api/pipelines`, `…/definitions/{hash}` and `…/graph` take an optional `projectId` and return a user pack's pipelines only to that project's viewers. Canvas-mode pipelines are refused (400) until M92, and agents may name only pack tools (none until M91). A pack agent's `model` applies to stage agents; `agents:` bindings use the project's LLM settings. Stored JSON (schemas, flow configs) rejects exponents, `-0`, duplicate keys and NUL characters, so jsonb keeps the snapshot hash stable. Compiled versions are cached in size-limited LRU caches — Claude — SPEC updated: no
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.

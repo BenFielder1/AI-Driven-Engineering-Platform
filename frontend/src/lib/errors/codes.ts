@@ -126,6 +126,10 @@ export const errorMessages = {
   OUTCOME_TARGET_MISSING: "This run didn't get far enough to record that outcome.",
   // 1.0.0 §6, FR-443: a pipeline runs only on a project of the matching kind (§4.101).
   PROJECT_KIND_MISMATCH: "This pipeline can't run in this project.",
+  // 1.0.0 §6, FR-452, FR-466: user pack limits, slugs and validation.
+  LIMIT_EXCEEDED: "You've reached this pack's limit. Remove something first.",
+  PACK_SLUG_TAKEN: "That name is taken. Choose another.",
+  PACK_INVALID: "Fix the pipeline's errors first.",
   // §6 "(API only)": returned to webhook callers (FR-337, §4.72), never shown in the app. The copy is for completeness.
   WEBHOOK_SIGNATURE_INVALID: "The webhook signature is missing, invalid or stale.",
   WEBHOOK_REPLAY: "This webhook delivery was already received.",

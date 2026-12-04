@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Llm;
@@ -31,7 +32,8 @@ public sealed partial class AgentStageRunner(
     IServiceProvider services,
     PipelineRegistryHost registryHost,
     ILogger<AgentStageRunner> logger,
-    TimeProvider time)
+    TimeProvider time,
+    Packs.UserPackVersionCache? userPacks = null)
 {
     /// <summary>The longest provider error stored on a run (as the SDLC's runner).</summary>
     public const int MaxErrorLength = 2000;
@@ -91,7 +93,7 @@ public sealed partial class AgentStageRunner(
         AgentStageRequest request, PipelineRun run, AgentStageExtension extension, Activity? activity, CancellationToken cancellationToken)
     {
         // FR-277: the pinned definition, registered or stored (checked against its hash) with every name it uses registered.
-        var loaded = await definitions.ResolveAsync(run.DefinitionHash, cancellationToken);
+        var loaded = await definitions.ResolveAsync(run, cancellationToken);
         if (loaded is not { Available: true })
         {
             throw new JobFailedException(
@@ -253,7 +255,10 @@ public sealed partial class AgentStageRunner(
     private PromptTemplate Template(string packId, PipelineDefinition definition, AgentStageDefinition agent)
     {
         var promptName = agent.Prompt ?? agent.Key;
-        var source = prompts.Find(packId, definition.Pipeline, promptName) ?? throw Permanent($"No prompt '{promptName}' is registered.");
+
+        // FR-464: a user pack's prompts come from its pinned version (whose agents' prompt versions the template carries).
+        var source = (UserPackIds.IsUserPack(packId) ? userPacks?.PromptOf(packId, promptName) : prompts.Find(packId, definition.Pipeline, promptName))
+            ?? throw Permanent($"No prompt '{promptName}' is registered.");
         var template = PromptTemplate.Parse(agent.Key, source);
         return template.IsSuccess ? template.Value : throw Permanent($"Prompt '{promptName}' is invalid: {template.Error!.Message}");
     }

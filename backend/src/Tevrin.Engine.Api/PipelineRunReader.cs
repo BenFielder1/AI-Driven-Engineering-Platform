@@ -43,7 +43,7 @@ public sealed class PipelineRunReader(
     public Task<ResolvedDefinition?> DefinitionAsync(PipelineRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
-        return definitions.ResolveAsync(run.DefinitionHash, cancellationToken);
+        return definitions.ResolveAsync(run, cancellationToken);
     }
 
     /// <summary>
@@ -117,6 +117,7 @@ public sealed class PipelineRunReader(
             PinnedArtifacts = [.. run.PinnedArtifacts.OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => new PipelineRunPinDto(p.Key, p.Value.ArtifactId, p.Value.Version))],
             FollowUps = definition is null ? [] : await FollowUpsAsync(run, definition, cancellationToken),
+            PackVersionId = run.PackVersionId,
         };
     }
 

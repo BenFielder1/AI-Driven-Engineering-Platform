@@ -404,6 +404,15 @@ public static class ErrorCodes
     /// <summary>FR-443, §4.101, §6 (409): the pipeline can't run on this kind of project.</summary>
     public const string ProjectKindMismatch = EngineErrorCodes.ProjectKindMismatch;
 
+    /// <summary>FR-452, §4.103, §6 (409): a user pack's count or size limit was reached; the detail names it.</summary>
+    public const string LimitExceeded = EngineErrorCodes.LimitExceeded;
+
+    /// <summary>FR-479, §4.103, §6 (409): the pack slug is in use or reserved.</summary>
+    public const string PackSlugTaken = EngineErrorCodes.PackSlugTaken;
+
+    /// <summary>FR-466, FR-479, §6 (409): the pack has validation errors, so it can't run or be published.</summary>
+    public const string PackInvalid = EngineErrorCodes.PackInvalid;
+
     /// <summary>FR-336, §6 (400): bad cron or timezone.</summary>
     public const string ScheduleInvalid = EngineErrorCodes.ScheduleInvalid;
 
@@ -550,6 +559,9 @@ public static class ErrorCodes
         [VariantChoiceInvalid] = 400,
         [OutcomeTargetMissing] = 409,
         [ProjectKindMismatch] = 409,
+        [LimitExceeded] = 409,
+        [PackSlugTaken] = 409,
+        [PackInvalid] = 409,
     };
 
     /// <summary>Every code that an endpoint can return, with its HTTP status (SPEC §6).</summary>
