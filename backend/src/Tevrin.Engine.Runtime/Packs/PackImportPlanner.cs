@@ -37,14 +37,14 @@ public sealed record PackImportPlan(
 /// </summary>
 public static class PackImportPlanner
 {
-    public static PackImportPlan Plan(UserPackContent existing, PackImport import)
+    public static PackImportPlan Plan(UserPackContent existing, PackImport import, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(existing);
         ArgumentNullException.ThrowIfNull(import);
         var problems = new List<PackImportProblem>(import.Problems);
         if (import.IsEmpty && problems.Count == 0)
         {
-            problems.Add(new PackImportProblem(string.Empty, "The upload has no agents, artefact templates, tools, flows or pipelines."));
+            problems.Add(new PackImportProblem(string.Empty, "The upload has no agents, artefact templates, tools, rules, flows or pipelines."));
         }
 
         var added = new List<PackComponentRef>();
@@ -54,14 +54,16 @@ public static class PackImportPlanner
         var templates = Merge(existing.Artifacts, a => a.Key, import.Templates, i => i.Key, PackComponentKind.ArtifactTemplate, added, replaced, Template);
         var tools = Merge(existing.Tools, t => t.Key, import.Tools, i => i.Key, PackComponentKind.Tool, added, replaced,
             (i, _) => new UserPackTool(i.Key, i.Title.Trim(), i.Description.Trim(), i.InputSchema, i.Method, i.Url, i.Headers, i.Tier ?? MinimumTier(i.Method)));
+        var rules = Merge(existing.Rules, r => r.Key, import.Rules, i => i.Key, PackComponentKind.Rule, added, replaced,
+            (i, _) => new UserPackRule(i.Key, i.Type, i.Title.Trim(), i.Definition, i.Examples ?? "[]"));
         var flows = Merge(existing.Flows, f => f.Key, import.Flows, i => i.Key, PackComponentKind.Flow, added, replaced,
             (i, _) => new UserPackFlow(i.Key, i.Title.Trim(), i.Kind, i.Config));
-        var components = existing with { Agents = agents, Artifacts = templates, Tools = tools, Flows = flows };
+        var components = existing with { Agents = agents, Artifacts = templates, Tools = tools, Rules = rules, Flows = flows };
         var pipelines = Merge(existing.Pipelines, p => p.Key, import.Pipelines, i => i.Key, PackComponentKind.Pipeline, added, replaced,
             (i, old) => i.Canvas is { } canvas
                 ? new UserPackPipeline(i.Key, (string.IsNullOrWhiteSpace(i.Title) ? old?.Title ?? i.Key : i.Title).Trim(), UserPackPipelineMode.Canvas, canvas, null)
                 : Pipeline(components, i.Key, (string.IsNullOrWhiteSpace(i.Title) ? old?.Title ?? i.Key : i.Title).Trim(), i.Yaml));
-        var merged = existing with { Agents = agents, Artifacts = templates, Tools = tools, Flows = flows, Pipelines = pipelines };
+        var merged = existing with { Agents = agents, Artifacts = templates, Tools = tools, Rules = rules, Flows = flows, Pipelines = pipelines };
 
         var toolKeys = merged.Tools.Select(t => t.Key).ToList();
         var agentKeys = merged.Agents.Select(a => a.Key).ToList();
@@ -85,6 +87,15 @@ public static class PackImportPlanner
             }
         }
 
+        // FR-513: a rule is checked as a save checks it: a definition problem is an import problem, a failing example isn't.
+        foreach (var rule in import.Rules)
+        {
+            foreach (var error in UserPackRules.Check(rule.Key, rule.Title, rule.Type, rule.Definition, rule.Examples, cancellationToken))
+            {
+                Add(problems, rule.Path, error);
+            }
+        }
+
         foreach (var flow in import.Flows)
         {
             foreach (var error in UserPackComponentChecks.Flow(flow.Title, flow.Kind, flow.Config, agentKeys))
@@ -105,6 +116,7 @@ public static class PackImportPlanner
             (PackComponentKind.Agent, existing.Agents.Count, merged.Agents.Count),
             (PackComponentKind.ArtifactTemplate, existing.Artifacts.Count, merged.Artifacts.Count),
             (PackComponentKind.Tool, existing.Tools.Count, merged.Tools.Count),
+            (PackComponentKind.Rule, existing.Rules.Count, merged.Rules.Count),
             (PackComponentKind.Flow, existing.Flows.Count, merged.Flows.Count),
             (PackComponentKind.Pipeline, existing.Pipelines.Count, merged.Pipelines.Count),
         })

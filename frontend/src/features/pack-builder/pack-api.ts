@@ -11,6 +11,8 @@ export type PackTemplate = Schemas['PackArtifactTemplateDto']
 export type PackFlow = Schemas['PackFlowDto']
 export type PackPipeline = Schemas['UserPackPipelineDto']
 export type PackTool = Schemas['PackToolDto']
+export type PackRule = Schemas['PackRuleDto']
+export type RuleType = Schemas['UserPackRuleType']
 export type ToolTier = Schemas['ToolTier']
 export type PackComponentRef = Schemas['PackComponentRefDto']
 export type PackImportProblem = Schemas['PackImportProblemDto']
@@ -18,13 +20,14 @@ export type PackImportResult = Schemas['PackImportResultDto']
 export type FlowKind = Schemas['UserPackFlowKind']
 export type TemplateFormat = Schemas['UserPackArtifactFormat']
 
-/** The component kinds the builder edits (FR-453, FR-454, FR-455, FR-458, FR-459), as the API's route segments. */
-export type ComponentKind = 'agents' | 'artifacts' | 'tools' | 'flows' | 'pipelines'
+/** The component kinds the builder edits (FR-453, FR-454, FR-455, FR-458, FR-459, FR-513), as the API's route segments. */
+export type ComponentKind = 'agents' | 'artifacts' | 'tools' | 'rules' | 'flows' | 'pipelines'
 
 interface KindTypes {
   agents: { dto: PackAgent; create: Schemas['CreatePackAgentRequest']; update: Schemas['UpdatePackAgentRequest'] }
   artifacts: { dto: PackTemplate; create: Schemas['CreatePackArtifactTemplateRequest']; update: Schemas['UpdatePackArtifactTemplateRequest'] }
   tools: { dto: PackTool; create: Schemas['CreatePackToolRequest']; update: Schemas['UpdatePackToolRequest'] }
+  rules: { dto: PackRule; create: Schemas['CreatePackRuleRequest']; update: Schemas['UpdatePackRuleRequest'] }
   flows: { dto: PackFlow; create: Schemas['CreatePackFlowRequest']; update: Schemas['UpdatePackFlowRequest'] }
   pipelines: { dto: PackPipeline; create: Schemas['CreatePackPipelineRequest']; update: Schemas['UpdatePackPipelineRequest'] }
 }
@@ -55,6 +58,7 @@ const calls = {
     agents: async (id: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/agents', path(id))),
     artifacts: async (id: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/artifacts', path(id))),
     tools: async (id: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/tools', path(id))),
+    rules: async (id: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/rules', path(id))),
     flows: async (id: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/flows', path(id))),
     pipelines: async (id: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/pipelines', path(id))),
   },
@@ -62,6 +66,7 @@ const calls = {
     agents: async (id: string, key: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/agents/{key}', pathKey(id, key))),
     artifacts: async (id: string, key: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/artifacts/{key}', pathKey(id, key))),
     tools: async (id: string, key: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/tools/{key}', pathKey(id, key))),
+    rules: async (id: string, key: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/rules/{key}', pathKey(id, key))),
     flows: async (id: string, key: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/flows/{key}', pathKey(id, key))),
     pipelines: async (id: string, key: string) => unwrap(await api.GET('/api/engine-projects/{id}/pack/pipelines/{key}', pathKey(id, key))),
   },
@@ -70,6 +75,7 @@ const calls = {
     artifacts: async (id: string, body: CreateBody<'artifacts'>) =>
       unwrap(await api.POST('/api/engine-projects/{id}/pack/artifacts', { ...path(id), body })),
     tools: async (id: string, body: CreateBody<'tools'>) => unwrap(await api.POST('/api/engine-projects/{id}/pack/tools', { ...path(id), body })),
+    rules: async (id: string, body: CreateBody<'rules'>) => unwrap(await api.POST('/api/engine-projects/{id}/pack/rules', { ...path(id), body })),
     flows: async (id: string, body: CreateBody<'flows'>) => unwrap(await api.POST('/api/engine-projects/{id}/pack/flows', { ...path(id), body })),
     pipelines: async (id: string, body: CreateBody<'pipelines'>) =>
       unwrap(await api.POST('/api/engine-projects/{id}/pack/pipelines', { ...path(id), body })),
@@ -81,6 +87,8 @@ const calls = {
       unwrap(await api.PUT('/api/engine-projects/{id}/pack/artifacts/{key}', { ...pathKey(id, key), body })),
     tools: async (id: string, key: string, body: UpdateBody<'tools'>) =>
       unwrap(await api.PUT('/api/engine-projects/{id}/pack/tools/{key}', { ...pathKey(id, key), body })),
+    rules: async (id: string, key: string, body: UpdateBody<'rules'>) =>
+      unwrap(await api.PUT('/api/engine-projects/{id}/pack/rules/{key}', { ...pathKey(id, key), body })),
     flows: async (id: string, key: string, body: UpdateBody<'flows'>) =>
       unwrap(await api.PUT('/api/engine-projects/{id}/pack/flows/{key}', { ...pathKey(id, key), body })),
     pipelines: async (id: string, key: string, body: UpdateBody<'pipelines'>) =>
@@ -95,6 +103,9 @@ const calls = {
     },
     tools: async (id: string, key: string, version: number) => {
       noContent(await api.DELETE('/api/engine-projects/{id}/pack/tools/{key}', { params: { path: { id, key }, query: { version } } }))
+    },
+    rules: async (id: string, key: string, version: number) => {
+      noContent(await api.DELETE('/api/engine-projects/{id}/pack/rules/{key}', { params: { path: { id, key }, query: { version } } }))
     },
     flows: async (id: string, key: string, version: number) => {
       noContent(await api.DELETE('/api/engine-projects/{id}/pack/flows/{key}', { params: { path: { id, key }, query: { version } } }))

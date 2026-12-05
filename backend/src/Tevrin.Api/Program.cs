@@ -241,6 +241,7 @@ app.MapProjectEndpoints();
 app.MapEngineProjectEndpoints(); // FR-441
 app.MapUserPackEndpoints(); // FR-452–FR-459
 app.MapPackEndpoints(); // FR-441, FR-451
+app.MapRuleCatalogueEndpoints(); // FR-520
 app.MapProjectMemberEndpoints();
 app.MapProjectSettingsEndpoints();
 app.MapDeploymentEndpoints();

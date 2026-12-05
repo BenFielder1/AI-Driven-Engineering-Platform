@@ -32,6 +32,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- FR-520 (1.0.0): the committed rules reference page, which RulesReferenceDocTests compares with the catalogue. -->
+    <None Include="../../../docs/reference/rules.md" Link="Docs/rules.md" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../../docs/reference/rules.md')" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 

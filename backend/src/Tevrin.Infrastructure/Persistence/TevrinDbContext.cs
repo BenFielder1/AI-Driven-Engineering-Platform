@@ -43,6 +43,9 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
     /// <summary>FR-455 <c>pack_secrets</c> (values encrypted, never returned).</summary>
     public DbSet<PackSecret> PackSecrets => Set<PackSecret>();
 
+    /// <summary>FR-513 <c>pack_rules</c> (PR 4).</summary>
+    public DbSet<PackRule> PackRules => Set<PackRule>();
+
     /// <summary>FR-458 <c>pack_flows</c>.</summary>
     public DbSet<PackFlow> PackFlows => Set<PackFlow>();
 
@@ -156,6 +159,7 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
         MapEnum<PackSecretProvider>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackFlowKind>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackPipelineMode>(configurationBuilder);
+        MapEnum<Engine.Domain.Packs.UserPackRuleType>(configurationBuilder);
         MapEnum<PackVersionState>(configurationBuilder);
         MapEnum<Engine.Domain.Pipelines.ArtifactApproval>(configurationBuilder);
         MapEnum<Engine.Domain.Pipelines.CascadeMode>(configurationBuilder);

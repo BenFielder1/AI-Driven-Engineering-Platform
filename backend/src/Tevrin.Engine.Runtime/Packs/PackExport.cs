@@ -20,7 +20,8 @@ namespace Tevrin.Engine.Runtime.Packs;
 /// definition as canonical JSON (JSON is YAML, and the loader reads it back to the same definition; positions aren't
 /// behaviour, and the import lays the canvas out again, FR-459). A canvas pipeline that doesn't compile has no definition,
 /// so its document is exported as written, as <c>pipelines/&lt;key&gt;.canvas.json</c> (with its title in the manifest),
-/// and imports back in <c>canvas</c> mode: the user's work is kept. Rules arrive in PR 4.
+/// and imports back in <c>canvas</c> mode: the user's work is kept. Rules (M94) are <c>rules/&lt;key&gt;.rule.yaml</c> with
+/// their examples, written by <see cref="RuleFiles"/>.
 /// </summary>
 public static class PackExport
 {
@@ -42,6 +43,7 @@ public static class PackExport
             .Where(a => a is { Format: UserPackArtifactFormat.Json, Schema: not null })
             .Select(a => ($"artifacts/{a.Key}{UserPackAgents.SchemaSuffix}", a.Schema!)));
         files.AddRange(content.Tools.Select(t => ($"tools/{t.Key}.tool.json", Tool(t))));
+        files.AddRange(content.Rules.Select(r => ($"rules/{r.Key}.rule.yaml", RuleFiles.Write(r))));
         files.AddRange(content.Flows.Select(f => ($"flows/{f.Key}.flow.yaml", Flow(f))));
         files.AddRange(Pipelines(content).Select(p => ($"pipelines/{p.Pipeline.Key}{(p.Document ? ".canvas.json" : ".pipeline.yaml")}", p.Text)));
         return [.. files.OrderBy(f => f.Path, StringComparer.Ordinal)];

@@ -10,7 +10,7 @@ const packLimits: Record<string, string> = {
   tools: "20 tools",
   rules: "60 rules",
   rule_checks: "20 checks per rule",
-  rule_examples: "20 examples per rule",
+  rule_examples: "20 examples per rule, and 256 KB of examples in all",
   secrets: "20 secrets",
   flows: "20 flows",
   pipelines: "5 pipelines",
@@ -76,4 +76,38 @@ const toolTestOutcomes: Record<string, string> = {
 
 export function toolTestOutcomeMessage(errorCode: string, message: string | null): string {
   return toolTestOutcomes[errorCode] ?? message ?? "The call failed.";
+}
+
+/**
+ * FR-511–FR-514, SPEC §6 (1.0.0 M94): the rule diagnostics the Rules editor and the rule tester show (`diagnostics[].code`,
+ * and the `CODE (at n): message` lines a refused save lists under each field). They are definition diagnostics, not
+ * `errorCode`s, so they live here rather than in codes.ts. FORMULA_EVAL and FORMULA_LIMIT are run-time codes in codes.ts.
+ */
+const ruleDiagnosticCopy: Record<string, string> = {
+  FORMULA_SYNTAX: "This formula can't be read. Check the brackets, quotes and operators at the marked position.",
+  FORMULA_UNKNOWN_NAME:
+    "This formula uses a name that isn't one of the rule's inputs, the check's item, or a function in the catalogue.",
+  DEF_RULE_INPUT:
+    "This rule reads an input this place can't supply, or is the wrong type of rule for it. Check the rule's inputs.",
+  RULE_EXAMPLE_FAILED:
+    "An example's findings don't match what the rule finds now. Fix the rule or the example: the pack can't run or be published until they agree.",
+  DEF_PARSE: "The rule isn't written correctly. Check its inputs, checks and examples.",
+};
+
+/** FR-514: the copy for a rule diagnostic code, or `null` when it isn't one (the API's own message is shown then). */
+export function ruleDiagnosticMessage(code: string): string | null {
+  return ruleDiagnosticCopy[code] ?? null;
+}
+
+/**
+ * FR-514: the copy of a rule test the API refused. 429 RATE_LIMITED names the wait; anything else is the code's usual
+ * copy.
+ */
+export function ruleTestErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.errorCode === "RATE_LIMITED") {
+    const s = error.retryAfterSeconds;
+    const wait = s ? `Wait ${String(s)} second${s === 1 ? "" : "s"}` : "Wait a minute";
+    return `You've run a lot of rule tests in the last minute. ${wait}, then test again.`;
+  }
+  return errorMessage(error);
 }

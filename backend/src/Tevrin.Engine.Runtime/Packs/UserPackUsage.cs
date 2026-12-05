@@ -11,7 +11,9 @@ namespace Tevrin.Engine.Runtime.Packs;
 /// <c>canvas</c> pipeline (M92) uses what its nodes name, read from the document even when it doesn't compile: agents
 /// (a node's agent, validators and veto agents, and the agents of the flows it places), flows, artefact templates, and
 /// the tools of those agents (the compiler offers each agent its own tools). An agent a flow arranges is used by that
-/// flow (FR-458), and a tool an agent may call by that agent (FR-455).
+/// flow (FR-458), and a tool an agent may call by that agent (FR-455). A rule (FR-513, M94) is used by the <c>yaml</c>
+/// pipelines that name it (<c>rule:</c> in <c>validate</c>, <c>requires</c>, <c>veto</c>, a conversation's <c>stop</c> or an
+/// aggregate's <c>disagreement</c>); the canvas doesn't name rules yet.
 /// </summary>
 public static class UserPackUsage
 {
@@ -74,6 +76,7 @@ public static class UserPackUsage
             users.AddPipeline(PackComponentKind.Agent, agents, pipeline.Key);
             users.AddPipeline(PackComponentKind.ArtifactTemplate, definition.Artifacts.Select(a => a.Key), pipeline.Key);
             users.AddPipeline(PackComponentKind.Tool, tools, pipeline.Key);
+            users.AddPipeline(PackComponentKind.Rule, UserPackRules.NamedBy(definition), pipeline.Key);
         }
 
         foreach (var flow in content.Flows.OrderBy(f => f.Key, StringComparer.Ordinal))

@@ -14,11 +14,17 @@ export interface CatalogFlow extends CatalogItem {
   /** A debate's branch names (for `branchOutputs`). */
   branches: string[]
 }
+/** FR-513: a check rule of the pack, with where its page is (the host's route, so the engine stays route-agnostic). */
+export interface CatalogRule extends CatalogItem {
+  link: { to: string; params: Readonly<Record<string, string>> }
+}
 /** What the host pack has, for the palette and the inspector's choices. Pack-agnostic: the host fills it. */
 export interface CanvasCatalog {
   agents: CatalogItem[]
   artifacts: CatalogItem[]
   flows: CatalogFlow[]
+  /** FR-513: the pack's check rules (the inspector lists them; the canvas can't name one on a node yet). */
+  rules?: CatalogRule[]
 }
 
 interface Entry {

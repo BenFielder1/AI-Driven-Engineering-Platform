@@ -20,6 +20,7 @@ const countLinks = (pack: UserPack) =>
     { label: 'agents', count: pack.counts.agents, to: engineRoutes.agents },
     { label: 'artefact templates', count: pack.counts.artifacts, to: engineRoutes.templates },
     { label: 'tools', count: pack.counts.tools, to: engineRoutes.tools },
+    { label: 'rules', count: pack.counts.rules, to: engineRoutes.rules },
     { label: 'flows', count: pack.counts.flows, to: engineRoutes.flows },
     { label: 'pipelines', count: pack.counts.pipelines, to: engineRoutes.pipelines },
   ] as const

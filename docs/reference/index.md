@@ -16,3 +16,4 @@ permalink: /reference/
 | [Error codes](error-codes.md) | The `errorCode` values the API returns |
 | [Repo layout](repo-layout.md) | What lives where |
 | [Retired CLI](retired-cli.md) | What the `tevrin` CLI did and how to rebuild it from its snapshot |
+| [Rules and formulas](rules.md) | The check kinds, formula functions and list macros a pack's rules use (generated from the engine's catalogue) |

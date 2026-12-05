@@ -24,7 +24,8 @@ internal sealed partial class UserPackEditor(
     Domain.Access.ICurrentUser currentUser,
     TimeProvider time,
     Engine.Runtime.Tools.HttpToolCaller toolCaller,
-    UserPackRuns runs)
+    UserPackRuns runs,
+    ILogger<UserPackEditor> logger)
 {
     private const string UniqueViolation = "23505";
 

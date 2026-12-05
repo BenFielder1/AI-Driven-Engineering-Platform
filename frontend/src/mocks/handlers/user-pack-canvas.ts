@@ -173,6 +173,8 @@ export function packReadiness(pack: StoredUserPack): Schemas['UserPackReadinessD
     unusedComponents,
     missingSecrets,
     unconfirmedSecretHosts,
+    // FR-514: user-packs.ts adds the rules (withRules).
+    rules: [],
     canRun,
     canPublish: canRun && pipelines.every((p) => p.errors === 0) && missingSecrets.length === 0,
   }

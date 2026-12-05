@@ -7,8 +7,8 @@ namespace Tevrin.Api.Features.Packs;
 // FR-452–FR-459 (1.0.0, M89): a user pack and its components as the builder edits them. Every editable row carries its
 // concurrency token as `version` (xmin): an update sends it back, and a stale one is 409 CONFLICT.
 
-/// <summary>FR-452: how many of each component a user pack holds.</summary>
-public sealed record UserPackCountsDto(int Agents, int Artifacts, int Tools, int Flows, int Pipelines, int Secrets);
+/// <summary>FR-452: how many of each component a user pack holds (<c>rules</c>: FR-513, M94).</summary>
+public sealed record UserPackCountsDto(int Agents, int Artifacts, int Tools, int Flows, int Pipelines, int Secrets, int Rules);
 
 /// <summary>FR-452: an engine project's own user pack. <c>slug</c> stays <c>null</c> until it is first published.
 /// <c>readiness</c> (FR-467) is the Overview checklist.</summary>
@@ -22,9 +22,11 @@ public sealed record UnconfirmedSecretHostsDto(string Name, IReadOnlyList<string
 
 /// <summary>
 /// FR-467: whether the pack is ready. <c>pipelines</c> in key order; <c>unusedComponents</c> the agents, artefact templates,
-/// tools and flows no pipeline uses (<c>kind</c>: <c>agent</c>, <c>artifact</c>, <c>tool</c>, <c>flow</c>);
+/// tools, flows and rules no pipeline uses (<c>kind</c>: <c>agent</c>, <c>artifact</c>, <c>tool</c>, <c>flow</c>, <c>rule</c>);
 /// <c>missingSecrets</c> the secret names tools use that have no value. <c>canRun</c>: at least one pipeline compiles (a
 /// draft run pins the valid pipelines, FR-466); <c>canPublish</c>: every pipeline compiles and no secret is missing.
+/// <c>rules</c> (FR-514, M94): each rule's problem count, in key order; a rule with any keeps the pack from running and
+/// publishing (<c>canRun</c> and <c>canPublish</c> are then false).
 /// </summary>
 public sealed record UserPackReadinessDto(
     IReadOnlyList<PipelineReadinessDto> Pipelines,
@@ -32,7 +34,8 @@ public sealed record UserPackReadinessDto(
     IReadOnlyList<string> MissingSecrets,
     IReadOnlyList<UnconfirmedSecretHostsDto> UnconfirmedSecretHosts,
     bool CanRun,
-    bool CanPublish);
+    bool CanPublish,
+    IReadOnlyList<RuleReadinessDto> Rules);
 
 /// <summary>FR-452: rename the pack (1–200 characters); <c>version</c> is the pack's token.</summary>
 public sealed record UpdateUserPackRequest(string? Title, uint Version);

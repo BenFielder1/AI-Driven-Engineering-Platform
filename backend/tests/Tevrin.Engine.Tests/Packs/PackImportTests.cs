@@ -28,17 +28,17 @@ public sealed class PackImportTests
     [Fact]
     public void FR462_4_104_an_exported_pack_imported_into_an_empty_pack_has_the_same_snapshot_hash()
     {
-        var original = UserPackCompiler.Compile(RoundTripContent, null, Official);
+        var original = UserPackCompiler.Compile(RoundTripContent, null, Official, TestContext.Current.CancellationToken);
         Assert.True(original.IsValid, string.Join("; ", original.Diagnostics));
 
         var files = PackArchive.ReadZip("pack.zip", PackExport.Write("Triage pack", RoundTripContent));
         var import = PackImportReader.Read(files);
-        var plan = PackImportPlanner.Plan(UserPackContent.Empty, import);
+        var plan = PackImportPlanner.Plan(UserPackContent.Empty, import, TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Problems);
         Assert.Empty(plan.LimitErrors);
         Assert.Empty(plan.Replaced);
-        var imported = UserPackCompiler.Compile(plan.Merged, null, Official);
+        var imported = UserPackCompiler.Compile(plan.Merged, null, Official, TestContext.Current.CancellationToken);
         Assert.True(imported.IsValid, string.Join("; ", imported.Diagnostics));
         Assert.Equal(original.Snapshot!.ContentHash, imported.Snapshot!.ContentHash);
         Assert.Equal(original.Snapshot.Json, imported.Snapshot.Json);
@@ -99,7 +99,7 @@ public sealed class PackImportTests
     {
         var import = Read(("artifacts/report.schema.json", """{ "title": "Report", "type": "object" }"""), ("artifacts/brief.schema.json", """{ "type": "object" }"""));
 
-        var plan = PackImportPlanner.Plan(Content, import);
+        var plan = PackImportPlanner.Plan(Content, import, TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Problems);
         var report = plan.Merged.Artifacts.Single(a => a.Key == "report");
@@ -115,7 +115,7 @@ public sealed class PackImportTests
     {
         var import = Read(("artifacts/bad.schema.json", """{ "type": 12 }"""), ("artifacts/broken.schema.json", "{"), ("tevrin-pack.yaml", "format: 2\ntitle: Old\n"));
 
-        var plan = PackImportPlanner.Plan(UserPackContent.Empty, import);
+        var plan = PackImportPlanner.Plan(UserPackContent.Empty, import, TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Problems, p => p.Path == "artifacts/bad.schema.json" && p.Message.StartsWith("schema: ", StringComparison.Ordinal));
         Assert.Contains(plan.Problems, p => p.Path == "artifacts/broken.schema.json");
@@ -130,7 +130,7 @@ public sealed class PackImportTests
             ("agents/editor.md", "---\ntitle: Editor\nprompt_version: 1\n---\nCheck it again."),
             ("agents/critic.md", "---\ntitle: Critic\nprompt_version: 4\n---\nCriticise."));
 
-        var plan = PackImportPlanner.Plan(Content with { Tools = [], Agents = [Writer with { Tools = [] }, Editor] }, import);
+        var plan = PackImportPlanner.Plan(Content with { Tools = [], Agents = [Writer with { Tools = [] }, Editor] }, import, TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Problems);
         Assert.Equal(["agent critic"], PackImportPlanner.Describe(plan.Added));
@@ -140,7 +140,7 @@ public sealed class PackImportTests
     }
 
     [Fact]
-    public void FR458_FR462_a_flow_may_name_an_agent_of_the_same_upload_but_not_an_unknown_one_and_rules_wait()
+    public void FR458_FR462_a_flow_may_name_an_agent_of_the_same_upload_but_not_an_unknown_one_and_FR513_a_rule_needs_checks()
     {
         var import = Read(
             ("agents/judge.md", "---\ntitle: Judge\n---\nPick one."),
@@ -149,12 +149,13 @@ public sealed class PackImportTests
             ("flows/odd.flow.yaml", "title: Odd\nkind: chorus\n"),
             ("rules/price.rule.yaml", "type: check\n"));
 
-        var plan = PackImportPlanner.Plan(Content, import);
+        var plan = PackImportPlanner.Plan(Content, import, TestContext.Current.CancellationToken);
 
         Assert.Equal(3, plan.Problems.Count);
         Assert.Contains(plan.Problems, p => p.Path == "flows/odd.flow.yaml" && p.Message.StartsWith("kind: ", StringComparison.Ordinal));
         Assert.Contains(plan.Problems, p => p.Path == "flows/ghost.flow.yaml" && p.Message.StartsWith("config.agents[1]: ", StringComparison.Ordinal));
-        Assert.Contains(plan.Problems, p => p.Path == "rules/price.rule.yaml" && p.Message.StartsWith("Rules", StringComparison.Ordinal));
+        // FR-513 (M94): rules import now; one with no checks is a definition problem, at the file.
+        Assert.Contains(plan.Problems, p => p.Path == "rules/price.rule.yaml" && p.Message.Contains("DEF_PARSE", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -166,7 +167,7 @@ public sealed class PackImportTests
             Agents = [.. Enumerable.Range(0, PackLimits.MaxAgents).Select(i => Writer with { Key = $"agent-{i:00}", Tools = [] })],
         };
 
-        var plan = PackImportPlanner.Plan(full, Read(("agents/one-more.md", "---\ntitle: One more\n---\nHi.")));
+        var plan = PackImportPlanner.Plan(full, Read(("agents/one-more.md", "---\ntitle: One more\n---\nHi.")), TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Problems);
         var limit = Assert.Single(plan.LimitErrors);
@@ -178,8 +179,8 @@ public sealed class PackImportTests
     {
         var import = Read(("agents/writer.md", "---\ntools: [missing]\n---\nWrite."));
 
-        Assert.Contains(PackImportPlanner.Plan(UserPackContent.Empty, import).Problems, p => p.Message.StartsWith("tools: ", StringComparison.Ordinal));
-        Assert.Single(PackImportPlanner.Plan(UserPackContent.Empty, PackImportReader.Read(new PackFileSet([], []))).Problems);
+        Assert.Contains(PackImportPlanner.Plan(UserPackContent.Empty, import, TestContext.Current.CancellationToken).Problems, p => p.Message.StartsWith("tools: ", StringComparison.Ordinal));
+        Assert.Single(PackImportPlanner.Plan(UserPackContent.Empty, PackImportReader.Read(new PackFileSet([], [])), TestContext.Current.CancellationToken).Problems);
     }
 
     [Fact]
@@ -203,7 +204,7 @@ public sealed class PackImportTests
     public void FR455_FR462_an_exported_pack_with_its_tool_imports_with_the_tool_and_no_secret_values()
     {
         var files = PackArchive.ReadZip("pack.zip", PackExport.Write("Triage pack", Content));
-        var plan = PackImportPlanner.Plan(UserPackContent.Empty, PackImportReader.Read(files));
+        var plan = PackImportPlanner.Plan(UserPackContent.Empty, PackImportReader.Read(files), TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsValid, string.Join("; ", plan.Problems.Select(p => $"{p.Path}: {p.Message}")));
         var tool = Assert.Single(plan.Merged.Tools);
@@ -223,7 +224,7 @@ public sealed class PackImportTests
               "method": "delete", "url": "https://api.acme.test/orders/{id}", "headers": {} }
             """));
 
-        var plan = PackImportPlanner.Plan(UserPackContent.Empty, import);
+        var plan = PackImportPlanner.Plan(UserPackContent.Empty, import, TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsValid, string.Join("; ", plan.Problems.Select(p => p.Message)));
         Assert.Equal(("DELETE", ToolTier.Destructive), (plan.Merged.Tools[0].Method, plan.Merged.Tools[0].Tier));
@@ -239,7 +240,7 @@ public sealed class PackImportTests
     [InlineData("""[1]""", "")]
     public void FR455_FR462_a_tool_file_outside_the_rules_or_carrying_secret_values_is_a_problem(string json, string prefix)
     {
-        var plan = PackImportPlanner.Plan(UserPackContent.Empty, Read(("tools/t-one.tool.json", json)));
+        var plan = PackImportPlanner.Plan(UserPackContent.Empty, Read(("tools/t-one.tool.json", json)), TestContext.Current.CancellationToken);
 
         Assert.False(plan.IsValid);
         Assert.Contains(plan.Problems, p => p.Path == "tools/t-one.tool.json" && p.Message.StartsWith(prefix, StringComparison.Ordinal));
@@ -250,7 +251,7 @@ public sealed class PackImportTests
     {
         var existing = UserPackContent.Empty with { Tools = [.. Enumerable.Range(0, PackLimits.MaxTools).Select(i => Lookup with { Key = $"tool-{i:00}" })] };
 
-        var plan = PackImportPlanner.Plan(existing, Read(("tools/one-more.tool.json", PackExport.Files("p", Content).Single(f => f.Path == "tools/lookup.tool.json").Text)));
+        var plan = PackImportPlanner.Plan(existing, Read(("tools/one-more.tool.json", PackExport.Files("p", Content).Single(f => f.Path == "tools/lookup.tool.json").Text)), TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.LimitErrors, e => e.Code == EngineErrorCodes.LimitExceeded);
     }

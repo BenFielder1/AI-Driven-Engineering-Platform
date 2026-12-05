@@ -157,6 +157,32 @@ public sealed class PackSecret
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+/// <summary>
+/// FR-513, FR-514, §5 <c>pack_rules</c> (1.0.0, PR 4): a rule of a user pack: a check (and from M95 a computation or a data
+/// source). <see cref="Definition"/> is the rule's JSON (its <c>inputs</c> and <c>checks</c>); <see cref="Examples"/> are its
+/// tests (<c>[{ name, inputs, findings }]</c>), not behaviour, so they stay out of the snapshot and its hash (§4.104).
+/// </summary>
+public sealed class PackRule
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid PackId { get; set; }
+
+    public string Key { get; set; } = string.Empty;
+
+    public UserPackRuleType Type { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The rule's definition (<c>jsonb</c> object, at most 64 KB as text).</summary>
+    public string Definition { get; set; } = "{}";
+
+    /// <summary>The rule's examples (<c>jsonb</c> array, at most 20).</summary>
+    public string Examples { get; set; } = "[]";
+
+    public uint RowVersion { get; set; }
+}
+
 /// <summary>FR-458, §5 <c>pack_flows</c>: a reusable arrangement of agents.</summary>
 public sealed class PackFlow
 {

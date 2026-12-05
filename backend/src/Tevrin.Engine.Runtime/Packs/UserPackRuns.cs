@@ -1,5 +1,6 @@
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Packs;
+using Tevrin.Engine.Domain.Rules;
 using Tevrin.Engine.Runtime.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Packs;
@@ -40,10 +41,10 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
         }
 
         // FR-466: a draft run compiles in the builder, where a pipeline's id is its key (§4.105).
-        var compiled = UserPackCompiler.Compile(draft.Content, slug: null, OfficialNames());
+        var compiled = UserPackCompiler.Compile(draft.Content, slug: null, OfficialNames(), cancellationToken);
         if (!compiled.Definitions.ContainsKey(pipelineId) || !compiled.CanRun)
         {
-            return Result.Failure<UserPackDraftRun>(Invalid(compiled.DiagnosticsOf(pipelineId)));
+            return Result.Failure<UserPackDraftRun>(Invalid(compiled.DiagnosticsOf(pipelineId), compiled.RuleDiagnostics));
         }
 
         var version = UserPackVersion.FromSnapshot(compiled.Snapshot!)
@@ -68,7 +69,7 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
             return null;
         }
 
-        var compiled = UserPackCompiler.Compile(draft.Content, slug: null, OfficialNames());
+        var compiled = UserPackCompiler.Compile(draft.Content, slug: null, OfficialNames(), cancellationToken);
         if (!compiled.CanRun || UserPackVersion.FromSnapshot(compiled.Snapshot!) is not { } version)
         {
             return new UserPackDraftPipelines([], false);
@@ -143,5 +144,27 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
         return new DomainError(EngineErrorCodes.PackInvalid, "Fix the pipeline's errors first.") { Details = [.. diagnostics.Select(d => d.ToString())] };
+    }
+
+    /// <summary>FR-514: 409 <c>PACK_INVALID</c> with the pipeline's diagnostics, then every rule problem (a failing example
+    /// is <c>RULE_EXAMPLE_FAILED at rules.&lt;key&gt;:examples.&lt;name&gt;: …</c>). When only rules block the run, the
+    /// title names them (M94 review).</summary>
+    public static DomainError Invalid(IReadOnlyList<UserPackDiagnostic> diagnostics, IReadOnlyList<UserPackRuleDiagnostic> rules)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        ArgumentNullException.ThrowIfNull(rules);
+        var error = diagnostics.Count == 0 && rules.Count > 0 ? new DomainError(EngineErrorCodes.PackInvalid, RulesTitle(rules)) : Invalid(diagnostics);
+        return error with { Details = [.. diagnostics.Select(d => d.ToString()), .. rules.Select(r => r.ToString())] };
+    }
+
+    /// <summary>"Rule 'has-note''s examples fail; …" when every problem is a failing example, else "Rule 'x' has problems; …";
+    /// several rules are listed.</summary>
+    private static string RulesTitle(IReadOnlyList<UserPackRuleDiagnostic> rules)
+    {
+        var names = rules.Select(r => r.Rule).Distinct(StringComparer.Ordinal).ToList();
+        var named = names.Count == 1 ? $"Rule '{names[0]}'" : "Rules " + string.Join(", ", names.Select(n => $"'{n}'"));
+        return rules.All(r => r.Code == RuleErrorCodes.ExampleFailed)
+            ? $"{named}: examples fail. Fix the rule or its examples first."
+            : $"{named}: the definition has problems. Fix it first.";
     }
 }

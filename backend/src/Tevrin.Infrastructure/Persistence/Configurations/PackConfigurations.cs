@@ -128,6 +128,26 @@ internal sealed class PackSecretConfiguration : IEntityTypeConfiguration<PackSec
     }
 }
 
+/// <summary>FR-513, §5 <c>pack_rules</c> (PR 4): unique key per pack; goes with the pack.</summary>
+internal sealed class PackRuleConfiguration : IEntityTypeConfiguration<PackRule>
+{
+    public void Configure(EntityTypeBuilder<PackRule> builder)
+    {
+        builder.ToTable("pack_rules", t => t.HasCheckConstraint("ck_pack_rules_type", "type IN ('check', 'compute', 'fetch')"));
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Key).HasMaxLength(PackComponentLimits.KeyMaxLength).IsRequired();
+        builder.Property(r => r.Type).IsRequired();
+        builder.Property(r => r.Title).HasMaxLength(PackComponentLimits.TitleMaxLength).IsRequired();
+        builder.Property(r => r.Definition).HasColumnType("jsonb").IsRequired();
+        builder.Property(r => r.Examples).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+        builder.Property(r => r.RowVersion).IsXminRowVersion();
+
+        builder.HasIndex(r => new { r.PackId, r.Key }).IsUnique();
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(r => r.PackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 /// <summary>FR-458, §5 <c>pack_flows</c>: unique key per pack; goes with the pack.</summary>
 internal sealed class PackFlowConfiguration : IEntityTypeConfiguration<PackFlow>
 {

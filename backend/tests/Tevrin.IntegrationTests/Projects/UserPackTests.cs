@@ -44,7 +44,7 @@ public sealed class UserPackTests(TevrinApiFactory factory)
 
         Assert.Equal((PackKind.User, null), (fixture.Project.Pack!.Kind, fixture.Project.Pack.Slug));
         Assert.Equal((fixture.Project.Name, (string?)null), (pack.Title, pack.Slug));
-        Assert.Equal(new UserPackCountsDto(0, 0, 0, 0, 0, 0), pack.Counts);
+        Assert.Equal(new UserPackCountsDto(0, 0, 0, 0, 0, 0, 0), pack.Counts);
         var record = await ProjectApi.WithDbAsync(factory, db => db.Packs.AsNoTracking().SingleAsync(p => p.Id == pack.Id, Ct));
         Assert.Equal((fixture.Project.Id, fixture.Owner.User!.Id), (record.ProjectId, record.CreatedBy));
     }

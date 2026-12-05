@@ -6,6 +6,7 @@ import { writeCanvasDocument, type CanvasDocument } from '../../../engine/canvas
 import type { CanvasCatalog } from '../../../engine/canvas/editor/palette'
 import { unwrap } from '../../../engine/api/hooks'
 import { errorMessage, isStaleWrite } from '../../../lib/errors'
+import { engineRoutes } from '../../engine-projects/project/engine-project-access'
 import { settingsOf } from '../flows/flow-model'
 import { packKeys, updatePackPipeline, usePackComponents, useRefreshPack, type PackPipeline } from '../pack-api'
 
@@ -60,6 +61,7 @@ export function useCanvasCatalog(projectId: string): CanvasCatalog {
   const agents = usePackComponents(projectId, 'agents')
   const artifacts = usePackComponents(projectId, 'artifacts')
   const flows = usePackComponents(projectId, 'flows')
+  const rules = usePackComponents(projectId, 'rules')
   return {
     agents: (agents.data ?? []).map((a) => ({ key: a.key, title: a.title })),
     artifacts: (artifacts.data ?? []).map((t) => ({ key: t.key, title: t.title })),
@@ -69,6 +71,8 @@ export function useCanvasCatalog(projectId: string): CanvasCatalog {
       kind: f.kind,
       branches: f.kind === 'debate' ? settingsOf(f.kind, f.config).branches.map((b) => b.name).filter(Boolean) : [],
     })),
+    // FR-513: the check rules the inspector lists (validate, requires and veto take check rules).
+    rules: (rules.data ?? []).filter((r) => r.type === 'check').map((r) => ({ key: r.key, title: r.title, link: { to: engineRoutes.rule, params: { id: projectId, key: r.key } } })),
   }
 }
 

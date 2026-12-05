@@ -405,7 +405,7 @@ The move runs in one transaction per (P, K). It is idempotent: a pair already in
 
 - **Component key** (agent, template, tool, flow, pipeline): `^[a-z][a-z0-9_]{1,39}$` for artefact templates (they are artefact keys), `^[a-z][a-z0-9-]{1,39}$` for the others. Unique per kind within a pack. A key in use by a pipeline can't be deleted (409 `CONFLICT`, naming the users).
 - **Pack slug**: `^[a-z][a-z0-9-]{2,39}$`, no `--`, not ending in `-`, unique across all packs (case-insensitive), not reserved. Reserved: `sdlc`, `coach`, `careers`, `studio`, `forecasting`, `markets`, `tevrin`, `engine`, `official`, `admin`, `api`, `auth`, `new`. `PACK_SLUG_TAKEN` (409) when taken or reserved.
-- **Limits per pack**: 30 agents, 50 artefact templates, 20 tools, 60 rules (each ≤ 20 checks and ≤ 20 examples), 20 secrets, 20 flows, 5 pipelines, 60 nodes per pipeline. A prompt ≤ 60,000 characters; a schema ≤ 100 KB; a canvas document ≤ 500 KB. Over a limit: 409 `LIMIT_EXCEEDED`, naming the limit.
+- **Limits per pack**: 30 agents, 50 artefact templates, 20 tools, 60 rules (each ≤ 20 checks, ≤ 20 examples, and examples ≤ 256 KB in all), 20 secrets, 20 flows, 5 pipelines, 60 nodes per pipeline. A prompt ≤ 60,000 characters; a schema ≤ 100 KB; a canvas document ≤ 500 KB. Over a limit: 409 `LIMIT_EXCEEDED`, naming the limit.
 - **Import**: a zip ≤ 5 MB with ≤ 200 entries, each ≤ 2 MB uncompressed and 20 MB in total; only the FR-462 paths and extensions; UTF-8 text only; no absolute paths, `..` segments or symlinks; YAML read with the engine's `SafeYamlReader`. Any failure gives 400 `IMPORT_INVALID` with every problem listed, and nothing is changed.
 
 | Slug | Result |
@@ -1286,6 +1286,8 @@ sequenceDiagram
 | D-1.0.0-53 | Consumer secret values are set only in Tevrin, in a browser session, never through the consumer API: only `api` holds the encryption keys | Claude | assumed |
 | D-1.0.0-54 | A secret used as a data source's `base` URL is always `publisher`, so a consumer can't redirect a pack's requests. Official packs' secrets stay `publisher` in 1.0.0 | Claude | assumed |
 | D-1.0.0-55 | Preview `web` moves from `aide.benfielder.com` to `tevrin.benfielder.com`, so preview's three domains sit under `tevrin.benfielder.com` (2026-12-04). Done with M99's DNS work, by the §9.5 steps; Ben may move it earlier by hand | Ben | agreed |
+| D-1.0.0-56 | A rule's definition is stored as `jsonb` and snapshotted with sorted keys, which loses mapping order. So a `compute` rule's `let` and `output.value`, whose order matters (§4.120), are stored as ordered lists of `{ name, formula }` on every write (API, import and the official-pack loader), and export writes them back as YAML mappings in declared order. Check rules are unaffected (2026-12-05, M94 review) | Claude | assumed |
+| D-1.0.0-57 | FR-513's canvas inspector picker for check rules (validation, requirements, veto) ships in M95 with the canvas's compute and data source nodes, because the canvas document needs rule references in the backend model first. Until then an agent node lists the pack's check rules read-only, each linked to its page, and pipelines name rules in YAML mode (2026-12-05, M94 review) | Claude | assumed |
 
 ## 11. Open questions
 
@@ -1332,7 +1334,7 @@ Q1, Q3–Q6, Q9, Q10 and Q13–Q15 were answered on 2026-12-03 and are now D-1.0
 **PR 4: Rules**
 11. **M93 Engine inputs and formulas** (FR-509–FR-511, FR-521): declared inputs for guards, handlers and rules; the formula language with §4.117's table; the function catalogue with §4.118's, taking over the packs' text tests.
 12. **M94 Checks and the Rules page** (after M93; FR-512–FR-514, FR-520): the check kinds, rules as a component, examples and the tester, the catalogue endpoint, the canvas inspector.
-13. **M95 Computations and data sources** (after M94; FR-515–FR-517): `compute` and `fetch` stages against the in-process fake server, pack secrets, official secrets and error codes, the canvas nodes.
+13. **M95 Computations and data sources** (after M94; FR-515–FR-517): `compute` and `fetch` stages against the in-process fake server, pack secrets, official secrets and error codes, the canvas nodes, and the canvas inspector's rule picker (D-1.0.0-57).
 14. **M96 Convert careers and studio** (after M95; FR-518, FR-519): every Convert and Try item of the two packs under the parity rule, aliases, and the deleted inputs sources.
 15. **M97 Convert forecasting, markets and coach** (after M95; FR-518, FR-519): the same, with the data sources tested on the adapters' recorded fixtures; coach reads its inputs through FR-509. M96 and M97 don't depend on each other; build them one at a time, because both touch `Tevrin.Packs.Hosting`.
 16. **M98 Clean-up and guide** (after M96, M97; FR-518, FR-520): delete what no compiled item needs, including a desk's market data adapter once all its items pass parity, update the five pack guides, write the rules guide, and record every item's outcome in PROGRESS.md.

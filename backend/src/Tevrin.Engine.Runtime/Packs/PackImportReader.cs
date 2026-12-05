@@ -6,55 +6,6 @@ using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Packs;
 
-/// <summary>FR-453: an agent read from <c>agents/&lt;key&gt;.md</c>. <see cref="PromptVersion"/> is the front matter's
-/// <c>prompt_version</c>, or <c>null</c>.</summary>
-public sealed record ImportedAgent(
-    string Path, string Key, string Title, string Description, string Prompt, int? PromptVersion, string? Model, IReadOnlyList<string> Tools);
-
-/// <summary>FR-454: a template's settings from the manifest's <c>artifacts:</c> entry.</summary>
-public sealed record ImportedTemplateMeta(
-    string Title, UserPackArtifactFormat Format, string? Skeleton, ArtifactApproval Approval, CascadeMode Cascade, bool Input, ArtifactScope Scope);
-
-/// <summary>FR-454: a template from the manifest (<see cref="Meta"/>) and/or <c>artifacts/&lt;key&gt;.schema.json</c>
-/// (<see cref="Schema"/>, with its <c>title</c> keyword as <see cref="SchemaTitle"/>).</summary>
-public sealed record ImportedTemplate(string Path, string Key, ImportedTemplateMeta? Meta, string? Schema, string? SchemaTitle);
-
-/// <summary>FR-458: a flow read from <c>flows/&lt;key&gt;.flow.yaml</c>; <see cref="Config"/> is its settings as JSON.</summary>
-public sealed record ImportedFlow(string Path, string Key, string Title, UserPackFlowKind Kind, string Config);
-
-/// <summary>FR-459: a pipeline from <c>pipelines/&lt;key&gt;.pipeline.yaml</c> (<see cref="Yaml"/>), or a canvas document
-/// from <c>pipelines/&lt;key&gt;.canvas.json</c> (<see cref="Canvas"/>, imported in <c>canvas</c> mode as written;
-/// <see cref="Yaml"/> is then empty). <see cref="Title"/> is the manifest's, else the YAML's <c>title:</c>, else
-/// <c>null</c>.</summary>
-public sealed record ImportedPipeline(string Path, string Key, string? Title, string Yaml, string? Canvas = null);
-
-/// <summary>FR-455 (M91): an HTTP tool read from <c>tools/&lt;key&gt;.tool.json</c> (no secret values: headers name secrets
-/// as <c>{{secret.NAME}}</c>). <see cref="Tier"/> is <c>null</c> when the file gives none (the method's minimum).</summary>
-public sealed record ImportedTool(
-    string Path,
-    string Key,
-    string Title,
-    string Description,
-    string InputSchema,
-    string Method,
-    string Url,
-    IReadOnlyDictionary<string, string> Headers,
-    ToolTier? Tier);
-
-/// <summary>The components an upload holds and every problem reading them.</summary>
-public sealed record PackImport(
-    IReadOnlyList<ImportedAgent> Agents,
-    IReadOnlyList<ImportedTemplate> Templates,
-    IReadOnlyList<ImportedFlow> Flows,
-    IReadOnlyList<ImportedPipeline> Pipelines,
-    IReadOnlyList<PackImportProblem> Problems)
-{
-    /// <summary>FR-455 (M91): the upload's tools.</summary>
-    public IReadOnlyList<ImportedTool> Tools { get; init; } = [];
-
-    public bool IsEmpty => Agents.Count + Templates.Count + Tools.Count + Flows.Count + Pipelines.Count == 0;
-}
-
 /// <summary>
 /// FR-453, FR-454, FR-458, FR-459, FR-462 (1.0.0): reads pack files (<see cref="PackArchive"/>) into components. Pure. The
 /// formats are the export's (<see cref="PackExport"/>):
@@ -74,7 +25,8 @@ public sealed record PackImport(
 /// <item><c>tools/&lt;key&gt;.tool.json</c> (M91): <c>title</c>, <c>description</c>, <c>inputSchema</c>, <c>method</c>,
 /// <c>url</c>, <c>headers</c> and <c>tier</c>, with no secret values (a header names a secret as
 /// <c>{{secret.NAME}}</c>).</item>
-/// <item><c>rules/*.rule.yaml</c> are refused until rules (PR 4) can be saved.</item>
+/// <item><c>rules/&lt;key&gt;.rule.yaml</c> (M94): <c>type</c>, <c>title</c>, the definition (<c>inputs</c>, <c>checks</c>) and
+/// <c>examples</c> (<see cref="RuleFiles"/>).</item>
 /// </list>
 /// Every problem is reported, at its file, prefixed by the field it is about.
 /// </summary>
@@ -95,6 +47,7 @@ public static class PackImportReader
         var flows = new List<ImportedFlow>();
         var pipelines = new List<ImportedPipeline>();
         var tools = new List<ImportedTool>();
+        var rules = new List<ImportedRule>();
         var keys = new HashSet<(PackFileKind, string)>();
         foreach (var file in files.Files.Where(f => f.Kind != PackFileKind.Manifest))
         {
@@ -114,12 +67,6 @@ public static class PackImportReader
                 PackFileKind.Tool => PackComponentKind.Tool,
                 _ => PackComponentKind.Rule,
             };
-            if (file.Kind == PackFileKind.Rule)
-            {
-                problems.Add(new PackImportProblem(file.Path, "Rules can't be imported yet; they arrive with pack rules. Remove this file."));
-                continue;
-            }
-
             if (PackKeys.CheckKey(kind, file.Key) is { } badKey)
             {
                 problems.Add(new PackImportProblem(file.Path, $"The file name '{file.Key}' isn't a valid key. {badKey.Message}"));
@@ -141,6 +88,9 @@ public static class PackImportReader
                 case PackFileKind.Tool when Tool(file, fields) is { } tool:
                     tools.Add(tool);
                     break;
+                case PackFileKind.Rule when Rule(file, fields) is { } rule:
+                    rules.Add(rule);
+                    break;
                 case PackFileKind.Pipeline when Pipeline(file, fields, pipelineTitles.GetValueOrDefault(file.Key)) is { } pipeline:
                     pipelines.Add(pipeline);
                     break;
@@ -157,7 +107,7 @@ public static class PackImportReader
                 return new ImportedTemplate(hasSchema ? schema.Path : PackArchive.ManifestPath, key, metas.GetValueOrDefault(key), hasSchema ? schema.Schema : null, hasSchema ? schema.Title : null);
             })
             .ToList();
-        return new PackImport(agents, templates, flows, pipelines, problems) { Tools = tools };
+        return new PackImport(agents, templates, flows, pipelines, problems) { Tools = tools, Rules = rules };
     }
 
     /// <summary>Splits a Markdown file into its front matter (the YAML between the first two <c>---</c> lines) and body;
@@ -335,6 +285,19 @@ public static class PackImportReader
         var method = (fields.Text(root, "method") ?? string.Empty).Trim().ToUpperInvariant();
         var url = fields.Text(root, "url") ?? string.Empty;
         return fields.Failed ? null : new ImportedTool(file.Path, file.Key, title, description, schema, method, url, headers, tier);
+    }
+
+    /// <summary>FR-513: a rule file is YAML (<see cref="RuleFiles"/>); the key is the file name.</summary>
+    private static ImportedRule? Rule(PackFile file, Fields fields)
+    {
+        var (root, problem) = PackYaml.Read(file.Text);
+        if (problem is not null || root is not { } value)
+        {
+            fields.Problem(null, problem ?? "The rule file isn't YAML.");
+            return null;
+        }
+
+        return RuleFiles.Read(file.Path, file.Key, value, fields.Problem);
     }
 
     private static ImportedPipeline? Pipeline(PackFile file, Fields fields, string? manifestTitle)

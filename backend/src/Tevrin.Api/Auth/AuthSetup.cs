@@ -167,6 +167,8 @@ public static partial class AuthSetup
             PerUserPerMinute(context, o => o.ToolTestPerMinute, AuthConstants.ToolTestRateLimit));
         options.AddPolicy(AuthConstants.PipelineValidateRateLimit, context =>
             PerUserPerMinute(context, o => o.PipelineValidatePerMinute, AuthConstants.PipelineValidateRateLimit));
+        options.AddPolicy(AuthConstants.RuleTestRateLimit, context =>
+            PerUserPerMinute(context, o => o.RuleTestPerMinute, AuthConstants.RuleTestRateLimit));
         options.OnRejected = async (context, _) =>
         {
             var http = context.HttpContext;

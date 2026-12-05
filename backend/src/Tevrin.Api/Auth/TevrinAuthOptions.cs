@@ -39,6 +39,10 @@ public sealed class TevrinAuthOptions
         /// <summary>FR-460: pipeline validations per minute per user (the builder validates as the user edits).</summary>
         [Range(1, 100_000)]
         public int PipelineValidatePerMinute { get; set; } = 120;
+
+        /// <summary>FR-514: rule tests per minute per user (the Rules page tests as the user edits).</summary>
+        [Range(1, 100_000)]
+        public int RuleTestPerMinute { get; set; } = 60;
     }
 }
 
@@ -87,4 +91,7 @@ public static class AuthConstants
 
     /// <summary>FR-460: a user pack's pipeline validations, per signed-in user.</summary>
     public const string PipelineValidateRateLimit = "pack-pipeline-validate";
+
+    /// <summary>FR-514: a user pack's rule tests, per signed-in user.</summary>
+    public const string RuleTestRateLimit = "pack-rule-test";
 }

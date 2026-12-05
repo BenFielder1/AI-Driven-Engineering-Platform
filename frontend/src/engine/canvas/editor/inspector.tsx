@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/button'
 import { SelectField } from '../../../components/ui/select-field'
 import { TextAreaField } from '../../../components/ui/textarea-field'
 import { TextField } from '../../../components/ui/text-field'
+import { Link } from '../../../lib/navigation'
 import {
   approvalModes,
   edgeKinds,
@@ -21,7 +22,7 @@ import {
   type ToolPolicy,
 } from './canvas-document'
 import type { EditorAction, Selection } from './canvas-history'
-import type { CanvasCatalog, CatalogItem } from './palette'
+import type { CanvasCatalog, CatalogItem, CatalogRule } from './palette'
 
 type Dispatch = (action: EditorAction) => void
 
@@ -56,6 +57,41 @@ function CheckList({ legend, options, value, onChange }: { legend: string; optio
         ))
       )}
     </fieldset>
+  )
+}
+
+/**
+ * FR-513, D-1.0.0-57: the pack's check rules, read-only. A stage names one as `validate`, `requires` or
+ * `veto: [{ rule: key }]`, but the canvas document (§4.106) has no rule references until the picker ships in M95
+ * (D-1.0.0-57), so until then they are added in YAML mode; each links to its rule.
+ */
+function CheckRules({ rules }: { rules: readonly CatalogRule[] | undefined }) {
+  if (rules === undefined) {
+    return null
+  }
+  return (
+    <div role="group" aria-labelledby="canvas-inspector-rules" className="flex flex-col gap-1 text-sm">
+      <p id="canvas-inspector-rules" className="font-medium">
+        Check rules
+      </p>
+      <p className="text-muted-foreground">
+        The canvas can’t add a rule to a node yet. To check this node’s output with one, use YAML mode: validate, requires or veto with {'{ rule: key }'}.
+      </p>
+      {rules.length === 0 ? (
+        <p className="text-muted-foreground">This pack has no check rules.</p>
+      ) : (
+        <ul aria-label="This pack's check rules" className="flex flex-col gap-1">
+          {rules.map((r) => (
+            <li key={r.key}>
+              <Link to={r.link.to} params={r.link.params} className="underline-offset-4 hover:underline">
+                {r.title}
+              </Link>{' '}
+              <code className="font-mono text-xs text-muted-foreground">{r.key}</code>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -194,6 +230,7 @@ function NodeFields({ node, catalog, set }: { node: CanvasNode; catalog: CanvasC
             </SelectField>
           )}
           <CheckList legend="Veto agents" options={catalog.agents} value={d.veto ?? []} onChange={(v) => { patch('veto', v) }} />
+          <CheckRules rules={catalog.rules} />
           <SelectField label="Tool policy" value={d.toolPolicy ?? 'read'} onChange={(e) => { patch('toolPolicy', e.target.value as ToolPolicy) }}>
             {toolPolicies.map((p) => (
               <option key={p} value={p}>

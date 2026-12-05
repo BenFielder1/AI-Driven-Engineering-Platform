@@ -96,14 +96,15 @@ internal sealed partial class UserPackEditor
             .Select(s => new { s.Name, HasValue = s.ValueEncrypted != null, s.ConfirmedHosts })
             .ToListAsync(cancellationToken);
         var readiness = UserPackReadiness.Of(
-            content, [.. secrets.Select(s => new PackSecretState(s.Name, s.HasValue, s.ConfirmedHosts))], runs.OfficialNames());
+            content, [.. secrets.Select(s => new PackSecretState(s.Name, s.HasValue, s.ConfirmedHosts))], runs.OfficialNames(), cancellationToken);
         return new UserPackReadinessDto(
             [.. readiness.Pipelines.Select(p => new PipelineReadinessDto(p.Key, p.Title, p.Mode, p.Errors, p.Warnings))],
             [.. readiness.UnusedComponents.Select(ToDto)],
             readiness.MissingSecrets,
             [.. readiness.UnconfirmedSecretHosts.Select(u => new UnconfirmedSecretHostsDto(u.Name, u.Hosts))],
             readiness.CanRun,
-            readiness.CanPublish);
+            readiness.CanPublish,
+            [.. readiness.Rules.Select(r => new RuleReadinessDto(r.Key, r.Title, r.Errors))]);
     }
 
     private static DomainError? Apply(PackPipeline pipeline, string? title, UserPackPipelineMode mode, string? yaml, JsonElement? canvasJson)

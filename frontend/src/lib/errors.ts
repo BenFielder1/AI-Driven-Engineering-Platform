@@ -25,6 +25,8 @@ export {
   importInvalidHeading,
   isStaleWrite,
   limitExceededMessage,
+  ruleDiagnosticMessage,
+  ruleTestErrorMessage,
   toolTestErrorMessage,
   toolTestOutcomeMessage,
 } from "./errors/packs";

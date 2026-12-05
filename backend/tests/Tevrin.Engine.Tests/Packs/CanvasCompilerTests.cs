@@ -27,7 +27,7 @@ public sealed class CanvasCompilerTests
     public void FR460_the_example_passes_the_definition_validator_and_the_user_pack_rules()
     {
         var (definition, diagnostics) = UserPackCompiler.CompilePipeline(Content, Pipeline(), null, UserPackFixture.Official);
-        var pack = UserPackCompiler.Compile(Content, null, UserPackFixture.Official);
+        var pack = UserPackCompiler.Compile(Content, null, UserPackFixture.Official, TestContext.Current.CancellationToken);
 
         Assert.Empty(diagnostics);
         Assert.NotNull(definition);
@@ -217,7 +217,7 @@ public sealed class CanvasCompilerTests
     [Fact]
     public void FR459_a_canvas_pipeline_runs_like_a_yaml_one_and_its_usage_counts()
     {
-        var compiled = UserPackCompiler.Compile(WithTool, null, UserPackFixture.Official);
+        var compiled = UserPackCompiler.Compile(WithTool, null, UserPackFixture.Official, TestContext.Current.CancellationToken);
         var users = UserPackUsage.UsersOf(WithTool);
 
         Assert.True(compiled.IsValid, string.Join("; ", compiled.Diagnostics));

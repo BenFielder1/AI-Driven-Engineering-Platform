@@ -239,6 +239,7 @@ describe('FR-445: engine project navigation', () => {
       ['Agents', '/engine/e1/agents'],
       ['Artefact templates', '/engine/e1/templates'],
       ['Tools', '/engine/e1/tools'],
+      ['Rules', '/engine/e1/rules'],
       ['Flows', '/engine/e1/flows'],
       ['Pipelines', '/engine/e1/pipelines'],
     ])

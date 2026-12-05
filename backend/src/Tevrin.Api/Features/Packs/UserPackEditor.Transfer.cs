@@ -52,7 +52,7 @@ internal sealed partial class UserPackEditor
         var packId = pack.Value.Id;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT id FROM packs WHERE id = {packId} FOR UPDATE", cancellationToken);
-        var plan = PackImportPlanner.Plan(await UserPackContents.LoadAsync(db, packId, cancellationToken), import);
+        var plan = PackImportPlanner.Plan(await UserPackContents.LoadAsync(db, packId, cancellationToken), import, cancellationToken);
         if (plan.Problems.Count > 0)
         {
             return new PackImportOutcome(null, plan.Problems, [], null);
@@ -117,6 +117,15 @@ internal sealed partial class UserPackEditor
             var row = toolRows.GetValueOrDefault(key) ?? db.PackTools.Add(new PackTool { PackId = packId, Key = key }).Entity;
             (row.Title, row.Description, row.InputSchema, row.Method, row.Url, row.Headers, row.Tier) =
                 (tool.Title, tool.Description, tool.InputSchema, tool.Method, tool.Url, new Dictionary<string, string>(tool.Headers, StringComparer.Ordinal), tool.Tier);
+        }
+
+        // FR-513 (M94): rules, with their examples.
+        var ruleRows = await db.PackRules.Where(r => r.PackId == packId && keys.Contains(r.Key)).ToDictionaryAsync(r => r.Key, StringComparer.Ordinal, cancellationToken);
+        foreach (var key in KeysOf(touched, PackComponentKind.Rule))
+        {
+            var rule = merged.Rules.First(r => r.Key == key);
+            var row = ruleRows.GetValueOrDefault(key) ?? db.PackRules.Add(new PackRule { PackId = packId, Key = key }).Entity;
+            (row.Type, row.Title, row.Definition, row.Examples) = (rule.Type, rule.Title, rule.Definition, rule.Examples ?? "[]");
         }
 
         var flowRows = await db.PackFlows.Where(f => f.PackId == packId && keys.Contains(f.Key)).ToDictionaryAsync(f => f.Key, StringComparer.Ordinal, cancellationToken);

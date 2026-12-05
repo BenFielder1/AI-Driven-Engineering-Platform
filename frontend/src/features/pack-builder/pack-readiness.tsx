@@ -16,11 +16,12 @@ interface Item {
 
 const plural = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? '' : 's'}`
 
-/** An unused component's noun and builder page (FR-467: `kind` is agent, artifact, tool or flow). */
+/** An unused component's noun and builder page (FR-467: `kind` is agent, artifact, tool, rule or flow). */
 const componentLink: Record<string, { noun: string; to: string }> = {
   agent: { noun: 'Agent', to: engineRoutes.agent },
   artifact: { noun: 'Artefact template', to: engineRoutes.template },
   tool: { noun: 'Tool', to: engineRoutes.tool },
+  rule: { noun: 'Rule', to: engineRoutes.rule },
   flow: { noun: 'Flow', to: engineRoutes.flow },
 }
 
@@ -40,6 +41,10 @@ export function readinessItems(r: Readiness): Item[] {
       to: engineRoutes.pipeline,
       key: p.key,
     })
+  }
+  // FR-514: a rule with problems (a failing example is one) keeps the pack from running and publishing.
+  for (const rule of r.rules.filter((x) => x.errors > 0)) {
+    items.push({ id: `rule-${rule.key}`, tone: 'danger', state: 'Fix', text: `Rule ${rule.title}: ${plural(rule.errors, 'problem')}`, to: engineRoutes.rule, key: rule.key })
   }
   for (const c of r.unusedComponents) {
     const link = componentLink[c.kind] ?? { noun: c.kind, to: engineRoutes.overview }
