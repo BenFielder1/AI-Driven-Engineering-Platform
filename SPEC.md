@@ -625,7 +625,7 @@ A missing or unusable binding refuses the start (409 `PROVIDER_NOT_CONFIGURED`).
 - `&&`, `||` and `? :` evaluate only the side they need.
 - Evaluation is deterministic: no clock, no randomness. `now` is an input the engine supplies.
 
-**Limits:** source ≤ 2,000 characters; nesting depth ≤ 32; ≤ 100,000 steps per evaluation (one per node visited and per macro iteration); a string ≤ 100,000 characters; a result ≤ 256 KB as JSON. Exceeding one is `FORMULA_LIMIT`.
+**Limits:** source ≤ 2,000 characters; nesting depth ≤ 32; ≤ 100,000 steps per evaluation (one per node visited and per macro iteration); a string ≤ 100,000 characters; a result ≤ 256 KB as JSON; an expression tree ≤ 256 levels high (so long `a + b + …` chains can't exhaust the stack); ≤ 10,000,000 units of work per evaluation (characters read or built, list items built); `range` ≤ 10,000 items; any value a formula builds ≤ 1 MB as JSON, counting a shared value once per place it appears (inputs aren't held to this). Exceeding one is `FORMULA_LIMIT`. Building a list or map, comparing values (`==`, `in`, `distinct`) and `to_text` charge their full size to the work budget. A call with the wrong number of arguments is `FORMULA_SYNTAX`; text functions read `null` as empty text (as the packs' readers do: `lower(null)` is `""`, `numbers(null)` is `[]`); dates never read the clock (`now` is an input).
 
 **Errors:** `FORMULA_SYNTAX` and `FORMULA_UNKNOWN_NAME` are found when the rule is saved, with a position. `FORMULA_EVAL` and `FORMULA_LIMIT` happen at run time: in a check they become the finding `<rule key>: <error>` (the attempt is rejected, as a guard's `FormatException` is today); in a computation or data source they fail the stage.
 
@@ -754,6 +754,8 @@ A `veto` or `requires` rule vetoes or blocks when it returns any finding. A `dis
 | `run` | `{ id, startedAt }` |
 | `now` | the engine's clock, as an ISO string |
 | `{ validator_warnings: <artifact key> }` | the warnings the validator agents recorded for that artefact's current version |
+
+A compiled guard or handler declares the same inputs where it is named: `{ guard: <pack>.<name>, inputs: { … } }`, or `handler: { name: <pack>.<name>, inputs: { … } }` on a stage, `map` or `reduce`. It reads them as one JSON object (`DeclaredInputsFact`); a missing optional input is `null`, and a missing required one fails the stage with `SOURCE_ARTIFACT_MISSING`. A guard or handler with no `inputs:` gets exactly what it got in 0.9.0, and a `{ name }`-only handler hashes as the plain name.
 
 **A computation:**
 

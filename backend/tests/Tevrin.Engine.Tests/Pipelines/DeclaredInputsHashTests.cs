@@ -1,0 +1,62 @@
+using Tevrin.Engine.Domain.Pipelines;
+using Tevrin.Engine.Runtime.Pipelines;
+using Tevrin.Pack.Careers;
+using Tevrin.Pack.Coach;
+using Tevrin.Pack.Forecasting;
+using Tevrin.Pack.Markets;
+using Tevrin.Pack.Sdlc;
+using Tevrin.Pack.Studio;
+
+namespace Tevrin.Engine.Tests.Pipelines;
+
+/// <summary>
+/// FR-509 (1.0.0, §3.8): declared inputs are new definition fields, left out of the canonical JSON when unused, so no
+/// existing definition's hash changes. Every official pack definition's hash is pinned here as it was before M93.
+/// </summary>
+public class DeclaredInputsHashTests
+{
+    /// <summary>Every official definition (pack id, definition name) with its hash before declared inputs.</summary>
+    public static TheoryData<string, string, string> OfficialHashes => new()
+    {
+        { "sdlc", "sdlc.pipeline.yaml", AgentBindingHashTests.SdlcHash },
+        { "coach", "impulse-coach.pipeline.yaml", "35c38cafd90772e0b7ca9c90c529da69b87e69f5646bc6c1ce02725678771dd1" },
+        { "careers", "job-application.pipeline.yaml", "24c9d20b6341ff05f226ae932eb79532cd4369ec38c54b8f57ef167c4f59b585" },
+        { "careers", "job-digest.pipeline.yaml", "10abccfb2b49e6b57b2df63512c86788bc4363721aab4bceaa8b9565c6d733d5" },
+        { "studio", "content-studio.pipeline.yaml", "924480f455eb8994c43e403f7a8a81400a934bc2583358d4af078167b76da188" },
+        { "forecasting", "forecast.pipeline.yaml", "7a4ed9e7852256dea56565e8f1a2e33ae1d2d9e8eabec481255e609549c715ea" },
+        { "forecasting", "forecast-calibration.pipeline.yaml", "6dbc16cfaa8e0a68a3522696b408b0fffb4f175e0588649ebe3e8764d81bcbd0" },
+        { "markets", "market-research.pipeline.yaml", "38199de2369e3669a9685af775ca0b9ab8ecb41b14e3d0fd56563f6ebc6dc5ee" },
+    };
+
+    [Theory]
+    [MemberData(nameof(OfficialHashes))]
+    public void FR509_official_definition_hashes_are_unchanged(string packId, string name, string hash)
+    {
+        var source = Sources().Single(s => s.PackId == packId && s.Name == name);
+        var parsed = PipelineDefinitionLoader.Parse(source.Yaml);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(hash, DefinitionHash.Compute(parsed.Definition!));
+        Assert.DoesNotContain("\"inputs\":{", DefinitionHash.CanonicalJson(parsed.Definition!), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FR509_every_official_definition_is_pinned()
+    {
+        var pinned = OfficialHashes.Select(row => (row.Data.Item1, row.Data.Item2)).ToHashSet();
+        Assert.All(Sources(), s => Assert.Contains((s.PackId, s.Name), pinned));
+    }
+
+    private static IEnumerable<PackDefinitionSource> Sources()
+    {
+        IPipelinePack[] packs = [new SdlcPack(), new CoachPack(), new CareersPack(), new StudioPack(), new ForecastingPack(), new MarketsPack()];
+        foreach (var pack in packs)
+        {
+            var registration = new PackRegistration(pack.Id);
+            pack.Register(registration);
+            foreach (var source in registration.Definitions)
+            {
+                yield return source;
+            }
+        }
+    }
+}

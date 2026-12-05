@@ -109,6 +109,7 @@ public static class AgentStageServiceCollectionExtensions
     {
         services.AddLogging(); // the coordinator logs validation retries (§8); idempotent
         services.TryAddScoped<IAgentStageStore, EngineAgentStageStore>();
+        services.TryAddScoped<Runs.IDeclaredInputsStore, Runs.EngineDeclaredInputsStore>(); // FR-509
         services.TryAddSingleton<PipelineDefinitionCache>();
         services.TryAddScoped<PipelineDefinitionResolver>();
         services.TryAddScoped<IAgentStageHooks, NoAgentStageHooks>();

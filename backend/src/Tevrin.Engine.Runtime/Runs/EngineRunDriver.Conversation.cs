@@ -68,7 +68,7 @@ public sealed partial class EngineRunDriver
                     return;
                 }
             }
-            else if (await StopReasonAsync(run, stage, conversation, turns, cancellationToken) is { } stopped)
+            else if (await StopReasonAsync(run, definition, stage, conversation, turns, cancellationToken) is { } stopped)
             {
                 // A retry after the stop was decided but the stage didn't move on: finish without another turn.
                 await FinishConversationAsync(job, run, stage, execution, definition, turns, stopped, cancellationToken);
@@ -112,7 +112,7 @@ public sealed partial class EngineRunDriver
         LogTurn(logger, run.Id, stage.Id, turn, speaker.Role);
         var reply = ConversationRules.ReadReply(OutputText(result.Last));
         List<ConversationTurn> transcript = [.. earlier, new ConversationTurn(speaker.Role, speaker.Agent, reply, result.Last.AgentRun.Id)];
-        if (await StopReasonAsync(run, stage, conversation, transcript, cancellationToken) is { } reason)
+        if (await StopReasonAsync(run, definition, stage, conversation, transcript, cancellationToken) is { } reason)
         {
             await FinishConversationAsync(job, run, stage, execution, definition, transcript, reason, cancellationToken);
             return;
@@ -124,7 +124,7 @@ public sealed partial class EngineRunDriver
     /// <summary>§4.69: the stop checks after the last of <paramref name="turns"/>: the phrase, the guard (asked only when the
     /// phrase didn't stop it, with the transcript), then <c>max_turns</c>.</summary>
     private async Task<ConversationStopReason?> StopReasonAsync(
-        PipelineRun run, StageDefinition stage, ConversationDefinition conversation, List<ConversationTurn> turns, CancellationToken cancellationToken)
+        PipelineRun run, PipelineDefinition definition, StageDefinition stage, ConversationDefinition conversation, List<ConversationTurn> turns, CancellationToken cancellationToken)
     {
         var phrase = turns.Count > 0 && ConversationRules.PhraseIn(conversation.Stop, turns[^1].Text);
         var guardPassed = false;
@@ -133,9 +133,9 @@ public sealed partial class EngineRunDriver
             var name = conversation.Stop!.Guard!;
             var guard = services.GetPipelineGuard(name)
                 ?? throw new JobFailedException($"Guard '{name}' is not bound.", transient: false, EngineErrorCodes.DefinitionUnavailable);
-            var facts = FactBag.Empty
-                .With(new ConversationTranscriptFact(turns))
-                .With(new StageOutputFact(stage.Output ?? string.Empty, ArtifactFormat.Json, ConversationRules.TranscriptJson(turns)));
+            var output = new StageOutputFact(stage.Output ?? string.Empty, ArtifactFormat.Json, ConversationRules.TranscriptJson(turns));
+            var facts = await WithInputsAsync(
+                run, definition, stage, conversation.Stop.Inputs, output, FactBag.Empty.With(new ConversationTranscriptFact(turns)).With(output), cancellationToken);
             guardPassed = (await guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, facts), cancellationToken)).Ok;
         }
 

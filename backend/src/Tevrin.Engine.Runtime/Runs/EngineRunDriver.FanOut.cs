@@ -183,7 +183,7 @@ public sealed partial class EngineRunDriver
     /// the normal transition (a veto's is <c>vetoed</c> or a backward move), and the run goes on.
     /// </summary>
     private async Task FlagDisagreementAsync(
-        PipelineRun run, StageDefinition stage, StageExecution execution, PipelineDefinition definition, CancellationToken cancellationToken)
+        PipelineRun run, StageDefinition stage, StageExecution execution, PipelineDefinition definition, string? output, CancellationToken cancellationToken)
     {
         if (stage.Aggregate?.DisagreementGuard is not { } name)
         {
@@ -192,7 +192,10 @@ public sealed partial class EngineRunDriver
 
         var guard = services.GetPipelineGuard(name)
             ?? throw new JobFailedException($"Guard '{name}' is not bound.", transient: false, EngineErrorCodes.DefinitionUnavailable);
-        var facts = await AggregateFactsAsync(run, stage, definition, FactBag.Empty, cancellationToken);
+        // FR-509: and the guard's declared inputs, the aggregate stage's output among them.
+        var facts = await WithInputsAsync(
+            run, definition, stage, stage.Aggregate.DisagreementInputs, OutputFact(definition, stage, output),
+            await AggregateFactsAsync(run, stage, definition, FactBag.Empty, cancellationToken), cancellationToken);
         var result = await guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, facts), cancellationToken);
         if (result.Ok)
         {

@@ -206,15 +206,19 @@ public sealed partial class AgentStageRunner
         var reasons = new List<string>();
         // D-0.7.0-44: the attempt (number, the reply as sent, the host state) beside the output, for attempt-aware guards.
         var reply = ReadOutput(attempt.AgentRun?.Output)?.Text ?? content;
+        var output = new StageOutputFact(artifact?.Key ?? string.Empty, artifact?.Format ?? ArtifactFormat.Markdown, content);
         var facts = FactBag.Empty
-            .With(new StageOutputFact(artifact?.Key ?? string.Empty, artifact?.Format ?? ArtifactFormat.Markdown, content))
+            .With(output)
             .With(new StageAttemptFact(attempt.Request.Attempt, reply, attempt.Request.HostState));
         var (run, stage) = (attempt.Run, attempt.Stage);
-        var guardContext = new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, facts);
         foreach (var validation in stage.Validate.Where(v => v.Agent is null))
         {
             var guard = services.GetPipelineGuard(validation.Guard!) ?? throw Permanent($"Guard '{validation.Guard}' is not bound.");
-            var result = await guard.EvaluateAsync(guardContext, cancellationToken);
+
+            // FR-509: a guard that declares inputs gets them too (the output it checks is its 'output').
+            var guardFacts = validation.Inputs is null ? facts : await DeclaredInputs().WithInputsAsync(
+                run, attempt.Definition, stage, validation.Inputs, output, facts, cancellationToken);
+            var result = await guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, guardFacts), cancellationToken);
             if (!result.Ok)
             {
                 reasons.AddRange(result.Reasons.Count > 0 ? result.Reasons : [$"{validation.Guard} rejected the output."]);
@@ -236,6 +240,11 @@ public sealed partial class AgentStageRunner
         reasons.AddRange(await extension.ValidateOutputAsync(attempt, content, cancellationToken));
         return reasons.Count == 0 && schemaErrors.Count == 0 ? null : StageValidationRules.Findings(reasons, schemaErrors);
     }
+
+    /// <summary>FR-509: the declared inputs resolver on the host's <see cref="Runs.IDeclaredInputsStore"/>.</summary>
+    private Runs.InputResolver DeclaredInputs() =>
+        new(services.GetService(typeof(Runs.IDeclaredInputsStore)) as Runs.IDeclaredInputsStore
+            ?? throw Permanent("Declared inputs need an IDeclaredInputsStore."), time);
 
     /// <summary>
     /// A new version of the artifact: numbered project-wide (FR-58); only open drafts of the run's own subject are

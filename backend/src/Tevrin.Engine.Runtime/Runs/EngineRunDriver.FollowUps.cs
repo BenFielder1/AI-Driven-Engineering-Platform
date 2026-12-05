@@ -134,7 +134,9 @@ public sealed partial class EngineRunDriver
         {
             // FR-395: the run's current declared scores, so a repeating check can skip metrics it has recorded.
             Facts = await WithOutcomesFactAsync(
-                run, FactBag.Empty.With(new StageJobFact(job)).With(new FollowUpFact(label, check?.Check ?? 1, completedAt)), cancellationToken),
+                run,
+                (await JobFactsAsync(job, run, definition, stage, stage.HandlerInputs, cancellationToken)).With(new FollowUpFact(label, check?.Check ?? 1, completedAt)),
+                cancellationToken),
         };
 
         StageHandlerResult handled;

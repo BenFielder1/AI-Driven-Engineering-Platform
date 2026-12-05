@@ -22,8 +22,9 @@ public sealed partial class Fr434ErrorCodeTableTests
         var engine = Constants(typeof(EngineErrorCodes));
 
         // 34 at FR-434; FR-443 (1.0.0 PR 2) adds PROJECT_KIND_MISMATCH; FR-452 (PR 3) LIMIT_EXCEEDED and PACK_SLUG_TAKEN;
-        // FR-466 PACK_INVALID; FR-462 IMPORT_INVALID; FR-456 TOOL_CALL_BLOCKED and TOOL_RESPONSE_TOO_LARGE; FR-455 SECRET_REQUIRED.
-        Assert.Equal(42, engine.Count);
+        // FR-466 PACK_INVALID; FR-462 IMPORT_INVALID; FR-456 TOOL_CALL_BLOCKED and TOOL_RESPONSE_TOO_LARGE; FR-455 SECRET_REQUIRED;
+        // FR-510/FR-521 (PR 4) FORMULA_EVAL and FORMULA_LIMIT.
+        Assert.Equal(44, engine.Count);
         Assert.All(engine, e => Assert.Equal(e.Value, host.GetValueOrDefault(e.Key)));
     }
 

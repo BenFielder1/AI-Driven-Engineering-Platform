@@ -50,6 +50,8 @@ public static partial class PipelineDefinitionValidator
                     Add(DefinitionErrorCodes.DuplicateId, $"{at}.reduce.handler", DuplicateHandler(reduceHandler));
                 }
             }
+
+            ValidateDeclaredInputs(); // FR-509: the inputs guard and handler references declare.
         }
 
         private static string DuplicateHandler(string handler) =>

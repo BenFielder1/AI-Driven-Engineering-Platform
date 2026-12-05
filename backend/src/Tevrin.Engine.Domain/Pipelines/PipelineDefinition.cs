@@ -372,6 +372,9 @@ public sealed record StageDefinition
     /// <summary>A registered <see cref="IStageHandler"/> name (<c>&lt;pack&gt;.&lt;name&gt;</c>).</summary>
     public string? Handler { get; init; }
 
+    /// <summary>FR-509 (1.0.0): <c>handler: { name, inputs }</c>, the inputs <see cref="Handler"/> receives, or <c>null</c>.</summary>
+    public DeclaredInputs? HandlerInputs { get; init; }
+
     public IReadOnlyList<string> Inputs { get; init; } = [];
 
     public string? Output { get; init; }
@@ -489,8 +492,12 @@ public sealed record ArtifactLockedRequirement(string ArtifactKey) : StageRequir
 /// <summary><c>{ no_pending_gates: { except: [...] } }</c>: no gate is pending on the run, apart from the listed types.</summary>
 public sealed record NoPendingGatesRequirement(IReadOnlyList<string> Except) : StageRequirement;
 
-/// <summary><c>{ guard: &lt;pack&gt;.&lt;name&gt; }</c>: a registered <see cref="IGuard"/> passes.</summary>
-public sealed record GuardRequirement(string Guard) : StageRequirement;
+/// <summary><c>{ guard: &lt;pack&gt;.&lt;name&gt; }</c>: a registered <see cref="IGuard"/> passes. FR-509 (1.0.0): with
+/// <c>inputs: { … }</c>, <see cref="Inputs"/> are what the guard receives.</summary>
+public sealed record GuardRequirement(string Guard) : StageRequirement
+{
+    public DeclaredInputs? Inputs { get; init; }
+}
 
 /// <summary>
 /// FR-335 (0.8.0): <c>{ input: &lt;key&gt; }</c>: the run has a version of the input artifact <paramref name="ArtifactKey"/>
@@ -506,6 +513,9 @@ public sealed record StageValidation(string? Guard)
 {
     /// <summary>FR-350: the bound validator agent's key, or <c>null</c> for a guard.</summary>
     public string? Agent { get; init; }
+
+    /// <summary>FR-509 (1.0.0): a guard entry's declared inputs, or <c>null</c>.</summary>
+    public DeclaredInputs? Inputs { get; init; }
 }
 
 /// <summary>FR-282, §4.55: what happens when validation fails.</summary>

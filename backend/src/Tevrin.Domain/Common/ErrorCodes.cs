@@ -465,6 +465,12 @@ public static class ErrorCodes
     /// <summary>FR-374, §4.83, §6 (409): the run has no prediction to score for a declared outcome.</summary>
     public const string OutcomeTargetMissing = EngineErrorCodes.OutcomeTargetMissing;
 
+    /// <summary>FR-510, FR-521, §4.117, §6 (a finding, or a stage error, not HTTP): a formula failed at run time.</summary>
+    public const string FormulaEval = EngineErrorCodes.FormulaEval;
+
+    /// <summary>FR-510, FR-521, §4.117, §6 (a finding, or a stage error, not HTTP): a formula exceeded a bound.</summary>
+    public const string FormulaLimit = EngineErrorCodes.FormulaLimit;
+
     /// <summary>Execution Guardian violation codes (§4.6, D18).</summary>
     public static class Guardian
     {

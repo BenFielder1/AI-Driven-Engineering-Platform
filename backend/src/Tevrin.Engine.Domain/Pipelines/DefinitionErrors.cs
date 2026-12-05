@@ -102,14 +102,19 @@ public static class DefinitionErrorCodes
     /// <summary>FR-465, §4.105: a user pack's definition is over one of the §4.105 limits.</summary>
     public const string UserPackLimit = "DEF_USER_PACK_LIMIT";
 
-    /// <summary>Every code, in §4.49 table order, then the §4.105 user-pack codes.</summary>
+    /// <summary>FR-509, §4.120 (1.0.0): a declared input a place can't supply (<c>output</c> on a <c>requires</c> or a
+    /// handler, <c>aggregate</c> outside an aggregating stage, <c>version: pinned</c> on an artifact that isn't
+    /// <c>scope: project</c>), or (from M94) a rule of the wrong type for its place.</summary>
+    public const string RuleInput = "DEF_RULE_INPUT";
+
+    /// <summary>Every code, in §4.49 table order, then the §4.105 user-pack codes, then <see cref="RuleInput"/>.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         Parse, DuplicateId, UnknownStage, UnknownArtifact, UnknownStatus, UnknownGuard, UnknownHandler, UnknownTool,
         UnknownJobType, StageKind, UnreachableStage, UncappedLoop, LoopForward, SchemaNotFound, ArtifactNoProducer,
         UnknownSetting, TriggerNotSupported, UnknownPrompt, ScopeInput, BranchInput, RouteTarget, ToolTier,
         FanOutAgent, FollowUpStage, MapSource, ConversationParticipants, OutcomeTarget, OutcomeKind, OutcomeMetric, FollowUpRepeat,
-        UserPackCode, UserPackReference, UserPackField, UserPackLimit,
+        UserPackCode, UserPackReference, UserPackField, UserPackLimit, RuleInput,
     ];
 
     /// <summary>

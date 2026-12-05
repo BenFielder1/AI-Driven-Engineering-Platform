@@ -140,9 +140,21 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M90 Agents, artefact templates and flows — FR-453, FR-454, FR-458, FR-462 (40ff9fa + fix d2cb314; [CI 47343231297](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47343231297))
 - [x] M91 HTTP tools — FR-455–FR-457 (40ff9fa + fix d2cb314; [CI 47343231297](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47343231297))
 - [x] M92 Canvas — FR-459–FR-461, FR-467 (8517da9 + fix 1fd4e5b; [CI 47403805534](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47403805534))
-- [x] Build PR 3 to `main`: [#74](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/74) (CI green on 1fd4e5b, run 47403805534)
+- [x] Build PR 3 to `main`: [#74](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/pull/74) (CI green on 1fd4e5b, run 47403805534), merged as a05cb4a
 
-**PR 4–PR 6 and the release:** see SPEC §12 (M93–M106).
+**PR 4: Rules** (`build/tevrin-1.0.0-rules`)
+- [x] Preview domains moved under `tevrin.benfielder.com` in SPEC (D-1.0.0-43, D-1.0.0-55) — 5bc9aae
+- [ ] M93 Engine inputs and formulas — FR-509–FR-511, FR-521 (reviewed: 1 Critical, 2 Major, 4 Minor, all fixed)
+  - [x] a. Formula language (§4.117), function catalogue (§4.118), safety limits (pure, `Tevrin.Engine.Domain`)
+  - [x] b. Declared inputs for rules, guards and handlers (§4.120, FR-509)
+- [ ] M94 Checks and the Rules page — FR-512–FR-514, FR-520
+- [ ] M95 Computations and data sources — FR-515–FR-517
+- [ ] M96 Convert careers and studio — FR-518, FR-519
+- [ ] M97 Convert forecasting, markets and coach — FR-518, FR-519
+- [ ] M98 Clean-up and guide — FR-518, FR-520
+- [ ] Build PR 4 to `main`
+
+**PR 5, PR 6 and the release:** see SPEC §12 (M99–M106).
 
 ## Decisions
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
@@ -188,6 +200,10 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-04 — M92 review: pipeline create, update and validate accept at most 1 MB (500 KB of YAML grows when sent as a JSON string); YAML is capped at 500 KB; validate is rate-limited per user (`Auth:RateLimits:PipelineValidatePerMinute`, 120). §4.106 now states the trigger, approval-mode, validator-binding and reject-cap defaults the golden file shows. A canvas pipeline that doesn't compile exports as `pipelines/<key>.canvas.json` and imports back in canvas mode. Publishing (PR 6) must use `UserPackCompilation.CanPublish` — Claude — SPEC updated: yes (§4.106)
 
 - 2026-12-04 — Preview domains changed (Ben): `web` `tevrin.benfielder.com` (was `aide.benfielder.com`), `auth` `auth.tevrin.benfielder.com`, `consumer-api` `api.tevrin.benfielder.com`. Production is unchanged. The web move is batched with M99's DNS work (D-1.0.0-55, assumed timing); until then preview stays on `aide.benfielder.com`, and the repo's operations docs keep naming it — Ben — SPEC updated: yes (§9.5, §10 D-1.0.0-43 and D-1.0.0-55, §12 M99)
+
+- 2026-12-05 — M93a: formulas evaluate over `FormulaValue` (decimal numbers that keep their written scale; maps keep key order). Beyond §4.117's limits there is a tree-height cap (256) and a work budget (10M characters or items), `range` ≤ 10,000, and `matches` uses the non-backtracking engine (500-character pattern, 100 ms). A wrong argument count is `FORMULA_SYNTAX`; text functions read `null` as empty text, as the packs' readers do. `FORMULA_SYNTAX` and `FORMULA_UNKNOWN_NAME` are save-time diagnostics; `FORMULA_EVAL` and `FORMULA_LIMIT` are stage errors. The packs' text helpers (number reader, normaliser, window exception) are now catalogue code, `FormulaText`, tested with the packs' own text tests; the packs still use their copies until M96/M97 — Claude — SPEC updated: yes (§4.117)
+
+- 2026-12-05 — M93b: compiled guards and handlers declare inputs on their reference (`{ guard, inputs }`, `handler: { name, inputs }`) and read them as `DeclaredInputsFact`; a missing required input is `SOURCE_ARTIFACT_MISSING`, a wrong place is `DEF_RULE_INPUT`. `InputResolver` reuses the runs, aggregate and artefact readers (`RunArtifactReads`, now shared with `PackInputsSource`). Canonical JSON omits `inputs`, and a test pins all 8 official definition hashes. FR-521's per-pack counters (evaluations, findings, limit hits) come with M94, where rules first run — Claude — SPEC updated: yes (§4.120)
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.

@@ -18,7 +18,7 @@ namespace Tevrin.Engine.Domain.Pipelines;
 /// Integers are invariant decimal; booleans are <c>true</c>/<c>false</c>.
 /// </para>
 /// </summary>
-public static class DefinitionHash
+public static partial class DefinitionHash
 {
     public static string Compute(PipelineDefinition definition) => ContentHash.Compute(CanonicalJson(definition));
 
@@ -191,6 +191,7 @@ public static class DefinitionHash
         var o = new Obj();
         o.AddIfSet("guard", v.Guard);
         o.AddIfSet("agent", v.Agent);
+        AddInputs(o, v.Inputs);
         return o;
     }
 
@@ -221,7 +222,7 @@ public static class DefinitionHash
             obj["agents"] = s.Agents.Select(b => (object?)Binding(b)).ToList();
         }
 
-        obj.AddIfSet("handler", s.Handler);
+        obj.AddIfSet("handler", HandlerRef(s.Handler, s.HandlerInputs));
 
         // D-0.7.0-43: omitted when empty, so a definition without secondary handlers hashes as before.
         if (s.Handlers.Count > 0)
@@ -291,6 +292,7 @@ public static class DefinitionHash
                 var o = new Obj();
                 o.AddIfSet("guard", v.Guard);
                 o.AddIfSet("agent", v.Agent);
+                AddInputs(o, v.Inputs);
                 return (object?)o;
             }).ToList();
         }
@@ -320,7 +322,7 @@ public static class DefinitionHash
             var g = new Obj { ["from"] = aggregate.From };
             if (aggregate.DisagreementGuard is { } guard)
             {
-                g["disagreement"] = new Obj { ["guard"] = guard };
+                g["disagreement"] = WithInputs(new Obj { ["guard"] = guard }, aggregate.DisagreementInputs);
             }
 
             obj["aggregate"] = g;
@@ -366,21 +368,7 @@ public static class DefinitionHash
         var list = Strings(s.Inputs);
         foreach (var runs in s.FromRuns.OrderBy(r => r.Position))
         {
-            var from = new Obj
-            {
-                ["pipeline"] = runs.Pipeline,
-                ["artifact"] = runs.Artifact,
-                ["window"] = runs.Window,
-                ["status"] = runs.Status.ToWire(),
-            };
-
-            // FR-376: omitted when false, so an input without it hashes as before.
-            if (runs.WithOutcomes)
-            {
-                from["with_outcomes"] = true;
-            }
-
-            list.Insert(Math.Clamp(runs.Position, 0, list.Count), new Obj { ["from_runs"] = from });
+            list.Insert(Math.Clamp(runs.Position, 0, list.Count), new Obj { ["from_runs"] = FromRuns(runs) });
         }
 
         return list;
@@ -401,7 +389,7 @@ public static class DefinitionHash
                 ["max_failed"] = map.MaxFailed.IsPercent ? map.MaxFailed.ToWire() : map.MaxFailed.Value,
             };
             m.AddIfSet("agent", map.Agent);
-            m.AddIfSet("handler", map.Handler);
+            m.AddIfSet("handler", HandlerRef(map.Handler, map.HandlerInputs));
             obj["map"] = m;
         }
 
@@ -409,7 +397,7 @@ public static class DefinitionHash
         {
             var r = new Obj();
             r.AddIfSet("agent", reduce.Agent);
-            r.AddIfSet("handler", reduce.Handler);
+            r.AddIfSet("handler", HandlerRef(reduce.Handler, reduce.HandlerInputs));
             obj["reduce"] = r;
         }
 
@@ -427,6 +415,7 @@ public static class DefinitionHash
                 var st = new Obj();
                 st.AddIfSet("guard", stop.Guard);
                 st.AddIfSet("phrase", stop.Phrase);
+                AddInputs(st, stop.Inputs);
                 c["stop"] = st;
             }
 
@@ -478,7 +467,7 @@ public static class DefinitionHash
         {
             ArtifactLockedRequirement locked => new Obj { ["artifact_locked"] = locked.ArtifactKey },
             NoPendingGatesRequirement none => new Obj { ["no_pending_gates"] = new Obj { ["except"] = Strings(none.Except) } },
-            GuardRequirement guard => new Obj { ["guard"] = guard.Guard },
+            GuardRequirement guard => WithInputs(new Obj { ["guard"] = guard.Guard }, guard.Inputs),
             InputRequirement input => new Obj { ["input"] = input.ArtifactKey },
             _ => throw new InvalidOperationException($"Unknown requirement {r.GetType().Name}."),
         })).ToList();
