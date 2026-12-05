@@ -1,0 +1,11 @@
+# A veto rule: a script line using a banned phrase ends the run vetoed.
+key: no-hype
+type: check
+inputs:
+  script: output
+checks:
+  - id: V1
+    kind: banned_phrases
+    texts: script.lines.map(l, l.text)
+    phrases: '["game-changer", "revolutionary"]'
+    message: "line {path} says {phrase}"

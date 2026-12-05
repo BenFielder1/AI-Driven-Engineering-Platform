@@ -66,6 +66,8 @@ builder.AddTevrinHosting(new TevrinHostingOptions
     // NFR-OBS: job and agent-run spans, tagged tevrin.project_id / tevrin.job_id / tevrin.run_id like their log scopes;
     // §8: stage-execution and agent-stage spans from the engine.
     TraceSources = [TevrinTelemetry.SourceName, Tevrin.Engine.Runtime.EngineTelemetry.SourceName],
+    // FR-521: the rule counters (evaluations, findings, limit hits per pack).
+    MeterSources = [Tevrin.Engine.Runtime.Rules.RuleTelemetry.MeterName],
     // Notification requests are left out: Slack and Teams webhook URLs are credentials (NFR-SEC).
     TraceHttpClientRequest = request => !NotificationHttp.IsNotificationRequest(request),
     ConfigureTracing = tracing => tracing.AddNpgsql(),

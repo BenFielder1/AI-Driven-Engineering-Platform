@@ -348,13 +348,7 @@ public static partial class PipelineDefinitionLoader
             var obj = Object(conversation.Map, conversation.Path, ["participants", "opener", "max_turns", "stop"]);
             var participants = obj.List("participants", (node, path) =>
                 AsObject(node, path, ["agent", "role"]) is { } p ? new ConversationParticipant(p.String("agent"), p.String("role")) : null);
-            ConversationStop? stop = null;
-            if (obj.Mapping("stop") is { } stopMap)
-            {
-                var s = Object(stopMap.Map, stopMap.Path, ["guard", "phrase", "inputs"]);
-                stop = new ConversationStop(s.OptionalString("guard"), s.OptionalString("phrase")) { Inputs = InputsOf(s) };
-            }
-
+            var stop = obj.Mapping("stop") is { } stopMap ? Stop(stopMap.Map, stopMap.Path) : null;
             return new ConversationDefinition([.. participants.OfType<ConversationParticipant>()], obj.String("opener"))
             {
                 TurnLimit = obj.Int("max_turns") ?? ConversationDefinition.DefaultMaxTurns,
@@ -483,12 +477,6 @@ public static partial class PipelineDefinitionLoader
             };
         }
 
-        /// <summary>FR-344: one <c>veto:</c> entry; the validator checks that exactly one of <c>guard</c> and <c>agent</c> is set.</summary>
-        private VetoDefinition? Veto(YamlNode node, string path) =>
-            AsObject(node, path, ["guard", "agent", "inputs"]) is { } obj
-                ? new VetoDefinition(obj.OptionalString("guard"), obj.OptionalString("agent")) { Inputs = InputsOf(obj) }
-                : null;
-
         /// <summary>FR-344: <c>on_veto: { to: &lt;stage&gt; }</c> or <c>on_veto: { end: vetoed }</c>.</summary>
         private OnVetoDefinition? OnVeto(Obj stage)
         {
@@ -529,26 +517,6 @@ public static partial class PipelineDefinitionLoader
             }
 
             return new FanOutDefinition(obj.StringList("agents"), hasCount ? obj.Int("count") ?? 0 : null);
-        }
-
-        /// <summary>FR-346: <c>aggregate: { from, disagreement: { guard } }</c>.</summary>
-        private AggregateDefinition? Aggregate(Obj stage)
-        {
-            if (stage.Mapping("aggregate") is not { } aggregate)
-            {
-                return null;
-            }
-
-            var obj = Object(aggregate.Map, aggregate.Path, ["from", "disagreement"]);
-            string? guard = null;
-            DeclaredInputs? inputs = null;
-            if (obj.Mapping("disagreement") is { } disagreement)
-            {
-                var d = Object(disagreement.Map, disagreement.Path, ["guard", "inputs"]);
-                (guard, inputs) = (d.String("guard"), InputsOf(d));
-            }
-
-            return new AggregateDefinition(obj.String("from"), guard) { DisagreementInputs = inputs };
         }
 
         /// <summary>FR-351, §4.75: <c>feedback: { inject, limit }</c>; <c>limit</c> defaults to 10.</summary>
@@ -680,60 +648,6 @@ public static partial class PipelineDefinitionLoader
                     ToolPolicy = ToolPolicy(obj),
                 };
             }).OfType<AgentBindingDefinition>().ToList();
-
-        private List<StageValidation> Validations(Obj owner) =>
-            owner.List("validate", (item, itemPath) =>
-            {
-                // FR-350: { agent: <key> } names a validator agent; otherwise the entry is a guard, as before.
-                var v = AsObject(item, itemPath, ["guard", "agent", "inputs"]);
-                if (v is null)
-                {
-                    return null;
-                }
-
-                return v.OptionalString("agent") is { } agent
-                    ? new StageValidation(v.OptionalString("guard")) { Agent = agent, Inputs = InputsOf(v) }
-                    : new StageValidation(v.String("guard")) { Inputs = InputsOf(v) };
-            }).OfType<StageValidation>().ToList();
-
-        private List<StageRequirement> Requirements(Obj owner, string key) =>
-            owner.List(key, (node, path) =>
-            {
-                // FR-509: a guard requirement may add 'inputs' beside 'guard'.
-                if (node is not YamlMapping map || (map.Entries.Count != 1 && !IsGuardWithInputs(map)))
-                {
-                    Error(path, "A requirement is one of { artifact_locked: <key> }, { no_pending_gates: { except: [...] } }, { guard: <name> } or { input: <key> }.");
-                    return null;
-                }
-
-                var (kind, value) = (map.Entries[0].Key.Value, map.Entries[0].Value);
-                var valuePath = Join(path, kind);
-                switch (kind)
-                {
-                    case "artifact_locked":
-                        return new ArtifactLockedRequirement(Text(value, valuePath) ?? string.Empty);
-                    case "guard" or "inputs" when IsGuardWithInputs(map) || kind == "guard":
-                        var g = Object(map, path, ["guard", "inputs"]);
-                        return new GuardRequirement(g.String("guard")) { Inputs = InputsOf(g) };
-                    case "input":
-                        // FR-335: the run waits for a version of this input artifact.
-                        return new InputRequirement(Text(value, valuePath) ?? string.Empty);
-                    case "no_pending_gates":
-                        if (value is YamlScalar { IsNull: true })
-                        {
-                            return new NoPendingGatesRequirement([]);
-                        }
-
-                        var obj = AsObject(value, valuePath, ["except"]);
-                        return new NoPendingGatesRequirement(obj?.StringList("except") ?? []);
-                    default:
-                        Error(valuePath, $"Unknown requirement '{kind}'.");
-                        return (StageRequirement?)null;
-                }
-            }).OfType<StageRequirement>().ToList();
-
-        private static bool IsGuardWithInputs(YamlMapping map) =>
-            map.Entries.Count == 2 && map.Entries.Select(e => e.Key.Value).Order(StringComparer.Ordinal).SequenceEqual(["guard", "inputs"]);
 
         private OnInvalidPolicy? OnInvalid(Obj stage)
         {

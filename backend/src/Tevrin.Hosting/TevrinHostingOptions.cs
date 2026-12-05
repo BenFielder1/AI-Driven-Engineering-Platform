@@ -23,6 +23,9 @@ public sealed class TevrinHostingOptions
     /// <summary>The host's own <see cref="System.Diagnostics.ActivitySource"/> names to trace.</summary>
     public IReadOnlyList<string> TraceSources { get; init; } = [];
 
+    /// <summary>The host's own <see cref="System.Diagnostics.Metrics.Meter"/> names to collect (FR-521's rule counters).</summary>
+    public IReadOnlyList<string> MeterSources { get; init; } = [];
+
     /// <summary>Outgoing HTTP requests to trace; <see langword="null"/> traces all of them. Return <see langword="false"/>
     /// for requests whose URL is a credential (webhook URLs, NFR-SEC).</summary>
     public Func<HttpRequestMessage, bool>? TraceHttpClientRequest { get; init; }

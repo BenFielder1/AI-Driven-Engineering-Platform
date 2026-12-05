@@ -83,16 +83,21 @@ public static class UserPackCompiler
     /// <summary>
     /// The catalog a user pack's definitions are validated against: the official guards, handlers and tools (so naming
     /// one is only the user-pack rule's <c>DEF_USER_PACK_*</c>), the pack's own tools with their tiers, the <c>json</c>
-    /// templates' schemas (<c>&lt;key&gt;.schema.json</c>, with the invalid ones) and the
-    /// agents' prompts by key.
+    /// templates' schemas (<c>&lt;key&gt;.schema.json</c>, with the invalid ones), the
+    /// agents' prompts by key and (FR-513) the pack's rules.
     /// </summary>
     public static PackCatalog CatalogFor(UserPackContent content, OfficialPackNames official)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(official);
         var schemas = SchemasOf(content);
+        var rules = Rules.PackRuleSet.From(content.Rules);
         return new PackCatalog
         {
+            // FR-513, §4.105: a user pack names only its own rules.
+            Rules = rules.Rules,
+            InvalidRules = rules.Invalid,
+            UnknownRuleCode = DefinitionErrorCodes.UserPackReference,
             Guards = official.Guards,
             Handlers = official.Handlers,
             Tools = [.. content.Tools.Select(t => t.Key).Concat(official.Tools).Distinct(StringComparer.Ordinal)],

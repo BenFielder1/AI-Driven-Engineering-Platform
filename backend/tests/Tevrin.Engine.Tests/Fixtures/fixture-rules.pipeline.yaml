@@ -1,0 +1,78 @@
+# Fixture pipeline (1.0.0, M94, FR-512, FR-513, §4.120): check rules named where guards are, tested on the engine before
+# any pack uses them. The script stage needs research notes with facts (a requires rule), is validated by §4.119's
+# citations rule and vetoed by a banned-phrase rule; two forecasters fan out and an aggregate flags their spread with a
+# disagreement rule; a debate stops when a rule finds the transcript settled. Every rule declares its own inputs.
+pipeline: fixture-rules
+version: 1
+title: Fixture rules
+trigger: { kind: manual }
+approval_modes: [advisory]
+default_approval_mode: advisory
+start: [script]
+
+artifacts:
+  research_notes: { title: Research notes, format: json, approval: auto_lock, cascade: none, input: true }
+  script:         { title: Script, format: json, approval: auto_lock, cascade: downstream }
+  forecast:       { title: Forecast, format: json, approval: auto_lock, cascade: downstream }
+  consensus:      { title: Consensus, format: json, approval: auto_lock, cascade: downstream }
+  transcript:     { title: Transcript, format: json, approval: auto_lock, cascade: none }
+
+statuses:
+  scripting:   { generic: active }
+  forecasting: { generic: active }
+  aggregating: { generic: active }
+  debating:    { generic: active }
+
+stages:
+  - id: script
+    title: Script
+    status: scripting
+    agent: { key: writer, prompt: rules.write }
+    inputs: [research_notes]
+    output: script
+    requires:
+      - { input: research_notes }
+      - { rule: notes-ready }
+    validate:
+      - { rule: citations }
+    on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
+    veto:
+      - { rule: no-hype }
+    on_veto: { end: vetoed }
+
+  - id: forecast
+    title: Forecast
+    status: forecasting
+    agent: { key: forecaster, prompt: rules.forecast }
+    inputs: [research_notes]
+    output: forecast
+    agents:
+      - { key: optimist, job_type: rules.optimist, prompt: rules.forecast }
+      - { key: pessimist, job_type: rules.pessimist, prompt: rules.forecast }
+    fan_out: { agents: [optimist, pessimist] }
+
+  - id: aggregate
+    title: Aggregate
+    status: aggregating
+    agent: { key: aggregator, prompt: rules.aggregate }
+    inputs: [forecast]
+    output: consensus
+    aggregate:
+      from: forecast
+      disagreement: { rule: spread }
+
+  - id: debate
+    title: Debate
+    status: debating
+    inputs: [script]
+    output: transcript
+    agents:
+      - { key: host, job_type: rules.host, prompt: rules.debate }
+      - { key: guest, job_type: rules.guest, prompt: rules.debate }
+    conversation:
+      participants:
+        - { agent: host, role: host }
+        - { agent: guest, role: guest }
+      opener: host
+      max_turns: 6
+      stop: { rule: settled }

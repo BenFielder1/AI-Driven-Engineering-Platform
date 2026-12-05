@@ -55,6 +55,11 @@ public static class TelemetrySetup
                 metrics
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation();
+                foreach (var meter in options.MeterSources)
+                {
+                    metrics.AddMeter(meter);
+                }
+
                 if (consoleExporter)
                 {
                     metrics.AddConsoleExporter();

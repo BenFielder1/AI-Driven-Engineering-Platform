@@ -434,13 +434,7 @@ public sealed partial class EngineRunDriver(
         // entry, so it never fails the stage's own no_pending_gates requirement when the waiting job is delivered again.
         var pending = gates.Where(g => g.Status == GateStatus.Pending && !EngineGates.IsMidStage(g.Type)).Select(g => g.Type).ToList();
 
-        var guards = new Dictionary<string, GuardResult>(StringComparer.Ordinal);
-        foreach (var guard in stage.Requires.OfType<GuardRequirement>())
-        {
-            var bound = services.GetPipelineGuard(guard.Guard)
-                ?? throw new JobFailedException($"Guard '{guard.Guard}' is not bound.", transient: false, EngineErrorCodes.DefinitionUnavailable);
-            guards[guard.Guard] = await RequiresGuardAsync(bound, run, definition, stage, guard, RunDriverRules.MissingInputs(stage, present).Count > 0, cancellationToken);
-        }
+        var guards = await RequiresChecksAsync(run, definition, stage, RunDriverRules.MissingInputs(stage, present).Count > 0, cancellationToken);
 
         var facts = new RunFacts
         {

@@ -1,0 +1,10 @@
+# A requires rule: the script stage waits for research notes with at least one fact.
+key: notes-ready
+type: check
+inputs:
+  notes: { artifact: research_notes }
+checks:
+  - id: R1
+    kind: require
+    that: size(notes.facts) > 0
+    message: "the research notes have no facts"

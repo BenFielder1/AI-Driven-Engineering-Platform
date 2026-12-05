@@ -516,6 +516,10 @@ public sealed record StageValidation(string? Guard)
 
     /// <summary>FR-509 (1.0.0): a guard entry's declared inputs, or <c>null</c>.</summary>
     public DeclaredInputs? Inputs { get; init; }
+
+    /// <summary>FR-513 (1.0.0): <c>{ rule: &lt;key&gt; }</c>, a check rule of the pack (<see cref="Guard"/> and
+    /// <see cref="Agent"/> are then <c>null</c>); it declares its own inputs.</summary>
+    public string? Rule { get; init; }
 }
 
 /// <summary>FR-282, §4.55: what happens when validation fails.</summary>
@@ -565,26 +569,6 @@ public sealed record LoopDefinition(string To, string? On, IterationCap? MaxIter
     public string? Title { get; init; }
 
     public string EffectiveTitle => string.IsNullOrWhiteSpace(Title) ? DefaultTitle : Title;
-}
-
-/// <summary>Turns keys into words for default texts.</summary>
-public static class KeyWords
-{
-    /// <summary><c>release_completed</c> → "Release completed": underscores and hyphens become spaces, the first letter
-    /// upper-case.</summary>
-    public static string Humanise(string key)
-    {
-        ArgumentNullException.ThrowIfNull(key);
-        var words = key.Replace('_', ' ').Replace('-', ' ');
-        return words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
-    }
-
-    /// <summary>"Review cycle" → "review cycle": the first letter lower-cased (for use mid-sentence).</summary>
-    public static string LowerFirst(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        return text.Length > 0 && char.IsUpper(text[0]) ? char.ToLowerInvariant(text[0]) + text[1..] : text;
-    }
 }
 
 /// <summary>

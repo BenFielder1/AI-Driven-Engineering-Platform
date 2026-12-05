@@ -213,15 +213,18 @@ public sealed partial class AgentStageRunner
         var (run, stage) = (attempt.Run, attempt.Stage);
         foreach (var validation in stage.Validate.Where(v => v.Agent is null))
         {
-            var guard = services.GetPipelineGuard(validation.Guard!) ?? throw Permanent($"Guard '{validation.Guard}' is not bound.");
+            // FR-513: a rule entry runs here as a guard would; its findings are the attempt's reasons (FR-377).
+            var check = validation.Rule is not null
+                ? await Rules.RuleChecks.BindAsync(services, run, null, validation.Rule, null, cancellationToken)
+                : new Rules.BoundCheck(validation.Guard!, services.GetPipelineGuard(validation.Guard!) ?? throw Permanent($"Guard '{validation.Guard}' is not bound."), validation.Inputs);
 
             // FR-509: a guard that declares inputs gets them too (the output it checks is its 'output').
-            var guardFacts = validation.Inputs is null ? facts : await DeclaredInputs().WithInputsAsync(
-                run, attempt.Definition, stage, validation.Inputs, output, facts, cancellationToken);
-            var result = await guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, guardFacts), cancellationToken);
+            var guardFacts = check.Inputs is null ? facts : await DeclaredInputs().WithInputsAsync(
+                run, attempt.Definition, stage, check.Inputs, output, facts, cancellationToken);
+            var result = await check.Guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, guardFacts), cancellationToken);
             if (!result.Ok)
             {
-                reasons.AddRange(result.Reasons.Count > 0 ? result.Reasons : [$"{validation.Guard} rejected the output."]);
+                reasons.AddRange(result.Reasons.Count > 0 ? result.Reasons : [$"{check.Name} rejected the output."]);
             }
         }
 

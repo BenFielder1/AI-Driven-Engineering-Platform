@@ -90,7 +90,7 @@ public sealed partial class SdlcStageLocator(
         {
             var missing = resolved is null
                 ? "(the definition is neither registered nor stored)"
-                : string.Join(", ", PipelineDefinitionResolver.MissingNames(registry, resolved.Definition));
+                : string.Join(", ", PipelineDefinitionResolver.MissingNames(registry, resolved.Definition, resolved.PackId));
             return new SdlcStageTarget.Unavailable(run.Id, run.DefinitionHash, missing);
         }
 

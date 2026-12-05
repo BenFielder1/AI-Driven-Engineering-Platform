@@ -99,6 +99,10 @@ public interface IPackRegistry
     /// <summary>An artifact key a pack handler produces outside any stage (e.g. an import job's output), so a definition
     /// may read it without a producing stage (<see cref="DefinitionErrorCodes.ArtifactNoProducer"/>).</summary>
     void AddArtifactProducer(string artifactKey);
+
+    /// <summary>FR-513 (1.0.0): a rule file (<c>&lt;key&gt;.rule.yaml</c>, YAML text) whose rule the pack's definitions
+    /// may name with <c>{ rule: &lt;key&gt; }</c>; <paramref name="name"/> names it in errors.</summary>
+    void AddRule(string name, string yaml);
 }
 
 /// <summary>FR-282: what a guard is evaluated against. <see cref="Facts"/> carries anything else (M58/M59 add facts).</summary>

@@ -247,15 +247,15 @@ public static partial class PipelineDefinitionValidator
             {
                 var veto = stage.Veto[k];
                 var at = $"{path}.veto[{k}]";
-                if ((veto.Guard is null) == (veto.Agent is null))
+                if (new[] { veto.Guard, veto.Agent, veto.Rule }.Count(x => x is not null) != 1)
                 {
-                    Add(DefinitionErrorCodes.Parse, at, "A veto needs exactly one of 'guard' and 'agent'.");
+                    Add(DefinitionErrorCodes.Parse, at, "A veto needs exactly one of 'guard', 'agent' and 'rule'.");
                 }
                 else if (veto.Guard is { } guard)
                 {
                     CheckGuard(guard, at + ".guard");
                 }
-                else
+                else if (veto.Agent is not null) // FR-513: a rule entry is checked with the rules
                 {
                     CheckBoundAgent(stage, veto.Agent, at + ".agent");
                 }

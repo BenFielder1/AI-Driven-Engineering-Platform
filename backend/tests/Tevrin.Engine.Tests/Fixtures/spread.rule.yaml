@@ -1,0 +1,10 @@
+# A disagreement rule: the forecasters' probabilities are 0.25 or more apart.
+key: spread
+type: check
+inputs:
+  branches: aggregate
+checks:
+  - id: D1
+    kind: require
+    that: max(branches.map(b, b.content.p)) - min(branches.map(b, b.content.p)) < 0.25
+    message: "the forecasts are {max(branches.map(b, b.content.p)) - min(branches.map(b, b.content.p))} apart"

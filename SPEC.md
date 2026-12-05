@@ -675,7 +675,7 @@ Each function's exact behaviour is the code it replaces, and the tests of that c
 
 ### 4.119 Check kinds
 
-Every check has `kind`, optional `id`, optional `when` (skip the check unless true) and `message`. In a message, `{name}` inserts a formula's value and `{path}` the document path of the item (`experience[0].bullets[1]`).
+Every check has `kind`, optional `id`, optional `when` (skip the check unless true) and `message`. In a message, `{name}` inserts a formula's value and `{path}` the document path of the item (`experience[0].bullets[1]`). A finding reads `<id>: <message>`, or the message alone when the check has no `id`. A formula error stops the rule: the findings already made are kept and `<rule key>: <error>` is added. A `conversation.stop` rule stops the conversation when it returns no findings. A rule holds at most 20 inputs and 20 checks (§4.105). A message is at most 1,000 characters, and a rule returns at most 500 findings; past that the evaluation is `FORMULA_LIMIT`. An official pack's rule examples run when the pack registers, as a user pack's do when it is validated.
 
 | Kind | Parameters | Finding when |
 | --- | --- | --- |

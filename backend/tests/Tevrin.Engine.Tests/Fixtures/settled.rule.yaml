@@ -1,0 +1,9 @@
+# A stop rule: the debate stops once a turn says "agreed" (the rule finds nothing).
+key: settled
+type: check
+inputs:
+  transcript: output
+checks:
+  - kind: require
+    that: transcript.turns.exists(t, contains_phrase(t.text, "agreed"))
+    message: "no one has agreed yet"

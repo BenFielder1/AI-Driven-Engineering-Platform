@@ -122,7 +122,7 @@ public sealed partial class StageHandlerRunner(
         if (!resolved.Available)
         {
             var registry = services.GetService<PipelineRegistry>();
-            var missing = registry is null ? "(no pipeline registry)" : string.Join(", ", PipelineDefinitionResolver.MissingNames(registry, resolved.Definition));
+            var missing = registry is null ? "(no pipeline registry)" : string.Join(", ", PipelineDefinitionResolver.MissingNames(registry, resolved.Definition, resolved.PackId));
             return (null, null, Unavailable(request, missing));
         }
 

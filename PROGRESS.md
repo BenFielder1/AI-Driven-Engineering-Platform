@@ -144,7 +144,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 **PR 4: Rules** (`build/tevrin-1.0.0-rules`)
 - [x] Preview domains moved under `tevrin.benfielder.com` in SPEC (D-1.0.0-43, D-1.0.0-55) — 5bc9aae
-- [ ] M93 Engine inputs and formulas — FR-509–FR-511, FR-521 (reviewed: 1 Critical, 2 Major, 4 Minor, all fixed)
+- [x] M93 Engine inputs and formulas — FR-509–FR-511, FR-521 (reviewed: 1 Critical, 2 Major, 4 Minor, all fixed) — 8367766 + fix ec86d08, CI green: run 47517515174
   - [x] a. Formula language (§4.117), function catalogue (§4.118), safety limits (pure, `Tevrin.Engine.Domain`)
   - [x] b. Declared inputs for rules, guards and handlers (§4.120, FR-509)
 - [ ] M94 Checks and the Rules page — FR-512–FR-514, FR-520
@@ -204,6 +204,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-05 — M93a: formulas evaluate over `FormulaValue` (decimal numbers that keep their written scale; maps keep key order). Beyond §4.117's limits there is a tree-height cap (256) and a work budget (10M characters or items), `range` ≤ 10,000, and `matches` uses the non-backtracking engine (500-character pattern, 100 ms). A wrong argument count is `FORMULA_SYNTAX`; text functions read `null` as empty text, as the packs' readers do. `FORMULA_SYNTAX` and `FORMULA_UNKNOWN_NAME` are save-time diagnostics; `FORMULA_EVAL` and `FORMULA_LIMIT` are stage errors. The packs' text helpers (number reader, normaliser, window exception) are now catalogue code, `FormulaText`, tested with the packs' own text tests; the packs still use their copies until M96/M97 — Claude — SPEC updated: yes (§4.117)
 
 - 2026-12-05 — M93b: compiled guards and handlers declare inputs on their reference (`{ guard, inputs }`, `handler: { name, inputs }`) and read them as `DeclaredInputsFact`; a missing required input is `SOURCE_ARTIFACT_MISSING`, a wrong place is `DEF_RULE_INPUT`. `InputResolver` reuses the runs, aggregate and artefact readers (`RunArtifactReads`, now shared with `PackInputsSource`). Canonical JSON omits `inputs`, and a test pins all 8 official definition hashes. FR-521's per-pack counters (evaluations, findings, limit hits) come with M94, where rules first run — Claude — SPEC updated: yes (§4.120)
+
+- 2026-12-05 — M94a: check rules live in `Tevrin.Engine.Domain/Rules` (`RuleParser`, `RuleValidation.Validate`/`Test`, `CheckRuleEvaluator` with a per-formula trace, `CheckKinds.All` for the FR-520 catalogue). Official packs register rule files with `IPackRegistry.AddRule`; a user pack's rules come from its snapshot. Veto and disagreement findings are attributed to the rule key; `numbers_grounded`'s `skip_windows` applies to the text and `{value}` is the number as written. Compute and fetch rules are `DEF_PARSE` until M95. Counters: meter `Tevrin.Engine.Rules` (`evaluations`, `findings`, `limit_hits`, tagged by pack; user packs tagged `user`). A rule missing at run time is `DEFINITION_UNAVAILABLE` — Claude — SPEC updated: yes (§4.119)
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.

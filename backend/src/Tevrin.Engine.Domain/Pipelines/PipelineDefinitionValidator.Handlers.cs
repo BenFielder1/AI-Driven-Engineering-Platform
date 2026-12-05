@@ -52,6 +52,7 @@ public static partial class PipelineDefinitionValidator
             }
 
             ValidateDeclaredInputs(); // FR-509: the inputs guard and handler references declare.
+            ValidateRuleReferences(); // FR-513: the rules stages name, their type and their own inputs.
         }
 
         private static string DuplicateHandler(string handler) =>

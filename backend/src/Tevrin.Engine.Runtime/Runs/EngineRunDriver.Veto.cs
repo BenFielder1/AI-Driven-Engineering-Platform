@@ -7,11 +7,12 @@ using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Agents;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Persistence;
-using Tevrin.Engine.Runtime.Pipelines;
+using Tevrin.Engine.Runtime.Rules;
 
 namespace Tevrin.Engine.Runtime.Runs;
 
-/// <summary>FR-344: a stage's veto (guards and veto agents) and what follows it; FR-509: a veto guard's declared inputs.</summary>
+/// <summary>FR-344: a stage's veto (guards and veto agents) and what follows it; FR-509: a veto guard's declared inputs;
+/// FR-513: veto rules.</summary>
 public sealed partial class EngineRunDriver
 {
     /// <summary>
@@ -25,15 +26,15 @@ public sealed partial class EngineRunDriver
         var findings = new List<string>();
         foreach (var veto in stage.Veto)
         {
-            if (veto.Guard is { } name)
+            if (veto.Guard is not null || veto.Rule is not null)
             {
-                var guard = services.GetPipelineGuard(name)
-                    ?? throw new JobFailedException($"Guard '{name}' is not bound.", transient: false, EngineErrorCodes.DefinitionUnavailable);
-                var facts = await WithInputsAsync(run, definition, stage, veto.Inputs, OutputFact(definition, stage, output), FactBag.Empty, cancellationToken);
-                var result = await guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, facts), cancellationToken);
+                // FR-513: a rule vetoes when it finds anything; its findings are attributed to its key, as a guard's to its name.
+                var check = await RuleChecks.BindAsync(services, run, veto.Guard, veto.Rule, veto.Inputs, cancellationToken);
+                var facts = await WithInputsAsync(run, definition, stage, check.Inputs, OutputFact(definition, stage, output), FactBag.Empty, cancellationToken);
+                var result = await check.Guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, facts), cancellationToken);
                 if (!result.Ok)
                 {
-                    findings.AddRange(result.Reasons.Count == 0 ? [$"{name} vetoed the stage."] : result.Reasons.Select(r => $"{name}: {r}"));
+                    findings.AddRange(result.Reasons.Count == 0 ? [$"{check.Name} vetoed the stage."] : result.Reasons.Select(check.Attribute));
                 }
 
                 continue;

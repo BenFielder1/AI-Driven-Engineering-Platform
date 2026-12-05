@@ -37,6 +37,7 @@ public sealed class PackRegistration : IPackRegistry
     private readonly HashSet<string> _jobTypes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _settings = new(StringComparer.Ordinal);
     private readonly HashSet<string> _producedArtifacts = new(StringComparer.Ordinal);
+    private readonly List<PackDefinitionSource> _rules = [];
 
     public PackRegistration(string packId)
     {
@@ -79,6 +80,9 @@ public sealed class PackRegistration : IPackRegistry
     public IReadOnlyCollection<string> Settings => _settings;
 
     public IReadOnlyCollection<string> ProducedArtifacts => _producedArtifacts;
+
+    /// <summary>FR-513: the rule files the pack registered, before parsing.</summary>
+    public IReadOnlyList<PackDefinitionSource> Rules => _rules;
 
     public void AddDefinition(string name, string yaml)
     {
@@ -163,6 +167,13 @@ public sealed class PackRegistration : IPackRegistry
     {
         ArgumentException.ThrowIfNullOrEmpty(artifactKey);
         _producedArtifacts.Add(artifactKey);
+    }
+
+    public void AddRule(string name, string yaml)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(yaml);
+        _rules.Add(new PackDefinitionSource(PackId, name, yaml));
     }
 
     private string Namespaced(string name)

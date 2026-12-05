@@ -11,6 +11,7 @@ namespace Tevrin.Engine.Tests.Pipelines;
 public sealed class FixturePack : IPipelinePack
 {
     private readonly Func<string, string>? _editYaml;
+    private readonly IReadOnlyDictionary<string, string> _rules = new Dictionary<string, string>(StringComparer.Ordinal);
 
     public FixturePack()
     {
@@ -18,6 +19,10 @@ public sealed class FixturePack : IPipelinePack
 
     /// <summary>The fixture with its definition text changed by <paramref name="editYaml"/> (e.g. <c>then: fail</c>).</summary>
     public FixturePack(Func<string, string> editYaml) => _editYaml = editYaml;
+
+    /// <summary>FR-513 (1.0.0): the fixture with its definition changed and <paramref name="rules"/> (file name → YAML)
+    /// registered, so the definition may name them.</summary>
+    public FixturePack(Func<string, string>? editYaml, IReadOnlyDictionary<string, string> rules) => (_editYaml, _rules) = (editYaml, rules);
 
     public const string ReportConsistentGuard = "fixture.report-consistent";
     public const string LookupTool = "fixture.lookup";
@@ -39,6 +44,10 @@ public sealed class FixturePack : IPipelinePack
         registry.AddPrompt(DraftPrompt, DraftTemplate);
         registry.AddPrompt(CheckPrompt, CheckTemplate);
         registry.AddPrompt(SummarisePrompt, SummariseTemplate);
+        foreach (var (name, rule) in _rules)
+        {
+            registry.AddRule(name, rule);
+        }
     }
 
     public const string DraftPrompt = "fixture.draft";

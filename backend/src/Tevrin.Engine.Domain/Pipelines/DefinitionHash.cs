@@ -185,16 +185,6 @@ public static partial class DefinitionHash
         return obj;
     }
 
-    /// <summary>A <c>validate:</c> entry; FR-350's <c>agent</c> is omitted when unset, so a guard entry hashes as before.</summary>
-    private static object? Validation(StageValidation v)
-    {
-        var o = new Obj();
-        o.AddIfSet("guard", v.Guard);
-        o.AddIfSet("agent", v.Agent);
-        AddInputs(o, v.Inputs);
-        return o;
-    }
-
     private static Obj Stage(StageDefinition s)
     {
         var obj = new Obj
@@ -287,14 +277,7 @@ public static partial class DefinitionHash
 
         if (s.Veto.Count > 0)
         {
-            obj["veto"] = s.Veto.Select(v =>
-            {
-                var o = new Obj();
-                o.AddIfSet("guard", v.Guard);
-                o.AddIfSet("agent", v.Agent);
-                AddInputs(o, v.Inputs);
-                return (object?)o;
-            }).ToList();
+            obj["veto"] = s.Veto.Select(Veto).ToList();
         }
 
         if (s.OnVeto is { } onVeto)
@@ -320,10 +303,7 @@ public static partial class DefinitionHash
         if (s.Aggregate is { } aggregate)
         {
             var g = new Obj { ["from"] = aggregate.From };
-            if (aggregate.DisagreementGuard is { } guard)
-            {
-                g["disagreement"] = WithInputs(new Obj { ["guard"] = guard }, aggregate.DisagreementInputs);
-            }
+            g.AddIfSet("disagreement", Disagreement(aggregate));
 
             obj["aggregate"] = g;
         }
@@ -412,11 +392,7 @@ public static partial class DefinitionHash
             };
             if (conversation.Stop is { } stop)
             {
-                var st = new Obj();
-                st.AddIfSet("guard", stop.Guard);
-                st.AddIfSet("phrase", stop.Phrase);
-                AddInputs(st, stop.Inputs);
-                c["stop"] = st;
+                c["stop"] = Stop(stop);
             }
 
             obj["conversation"] = c;
@@ -468,6 +444,7 @@ public static partial class DefinitionHash
             ArtifactLockedRequirement locked => new Obj { ["artifact_locked"] = locked.ArtifactKey },
             NoPendingGatesRequirement none => new Obj { ["no_pending_gates"] = new Obj { ["except"] = Strings(none.Except) } },
             GuardRequirement guard => WithInputs(new Obj { ["guard"] = guard.Guard }, guard.Inputs),
+            RuleRequirement rule => new Obj { [RuleReferences.RuleKey] = rule.Rule },
             InputRequirement input => new Obj { ["input"] = input.ArtifactKey },
             _ => throw new InvalidOperationException($"Unknown requirement {r.GetType().Name}."),
         })).ToList();

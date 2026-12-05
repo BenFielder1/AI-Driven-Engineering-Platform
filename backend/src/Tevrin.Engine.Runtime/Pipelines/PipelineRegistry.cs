@@ -32,6 +32,7 @@ public sealed class PipelineRegistry
 {
     private readonly Dictionary<string, LoadedPipelineDefinition> _byId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LoadedPipelineDefinition> _byHash = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Rules.PackRuleSet> _rules;
 
     public PipelineRegistry(
         IEnumerable<IPipelinePack> packs,
@@ -66,9 +67,20 @@ public sealed class PipelineRegistry
 
         Components = componentList;
         var jobTypes = jobHandlers.Select(j => j.JobType).ToList();
-        Definitions = [.. registrations.SelectMany(r => r.Definitions.Select(d => Load(d, CatalogFor(r, registrations, componentList, jobTypes))))];
+        _rules = registrations.ToDictionary(r => r.PackId, r => Rules.PackRuleSet.Load(r.Rules), StringComparer.Ordinal);
+        Definitions = [.. registrations.SelectMany(r => r.Definitions.Select(d => Load(d, CatalogFor(r, registrations, componentList, jobTypes) with
+        {
+            Rules = _rules[r.PackId].Rules,
+            InvalidRules = _rules[r.PackId].Invalid,
+        })))];
         Definitions = RejectDuplicateIds(Definitions);
         Definitions = RejectScopeMismatches(Definitions, registrations);
+
+        // FR-513: a rule file that doesn't load (a parse problem, a failing example, a duplicate key) fails the pack's
+        // registration as an invalid definition does.
+        Definitions = [.. Definitions, .. registrations.SelectMany(r => _rules[r.PackId].FileErrors
+            .GroupBy(e => e.File, StringComparer.Ordinal)
+            .Select(g => new LoadedPipelineDefinition(r.PackId, g.Key, null, null, null, [.. g.Select(e => e.Error)])))];
 
         // FR-330: each parsed definition carries its pack's run-control mode.
         Definitions = [.. Definitions.Select(d => d.Definition is null
@@ -96,6 +108,9 @@ public sealed class PipelineRegistry
         [.. Definitions.SelectMany(d => d.Errors.Select(e => (d, e)))];
 
     public bool IsValid => Definitions.All(d => d.IsValid);
+
+    /// <summary>FR-513: pack <paramref name="packId"/>'s rules (empty for a pack that isn't registered).</summary>
+    public Rules.PackRuleSet RulesOf(string packId) => _rules.GetValueOrDefault(packId) ?? Rules.PackRuleSet.Empty;
 
     /// <summary>The valid definition with id <paramref name="pipelineId"/>.</summary>
     public bool TryGet(string pipelineId, out LoadedPipelineDefinition definition) =>

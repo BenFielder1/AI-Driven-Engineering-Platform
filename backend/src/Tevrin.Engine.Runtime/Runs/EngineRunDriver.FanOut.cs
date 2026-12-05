@@ -2,14 +2,12 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Tevrin.Engine.Domain.Agents;
-using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Agents;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Persistence;
-using Tevrin.Engine.Runtime.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Runs;
 
@@ -185,25 +183,25 @@ public sealed partial class EngineRunDriver
     private async Task FlagDisagreementAsync(
         PipelineRun run, StageDefinition stage, StageExecution execution, PipelineDefinition definition, string? output, CancellationToken cancellationToken)
     {
-        if (stage.Aggregate?.DisagreementGuard is not { } name)
+        if (stage.Aggregate is not { } aggregate || (aggregate.DisagreementGuard is null && aggregate.DisagreementRule is null))
         {
             return;
         }
 
-        var guard = services.GetPipelineGuard(name)
-            ?? throw new JobFailedException($"Guard '{name}' is not bound.", transient: false, EngineErrorCodes.DefinitionUnavailable);
+        // FR-513: a disagreement rule's findings are stored as the warning, as a guard's reasons are.
+        var check = await Rules.RuleChecks.BindAsync(services, run, aggregate.DisagreementGuard, aggregate.DisagreementRule, aggregate.DisagreementInputs, cancellationToken);
         // FR-509: and the guard's declared inputs, the aggregate stage's output among them.
         var facts = await WithInputsAsync(
-            run, definition, stage, stage.Aggregate.DisagreementInputs, OutputFact(definition, stage, output),
+            run, definition, stage, check.Inputs, OutputFact(definition, stage, output),
             await AggregateFactsAsync(run, stage, definition, FactBag.Empty, cancellationToken), cancellationToken);
-        var result = await guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, facts), cancellationToken);
+        var result = await check.Guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, facts), cancellationToken);
         if (result.Ok)
         {
             return;
         }
 
         LogDisagreement(logger, run.Id, stage.Id, result.Reasons.Count);
-        execution.VetoFindings = JsonSerializer.Serialize(result.Reasons.Select(r => $"{name}: {r}").ToList());
+        execution.VetoFindings = JsonSerializer.Serialize(result.Reasons.Select(check.Attribute).ToList());
     }
 
     /// <summary>FR-346: <paramref name="facts"/> with the aggregate's typed list (<see cref="AggregateListFact"/>) when the stage aggregates.</summary>

@@ -87,7 +87,7 @@ public sealed class PipelineDefinitionResolver(
             cache.Add(hash, stored);
         }
 
-        return new ResolvedDefinition(hash, stored.PackId, stored.Definition, IsRunnable(registry, stored.Definition));
+        return new ResolvedDefinition(hash, stored.PackId, stored.Definition, IsRunnable(registry, stored.Definition, stored.PackId));
     }
 
     /// <summary>Every registered pipeline's current valid definition.</summary>
@@ -119,16 +119,19 @@ public sealed class PipelineDefinitionResolver(
     }
 
     /// <summary>§6 <c>DEFINITION_UNAVAILABLE</c>: whether every guard (in <c>requires</c>, <c>validate</c> and
-    /// <c>loop.requires</c>), handler and tool <paramref name="definition"/> names is registered; never without a registry.</summary>
-    public static bool IsRunnable(PipelineRegistry? registry, PipelineDefinition definition) =>
-        registry is not null && MissingNames(registry, definition).Count == 0;
+    /// <c>loop.requires</c>), handler and tool <paramref name="definition"/> names is registered, and (FR-513) every rule it
+    /// names is a runnable check rule of pack <paramref name="packId"/>; never without a registry.</summary>
+    public static bool IsRunnable(PipelineRegistry? registry, PipelineDefinition definition, string? packId = null) =>
+        registry is not null && MissingNames(registry, definition, packId).Count == 0;
 
     /// <summary>
     /// FR-277 acceptance: the guards, handlers and tools <paramref name="definition"/> names that <paramref name="registry"/>
     /// doesn't register, as <c>guard:&lt;name&gt;</c>, <c>handler:&lt;name&gt;</c> and <c>tool:&lt;name&gt;</c> (distinct,
-    /// in stage order), for the <c>DEFINITION_UNAVAILABLE</c> log. Empty when the definition is runnable.
+    /// in stage order), for the <c>DEFINITION_UNAVAILABLE</c> log. Empty when the definition is runnable. FR-513: then the
+    /// rules it names that pack <paramref name="packId"/> can't run there, as <c>rule:&lt;key&gt;</c>
+    /// (<see cref="RuleReferences.Unrunnable"/>; every named rule when no pack is given).
     /// </summary>
-    public static IReadOnlyList<string> MissingNames(PipelineRegistry registry, PipelineDefinition definition)
+    public static IReadOnlyList<string> MissingNames(PipelineRegistry registry, PipelineDefinition definition, string? packId = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(definition);
@@ -171,6 +174,8 @@ public sealed class PipelineDefinitionResolver(
             }
         }
 
+        var rules = packId is null ? Rules.PackRuleSet.Empty.Rules : registry.RulesOf(packId).Rules;
+        missing.AddRange(RuleReferences.Unrunnable(definition, rules).Select(r => "rule:" + r));
         return missing;
     }
 }

@@ -115,11 +115,19 @@ public sealed record ConversationDefinition(IReadOnlyList<ConversationParticipan
 /// <summary>FR-356: one participant, a bound agent key and its role name.</summary>
 public sealed record ConversationParticipant(string Agent, string Role);
 
-/// <summary>FR-356: <c>stop: { guard: &lt;name&gt; }</c> or <c>stop: { phrase: "&lt;text&gt;" }</c>; exactly one is set.</summary>
+/// <summary>FR-356: <c>stop: { guard: &lt;name&gt; }</c> or <c>stop: { phrase: "&lt;text&gt;" }</c>; FR-513 (1.0.0): or
+/// <c>stop: { rule: &lt;key&gt; }</c>. Exactly one is set.</summary>
 public sealed record ConversationStop(string? Guard, string? Phrase)
 {
     /// <summary>FR-509 (1.0.0): the stop guard's declared inputs, or <c>null</c>.</summary>
     public DeclaredInputs? Inputs { get; init; }
+
+    /// <summary>FR-513 (1.0.0): a check rule that stops the conversation when it finds nothing (as a passing stop guard
+    /// does), or <c>null</c>.</summary>
+    public string? Rule { get; init; }
+
+    /// <summary>Whether a guard or rule is asked after each turn.</summary>
+    public bool HasCheck => Guard is not null || Rule is not null;
 }
 
 /// <summary>

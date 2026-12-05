@@ -31,11 +31,12 @@ internal sealed class AgentStageHarness : IDisposable
         IEnumerable<IAgentContextProvider>? contextProviders = null,
         ILlmResolver? resolver = null,
         AgentStageExtension? extension = null,
-        Action<IServiceCollection>? configure = null)
+        Action<IServiceCollection>? configure = null,
+        IReadOnlyDictionary<string, string>? rules = null)
     {
         var services = new ServiceCollection();
         services.AddPipelineRegistry();
-        services.AddPipelinePack(editYaml is null ? new FixturePack() : new FixturePack(editYaml));
+        services.AddPipelinePack(rules is not null ? new FixturePack(editYaml, rules) : editYaml is null ? new FixturePack() : new FixturePack(editYaml));
         services.AddPipelineGuard<ReportConsistentGuard>(FixturePack.ReportConsistentGuard);
         services.AddPipelineTool<EchoTool>(FixturePack.LookupTool);
         services.AddSingleton<IAgentStageStore>(Store);

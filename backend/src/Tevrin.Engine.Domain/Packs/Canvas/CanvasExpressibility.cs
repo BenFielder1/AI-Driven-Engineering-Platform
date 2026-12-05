@@ -52,6 +52,7 @@ public static class CanvasExpressibility
             Add(stage.Handler is not null || stage.Handlers.Count > 0, "handlers");
             Add(stage.Requires.Count > 0, "requires");
             Add(stage.Validate.Any(v => v.Guard is not null) || stage.Veto.Any(v => v.Guard is not null), "guards");
+            Add(stage.Validate.Any(v => v.Rule is not null) || stage.Veto.Any(v => v.Rule is not null), "rules"); // FR-513: the inspector comes later
             Add(stage.Parallel is not null || stage.FanOut is not null || stage.Aggregate is not null || stage.Map is not null
                 || stage.Conversation is not null || stage.Variants is not null, "flow constructs");
             Add(stage.OnSuccess is not null, "on_success");

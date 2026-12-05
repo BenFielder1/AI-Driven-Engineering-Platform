@@ -35,9 +35,13 @@ internal sealed class FormulaEvaluator
         FormulaNode root, IReadOnlyDictionary<string, FormulaValue> inputs, CancellationToken cancellationToken)
     {
         var budget = new EvaluationBudget(cancellationToken);
-        var value = new FormulaEvaluator(inputs, budget).Eval(root);
-        return (value, budget.Steps);
+        return (Evaluate(root, inputs, budget), budget.Steps);
     }
+
+    /// <summary>Evaluates <paramref name="root"/> on a <paramref name="budget"/> shared with other formulas (FR-521: every
+    /// formula of one rule evaluation shares one budget).</summary>
+    public static FormulaValue Evaluate(FormulaNode root, IReadOnlyDictionary<string, FormulaValue> inputs, EvaluationBudget budget) =>
+        new FormulaEvaluator(inputs, budget).Eval(root);
 
     private FormulaValue Eval(FormulaNode node)
     {

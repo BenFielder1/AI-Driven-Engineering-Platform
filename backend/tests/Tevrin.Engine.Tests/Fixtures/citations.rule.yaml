@@ -1,0 +1,30 @@
+# §4.119's example rule, verbatim (used on the fixture's validate:).
+key: citations
+type: check
+inputs:
+  script: output
+  notes: { artifact: research_notes }
+checks:
+  - id: S1
+    kind: each
+    over: script.lines
+    as: l
+    where: l.kind == "claim"
+    that: size(l.factIds) > 0
+    message: "{path} is a claim with no fact"
+  - id: S2
+    kind: references
+    over: script.lines
+    as: l
+    ids: l.factIds
+    in: notes.facts.map(f, f.id)
+    message: "{path} cites {id}, which isn't in the research notes"
+  - id: S3
+    kind: numbers_grounded
+    over: script.lines
+    as: l
+    where: l.kind == "claim"
+    text: l.text
+    sources: notes.facts.filter(f, f.id in l.factIds).map(f, f.claim)
+    skip_windows: true
+    message: "{path} states {value}, which its facts don't support"

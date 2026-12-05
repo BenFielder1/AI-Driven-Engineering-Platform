@@ -224,15 +224,15 @@ public static partial class PipelineDefinitionValidator
 
             if (conversation.Stop is { } stop)
             {
-                if ((stop.Guard is null) == (stop.Phrase is null))
+                if (new[] { stop.Guard, stop.Phrase, stop.Rule }.Count(x => x is not null) != 1)
                 {
-                    Add(DefinitionErrorCodes.Parse, at + ".stop", "'stop' needs exactly one of 'guard' and 'phrase'.");
+                    Add(DefinitionErrorCodes.Parse, at + ".stop", "'stop' needs exactly one of 'guard', 'phrase' and 'rule'.");
                 }
                 else if (stop.Guard is { } guard)
                 {
                     CheckGuard(guard, at + ".stop.guard");
                 }
-                else if (string.IsNullOrWhiteSpace(stop.Phrase))
+                else if (stop.Phrase is not null && string.IsNullOrWhiteSpace(stop.Phrase))
                 {
                     Add(DefinitionErrorCodes.Parse, at + ".stop.phrase", "The stop phrase can't be empty.");
                 }

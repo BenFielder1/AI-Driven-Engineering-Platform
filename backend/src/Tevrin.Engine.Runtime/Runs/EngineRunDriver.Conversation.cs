@@ -1,14 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Tevrin.Engine.Domain.Agents;
-using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Agents;
 using Tevrin.Engine.Runtime.Jobs;
-using Tevrin.Engine.Runtime.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Runs;
 
@@ -130,13 +128,13 @@ public sealed partial class EngineRunDriver
         var guardPassed = false;
         if (ConversationRules.NeedsGuard(conversation, phrase) && turns.Count > 0)
         {
-            var name = conversation.Stop!.Guard!;
-            var guard = services.GetPipelineGuard(name)
-                ?? throw new JobFailedException($"Guard '{name}' is not bound.", transient: false, EngineErrorCodes.DefinitionUnavailable);
+            // FR-513: a stop rule stops the conversation when it finds nothing, as a passing stop guard does.
+            var stop = conversation.Stop!;
+            var check = await Rules.RuleChecks.BindAsync(services, run, stop.Guard, stop.Rule, stop.Inputs, cancellationToken);
             var output = new StageOutputFact(stage.Output ?? string.Empty, ArtifactFormat.Json, ConversationRules.TranscriptJson(turns));
             var facts = await WithInputsAsync(
-                run, definition, stage, conversation.Stop.Inputs, output, FactBag.Empty.With(new ConversationTranscriptFact(turns)).With(output), cancellationToken);
-            guardPassed = (await guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, facts), cancellationToken)).Ok;
+                run, definition, stage, check.Inputs, output, FactBag.Empty.With(new ConversationTranscriptFact(turns)).With(output), cancellationToken);
+            guardPassed = (await check.Guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, facts), cancellationToken)).Ok;
         }
 
         return ConversationRules.StopAfter(conversation, turns.Count, phrase, guardPassed);

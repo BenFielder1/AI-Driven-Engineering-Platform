@@ -22,8 +22,8 @@ backend/src/Tevrin.Engine.Domain/Pipelines/PipelineDefinitionValidator.cs 879
 backend/src/Tevrin.Engine.Runtime/Jobs/JobWorker.cs 672
 backend/src/Tevrin.Engine.Runtime/Llm/HttpLlmProviders.cs 602
 backend/src/Tevrin.Engine.Runtime/Llm/LlmStreaming.cs 747
-backend/src/Tevrin.Engine.Runtime/Pipelines/PipelineDefinitionLoader.cs 1020
-backend/src/Tevrin.Engine.Runtime/Runs/EngineRunDriver.cs 681
+backend/src/Tevrin.Engine.Runtime/Pipelines/PipelineDefinitionLoader.cs 934
+backend/src/Tevrin.Engine.Runtime/Runs/EngineRunDriver.cs 675
 backend/src/Tevrin.Infrastructure/Agents/FakeAgentResponders.cs 689
 backend/src/Tevrin.Infrastructure/Bitbucket/BitbucketClient.cs 639
 backend/src/Tevrin.Infrastructure/Bitbucket/BitbucketGitProvider.Release.cs 741

@@ -62,10 +62,12 @@ public static partial class FormulaText
                 continue;
             }
 
-            found.Add(new TextNumber(
-                digits.Value,
-                match.Value,
-                decimal.Parse(digits.Value.Replace(",", string.Empty, StringComparison.Ordinal), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture)));
+            // A run of digits too long for a decimal (29+ significant digits) isn't a number a claim could cite: skipped.
+            if (decimal.TryParse(
+                digits.Value.Replace(",", string.Empty, StringComparison.Ordinal), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value))
+            {
+                found.Add(new TextNumber(digits.Value, match.Value, value));
+            }
         }
 
         return found;

@@ -76,15 +76,22 @@ public static class Formula
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(inputs);
         cancellationToken.ThrowIfCancellationRequested();
+        return Evaluate(expression, inputs, new EvaluationBudget(cancellationToken));
+    }
+
+    /// <summary>Evaluates a parsed formula on a <paramref name="budget"/> shared by every formula of one rule evaluation
+    /// (FR-521, §4.120); <see cref="FormulaResult.Steps"/> is the budget's total so far.</summary>
+    internal static FormulaResult Evaluate(FormulaExpression expression, IReadOnlyDictionary<string, FormulaValue> inputs, EvaluationBudget budget)
+    {
         try
         {
-            var (value, steps) = FormulaEvaluator.Evaluate(expression.Root, inputs, cancellationToken);
+            var value = FormulaEvaluator.Evaluate(expression.Root, inputs, budget);
             if (value.ToJsonBytes(FormulaLimits.MaxResultBytes) is null)
             {
-                return new FormulaResult(null, new FormulaError(FormulaErrorCodes.Limit, $"the result is larger than {FormulaLimits.MaxResultBytes / 1024} KB as JSON"), steps);
+                return new FormulaResult(null, new FormulaError(FormulaErrorCodes.Limit, $"the result is larger than {FormulaLimits.MaxResultBytes / 1024} KB as JSON"), budget.Steps);
             }
 
-            return new FormulaResult(value, null, steps);
+            return new FormulaResult(value, null, budget.Steps);
         }
         catch (FormulaException e)
         {
