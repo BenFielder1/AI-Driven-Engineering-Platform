@@ -16,7 +16,8 @@ namespace Tevrin.IntegrationTests.Pipelines;
 /// <summary>
 /// FR-515, FR-516, FR-517 (1.0.0 M95): an official pack whose stages are a computation (its inputs resolved by the run driver
 /// from the rule's own <c>inputs</c>, its output stored as the stage's artefact) and an official data source whose base is
-/// a configured secret and whose "not found" maps to <c>MARKET_DATA_NOT_FOUND</c>.
+/// a configured secret and whose "not found" maps to <c>MARKET_DATA_NOT_FOUND</c>. The data source is the last stage, so the
+/// run completes after it (in the <c>done</c> status); a work-less stage would be a manual stop.
 /// </summary>
 public sealed class RuleStagesPack : IPipelinePack
 {
@@ -56,9 +57,6 @@ public sealed class RuleStagesPack : IPipelinePack
             fetch: market-source
             inputs: [market]
             output: fetched
-          - id: done
-            title: Done
-            status: done
         """;
 
     private const string DoubleRule = """
