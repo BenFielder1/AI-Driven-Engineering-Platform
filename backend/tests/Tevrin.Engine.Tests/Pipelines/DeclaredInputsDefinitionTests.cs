@@ -37,7 +37,7 @@ public class DeclaredInputsDefinitionTests
         Assert.Equal(["posting", "profile", "earlier", "scores", "run", "now"], handler.Select(i => i.Name));
         Assert.Equal(new DeclaredInput("posting", DeclaredInputKind.Artifact) { Artifact = "posting" }, handler[0]);
         Assert.Equal(
-            new DeclaredInput("profile", DeclaredInputKind.Artifact) { Artifact = "search_profile", Version = InputVersion.Pinned, Optional = true },
+            new DeclaredInput("profile", DeclaredInputKind.Artifact) { Artifact = "fixture_profile", Version = InputVersion.Pinned, Optional = true },
             handler[1]);
         Assert.Equal(DeclaredInputKind.FromRuns, handler[2].Kind);
         Assert.Equal(
@@ -77,7 +77,7 @@ public class DeclaredInputsDefinitionTests
         var json = DefinitionHash.CanonicalJson(definition);
 
         Assert.Contains(
-            Json("'handler':{'inputs':{'earlier':{'from_runs':{'artifact':'screening','pipeline':'fixture-inputs','status':'completed','window':'30d'}},'now':'now','posting':{'artifact':'posting','version':'current'},'profile':{'artifact':'search_profile','optional':true,'version':'pinned'},'run':'run','scores':'outcomes'},'name':'fixture-inputs.screen'}"),
+            Json("'handler':{'inputs':{'earlier':{'from_runs':{'artifact':'screening','pipeline':'fixture-inputs','status':'completed','window':'30d'}},'now':'now','posting':{'artifact':'posting','version':'current'},'profile':{'artifact':'fixture_profile','optional':true,'version':'pinned'},'run':'run','scores':'outcomes'},'name':'fixture-inputs.screen'}"),
             json,
             StringComparison.Ordinal);
         Assert.Contains(Json("'guard':'fixture-inputs.posting-titled','inputs':{'posting':{'artifact':'posting','version':'current'}}"), json, StringComparison.Ordinal);
@@ -229,7 +229,7 @@ public class DeclaredInputsDefinitionTests
             Assert.Null(DeclaredInputRules.Problem(place, output, stage, definition));
         }
 
-        var pinned = new DeclaredInput("p", DeclaredInputKind.Artifact) { Artifact = "search_profile", Version = InputVersion.Pinned };
+        var pinned = new DeclaredInput("p", DeclaredInputKind.Artifact) { Artifact = "fixture_profile", Version = InputVersion.Pinned };
         Assert.Null(DeclaredInputRules.Problem(InputPlace.Veto, pinned, stage, definition));
         Assert.NotNull(DeclaredInputRules.Problem(InputPlace.Veto, pinned with { Artifact = "posting" }, stage, definition));
         Assert.NotNull(DeclaredInputRules.Problem(InputPlace.Handler, new DeclaredInput("a", DeclaredInputKind.Aggregate), stage, definition));

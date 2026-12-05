@@ -130,7 +130,7 @@ public sealed class DeclaredInputsTests(TevrinApiFactory factory)
     /// and drives it.</summary>
     private static async Task<Guid> StartAsync(WebApplicationFactory<Program> app, ProjectFixture fixture, object profile, string title)
     {
-        var path = $"{fixture.Path}/pipelines/{FixtureInputsPack.PipelineId}/artifacts/search_profile/versions";
+        var path = $"{fixture.Path}/pipelines/{FixtureInputsPack.PipelineId}/artifacts/fixture_profile/versions";
         var added = await ProjectApi.ReadAsync<PipelineArtifactVersionDto>(
             await fixture.Contributor.Client.PostAsJsonAsync(path, new { content = profile }, Ct), HttpStatusCode.Created);
         await ProjectApi.ReadAsync<PipelineArtifactVersionDto>(await fixture.Owner.Client.PostAsync($"{path}/{added.Version}/lock", null, Ct));
@@ -173,7 +173,7 @@ public sealed class DeclaredInputsTests(TevrinApiFactory factory)
         var vetoed = log.Of(FixtureInputsPack.ProfileVetoGuard);
         Assert.Equal(("cafes", "Barista"), (InputText.Of(vetoed.GetProperty("profile"), "name"), InputText.Of(vetoed.GetProperty("screening"), "title")));
         var execution = await ProjectApi.WithDbAsync(app, db => db.StageExecutions.AsNoTracking().SingleAsync(e => e.PipelineRunId == runId && e.StageId == "screen", Ct));
-        Assert.Contains($"{FixtureInputsPack.ProfileVetoGuard}: 'Barista' is excluded by the profile", execution.VetoFindings, StringComparison.Ordinal);
+        Assert.Equal([$"{FixtureInputsPack.ProfileVetoGuard}: 'Barista' is excluded by the profile"], JsonSerializer.Deserialize<string[]>(execution.VetoFindings!)!);
     }
 
     [Fact]

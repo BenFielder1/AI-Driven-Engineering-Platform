@@ -47,9 +47,9 @@ public class FixtureInputsTests
         };
         if (profile is not null)
         {
-            var version = InputArtifacts.Project(run, "search_profile", 1, profile);
+            var version = InputArtifacts.Project(run, "fixture_profile", 1, profile);
             _stages.Artifacts.Add(version);
-            pins["search_profile"] = new PinnedArtifact(version.Id, version.Version);
+            pins["fixture_profile"] = new PinnedArtifact(version.Id, version.Version);
         }
 
         if (posting is not null)
@@ -85,7 +85,7 @@ public class FixtureInputsTests
     public async Task FR509_fixture_the_handler_and_the_veto_receive_the_pinned_profile()
     {
         var run = Start(profile: """{ "name": "cafes", "excluded": ["Barista"] }""");
-        _stages.Artifacts.Add(InputArtifacts.Project(run, "search_profile", 2, """{ "name": "locked after the start", "excluded": [] }"""));
+        _stages.Artifacts.Add(InputArtifacts.Project(run, "fixture_profile", 2, """{ "name": "locked after the start", "excluded": [] }"""));
 
         var (requires, screening, veto) = await ScreenAsync(run);
 

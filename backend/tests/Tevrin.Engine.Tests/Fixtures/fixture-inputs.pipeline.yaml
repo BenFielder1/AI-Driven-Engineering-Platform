@@ -12,7 +12,7 @@ default_approval_mode: advisory
 start: [screen]
 
 artifacts:
-  search_profile: { title: Search profile, format: json, approval: required, cascade: none, scope: project }
+  fixture_profile: { title: Fixture profile, format: json, approval: required, cascade: none, scope: project }
   posting:        { title: Posting, format: json, approval: auto_lock, cascade: none, input: true }
   screening:      { title: Screening, format: json, approval: auto_lock, cascade: downstream }
   summary:        { title: Summary, format: markdown, approval: auto_lock, cascade: none }
@@ -35,7 +35,7 @@ stages:
       name: fixture-inputs.screen
       inputs:
         posting: { artifact: posting }
-        profile: { artifact: search_profile, version: pinned, optional: true }
+        profile: { artifact: fixture_profile, version: pinned, optional: true }
         earlier: { from_runs: { pipeline: fixture-inputs, artifact: screening, window: 30d } }
         scores: outcomes
         run: run
@@ -44,7 +44,7 @@ stages:
     veto:
       - guard: fixture-inputs.profile-veto
         inputs:
-          profile: { artifact: search_profile, version: pinned, optional: true }
+          profile: { artifact: fixture_profile, version: pinned, optional: true }
           screening: output
     on_veto: { end: vetoed }
 
