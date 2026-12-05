@@ -24,6 +24,13 @@ public static class RuleFiles
 {
     private static readonly string[] FileKeys = ["key", "type", "title", "examples"];
 
+    /// <summary>The definition's top-level members in file order (check, then computation, then data source fields).</summary>
+    private static readonly string[] TopLevelOrder =
+        ["inputs", "checks", "let", "base", "requests", "output", "shape", "format", "fail_when", "wait_when", "outcomes", "error_codes"];
+
+    /// <summary>Members whose mappings keep their declared order (FR-515, FR-516: the output is written in that order).</summary>
+    private static readonly string[] OrderedMembers = ["let", "output", "shape"];
+
     /// <summary>The file of <paramref name="rule"/>.</summary>
     public static string Write(UserPackRule rule)
     {
@@ -32,16 +39,18 @@ public static class RuleFiles
             .Append("key: ").Append(PackYaml.Quote(rule.Key)).Append('\n')
             .Append("type: ").Append(rule.Type.ToWire()).Append('\n')
             .Append("title: ").Append(PackYaml.Quote(rule.Title)).Append('\n');
-        using var definition = JsonDocument.Parse(rule.Definition);
+        // D-1.0.0-56: a computation's let and output.value (and a data source's shape) are stored as ordered lists and
+        // exported as mappings in that order.
+        using var definition = JsonDocument.Parse(RuleDefinitionForm.Export(rule.Type, rule.Definition));
         if (definition.RootElement.ValueKind == JsonValueKind.Object)
         {
             var members = definition.RootElement.EnumerateObject()
                 .Where(p => !FileKeys.Contains(p.Name, StringComparer.Ordinal))
-                .OrderBy(p => p.Name switch { "inputs" => 0, "checks" => 1, _ => 2 })
+                .OrderBy(p => Array.IndexOf(TopLevelOrder, p.Name) is var i and >= 0 ? i : TopLevelOrder.Length)
                 .ThenBy(p => p.Name, StringComparer.Ordinal);
             foreach (var member in members)
             {
-                Member(yaml, member.Name, member.Value, 0, member.Name == "checks" ? Check : null);
+                Member(yaml, member.Name, member.Value, 0, member.Name == "checks" ? Check : null, ordered: OrderedMembers.Contains(member.Name, StringComparer.Ordinal));
             }
         }
 
@@ -117,7 +126,8 @@ public static class RuleFiles
             writer.WriteEndObject();
         }
 
-        return failed ? null : new ImportedRule(path, fileKey, type, title!, Encoding.UTF8.GetString(buffer.ToArray()), examples);
+        // D-1.0.0-56: stored with a computation's let and output.value (a data source's shape) as ordered lists.
+        return failed ? null : new ImportedRule(path, fileKey, type, title!, RuleDefinitionForm.Normalise(type, Encoding.UTF8.GetString(buffer.ToArray())), examples);
     }
 
     /// <summary>A check, as a list item: <c>id</c>, <c>kind</c>, <c>when</c>, the kind's parameters in catalogue order,
@@ -146,7 +156,7 @@ public static class RuleFiles
 
     /// <summary>A block mapping's members at <paramref name="indent"/> spaces; with <paramref name="firstInline"/> the first
     /// follows a list item's <c>- </c> on the same line.</summary>
-    private static void Mapping(StringBuilder yaml, IEnumerable<JsonProperty> members, int indent, bool firstInline)
+    private static void Mapping(StringBuilder yaml, IEnumerable<JsonProperty> members, int indent, bool firstInline, bool ordered = false)
     {
         var first = firstInline;
         foreach (var member in members)
@@ -157,21 +167,21 @@ public static class RuleFiles
             }
 
             first = false;
-            Member(yaml, member.Name, member.Value, indent, null);
+            Member(yaml, member.Name, member.Value, indent, null, ordered);
         }
     }
 
     /// <summary>One <c>name: value</c> member, its line already indented to <paramref name="indent"/>: a non-empty mapping
     /// as a nested block, a list holding mappings as block items (each through <paramref name="item"/> when given), anything
     /// else in flow style.</summary>
-    private static void Member(StringBuilder yaml, string name, JsonElement value, int indent, Action<StringBuilder, JsonElement, int>? item)
+    private static void Member(StringBuilder yaml, string name, JsonElement value, int indent, Action<StringBuilder, JsonElement, int>? item, bool ordered = false)
     {
         yaml.Append(PackYaml.Key(name)).Append(':');
         switch (value.ValueKind)
         {
             case JsonValueKind.Object when value.EnumerateObject().Any():
                 yaml.Append('\n');
-                Mapping(yaml, value.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal), indent + 2, firstInline: false);
+                Mapping(yaml, ordered ? value.EnumerateObject() : value.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal), indent + 2, firstInline: false, ordered);
                 break;
             case JsonValueKind.Array when value.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Object && e.EnumerateObject().Any()):
                 yaml.Append('\n');

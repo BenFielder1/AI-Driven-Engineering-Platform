@@ -109,6 +109,7 @@ builder.AddTevrinAuth();
 builder.Services.AddScoped<ProjectCreator>();
 builder.Services.AddScoped<EngineProjectCreator>(); // FR-441
 builder.Services.AddScoped<Tevrin.Api.Features.Packs.UserPackEditor>(); // FR-452–FR-459
+builder.Services.AddSingleton<Tevrin.Api.Features.Packs.DataSourceTestLimiter>(); // FR-457, FR-516: real-fetch rule tests
 // FR-456 (M91): HTTP tool settings (Tools:Http: DeniedHosts, AllowPrivateNetworks; true in Development).
 builder.Services.Configure<Tevrin.Engine.Runtime.Tools.HttpToolOptions>(builder.Configuration.GetSection(Tevrin.Engine.Runtime.Tools.HttpToolOptions.SectionName));
 

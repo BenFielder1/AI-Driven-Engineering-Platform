@@ -20,7 +20,9 @@ public sealed record RuleParseResult(RuleDefinition? Rule, IReadOnlyList<RuleDia
 /// (<c>DEF_PARSE</c>), its inputs, and every formula (<c>FORMULA_SYNTAX</c>, <c>FORMULA_UNKNOWN_NAME</c>,
 /// <c>FORMULA_LIMIT</c>, each with its position). A check rule's definition is
 /// <c>{ inputs?: { name: source }, checks: [{ kind, id?, when?, message, …the kind's parameters }] }</c>; <c>key</c> and
-/// <c>type</c> may repeat the rule's own. Compute and fetch rules (M95) aren't read yet.
+/// <c>type</c> may repeat the rule's own. FR-515, FR-516 (M95): a <c>compute</c> or <c>fetch</c> rule is read by
+/// <see cref="ReadCompute"/> and <see cref="ReadFetch"/> (§4.120); the rule's <see cref="RuleOrigin"/> decides the official-only
+/// fields (FR-517).
 /// </summary>
 public static partial class RuleParser
 {
@@ -34,7 +36,7 @@ public static partial class RuleParser
     private static partial Regex CheckId();
 
     /// <summary>Parses <paramref name="definitionJson"/> as rule <paramref name="key"/> of <paramref name="type"/>.</summary>
-    public static RuleParseResult Parse(string key, UserPackRuleType type, string definitionJson)
+    public static RuleParseResult Parse(string key, UserPackRuleType type, string definitionJson, RuleOrigin origin = RuleOrigin.User)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(definitionJson);
@@ -46,7 +48,7 @@ public static partial class RuleParser
         try
         {
             using var document = JsonDocument.Parse(definitionJson, new JsonDocumentOptions { MaxDepth = 64 });
-            return Parse(key, type, document.RootElement);
+            return Parse(key, type, document.RootElement, origin);
         }
         catch (JsonException e)
         {
@@ -54,8 +56,8 @@ public static partial class RuleParser
         }
     }
 
-    /// <inheritdoc cref="Parse(string, UserPackRuleType, string)"/>
-    public static RuleParseResult Parse(string key, UserPackRuleType type, JsonElement definition)
+    /// <inheritdoc cref="Parse(string, UserPackRuleType, string, RuleOrigin)"/>
+    public static RuleParseResult Parse(string key, UserPackRuleType type, JsonElement definition, RuleOrigin origin = RuleOrigin.User)
     {
         ArgumentNullException.ThrowIfNull(key);
         if (definition.ValueKind != JsonValueKind.Object)
@@ -76,8 +78,8 @@ public static partial class RuleParser
 
         if (type != UserPackRuleType.Check)
         {
-            errors.Add(new RuleDiagnostic(DefinitionErrorCodes.Parse, "type", $"'{type.ToWire()}' rules aren't supported yet; only 'check' rules run."));
-            return new RuleParseResult(null, errors);
+            RuleDefinition? other = type == UserPackRuleType.Compute ? ReadCompute(key, definition, errors) : ReadFetch(key, definition, origin, errors);
+            return new RuleParseResult(errors.Count == 0 ? other : null, errors);
         }
 
         foreach (var unknown in definition.EnumerateObject().Where(p => p.Name is not ("key" or "type" or "inputs" or "checks")))

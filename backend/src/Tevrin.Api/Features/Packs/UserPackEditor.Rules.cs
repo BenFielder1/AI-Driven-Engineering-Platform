@@ -93,6 +93,7 @@ internal sealed partial class UserPackEditor
         var type = request.Type ?? saved?.Type ?? UserPackRuleType.Check;
         var parsed = RuleParser.Parse(key, type, definition ?? saved!.Definition);
         IReadOnlyList<string>? expected = null;
+        RuleExample? chosen = null;
         JsonElement inputs;
         if (request.Example is { } name)
         {
@@ -102,7 +103,7 @@ internal sealed partial class UserPackEditor
                 return Invalid<PackRuleTestResultDto>("example", $"The rule has no saved example '{name}'.");
             }
 
-            (inputs, expected) = (example.Inputs, example.Findings);
+            (inputs, expected, chosen) = (example.Inputs, example.Findings, example);
         }
         else if (request.Inputs is { ValueKind: not (JsonValueKind.Undefined or JsonValueKind.Null) } given)
         {
@@ -116,6 +117,17 @@ internal sealed partial class UserPackEditor
         else
         {
             inputs = EmptyObject();
+        }
+
+        // FR-515, FR-516: a computation returns its output; a data source runs its requests (or an example's responses).
+        if (parsed.Diagnostics.Count == 0 && parsed.Rule is ComputeRule compute)
+        {
+            return Result.Success(TestCompute(key, compute, inputs, chosen));
+        }
+
+        if (parsed.Diagnostics.Count == 0 && parsed.Rule is FetchRule fetch)
+        {
+            return await TestFetchAsync(projectId, pack.Value.Id, key, fetch, inputs, chosen, cancellationToken);
         }
 
         if (parsed.Rule is not CheckRule rule || parsed.Diagnostics.Count > 0)
@@ -167,7 +179,7 @@ internal sealed partial class UserPackEditor
 
         rule.Type = type;
         rule.Title = title!.Trim();
-        rule.Definition = definition!;
+        rule.Definition = RuleDefinitionForm.Normalise(type, definition!); // D-1.0.0-56: let/output.value as ordered lists
         rule.Examples = examples;
         return null;
     }

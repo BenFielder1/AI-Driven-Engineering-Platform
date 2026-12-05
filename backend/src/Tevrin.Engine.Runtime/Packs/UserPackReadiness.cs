@@ -67,11 +67,13 @@ public sealed record UserPackReadiness(
             .ToList();
 
         var byName = secrets.GroupBy(s => s.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-        var used = content.Tools.SelectMany(t => t.SecretNames).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        // FR-455, FR-516: the secrets the tools and data sources use; an unset one is flagged, so a run can't start without it.
+        var uses = PackSecretUses.Of(content.Tools, content.Rules);
+        var used = PackSecretUses.Names(uses);
         var missing = used.Where(n => byName.GetValueOrDefault(n) is not { HasValue: true }).ToList();
         var unconfirmed = used
             .Where(n => byName.GetValueOrDefault(n) is { HasValue: true })
-            .Select(n => new UnconfirmedSecretHosts(n, PackSecretHosts.Unconfirmed(content.Tools, n, byName[n].ConfirmedHosts)))
+            .Select(n => new UnconfirmedSecretHosts(n, PackSecretHosts.Unconfirmed(uses, n, byName[n].ConfirmedHosts)))
             .Where(u => u.Hosts.Count > 0)
             .ToList();
 

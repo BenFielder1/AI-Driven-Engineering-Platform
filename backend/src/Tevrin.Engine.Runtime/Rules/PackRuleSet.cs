@@ -41,11 +41,11 @@ public sealed record PackRuleSet(IReadOnlyDictionary<string, RuleDefinition> Rul
                 continue;
             }
 
-            var (rule, parsed) = RuleDocument.Parse(document);
+            var (rule, parsed) = RuleDocument.Parse(document, RuleOrigin.Official); // FR-517: official fields allowed
             if (rule is not null && parsed.IsValid && rule.Examples is not null)
             {
                 // The rule's examples are its tests: a pack whose rule fails one doesn't load.
-                var validated = RuleValidation.Validate(rule.Key, rule.Type, rule.Definition, rule.Examples, CancellationToken.None);
+                var validated = RuleValidation.Validate(rule.Key, rule.Type, rule.Definition, rule.Examples, CancellationToken.None, RuleOrigin.Official);
                 parsed = new RuleParseResult(validated.Rule, validated.Diagnostics);
             }
 

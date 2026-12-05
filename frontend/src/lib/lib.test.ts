@@ -132,6 +132,11 @@ describe('rule diagnostics (FR-511–FR-514)', () => {
     expect(errorMessages.FORMULA_LIMIT).toMatch(/limit/)
   })
 
+  it('FR516: maps the data source stage errors to the §6 copy', () => {
+    expect(errorMessages.FETCH_NOT_FOUND).toBe("The data source didn't find what was asked for.")
+    expect(errorMessages.FETCH_UNAVAILABLE).toBe("The data source couldn't be reached. Retry the stage.")
+  })
+
   it('FR514: a rate-limited rule test names the wait', () => {
     const limited = toApiError({ errorCode: 'RATE_LIMITED' }, new Response(null, { status: 429, headers: { 'Retry-After': '7' } }))
     expect(ruleTestErrorMessage(limited)).toBe("You've run a lot of rule tests in the last minute. Wait 7 seconds, then test again.")

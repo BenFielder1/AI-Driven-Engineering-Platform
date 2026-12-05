@@ -212,7 +212,7 @@ public static partial class DefinitionHash
             obj["agents"] = s.Agents.Select(b => (object?)Binding(b)).ToList();
         }
 
-        obj.AddIfSet("handler", HandlerRef(s.Handler, s.HandlerInputs));
+        AddHandler(obj, s.Handler, s.HandlerInputs); // FR-515, FR-516: or compute: / fetch:
 
         // D-0.7.0-43: omitted when empty, so a definition without secondary handlers hashes as before.
         if (s.Handlers.Count > 0)
@@ -369,7 +369,7 @@ public static partial class DefinitionHash
                 ["max_failed"] = map.MaxFailed.IsPercent ? map.MaxFailed.ToWire() : map.MaxFailed.Value,
             };
             m.AddIfSet("agent", map.Agent);
-            m.AddIfSet("handler", HandlerRef(map.Handler, map.HandlerInputs));
+            AddHandler(m, map.Handler, map.HandlerInputs);
             obj["map"] = m;
         }
 
@@ -377,7 +377,7 @@ public static partial class DefinitionHash
         {
             var r = new Obj();
             r.AddIfSet("agent", reduce.Agent);
-            r.AddIfSet("handler", HandlerRef(reduce.Handler, reduce.HandlerInputs));
+            AddHandler(r, reduce.Handler, reduce.HandlerInputs);
             obj["reduce"] = r;
         }
 

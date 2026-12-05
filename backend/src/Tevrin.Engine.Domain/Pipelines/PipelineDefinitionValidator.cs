@@ -463,7 +463,7 @@ public static partial class PipelineDefinitionValidator
                 CheckJobType(enqueue, path + ".enqueue_on_enter");
             }
 
-            if (stage.Handler is { } handler && !string.IsNullOrEmpty(handler) && !_handlers.Contains(handler))
+            if (stage.Handler is { } handler && !string.IsNullOrEmpty(handler) && !IsKnownHandler(handler))
             {
                 Add(DefinitionErrorCodes.UnknownHandler, path + ".handler", $"No pack registered stage handler '{handler}'.");
             }

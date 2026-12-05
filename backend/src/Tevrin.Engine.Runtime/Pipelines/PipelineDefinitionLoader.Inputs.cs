@@ -50,6 +50,30 @@ public static partial class PipelineDefinitionLoader
             return (keys, fromRuns);
         }
 
+        /// <summary>
+        /// FR-515, FR-516 (§4.120): a <c>handler</c>, or a <c>compute: &lt;key&gt;</c> or <c>fetch: &lt;key&gt;</c> rule reference
+        /// (held in the handler slot, <see cref="RuleHandlers"/>), at most one of the three.
+        /// </summary>
+        private (string? Name, DeclaredInputs? Inputs) HandlerOrRule(Obj owner)
+        {
+            var handler = HandlerRef(owner, "handler");
+            var compute = owner.OptionalString(RuleHandlers.ComputeKey);
+            var fetch = owner.OptionalString(RuleHandlers.FetchKey);
+            if (new[] { handler.Name, compute, fetch }.Count(n => n is not null) > 1)
+            {
+                Error(owner.Path, "Name one of 'handler', 'compute' and 'fetch'.");
+            }
+
+            if (RuleHandlers.IsRule(handler.Name))
+            {
+                Error(Join(owner.Path, "handler"), "A rule is named with 'compute: <key>' or 'fetch: <key>', not 'handler:'.");
+            }
+
+            return compute is not null ? (RuleHandlers.Name(Domain.Packs.UserPackRuleType.Compute, compute), null)
+                : fetch is not null ? (RuleHandlers.Name(Domain.Packs.UserPackRuleType.Fetch, fetch), null)
+                : handler;
+        }
+
         /// <summary>A handler reference at <paramref name="key"/>: its name and declared inputs (none for the plain form).</summary>
         private (string? Name, DeclaredInputs? Inputs) HandlerRef(Obj owner, string key)
         {

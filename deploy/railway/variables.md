@@ -29,6 +29,7 @@ of every API key are in the [README configuration reference](../../README.md#con
 | `Auth__Cookie__SecurePolicy` | literal | `Always` | yes | §8 security |
 | `Tools__Http__AllowPrivateNetworks` | literal | unset (`false`) | no | 1.0.0 FR-456: keep unset. `true` lets user-pack HTTP tools call private addresses; only `appsettings.Development.json` sets it |
 | `Tools__Http__DeniedHosts__0` … | literal | unset | no | 1.0.0 FR-456: extra hosts user-pack HTTP tools may not call, one per index |
+| `Packs__Official__<packId>__Secrets__<NAME>` | **secret** (ignored in IaC) | unset | no | 1.0.0 FR-517: an official pack's data source secret. Keep unset: the desks fall back to the `MarketData__Polymarket__BaseUrl` and `MarketData__Alpaca__*` variables below, so no deployed variable changes. Never logged, recorded or returned |
 | `Auth__RateLimits__RuleTestPerMinute` | literal | unset (`60`) | no | 1.0.0 FR-514: pack rule tests per user per minute; keep unset unless the Rules page's tester needs a different rate |
 | `Seed__Enabled` | literal | `false` | yes | FR-108. No seed admin on Railway: register the first Admin yourself |
 | `Telemetry__ConsoleExporter` | literal | `false` | yes | JSON logs only |

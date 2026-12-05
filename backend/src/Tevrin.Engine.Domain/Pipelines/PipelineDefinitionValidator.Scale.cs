@@ -84,7 +84,7 @@ public static partial class PipelineDefinitionValidator
             {
                 Add(DefinitionErrorCodes.Parse, path + ".handler", "A handler name is required.");
             }
-            else if (!_handlers.Contains(handler))
+            else if (!IsKnownHandler(handler))
             {
                 Add(DefinitionErrorCodes.UnknownHandler, path + ".handler", $"No pack registered stage handler '{handler}'.");
             }

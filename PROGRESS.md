@@ -147,11 +147,13 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M93 Engine inputs and formulas — FR-509–FR-511, FR-521 (reviewed: 1 Critical, 2 Major, 4 Minor, all fixed) — 8367766 + fix ec86d08, CI green: run 47517515174
   - [x] a. Formula language (§4.117), function catalogue (§4.118), safety limits (pure, `Tevrin.Engine.Domain`)
   - [x] b. Declared inputs for rules, guards and handlers (§4.120, FR-509)
-- [ ] M94 Checks and the Rules page — FR-512–FR-514, FR-520
+- [x] M94 Checks and the Rules page — FR-512–FR-514, FR-520 — 0f37b06, CI green: run 47552425103
   - [x] a. Engine: check kinds, `{ rule: … }` references, counters (reviewed: 0 Critical, 3 Major, 6 Minor, all fixed) — e7107ed, CI green: run 47531337961
   - [x] b. Rules component (reviewed: 0 Critical, 1 Major, 6 Minor, all fixed): table, migration, CRUD, import/export, tester, catalogue endpoint, generated `docs/reference/rules.md`
   - [x] c. Rules page, tester UI, completion, canvas inspector read-only (picker in M95, D-1.0.0-57) (reviewed: 0 Critical, 4 Major, 7 Minor, all fixed)
 - [ ] M95 Computations and data sources — FR-515–FR-517
+  - [x] a. Engine and API: `compute` and `fetch` rules, official secrets and error codes (reviewed: 0 Critical, 5 Major, 7 Minor, all fixed)
+  - [ ] b. Canvas: compute and data source nodes, the inspector's rule picker (D-1.0.0-57)
 - [ ] M96 Convert careers and studio — FR-518, FR-519
 - [ ] M97 Convert forecasting, markets and coach — FR-518, FR-519
 - [ ] M98 Clean-up and guide — FR-518, FR-520
@@ -213,6 +215,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-05 — M94b: rules are a pack component at `/api/engine-projects/{id}/pack/rules` (same permissions, conflicts and usage as the others; a rule named by a YAML pipeline can't be deleted). A definition problem is 400 `VALIDATION` under its field; a failing example is saved and shows as a `RULE_EXAMPLE_FAILED` diagnostic, which makes the pack not runnable (draft run 409 `PACK_INVALID`) and not publishable. Snapshots carry rules without their examples. The tester (`POST …/rules/{key}/test`, Contributor+) accepts an unsaved definition, cuts trace values over 16 KB, and is limited by `Auth:RateLimits:RuleTestPerMinute` (default 60, my choice). `GET /api/rules/catalogue` serves any signed-in user. `docs/reference/rules.md` is generated from the catalogue; `RulesReferenceDocTests` fails when it is stale — regenerate with `UPDATE_RULES_DOC=1` on the engine tests. The publish endpoint arrives in PR 6, so FR-514's publish case is tested through `canPublish` — Claude
 
 - 2026-12-05 — M94c: the Rules page edits a rule's definition as JSON with catalogue completion and help (the frontend has no YAML library and §7 doesn't require one); YAML authors upload `.rule.yaml`, and export writes YAML. A stored definition is laid out in the export's key order, not the database's. The canvas can't hold rule references yet (`CanvasDocumentReader` takes agents only for validators and vetoes), so an agent node lists the pack's check rules read-only, linked to their pages, with a note to name them in YAML mode — Claude
+
+- 2026-12-05 — M95a: a `compute` rule has `inputs`, `let`, `output { format, value }`, `fail_when`, `wait_when` and `outcomes`; a `fetch` rule has `inputs`, `base`, up to 3 `requests` (`path` with `{params}`, headers, `not_found`), `shape` and, in official packs, `error_codes`. Stored with `let`, `output.value` and `shape` as ordered lists (D-1.0.0-56). A rule stage runs in the handler slot, keyed by stage, so one rule can serve several stages. Fetch: addresses checked and pinned before connecting, 10 s a try, 2 retries on timeout or 5xx, 2 MB; `FETCH_NOT_FOUND` / `FETCH_UNAVAILABLE` (new codes), mapped through `error_codes`. Official secrets: `Packs:Official:<packId>:Secrets:<NAME>`, then the old `MarketData:*` setting (an `ASSET_BASE_URL` that isn't the paper API counts as unset; an unset official secret maps to `error_codes.unavailable`). Data-source secrets count as uses like tools' (hosts, list, readiness) and are masked in artefacts, run log and tester. The tester's real fetch shares the tool tester's rate limit and writes `PACK_RULE_TESTED` — Claude — SPEC updated: yes (§4.120, D-1.0.0-54)
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.

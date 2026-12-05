@@ -101,6 +101,14 @@ public static class EngineErrorCodes
     /// or whose value isn't confirmed for the request's host. Nothing was sent.</summary>
     public const string SecretRequired = "SECRET_REQUIRED";
 
+    /// <summary>FR-516, §6 (a stage error, not HTTP, 1.0.0): a data source's request answered with a status it lists as
+    /// "not found".</summary>
+    public const string FetchNotFound = "FETCH_NOT_FOUND";
+
+    /// <summary>FR-516, §6 (a stage error, not HTTP, 1.0.0): a data source timed out, failed after its retries, was too large
+    /// or wasn't JSON.</summary>
+    public const string FetchUnavailable = "FETCH_UNAVAILABLE";
+
     /// <summary>FR-510, FR-521, §4.117, §6 (a finding in a check; a stage error in a computation or data source, not HTTP,
     /// 1.0.0): a formula failed at run time (arithmetic on a non-number, division by zero, a macro on a non-list).</summary>
     public const string FormulaEval = "FORMULA_EVAL";

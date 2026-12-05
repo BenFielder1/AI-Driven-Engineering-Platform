@@ -13,8 +13,9 @@ namespace Tevrin.Engine.Domain.Rules;
 public sealed record RuleDocument(string Key, UserPackRuleType Type, string Title, string Definition, string? Examples)
 {
     /// <summary>Splits <paramref name="document"/> into a rule; <c>null</c> with diagnostics when its <c>key</c> or
-    /// <c>type</c> is missing or the definition has problems.</summary>
-    public static (RuleDocument? Document, RuleParseResult Parsed) Parse(JsonElement document)
+    /// <c>type</c> is missing or the definition has problems. The definition is in its stored form (D-1.0.0-56,
+    /// <see cref="RuleDefinitionForm.Normalise"/>); <paramref name="origin"/> decides the official-only fields (FR-517).</summary>
+    public static (RuleDocument? Document, RuleParseResult Parsed) Parse(JsonElement document, RuleOrigin origin = RuleOrigin.User)
     {
         if (document.ValueKind != JsonValueKind.Object)
         {
@@ -47,8 +48,8 @@ public sealed record RuleDocument(string Key, UserPackRuleType Type, string Titl
             definition[property.Name] = property.Value;
         }
 
-        var json = JsonSerializer.Serialize(definition);
-        var parsed = RuleParser.Parse(key!, type, json);
+        var json = RuleDefinitionForm.Normalise(type, JsonSerializer.Serialize(definition));
+        var parsed = RuleParser.Parse(key!, type, json, origin);
         return (parsed.IsValid ? new RuleDocument(key!, type, title, json, examples) : null, parsed);
     }
 }

@@ -465,6 +465,12 @@ public static class ErrorCodes
     /// <summary>FR-374, §4.83, §6 (409): the run has no prediction to score for a declared outcome.</summary>
     public const string OutcomeTargetMissing = EngineErrorCodes.OutcomeTargetMissing;
 
+    /// <summary>FR-516, §6 (a stage error, not HTTP): a data source's request answered with a status listed as not found.</summary>
+    public const string FetchNotFound = EngineErrorCodes.FetchNotFound;
+
+    /// <summary>FR-516, §6 (a stage error, not HTTP): a data source timed out, failed, was too large or wasn't JSON.</summary>
+    public const string FetchUnavailable = EngineErrorCodes.FetchUnavailable;
+
     /// <summary>FR-510, FR-521, §4.117, §6 (a finding, or a stage error, not HTTP): a formula failed at run time.</summary>
     public const string FormulaEval = EngineErrorCodes.FormulaEval;
 

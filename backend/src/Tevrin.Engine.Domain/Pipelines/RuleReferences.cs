@@ -85,7 +85,8 @@ public static class RuleReferences
     /// FR-513, §6 <c>DEFINITION_UNAVAILABLE</c>: the rules <paramref name="definition"/> names that <paramref name="rules"/>
     /// (its pack's) can't run where they are named: missing, not a <c>check</c> rule, or reading an input the place can't
     /// supply (an artifact the definition doesn't declare, <see cref="DeclaredInputRules.Problem"/>). Distinct keys, in stage
-    /// order. For a stored (pinned) definition, which the registry didn't validate against the pack's current rules.
+    /// order. For a stored (pinned) definition, which the registry didn't validate against the pack's current rules. FR-515,
+    /// FR-516: a <c>compute:</c> or <c>fetch:</c> reference must name a rule of that type.
     /// </summary>
     public static IReadOnlyList<string> Unrunnable(PipelineDefinition definition, IReadOnlyDictionary<string, Rules.RuleDefinition> rules)
     {
@@ -94,10 +95,13 @@ public static class RuleReferences
         var unrunnable = new List<string>();
         foreach (var stage in definition.AllStages)
         {
-            foreach (var (key, place, _) in Of(stage, string.Empty))
+            // FR-515, FR-516: then the computations and data sources it names where a handler is.
+            var named = Of(stage, string.Empty).Select(r => (r.Rule, r.Place, Type: Packs.UserPackRuleType.Check))
+                .Concat(RuleHandlers.Of(stage, string.Empty).Select(r => (r.Rule, r.Place, r.Type)));
+            foreach (var (key, place, type) in named)
             {
                 var runnable = rules.TryGetValue(key, out var rule)
-                    && rule.Type == Packs.UserPackRuleType.Check
+                    && rule.Type == type
                     && (rule.Inputs?.Entries ?? []).All(input =>
                         (input.Kind is not (DeclaredInputKind.Artifact or DeclaredInputKind.ValidatorWarnings) || definition.FindArtifact(input.Artifact) is not null)
                         && DeclaredInputRules.Problem(place, input, stage, definition) is null);

@@ -72,7 +72,7 @@ public static partial class PipelineDefinitionLoader
         private static readonly string[] StageKeys =
         [
             "id", "title", "status", "agent", "handler", "inputs", "output", "requires", "validate", "on_invalid", "gate",
-            "on_success", "on_reject", "loop", "enqueue_on_enter", "agents", "handlers",
+            "on_success", "on_reject", "loop", "enqueue_on_enter", "agents", "handlers", "compute", "fetch",
 
             // FR-343–FR-349 (0.8.0): the flow constructs.
             "parallel", "veto", "on_veto", "fan_out", "aggregate", "routes", "variants", "feedback", "writes_feedback",
@@ -249,7 +249,7 @@ public static partial class PipelineDefinitionLoader
 
             var (inputs, fromRuns) = Inputs(obj);
             var parallel = Parallel(obj, out var parallelId);
-            var handler = HandlerRef(obj, "handler"); // FR-509: or { name, inputs }
+            var handler = HandlerOrRule(obj); // FR-509: or { name, inputs }; FR-515, FR-516: or compute: / fetch:
             return new StageDefinition
             {
                 Id = obj.OptionalString("id") ?? parallelId ?? string.Empty,
@@ -298,7 +298,7 @@ public static partial class PipelineDefinitionLoader
                 return null;
             }
 
-            var obj = Object(map.Map, map.Path, ["over", "agent", "handler", "max_parallel", "max_items", "on_item_failure", "max_failed"]);
+            var obj = Object(map.Map, map.Path, ["over", "agent", "handler", "compute", "fetch", "max_parallel", "max_items", "on_item_failure", "max_failed"]);
             var maxFailed = MapFailureLimit.Default;
             if (obj.OptionalString("max_failed") is { } text)
             {
@@ -312,7 +312,7 @@ public static partial class PipelineDefinitionLoader
                 }
             }
 
-            var handler = HandlerRef(obj, "handler");
+            var handler = HandlerOrRule(obj);
             return new MapDefinition(obj.String("over"), obj.OptionalString("agent"), handler.Name)
             {
                 HandlerInputs = handler.Inputs,
@@ -331,8 +331,8 @@ public static partial class PipelineDefinitionLoader
                 return null;
             }
 
-            var obj = Object(reduce.Map, reduce.Path, ["agent", "handler"]);
-            var handler = HandlerRef(obj, "handler");
+            var obj = Object(reduce.Map, reduce.Path, ["agent", "handler", "compute", "fetch"]);
+            var handler = HandlerOrRule(obj);
             return new ReduceDefinition(obj.OptionalString("agent"), handler.Name) { HandlerInputs = handler.Inputs };
         }
 

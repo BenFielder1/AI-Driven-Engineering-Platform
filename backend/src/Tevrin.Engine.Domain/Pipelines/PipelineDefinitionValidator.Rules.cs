@@ -17,6 +17,7 @@ public static partial class PipelineDefinitionValidator
     {
         private void ValidateRuleReferences()
         {
+            ValidateRuleHandlers(); // FR-515, FR-516: compute: and fetch: where a handler is named.
             foreach (var (stage, path) in _allStages)
             {
                 foreach (var (rule, place, at) in RuleReferences.Of(stage, path))
@@ -84,6 +85,13 @@ public static partial class PipelineDefinitionValidator
                 return;
             }
 
+            CheckRuleInputs(stage, key, rule, place, path);
+        }
+
+        /// <summary>Each input rule <paramref name="key"/> declares is one <paramref name="place"/> can supply
+        /// (<c>DEF_RULE_INPUT</c> at <c>&lt;path&gt;.inputs.&lt;name&gt;</c>).</summary>
+        private void CheckRuleInputs(StageDefinition stage, string key, Rules.RuleDefinition rule, InputPlace place, string path)
+        {
             foreach (var input in rule.Inputs?.Entries ?? [])
             {
                 var at = $"{path}.inputs.{input.Name}";

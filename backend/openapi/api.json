@@ -10749,7 +10749,7 @@
         "tags": [
           "User packs"
         ],
-        "summary": "FR-514: runs the rule (or the unsaved definition in the body) on sample inputs or a saved example (Contributor+): findings, the computed output (null for a check), each formula's value or error with its position, and whether a bound stopped it. Definition problems come back as diagnostics. 400 VALIDATION (inputs not an object, an unknown example); 404 when the rule isn't saved and no definition is sent; 429 RATE_LIMITED.",
+        "summary": "FR-514: runs the rule (or the unsaved definition in the body) on sample inputs or a saved example (Contributor+): findings, the computed output (null for a check), each formula's value or error with its position, and whether a bound stopped it. Definition problems come back as diagnostics. FR-515, FR-516: a computation returns its output; a data source sends its requests for real (a saved example uses its responses). 400 VALIDATION (inputs not an object, an unknown example); 400 TOOL_CALL_BLOCKED (a data source's address isn't allowed); 409 SECRET_REQUIRED (a secret with no value, or not confirmed for the host); 404 when the rule isn't saved and no definition is sent; 429 RATE_LIMITED (a real data source test also counts against the tool tester's rate, and is audited as PACK_RULE_TESTED).",
         "operationId": "TestPackRule",
         "parameters": [
           {

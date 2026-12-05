@@ -119,12 +119,12 @@ public sealed class RuleParserTests
     }
 
     [Fact]
-    public void FR513_compute_and_fetch_rules_are_not_read_yet()
+    public void FR515_a_computation_with_neither_an_output_nor_an_outcome_is_refused_at_output()
     {
         var parsed = RuleParser.Parse("fit-score", UserPackRuleType.Compute, """{ "let": {} }""");
 
         Assert.False(parsed.IsValid);
-        Assert.Equal("type", Assert.Single(parsed.Diagnostics).Path);
+        Assert.Equal("output", Assert.Single(parsed.Diagnostics).Path);
     }
 
     [Fact]

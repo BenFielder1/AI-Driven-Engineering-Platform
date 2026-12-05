@@ -126,10 +126,23 @@ public sealed partial class StageHandlerRunner(
             return (null, null, Unavailable(request, missing));
         }
 
-        if (StageHandlers.StageOf(resolved.Definition, request.Handler) is not { } stage)
+        // FR-515, FR-516, §4.120: the same rule may back several stages, so a rule reference is found by the request's stage.
+        var named = RuleHandlers.IsRule(request.Handler) && request.StageId is { } stageId
+            ? resolved.Definition.FindStage(stageId) is { } candidate && candidate.Declares(request.Handler) ? candidate : null
+            : StageHandlers.StageOf(resolved.Definition, request.Handler);
+        if (named is not { } stage)
         {
             LogNotDeclared(logger, request.RunId, request.Handler);
             return (null, null, new StageHandlerDispatch.NotDeclared());
+        }
+
+        // FR-515, FR-516: a compute: or fetch: reference runs the run's pack's rule.
+        if (RuleHandlers.Parse(request.Handler) is { } reference)
+        {
+            var rules = services.GetService<Rules.RuleStageHandlers>();
+            return rules?.Find(resolved.PackId, request.Handler) is { } rule
+                ? (stage, rules.Bind(resolved.PackId!, rule), null)
+                : (null, null, Unavailable(request, $"rule:{reference.Key}"));
         }
 
         // A pack may declare the name without the host binding it: the definition validates, but nothing can run it.

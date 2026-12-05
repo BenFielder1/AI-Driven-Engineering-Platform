@@ -27,6 +27,21 @@ public static partial class DefinitionHash
         return from;
     }
 
+    /// <summary>
+    /// A handler reference under <c>handler</c>, or (FR-515, FR-516) a rule reference as <c>compute: &lt;key&gt;</c> or
+    /// <c>fetch: &lt;key&gt;</c> (a rule declares its own inputs), so a definition naming no rule hashes as before.
+    /// </summary>
+    private static void AddHandler(Obj obj, string? name, DeclaredInputs? inputs)
+    {
+        if (RuleHandlers.Parse(name) is { } rule)
+        {
+            obj[RuleHandlers.KeyOf(rule.Type)] = rule.Key;
+            return;
+        }
+
+        obj.AddIfSet("handler", HandlerRef(name, inputs));
+    }
+
     /// <summary>A handler reference: the plain name, or <c>{ name, inputs }</c> when it declares inputs.</summary>
     private static object? HandlerRef(string? name, DeclaredInputs? inputs) =>
         name is null || inputs is null ? name : new Obj { ["name"] = name, ["inputs"] = Inputs(inputs) };

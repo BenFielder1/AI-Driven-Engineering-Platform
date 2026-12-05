@@ -24,6 +24,8 @@ internal sealed partial class UserPackEditor(
     Domain.Access.ICurrentUser currentUser,
     TimeProvider time,
     Engine.Runtime.Tools.HttpToolCaller toolCaller,
+    Engine.Runtime.Rules.DataSourceRunner dataSources,
+    DataSourceTestLimiter dataSourceTests,
     UserPackRuns runs,
     ILogger<UserPackEditor> logger)
 {

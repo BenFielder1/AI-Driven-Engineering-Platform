@@ -164,7 +164,7 @@ public sealed partial class EngineRunDriver
 
         var handler = map.Handler!;
         var dispatch = await handlers.RunAsync(
-            new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler)
+            new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler, stage.Id)
             {
                 // FR-357: a map stage's from_runs lists too.
                 Facts = await RunsInputs.WithFactAsync(
@@ -172,7 +172,7 @@ public sealed partial class EngineRunDriver
                     run,
                     stage,
                     time.GetUtcNow(),
-                    (await JobFactsAsync(job, run, definition, stage, map.HandlerInputs, cancellationToken)).With(new MapItemFact(index, element)),
+                    (await JobFactsAsync(job, run, definition, stage, map.Handler, map.HandlerInputs, cancellationToken)).With(new MapItemFact(index, element)),
                     cancellationToken),
             },
             cancellationToken);
@@ -321,14 +321,14 @@ public sealed partial class EngineRunDriver
             {
                 var handler = reduce.Handler!;
                 var dispatch = await handlers.RunAsync(
-                    new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler)
+                    new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler, stage.Id)
                     {
                         Facts = await RunsInputs.WithFactAsync(
                             new EngineAgentStageStore(db),
                             run,
                             stage,
                             time.GetUtcNow(),
-                            (await JobFactsAsync(job, run, definition, stage, reduce.HandlerInputs, cancellationToken)).With(new AggregateListFact(list)),
+                            (await JobFactsAsync(job, run, definition, stage, reduce.Handler, reduce.HandlerInputs, cancellationToken)).With(new AggregateListFact(list)),
                             cancellationToken),
                     },
                     cancellationToken);

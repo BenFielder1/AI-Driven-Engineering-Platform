@@ -211,50 +211,9 @@ public sealed partial class HttpToolCaller(
             };
     }
 
-    /// <summary>
-    /// §4.107 rule 2: the addresses the request may go to (a literal, or the host's addresses, all of which must be public;
-    /// the transport tries them in order), or why the call is blocked, or why the host couldn't be resolved.
-    /// </summary>
-    private async Task<(IReadOnlyList<IPAddress>? Addresses, string? Blocked, string? Unreachable)> AddressAsync(HttpToolRequestPlan plan, CancellationToken cancellationToken)
-    {
-        var settings = options.Value;
-        if (HttpToolAddresses.IsDenied(plan.Host, settings.DeniedHosts))
-        {
-            return (null, $"The host '{plan.Host}' is denied on this instance.", null);
-        }
-
-        IPAddress[] addresses;
-        if (plan.LiteralAddress is { } literal)
-        {
-            addresses = [literal];
-        }
-        else
-        {
-            try
-            {
-                using var timeout = new CancellationTokenSource(HttpToolRules.Timeout, time);
-                using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
-                addresses = await resolver.ResolveAsync(plan.Host, linked.Token);
-            }
-            catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ArgumentException
-                || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
-            {
-                return (null, null, $"The host '{plan.Host}' couldn't be resolved.");
-            }
-        }
-
-        if (addresses.Length == 0)
-        {
-            return (null, null, $"The host '{plan.Host}' couldn't be resolved.");
-        }
-
-        if (!settings.AllowPrivateNetworks && addresses.FirstOrDefault(a => !HttpToolAddresses.IsPublic(a)) is not null)
-        {
-            return (null, $"The host '{plan.Host}' resolves to an address that isn't public, so no request was sent.", null);
-        }
-
-        return (addresses, null, null);
-    }
+    /// <summary>§4.107 rule 2: the addresses the request may go to (<see cref="HttpAddressCheck"/>).</summary>
+    private Task<(IReadOnlyList<IPAddress>? Addresses, string? Blocked, string? Unreachable)> AddressAsync(HttpToolRequestPlan plan, CancellationToken cancellationToken) =>
+        HttpAddressCheck.CheckAsync(resolver, options.Value, time, plan.Host, plan.LiteralAddress, cancellationToken);
 
     private static HttpRequestMessage Request(HttpToolRequestPlan plan, IReadOnlyDictionary<string, string> headers)
     {

@@ -123,11 +123,14 @@ public static class UserPackRules
             : $"{diagnostic.Code}: {diagnostic.Message}";
     }
 
-    /// <summary>The rules <paramref name="definition"/> names (<c>rule:</c> entries), distinct, in stage order.</summary>
+    /// <summary>The rules <paramref name="definition"/> names (<c>rule:</c> entries, then FR-515/FR-516 <c>compute:</c> and
+    /// <c>fetch:</c>), distinct, in stage order.</summary>
     public static IReadOnlyList<string> NamedBy(PipelineDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        return [.. definition.AllStages.SelectMany(s => RuleReferences.Of(s, string.Empty)).Select(r => r.Rule).Distinct(StringComparer.Ordinal)];
+        return [.. definition.AllStages
+            .SelectMany(s => RuleReferences.Of(s, string.Empty).Select(r => r.Rule).Concat(RuleHandlers.Of(s, string.Empty).Select(r => r.Rule)))
+            .Distinct(StringComparer.Ordinal)];
     }
 
     /// <summary>The length of array <paramref name="property"/> of <paramref name="json"/> (the root itself when

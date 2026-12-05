@@ -417,6 +417,10 @@ public static class EventTypes
     /// </summary>
     public const string PackToolTested = "PACK_TOOL_TESTED";
 
+    /// <summary>FR-516, §4.120 (1.0.0): a Contributor tested a data source with real requests: <c>{rule, host, outcome,
+    /// errorCode}</c> (no inputs, headers, responses or secret). Uncategorised: an operations record.</summary>
+    public const string PackRuleTested = "PACK_RULE_TESTED";
+
     /// <summary>
     /// FR-455 (1.0.0): an Owner set, described or removed a pack secret: <c>{name, change}</c> with <c>change</c>
     /// <c>value_set</c>, <c>updated</c> or <c>removed</c>. Never the value. Uncategorised: an operations record.

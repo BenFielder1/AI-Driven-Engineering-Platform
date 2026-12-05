@@ -162,7 +162,8 @@ public sealed class PipelineDefinitionResolver(
 
             // D-0.7.0-43: the primary handler, then the secondary ones.
             // FR-355: then the map and reduce handlers (their agents are bindings, whose tools follow).
-            foreach (var handler in stage.AllHandlers().Concat(stage.ConstructHandlers()))
+            // FR-515, FR-516: a compute: or fetch: reference is a rule, checked with the rules below.
+            foreach (var handler in stage.AllHandlers().Concat(stage.ConstructHandlers()).Where(h => !RuleHandlers.IsRule(h)))
             {
                 Check(PipelineComponentKind.StageHandler, "handler", handler);
             }

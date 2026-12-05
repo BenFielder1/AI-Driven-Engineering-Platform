@@ -259,7 +259,7 @@ public sealed partial class EngineRunDriver(
                 break;
 
             case DriverStep.RunHandler handler:
-                var handlerRequest = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler.Handler)
+                var handlerRequest = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler.Handler, stage.Id)
                 {
                     // FR-346: the aggregate list; FR-357: the from_runs lists; FR-395: the run's current declared scores.
                     Facts = await RunsInputs.WithFactAsync(
@@ -268,7 +268,7 @@ public sealed partial class EngineRunDriver(
                         stage,
                         time.GetUtcNow(),
                         await AggregateFactsAsync(
-                            run, stage, definition, await WithOutcomesFactAsync(run, await JobFactsAsync(job, run, definition, stage, stage.HandlerInputs, cancellationToken), cancellationToken), cancellationToken),
+                            run, stage, definition, await WithOutcomesFactAsync(run, await JobFactsAsync(job, run, definition, stage, stage.Handler, stage.HandlerInputs, cancellationToken), cancellationToken), cancellationToken),
                         cancellationToken),
                 };
                 if (handlers.IsExternal(handler.Handler))

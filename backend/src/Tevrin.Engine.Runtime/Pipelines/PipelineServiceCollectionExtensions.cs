@@ -31,6 +31,12 @@ public static class PipelineServiceCollectionExtensions
         services.TryAddSingleton<Tools.IHostAddressResolver, Tools.DnsHostAddressResolver>();
         services.TryAddSingleton<Tools.IHttpToolTransport, Tools.SocketsHttpToolTransport>();
         services.TryAddSingleton<Tools.HttpToolCaller>();
+
+        // FR-515, FR-516, FR-517 (1.0.0): computations and data sources, run as stage handlers; official packs' data source
+        // secrets from configuration (Packs:Official:<packId>:Secrets:<NAME>, then the fallbacks a host registers).
+        services.TryAddSingleton<Rules.OfficialPackSecrets>();
+        services.TryAddSingleton<Rules.DataSourceRunner>();
+        services.TryAddScoped<Rules.RuleStageHandlers>();
         return services;
     }
 

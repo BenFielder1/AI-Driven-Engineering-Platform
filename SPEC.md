@@ -811,10 +811,14 @@ shape:
   outcomes: parse_json(market.outcomes)
 ```
 
-- A request's URL is `base` + `path`. `base` is a fixed `https://host` string, or `secret("NAME")` so an operator can point an official pack at another base URL. The host can't come from a run's data.
+- A request's URL is `base` + `path`. `base` is a fixed `https://host` string, or, in an official pack only, `secret("NAME")` so an operator can point it at another base URL (a user pack's `base` is always fixed text, so its hosts can be confirmed). The host can't come from a run's data, and a path or query value of `.` or `..` is refused.
 - `{name}` placeholders fill the path and query only, from `params`, and are percent-encoded.
 - Header values may be `secret("NAME")` or fixed text.
-- Each response is parsed as JSON and is available to later requests and to `shape` under its `name`. A response that isn't JSON is `FETCH_UNAVAILABLE`.
+- Each response is parsed as JSON and is available to later requests and to `shape` under its `name`. A response that isn't JSON is `FETCH_UNAVAILABLE`. With no `shape`, the output is `{ <name>: <response> }` for each request.
+- Header names are unique ignoring case. A secret a data source uses is a use of that secret like a tool's: setting it confirms the data source's host, it is listed with its users, and readiness flags it when unset. Secret values are redacted from the run log, the stored artefact and the tester's output and trace.
+- `error_codes: { not_found, unavailable }` on an official pack's rule maps the `FETCH_*` codes to the pack's own (such as `MARKET_DATA_NOT_FOUND`); a user pack rule with `error_codes` is `DEF_USER_PACK_FIELD`.
+- The rule tester runs a data source offline on a saved example's recorded `responses`. On pasted inputs it sends real requests under the tool tester's safeguards (FR-457): the same rate limit (`ToolTestPerMinute`), an audit event `PACK_RULE_TESTED` naming the rule, host, outcome and error code, and the same address and secret checks.
+- The same rule may be named by several stages of one pipeline.
 
 ### 4.121 Converting the official packs, and the parity rule
 
@@ -1284,7 +1288,7 @@ sequenceDiagram
 | D-1.0.0-51 | A desk's market data adapter is deleted in 1.0.0 once all its items pass parity (was Q15) | Ben (answers) | agreed |
 | D-1.0.0-52 | A consumer's secret value is sent only to the hosts its owner saw and confirmed when setting it. A version that sends it elsewhere needs a new confirmation before it runs for that app (§4.122) | Claude | assumed |
 | D-1.0.0-53 | Consumer secret values are set only in Tevrin, in a browser session, never through the consumer API: only `api` holds the encryption keys | Claude | assumed |
-| D-1.0.0-54 | A secret used as a data source's `base` URL is always `publisher`, so a consumer can't redirect a pack's requests. Official packs' secrets stay `publisher` in 1.0.0 | Claude | assumed |
+| D-1.0.0-54 | A secret `base` URL is allowed only in official packs (amended 2026-12-05); it stays `publisher`, so a consumer can't redirect a pack's requests. Official packs' secrets stay `publisher` in 1.0.0 | Claude | assumed |
 | D-1.0.0-55 | Preview `web` moves from `aide.benfielder.com` to `tevrin.benfielder.com`, so preview's three domains sit under `tevrin.benfielder.com` (2026-12-04). Done with M99's DNS work, by the §9.5 steps; Ben may move it earlier by hand | Ben | agreed |
 | D-1.0.0-56 | A rule's definition is stored as `jsonb` and snapshotted with sorted keys, which loses mapping order. So a `compute` rule's `let` and `output.value`, whose order matters (§4.120), are stored as ordered lists of `{ name, formula }` on every write (API, import and the official-pack loader), and export writes them back as YAML mappings in declared order. Check rules are unaffected (2026-12-05, M94 review) | Claude | assumed |
 | D-1.0.0-57 | FR-513's canvas inspector picker for check rules (validation, requirements, veto) ships in M95 with the canvas's compute and data source nodes, because the canvas document needs rule references in the backend model first. Until then an agent node lists the pack's check rules read-only, each linked to its page, and pipelines name rules in YAML mode (2026-12-05, M94 review) | Claude | assumed |

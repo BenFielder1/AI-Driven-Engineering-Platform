@@ -21,10 +21,19 @@ public sealed partial class EngineRunDriver
             ? Task.FromResult(facts)
             : new InputResolver(new EngineDeclaredInputsStore(db), time).WithInputsAsync(run, definition, stage, inputs, output, facts, cancellationToken);
 
-    /// <summary>A handler's base facts: the job it runs in (<see cref="StageJobFact"/>) and its declared inputs.</summary>
-    private Task<FactBag> JobFactsAsync(
-        JobExecution job, PipelineRun run, PipelineDefinition definition, StageDefinition stage, DeclaredInputs? inputs, CancellationToken cancellationToken) =>
-        WithInputsAsync(run, definition, stage, inputs, null, FactBag.Empty.With(new StageJobFact(job)), cancellationToken);
+    /// <summary>A handler's base facts: the job it runs in (<see cref="StageJobFact"/>) and its declared inputs: for a
+    /// <c>compute:</c> or <c>fetch:</c> reference (FR-515, FR-516) the inputs its rule declares, else the handler's own.</summary>
+    private async Task<FactBag> JobFactsAsync(
+        JobExecution job, PipelineRun run, PipelineDefinition definition, StageDefinition stage, string? handler, DeclaredInputs? inputs, CancellationToken cancellationToken)
+    {
+        if (handler is not null && RuleHandlers.IsRule(handler))
+        {
+            var packId = (await definitions.ResolveAsync(run, cancellationToken))?.PackId;
+            inputs = services.GetService(typeof(RuleStageHandlers)) is RuleStageHandlers rules ? rules.Inputs(packId, handler, null) : null;
+        }
+
+        return await WithInputsAsync(run, definition, stage, inputs, null, FactBag.Empty.With(new StageJobFact(job)), cancellationToken);
+    }
 
     /// <summary>
     /// The verdicts of the stage's <c>requires</c> guards (by name) and FR-513 rules (by <see cref="RuleReferences.FactKey"/>),
