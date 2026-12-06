@@ -278,9 +278,9 @@ deploy, so also remove the service by hand in Railway if it should go (never wit
 | Environment | Service | Custom domain | DNS record |
 | --- | --- | --- | --- |
 | production | `web` | `www.tevrin.dev` | `CNAME www` at IONOS (step 3) |
-| production | `auth` | `auth.tevrin.dev` | `CNAME auth` → the target Railway shows (to add) |
+| production | `auth` | `auth.tevrin.dev` | `CNAME auth` → the target Railway shows (added 2026-12-06, active) |
 | preview | `web` | `tevrin.benfielder.com` | the record Railway shows (to add, step 9) |
-| preview | `auth` | `auth.tevrin.benfielder.com` | `CNAME auth.tevrin` → the target Railway shows (to add) |
+| preview | `auth` | `auth.tevrin.benfielder.com` | `CNAME auth.tevrin` → the target Railway shows (added 2026-12-06, active) |
 
 ### 9. Move the preview web domain (D-1.0.0-55)
 
