@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, opened as #77) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -162,7 +162,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] b. Markets (reviewed: 0 Critical, 0 Major, 2 Minor — test coverage, and the guide for M98): 2 converted, 4 compiled; careers fit-evidence reverted to compiled under D-1.0.0-58
   - [x] c. Coach (inputs through FR-509; reviewed: 0 Critical, 0 Major, 2 Minor, fixed or recorded): stays compiled, `impulse-coach` version 2
 - [x] M98 Clean-up and guide — FR-518, FR-520 — 8417d1d, CI green on 19d4523: run 47671257687 (reviewed: 0 Critical, 0 Major, 5 Minor, all fixed; the guide's three rules parse and pass their examples)
-- [x] Build PR 4 to `main` (opened 2026-12-06)
+- [x] Build PR 4 to `main`: #77 (opened 2026-12-06)
 
 **PR 5, PR 6 and the release:** see SPEC §12 (M99–M106).
 
