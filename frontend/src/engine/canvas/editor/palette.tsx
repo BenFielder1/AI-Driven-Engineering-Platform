@@ -14,8 +14,11 @@ export interface CatalogFlow extends CatalogItem {
   /** A debate's branch names (for `branchOutputs`). */
   branches: string[]
 }
-/** FR-513: a check rule of the pack, with where its page is (the host's route, so the engine stays route-agnostic). */
+/** FR-513, FR-515, FR-516: what a rule is for: a check (validation, requirements, veto), a computation or a data source. */
+export type CatalogRuleType = 'check' | 'compute' | 'fetch'
+/** FR-513: a rule of the pack, with where its page is (the host's route, so the engine stays route-agnostic). */
 export interface CatalogRule extends CatalogItem {
+  type: CatalogRuleType
   link: { to: string; params: Readonly<Record<string, string>> }
 }
 /** What the host pack has, for the palette and the inspector's choices. Pack-agnostic: the host fills it. */
@@ -23,7 +26,10 @@ export interface CanvasCatalog {
   agents: CatalogItem[]
   artifacts: CatalogItem[]
   flows: CatalogFlow[]
-  /** FR-513: the pack's check rules (the inspector lists them; the canvas can't name one on a node yet). */
+  /**
+   * FR-513, FR-515, FR-516 (M95): the pack's rules. The inspector offers the check rules for a node's validation,
+   * requirements and veto, and the compute and fetch rules for Compute and Data source nodes.
+   */
   rules?: CatalogRule[]
 }
 
@@ -40,7 +46,7 @@ const itemClass =
 /**
  * FR-461: the palette. Each item adds its node: drag it onto the canvas, or press Enter (or click) to place it next to
  * the selected node. A pack agent adds an Agent node using it, a flow a Flow node, an artefact template an Agent node
- * that produces it.
+ * that produces it, and (FR-515, FR-516) a compute or fetch rule a Compute or Data source node running it.
  */
 export function Palette({ catalog, dispatch }: { catalog: CanvasCatalog; dispatch: (action: EditorAction) => void }) {
   const base: Entry[] = nodeTypes.map((type: CanvasNodeType) => ({ id: type, label: nodeTypeLabels[type], name: `Add ${nodeTypeLabels[type]} node`, payload: { nodeType: type } }))
@@ -53,6 +59,18 @@ export function Palette({ catalog, dispatch }: { catalog: CanvasCatalog; dispatc
     {
       title: 'Flows',
       entries: catalog.flows.map((f) => ({ id: `flow-${f.key}`, label: f.title, name: `Add flow ${f.title}`, payload: { nodeType: 'flow', preset: { flow: f.key } } })),
+    },
+    {
+      title: 'Compute rules',
+      entries: (catalog.rules ?? [])
+        .filter((r) => r.type === 'compute')
+        .map((r) => ({ id: `compute-${r.key}`, label: r.title, name: `Add Compute node ${r.title}`, payload: { nodeType: 'compute', preset: { rule: r.key } } })),
+    },
+    {
+      title: 'Data source rules',
+      entries: (catalog.rules ?? [])
+        .filter((r) => r.type === 'fetch')
+        .map((r) => ({ id: `fetch-${r.key}`, label: r.title, name: `Add Data source node ${r.title}`, payload: { nodeType: 'fetch', preset: { rule: r.key } } })),
     },
     {
       title: 'Artefact templates',

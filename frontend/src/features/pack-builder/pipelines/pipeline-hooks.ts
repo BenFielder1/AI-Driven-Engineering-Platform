@@ -56,7 +56,7 @@ export function usePipelineDiagnostics(projectId: string, key: string, body: Val
 export const diagnosticsState = (q: ReturnType<typeof usePipelineDiagnostics>) =>
   q.isError ? ('failed' as const) : q.isFetching || q.isPending ? ('checking' as const) : ('checked' as const)
 
-/** FR-461: what the palette and inspector offer: the pack's agents, flows (with a debate's sides) and templates. */
+/** FR-461: what the palette and inspector offer: the pack's agents, flows (with a debate's sides), templates and rules. */
 export function useCanvasCatalog(projectId: string): CanvasCatalog {
   const agents = usePackComponents(projectId, 'agents')
   const artifacts = usePackComponents(projectId, 'artifacts')
@@ -71,8 +71,9 @@ export function useCanvasCatalog(projectId: string): CanvasCatalog {
       kind: f.kind,
       branches: f.kind === 'debate' ? settingsOf(f.kind, f.config).branches.map((b) => b.name).filter(Boolean) : [],
     })),
-    // FR-513: the check rules the inspector lists (validate, requires and veto take check rules).
-    rules: (rules.data ?? []).filter((r) => r.type === 'check').map((r) => ({ key: r.key, title: r.title, link: { to: engineRoutes.rule, params: { id: projectId, key: r.key } } })),
+    // FR-513, FR-515, FR-516: every rule, by type (the inspector offers check rules for validation, requirements and
+    // veto, and compute and fetch rules for Compute and Data source nodes), each linked to its page.
+    rules: (rules.data ?? []).map((r) => ({ key: r.key, title: r.title, type: r.type, link: { to: engineRoutes.rule, params: { id: projectId, key: r.key } } })),
   }
 }
 

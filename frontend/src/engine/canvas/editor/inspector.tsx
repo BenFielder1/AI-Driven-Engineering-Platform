@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 
 import { Button } from '../../../components/ui/button'
 import { SelectField } from '../../../components/ui/select-field'
@@ -7,12 +7,16 @@ import { TextField } from '../../../components/ui/text-field'
 import { Link } from '../../../lib/navigation'
 import {
   approvalModes,
+  checkAgents,
+  diagnosticsFor,
+  withChecks,
   edgeKinds,
   edgeText,
   nodeIdPattern,
   nodeTitle,
   nodeTypeLabels,
   toolPolicies,
+  type CanvasDiagnostic,
   type CanvasDocument,
   type CanvasEdge,
   type CanvasEdgeKind,
@@ -22,7 +26,8 @@ import {
   type ToolPolicy,
 } from './canvas-document'
 import type { EditorAction, Selection } from './canvas-history'
-import type { CanvasCatalog, CatalogItem, CatalogRule } from './palette'
+import { CheckList, fieldDiagnostics, KeySelect, RulePicker, rulesOfType } from './inspector-fields'
+import type { CanvasCatalog } from './palette'
 
 type Dispatch = (action: EditorAction) => void
 
@@ -30,85 +35,6 @@ const edgeKindHelp: Record<CanvasEdgeKind, string> = {
   success: 'Success: on to the next node.',
   reject: 'Reject: from a gate back to an earlier node.',
   veto: 'Veto: from an agent with veto agents back to an earlier node or to the completed end.',
-}
-
-/** A fieldset of checkboxes (inputs, validators, veto agents, approval modes). */
-function CheckList({ legend, options, value, onChange }: { legend: string; options: readonly CatalogItem[]; value: readonly string[]; onChange: (next: string[]) => void }) {
-  const id = useId()
-  return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="text-sm font-medium">{legend}</legend>
-      {options.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None in this pack yet.</p>
-      ) : (
-        options.map((o) => (
-          <label key={o.key} htmlFor={`${id}-${o.key}`} className="flex items-center gap-2 text-sm">
-            <input
-              id={`${id}-${o.key}`}
-              type="checkbox"
-              className="h-4 w-4"
-              checked={value.includes(o.key)}
-              onChange={(e) => {
-                onChange(e.target.checked ? [...value, o.key] : value.filter((k) => k !== o.key))
-              }}
-            />
-            {o.title} <code className="font-mono text-xs text-muted-foreground">{o.key}</code>
-          </label>
-        ))
-      )}
-    </fieldset>
-  )
-}
-
-/**
- * FR-513, D-1.0.0-57: the pack's check rules, read-only. A stage names one as `validate`, `requires` or
- * `veto: [{ rule: key }]`, but the canvas document (§4.106) has no rule references until the picker ships in M95
- * (D-1.0.0-57), so until then they are added in YAML mode; each links to its rule.
- */
-function CheckRules({ rules }: { rules: readonly CatalogRule[] | undefined }) {
-  if (rules === undefined) {
-    return null
-  }
-  return (
-    <div role="group" aria-labelledby="canvas-inspector-rules" className="flex flex-col gap-1 text-sm">
-      <p id="canvas-inspector-rules" className="font-medium">
-        Check rules
-      </p>
-      <p className="text-muted-foreground">
-        The canvas can’t add a rule to a node yet. To check this node’s output with one, use YAML mode: validate, requires or veto with {'{ rule: key }'}.
-      </p>
-      {rules.length === 0 ? (
-        <p className="text-muted-foreground">This pack has no check rules.</p>
-      ) : (
-        <ul aria-label="This pack's check rules" className="flex flex-col gap-1">
-          {rules.map((r) => (
-            <li key={r.key}>
-              <Link to={r.link.to} params={r.link.params} className="underline-offset-4 hover:underline">
-                {r.title}
-              </Link>{' '}
-              <code className="font-mono text-xs text-muted-foreground">{r.key}</code>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
-/** A select of pack components, with "none" first and any unknown current key kept as an option. */
-function KeySelect({ label, options, value, onChange, hint }: { label: string; options: readonly CatalogItem[]; value: string; onChange: (key: string) => void; hint?: string }) {
-  const known = value === '' || options.some((o) => o.key === value)
-  return (
-    <SelectField label={label} hint={hint} value={value} onChange={(e) => { onChange(e.target.value) }}>
-      <option value="">None</option>
-      {options.map((o) => (
-        <option key={o.key} value={o.key}>
-          {o.title} ({o.key})
-        </option>
-      ))}
-      {!known && <option value={value}>{value} (not in this pack)</option>}
-    </SelectField>
-  )
 }
 
 /** FR-461: rename a node (its id is its stage id); applied on Enter or when the field loses focus. */
@@ -187,9 +113,52 @@ function ConnectTo({ node, doc, dispatch }: { node: CanvasNode; doc: CanvasDocum
   )
 }
 
-function NodeFields({ node, catalog, set }: { node: CanvasNode; catalog: CanvasCatalog; set: (field: keyof CanvasNodeData, data: CanvasNodeData) => void }) {
+/**
+ * FR-515, FR-516 (M95): a Compute or Data source node: the rule it runs (a `compute` or `fetch` rule of the pack,
+ * linked to its page), its output artefact, optional inputs (none: the artefacts the rule requires) and requirements.
+ */
+function RuleNodeFields({ node, catalog, diagnostics, patch }: { node: CanvasNode; catalog: CanvasCatalog; diagnostics: readonly CanvasDiagnostic[]; patch: Patch }) {
   const d = node.data
-  const patch = <K extends keyof CanvasNodeData>(field: K, value: CanvasNodeData[K]) => {
+  const compute = node.type === 'compute'
+  const options = rulesOfType(catalog.rules, compute ? 'compute' : 'fetch')
+  const chosen = options.find((r) => r.key === d.rule)
+  return (
+    <>
+      <KeySelect
+        label={compute ? 'Compute rule' : 'Data source rule'}
+        hint={compute ? "The pack's compute rule this node runs." : "The pack's fetch rule this node runs: it only reads, so it needs no approval."}
+        options={options}
+        value={d.rule ?? ''}
+        missing={compute ? 'not a compute rule of this pack' : 'not a fetch rule of this pack'}
+        diagnostics={fieldDiagnostics(diagnostics, 'rule')}
+        onChange={(v) => { patch('rule', v) }}
+      />
+      {chosen && (
+        <p className="text-sm">
+          <Link to={chosen.link.to} params={chosen.link.params} className="underline underline-offset-4">
+            {`Open rule ${chosen.title}`}
+          </Link>
+        </p>
+      )}
+      <KeySelect label="Output artefact" options={catalog.artifacts} value={d.output ?? ''} diagnostics={fieldDiagnostics(diagnostics, 'output')} onChange={(v) => { patch('output', v) }} />
+      <CheckList
+        legend="Inputs"
+        hint="Leave all unchecked to read the artefacts the rule requires, in the order it declares them."
+        options={catalog.artifacts}
+        value={d.inputs ?? []}
+        diagnostics={fieldDiagnostics(diagnostics, 'inputs')}
+        onChange={(v) => { patch('inputs', v) }}
+      />
+      <RulePicker legend="Requirement rules" hint="Check rules that must find nothing before this node runs." field="requires" data={d} rules={catalog.rules} diagnostics={diagnostics} patch={patch} />
+    </>
+  )
+}
+
+type Patch = <K extends keyof CanvasNodeData>(field: K, value: CanvasNodeData[K]) => void
+
+function NodeFields({ node, catalog, diagnostics, set }: { node: CanvasNode; catalog: CanvasCatalog; diagnostics: readonly CanvasDiagnostic[]; set: (field: keyof CanvasNodeData, data: CanvasNodeData) => void }) {
+  const d = node.data
+  const patch: Patch = (field, value) => {
     set(field, { ...d, [field]: value })
   }
   switch (node.type) {
@@ -197,10 +166,34 @@ function NodeFields({ node, catalog, set }: { node: CanvasNode; catalog: CanvasC
       const retry = d.onInvalid?.retry ?? 0
       return (
         <>
-          <KeySelect label="Agent" options={catalog.agents} value={d.agent ?? ''} onChange={(v) => { patch('agent', v) }} />
-          <CheckList legend="Inputs" options={catalog.artifacts} value={d.inputs ?? []} onChange={(v) => { patch('inputs', v) }} />
-          <KeySelect label="Output artefact" options={catalog.artifacts} value={d.output ?? ''} onChange={(v) => { patch('output', v) }} />
-          <CheckList legend="Validator agents" options={catalog.agents} value={d.validators ?? []} onChange={(v) => { patch('validators', v) }} />
+          <KeySelect label="Agent" options={catalog.agents} value={d.agent ?? ''} diagnostics={fieldDiagnostics(diagnostics, 'agent')} onChange={(v) => { patch('agent', v) }} />
+          <CheckList legend="Inputs" options={catalog.artifacts} value={d.inputs ?? []} diagnostics={fieldDiagnostics(diagnostics, 'inputs')} onChange={(v) => { patch('inputs', v) }} />
+          <KeySelect label="Output artefact" options={catalog.artifacts} value={d.output ?? ''} diagnostics={fieldDiagnostics(diagnostics, 'output')} onChange={(v) => { patch('output', v) }} />
+          <RulePicker
+            legend="Requirement rules"
+            hint="Check rules that must find nothing before this node runs."
+            field="requires"
+            data={d}
+            rules={catalog.rules}
+            diagnostics={diagnostics}
+            patch={patch}
+          />
+          <CheckList
+            legend="Validator agents"
+            options={catalog.agents}
+            value={checkAgents(d.validators)}
+            diagnostics={fieldDiagnostics(diagnostics, 'validators', false)}
+            onChange={(v) => { patch('validators', withChecks(d.validators, 'agent', v)) }}
+          />
+          <RulePicker
+            legend="Validation rules"
+            hint="Check rules run on the output; their findings are the retry feedback."
+            field="validators"
+            data={d}
+            rules={catalog.rules}
+            diagnostics={diagnostics}
+            patch={patch}
+          />
           <TextField
             label="Retries when invalid"
             hint="Attempts with the validators' feedback (0–5); 0 means no retry policy."
@@ -229,8 +222,14 @@ function NodeFields({ node, catalog, set }: { node: CanvasNode; catalog: CanvasC
               <option value="fail">Fail the run</option>
             </SelectField>
           )}
-          <CheckList legend="Veto agents" options={catalog.agents} value={d.veto ?? []} onChange={(v) => { patch('veto', v) }} />
-          <CheckRules rules={catalog.rules} />
+          <CheckList
+            legend="Veto agents"
+            options={catalog.agents}
+            value={checkAgents(d.veto)}
+            diagnostics={fieldDiagnostics(diagnostics, 'veto', false)}
+            onChange={(v) => { patch('veto', withChecks(d.veto, 'agent', v)) }}
+          />
+          <RulePicker legend="Veto rules" hint="Check rules that veto the output when they find anything." field="veto" data={d} rules={catalog.rules} diagnostics={diagnostics} patch={patch} />
           <SelectField label="Tool policy" value={d.toolPolicy ?? 'read'} onChange={(e) => { patch('toolPolicy', e.target.value as ToolPolicy) }}>
             {toolPolicies.map((p) => (
               <option key={p} value={p}>
@@ -255,6 +254,9 @@ function NodeFields({ node, catalog, set }: { node: CanvasNode; catalog: CanvasC
           <TextAreaField label="Description" rows={3} value={d.description ?? ''} onChange={(e) => { patch('description', e.target.value) }} />
         </>
       )
+    case 'compute':
+    case 'fetch':
+      return <RuleNodeFields node={node} catalog={catalog} diagnostics={diagnostics} patch={patch} />
     case 'flow': {
       const flow = catalog.flows.find((f) => f.key === d.flow)
       return (
@@ -323,9 +325,24 @@ function EdgeFields({ edge, doc, dispatch }: { edge: CanvasEdge; doc: CanvasDocu
 /**
  * FR-461: the inspector edits the selected node (agent, inputs, output artefact, validator agents and retry policy, veto,
  * gate type, approval modes and description, tool policy) or edge (kind, loop cap), and connects the selected node by
- * keyboard. Read-only for a Viewer (the fields are disabled; the outline still lists everything).
+ * keyboard. FR-513 (M95, D-1.0.0-57): an agent node also picks the pack's check rules for its validation, requirements and
+ * veto, and a Compute or Data source node its rule (FR-515, FR-516); the API's problems at those fields show under them. Read-only for a Viewer (the fields are disabled; the outline still lists everything).
  */
-export function Inspector({ doc, selection, catalog, readOnly, dispatch }: { doc: CanvasDocument; selection: Selection; catalog: CanvasCatalog; readOnly: boolean; dispatch: Dispatch }) {
+export function Inspector({
+  doc,
+  selection,
+  catalog,
+  diagnostics,
+  readOnly,
+  dispatch,
+}: {
+  doc: CanvasDocument
+  selection: Selection
+  catalog: CanvasCatalog
+  diagnostics: readonly CanvasDiagnostic[]
+  readOnly: boolean
+  dispatch: Dispatch
+}) {
   const node = selection?.kind === 'node' ? doc.nodes.find((n) => n.id === selection.id) : undefined
   const edge = selection?.kind === 'edge' ? doc.edges.find((e) => e.id === selection.id) : undefined
   let heading = 'Inspector'
@@ -344,7 +361,7 @@ export function Inspector({ doc, selection, catalog, readOnly, dispatch }: { doc
             dispatch({ type: 'update-node', id: node.id, field: 'title', data: { ...node.data, title: e.target.value } })
           }}
         />
-        <NodeFields node={node} catalog={catalog} set={(field, data) => { dispatch({ type: 'update-node', id: node.id, field, data }) }} />
+        <NodeFields node={node} catalog={catalog} diagnostics={diagnosticsFor(diagnostics, { nodeId: node.id })} set={(field, data) => { dispatch({ type: 'update-node', id: node.id, field, data }) }} />
         {!readOnly && <ConnectTo key={`connect-${node.id}`} node={node} doc={doc} dispatch={dispatch} />}
       </>
     )

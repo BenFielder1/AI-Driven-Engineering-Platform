@@ -43,7 +43,7 @@ const ids = {
   examples: 'rule-examples',
 } as const
 
-export const ruleTypeLabels: Record<RuleType, string> = { check: 'Check', compute: 'Computation', fetch: 'Data source' }
+export const ruleTypeLabels: Record<RuleType, string> = { check: 'Check', compute: 'Compute', fetch: 'Data source' }
 
 /**
  * FR-452: what the user had typed, kept below the form after a conflict's reload: the title and type, the definition

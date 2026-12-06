@@ -152,8 +152,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] b. Rules component (reviewed: 0 Critical, 1 Major, 6 Minor, all fixed): table, migration, CRUD, import/export, tester, catalogue endpoint, generated `docs/reference/rules.md`
   - [x] c. Rules page, tester UI, completion, canvas inspector read-only (picker in M95, D-1.0.0-57) (reviewed: 0 Critical, 4 Major, 7 Minor, all fixed)
 - [ ] M95 Computations and data sources — FR-515–FR-517
-  - [x] a. Engine and API: `compute` and `fetch` rules, official secrets and error codes (reviewed: 0 Critical, 5 Major, 7 Minor, all fixed)
-  - [ ] b. Canvas: compute and data source nodes, the inspector's rule picker (D-1.0.0-57)
+  - [x] a. Engine and API: `compute` and `fetch` rules, official secrets and error codes (reviewed: 0 Critical, 5 Major, 7 Minor, all fixed) — 58a9053 + fix 6ab4b5e, CI green: run 47577540869
+  - [x] b. Canvas: compute and data source nodes, the inspector's rule picker (D-1.0.0-57) (reviewed: 0 Critical, 0 Major, 5 Minor, all fixed)
 - [ ] M96 Convert careers and studio — FR-518, FR-519
 - [ ] M97 Convert forecasting, markets and coach — FR-518, FR-519
 - [ ] M98 Clean-up and guide — FR-518, FR-520
@@ -217,6 +217,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-05 — M94c: the Rules page edits a rule's definition as JSON with catalogue completion and help (the frontend has no YAML library and §7 doesn't require one); YAML authors upload `.rule.yaml`, and export writes YAML. A stored definition is laid out in the export's key order, not the database's. The canvas can't hold rule references yet (`CanvasDocumentReader` takes agents only for validators and vetoes), so an agent node lists the pack's check rules read-only, linked to their pages, with a note to name them in YAML mode — Claude
 
 - 2026-12-05 — M95a: a `compute` rule has `inputs`, `let`, `output { format, value }`, `fail_when`, `wait_when` and `outcomes`; a `fetch` rule has `inputs`, `base`, up to 3 `requests` (`path` with `{params}`, headers, `not_found`), `shape` and, in official packs, `error_codes`. Stored with `let`, `output.value` and `shape` as ordered lists (D-1.0.0-56). A rule stage runs in the handler slot, keyed by stage, so one rule can serve several stages. Fetch: addresses checked and pinned before connecting, 10 s a try, 2 retries on timeout or 5xx, 2 MB; `FETCH_NOT_FOUND` / `FETCH_UNAVAILABLE` (new codes), mapped through `error_codes`. Official secrets: `Packs:Official:<packId>:Secrets:<NAME>`, then the old `MarketData:*` setting (an `ASSET_BASE_URL` that isn't the paper API counts as unset; an unset official secret maps to `error_codes.unavailable`). Data-source secrets count as uses like tools' (hosts, list, readiness) and are masked in artefacts, run log and tester. The tester's real fetch shares the tool tester's rate limit and writes `PACK_RULE_TESTED` — Claude — SPEC updated: yes (§4.120, D-1.0.0-54)
+
+- 2026-12-06 — M95b: the canvas holds rules. An agent node's `validators` and `veto` entries are an agent key or `{ rule }`, and `requires` holds `{ rule }`; new `compute` and `fetch` nodes name a rule. The inspector's pickers replace M94's read-only list; the palette adds "Add Compute node" and "Add Data source node". Rule entries the compiler can't use are `DEF_PARSE` and don't count as uses. Still YAML-only: rules in follow-ups, `map`/`reduce`, `stop` and `disagreement`, and a compute or fetch stage with no `inputs:` whose rule reads artefacts — Claude — SPEC updated: yes (§4.106)
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.

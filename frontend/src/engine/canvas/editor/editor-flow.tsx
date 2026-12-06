@@ -27,6 +27,7 @@ import {
   diagnosticsFor,
   edgeText,
   nodeDetail,
+  nodeCheckRules,
   nodeTitle,
   nodeTypeLabels,
   problemCount,
@@ -59,6 +60,9 @@ const handleClass = '!h-3 !w-3 !border-2 !border-background !bg-muted-foreground
 function CanvasNodeView({ data, selected }: NodeProps<EditorNode>) {
   const { node, problems, readOnly } = data
   const end = node.type === 'end'
+  // FR-513: the check rules the node names (a Compute or Data source node's own rule is in its detail line).
+  const named = nodeCheckRules(node)
+  const rules = [...new Set([...named.requires, ...named.validators, ...named.veto])]
   return (
     <>
       <Handle type="target" position={Position.Left} isConnectable={!readOnly} className={handleClass} />
@@ -76,9 +80,14 @@ function CanvasNodeView({ data, selected }: NodeProps<EditorNode>) {
           {nodeTypeLabels[node.type]}
           {end ? '' : ` · ${nodeDetail(node) ?? ''}`}
         </span>
-        {problems > 0 && (
-          <span>
-            <Badge tone="danger">{problemCount(problems)}</Badge>
+        {(problems > 0 || rules.length > 0) && (
+          <span className="flex min-w-0 items-center gap-1">
+            {problems > 0 && <Badge tone="danger">{problemCount(problems)}</Badge>}
+            {rules.length > 0 && (
+              <span className="truncate text-xs text-muted-foreground" data-testid={`canvas-node-rules-${node.id}`}>
+                {`Rules: ${rules.join(', ')}`}
+              </span>
+            )}
           </span>
         )}
       </div>

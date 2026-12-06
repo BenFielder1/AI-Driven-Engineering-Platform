@@ -6,13 +6,14 @@ namespace Tevrin.Engine.Domain.Packs.Canvas;
 
 /// <summary>
 /// FR-460, §4.106: the checks <see cref="CanvasCompiler"/> runs before it emits a definition. Node settings (ids, the
-/// pack's own agents, flows and artefact templates), then edges (an edge that can't be is reported and left out, so it
+/// pack's own agents, flows, artefact templates and, FR-513, rules of the right type), then edges (an edge that can't be is reported and left out, so it
 /// doesn't also cause structural diagnostics), then the structure of the <c>success</c> graph. One instance per compile.
 /// </summary>
 internal sealed partial class CanvasAnalysis
 {
     private readonly UserPackContent _content;
     private readonly HashSet<string> _agents;
+    private readonly Dictionary<string, UserPackRule> _rules;
     private readonly Dictionary<string, UserPackArtifactTemplate> _templates;
     private readonly Dictionary<string, HashSet<string>> _reach = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _edgeIndex = new(StringComparer.Ordinal);
@@ -21,6 +22,7 @@ internal sealed partial class CanvasAnalysis
     {
         _content = content;
         _agents = content.Agents.Select(a => a.Key).ToHashSet(StringComparer.Ordinal);
+        _rules = content.Rules.GroupBy(r => r.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         _templates = content.Artifacts.GroupBy(a => a.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         for (var i = 0; i < document.Nodes.Count; i++)
         {
@@ -88,19 +90,19 @@ internal sealed partial class CanvasAnalysis
                     Agent(at, data.Agent, ".data.agent");
                 }
 
-                for (var k = 0; k < data.Validators.Count; k++)
-                {
-                    Agent(at, data.Validators[k], $".data.validators[{k}]");
-                }
-
-                for (var k = 0; k < data.Veto.Count; k++)
-                {
-                    Agent(at, data.Veto[k], $".data.veto[{k}]");
-                }
-
+                Checks(at, data.Validators, ".data.validators");
+                Checks(at, data.Veto, ".data.veto");
+                Checks(at, data.Requires, ".data.requires");
+                Artefacts(at, data);
+                break;
+            case CanvasNodeType.Compute or CanvasNodeType.Fetch:
+                RuleNode(at, node);
+                NoPlaceFor(at, node);
+                Checks(at, data.Requires, ".data.requires");
                 Artefacts(at, data);
                 break;
             case CanvasNodeType.Gate:
+                NoPlaceFor(at, node);
                 if (data.GateType is null)
                 {
                     at.Add(DefinitionErrorCodes.Parse, ".data.gateType", "Name the gate's type (for example post_approval).");
@@ -114,10 +116,12 @@ internal sealed partial class CanvasAnalysis
                 Artefact(at, data.Approves, ".data.approves");
                 break;
             case CanvasNodeType.Flow:
+                NoPlaceFor(at, node);
                 Artefacts(at, data);
                 Flow(at, node);
                 break;
             default:
+                NoPlaceFor(at, node);
                 End(at, node);
                 break;
         }
@@ -357,9 +361,10 @@ internal sealed partial class CanvasAnalysis
 
     private void CheckInputs(CanvasNode node, int index)
     {
-        for (var k = 0; k < node.Data.Inputs.Count; k++)
+        var inputs = InputsOf(node);
+        for (var k = 0; k < inputs.Count; k++)
         {
-            var key = node.Data.Inputs[k];
+            var key = inputs[k];
             if (Template(key) is not { } template || template.Input || template.Scope == ArtifactScope.Project)
             {
                 continue;
@@ -368,7 +373,9 @@ internal sealed partial class CanvasAnalysis
             var produced = Nodes.Any(n => n.Node != node && Produces(n.Node, key) && Reaches(n.Node.Id, node.Id));
             if (!produced)
             {
-                Add(CanvasCodes.Input, $"nodes[{index}].data.inputs[{k}]",
+                // FR-515, FR-516: a compute or fetch node with no inputs of its own reads the artefacts its rule declares.
+                var field = node.Data.Inputs.Count > 0 ? $"data.inputs[{k}]" : "data.rule";
+                Add(CanvasCodes.Input, $"nodes[{index}].{field}",
                     $"No node before '{node.Id}' produces '{key}', and it isn't an input (input: true) or a project artefact.", node.Id);
             }
         }

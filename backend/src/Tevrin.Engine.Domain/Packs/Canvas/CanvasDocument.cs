@@ -3,13 +3,17 @@ using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Engine.Domain.Packs.Canvas;
 
-/// <summary>FR-459, §4.106: what a canvas node is. Each compiles to a stage (an <c>end</c> to a final status).</summary>
+/// <summary>FR-459, §4.106: what a canvas node is. Each compiles to a stage (an <c>end</c> to a final status). FR-515,
+/// FR-516 (M95): <see cref="Compute"/> (the palette's Compute node) and <see cref="Fetch"/> (its Data source node) run a
+/// pack rule as a handler stage (<c>compute: &lt;key&gt;</c>, <c>fetch: &lt;key&gt;</c>).</summary>
 public enum CanvasNodeType
 {
     Agent = 0,
     Gate = 1,
     Flow = 2,
     End = 3,
+    Compute = 4,
+    Fetch = 5,
 }
 
 /// <summary>FR-459, §4.106: why a run moves along a canvas edge. <see cref="Success"/> is the forward flow;
@@ -30,10 +34,26 @@ public sealed record CanvasPosition(double X, double Y);
 public sealed record CanvasOnInvalid(int Retry, InvalidOutcome Then);
 
 /// <summary>
+/// FR-461, FR-513 (M95, D-1.0.0-57): one entry of a node's <c>validators</c>, <c>veto</c> or <c>requires</c>: an agent of the
+/// pack (written as its key, a JSON string) or a check rule of the pack (written <c>{ "rule": "&lt;key&gt;" }</c>). Exactly
+/// one of <see cref="Agent"/> and <see cref="Rule"/> is set; <c>requires</c> holds rules only.
+/// </summary>
+public sealed record CanvasCheck(string? Agent, string? Rule)
+{
+    public static CanvasCheck OfAgent(string key) => new(key, null);
+
+    public static CanvasCheck OfRule(string key) => new(null, key);
+}
+
+/// <summary>
 /// FR-459, FR-461, §4.106: a node's settings. Which fields apply depends on the node's type:
 /// <list type="bullet">
 /// <item><c>agent</c>: <see cref="Agent"/>, <see cref="Inputs"/>, <see cref="Output"/>, <see cref="Validators"/>,
-/// <see cref="OnInvalid"/>, <see cref="Veto"/>, <see cref="ToolPolicy"/>.</item>
+/// <see cref="OnInvalid"/>, <see cref="Veto"/>, <see cref="Requires"/>, <see cref="ToolPolicy"/>. A validator, veto or
+/// requirement may be a check rule (<see cref="CanvasCheck"/>, FR-513).</item>
+/// <item><c>compute</c> and <c>fetch</c> (FR-515, FR-516): <see cref="Rule"/> (a <c>compute</c> or <c>fetch</c> rule of the
+/// pack), <see cref="Output"/>, <see cref="Inputs"/> (when empty, the artefacts the rule reads, required ones, in declared
+/// order) and <see cref="Requires"/>.</item>
 /// <item><c>gate</c>: <see cref="GateType"/>, <see cref="Approves"/>, <see cref="Modes"/>, <see cref="Description"/>.</item>
 /// <item><c>flow</c>: <see cref="Flow"/>, <see cref="Inputs"/>, <see cref="Output"/>, and <see cref="BranchOutput"/> (an
 /// <c>ensemble</c>) or <see cref="BranchOutputs"/> (a <c>debate</c>).</item>
@@ -51,11 +71,17 @@ public sealed record CanvasNodeData
 
     public string? Output { get; init; }
 
-    public IReadOnlyList<string> Validators { get; init; } = [];
+    public IReadOnlyList<CanvasCheck> Validators { get; init; } = [];
 
     public CanvasOnInvalid? OnInvalid { get; init; }
 
-    public IReadOnlyList<string> Veto { get; init; } = [];
+    public IReadOnlyList<CanvasCheck> Veto { get; init; } = [];
+
+    /// <summary>FR-513 (M95): check rules that must find nothing before the stage starts (<c>requires: [{ rule }]</c>).</summary>
+    public IReadOnlyList<CanvasCheck> Requires { get; init; } = [];
+
+    /// <summary>FR-515, FR-516 (M95): a <c>compute</c> or <c>fetch</c> node's rule key.</summary>
+    public string? Rule { get; init; }
 
     public ToolTier? ToolPolicy { get; init; }
 
@@ -74,11 +100,26 @@ public sealed record CanvasNodeData
     public IReadOnlyDictionary<string, string> BranchOutputs { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
     public GenericRunStatus? Status { get; init; }
+
+    /// <summary>The agents among <see cref="Validators"/> and <see cref="Veto"/>, in that order (each bound under
+    /// <c>agents:</c>).</summary>
+    public IEnumerable<string> CheckAgents => Validators.Concat(Veto).Select(c => c.Agent).OfType<string>();
 }
 
 /// <summary>FR-459: one node. <see cref="Id"/> is the stage id (<c>^[a-z][a-z0-9_]{1,39}$</c>); an end's id is its status
 /// name.</summary>
-public sealed record CanvasNode(string Id, CanvasNodeType Type, CanvasPosition Position, CanvasNodeData Data);
+public sealed record CanvasNode(string Id, CanvasNodeType Type, CanvasPosition Position, CanvasNodeData Data)
+{
+    /// <summary>FR-513: the rules the node names where the compiler emits them: an agent node's requirements', validators'
+    /// and veto entries' rules; a compute or fetch node's requirements' rules and its <see cref="CanvasNodeData.Rule"/>.
+    /// Entries a node type has no place for aren't counted (the compiler reports them, <c>DEF_PARSE</c>).</summary>
+    public IEnumerable<string> RuleKeys => Type switch
+    {
+        CanvasNodeType.Agent => Data.Requires.Concat(Data.Validators).Concat(Data.Veto).Select(c => c.Rule).OfType<string>(),
+        CanvasNodeType.Compute or CanvasNodeType.Fetch => Data.Requires.Select(c => c.Rule).Append(Data.Rule).OfType<string>(),
+        _ => [],
+    };
+}
 
 /// <summary>FR-459: one edge. <see cref="MaxIterations"/> caps a <c>reject</c> edge's loop (1–100; default
 /// <see cref="CanvasDocument.DefaultRejectCap"/>).</summary>

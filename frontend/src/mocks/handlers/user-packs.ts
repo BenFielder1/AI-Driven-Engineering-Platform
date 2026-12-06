@@ -216,7 +216,7 @@ function usersOf(pack: StoredUserPack, kind: Kind, key: string): string[] {
   if (kind === 'pipelines') {
     return []
   }
-  const pipelines = pack.pipelines.filter((p) => pipelineNames(p, key)).map((p) => p.key).sort()
+  const pipelines = pack.pipelines.filter((p) => pipelineNames(p, key, pack.rules)).map((p) => p.key).sort()
   const flows = kind === 'agents' ? pack.flows.filter((f) => namesKey(f.config, key)).map((f) => `flow ${f.key}`).sort() : []
   const agents = kind === 'tools' ? pack.agents.filter((a) => a.tools.includes(key)).map((a) => `agent ${a.key}`).sort() : []
   return [...pipelines, ...flows, ...agents]
@@ -263,7 +263,7 @@ export const packDto = (pack: StoredUserPack): Schemas['UserPackDto'] => ({
 function withRules(pack: StoredUserPack, base: Schemas['UserPackReadinessDto']): Schemas['UserPackReadinessDto'] {
   const rules = rulesReadiness(pack)
   const ok = rules.every((r) => r.errors === 0)
-  const unused = pack.rules.filter((r) => !pack.pipelines.some((p) => pipelineNames(p, r.key))).map((r) => ({ kind: 'rule', key: r.key }))
+  const unused = pack.rules.filter((r) => !pack.pipelines.some((p) => pipelineNames(p, r.key, pack.rules))).map((r) => ({ kind: 'rule', key: r.key }))
   return { ...base, unusedComponents: [...base.unusedComponents, ...unused], rules, canRun: base.canRun && ok, canPublish: base.canPublish && ok }
 }
 

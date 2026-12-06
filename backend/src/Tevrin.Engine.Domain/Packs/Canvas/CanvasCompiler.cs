@@ -56,6 +56,10 @@ public sealed record CanvasCompilation(
 /// job type <c>user-agent.&lt;stage&gt;.&lt;agent&gt;</c> and the component's tools; <c>validate: [{ agent }]</c>;
 /// <c>onInvalid</c> → <c>on_invalid: { retry_with_feedback: true, max_attempts, then }</c>; <c>veto: [{ agent }]</c> with
 /// <c>on_veto</c> to the veto edge's target, or <c>end: vetoed</c>; <c>toolPolicy</c> → <c>tool_policy</c> (bindings too).</item>
+/// <item>FR-513 (M95): a validator, veto or requirement <c>{ rule }</c> → <c>validate: [{ rule }]</c>, <c>veto: [{ rule }]</c>,
+/// <c>requires: [{ rule }]</c>, in the node's order. <c>compute</c> and <c>fetch</c> (FR-515, FR-516) → a handler stage
+/// <c>compute: &lt;key&gt;</c> or <c>fetch: &lt;key&gt;</c> with <c>inputs</c>, <c>output</c> and <c>requires</c>. The artefacts the
+/// named rules read are declared with the rest.</item>
 /// <item><c>gate</c> → a stage that is only an approval: <c>gate: { type, modes, approves, description }</c>, and its
 /// reject edge → <c>on_reject: { to, max_iterations }</c> (<see cref="CanvasDocument.DefaultRejectCap"/> by default).</item>
 /// <item><c>flow</c> → <see cref="FlowCompiler"/>'s stages (a map's <c>max_items</c> from the flow, ≤ 200).</item>
@@ -109,6 +113,9 @@ public static class CanvasCompiler
                     case CanvasNodeType.Gate:
                         Add(stages, statuses, node, [GateStage(node)]);
                         break;
+                    case CanvasNodeType.Compute or CanvasNodeType.Fetch:
+                        Add(stages, statuses, node, [RuleStage(node)]);
+                        break;
                     case CanvasNodeType.Flow:
                         var flow = analysis.Flows[node.Id];
                         Add(stages, null, node, flow.Stages);
@@ -121,7 +128,7 @@ public static class CanvasCompiler
             }
 
             var start = analysis.Start!;
-            var input = start.Data.Inputs.FirstOrDefault(k => analysis.Template(k) is { Input: true });
+            var input = analysis.InputsOf(start).FirstOrDefault(k => analysis.Template(k) is { Input: true });
             var options = input is null
                 ? new Dictionary<string, string>(StringComparer.Ordinal)
                 : new Dictionary<string, string>(StringComparer.Ordinal) { [PipelineTrigger.InputOption] = input };
@@ -195,7 +202,7 @@ public static class CanvasCompiler
             var agent = Agent(data.Agent!);
             var policy = data.ToolPolicy is { } tier ? new ToolPolicyDefinition(tier) : null;
             var inputs = data.Inputs.Distinct(StringComparer.Ordinal).ToList();
-            var bound = data.Validators.Concat(data.Veto).Distinct(StringComparer.Ordinal)
+            var bound = data.CheckAgents.Distinct(StringComparer.Ordinal)
                 .Select(k => new AgentBindingDefinition(k, UserPackAgents.JobTypeOf(node.Id, k), null, inputs, null, Agent(k).Tools) { ToolPolicy = policy })
                 .ToList();
             OnVetoDefinition? onVeto = null;
@@ -213,13 +220,32 @@ public static class CanvasCompiler
                 Inputs = inputs,
                 Output = data.Output,
                 Agents = bound,
-                Validate = [.. data.Validators.Distinct(StringComparer.Ordinal).Select(k => new StageValidation(null) { Agent = k })],
+                Requires = Requires(data),
+                Validate = [.. data.Validators.Distinct().Select(c => new StageValidation(null) { Agent = c.Agent, Rule = c.Rule })],
                 OnInvalid = data.OnInvalid is { } invalid ? new OnInvalidPolicy(true, invalid.Retry, invalid.Then) : null,
-                Veto = [.. data.Veto.Distinct(StringComparer.Ordinal).Select(k => new VetoDefinition(null, k))],
+                Veto = [.. data.Veto.Distinct().Select(c => new VetoDefinition(null, c.Agent) { Rule = c.Rule })],
                 OnVeto = onVeto,
                 ToolPolicy = policy,
             };
         }
+
+        /// <summary>FR-515, FR-516: a compute or fetch node → a handler stage naming its rule (<c>compute: &lt;key&gt;</c>,
+        /// <c>fetch: &lt;key&gt;</c>), with its inputs (<see cref="CanvasAnalysis.InputsOf"/>), output and requirements.</summary>
+        private StageDefinition RuleStage(CanvasNode node)
+        {
+            var type = node.Type == CanvasNodeType.Fetch ? Packs.UserPackRuleType.Fetch : Packs.UserPackRuleType.Compute;
+            return Stage(node) with
+            {
+                Handler = RuleHandlers.Name(type, node.Data.Rule!),
+                Requires = Requires(node.Data),
+                Inputs = [.. analysis.InputsOf(node).Distinct(StringComparer.Ordinal)],
+                Output = node.Data.Output,
+            };
+        }
+
+        /// <summary>FR-513: a node's <c>requires</c> rules, as <c>requires: [{ rule }]</c>.</summary>
+        private static List<StageRequirement> Requires(CanvasNodeData data) =>
+            [.. data.Requires.Select(c => c.Rule).OfType<string>().Distinct(StringComparer.Ordinal).Select(r => new RuleRequirement(r))];
 
         private StageDefinition GateStage(CanvasNode node)
         {
@@ -245,9 +271,11 @@ public static class CanvasCompiler
         private HashSet<string> ArtefactKeys()
         {
             var keys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var data in analysis.Nodes.Select(n => n.Node.Data))
+            keys.UnionWith(analysis.RuleArtefacts()); // FR-513: what the named rules read must be declared
+            foreach (var node in analysis.Nodes.Select(n => n.Node))
             {
-                keys.UnionWith(data.Inputs);
+                var data = node.Data;
+                keys.UnionWith(analysis.InputsOf(node));
                 keys.UnionWith(data.BranchOutputs.Values);
                 foreach (var key in new[] { data.Output, data.Approves, data.BranchOutput })
                 {

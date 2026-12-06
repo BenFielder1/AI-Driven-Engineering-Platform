@@ -204,9 +204,15 @@ public sealed class RuleDefinitionTests
     }
 
     [Fact]
-    public void FR513_the_canvas_keeps_a_definition_naming_rules_in_yaml_mode()
+    public void FR513_the_canvas_keeps_a_definition_naming_rules_where_it_has_no_place_for_them_in_yaml_mode()
     {
-        Assert.Contains("rules", Domain.Packs.Canvas.CanvasExpressibility.Blockers(Fixtures.Load(FixtureRulesPack.DefinitionName)));
+        // M95 (D-1.0.0-57): rules in validate, veto and requires are on the canvas; an aggregate's disagreement rule, a
+        // conversation's stop rule (flow constructs) and an { input } requirement aren't.
+        var blockers = Domain.Packs.Canvas.CanvasExpressibility.Blockers(Fixtures.Load(FixtureRulesPack.DefinitionName));
+
+        Assert.Contains("flow constructs", blockers);
+        Assert.Contains("requires", blockers);
+        Assert.DoesNotContain("rules", blockers);
     }
 
     private sealed record ComputeStub(string Key) : RuleDefinition(Key, UserPackRuleType.Compute);

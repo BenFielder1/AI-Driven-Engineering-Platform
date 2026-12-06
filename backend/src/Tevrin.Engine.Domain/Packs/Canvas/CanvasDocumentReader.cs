@@ -11,9 +11,10 @@ public sealed record CanvasReadResult(CanvasDocument? Document, IReadOnlyList<Ca
 
 /// <summary>
 /// FR-459, §4.106 (1.0.0): reads a canvas document's JSON. Pure. Wire names are camelCase keys and snake_case values
-/// (<c>type: agent | gate | flow | end</c>, <c>kind: success | reject | veto</c>, <c>toolPolicy: read | write |
+/// (<c>type: agent | gate | flow | end | compute | fetch</c>, <c>kind: success | reject | veto</c>, <c>toolPolicy: read | write |
 /// destructive</c>, <c>modes: [strict | advisory | autonomous]</c>, <c>onInvalid: { retry, then: escalate | fail }</c>,
-/// <c>status: completed | failed</c>). Unknown keys are ignored (the editor may keep its own state there). A missing
+/// <c>status: completed | failed</c>). FR-513 (M95): a <c>validators</c> or <c>veto</c> entry is an agent's key or
+/// <c>{ "rule": "&lt;key&gt;" }</c>; a <c>requires</c> entry is <c>{ "rule": "&lt;key&gt;" }</c>. Unknown keys are ignored (the editor may keep its own state there). A missing
 /// <c>edges</c>, <c>position</c> or <c>data</c> reads as empty; an edge's <c>kind</c> defaults to <c>success</c>.
 /// </summary>
 public static class CanvasDocumentReader
@@ -103,7 +104,7 @@ public static class CanvasDocumentReader
         var typeText = String(element, "type");
         if (!EnumStrings.TryParse(typeText, out CanvasNodeType type))
         {
-            errors.Add(path + ".type", $"A node's type is agent, gate, flow or end, not '{typeText}'.");
+            errors.Add(path + ".type", $"A node's type is agent, gate, flow, end, compute or fetch, not '{typeText}'.");
             return null;
         }
 
@@ -148,9 +149,11 @@ public static class CanvasDocumentReader
             Agent = Text(data, "agent", path, errors),
             Inputs = Strings(data, "inputs", path, errors),
             Output = Text(data, "output", path, errors),
-            Validators = Strings(data, "validators", path, errors),
+            Validators = Checks(data, "validators", path, errors, agents: true),
             OnInvalid = onInvalid,
-            Veto = Strings(data, "veto", path, errors),
+            Veto = Checks(data, "veto", path, errors, agents: true),
+            Requires = Checks(data, "requires", path, errors, agents: false),
+            Rule = Text(data, "rule", path, errors),
             ToolPolicy = EnumValue<ToolTier>(data, "toolPolicy", path, errors, "read, write or destructive"),
             GateType = Text(data, "gateType", path, errors),
             Approves = Text(data, "approves", path, errors),
@@ -249,6 +252,47 @@ public static class CanvasDocumentReader
         }
 
         return [.. value.EnumerateArray().Select(e => e.GetString()!.Trim()).Where(s => s.Length > 0)];
+    }
+
+    /// <summary>FR-513: a list of agent keys (when <paramref name="agents"/>) and <c>{ "rule": "&lt;key&gt;" }</c> objects
+    /// (other keys in the object are ignored). An entry of another shape is <c>DEF_PARSE</c> and left out.</summary>
+    private static List<CanvasCheck> Checks(JsonElement data, string name, string path, Errors errors, bool agents)
+    {
+        if (!data.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return [];
+        }
+
+        var shape = agents ? "an agent's key or { rule: <key> }" : "{ rule: <key> }";
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            errors.Add($"{path}.{name}", $"'{name}' is a list; each entry is {shape}.");
+            return [];
+        }
+
+        var checks = new List<CanvasCheck>();
+        var k = 0;
+        foreach (var entry in value.EnumerateArray())
+        {
+            var at = $"{path}.{name}[{k++}]";
+            if (agents && entry.ValueKind == JsonValueKind.String)
+            {
+                if (entry.GetString()!.Trim() is { Length: > 0 } agent)
+                {
+                    checks.Add(CanvasCheck.OfAgent(agent));
+                }
+            }
+            else if (entry.ValueKind == JsonValueKind.Object && String(entry, "rule")?.Trim() is { Length: > 0 } rule)
+            {
+                checks.Add(CanvasCheck.OfRule(rule));
+            }
+            else
+            {
+                errors.Add(at, $"A '{name}' entry is {shape}.");
+            }
+        }
+
+        return checks;
     }
 
     private static Dictionary<string, string> Map(JsonElement data, string name, string path, Errors errors)

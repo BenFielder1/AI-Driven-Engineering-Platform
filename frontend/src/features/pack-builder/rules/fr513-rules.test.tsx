@@ -203,7 +203,7 @@ Examples:`)
     expect(within(within(region).getByRole('list', { name: 'Pack status' })).getByText("Can't run yet")).toBeInTheDocument()
   })
 
-  it('FR513_canvas_inspector: an agent node lists the pack’s check rules read-only, each linked to its rule', async () => {
+  it('FR513_canvas_inspector: an agent node offers the pack’s check rules for validation, requirements and veto, each linked to its rule', async () => {
     const { project } = userPackMemberOf('contributor', {
       agents: [fixtures.agent('writer'), fixtures.agent('editor')],
       artifacts: [fixtures.template('brief', { input: true }), fixtures.template('post_draft')],
@@ -215,9 +215,11 @@ Examples:`)
     within(screen.getByRole('list', { name: 'Nodes' })).getByRole('button', { name: /^Draft,/ }).focus()
     await user.keyboard('{Enter}')
     const inspector = screen.getByRole('region', { name: 'Agent node: Draft' })
-    const rules = await within(inspector).findByRole('list', { name: "This pack's check rules" })
-    expect(within(rules).getByRole('link', { name: 'Citations' })).toHaveAttribute('href', `/engine/${project.id}/rules/citations`)
-    expect(within(inspector).getByText(/The canvas can’t add a rule to a node yet/)).toBeInTheDocument()
+    for (const legend of ['Validation rules', 'Requirement rules', 'Veto rules']) {
+      const group = await within(inspector).findByRole('group', { name: legend })
+      expect(within(group).getByRole('checkbox', { name: /Citations/ })).not.toBeChecked()
+      expect(within(group).getByRole('link', { name: 'Open rule Citations' })).toHaveAttribute('href', `/engine/${project.id}/rules/citations`)
+    }
   })
 
   it('FR513_a11y: the list and the editor have no axe violations', async () => {

@@ -6,7 +6,7 @@ import { nodeTitle, type CanvasDocument, type CanvasNode } from './canvas-docume
 export const nodeSize = (node: Pick<CanvasNode, 'type'>) =>
   node.type === 'end' ? { width: END_WIDTH, height: END_HEIGHT } : { width: NODE_WIDTH, height: NODE_HEIGHT }
 
-const graphKind: Record<CanvasNode['type'], GraphNode['kind']> = { agent: 'agent', gate: 'gate', flow: 'fan_out', end: 'end' }
+const graphKind: Record<CanvasNode['type'], GraphNode['kind']> = { agent: 'agent', gate: 'gate', flow: 'fan_out', compute: 'handler', fetch: 'handler', end: 'end' }
 
 /** The document as a FR-449 graph, so the run graph's layout can place it. */
 export function documentGraph(doc: CanvasDocument): DefinitionGraph {
