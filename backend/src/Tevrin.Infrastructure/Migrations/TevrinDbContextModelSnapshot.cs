@@ -1219,6 +1219,71 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("deployment_targets", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.DeveloperApp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("client_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<string>("WebsiteUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("website_url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_developer_apps");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_developer_apps_client_id");
+
+                    b.HasIndex("OwnerUserId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_developer_apps_owner_user_id_name");
+
+                    b.ToTable("developer_apps", (string)null);
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.EngineProjectMove", b =>
                 {
                     b.Property<Guid>("SourceProjectId")
@@ -1756,6 +1821,47 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasDatabaseName("ix_github_connections_github_user_id");
 
                     b.ToTable("github_connections", (string)null);
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.InitialAccessToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_initial_access_tokens");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_initial_access_tokens_token_hash");
+
+                    b.HasIndex("UserId", "ExpiresAt")
+                        .HasDatabaseName("ix_initial_access_tokens_user_id_expires_at");
+
+                    b.ToTable("initial_access_tokens", (string)null);
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.LlmCredential", b =>
@@ -5275,6 +5381,16 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasConstraintName("fk_deployment_targets_projects_project_id");
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.DeveloperApp", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_developer_apps_users_owner_user_id");
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.EngineProjectMove", b =>
                 {
                     b.HasOne("Tevrin.Domain.Entities.Project", null)
@@ -5379,6 +5495,16 @@ namespace Tevrin.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_github_connections_users_user_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.InitialAccessToken", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_initial_access_tokens_users_user_id");
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.LlmCredential", b =>

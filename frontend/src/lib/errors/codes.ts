@@ -138,6 +138,8 @@ export const errorMessages = {
   // FR-455, FR-524, §4.122 (409): a secret has no value, or isn't confirmed for the host it would be sent to. The §6 line
   // is the app workspace's; the pack builder words it for Owners in its own context (errors/packs.ts).
   SECRET_REQUIRED: "This workflow needs your own credentials. Add them under Apps → Access.",
+  // FR-473, §4.111 (403): the app is disabled or deleted (the consumer API's answer; shown on the app pages too).
+  APP_DISABLED: "This app is disabled.",
   // §6 "(API only)": returned to webhook callers (FR-337, §4.72), never shown in the app. The copy is for completeness.
   WEBHOOK_SIGNATURE_INVALID: "The webhook signature is missing, invalid or stale.",
   WEBHOOK_REPLAY: "This webhook delivery was already received.",

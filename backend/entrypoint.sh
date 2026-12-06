@@ -46,7 +46,7 @@ if [ "$#" -eq 0 ] || ! command -v "$1" >/dev/null 2>&1; then
     cd "$HOST_DIR"
     set -- dotnet "$HOST_DIR/$HOST_DLL" "$@"
 else
-    HOST=command
+    HOST="command"
 fi
 
 if [ "$(id -u)" != "0" ]; then

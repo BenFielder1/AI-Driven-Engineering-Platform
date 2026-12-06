@@ -72,7 +72,7 @@ public sealed class AuthDiscoveryTests(TevrinApiFactory api) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task FR468_FR474_register_answers_invalid_token_until_initial_access_tokens_exist()
+    public async Task FR468_FR474_register_answers_invalid_token_to_a_malformed_initial_access_token()
     {
         using var client = _auth.CreateClient();
         using var content = new StringContent("""{"client_name":"x","grant_types":["client_credentials"]}""", System.Text.Encoding.UTF8, "application/json");

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using OpenIddict.EntityFrameworkCore.Models;
 
 namespace Tevrin.Infrastructure.Persistence;
@@ -25,5 +26,25 @@ public static class OpenIddictModel
         builder.Entity<OpenIddictEntityFrameworkCoreScope<Guid>>().ToTable(ScopesTable);
         builder.Entity<OpenIddictEntityFrameworkCoreToken<Guid>>().ToTable(TokensTable);
         return builder;
+    }
+
+    /// <summary>OpenIddict's core managers on <see cref="TevrinDbContext"/> with <see cref="Guid"/> keys: the auth host
+    /// (FR-468) and the API (developer apps, FR-472) use the same store.</summary>
+    public static OpenIddictCoreBuilder UseTevrinStore(this OpenIddictCoreBuilder core)
+    {
+        ArgumentNullException.ThrowIfNull(core);
+        core.UseEntityFrameworkCore()
+            .UseDbContext<TevrinDbContext>()
+            .ReplaceDefaultEntities<Guid>();
+        return core;
+    }
+
+    /// <summary>FR-472 (1.0.0): OpenIddict's core managers only (no server), and <see cref="Apps.DeveloperAppStore"/>,
+    /// for the API host, which creates, rotates and deletes the clients of developer apps.</summary>
+    public static IServiceCollection AddTevrinDeveloperApps(this IServiceCollection services)
+    {
+        services.AddOpenIddict().AddCore(core => core.UseTevrinStore());
+        services.AddScoped<Apps.DeveloperAppStore>();
+        return services;
     }
 }

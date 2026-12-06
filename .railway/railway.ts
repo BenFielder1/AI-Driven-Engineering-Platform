@@ -108,8 +108,12 @@ const operatorSetApiVariables = [
   // Optional (FR-408): Polymarket's public market data API for the forecasting desk; unset = the default Gamma URL.
   'MarketData__Polymarket__BaseUrl',
   // §9.5: the auth host's public base URL on `api`, shown by the UI in snippets (https://auth.tevrin.dev,
-  // https://auth.tevrin.benfielder.com). Per environment, like App__PublicBaseUrl.
+  // https://auth.tevrin.benfielder.com). Per environment, like App__PublicBaseUrl. Unset = the default
+  // http://localhost:8081, which passes start-up validation (only the snippets are wrong until it is set).
   'App__AuthBaseUrl',
+  // §9.5: the consumer API's public base URL on `api`, also shown in snippets (https://api.tevrin.dev,
+  // https://api.tevrin.benfielder.com). Unset = the default http://localhost:8082, which passes start-up validation.
+  'App__ConsumerBaseUrl',
 ]
 
 // FR-468, FR-469, §9.5: set per environment on `auth` only, never in git (deploy/railway/variables.md,

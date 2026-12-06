@@ -1717,6 +1717,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-472, FR-476: the caller's apps, newest first. Never includes a client secret. */
+        get: operations["ListDeveloperApps"];
+        put?: never;
+        /** FR-472: create an app and its OpenIddict client (confidential, client credentials). The client secret is returned once. 409 CONFLICT for a name the caller already uses, 409 LIMIT_EXCEEDED (reason apps) at 20 apps. */
+        post: operations["CreateDeveloperApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-472, FR-476: one app with its token, registration and consumer API endpoints (owner, or an admin). Never includes the client secret. */
+        get: operations["GetDeveloperApp"];
+        put?: never;
+        post?: never;
+        /** FR-472: delete the app and its client (owner); its client id then gets invalid_client. */
+        delete: operations["DeleteDeveloperApp"];
+        options?: never;
+        head?: never;
+        /** FR-472: change the name, description or website (owner); send the version you read. 409 CONFLICT for a stale version or a name in use. */
+        patch: operations["UpdateDeveloperApp"];
+        trace?: never;
+    };
+    "/api/apps/{appId}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-473: replace the client secret at once (the old one stops working); the new one is returned once. Owner, browser session only. */
+        post: operations["RotateDeveloperAppSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-473: disable the app (its token requests get invalid_client). Idempotent. Owner or admin, browser session only. */
+        post: operations["DisableDeveloperApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-473: enable a disabled app. Idempotent. Owner only, browser session only. */
+        post: operations["EnableDeveloperApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/initial-access-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-475: an initial access token (tevrin_iat_…) for one RFC 7591 registration within 1 hour, returned once; only its hash is stored. 409 LIMIT_EXCEEDED (reason initialAccessTokens) with 5 unused, unexpired ones. Browser session only. */
+        post: operations["CreateInitialAccessToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/members": {
         parameters: {
             query?: never;
@@ -4801,6 +4906,13 @@ export interface components {
             region?: null | string;
             plan?: null | string;
         };
+        /** @description FR-472: create an app. */
+        CreateDeveloperAppRequest: {
+            name: string;
+            description?: null | string;
+            /** @description An absolute http or https URL. */
+            websiteUrl?: null | string;
+        };
         /** @description FR-441: a new engine project. It needs no idea and no repository; the creator becomes its Owner. */
         CreateEngineProjectRequest: {
             name: string;
@@ -5179,6 +5291,23 @@ export interface components {
             token: string;
             /** Format: date-time */
             expiresAt: null | string;
+        };
+        /** @description FR-472: a new app. string CreatedDeveloperAppDto.ClientSecret is shown once and can't be retrieved again. */
+        CreatedDeveloperAppDto: {
+            app: components["schemas"]["DeveloperAppDetailDto"];
+            clientSecret: string;
+        };
+        /**
+         * @description FR-475: a new initial access token, shown once, valid for one registration until DateTimeOffset CreatedInitialAccessTokenDto.ExpiresAt
+         *         (1 hour), with the endpoint to present it to.
+         */
+        CreatedInitialAccessTokenDto: {
+            /** Format: uuid */
+            id: string;
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+            registrationEndpoint: string;
         };
         /** @description FR-337: a new webhook with its secret, shown only now. */
         CreatedPipelineWebhookDto: {
@@ -5703,6 +5832,66 @@ export interface components {
         DetectStackRequest: {
             git: components["schemas"]["DetectStackGitRequest"];
         };
+        /** @description FR-472, FR-476: one app with the endpoints its snippets use. Never carries the client secret. */
+        DeveloperAppDetailDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: null | string;
+            websiteUrl: null | string;
+            clientId: string;
+            status: components["schemas"]["DeveloperAppStatus"];
+            /** Format: int32 */
+            workflowCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: null | string;
+            /** Format: int32 */
+            version: number;
+            endpoints: components["schemas"]["DeveloperAppEndpointsDto"];
+        };
+        /**
+         * @description FR-472, FR-476: a developer app as listed. Never carries the client secret. `workflowCount` counts the app's
+         *     active access grants (FR-486, M102; 0 until then). `lastUsedAt` is when it last got a token (5-minute
+         *     resolution). `version` is the concurrency token to send with a PATCH.
+         */
+        DeveloperAppDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: null | string;
+            websiteUrl: null | string;
+            clientId: string;
+            status: components["schemas"]["DeveloperAppStatus"];
+            /** Format: int32 */
+            workflowCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: null | string;
+            /** Format: int32 */
+            version: number;
+        };
+        /**
+         * @description §9.5: where an app gets tokens and calls workflows (`App:AuthBaseUrl`, `App:ConsumerBaseUrl`),
+         *         for the snippets on the app page (FR-476). `consumerApiBaseUrl` has no trailing slash; routes start at `/v1`.
+         */
+        DeveloperAppEndpointsDto: {
+            tokenEndpoint: string;
+            registrationEndpoint: string;
+            consumerApiBaseUrl: string;
+        };
+        /** @description FR-473: a replaced client secret, shown once. The old one stopped working. */
+        DeveloperAppSecretDto: {
+            clientId: string;
+            clientSecret: string;
+        };
+        /**
+         * @description FR-473 (1.0.0): whether a developer app may get tokens.
+         * @enum {unknown}
+         */
+        DeveloperAppStatus: "active" | "disabled";
         /**
          * @description One line of a diff between two versions (FR-21). `oldLine` is the 1-based line number in the `from` version
          *     (null for `added`), `newLine` the line number in the `to` version (null for `removed`); `text`
@@ -9995,6 +10184,17 @@ export interface components {
         UpdateCurrentUserRequest: {
             /** @description `true`: commit credit skips this person, and moves on to the next one (§4.25). */
             commitCreditOptOut?: null | boolean;
+        };
+        /**
+         * @description FR-472: change an app's details. An omitted (`null`) field is unchanged; an empty description or website
+         *         clears it. Send the `version` you read (409 `CONFLICT` when it is stale).
+         */
+        UpdateDeveloperAppRequest: {
+            name?: null | string;
+            description?: null | string;
+            websiteUrl?: null | string;
+            /** Format: int32 */
+            version?: number;
         };
         /**
          * @description Change a GitLab instance (FR-130); omitted fields are unchanged. An empty `clientId` or `clientSecret` clears it.
@@ -18588,6 +18788,438 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListDeveloperApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeveloperAppDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateDeveloperApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDeveloperAppRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedDeveloperAppDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeveloperApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeveloperAppDetailDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteDeveloperApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateDeveloperApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDeveloperAppRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeveloperAppDetailDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RotateDeveloperAppSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeveloperAppSecretDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DisableDeveloperApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeveloperAppDetailDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EnableDeveloperApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeveloperAppDetailDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateInitialAccessToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedInitialAccessTokenDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

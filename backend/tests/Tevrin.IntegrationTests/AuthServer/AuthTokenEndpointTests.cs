@@ -12,7 +12,7 @@ namespace Tevrin.IntegrationTests.AuthServer;
 
 /// <summary>FR-469, FR-470, FR-477, §4.110: the token endpoint. Client <c>c1</c> has permission for
 /// <c>pack:acme-triage</c> only; <c>pack:secret-pack</c> exists but <c>c1</c> can't see it; <c>pack:nope</c> doesn't
-/// exist. The disabled-app row needs developer apps (FR-473, M100).</summary>
+/// exist. The disabled-app row is in <see cref="DeveloperAppTokenTests"/> (FR-473, M100).</summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class AuthTokenEndpointTests(TevrinApiFactory api) : IAsyncLifetime
 {

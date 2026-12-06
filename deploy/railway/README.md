@@ -254,10 +254,13 @@ environment skip `auth` (a warning in the job summary) and the drift check doesn
    ```bash
    railway variable set Auth__Issuer=https://auth.tevrin.benfielder.com/ Auth__ConsumerAudience=https://api.tevrin.benfielder.com/ \
      --service auth --environment preview --skip-deploys
-   railway variable set App__AuthBaseUrl=https://auth.tevrin.benfielder.com --service api --environment preview --skip-deploys
+   railway variable set App__AuthBaseUrl=https://auth.tevrin.benfielder.com App__ConsumerBaseUrl=https://api.tevrin.benfielder.com \
+     --service api --environment preview --skip-deploys
    ```
 
-   Production: `https://auth.tevrin.dev/`, `https://api.tevrin.dev/` and `https://auth.tevrin.dev`. The issuer keeps its
+   Production: `https://auth.tevrin.dev/`, `https://api.tevrin.dev/`, then `https://auth.tevrin.dev` and
+   `https://api.tevrin.dev` on `api` (no trailing slash there; unset, `api` still starts with localhost defaults and only
+   the Apps page snippets are wrong). The issuer keeps its
    trailing slash and must match exactly: the deploy checks it. Never set `Auth__AllowLoopbackHttp` on Railway.
 4. **Domain and DNS (D-1.0.0-43).** `auth` → Settings → Networking → **Custom Domain**, target port 8080:
    `auth.tevrin.benfielder.com` (preview) or `auth.tevrin.dev` (production). Add the `CNAME` Railway shows at the DNS

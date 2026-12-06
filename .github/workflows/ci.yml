@@ -352,7 +352,7 @@ jobs:
           docker exec db pg_isready -U tevrin -d tevrin
           docker run --rm --network tevrin-ci tevrin-api:ci /app/efbundle --connection "$conn" > /dev/null
 
-          common=(--network tevrin-ci --read-only --tmpfs /tmp:exec,size=64m -e TEVRIN_HOST=auth
+          common=(--network tevrin-ci --read-only --tmpfs "/tmp:exec,size=64m" -e TEVRIN_HOST=auth
                   -e ASPNETCORE_ENVIRONMENT=Production -e ASPNETCORE_FORWARDEDHEADERS_ENABLED=true -e ForwardedHeaders__ForwardLimit=1
                   -e Auth__Issuer="$ISSUER" -e Auth__ConsumerAudience=https://api.ci.tevrin.invalid/
                   -e ConnectionStrings__Tevrin="$conn")
@@ -454,6 +454,9 @@ jobs:
           ASPNETCORE_ENVIRONMENT: Development
           ASPNETCORE_URLS: http://localhost:5080
           App__PublicBaseUrl: http://localhost:3000
+          # §9.5: the dev-loop ports of the auth host and the consumer API (same as appsettings.Development.json).
+          App__AuthBaseUrl: http://localhost:5081
+          App__ConsumerBaseUrl: http://localhost:5082
           Telemetry__ConsoleExporter: "false"
           Workspaces__Root: ${{ runner.temp }}/tevrin-workspaces
           # Never call a real provider: Fake by default and no provider keys at all.

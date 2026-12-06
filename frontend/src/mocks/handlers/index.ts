@@ -1,5 +1,6 @@
 import { adminHandlers } from './admin'
 import { analysisHandlers } from './analysis'
+import { appHandlers } from './apps'
 import { artifactHandlers } from './artifacts'
 import { authHandlers } from './auth'
 import { bitbucketHandlers } from './bitbucket'
@@ -46,6 +47,8 @@ export const handlers = [
   // 1.0.0 FR-455, FR-457: a user pack's secrets and the tool test.
   ...userPackToolHandlers,
   ...userPackRuleHandlers,
+  // 1.0.0 FR-472–FR-475: developer apps, their credentials and initial access tokens.
+  ...appHandlers,
   ...connectionHandlers,
   ...llmHandlers,
   ...platformConnectionHandlers,

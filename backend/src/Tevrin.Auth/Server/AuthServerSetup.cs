@@ -1,6 +1,7 @@
 using Tevrin.Auth.Configuration;
 using Tevrin.Auth.Hardening;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Infrastructure.Persistence.Apps;
 
 namespace Tevrin.Auth.Server;
 
@@ -34,10 +35,11 @@ public static class AuthServerSetup
         // FR-477: the per-client token limit, counted after client authentication (ClientRateLimitHandler).
         services.AddSingleton<ClientTokenRateLimiter>();
 
+        // FR-474: the registration endpoint creates apps with the same store as the API (FR-472).
+        services.AddScoped<DeveloperAppStore>();
+
         services.AddOpenIddict()
-            .AddCore(core => core.UseEntityFrameworkCore()
-                .UseDbContext<TevrinDbContext>()
-                .ReplaceDefaultEntities<Guid>())
+            .AddCore(core => core.UseTevrinStore())
             .AddServer(server =>
             {
                 server.SetIssuer(issuer);
@@ -75,8 +77,11 @@ public static class AuthServerSetup
                 }
 
                 server.AddEventHandler(ClientRateLimitHandler.Descriptor);
+                server.AddEventHandler(DisabledAppHandler.Descriptor);
                 server.AddEventHandler(ScopePermissionHandler.Descriptor);
                 server.AddEventHandler(ClientCredentialsHandler.Descriptor);
+                server.AddEventHandler(AppLastUsedHandler.Descriptor);
+                server.AddEventHandler(GrantedScopeResponseHandler.Descriptor);
                 server.AddEventHandler(RegistrationEndpointMetadataHandler.Descriptor);
                 server.AddEventHandler(TokenErrorAuditHandler.Descriptor);
 

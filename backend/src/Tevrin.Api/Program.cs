@@ -7,6 +7,7 @@ using Tevrin.Api.Features.Activity;
 using Tevrin.Api.Features.Admin;
 using Tevrin.Api.Features.Analysis;
 using Tevrin.Api.Features.Approvals;
+using Tevrin.Api.Features.Apps;
 using Tevrin.Api.Features.Artifacts;
 using Tevrin.Api.Features.Auth;
 using Tevrin.Api.Features.Bitbucket;
@@ -110,6 +111,7 @@ builder.Services.AddScoped<ProjectCreator>();
 builder.Services.AddScoped<EngineProjectCreator>(); // FR-441
 builder.Services.AddScoped<Tevrin.Api.Features.Packs.UserPackEditor>(); // FR-452–FR-459
 builder.Services.AddSingleton<Tevrin.Api.Features.Packs.DataSourceTestLimiter>(); // FR-457, FR-516: real-fetch rule tests
+builder.Services.AddDeveloperApps(); // FR-472–FR-475: developer apps, their OpenIddict clients and initial access tokens
 // FR-456 (M91): HTTP tool settings (Tools:Http: DeniedHosts, AllowPrivateNetworks; true in Development).
 builder.Services.Configure<Tevrin.Engine.Runtime.Tools.HttpToolOptions>(builder.Configuration.GetSection(Tevrin.Engine.Runtime.Tools.HttpToolOptions.SectionName));
 
@@ -242,6 +244,7 @@ app.MapProjectEndpoints();
 app.MapEngineProjectEndpoints(); // FR-441
 app.MapUserPackEndpoints(); // FR-452–FR-459
 app.MapPackEndpoints(); // FR-441, FR-451
+app.MapDeveloperAppEndpoints(); // FR-472–FR-475
 app.MapRuleCatalogueEndpoints(); // FR-520
 app.MapProjectMemberEndpoints();
 app.MapProjectSettingsEndpoints();
