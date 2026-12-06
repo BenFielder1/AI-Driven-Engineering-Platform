@@ -3,10 +3,13 @@
 One Railway project, `tevrin` (named `aide` before 0.8.0, FR-327; see [the rename runbook](../../docs/operations/rename-to-tevrin.md)), with two environments: `preview` and `production`. Each environment has:
 
 - **`web`:** the Next.js server from `frontend/Dockerfile`, with healthcheck `/healthz` and a public custom domain
-  (D-V6-27): **`https://www.tevrin.dev`** in `production`, **`https://aide.benfielder.com`** in `preview` (which also keeps
-  its generated `*.up.railway.app` domain)
+  (D-V6-27): **`https://www.tevrin.dev`** in `production`, **`https://tevrin.benfielder.com`** in `preview` (which also
+  keeps its generated `*.up.railway.app` domain; it was `https://aide.benfielder.com` until the D-1.0.0-55 move, step 9)
 - **`api`:** the ASP.NET API from `backend/Dockerfile`, private only, with a 5 GB volume at `/data` (the Hobby plan's size), migrations as its
   pre-deploy command, and healthcheck `/api/health/ready`
+- **`auth`** (1.0.0, FR-478, once turned on: step 8): the auth host (`Tevrin.Auth`, OpenIddict), the same image as
+  `api` with `TEVRIN_HOST=auth`, public on **`https://auth.tevrin.dev`** (`production`) and
+  **`https://auth.tevrin.benfielder.com`** (`preview`), no volume, no pre-deploy command, healthcheck `/health/ready`
 - **`postgres`:** Railway Postgres 18 (`postgres-ssl:18`, SPEC D-V3-13; local and CI run 18 too, D-V5-1)
 
 The browser only talks to `web`, which proxies `/api` and the SignalR WebSockets to
@@ -16,7 +19,8 @@ The browser only talks to `web`, which proxies `/api` and the SignalR WebSockets
 | --- | --- |
 | Infrastructure as Code | [`.railway/railway.ts`](../../.railway/railway.ts) (`railway config plan` / `apply`) |
 | Every variable | [`variables.md`](variables.md) |
-| Smoke test | [`deploy/scripts/smoke-remote.sh`](../scripts/smoke-remote.sh) `<web-url>` |
+| Smoke test | [`deploy/scripts/smoke-remote.sh`](../scripts/smoke-remote.sh) `<web-url>`; auth: [`smoke-auth.sh`](../scripts/smoke-auth.sh) `<auth-url> <issuer>` |
+| Auth certificates | [`docs/operations/auth-certificates.md`](../../docs/operations/auth-certificates.md) (create, set, rotate) |
 | Deploys | `.github/workflows/deploy.yml`: `preview` after green CI on `main`; `production` when a GitHub release `x.y.z` is published (FR-231) or by manual dispatch, with approval either way (FR-110) |
 
 Agents follow STACK.md autonomy (`preview`). They can run `railway config plan` and deploy to `preview`. Production
@@ -140,8 +144,8 @@ Do these per environment, with that environment linked:
 
 | Step | How |
 | --- | --- |
-| **Web domain** (D-V6-27) | `web` → Settings → Networking → **Custom Domain**, target port 8080: `www.tevrin.dev` in `production`, `aide.benfielder.com` in `preview`. Add the DNS records Railway shows at the domain's DNS provider and wait until Railway shows the domain as verified. For production that's a `CNAME www → <target Railway shows>` at IONOS. The bare `tevrin.dev` can't take a CNAME at IONOS, so it isn't a Railway domain: an IONOS HTTP redirect ("Arbitrary URL", `www` not included) sends it to `https://www.tevrin.dev`, keeping the path (IONOS answers 302). Never set a redirect on `www` itself: it would replace the CNAME. Domains are not part of IaC |
-| **Public URL** | `railway variable set App__PublicBaseUrl=https://www.tevrin.dev --service api --environment production --skip-deploys` (`https://aide.benfielder.com` for `preview`). No trailing slash. It's in `operatorSetApiVariables`, so IaC leaves it alone |
+| **Web domain** (D-V6-27) | `web` → Settings → Networking → **Custom Domain**, target port 8080: `www.tevrin.dev` in `production`, `tevrin.benfielder.com` in `preview` (was `aide.benfielder.com`: step 9). Add the DNS records Railway shows at the domain's DNS provider and wait until Railway shows the domain as verified. For production that's a `CNAME www → <target Railway shows>` at IONOS. The bare `tevrin.dev` can't take a CNAME at IONOS, so it isn't a Railway domain: an IONOS HTTP redirect ("Arbitrary URL", `www` not included) sends it to `https://www.tevrin.dev`, keeping the path (IONOS answers 302). Never set a redirect on `www` itself: it would replace the CNAME. Domains are not part of IaC |
+| **Public URL** | `railway variable set App__PublicBaseUrl=https://www.tevrin.dev --service api --environment production --skip-deploys` (`https://tevrin.benfielder.com` for `preview`). No trailing slash. It's in `operatorSetApiVariables`, so IaC leaves it alone |
 | **GitHub environment URL** | Set the variable `RAILWAY_WEB_URL` of the matching GitHub environment to the same URL. The smoke test runs against it |
 | **No api domain** | Check `api` → Settings → Networking shows no public domain and no TCP proxy. Never generate one. Every deploy fails if one exists (FR-111) |
 | **Signing key** | `openssl rand -hex 32 \| railway variable set Approvals__SigningKey --stdin --service api --environment <env> --skip-deploys` (64 characters, read from stdin so it never appears in argv or shell history). Use a new value for each environment. Don't echo it anywhere else |
@@ -216,7 +220,84 @@ URLs are per environment, so register a separate GitHub App (or OAuth App) for `
   - Set `GitHub__OAuth__ClientId` and the `GitHub__OAuth__ClientSecret` secret in Railway for that environment (both
     are in `operatorSetApiVariables` in `railway.ts`).
 - **Changing the domain:** re-register the App, or edit its URLs, after changing `App__PublicBaseUrl`. Production's
-  App is registered against `https://www.tevrin.dev`, preview's against `https://aide.benfielder.com`.
+  App is registered against `https://www.tevrin.dev`, preview's against `https://tevrin.benfielder.com` (moved from
+  `https://aide.benfielder.com` in step 9).
+
+### 8. Turn on the auth service (1.0.0 FR-478; SPEC Q2, Q8)
+
+`railway.ts` declares `auth` only when `TEVRIN_AUTH_ENABLED=true`, and the deploy workflow passes the GitHub
+environment variable `AUTH_ENABLED` to it. Until `AUTH_ENABLED` is `true` in a GitHub environment, deploys to that
+environment skip `auth` (a warning in the job summary) and the drift check doesn't expect it. Do this per environment,
+`preview` first. Production only on Ben's explicit request (STACK.md autonomy).
+
+1. **Plan (Q8).** One more always-on container per environment (see [Costs](#costs-and-limits-to-watch)); the consumer
+   API (PR 6) adds another. Check the workspace plan and usage limits first. Make the certificates now too (Q2,
+   [Auth certificates](../../docs/operations/auth-certificates.md), "Create a pair"); they're set in step 3.
+2. **Create the service.** The service must exist before its variables can be set. Review, then apply (it must show
+   only `+ Create service auth` and no destroys):
+
+   ```bash
+   TEVRIN_AUTH_ENABLED=true railway config plan --environment preview
+   TEVRIN_AUTH_ENABLED=true railway config apply --environment preview
+   ```
+
+   On Windows, run them from PowerShell (`$env:TEVRIN_AUTH_ENABLED='true'`): the IaC package can't find the CLI from
+   Git Bash. The apply only creates the service and its literal variables: no repo or image is connected (deploys
+   come from `railway up`), so nothing is built or started. If Railway does show a deployment for it, it fails at
+   start-up without the certificates, which is harmless: nothing routes to `auth` yet, and with `AUTH_ENABLED` unset
+   the workflow neither deploys nor checks it. Check Railway → `auth` → Deployments after the apply to confirm.
+3. **Variables on `auth`** (operator-set, [variables.md](variables.md#auth-tevrinauth-public-100-fr-478)), all with
+   `--skip-deploys`: the four `Auth__*Certificates__0__*` secrets
+   ([Auth certificates](../../docs/operations/auth-certificates.md), "Set them on Railway"; in Production auth
+   refuses to start without both kinds, FR-469), and the two required URLs:
+
+   ```bash
+   railway variable set Auth__Issuer=https://auth.tevrin.benfielder.com/ Auth__ConsumerAudience=https://api.tevrin.benfielder.com/ \
+     --service auth --environment preview --skip-deploys
+   railway variable set App__AuthBaseUrl=https://auth.tevrin.benfielder.com App__ConsumerBaseUrl=https://api.tevrin.benfielder.com \
+     --service api --environment preview --skip-deploys
+   ```
+
+   Production: `https://auth.tevrin.dev/`, `https://api.tevrin.dev/`, then `https://auth.tevrin.dev` and
+   `https://api.tevrin.dev` on `api` (no trailing slash there; unset, `api` still starts with localhost defaults and only
+   the Apps page snippets are wrong). The issuer keeps its
+   trailing slash and must match exactly: the deploy checks it. Never set `Auth__AllowLoopbackHttp` on Railway.
+4. **Domain and DNS (D-1.0.0-43).** `auth` → Settings → Networking → **Custom Domain**, target port 8080:
+   `auth.tevrin.benfielder.com` (preview) or `auth.tevrin.dev` (production). Add the `CNAME` Railway shows at the DNS
+   provider (`auth` under `tevrin.benfielder.com` / `tevrin.dev`) and wait until Railway shows it verified. Don't
+   generate a `*.up.railway.app` domain for `auth`. The consumer API's `api.tevrin.benfielder.com` / `api.tevrin.dev`
+   records follow in PR 6, on its own service (never on `api`, which stays private).
+5. **Turn it on.** GitHub → Settings → Environments → `preview` → Variables: `AUTH_ENABLED` = `true`. Then run
+   Deploy (Actions → Deploy → Run workflow, `preview`). It deploys `api`, then `auth`, then `web`, checks `auth` has a
+   public domain and `api` none, and runs `smoke-auth.sh` (discovery `issuer` = `Auth__Issuer`).
+6. **Record it.** Add the domain to the DNS table below.
+
+To pause auth deploys, set `AUTH_ENABLED` to `false`: the next drift check then plans deleting `auth` and stops the
+deploy, so also remove the service by hand in Railway if it should go (never with `--confirm-destructive` unreviewed).
+
+| Environment | Service | Custom domain | DNS record |
+| --- | --- | --- | --- |
+| production | `web` | `www.tevrin.dev` | `CNAME www` at IONOS (step 3) |
+| production | `auth` | `auth.tevrin.dev` | `CNAME auth` → the target Railway shows (added 2026-12-06, active) |
+| preview | `web` | `tevrin.benfielder.com` | the record Railway shows (to add, step 9) |
+| preview | `auth` | `auth.tevrin.benfielder.com` | `CNAME auth.tevrin` → the target Railway shows (added 2026-12-06, active) |
+
+### 9. Move the preview web domain (D-1.0.0-55)
+
+Preview `web` moves from `aide.benfielder.com` to `tevrin.benfielder.com`, so preview's domains all sit under
+`tevrin.benfielder.com`. In this order, so preview never breaks:
+
+1. `web` (preview) → Settings → Networking → **Custom Domain** `tevrin.benfielder.com`, target port 8080. Add the
+   record Railway shows at the DNS provider (an apex-of-subdomain name: a `CNAME tevrin` under `benfielder.com`) and wait
+   until it is verified. Keep `aide.benfielder.com` for now.
+2. `railway variable set App__PublicBaseUrl=https://tevrin.benfielder.com --service api --environment preview` (this
+   redeploys `api`; sign-in cookies are host-only, so users sign in again on the new domain).
+3. GitHub → Environments → `preview` → variable `RAILWAY_WEB_URL` = `https://tevrin.benfielder.com`.
+4. The preview GitHub App (and any OAuth App): homepage `https://tevrin.benfielder.com`, callback
+   `https://tevrin.benfielder.com/api/auth/github/callback` and setup URL on the same domain (step 7). GitLab and
+   Bitbucket OAuth apps for preview, if any: their callback URLs too (step 7a).
+5. Run Deploy for `preview` (or `deploy/scripts/smoke-remote.sh https://tevrin.benfielder.com`). When the smoke test
+   passes on the new domain, remove `aide.benfielder.com` from `web` and its DNS record.
 
 ### 7a. GitLab against the Railway URL (FR-130)
 
@@ -252,6 +333,12 @@ per environment):
 4. `railway domain list` and `railway tcp-proxy list` for `api` (read-only): any domain or TCP proxy fails the run
    (FR-111, the API must not be public).
 5. `deploy/scripts/smoke-remote.sh "$RAILWAY_WEB_URL"`
+
+With `AUTH_ENABLED=true` (step 8), also (FR-478): the drift check expects `auth`; `auth` deploys between `api` and `web`
+(`/health/ready`, 10 minutes); `railway domain list --service auth` must show at least one domain; and
+`deploy/scripts/smoke-auth.sh` fetches `https://auth.<domain>/.well-known/openid-configuration` and requires `issuer`
+to be exactly `https://auth.tevrin.benfielder.com/` (preview) or `https://auth.tevrin.dev/` (production), plus
+`/health/*` and the JWKS. Without it, the job summary warns that `auth` was skipped.
 
 `railway up --ci` itself only streams the build log and exits once the image is built, so step 2's wait is what
 catches a failed migration or healthcheck. When a deployment fails, the previous deployment of that service keeps
@@ -321,6 +408,7 @@ Each rollback is a deployment, so run `deploy/scripts/smoke-remote.sh` afterward
 | Downtime on deploy | A service with a volume can't overlap deployments, so each `api` deploy has a short gap. SignalR clients reconnect. `web` deploys have no gap |
 | Replicas | `api` must stay at 1 (volume, and the 0.1.0 job leases assume one worker). `web` can scale later |
 | Image retention | Rollback without a rebuild only within 72 h (Hobby) or 120 h (Pro) |
+| `auth` (1.0.0) | One more always-on container per environment once turned on (step 8): a small .NET host, roughly 0.15–0.3 GB RAM, no volume. The consumer API (PR 6) adds a similar one. Decide the plan first (SPEC Q8) |
 | Region | Choose one region for all three services (latency: §8 p95 < 500 ms for the project list) |
 
 ## Troubleshooting

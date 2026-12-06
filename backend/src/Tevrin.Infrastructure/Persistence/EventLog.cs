@@ -30,6 +30,11 @@ public static class EventLog
         return entry;
     }
 
+    /// <summary>FR-477 (1.0.0): an event that belongs to no project, for a host that uses no engine types
+    /// (<c>Tevrin.Auth</c>, FR-502): the same as <see cref="AddEvent"/>, returning nothing.</summary>
+    public static void AddHostEvent(this TevrinDbContext db, string type, object payload, string actor, DateTimeOffset now) =>
+        db.AddEvent(type, projectId: null, payload, actor, now);
+
     private static DateTimeOffset NextTimestamp(TevrinDbContext db, DateTimeOffset now)
     {
         var latest = db.ChangeTracker.Entries<AuditEvent>()

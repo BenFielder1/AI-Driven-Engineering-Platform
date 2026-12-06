@@ -20,6 +20,7 @@ import {
   History,
   House,
   Inbox,
+  KeyRound,
   LayoutDashboard,
   ListChecks,
   ListTree,
@@ -90,8 +91,10 @@ const WORKSPACE: NavSection = {
     // FR-206, FR-207: Home is the signed-in landing page (the onboarding checklist, recent projects, unread notifications).
     { key: 'home', label: 'Home', to: '/home', icon: House, exact: true, keywords: ['dashboard', 'start', 'setup', 'checklist'] },
     { key: 'projects', label: 'Projects', to: '/projects', icon: FolderKanban, keywords: ['list', 'sdlc', 'software'] },
-    // 1.0.0 FR-445: engine projects run a pack (official in PR 2). Marketplace and Apps join this list in PR 5 and PR 6.
+    // 1.0.0 FR-445: engine projects run a pack (official in PR 2). Apps joins it in PR 5 (FR-476); Marketplace goes before Apps.
     { key: 'engine-projects', label: 'Engine projects', to: '/engine', icon: Boxes, keywords: ['engine', 'pack', 'pipelines', 'runs', 'coach'] },
+    // 1.0.0 FR-476: developer apps (OAuth clients for the consumer API).
+    { key: 'apps', label: 'Apps', to: '/apps', icon: KeyRound, keywords: ['developer', 'oauth', 'client', 'credentials', 'api', 'secret'] },
     { key: 'notifications', label: 'Notifications', to: '/notifications', icon: Bell, badge: 'unread', keywords: ['inbox', 'unread'] },
     // 0.7.0 FR-307: the Gate inbox, pending gates across the projects the user can see.
     { key: 'gates', label: 'Gates', to: '/gates', icon: ShieldCheck, keywords: ['approvals', 'approve', 'reject', 'pending', 'inbox', 'review'] },
@@ -307,6 +310,7 @@ export function engineProjectSections(options: EngineProjectNavOptions = {}): Na
 const EXTRA_ITEMS: readonly NavItem[] = [
   { key: 'new-project', label: 'New project', to: '/projects/new', icon: Plus, keywords: ['create', 'start'] },
   { key: 'new-engine-project', label: 'New engine project', to: '/engine/new', icon: Plus, keywords: ['create', 'engine', 'pack'] },
+  { key: 'new-app', label: 'New app', to: '/apps/new', icon: Plus, keywords: ['create', 'register', 'oauth', 'developer'] },
   { key: 'account', label: 'Account', to: '/account', icon: User, keywords: ['profile', 'api tokens', 'github'] },
 ]
 
@@ -442,6 +446,11 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
     crumbs.push({ label: 'Projects', href: '/projects' }, { label: found.item.label })
   } else if (found?.item.key === 'new-engine-project') {
     crumbs.push({ label: 'Engine projects', href: '/engine' }, { label: found.item.label })
+  } else if (found?.item.key === 'new-app') {
+    crumbs.push({ label: 'Apps', href: '/apps' }, { label: found.item.label })
+  } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+/.test(pathname)) {
+    // FR-476: Apps › App.
+    crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App' })
   } else if (found) {
     crumbs.push({ label: found.item.label })
   }

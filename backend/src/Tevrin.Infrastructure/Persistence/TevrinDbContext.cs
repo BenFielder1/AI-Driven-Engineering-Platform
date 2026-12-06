@@ -58,6 +58,12 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
     /// <summary>FR-444 <c>engine_project_moves</c>.</summary>
     public DbSet<EngineProjectMove> EngineProjectMoves => Set<EngineProjectMove>();
 
+    /// <summary>FR-472 (1.0.0): developer apps.</summary>
+    public DbSet<DeveloperApp> DeveloperApps => Set<DeveloperApp>();
+
+    /// <summary>FR-475 (1.0.0): initial access tokens for dynamic client registration (hashes only).</summary>
+    public DbSet<InitialAccessToken> InitialAccessTokens => Set<InitialAccessToken>();
+
     public DbSet<ProjectGitSettings> ProjectGitSettings => Set<ProjectGitSettings>();
 
     public DbSet<ProjectLlmSettings> ProjectLlmSettings => Set<ProjectLlmSettings>();
@@ -157,6 +163,7 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
         MapEnum<PackKind>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackArtifactFormat>(configurationBuilder);
         MapEnum<PackSecretProvider>(configurationBuilder);
+        MapEnum<DeveloperAppStatus>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackFlowKind>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackPipelineMode>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackRuleType>(configurationBuilder);
@@ -221,6 +228,9 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
         // their relationships to Tevrin tables (projects, users, gates).
         builder.ApplyTevrinEngineModel();
         builder.ApplyConfigurationsFromAssembly(typeof(TevrinDbContext).Assembly);
+
+        // FR-471 (1.0.0): the OpenIddict store (Guid keys, openiddict_* tables), served by the auth host.
+        builder.UseTevrinOpenIddict();
     }
 
     private static void MapEnum<TEnum>(ModelConfigurationBuilder configurationBuilder)

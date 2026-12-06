@@ -20,3 +20,4 @@ How to run Tevrin yourself and keep it healthy.
 | [Upgrading to 1.0.0](upgrading-to-1.0.0.md) | What to do before upgrading, and the breaking changes in 1.0.0 |
 | [Pipeline definitions](pipeline-definitions.md) | Definition pinning, the readiness check and the run backfill |
 | [Market data](market-data.md) | Alpaca keys for the market research desk, and the Polymarket base URL |
+| [Auth certificates](auth-certificates.md) | The auth host's signing and encryption certificates: create, set on Railway, rotate |

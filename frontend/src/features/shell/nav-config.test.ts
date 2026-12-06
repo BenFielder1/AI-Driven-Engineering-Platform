@@ -31,8 +31,8 @@ function hasPage(to: string): boolean {
 }
 
 describe('FR-53: workspace navigation', () => {
-  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav: Home, Projects, Engine projects, Notifications, Gates and Connections for everyone; Admin with its six pages for admins only', () => {
-    const workspace = ['Home', 'Projects', 'Engine projects', 'Notifications', 'Gates', 'Connections']
+  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav / FR476_nav: Home, Projects, Engine projects, Apps, Notifications, Gates and Connections for everyone; Admin with its six pages for admins only', () => {
+    const workspace = ['Home', 'Projects', 'Engine projects', 'Apps', 'Notifications', 'Gates', 'Connections']
     expect(labels(workspaceSections(user))).toEqual([{ label: 'Workspace', items: workspace }])
     expect(labels(workspaceSections(admin))).toEqual([
       { label: 'Workspace', items: workspace },
@@ -129,7 +129,7 @@ describe('FR-53: breadcrumbs come from nav-config', () => {
 describe('FR-53: the command palette lists the same pages', () => {
   it('FR53_palette / FR-209 / FR-307: workspace pages (with Gates) plus Account (Home and New project are actions); admin pages for admins only', () => {
     const forUser = paletteEntries(user).map((e) => e.label)
-    expect(forUser).toEqual(['Projects', 'Engine projects', 'Notifications', 'Gates', 'Connections', 'New engine project', 'Account'])
+    expect(forUser).toEqual(['Projects', 'Engine projects', 'Apps', 'Notifications', 'Gates', 'Connections', 'New engine project', 'New app', 'Account'])
     expect(paletteEntries(admin).map((e) => e.href)).toContain('/admin/integrations')
   })
 
@@ -222,6 +222,14 @@ describe('FR-445: engine project navigation', () => {
       { label: 'Run', href: '/engine/e1/runs/r1' },
       { label: 'Replay' },
     ])
+  })
+
+  it('FR476_breadcrumbs: Apps › New app, and Apps › App', () => {
+    expect(findNavItem('/apps', user)?.item.label).toBe('Apps')
+    expect(crumbsFor('/apps', user)).toEqual([{ label: 'Apps' }])
+    expect(crumbsFor('/apps/new', user)).toEqual([{ label: 'Apps', href: '/apps' }, { label: 'New app' }])
+    expect(crumbsFor('/apps/a1', user)).toEqual([{ label: 'Apps', href: '/apps' }, { label: 'App' }])
+    expect(hasPage('/apps/$appId')).toBe(true)
   })
 
   it('FR445_palette: inside an engine project its pages come first, then the workspace', () => {

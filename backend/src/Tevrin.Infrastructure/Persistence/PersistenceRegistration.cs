@@ -19,6 +19,19 @@ public static class PersistenceRegistration
     public static IServiceCollection AddTevrinPersistence(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
+        services.AddTevrinDatabase();
+
+        // §8/§9: secrets at rest (Data Protection keys on the data volume).
+        services.AddTevrinDataProtection(configuration);
+        return services;
+    }
+
+    /// <summary>
+    /// FR-477 (1.0.0): the context and its interceptors only, without Data Protection or the secret protector, for a host
+    /// that must hold no Data Protection keys (<c>Tevrin.Auth</c>). Such a host never reads an encrypted column.
+    /// </summary>
+    public static IServiceCollection AddTevrinDatabase(this IServiceCollection services)
+    {
 
         // The connection string is read when the context is first resolved (not at registration),
         // so tests and build-time OpenAPI generation can supply or omit it.
@@ -72,9 +85,6 @@ public static class PersistenceRegistration
         services.TryAddSingleton<ReleaseVersionStampingInterceptor>();
         services.TryAddSingleton<StageExecutionTracingInterceptor>();
         services.TryAddSingleton(sp => new PipelineRunSyncInterceptor(sp.GetService<PipelineRegistryHost>(), sp.GetRequiredService<TimeProvider>()));
-
-        // §8/§9: secrets at rest (Data Protection keys on the data volume).
-        services.AddTevrinDataProtection(configuration);
         return services;
     }
 }

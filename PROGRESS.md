@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, opened as #77) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22, opened as #78) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -56,17 +56,17 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-465 | User-pack rules | 3.3 | backend | M89 | done | |
 | FR-466 | Draft runs | 3.3 | backend + frontend | M89 | done | |
 | FR-467 | Pack readiness | 3.3 | backend + frontend | M92 | done | |
-| FR-468 | The auth host | 3.4 | backend | M99 | todo | |
-| FR-469 | Tokens and keys | 3.4 | backend + deploy | M99 | todo | |
-| FR-470 | Scopes at the token endpoint | 3.4 | backend | M99 | todo | |
-| FR-471 | OpenIddict store | 3.4 | backend + data | M99 | todo | |
-| FR-472 | Developer apps | 3.4 | backend + data | M100 | todo | |
-| FR-473 | Credentials | 3.4 | backend | M100 | todo | |
-| FR-474 | Dynamic client registration | 3.4 | backend | M100 | todo | |
-| FR-475 | Initial access tokens | 3.4 | backend + data | M100 | todo | |
-| FR-476 | Apps pages | 3.4 | frontend | M100 | todo | |
-| FR-477 | Auth host hardening | 3.4 | backend | M99 | todo | |
-| FR-478 | Run and deploy the auth host | 3.4 | deploy + CI | M99 | todo | |
+| FR-468 | The auth host | 3.4 | backend | M99 | done | c05eaa9 … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
+| FR-469 | Tokens and keys | 3.4 | backend + deploy | M99 | done | c05eaa9 … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
+| FR-470 | Scopes at the token endpoint | 3.4 | backend | M99 | done | c05eaa9 … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
+| FR-471 | OpenIddict store | 3.4 | backend + data | M99 | done | c05eaa9 … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
+| FR-472 | Developer apps | 3.4 | backend + data | M100 | done | 1b6396d … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
+| FR-473 | Credentials | 3.4 | backend | M100 | done | 1b6396d … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
+| FR-474 | Dynamic client registration | 3.4 | backend | M100 | done | 1b6396d … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
+| FR-475 | Initial access tokens | 3.4 | backend + data | M100 | done | 1b6396d … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
+| FR-476 | Apps pages | 3.4 | frontend | M100 | done | 1b6396d … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
+| FR-477 | Auth host hardening | 3.4 | backend | M99 | done | c05eaa9 … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
+| FR-478 | Run and deploy the auth host | 3.4 | deploy + CI | M99 | done | c05eaa9 … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
 | FR-479 | Publish a version | 3.5 | backend + data | M101 | todo | |
 | FR-480 | Listing | 3.5 | backend + frontend + data | M101 | todo | |
 | FR-481 | Withdraw | 3.5 | backend | M101 | todo | |
@@ -164,7 +164,18 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M98 Clean-up and guide — FR-518, FR-520 — 8417d1d, CI green on 19d4523: run 47671257687 (reviewed: 0 Critical, 0 Major, 5 Minor, all fixed; the guide's three rules parse and pass their examples)
 - [x] Build PR 4 to `main`: #77 (opened 2026-12-06)
 
-**PR 5, PR 6 and the release:** see SPEC §12 (M99–M106).
+**PR 5: Auth and apps** (`build/tevrin-1.0.0-auth`)
+
+- [x] M99 Auth host — FR-468–FR-471, FR-477, FR-478 — c05eaa9 + fixes in 1b6396d, a6303f3, bb847f4; CI green on bb847f4: [run 47698695022](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022)
+  - [x] a. Backend: the `auth` host, OpenIddict, keys, the store and its migration, hardening, the image mode
+  - [x] b. Deploy and CI: Kubernetes, Railway IaC, CI; operations page (a and b reviewed together: 0 Critical, 1 Major — the per-client token limit counted claimed client ids before authentication — and 5 Minor, all fixed)
+  - [x] c. Before the first `auth` deploy (2026-12-06): Ben made the certificates for preview and production (Q2) and created the `auth` services (Q8: the extra container accepted), set their variables and added `auth.tevrin.benfielder.com` and `auth.tevrin.dev` (both active). Still to do: `AUTH_ENABLED=true` per GitHub environment after the merge; `App__AuthBaseUrl`/`App__ConsumerBaseUrl` on production `api`; the preview `web` move (D-1.0.0-55, README step 9)
+- [x] M100 Developer apps — FR-472–FR-476 — 1b6396d + fixes a6303f3, bb847f4; CI green on bb847f4: [run 47698695022](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022)
+  - [x] a. Backend: apps API, credentials, `/connect/register`, initial access tokens (reviewed: 0 Critical, 1 Major — spec not updated, now D-1.0.0-59 — and 6 Minor, all fixed)
+  - [x] b. Apps pages (reviewed: 0 Critical, 0 Major, 5 Minor, all fixed)
+- [x] Build PR 5 to `main`: #78 (opened 2026-12-06)
+
+**PR 6 and the release:** see SPEC §12 (M101–M106).
 
 ## Decisions
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
@@ -238,7 +249,17 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 - 2026-12-06 — M98: clean-up deleted the code only the converted items used (careers `FitRules.Score`/`Band`, `FitBands`, `FitResult.ToJson`, `SearchProfile`, `JobPosting.IgnoreFitThreshold`, `MasterCv.Ids`; forecasting `MarketPrice`); the 0.9.0 copies the parity tests compare against moved into the test projects. Nothing else could go: both market data adapters still have compiled callers (no Try item passed), and coach's `IVelocityInputsSource` serves runs pinned to version 1. **Final §4.121 outcome: 10 converted** — careers master-cv-valid, fit-threshold, fit-score, track; studio brief-limits; forecasting market-open, combine, spread; markets universe, record — **and 21 compiled**: 6 Convert items kept under D-1.0.0-58 (careers fit-evidence; studio research-grounding, script-traceability, package-rules; forecasting news-grounding; markets risk-limits), all 12 Try items (each failed parity; reasons and tests in the M96–M97 entries), and the 3 Stay items. Spec fix from the review: §4.119's message limit is two limits in the code — a written template of at most 500 characters (`FORMULA_LIMIT`), and a rendered message cut at 1,000 with `…` — Claude
 
+- 2026-12-06 — M99: §9.2 puts the pure rules of §4.103–§4.115 in `Tevrin.Platform.Domain` and has `Tevrin.Auth → Hosting & Platform`. `Tevrin.Platform` doesn't exist yet, so in M99 `Tevrin.Auth` references Hosting and Infrastructure (FR-502 allows the Infrastructure reference) and the §4.109/§4.110 scope rule (`ScopeRequestRules`) lives in the host. It moves to `Tevrin.Platform.Domain` when that project is created (M101/M102), and `FR502_auth_project_references_only_hosting_and_infrastructure` changes then. `/connect/register` is advertised in discovery and answers 401 `invalid_token` until M100 replaces it. A rate-limited request gets 429 `{"error":"rate_limited"}` with `Retry-After` (to document in `docs/reference/oauth.md`, M105). `auth` deploys only when the `preview`/`production` GitHub environment variable `AUTH_ENABLED` is `true`, so merging PR 5 before the certificates exist leaves preview unchanged — Claude
+
+- 2026-12-06 — M99 CI fixes: discovery advertised `token_endpoint` and `jwks_uri` built from the request host; they (and `registration_endpoint`) are now built from `Auth:Issuer`, as FR-468 requires, while the endpoints still match on their paths. The token response now carries `scope` when scopes were requested (§4.110, §6) — Claude
+- 2026-12-06 — M100a: the developer-app rules (`DeveloperAppRules`, `InitialAccessTokenRules`, `ClientRegistrationRules`) live in `Tevrin.Domain/Apps` until `Tevrin.Platform.Domain` exists, and the writes shared by `api` and `auth` in `Tevrin.Infrastructure/Persistence/Apps/DeveloperAppStore.cs`. An app is linked to its OpenIddict client by `client_id` (no foreign key). The 5-token limit counts unused, unexpired initial access tokens. A registration past the 20-app limit or with a duplicate name gets 400 `invalid_client_metadata`. `developer_apps.last_used_at` (5-minute resolution) and `initial_access_tokens.created_at` are additions to §5. `workflowCount` is 0 until M102. Endpoint URLs are on the app detail and initial-access-token responses. `App:AuthBaseUrl` and `App:ConsumerBaseUrl` are new `api` settings — Claude
+
 ## Manual checks (Ben)
+
+- PR 5, after the merge: set the GitHub environment variable `AUTH_ENABLED=true` on `preview`, run Deploy for `preview`, and check its job summary (auth deployed between api and web, the discovery `issuer` smoke test). Then the same for `production` when you choose.
+- Production `api`: `railway variable set App__AuthBaseUrl=https://auth.tevrin.dev App__ConsumerBaseUrl=https://api.tevrin.dev --service api --environment production --skip-deploys` (preview's were set to the production URLs by mistake; Claude corrected preview on 2026-12-06).
+- Preview `web` move to `tevrin.benfielder.com` (D-1.0.0-55, `deploy/railway/README.md` step 9): `App__PublicBaseUrl` and `RAILWAY_WEB_URL` on preview are still `https://aide.benfielder.com`.
+- Register an app at `/apps/new` on preview, request a token with the snippet on its page, and register a second app through `/connect/register` with an initial access token (the E2E spec for this is a follow-up).
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.
 - Docker Desktop redeploy and smoke test after PR 1 (no behaviour change expected; `web` footer shows 1.0.0).
 - After PR 2 on preview: an SDLC project with coach or careers runs shows the moved-runs notice and its runs appear under the new engine project (§4.102); create an engine project from each official pack; start a run, decide a gate from `/gates` and from the run page; check the run graph in a real browser (fan-out lanes aligned, dark theme, Graph/List toggle, keyboard on the list); `/engine` pages send `X-Robots-Tag: noindex`.

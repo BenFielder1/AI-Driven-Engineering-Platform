@@ -2,3 +2,4 @@
 .generated/
 # Real local secrets (also ignored at the repo root).
 overlays/local/secrets.env
+overlays/local/auth-secrets.env

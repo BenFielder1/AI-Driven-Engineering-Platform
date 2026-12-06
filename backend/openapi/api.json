@@ -10854,6 +10854,531 @@
         }
       }
     },
+    "/api/apps": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-472, FR-476: the caller's apps, newest first. Never includes a client secret.",
+        "operationId": "ListDeveloperApps",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeveloperAppDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-472: create an app and its OpenIddict client (confidential, client credentials). The client secret is returned once. 409 CONFLICT for a name the caller already uses, 409 LIMIT_EXCEEDED (reason apps) at 20 apps.",
+        "operationId": "CreateDeveloperApp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeveloperAppRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedDeveloperAppDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-472, FR-476: one app with its token, registration and consumer API endpoints (owner, or an admin). Never includes the client secret.",
+        "operationId": "GetDeveloperApp",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeveloperAppDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-472: change the name, description or website (owner); send the version you read. 409 CONFLICT for a stale version or a name in use.",
+        "operationId": "UpdateDeveloperApp",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDeveloperAppRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeveloperAppDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-472: delete the app and its client (owner); its client id then gets invalid_client.",
+        "operationId": "DeleteDeveloperApp",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/secret": {
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-473: replace the client secret at once (the old one stops working); the new one is returned once. Owner, browser session only.",
+        "operationId": "RotateDeveloperAppSecret",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeveloperAppSecretDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/disable": {
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-473: disable the app (its token requests get invalid_client). Idempotent. Owner or admin, browser session only.",
+        "operationId": "DisableDeveloperApp",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeveloperAppDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/enable": {
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-473: enable a disabled app. Idempotent. Owner only, browser session only.",
+        "operationId": "EnableDeveloperApp",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeveloperAppDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/initial-access-tokens": {
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-475: an initial access token (tevrin_iat_…) for one RFC 7591 registration within 1 hour, returned once; only its hash is stored. 409 LIMIT_EXCEEDED (reason initialAccessTokens) with 5 unused, unexpired ones. Browser session only.",
+        "operationId": "CreateInitialAccessToken",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedInitialAccessTokenDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{id}/members": {
       "get": {
         "tags": [
@@ -24726,6 +25251,34 @@
         },
         "description": "FR-144: create a platform resource: its name (letters, digits, `.`, `_`, `-`), and region and plan where the platform has them."
       },
+      "CreateDeveloperAppRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 1000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "websiteUrl": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An absolute http or https URL."
+          }
+        },
+        "description": "FR-472: create an app."
+      },
       "CreateEngineProjectRequest": {
         "required": [
           "name",
@@ -25803,6 +26356,48 @@
           }
         },
         "description": "A newly created token. string CreatedApiTokenDto.Token is shown once and can't be retrieved again."
+      },
+      "CreatedDeveloperAppDto": {
+        "required": [
+          "app",
+          "clientSecret"
+        ],
+        "type": "object",
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/DeveloperAppDetailDto"
+          },
+          "clientSecret": {
+            "type": "string"
+          }
+        },
+        "description": "FR-472: a new app. string CreatedDeveloperAppDto.ClientSecret is shown once and can't be retrieved again."
+      },
+      "CreatedInitialAccessTokenDto": {
+        "required": [
+          "id",
+          "token",
+          "expiresAt",
+          "registrationEndpoint"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registrationEndpoint": {
+            "type": "string"
+          }
+        },
+        "description": "FR-475: a new initial access token, shown once, valid for one registration until DateTimeOffset CreatedInitialAccessTokenDto.ExpiresAt\n    (1 hour), with the endpoint to present it to."
       },
       "CreatedPipelineWebhookDto": {
         "required": [
@@ -27425,6 +28020,177 @@
           }
         },
         "description": "FR-118: the repository to detect the stack of."
+      },
+      "DeveloperAppDetailDto": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "websiteUrl",
+          "clientId",
+          "status",
+          "workflowCount",
+          "createdAt",
+          "lastUsedAt",
+          "version",
+          "endpoints"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "websiteUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeveloperAppStatus"
+          },
+          "workflowCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endpoints": {
+            "$ref": "#/components/schemas/DeveloperAppEndpointsDto"
+          }
+        },
+        "description": "FR-472, FR-476: one app with the endpoints its snippets use. Never carries the client secret."
+      },
+      "DeveloperAppDto": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "websiteUrl",
+          "clientId",
+          "status",
+          "workflowCount",
+          "createdAt",
+          "lastUsedAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "websiteUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeveloperAppStatus"
+          },
+          "workflowCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-472, FR-476: a developer app as listed. Never carries the client secret. `workflowCount` counts the app's\nactive access grants (FR-486, M102; 0 until then). `lastUsedAt` is when it last got a token (5-minute\nresolution). `version` is the concurrency token to send with a PATCH."
+      },
+      "DeveloperAppEndpointsDto": {
+        "required": [
+          "tokenEndpoint",
+          "registrationEndpoint",
+          "consumerApiBaseUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "tokenEndpoint": {
+            "type": "string"
+          },
+          "registrationEndpoint": {
+            "type": "string"
+          },
+          "consumerApiBaseUrl": {
+            "type": "string"
+          }
+        },
+        "description": "§9.5: where an app gets tokens and calls workflows (`App:AuthBaseUrl`, `App:ConsumerBaseUrl`),\n    for the snippets on the app page (FR-476). `consumerApiBaseUrl` has no trailing slash; routes start at `/v1`."
+      },
+      "DeveloperAppSecretDto": {
+        "required": [
+          "clientId",
+          "clientSecret"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": "string"
+          }
+        },
+        "description": "FR-473: a replaced client secret, shown once. The old one stopped working."
+      },
+      "DeveloperAppStatus": {
+        "enum": [
+          "active",
+          "disabled"
+        ],
+        "description": "FR-473 (1.0.0): whether a developer app may get tokens."
       },
       "DiffLineDto": {
         "required": [
@@ -40168,6 +40934,37 @@
         },
         "description": "FR-177: `PATCH /api/auth/me`. `commitCreditOptOut` is required (else 400 `VALIDATION`)."
       },
+      "UpdateDeveloperAppRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "maxLength": 1000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "websiteUrl": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-472: change an app's details. An omitted (`null`) field is unchanged; an empty description or website\n    clears it. Send the `version` you read (409 `CONFLICT` when it is stale)."
+      },
       "UpdateGitLabInstanceRequest": {
         "type": "object",
         "properties": {
@@ -41283,6 +42080,9 @@
     },
     {
       "name": "Pipeline triggers"
+    },
+    {
+      "name": "Apps"
     },
     {
       "name": "Project members"

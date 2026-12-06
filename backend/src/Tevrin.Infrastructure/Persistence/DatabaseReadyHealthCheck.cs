@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Tevrin.Infrastructure.Persistence;
 
-namespace Tevrin.Api.Health;
+namespace Tevrin.Infrastructure.Persistence;
 
-/// <summary>Ready when the database is reachable and has no pending EF Core migrations (SPEC §8).</summary>
+/// <summary>Ready when the database is reachable and has no pending EF Core migrations (SPEC §8). Shared by the hosts:
+/// <c>auth</c> reports not ready while migrations are pending (1.0.0 §8 Reliability); only <c>api</c> applies them.</summary>
 public sealed class DatabaseReadyHealthCheck(TevrinDbContext db) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)

@@ -15,4 +15,5 @@ resources:
   - data-pvc.yaml
   - migrate-job.yaml
   - api.yaml
+  - auth.yaml
   - web.yaml

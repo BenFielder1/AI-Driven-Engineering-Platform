@@ -70,6 +70,10 @@ export const appPaths = [
   '/engine/$id/pipelines/$key',
   '/engine/$id/settings',
   '/engine/$id/settings/$section',
+  // 1.0.0 FR-476: developer apps, registering one, and an app's page.
+  '/apps',
+  '/apps/new',
+  '/apps/$appId',
   '/account',
   '/account/connections',
   '/connections',

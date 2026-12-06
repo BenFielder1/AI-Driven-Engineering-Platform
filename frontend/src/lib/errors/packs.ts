@@ -3,7 +3,7 @@
 import { ApiError } from "./api-error";
 import { errorMessage } from "./messages";
 
-/** §4.103: each limit `LIMIT_EXCEEDED` names in `reason`, as "the limit of {limit}" says it. */
+/** §4.103 (and FR-472, FR-475): each limit `LIMIT_EXCEEDED` names in `reason`, as "the limit of {limit}" says it. */
 const packLimits: Record<string, string> = {
   agents: "30 agents",
   artifacts: "50 artefact templates",
@@ -18,6 +18,9 @@ const packLimits: Record<string, string> = {
   prompt: "60,000 characters per prompt",
   schema: "100 KB per schema",
   canvas: "500 KB per canvas",
+  // FR-472, FR-475: the developer app limits (the same LIMIT_EXCEEDED reasons, from /api/apps).
+  apps: "20 apps",
+  initialAccessTokens: "5 unexpired initial access tokens",
 };
 
 /**

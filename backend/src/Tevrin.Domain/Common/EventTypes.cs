@@ -427,6 +427,40 @@ public static class EventTypes
     /// </summary>
     public const string PackSecretChanged = "PACK_SECRET_CHANGED";
 
+    /// <summary>
+    /// FR-477 (1.0.0): the auth host refused a token request with <c>invalid_client</c> (unknown client, wrong secret,
+    /// disabled app): <c>{clientId, ipAddress}</c>, no project. Never the secret or the request body. Uncategorised: a
+    /// security record.
+    /// </summary>
+    public const string AppClientAuthFailed = "APP_CLIENT_AUTH_FAILED";
+
+    /// <summary>
+    /// FR-472, FR-474, FR-477 (1.0.0): a developer app was created: <c>{appId, clientId, name, via}</c> with <c>via</c>
+    /// <c>api</c> (<c>POST /api/apps</c>) or <c>registration</c> (RFC 7591, <c>POST /connect/register</c>), no project.
+    /// The actor is the owner. Never the secret. Uncategorised: a security record.
+    /// </summary>
+    public const string AppRegistered = "APP_REGISTERED";
+
+    /// <summary>FR-472 (1.0.0): an app's owner deleted it (its client went with it): <c>{appId, clientId}</c>, no
+    /// project. Uncategorised: a security record.</summary>
+    public const string AppDeleted = "APP_DELETED";
+
+    /// <summary>FR-473, FR-477 (1.0.0): an app's client secret was replaced (the old one stopped working):
+    /// <c>{appId, clientId}</c>, no project. Never a secret. Uncategorised: a security record.</summary>
+    public const string AppSecretRotated = "APP_SECRET_ROTATED";
+
+    /// <summary>FR-473, FR-477 (1.0.0): an app was disabled by its owner or an admin: <c>{appId, clientId}</c>, no
+    /// project. Uncategorised: a security record.</summary>
+    public const string AppDisabled = "APP_DISABLED";
+
+    /// <summary>FR-473 (1.0.0): a disabled app was enabled again: <c>{appId, clientId}</c>, no project. Uncategorised: a
+    /// security record.</summary>
+    public const string AppEnabled = "APP_ENABLED";
+
+    /// <summary>FR-475 (1.0.0): a user created an initial access token: <c>{tokenId, expiresAt}</c>, no project. Never
+    /// the token or its hash. Uncategorised: a security record.</summary>
+    public const string AppInitialAccessTokenCreated = "APP_INITIAL_ACCESS_TOKEN_CREATED";
+
     private static readonly Dictionary<EventCategory, IReadOnlyList<string>> ByCategory = new()
     {
         [EventCategory.Transition] = [PhaseChanged],

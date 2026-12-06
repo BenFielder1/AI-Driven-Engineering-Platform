@@ -5,6 +5,10 @@ import type { ErrorCode } from "./codes";
  * deployments). Merged into `contextualErrorMessages` in ./contexts.ts.
  */
 export const projectContextMessages = {
+  /** POST /api/apps — 409 CONFLICT means the user already has an app with that name (FR-472). */
+  createApp: {
+    CONFLICT: "You already have an app with this name. Choose another name.",
+  },
   /** POST /api/projects/:id/members — 409 CONFLICT means the user is already a member (FR-8). */
   addMember: {
     CONFLICT: "That user is already a member of this project.",

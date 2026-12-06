@@ -21,8 +21,12 @@
 
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <!-- Pins EF Core (and Microsoft.EntityFrameworkCore through it) to the one version in Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <!-- FR-471, D-1.0.0-17: the OpenIddict entities live in TevrinDbContext (one model and one migration bundle for all hosts). -->
+    <PackageReference Include="OpenIddict.EntityFrameworkCore" />
   </ItemGroup>
 
   <ItemGroup>

@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Tevrin.Api/Tevrin.Api.csproj" />
+    <!-- FR-468–FR-471, FR-477 (1.0.0): the auth host, started with its own WebApplicationFactory on the same database. -->
+    <ProjectReference Include="../../src/Tevrin.Auth/Tevrin.Auth.csproj" />
     <ProjectReference Include="../../src/Tevrin.Infrastructure/Tevrin.Infrastructure.csproj" />
   </ItemGroup>
 
