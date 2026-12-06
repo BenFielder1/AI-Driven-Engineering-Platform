@@ -8,7 +8,7 @@ namespace Tevrin.Domain.Common;
 /// recorded on steps, not returned as HTTP errors. FR-434 (1.0.0): the engine's codes are declared once, in
 /// <see cref="EngineErrorCodes"/>, and re-exported here under the same names (<c>FR434_*</c> tests).
 /// </summary>
-public static class ErrorCodes
+public static partial class ErrorCodes
 {
     // Common (every route)
     public const string Validation = EngineErrorCodes.Validation;
@@ -499,106 +499,4 @@ public static class ErrorCodes
         public static IReadOnlyList<string> All { get; } =
             [SingleStep, FileLimit, DependencyOrder, PlanAlignment, ScopeCreep, ProtectedPath, UnsafePath, DuplicatePath, SecretDetected, BuildErrorsSuppressed];
     }
-
-    private static readonly Dictionary<string, int> HttpStatus = new(StringComparer.Ordinal)
-    {
-        [Validation] = 400,
-        [Unauthenticated] = 401,
-        [Forbidden] = 403,
-        [NotFound] = 404,
-        [Conflict] = 409,
-        [Antiforgery] = 403,
-        [EmailTaken] = 409,
-        [InvalidCredentials] = 401,
-        [GitHubAuthFailed] = 400,
-        [UserNotFound] = 404,
-        [LastOwner] = 409,
-        [PhasePreconditionFailed] = 409,
-        [GatePending] = 409,
-        [BudgetExceeded] = 409,
-        [WrongPhase] = 409,
-        [ArtifactNotDraft] = 409,
-        [ArtifactLocked] = 409,
-        [GateNotPending] = 409,
-        [InvalidDecision] = 400,
-        [DefinitionUnavailable] = 409,
-        [RestoreNotAllowed] = 409,
-        [RefinementInProgress] = 409,
-        [InvalidPlan] = 400,
-        [ReviewInProgress] = 409,
-        [NotReleasing] = 409,
-        [ReleaseInProgress] = 409,
-        [MergeConflict] = 409,
-        [InvalidTargetVersion] = 400,
-        [RollbackBlocked] = 409,
-        [RateLimited] = 429,
-        [TagExists] = 409,
-        [VersionInvalid] = 400,
-        [VersionNotGreater] = 409,
-        [VersionInProgress] = 409,
-        [ReleaseNotMerged] = 409,
-        [NotReleased] = 409,
-        [TagNotFound] = 400,
-        [CredentialInvalid] = 400,
-        [CredentialNotOwner] = 403,
-        [LlmProviderUnavailable] = 400,
-        [StackIncompatible] = 400,
-        [StackLocked] = 409,
-        [VcsMismatch] = 400,
-        [GitNotConnected] = 409,
-        [GitHostNotAllowed] = 400,
-        [GitAuthFailed] = 400,
-        [ConnectionScopeInsufficient] = 400,
-        [UpstreamRateLimited] = 429,
-        [UpstreamError] = 502,
-        [GitHubNotConnected] = 409,
-        [GitHubAppNotInstalled] = 409,
-        [RepoNameTaken] = 409,
-        [GitHubRateLimited] = 429,
-        [PlatformGitNotConnected] = 409,
-        [PlatformPlanLimit] = 409,
-        [PlatformError] = 502,
-        [DeploymentGroupInvalid] = 400,
-        [StackInferNoCode] = 400,
-        [StackProfileIncomplete] = 409,
-        [TrackerSiteNotAllowed] = 400,
-        [TrackerNotConnected] = 409,
-        [TrackerPermissionMissing] = 409,
-        [TrackerQueryInvalid] = 400,
-        [SourceItemsTooLarge] = 400,
-        [PlatformResourceExists] = 409,
-        [PlatformPermissionMissing] = 409,
-        [DeploymentNotConfigured] = 409,
-        [InvalidDeployment] = 409,
-        [DeploymentActionUnsupported] = 409,
-        [PreviewDatabaseDiverged] = 409,
-        [InvalidState] = 409,
-        [LinkExpired] = 410,
-        [LinkUsed] = 409,
-        [RunControlledByHost] = 409,
-        [RunAlreadyActive] = 409,
-        [RunNotActive] = 409,
-        [InputInvalid] = 400,
-        [SourceArtifactMissing] = 409,
-        [ScheduleInvalid] = 400,
-        [TriggerNotSupported] = 409,
-        [WebhookSignatureInvalid] = 401,
-        [WebhookReplay] = 409,
-        [VariantChoiceInvalid] = 400,
-        [OutcomeTargetMissing] = 409,
-        [ProjectKindMismatch] = 409,
-        [LimitExceeded] = 409,
-        [AppDisabled] = 403,
-        [PackSlugTaken] = 409,
-        [PackInvalid] = 409,
-        [ImportInvalid] = 400,
-        [ToolCallBlocked] = 400,
-        [SecretRequired] = 409,
-    };
-
-    /// <summary>Every code that an endpoint can return, with its HTTP status (SPEC §6).</summary>
-    public static IReadOnlyDictionary<string, int> HttpStatusCodes => HttpStatus;
-
-    /// <summary>The HTTP status for an endpoint error code; <c>null</c> for codes that are only recorded (runs, Guardian).</summary>
-    public static int? StatusCodeFor(string code) => HttpStatus.TryGetValue(code, out var status) ? status : null;
 }

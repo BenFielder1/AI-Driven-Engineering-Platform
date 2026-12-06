@@ -51,7 +51,8 @@ public sealed class AuthTokenEndpointTests(TevrinApiFactory api) : IAsyncLifetim
         using var owned = response;
 
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Equal(1800, body.GetProperty("expires_in").GetInt32());
+        // expires_in is rounded down when the response is written, so it can read 1799; the token's own lifetime (exp - iat) is checked below.
+        Assert.InRange(body.GetProperty("expires_in").GetInt32(), 1799, 1800);
         Assert.Equal("Bearer", body.GetProperty("token_type").GetString());
         Assert.False(body.TryGetProperty("scope", out _));
         var (header, payload) = TevrinAuthFactory.ReadJwt(body.GetProperty("access_token").GetString()!);
@@ -77,7 +78,8 @@ public sealed class AuthTokenEndpointTests(TevrinApiFactory api) : IAsyncLifetim
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal("pack:acme-triage", body.GetProperty("scope").GetString());
-        Assert.Equal(1800, body.GetProperty("expires_in").GetInt32());
+        // expires_in is rounded down when the response is written, so it can read 1799; the token's own lifetime (exp - iat) is checked below.
+        Assert.InRange(body.GetProperty("expires_in").GetInt32(), 1799, 1800);
         var (_, payload) = TevrinAuthFactory.ReadJwt(body.GetProperty("access_token").GetString()!);
         Assert.Equal("pack:acme-triage", payload.GetProperty("scope").GetString());
     }
