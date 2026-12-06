@@ -37,21 +37,19 @@ public sealed record MasterEducation(string Id, string Institution, string Quali
 public sealed record MasterCertification(string Id, string Name, string? Issuer, string? Date);
 
 /// <summary>
-/// §5.1, §4.80: the pinned <c>master_cv</c>, read for the traceability rules. <see cref="Ids"/> lists every item's id with
-/// its path, in document order and including duplicates (for M1); <see cref="Items"/> holds each id's first item.
+/// §5.1, §4.80: the pinned <c>master_cv</c>, read for the traceability rules. <see cref="Items"/> holds each id's first
+/// item (an item with no id isn't held).
 /// </summary>
 public sealed class MasterCv
 {
     private MasterCv(
         string name,
-        IReadOnlyList<(string Path, string? Id)> ids,
         IReadOnlyDictionary<string, MasterItem> items,
         IReadOnlyList<MasterRole> roles,
         IReadOnlyList<MasterEducation> education,
         IReadOnlyList<MasterCertification> certifications)
     {
         Name = name;
-        Ids = ids;
         Items = items;
         Roles = roles;
         Education = education;
@@ -59,8 +57,6 @@ public sealed class MasterCv
     }
 
     public string Name { get; }
-
-    public IReadOnlyList<(string Path, string? Id)> Ids { get; }
 
     public IReadOnlyDictionary<string, MasterItem> Items { get; }
 
@@ -82,34 +78,24 @@ public sealed class MasterCv
     {
         using var document = CareersJson.Parse(json, CareersArtifacts.MasterCv);
         var root = document.RootElement;
-        var ids = new List<(string Path, string? Id)>();
         var items = new Dictionary<string, MasterItem>(StringComparer.Ordinal);
         var roles = new List<MasterRole>();
         var education = new List<MasterEducation>();
         var certifications = new List<MasterCertification>();
 
-        void Add(MasterItem item)
+        void Item(string? id, Func<string, MasterItem> make)
         {
-            ids.Add((item.Path, item.Id));
-            items.TryAdd(item.Id, item);
-        }
-
-        void Item(string path, string? id, Func<string, MasterItem> make)
-        {
-            if (id is null)
+            if (id is not null)
             {
-                ids.Add((path, null));
-                return;
+                items.TryAdd(id, make(id));
             }
-
-            Add(make(id));
         }
 
         var summary = CareersJson.Arr(root, "summary");
         for (var i = 0; i < summary.Count; i++)
         {
             var text = CareersJson.Str(summary[i], "text") ?? string.Empty;
-            Item($"summary[{i}]", CareersJson.Str(summary[i], "id"), id => new MasterItem(id, MasterItemKind.Summary, $"summary[{i}]", text, [text]));
+            Item(CareersJson.Str(summary[i], "id"), id => new MasterItem(id, MasterItemKind.Summary, $"summary[{i}]", text, [text]));
         }
 
         var roleNodes = CareersJson.Arr(root, "roles");
@@ -122,7 +108,7 @@ public sealed class MasterCv
             var start = CareersJson.Str(node, "start");
             var end = CareersJson.Str(node, "end");
             var rolePath = $"roles[{i}]";
-            Item(rolePath, roleId, id => new MasterItem(
+            Item(roleId, id => new MasterItem(
                 id, MasterItemKind.Role, rolePath, $"{title}, {employer}", [title, employer, start ?? string.Empty, end ?? string.Empty]));
 
             var achievementIds = new List<string>();
@@ -139,7 +125,7 @@ public sealed class MasterCv
                     achievementIds.Add(achievementId);
                 }
 
-                Item(path, achievementId, id => new MasterItem(id, MasterItemKind.Achievement, path, text, [text, .. metrics])
+                Item(achievementId, id => new MasterItem(id, MasterItemKind.Achievement, path, text, [text, .. metrics])
                 {
                     RoleId = roleId,
                     SkillTags = CareersJson.Strings(a, "skills"),
@@ -162,7 +148,7 @@ public sealed class MasterCv
             var end = CareersJson.Str(node, "end");
             var path = $"education[{i}]";
             var id = CareersJson.Str(node, "id");
-            Item(path, id, key => new MasterItem(
+            Item(id, key => new MasterItem(
                 key, MasterItemKind.Education, path, $"{qualification}, {institution}", [qualification, institution, start ?? string.Empty, end ?? string.Empty]));
             if (id is not null)
             {
@@ -179,7 +165,7 @@ public sealed class MasterCv
             var date = CareersJson.Str(node, "date");
             var path = $"certifications[{i}]";
             var id = CareersJson.Str(node, "id");
-            Item(path, id, key => new MasterItem(
+            Item(id, key => new MasterItem(
                 key, MasterItemKind.Certification, path, issuer is null ? name : $"{name}, {issuer}", [name, issuer ?? string.Empty, date ?? string.Empty]));
             if (id is not null)
             {
@@ -194,7 +180,7 @@ public sealed class MasterCv
             var name = CareersJson.Str(node, "name") ?? string.Empty;
             var description = CareersJson.Str(node, "description");
             var path = $"projects[{i}]";
-            Item(path, CareersJson.Str(node, "id"), id => new MasterItem(
+            Item(CareersJson.Str(node, "id"), id => new MasterItem(
                 id, MasterItemKind.Project, path, description is null ? name : $"{name}: {description}", [name, description ?? string.Empty])
             {
                 SkillTags = CareersJson.Strings(node, "skills"),
@@ -208,13 +194,13 @@ public sealed class MasterCv
             var name = CareersJson.Str(node, "name") ?? string.Empty;
             var years = CareersJson.Num(node, "years");
             var path = $"skills[{i}]";
-            Item(path, CareersJson.Str(node, "id"), id => new MasterItem(
+            Item(CareersJson.Str(node, "id"), id => new MasterItem(
                 id, MasterItemKind.Skill, path, name, [name, years is { } y ? CareersJson.Invariant(y) : string.Empty]));
         }
 
         var person = CareersJson.Obj(root, "person");
         var personName = person.ValueKind == JsonValueKind.Object ? CareersJson.Str(person, "name") ?? string.Empty : string.Empty;
-        return new MasterCv(personName, ids, items, roles, education, certifications);
+        return new MasterCv(personName, items, roles, education, certifications);
     }
 }
 
@@ -279,7 +265,7 @@ public sealed record FitAssessment(IReadOnlyList<FitMatch> Matches, IReadOnlyLis
 }
 
 /// <summary>§5.1: <c>job_posting</c>.</summary>
-public sealed record JobPosting(string? Url, string? Company, string? Title, bool AllowDuplicate, bool IgnoreFitThreshold)
+public sealed record JobPosting(string? Url, string? Company, string? Title, bool AllowDuplicate)
 {
     public static JobPosting Read(string? json)
     {
@@ -289,21 +275,6 @@ public sealed record JobPosting(string? Url, string? Company, string? Title, boo
             CareersJson.Str(root, "url"),
             CareersJson.Str(root, "company"),
             CareersJson.Str(root, "title"),
-            CareersJson.Bool(root, "allowDuplicate"),
-            CareersJson.Bool(root, "ignoreFitThreshold"));
-    }
-}
-
-/// <summary>§5.1: <c>search_profile</c>, the fields the rules read (<c>minFitScore</c>, default 60).</summary>
-public sealed record SearchProfile(decimal MinFitScore)
-{
-    public const decimal DefaultMinFitScore = 60;
-
-    public static SearchProfile Default { get; } = new(DefaultMinFitScore);
-
-    public static SearchProfile Read(string? json)
-    {
-        using var document = CareersJson.Parse(json, CareersArtifacts.SearchProfile);
-        return new SearchProfile(CareersJson.Num(document.RootElement, "minFitScore") ?? DefaultMinFitScore);
+            CareersJson.Bool(root, "allowDuplicate"));
     }
 }

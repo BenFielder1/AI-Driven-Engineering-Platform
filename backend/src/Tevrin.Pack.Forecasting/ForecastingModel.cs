@@ -42,17 +42,6 @@ public sealed record MarketSnapshot(
     }
 }
 
-/// <summary>§4.93 <c>market_price</c>: the Yes price the run read.</summary>
-public sealed record MarketPrice(decimal YesPrice)
-{
-    public static MarketPrice Read(string? json)
-    {
-        using var document = Parse(json, ForecastingArtifacts.MarketPrice);
-        return new MarketPrice(Num(document.RootElement, "yesPrice")
-            ?? throw new FormatException($"{ForecastingArtifacts.MarketPrice} has no yesPrice."));
-    }
-}
-
 /// <summary>FR-412: one news brief fact: a claim grounded in a verbatim quote of a news item.</summary>
 public sealed record NewsFact(string Id, string Claim, string NewsId, string Quote);
 
@@ -67,21 +56,7 @@ public sealed record NewsBrief(IReadOnlyList<NewsFact> Facts)
     }
 }
 
-/// <summary>FR-413: one forecaster's <c>forecast</c>, labelled with its branch (the agent key).</summary>
-public sealed record BranchForecast(string Agent, decimal Probability, string Confidence)
-{
-    public static BranchForecast Read(string agent, string? json)
-    {
-        using var document = Parse(json, $"{ForecastingArtifacts.Forecast} ({agent})");
-        var root = document.RootElement;
-        return new BranchForecast(
-            agent,
-            Num(root, "probability") ?? throw new FormatException($"{ForecastingArtifacts.Forecast} ({agent}) has no probability."),
-            Str(root, "confidence") ?? string.Empty);
-    }
-}
-
-/// <summary>The pack's decimal rules: §4.94 and §4.96 round half up (away from zero) with decimal arithmetic.</summary>
+/// <summary>The pack's decimal rules: §4.96 rounds half up (away from zero) with decimal arithmetic.</summary>
 public static class ForecastingNumbers
 {
     /// <summary><paramref name="value"/> rounded half up to <paramref name="places"/>, keeping that many places (so
@@ -95,14 +70,6 @@ public static class ForecastingNumbers
     /// <summary>A score from the engine (a <see cref="double"/>) as a decimal, to the 15 significant digits a double
     /// carries, so <c>0.16000000000000003</c> is <c>0.16</c>.</summary>
     public static decimal FromScore(double value) => decimal.Parse(value.ToString("G15", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
-
-    /// <summary>A value for a message: at least 2 decimal places, trailing zeros beyond them dropped (<c>0.42</c>,
-    /// <c>0.30</c>, <c>0.255</c>).</summary>
-    public static string Display(decimal value)
-    {
-        var text = value.ToString("0.00##########", CultureInfo.InvariantCulture);
-        return text;
-    }
 
     /// <summary>A UTC timestamp as stored in the artifacts (<c>2026-12-02T10:00:00Z</c>).</summary>
     public static string Timestamp(DateTimeOffset value) =>

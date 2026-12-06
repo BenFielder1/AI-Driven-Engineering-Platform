@@ -1,0 +1,67 @@
+# FR-383, 0.9.0 §4.79, D-0.9.0-6 (1.0.0 FR-518, §4.120: converted from careers.fit-score, which aliases it): the fit from
+# the job's requirements and the fit scorer's matches. A must weighs 3 and a nice 1; met counts 1, partial 0.5 and missing
+# (or no match) 0; score = round half up (100 × Σ(weight × match) / Σ weight), 0 with no requirements. Bands: ≥ 75 strong,
+# 60–74 good, 40–59 weak, < 40 poor; a missing must caps the band at weak. The first match of a requirement counts. The
+# deal breakers hit are copied in order.
+key: fit-score
+type: compute
+title: Fit score and band
+inputs:
+  job: { artifact: job, optional: true }
+  assessment: { artifact: fit_assessment, optional: true }
+let:
+  reqs: >-
+    (job.requirements == null ? [] : job.requirements).map(r, {"id": r.id == null ? "" : r.id, "must": r.kind == "must",
+    "level": first((assessment.matches == null ? [] : assessment.matches).filter(m, m.requirementId == r.id).map(m, m.match))})
+  weights: 'sum(reqs.map(r, r.must ? 3 : 1))'
+  total: 'sum(reqs.map(r, (r.must ? 3 : 1) * (r.level == "met" ? 1 : r.level == "partial" ? 0.5 : 0)))'
+  score: 'weights == 0 ? 0 : round(100 * total / weights)'
+  must_missing: 'reqs.filter(r, r.must && r.level != "met" && r.level != "partial").map(r, r.id)'
+  banded: 'score >= 75 ? "strong" : score >= 60 ? "good" : score >= 40 ? "weak" : "poor"'
+# 0.9.0's message when an artifact is missing (optional inputs, so the rule, not the input resolver, says it).
+fail_when:
+  when: job == null || assessment == null
+  message: 'careers.fit-score: the run has no {job == null ? "job" : "fit_assessment"}.'
+output:
+  format: indented
+  value:
+    score: score
+    band: 'size(must_missing) > 0 && (banded == "strong" || banded == "good") ? "weak" : banded'
+    counts:
+      met: 'size(reqs.filter(r, r.level == "met"))'
+      partial: 'size(reqs.filter(r, r.level == "partial"))'
+      missing: 'size(reqs.filter(r, r.level != "met" && r.level != "partial"))'
+    mustMissing: must_missing
+    dealBreakersHit: >-
+      (assessment.dealBreakersHit == null ? [] : assessment.dealBreakersHit).map(d,
+      {"rule": to_text(d.rule) == d.rule && trim(d.rule) != "" ? d.rule : "", "reason": to_text(d.reason) == d.reason && trim(d.reason) != "" ? d.reason : ""})
+examples:
+  - name: 0.9.0 §4.79 example A (50, weak)
+    inputs:
+      job: { requirements: [ { id: r1, kind: must }, { id: r2, kind: must }, { id: r3, kind: must }, { id: r4, kind: nice }, { id: r5, kind: nice } ] }
+      assessment:
+        matches:
+          - { requirementId: r1, match: met }
+          - { requirementId: r2, match: partial }
+          - { requirementId: r3, match: missing }
+          - { requirementId: r4, match: met }
+          - { requirementId: r5, match: missing }
+        dealBreakersHit: []
+    findings: []
+    output: { score: 50, band: weak, counts: { met: 2, partial: 1, missing: 2 }, mustMissing: [r3], dealBreakersHit: [] }
+  - name: 0.9.0 §4.79 example B (93.75 rounds to 94, strong)
+    inputs:
+      job: { requirements: [ { id: r1, kind: must }, { id: r2, kind: must }, { id: r3, kind: nice }, { id: r4, kind: nice } ] }
+      assessment:
+        matches:
+          - { requirementId: r1, match: met }
+          - { requirementId: r2, match: met }
+          - { requirementId: r3, match: met }
+          - { requirementId: r4, match: partial }
+        dealBreakersHit: [ { rule: no relocation, reason: Berlin only } ]
+    findings: []
+    output: { score: 94, band: strong, counts: { met: 3, partial: 1, missing: 0 }, mustMissing: [], dealBreakersHit: [ { rule: no relocation, reason: Berlin only } ] }
+  - name: no fit assessment
+    inputs:
+      job: { requirements: [ { id: r1, kind: must } ] }
+    findings: ["careers.fit-score: the run has no fit_assessment."]

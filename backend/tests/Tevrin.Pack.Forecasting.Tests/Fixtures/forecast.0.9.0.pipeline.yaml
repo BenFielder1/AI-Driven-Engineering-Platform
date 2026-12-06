@@ -1,0 +1,128 @@
+# FR-410 (M80): one forecast of one binary prediction market per run, engine-controlled, many runs at once. The snapshot
+# reads the market's question, rules and dates (no price; a closed, non-binary or nearly ended market is vetoed, §4.93);
+# the price is read in its own stage, so it is its own artifact; the news analyst grounds facts in verbatim quotes of the
+# pasted news (FR-412); three forecasters answer in isolated branches and never see the price or each other (FR-413);
+# combine computes the consensus, its edge against the market and a spread warning (§4.94); the desk writer drafts the
+# brief. Once the run completes, resolve checks the market every day for up to 400 days and records Brier scores for each
+# forecaster, the desk and the market itself (§4.95).
+# The desk only reads public market data: no stage lists tools, no handler is external, and nothing is bet (D-0.9.0-18).
+pipeline: forecast
+version: 1
+title: Forecast
+triggers:
+  - { kind: manual }
+  - { kind: webhook, input: forecast_request }
+approval_modes: [advisory, autonomous]
+default_approval_mode: autonomous
+start: [snapshot]
+concurrency: { runs: many }
+
+artifacts:
+  forecast_request: { title: Forecast request, format: json, schema: forecast_request.schema.json, approval: auto_lock, cascade: downstream, input: true }
+  market:           { title: Market, format: json, schema: market.schema.json, approval: auto_lock, cascade: downstream }
+  market_price:     { title: Market price, format: json, schema: market_price.schema.json, approval: auto_lock, cascade: downstream }
+  news_brief:       { title: News brief, format: json, schema: news_brief.schema.json, approval: auto_lock, cascade: downstream }
+  forecast:         { title: Forecast, format: json, schema: forecast.schema.json, approval: auto_lock, cascade: downstream }
+  consensus:        { title: Consensus, format: json, schema: consensus.schema.json, approval: auto_lock, cascade: downstream }
+  forecast_brief:   { title: Forecast brief, format: markdown, approval: auto_lock, cascade: none }
+  resolution:       { title: Resolution, format: json, schema: resolution.schema.json, approval: auto_lock, cascade: none }
+
+statuses:
+  snapshotting: { generic: active }
+  pricing:      { generic: active }
+  researching:  { generic: active }
+  forecasting:  { generic: active }
+  combining:    { generic: active }
+  writing:      { generic: active }
+  resolving:    { generic: active }
+  forecasted:   { generic: completed }
+
+stages:
+  - id: snapshot
+    title: Read the market
+    status: snapshotting
+    handler: forecasting.market-snapshot
+    inputs: [forecast_request]
+    output: market
+    requires:
+      - { input: forecast_request }
+    veto:
+      - { guard: forecasting.market-open }
+    on_veto: { end: vetoed }
+
+  # Its own stage, so the price is its own artifact, which the forecasters never get (FR-413).
+  - id: price
+    title: Read the price
+    status: pricing
+    handler: forecasting.market-price
+    inputs: [forecast_request]
+    output: market_price
+
+  - id: news
+    title: Brief the news
+    status: researching
+    agent: { key: news-analyst, prompt: forecasting.news-analyst }
+    inputs: [market, forecast_request]
+    output: news_brief
+    validate:
+      - { guard: forecasting.news-grounding }
+    on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
+
+  # Three isolated branches, one per forecaster. Inputs are market and news_brief only: never market_price (FR-413).
+  - id: forecast
+    title: Forecast
+    status: forecasting
+    agent: { key: forecaster, prompt: forecasting.forecaster }
+    inputs: [market, news_brief]
+    output: forecast
+    agents:
+      - { key: forecaster-base-rate, job_type: forecasting.forecast-base-rate, prompt: forecasting.forecaster-base-rate }
+      - { key: forecaster-news, job_type: forecasting.forecast-news, prompt: forecasting.forecaster-news }
+      - { key: forecaster-skeptic, job_type: forecasting.forecast-skeptic, prompt: forecasting.forecaster-skeptic }
+    fan_out: { agents: [forecaster-base-rate, forecaster-news, forecaster-skeptic] }
+    on_invalid: { retry_with_feedback: true, max_attempts: 2, then: fail }
+
+  - id: combine
+    title: Combine the forecasts
+    status: combining
+    handler: forecasting.combine
+    inputs: [market_price]
+    output: consensus
+    aggregate:
+      from: forecast
+      disagreement: { guard: forecasting.spread }
+
+  - id: brief
+    title: Write the brief
+    status: writing
+    agent: { key: desk-writer, prompt: forecasting.desk-writer }
+    inputs: [market, market_price, news_brief, consensus]
+    output: forecast_brief
+
+  # The daily resolution check (a follow-up: the main flow never reaches it).
+  - id: resolve
+    title: Check the resolution
+    status: resolving
+    handler: forecasting.resolve
+    inputs: [market]
+    output: resolution
+
+followups:
+  - { stage: resolve, every: 1d, for: 400d }
+
+outcomes:
+  - metric: forecasters
+    title: Each forecaster's Brier score
+    kind: probability_brier
+    target: { stage: forecast }
+    prediction: { artifact: forecast, path: probability }
+  - metric: desk
+    title: The desk's Brier score
+    kind: probability_brier
+    target: { stage: combine }
+    prediction: { artifact: consensus, path: probability }
+  - metric: market
+    title: The market's Brier score
+    kind: probability_brier
+    target: { stage: price }
+    prediction: { artifact: market_price, path: yesPrice }

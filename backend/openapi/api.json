@@ -6715,6 +6715,37 @@
         }
       }
     },
+    "/api/rules/catalogue": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-520: every check kind and formula function (and list macro) with its parameters, description and an example, from the engine's own metadata (any signed-in user).",
+        "operationId": "GetRuleCatalogue",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleCatalogueDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/stack": {
       "get": {
         "tags": [
@@ -8595,6 +8626,458 @@
         }
       }
     },
+    "/api/engine-projects/{id}/pack/rules": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED). Lists them in key order (Viewer+).",
+        "operationId": "ListPackRules",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackRuleDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED). Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full.",
+        "operationId": "CreatePackRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePackRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackRuleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/rules/{key}": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED). One by key (Viewer+).",
+        "operationId": "GetPackRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackRuleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED). Replaces one (Contributor+); send its version (409 CONFLICT when stale).",
+        "operationId": "UpdatePackRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackRuleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED). Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it).",
+        "operationId": "DeletePackRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/engine-projects/{id}/pack/flows": {
       "get": {
         "tags": [
@@ -10194,6 +10677,116 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PackToolTestResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/rules/{key}/test": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-514: runs the rule (or the unsaved definition in the body) on sample inputs or a saved example (Contributor+): findings, the computed output (null for a check), each formula's value or error with its position, and whether a bound stopped it. Definition problems come back as diagnostics. FR-515, FR-516: a computation returns its output; a data source sends its requests for real (a saved example uses its responses). 400 VALIDATION (inputs not an object, an unknown example); 400 TOOL_CALL_BLOCKED (a data source's address isn't allowed); 409 SECRET_REQUIRED (a secret with no value, or not confirmed for the host); 404 when the rule isn't saved and no definition is sent; 429 RATE_LIMITED (a real data source test also counts against the tool tester's rate, and is audited as PACK_RULE_TESTED).",
+        "operationId": "TestPackRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestPackRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackRuleTestResultDto"
                 }
               }
             }
@@ -23360,6 +23953,72 @@
           }
         }
       },
+      "CheckKindDto": {
+        "required": [
+          "name",
+          "parameters",
+          "findingWhen",
+          "messageValues",
+          "example",
+          "exampleFinding"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckParameterDto"
+            }
+          },
+          "findingWhen": {
+            "type": "string"
+          },
+          "messageValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "example": {
+            "type": "string"
+          },
+          "exampleFinding": {
+            "type": "string"
+          }
+        },
+        "description": "FR-520: a check kind: its name, parameters, when it finds something, the values its message may insert, and an\n    example check (YAML) with what it finds."
+      },
+      "CheckParameterDto": {
+        "required": [
+          "name",
+          "type",
+          "required",
+          "perItem",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "perItem": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "description": "FR-520: a check parameter: its name, how it is written (`formula`, `name`, `unit`,\n    `flag`), whether it is required, whether it is evaluated per item, and what it is."
+      },
       "CheckRunConclusion": {
         "enum": [
           "success",
@@ -24554,6 +25213,54 @@
           "canvas": { }
         },
         "description": "FR-459: a new pipeline: `yaml` mode with `yaml`, or `canvas` mode with `canvas` (a JSON\n    object, ≤ 500 KB and 60 nodes)."
+      },
+      "CreatePackRuleRequest": {
+        "required": [
+          "key",
+          "type",
+          "title",
+          "definition",
+          "examples"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "$ref": "#/components/schemas/UserPackRuleType"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "definition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "examples": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "FR-513: a new rule (key: lower-case kebab, 2–40 characters). Only `check` rules run until M95."
       },
       "CreatePackToolRequest": {
         "required": [
@@ -27468,6 +28175,73 @@
           "agent"
         ],
         "description": "Where a review violation came from (§4.7): a deterministic check or the Code Review agent."
+      },
+      "FormulaFunctionDto": {
+        "required": [
+          "name",
+          "group",
+          "signature",
+          "parameters",
+          "returns",
+          "description",
+          "example",
+          "exampleResult"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormulaParameterDto"
+            }
+          },
+          "returns": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "example": {
+            "type": "string"
+          },
+          "exampleResult": {
+            "type": "string"
+          }
+        },
+        "description": "FR-520: a catalogue function (or list macro): name, group, signature, parameters, what it returns, a description,\n    and an example formula with its result as JSON."
+      },
+      "FormulaParameterDto": {
+        "required": [
+          "name",
+          "type",
+          "description",
+          "optional"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "optional": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-520: a function or macro parameter."
       },
       "GateDto": {
         "required": [
@@ -30422,6 +31196,127 @@
           }
         },
         "description": "FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it."
+      },
+      "PackRuleDto": {
+        "required": [
+          "key",
+          "type",
+          "title",
+          "definition",
+          "examples",
+          "diagnostics",
+          "usedBy",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/UserPackRuleType"
+          },
+          "title": {
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "examples": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleDiagnosticDto"
+            }
+          },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-513: a rule. `definition` is its JSON (`inputs`, `checks`); `examples` its tests\n(`[{ name, inputs, findings }]`, not in the snapshot or its hash). `diagnostics` are the rule's current\nproblems: a saved rule's definition is valid, so these are the examples it fails (`RULE_EXAMPLE_FAILED`), which\nkeep the pack from running or being published. `usedBy` are the keys of the pipelines that name it."
+      },
+      "PackRuleTestResultDto": {
+        "required": [
+          "diagnostics",
+          "findings",
+          "output",
+          "trace",
+          "error",
+          "limitHit",
+          "steps",
+          "expected",
+          "passed"
+        ],
+        "type": "object",
+        "properties": {
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleDiagnosticDto"
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "output": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "trace": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleTraceEntryDto"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RuleFormulaErrorDto"
+              }
+            ]
+          },
+          "limitHit": {
+            "type": "boolean"
+          },
+          "steps": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expected": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-514: a rule test. When the rule has definition problems, `diagnostics` lists them and nothing runs. Otherwise\n`findings` (check order, then document order), `output` (a computation's artefact; `null` for a check),\nthe `trace` of each formula (at most 500 entries), the formula `error` that stopped it, whether it stopped on a\nbound (`limitHit`, FR-521) and the steps it took. For a saved example, `expected` are its findings and\n`passed` whether they match; otherwise `passed` is \"no findings\"."
       },
       "PackSecretDto": {
         "required": [
@@ -36412,6 +37307,164 @@
         ],
         "description": "The state of a rollout step. Wire values: `pending`, `running`, `succeeded`, `failed`, `skipped`."
       },
+      "RuleCatalogueDto": {
+        "required": [
+          "commonCheckKeys",
+          "checkKinds",
+          "functions",
+          "macros"
+        ],
+        "type": "object",
+        "properties": {
+          "commonCheckKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checkKinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckKindDto"
+            }
+          },
+          "functions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormulaFunctionDto"
+            }
+          },
+          "macros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormulaFunctionDto"
+            }
+          }
+        },
+        "description": "FR-520: the rule catalogue: the keys every check has (`kind`, `id`, `when`, `message`), the\n    check kinds, the functions (catalogue order) and the list macros."
+      },
+      "RuleDiagnosticDto": {
+        "required": [
+          "code",
+          "path",
+          "message",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "position": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "FR-513, FR-514: a rule problem. `code` is `DEF_PARSE`, `DEF_RULE_INPUT`, `FORMULA_SYNTAX`,\n`FORMULA_UNKNOWN_NAME`, `FORMULA_LIMIT` or `RULE_EXAMPLE_FAILED`; `path` is where in the rule\n(`checks[0].that`, `examples.untitled`); `position` is the zero-based character offset in that formula."
+      },
+      "RuleFormulaErrorDto": {
+        "required": [
+          "code",
+          "message",
+          "position"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "position": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "A formula error: its code (`FORMULA_EVAL`, `FORMULA_LIMIT`), message and position in the formula."
+      },
+      "RuleReadinessDto": {
+        "required": [
+          "key",
+          "title",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-467, FR-514: a rule's problem count on the readiness checklist (a failing example is one)."
+      },
+      "RuleTraceEntryDto": {
+        "required": [
+          "path",
+          "item",
+          "formula",
+          "value",
+          "truncated",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "item": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "formula": {
+            "type": "string"
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RuleFormulaErrorDto"
+              }
+            ]
+          }
+        },
+        "description": "FR-514: one formula evaluation: its path in the rule (`checks[0].that`), the item it was evaluated for\n(`lines[1]`, or `null`), the formula, and its value (JSON; `null` with `truncated` when larger than\n16 KB) or its error."
+      },
       "RunControl": {
         "enum": [
           "engine",
@@ -38576,6 +39629,54 @@
           "admin"
         ]
       },
+      "TestPackRuleRequest": {
+        "required": [
+          "inputs",
+          "example",
+          "type",
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "example": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UserPackRuleType"
+              }
+            ]
+          },
+          "definition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "FR-514: what to test. `inputs` are the sample values by input name (a JSON object), or `example` names one of the\nrule's saved examples to run (its expected findings come back as `expected`). Send `definition` (and\n`type`) to test an unsaved edit, or a rule not saved yet; otherwise the saved rule runs."
+      },
       "TestPackToolRequest": {
         "required": [
           "arguments",
@@ -39465,6 +40566,52 @@
         },
         "description": "FR-459: replace a pipeline's fields; the key is the route's."
       },
+      "UpdatePackRuleRequest": {
+        "required": [
+          "type",
+          "title",
+          "definition",
+          "examples",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/UserPackRuleType"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "definition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "examples": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-513: replace a rule's fields; the key is the route's."
+      },
       "UpdatePackSecretRequest": {
         "required": [
           "description",
@@ -39792,7 +40939,8 @@
           "tools",
           "flows",
           "pipelines",
-          "secrets"
+          "secrets",
+          "rules"
         ],
         "type": "object",
         "properties": {
@@ -39819,9 +40967,13 @@
           "secrets": {
             "type": "integer",
             "format": "int32"
+          },
+          "rules": {
+            "type": "integer",
+            "format": "int32"
           }
         },
-        "description": "FR-452: how many of each component a user pack holds."
+        "description": "FR-452: how many of each component a user pack holds (`rules`: FR-513, M94)."
       },
       "UserPackDto": {
         "required": [
@@ -39927,7 +41079,8 @@
           "missingSecrets",
           "unconfirmedSecretHosts",
           "canRun",
-          "canPublish"
+          "canPublish",
+          "rules"
         ],
         "type": "object",
         "properties": {
@@ -39960,9 +41113,23 @@
           },
           "canPublish": {
             "type": "boolean"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleReadinessDto"
+            }
           }
         },
-        "description": "FR-467: whether the pack is ready. `pipelines` in key order; `unusedComponents` the agents, artefact templates,\ntools and flows no pipeline uses (`kind`: `agent`, `artifact`, `tool`, `flow`);\n`missingSecrets` the secret names tools use that have no value. `canRun`: at least one pipeline compiles (a\ndraft run pins the valid pipelines, FR-466); `canPublish`: every pipeline compiles and no secret is missing."
+        "description": "FR-467: whether the pack is ready. `pipelines` in key order; `unusedComponents` the agents, artefact templates,\ntools, flows and rules no pipeline uses (`kind`: `agent`, `artifact`, `tool`, `flow`, `rule`);\n`missingSecrets` the secret names tools use that have no value. `canRun`: at least one pipeline compiles (a\ndraft run pins the valid pipelines, FR-466); `canPublish`: every pipeline compiles and no secret is missing.\n`rules` (FR-514, M94): each rule's problem count, in key order; a rule with any keeps the pack from running and\npublishing (`canRun` and `canPublish` are then false)."
+      },
+      "UserPackRuleType": {
+        "enum": [
+          "check",
+          "compute",
+          "fetch"
+        ],
+        "description": "FR-513 (PR 4): what a rule is."
       },
       "ValidatePackPipelineRequest": {
         "required": [
@@ -40106,6 +41273,9 @@
       "name": "Engine projects"
     },
     {
+      "name": "User packs"
+    },
+    {
       "name": "Pipelines"
     },
     {
@@ -40113,9 +41283,6 @@
     },
     {
       "name": "Pipeline triggers"
-    },
-    {
-      "name": "User packs"
     },
     {
       "name": "Project members"

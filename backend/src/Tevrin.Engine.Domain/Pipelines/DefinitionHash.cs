@@ -18,7 +18,7 @@ namespace Tevrin.Engine.Domain.Pipelines;
 /// Integers are invariant decimal; booleans are <c>true</c>/<c>false</c>.
 /// </para>
 /// </summary>
-public static class DefinitionHash
+public static partial class DefinitionHash
 {
     public static string Compute(PipelineDefinition definition) => ContentHash.Compute(CanonicalJson(definition));
 
@@ -185,15 +185,6 @@ public static class DefinitionHash
         return obj;
     }
 
-    /// <summary>A <c>validate:</c> entry; FR-350's <c>agent</c> is omitted when unset, so a guard entry hashes as before.</summary>
-    private static object? Validation(StageValidation v)
-    {
-        var o = new Obj();
-        o.AddIfSet("guard", v.Guard);
-        o.AddIfSet("agent", v.Agent);
-        return o;
-    }
-
     private static Obj Stage(StageDefinition s)
     {
         var obj = new Obj
@@ -221,7 +212,7 @@ public static class DefinitionHash
             obj["agents"] = s.Agents.Select(b => (object?)Binding(b)).ToList();
         }
 
-        obj.AddIfSet("handler", s.Handler);
+        AddHandler(obj, s.Handler, s.HandlerInputs); // FR-515, FR-516: or compute: / fetch:
 
         // D-0.7.0-43: omitted when empty, so a definition without secondary handlers hashes as before.
         if (s.Handlers.Count > 0)
@@ -286,13 +277,7 @@ public static class DefinitionHash
 
         if (s.Veto.Count > 0)
         {
-            obj["veto"] = s.Veto.Select(v =>
-            {
-                var o = new Obj();
-                o.AddIfSet("guard", v.Guard);
-                o.AddIfSet("agent", v.Agent);
-                return (object?)o;
-            }).ToList();
+            obj["veto"] = s.Veto.Select(Veto).ToList();
         }
 
         if (s.OnVeto is { } onVeto)
@@ -318,10 +303,7 @@ public static class DefinitionHash
         if (s.Aggregate is { } aggregate)
         {
             var g = new Obj { ["from"] = aggregate.From };
-            if (aggregate.DisagreementGuard is { } guard)
-            {
-                g["disagreement"] = new Obj { ["guard"] = guard };
-            }
+            g.AddIfSet("disagreement", Disagreement(aggregate));
 
             obj["aggregate"] = g;
         }
@@ -366,21 +348,7 @@ public static class DefinitionHash
         var list = Strings(s.Inputs);
         foreach (var runs in s.FromRuns.OrderBy(r => r.Position))
         {
-            var from = new Obj
-            {
-                ["pipeline"] = runs.Pipeline,
-                ["artifact"] = runs.Artifact,
-                ["window"] = runs.Window,
-                ["status"] = runs.Status.ToWire(),
-            };
-
-            // FR-376: omitted when false, so an input without it hashes as before.
-            if (runs.WithOutcomes)
-            {
-                from["with_outcomes"] = true;
-            }
-
-            list.Insert(Math.Clamp(runs.Position, 0, list.Count), new Obj { ["from_runs"] = from });
+            list.Insert(Math.Clamp(runs.Position, 0, list.Count), new Obj { ["from_runs"] = FromRuns(runs) });
         }
 
         return list;
@@ -401,7 +369,7 @@ public static class DefinitionHash
                 ["max_failed"] = map.MaxFailed.IsPercent ? map.MaxFailed.ToWire() : map.MaxFailed.Value,
             };
             m.AddIfSet("agent", map.Agent);
-            m.AddIfSet("handler", map.Handler);
+            AddHandler(m, map.Handler, map.HandlerInputs);
             obj["map"] = m;
         }
 
@@ -409,7 +377,7 @@ public static class DefinitionHash
         {
             var r = new Obj();
             r.AddIfSet("agent", reduce.Agent);
-            r.AddIfSet("handler", reduce.Handler);
+            AddHandler(r, reduce.Handler, reduce.HandlerInputs);
             obj["reduce"] = r;
         }
 
@@ -424,10 +392,7 @@ public static class DefinitionHash
             };
             if (conversation.Stop is { } stop)
             {
-                var st = new Obj();
-                st.AddIfSet("guard", stop.Guard);
-                st.AddIfSet("phrase", stop.Phrase);
-                c["stop"] = st;
+                c["stop"] = Stop(stop);
             }
 
             obj["conversation"] = c;
@@ -478,7 +443,8 @@ public static class DefinitionHash
         {
             ArtifactLockedRequirement locked => new Obj { ["artifact_locked"] = locked.ArtifactKey },
             NoPendingGatesRequirement none => new Obj { ["no_pending_gates"] = new Obj { ["except"] = Strings(none.Except) } },
-            GuardRequirement guard => new Obj { ["guard"] = guard.Guard },
+            GuardRequirement guard => WithInputs(new Obj { ["guard"] = guard.Guard }, guard.Inputs),
+            RuleRequirement rule => new Obj { [RuleReferences.RuleKey] = rule.Rule },
             InputRequirement input => new Obj { ["input"] = input.ArtifactKey },
             _ => throw new InvalidOperationException($"Unknown requirement {r.GetType().Name}."),
         })).ToList();

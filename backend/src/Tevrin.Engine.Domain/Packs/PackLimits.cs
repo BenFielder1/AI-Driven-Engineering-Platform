@@ -17,6 +17,7 @@ public static class PackLimits
     public const int MaxRules = 60;
     public const int MaxRuleChecks = 20;
     public const int MaxRuleExamples = 20;
+    public const int MaxRuleExamplesBytes = 256 * 1024;
     public const int MaxSecrets = 20;
     public const int MaxFlows = 20;
     public const int MaxPipelines = 5;
@@ -125,6 +126,10 @@ public static class PackLimits
             : null;
     }
 
+    /// <summary>A rule's examples are at most 256 KB in all, as JSON (M94 review): they run on every validation.</summary>
+    public static DomainError? CheckRuleExamples(string? examples) =>
+        Bytes(examples) <= MaxRuleExamplesBytes ? null : Exceeded(Names.RuleExamples, "A rule's examples can be at most 256 KB in all.");
+
     /// <summary>
     /// Every limit <paramref name="content"/> is over, in a fixed order (counts by kind, then secrets, then each
     /// component's sizes in key order). Used to check an import as a whole; rule checks are counted by PR 4's rule model.
@@ -161,7 +166,7 @@ public static class PackLimits
 
         foreach (var rule in content.Rules.OrderBy(r => r.Key, StringComparer.Ordinal))
         {
-            Add(errors, CheckRule(0, CountArray(rule.Examples)), $"rules.{rule.Key}.examples");
+            Add(errors, CheckRule(0, CountArray(rule.Examples)) ?? CheckRuleExamples(rule.Examples), $"rules.{rule.Key}.examples");
         }
 
         foreach (var pipeline in content.Pipelines.OrderBy(p => p.Key, StringComparer.Ordinal))

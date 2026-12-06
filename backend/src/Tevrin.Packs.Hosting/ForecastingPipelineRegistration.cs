@@ -1,6 +1,4 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Pack.Forecasting;
@@ -13,6 +11,8 @@ namespace Tevrin.Packs.Hosting;
 /// (<see cref="ForecastingInputsSource"/>). The market data, FR-408's read-only Polymarket adapter as the pack's
 /// <see cref="IPredictionMarketSource"/>, lives in Tevrin.Infrastructure and the host binds it. Its agent stages run on the generic agent stage job with the generic
 /// hooks. Nothing is external: the pack has no tools and no external handlers, and the desk never bets (D-0.9.0-18).
+/// FR-518 (1.0.0): the market-open veto, the combine computation and the spread rule are the pack's rules, which the engine
+/// runs itself; only the units that stay compiled are bound here.
 /// </summary>
 internal static class ForecastingPipelineRegistration
 {
@@ -21,13 +21,10 @@ internal static class ForecastingPipelineRegistration
         services.AddPipelinePack<ForecastingPack>();
         services.AddScoped<IForecastingInputsSource, ForecastingInputsSource>();
 
-        services.AddPipelineGuard<MarketOpenGuard>(ForecastingGuardNames.MarketOpen);
         services.AddPipelineGuard<NewsGroundingGuard>(ForecastingGuardNames.NewsGrounding);
-        services.AddPipelineGuard<SpreadGuard>(ForecastingGuardNames.Spread);
 
         services.AddPipelineStageHandler<MarketSnapshotHandler>(ForecastingHandlerNames.MarketSnapshot);
         services.AddPipelineStageHandler<MarketPriceHandler>(ForecastingHandlerNames.MarketPrice);
-        services.AddPipelineStageHandler<CombineHandler>(ForecastingHandlerNames.Combine);
         services.AddPipelineStageHandler<ResolveHandler>(ForecastingHandlerNames.Resolve);
         services.AddPipelineStageHandler<CalibrationStatsHandler>(ForecastingHandlerNames.CalibrationStats);
         return services;
@@ -37,7 +34,7 @@ internal static class ForecastingPipelineRegistration
 /// <summary>
 /// FR-407: the forecasting guards' and handlers' reads: a run's newest current plain version of an artifact (no variant,
 /// follow-up output or map item; not superseded, invalidated, rejected or corrupted, a failed integrity check counting as
-/// corrupted, FR-20), and the run's start time (§4.93 O3).
+/// corrupted, FR-20).
 /// </summary>
 public sealed class ForecastingInputsSource(IEngineDbContext db) : PackInputsSource(db), IForecastingInputsSource
 {
@@ -48,12 +45,4 @@ public sealed class ForecastingInputsSource(IEngineDbContext db) : PackInputsSou
         return run is null ? null : (await CurrentAsync(run, artifactKey, cancellationToken))?.Content;
     }
 
-    public async Task<DateTimeOffset?> ReadRunStartAsync(GuardContext context, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        return await Db.PipelineRuns.AsNoTracking()
-            .Where(r => r.Id == context.RunId && r.ProjectId == context.ProjectId)
-            .Select(r => (DateTimeOffset?)r.StartedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
 }

@@ -1,0 +1,73 @@
+# FR-422, 0.9.0 §4.97 U1–U3 (1.0.0 FR-518: converted from markets.universe, which aliases it): the veto on snapshot. It
+# reads the run's price_snapshot (written by markets.price-snapshot) and the pinned desk_profile (none: no restricted
+# symbols). The symbol is the snapshot asset's, trimmed and upper-cased. U1: the asset isn't tradable, else its class isn't
+# us_equity (compared exactly). U2: the symbol is on the restricted list (each entry trimmed and upper-cased, blanks left
+# out). U3: fewer than 20 daily bars (barCount, truncated to a whole number as 0.9.0 read it). Each check goes over a
+# one-item list so its message can read the values it built.
+key: universe
+type: check
+title: The symbol is a tradable US equity or ETF the desk may research
+inputs:
+  snapshot: { artifact: price_snapshot, optional: true }
+  profile: { artifact: desk_profile, optional: true }
+checks:
+  - kind: require
+    that: snapshot != null
+    message: "markets.universe: the run has no price_snapshot."
+  - id: U1
+    kind: each
+    when: snapshot != null
+    over: >-
+      [{"symbol": upper(trim(to_text(snapshot.asset.symbol) == snapshot.asset.symbol ? snapshot.asset.symbol : "")),
+      "class": to_text(snapshot.asset.class) == snapshot.asset.class ? snapshot.asset.class : "",
+      "tradable": snapshot.asset.tradable == true}]
+    as: a
+    that: a.tradable && a.class == "us_equity"
+    message: >-
+      {a.symbol} {!a.tradable ? "isn't tradable"
+      : "is " + (a.class == "" ? "an unknown class" : a.class) + ", not a US equity or ETF"}
+  - id: U2
+    kind: each
+    when: snapshot != null
+    over: >-
+      [upper(trim(to_text(snapshot.asset.symbol) == snapshot.asset.symbol ? snapshot.asset.symbol : ""))]
+    as: s
+    that: >-
+      !(s in (to_text(profile.restricted) != profile.restricted && starts_with(to_text(profile.restricted), "[")
+        ? profile.restricted : []).filter(r, to_text(r) == r).map(r, upper(trim(r))).filter(r, r != ""))
+    message: "{s} is on the desk's restricted list"
+  - id: U3
+    kind: each
+    when: snapshot != null
+    over: >-
+      [{"symbol": upper(trim(to_text(snapshot.asset.symbol) == snapshot.asset.symbol ? snapshot.asset.symbol : "")),
+      "bars": to_text(snapshot.barCount) != snapshot.barCount && matches(to_text(snapshot.barCount), "^-?[0-9]")
+        ? (snapshot.barCount < 0 ? ceil(snapshot.barCount) : floor(snapshot.barCount)) : 0}]
+    as: u
+    that: u.bars >= 20
+    message: "{u.symbol} has {u.bars} daily bars; at least 20 are needed"
+examples:
+  - name: a tradable US equity with 60 bars
+    inputs:
+      snapshot: { asset: { symbol: NVDA, name: NVIDIA, exchange: NASDAQ, class: us_equity, tradable: true }, barCount: 60 }
+      profile: { maxPositionPct: 5, restricted: [GME] }
+    findings: []
+  - name: 0.9.0 §4.97 a restricted symbol
+    inputs:
+      snapshot: { asset: { symbol: GME, name: GameStop, exchange: NYSE, class: us_equity, tradable: true }, barCount: 60 }
+      profile: { restricted: [GME] }
+    findings: ["U2: GME is on the desk's restricted list"]
+  - name: not tradable, crypto and too short, with no desk profile
+    inputs:
+      snapshot: { asset: { symbol: " btcusd ", name: Bitcoin, exchange: CRYPTO, class: crypto, tradable: false }, barCount: 19 }
+    findings:
+      - "U1: BTCUSD isn't tradable"
+      - "U3: BTCUSD has 19 daily bars; at least 20 are needed"
+  - name: tradable but not an equity
+    inputs:
+      snapshot: { asset: { symbol: NVDA, name: n, exchange: e, class: "", tradable: true }, barCount: 20 }
+    findings: ["U1: NVDA is an unknown class, not a US equity or ETF"]
+  - name: no snapshot
+    inputs:
+      profile: { restricted: [GME] }
+    findings: ["markets.universe: the run has no price_snapshot."]

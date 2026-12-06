@@ -17,7 +17,7 @@ public sealed class UserPackCompilerTests
     [Fact]
     public void FR466_the_fixture_pack_compiles_to_a_snapshot()
     {
-        var compiled = UserPackCompiler.Compile(Content, null, Official);
+        var compiled = UserPackCompiler.Compile(Content, null, Official, TestContext.Current.CancellationToken);
 
         Assert.True(compiled.IsValid, string.Join("; ", compiled.Diagnostics));
         Assert.Equal(["triage"], compiled.Definitions.Keys);
@@ -27,7 +27,7 @@ public sealed class UserPackCompilerTests
     [Fact]
     public void FR464_a_binding_gets_the_user_agent_job_type_of_its_stage_whatever_the_yaml_wrote()
     {
-        var compiled = UserPackCompiler.Compile(Content, null, Official);
+        var compiled = UserPackCompiler.Compile(Content, null, Official, TestContext.Current.CancellationToken);
 
         var binding = Assert.Single(compiled.Definitions["triage"].Stages[0].Agents);
         Assert.Equal("user-agent.draft.editor", binding.JobType);
@@ -40,7 +40,7 @@ public sealed class UserPackCompilerTests
         var yaml = Edit("  - id: review\n    title: Review\n    status: review\n",
             "  - id: review\n    title: Review\n    status: review\n    validate:\n      - { guard: careers.cv-traceability }\n");
 
-        var compiled = UserPackCompiler.Compile(WithPipeline(yaml), null, Official);
+        var compiled = UserPackCompiler.Compile(WithPipeline(yaml), null, Official, TestContext.Current.CancellationToken);
 
         Assert.False(compiled.IsValid);
         Assert.Null(compiled.Snapshot);
@@ -53,7 +53,7 @@ public sealed class UserPackCompilerTests
     [Fact]
     public void FR466_a_pipeline_named_after_an_official_pipeline_is_invalid()
     {
-        var compiled = UserPackCompiler.Compile(WithPipeline(Edit("pipeline: triage", "pipeline: job-application")), null, Official);
+        var compiled = UserPackCompiler.Compile(WithPipeline(Edit("pipeline: triage", "pipeline: job-application")), null, Official, TestContext.Current.CancellationToken);
 
         Assert.False(compiled.IsValid);
     }
@@ -61,8 +61,8 @@ public sealed class UserPackCompilerTests
     [Fact]
     public void FR466_a_canvas_pipeline_and_broken_yaml_are_diagnostics()
     {
-        var canvas = UserPackCompiler.Compile(Content with { Pipelines = [Triage with { Mode = UserPackPipelineMode.Canvas, Yaml = null }] }, null, Official);
-        var broken = UserPackCompiler.Compile(WithPipeline("pipeline: [oops"), null, Official);
+        var canvas = UserPackCompiler.Compile(Content with { Pipelines = [Triage with { Mode = UserPackPipelineMode.Canvas, Yaml = null }] }, null, Official, TestContext.Current.CancellationToken);
+        var broken = UserPackCompiler.Compile(WithPipeline("pipeline: [oops"), null, Official, TestContext.Current.CancellationToken);
 
         Assert.Equal(DefinitionErrorCodes.Parse, Assert.Single(canvas.Diagnostics).Code);
         Assert.False(broken.IsValid);
@@ -82,8 +82,8 @@ public sealed class UserPackCompilerTests
         var yaml = Edit("post_draft: { title: Post draft, format: json,", "post_draft: { title: Post draft, format: json, schema: post_draft.schema.json,");
         var content = WithPipeline(yaml) with { Artifacts = [Brief, PostDraft with { Schema = """{ "type": 12 }""" }] };
 
-        Assert.True(UserPackCompiler.Compile(WithPipeline(yaml), null, Official).IsValid);
-        Assert.False(UserPackCompiler.Compile(content, null, Official).IsValid);
+        Assert.True(UserPackCompiler.Compile(WithPipeline(yaml), null, Official, TestContext.Current.CancellationToken).IsValid);
+        Assert.False(UserPackCompiler.Compile(content, null, Official, TestContext.Current.CancellationToken).IsValid);
     }
 
     [Theory]
@@ -102,7 +102,7 @@ public sealed class UserPackCompilerTests
     public void FR464_a_version_reads_its_definitions_prompts_and_schemas_from_the_snapshot_only()
     {
         var yaml = Edit("post_draft: { title: Post draft, format: json,", "post_draft: { title: Post draft, format: json, schema: post_draft.schema.json,");
-        var compiled = UserPackCompiler.Compile(WithPipeline(yaml), null, Official);
+        var compiled = UserPackCompiler.Compile(WithPipeline(yaml), null, Official, TestContext.Current.CancellationToken);
         var version = UserPackVersion.FromSnapshot(compiled.Snapshot!)!;
 
         Assert.Equal("user." + compiled.Snapshot!.ContentHash, version.EnginePackId);
@@ -115,7 +115,7 @@ public sealed class UserPackCompilerTests
     [Fact]
     public void FR464_a_stored_snapshot_written_differently_keeps_its_content_hash()
     {
-        var snapshot = UserPackCompiler.Compile(Content, null, Official).Snapshot!;
+        var snapshot = UserPackCompiler.Compile(Content, null, Official, TestContext.Current.CancellationToken).Snapshot!;
         var reformatted = System.Text.Json.JsonSerializer.Serialize(
             System.Text.Json.JsonDocument.Parse(snapshot.Json).RootElement, Indented);
 
@@ -159,7 +159,7 @@ public sealed class UserPackCompilerTests
             Pipelines = [new UserPackPipeline("notes", "Notes", UserPackPipelineMode.Yaml, null, OneStageYaml)],
         };
 
-        var compiled = UserPackCompiler.Compile(content, null, Official);
+        var compiled = UserPackCompiler.Compile(content, null, Official, TestContext.Current.CancellationToken);
 
         Assert.True(compiled.IsValid, string.Join("; ", compiled.Diagnostics));
     }
@@ -183,8 +183,8 @@ public sealed class UserPackCompilerTests
             Pipelines = [new UserPackPipeline("notes", "Notes", UserPackPipelineMode.Yaml, null, yaml)],
         };
 
-        var compiled = UserPackCompiler.Compile(content, null, Official);
-        var pinned = UserPackCompiler.Compile(content with { Pipelines = [content.Pipelines[0] with { Yaml = yaml.Replace("prompt: writer }", "prompt: writer, model: gpt-y }", StringComparison.Ordinal) }] }, null, Official);
+        var compiled = UserPackCompiler.Compile(content, null, Official, TestContext.Current.CancellationToken);
+        var pinned = UserPackCompiler.Compile(content with { Pipelines = [content.Pipelines[0] with { Yaml = yaml.Replace("prompt: writer }", "prompt: writer, model: gpt-y }", StringComparison.Ordinal) }] }, null, Official, TestContext.Current.CancellationToken);
 
         Assert.True(compiled.IsValid, string.Join("; ", compiled.Diagnostics));
         Assert.Equal("gpt-x", compiled.Definitions["notes"].Stages[0].Agent!.Model);

@@ -79,7 +79,7 @@ public static class DigestStatsRules
     public static string Status(DigestRecord record, DateTimeOffset stageTime)
     {
         ArgumentNullException.ThrowIfNull(record);
-        if (string.Equals(record.RecordStatus, TrackRules.NotSent, StringComparison.Ordinal))
+        if (string.Equals(record.RecordStatus, ApplicationStatuses.NotSent, StringComparison.Ordinal))
         {
             return ApplicationStatuses.NotSent;
         }

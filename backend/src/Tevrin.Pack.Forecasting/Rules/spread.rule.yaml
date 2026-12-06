@@ -1,0 +1,47 @@
+# FR-414, 0.9.0 §4.94 S1 (1.0.0 FR-518: converted from forecasting.spread, which aliases it): combine's disagreement
+# rule, a warning that never fails the stage. The forecasters disagree when max − min, rounded half up to 3 places, is at
+# least 0.25. A list with a forecast that isn't an object with a number probability has no warning (combine itself fails
+# on it). Each value is written as 0.9.0 wrote it: at least 2 decimal places, at most 12, with the zeros beyond 2 dropped
+# (0.42, 0.40, 0.255): each is rounded to 12 places, then written with the fewest places (at least 2) that hold its value.
+# The check goes over a one-item list so the message can read the values it built.
+key: spread
+type: check
+title: The forecasters agree
+inputs:
+  forecasts: aggregate
+checks:
+  - id: S1
+    kind: each
+    when: >-
+      forecasts != null && size(forecasts) > 0
+      && forecasts.all(i, to_text(i.content) != i.content && starts_with(to_text(i.content), "{")
+        && to_text(i.content.probability) != i.content.probability && matches(to_text(i.content.probability), "^-?[0-9]"))
+    over: >-
+      [forecasts.map(i, i.content.probability)].map(ps, {"spread": fixed(max(ps) - min(ps), 3),
+      "text": [fixed(max(ps) - min(ps), 3), min(ps), max(ps)].map(x, round(x, 12))
+        .map(r, to_text(fixed(r, max([2, first(range(13).filter(k, round(r, k) == r))]))))})
+    as: x
+    that: x.spread < 0.25
+    message: "forecasters disagree by {x.text[0]} ({x.text[1]}–{x.text[2]})"
+examples:
+  - name: 0.9.0 §4.94 example A agrees
+    inputs:
+      forecasts:
+        - { label: forecaster-base-rate, content: { probability: 0.62 } }
+        - { label: forecaster-news, content: { probability: 0.55 } }
+        - { label: forecaster-skeptic, content: { probability: 0.71 } }
+    findings: []
+  - name: 0.9.0 §4.94 example B disagrees
+    inputs:
+      forecasts:
+        - { label: forecaster-base-rate, content: { probability: 0.30 } }
+        - { label: forecaster-news, content: { probability: 0.72 } }
+        - { label: forecaster-skeptic, content: { probability: 0.50 } }
+    findings: ["S1: forecasters disagree by 0.42 (0.30–0.72)"]
+  - name: a spread of exactly 0.25
+    inputs:
+      forecasts:
+        - { label: forecaster-base-rate, content: { probability: 0.40 } }
+        - { label: forecaster-news, content: { probability: 0.65 } }
+        - { label: forecaster-skeptic, content: { probability: 0.5 } }
+    findings: ["S1: forecasters disagree by 0.25 (0.40–0.65)"]

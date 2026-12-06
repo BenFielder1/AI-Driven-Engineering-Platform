@@ -84,7 +84,7 @@ public static partial class PipelineDefinitionValidator
             {
                 Add(DefinitionErrorCodes.Parse, path + ".handler", "A handler name is required.");
             }
-            else if (!_handlers.Contains(handler))
+            else if (!IsKnownHandler(handler))
             {
                 Add(DefinitionErrorCodes.UnknownHandler, path + ".handler", $"No pack registered stage handler '{handler}'.");
             }
@@ -224,15 +224,15 @@ public static partial class PipelineDefinitionValidator
 
             if (conversation.Stop is { } stop)
             {
-                if ((stop.Guard is null) == (stop.Phrase is null))
+                if (new[] { stop.Guard, stop.Phrase, stop.Rule }.Count(x => x is not null) != 1)
                 {
-                    Add(DefinitionErrorCodes.Parse, at + ".stop", "'stop' needs exactly one of 'guard' and 'phrase'.");
+                    Add(DefinitionErrorCodes.Parse, at + ".stop", "'stop' needs exactly one of 'guard', 'phrase' and 'rule'.");
                 }
                 else if (stop.Guard is { } guard)
                 {
                     CheckGuard(guard, at + ".stop.guard");
                 }
-                else if (string.IsNullOrWhiteSpace(stop.Phrase))
+                else if (stop.Phrase is not null && string.IsNullOrWhiteSpace(stop.Phrase))
                 {
                     Add(DefinitionErrorCodes.Parse, at + ".stop.phrase", "The stop phrase can't be empty.");
                 }
@@ -257,41 +257,47 @@ public static partial class PipelineDefinitionValidator
                         $"Another 'from_runs' input of stage '{stage.Id}' reads '{runs.Artifact}'; each list is {{{{{RunsInputRules.Placeholder(runs)}}}}}, so the keys must differ.");
                 }
 
-                if (string.IsNullOrEmpty(runs.Pipeline))
-                {
-                    Add(DefinitionErrorCodes.Parse, at + ".pipeline", "'pipeline' is required.");
-                }
-                else if (!PipelineIdPattern().IsMatch(runs.Pipeline))
-                {
-                    Add(DefinitionErrorCodes.Parse, at + ".pipeline", $"Pipeline id '{runs.Pipeline}' must be kebab-case.");
-                }
+                CheckFromRuns(runs, at);
+            }
+        }
 
-                if (string.Equals(runs.Pipeline, definition.Pipeline, StringComparison.Ordinal))
-                {
-                    CheckArtifactRef(runs.Artifact, at + ".artifact");
-                }
-                else if (string.IsNullOrEmpty(runs.Artifact))
-                {
-                    Add(DefinitionErrorCodes.Parse, at + ".artifact", "'artifact' is required.");
-                }
-                else
-                {
-                    CheckName(runs.Artifact, at + ".artifact", "Artifact key");
-                }
+        /// <summary>FR-357: one <c>from_runs</c> mapping at <paramref name="at"/> (a stage input or, FR-509, a declared input).</summary>
+        private void CheckFromRuns(RunsInputDefinition runs, string at)
+        {
+            if (string.IsNullOrEmpty(runs.Pipeline))
+            {
+                Add(DefinitionErrorCodes.Parse, at + ".pipeline", "'pipeline' is required.");
+            }
+            else if (!PipelineIdPattern().IsMatch(runs.Pipeline))
+            {
+                Add(DefinitionErrorCodes.Parse, at + ".pipeline", $"Pipeline id '{runs.Pipeline}' must be kebab-case.");
+            }
 
-                if (string.IsNullOrEmpty(runs.Window))
-                {
-                    Add(DefinitionErrorCodes.Parse, at + ".window", "'window' is required: a duration such as 7d.");
-                }
-                else if (FollowUpRules.ParseDuration(runs.Window) is null)
-                {
-                    Add(DefinitionErrorCodes.Parse, at + ".window", $"'{runs.Window}' is not a duration like 7d, 12h or 30m greater than zero.");
-                }
+            if (string.Equals(runs.Pipeline, definition.Pipeline, StringComparison.Ordinal))
+            {
+                CheckArtifactRef(runs.Artifact, at + ".artifact");
+            }
+            else if (string.IsNullOrEmpty(runs.Artifact))
+            {
+                Add(DefinitionErrorCodes.Parse, at + ".artifact", "'artifact' is required.");
+            }
+            else
+            {
+                CheckName(runs.Artifact, at + ".artifact", "Artifact key");
+            }
 
-                if (runs.Status is not (GenericRunStatus.Completed or GenericRunStatus.Failed or GenericRunStatus.Cancelled))
-                {
-                    Add(DefinitionErrorCodes.Parse, at + ".status", $"'status' must be a final run status (completed, failed or cancelled), not '{runs.Status.ToWire()}'.");
-                }
+            if (string.IsNullOrEmpty(runs.Window))
+            {
+                Add(DefinitionErrorCodes.Parse, at + ".window", "'window' is required: a duration such as 7d.");
+            }
+            else if (FollowUpRules.ParseDuration(runs.Window) is null)
+            {
+                Add(DefinitionErrorCodes.Parse, at + ".window", $"'{runs.Window}' is not a duration like 7d, 12h or 30m greater than zero.");
+            }
+
+            if (runs.Status is not (GenericRunStatus.Completed or GenericRunStatus.Failed or GenericRunStatus.Cancelled))
+            {
+                Add(DefinitionErrorCodes.Parse, at + ".status", $"'status' must be a final run status (completed, failed or cancelled), not '{runs.Status.ToWire()}'.");
             }
         }
     }

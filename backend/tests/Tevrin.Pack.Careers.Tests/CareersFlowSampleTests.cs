@@ -51,14 +51,14 @@ public class CareersFlowSampleTests
     public void D_0_9_0_13_the_handlers_outputs_match_their_schemas()
     {
         var job = Job.Read(CareersFlowSamples.JobB);
-        var fit = FitRules.Score(job, FitAssessment.Read(CareersFlowSamples.FitB));
+        var fit = CareersRuleHarness.FitScore(job, FitAssessment.Read(CareersFlowSamples.FitB));
         Valid(CareersArtifacts.Fit, fit.ToJson());
-        Valid(CareersArtifacts.Fit, FitRules.Score(Job.Read(CareersFlowSamples.JobA), FitAssessment.Read(CareersFlowSamples.FitA)).ToJson());
+        Valid(CareersArtifacts.Fit, CareersRuleHarness.FitScore(Job.Read(CareersFlowSamples.JobA), FitAssessment.Read(CareersFlowSamples.FitA)).ToJson());
 
-        var posting = JobPosting.Read(CareersFlowSamples.Posting(CareersFlowSamples.FirstUrl));
-        Valid(CareersArtifacts.ApplicationRecord, TrackRules.Record(
-            Guid.CreateVersion7(), job, fit, posting, Submission.Read("""{ "status": "sent", "sentAt": "2030-12-01T09:00:00Z", "channel": "portal", "notes": "Via the portal." }""")));
-        Valid(CareersArtifacts.ApplicationRecord, TrackRules.Record(Guid.CreateVersion7(), job, fit, null, Submission.Read("""{ "status": "not_sent" }""")));
+        var posting = CareersFlowSamples.Posting(CareersFlowSamples.FirstUrl);
+        Valid(CareersArtifacts.ApplicationRecord, CareersRuleHarness.Track(
+            Guid.CreateVersion7(), job, fit, posting, """{ "status": "sent", "sentAt": "2030-12-01T09:00:00Z", "channel": "portal", "notes": "Via the portal." }"""));
+        Valid(CareersArtifacts.ApplicationRecord, CareersRuleHarness.Track(Guid.CreateVersion7(), job, fit, null, """{ "status": "not_sent" }"""));
         Valid(CareersArtifacts.DigestStats, DigestStatsRules.Compute(DigestRecords(), 30, CareersFlowSamples.DigestStageTime));
         Valid(CareersArtifacts.DigestStats, DigestStatsRules.Compute([], 30, CareersFlowSamples.DigestStageTime));
     }
@@ -68,8 +68,8 @@ public class CareersFlowSampleTests
     {
         var contact = CandidateContact.Read(CareersFlowSamples.Contact);
 
-        Assert.Empty(MasterCvRules.Check(Master, contact));
-        Assert.Equal(["M1: id \"acme-a1\" is used 2 times"], MasterCvRules.Check(MasterCv.Read(CareersFlowSamples.MasterCvWithDuplicateId), contact));
+        Assert.Empty(CareersRuleHarness.MasterCvValid(CareersFlowSamples.MasterCv, contact));
+        Assert.Equal(["M1: id \"acme-a1\" is used 2 times"], CareersRuleHarness.MasterCvValid(CareersFlowSamples.MasterCvWithDuplicateId, contact));
     }
 
     [Fact]
@@ -89,12 +89,12 @@ public class CareersFlowSampleTests
 
         Assert.Empty(FitRules.Evidence(jobA, FitAssessment.Read(CareersFlowSamples.FitA), Master));
         Assert.Empty(FitRules.Evidence(jobB, FitAssessment.Read(CareersFlowSamples.FitB), Master));
-        var a = FitRules.Score(jobA, FitAssessment.Read(CareersFlowSamples.FitA));
-        var b = FitRules.Score(jobB, FitAssessment.Read(CareersFlowSamples.FitB));
+        var a = CareersRuleHarness.FitScore(jobA, FitAssessment.Read(CareersFlowSamples.FitA));
+        var b = CareersRuleHarness.FitScore(jobB, FitAssessment.Read(CareersFlowSamples.FitB));
         Assert.Equal((50, "weak"), (a.Score, a.Band));
         Assert.Equal((94, "strong"), (b.Score, b.Band));
-        Assert.Equal(["F1: fit 50 is below your threshold 60"], FitRules.Threshold(a, profile, ignoreFitThreshold: false));
-        Assert.Empty(FitRules.Threshold(b, profile, ignoreFitThreshold: false));
+        Assert.Equal(["F1: fit 50 is below your threshold 60"], CareersRuleHarness.FitThreshold(a, profile, ignoreFitThreshold: false));
+        Assert.Empty(CareersRuleHarness.FitThreshold(b, profile, ignoreFitThreshold: false));
     }
 
     [Fact]

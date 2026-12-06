@@ -3,10 +3,10 @@ using Tevrin.Engine.Domain.Pipelines;
 namespace Tevrin.Pack.Studio;
 
 /// <summary>
-/// FR-398: what the studio guards and handler read besides what the engine hands them. A <c>validate:</c> guard gets only
-/// the output being checked (<see cref="StageOutputFact"/>); a <c>veto:</c> guard and a handler get no artifacts at all.
-/// So the host (<c>StudioPipelineRegistration</c>) supplies the run's artifacts from its artifact store, as the careers
-/// inputs source does.
+/// FR-398: what the studio's compiled guards and handler read besides what the engine hands
+/// them: a <c>veto:</c> guard and a handler get no artifacts at all. So the host (<c>StudioPipelineRegistration</c>)
+/// supplies the run's artifacts from its artifact store, as the careers inputs source does. FR-518 (1.0.0): the converted
+/// checks are rules, which read the inputs they declare through the engine instead.
 /// </summary>
 public interface IStudioInputsSource
 {

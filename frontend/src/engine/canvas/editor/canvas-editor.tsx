@@ -219,7 +219,7 @@ export function CanvasEditor({ initial, catalog, readOnly, diagnostics, diagnost
             </ul>
           </details>
         </div>
-        <Inspector doc={state.present} selection={state.selection} catalog={catalog} readOnly={readOnly} dispatch={dispatch} />
+        <Inspector doc={state.present} selection={state.selection} catalog={catalog} diagnostics={diagnostics} readOnly={readOnly} dispatch={dispatch} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <OutlinePanel doc={state.present} selection={state.selection} diagnostics={diagnostics} readOnly={readOnly} dispatch={dispatch} />

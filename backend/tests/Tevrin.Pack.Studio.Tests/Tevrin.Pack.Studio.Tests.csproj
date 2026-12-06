@@ -34,6 +34,8 @@
   <ItemGroup>
     <!-- FR-405: the golden production pack. -->
     <None Include="Golden/*.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- FR-519 (1.0.0): the 0.9.0 content-studio definition, as runs pinned to it stored it. -->
+    <None Include="Fixtures/*.yaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

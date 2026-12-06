@@ -64,11 +64,11 @@ public static class ConversationRules
         return stop?.Phrase is { Length: > 0 } phrase && reply.Contains(phrase, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Whether the stop guard must be asked after a turn: one is declared and the phrase didn't already stop it.</summary>
+    /// <summary>Whether the stop guard (or FR-513 rule) must be asked after a turn: one is declared and the phrase didn't already stop it.</summary>
     public static bool NeedsGuard(ConversationDefinition conversation, bool phraseFound)
     {
         ArgumentNullException.ThrowIfNull(conversation);
-        return !phraseFound && conversation.Stop?.Guard is not null;
+        return !phraseFound && conversation.Stop?.HasCheck == true;
     }
 
     /// <summary>
@@ -83,7 +83,7 @@ public static class ConversationRules
             return ConversationStopReason.Phrase;
         }
 
-        if (guardPassed && conversation.Stop?.Guard is not null)
+        if (guardPassed && conversation.Stop?.HasCheck == true)
         {
             return ConversationStopReason.Guard;
         }

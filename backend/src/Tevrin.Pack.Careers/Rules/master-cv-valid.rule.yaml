@@ -1,0 +1,80 @@
+# FR-381, 0.9.0 §4.80 M1–M3 (1.0.0 FR-518: converted from careers.master-cv-valid, which aliases it): a requires-rule on
+# scout. M1: every master CV item has an id matching ^[a-z][a-z0-9-]{0,39}$, unique across the CV (one finding per
+# duplicated id in first-use order, then one per missing or malformed id in document order: summary, each role then its
+# achievements, education, certifications, projects, skills). M2: the contact details have a name. M3: they have an email
+# or a phone. An id, name, email or phone is a non-blank string.
+key: master-cv-valid
+type: check
+title: Master CV and contact details are valid
+inputs:
+  cv: { artifact: master_cv, optional: true }
+  contact: { artifact: candidate_contact, optional: true }
+checks:
+  - kind: require
+    that: cv != null
+    message: "careers.master-cv-valid: the run has no master_cv."
+  - kind: require
+    when: cv != null
+    that: contact != null
+    message: "careers.master-cv-valid: the run has no candidate_contact."
+  - id: M1
+    kind: unique
+    when: cv != null && contact != null
+    values: >-
+      (range(size(cv.summary)).map(i, cv.summary[i].id)
+      + flatten(range(size(cv.roles)).map(i, [cv.roles[i].id] + range(size(cv.roles[i].achievements)).map(j, cv.roles[i].achievements[j].id)))
+      + range(size(cv.education)).map(i, cv.education[i].id)
+      + range(size(cv.certifications)).map(i, cv.certifications[i].id)
+      + range(size(cv.projects)).map(i, cv.projects[i].id)
+      + range(size(cv.skills)).map(i, cv.skills[i].id))
+      .filter(x, to_text(x) == x && trim(x) != "")
+    message: 'id "{value}" is used {count} times'
+  # The second M1 check has no id (ids are unique in a rule), so its message carries the M1 prefix.
+  - kind: each
+    when: cv != null && contact != null
+    over: >-
+      (range(size(cv.summary)).map(i, {"p": "summary[" + to_text(i) + "]", "id": cv.summary[i].id})
+      + flatten(range(size(cv.roles)).map(i, [{"p": "roles[" + to_text(i) + "]", "id": cv.roles[i].id}]
+      + range(size(cv.roles[i].achievements)).map(j, {"p": "roles[" + to_text(i) + "].achievements[" + to_text(j) + "]", "id": cv.roles[i].achievements[j].id})))
+      + range(size(cv.education)).map(i, {"p": "education[" + to_text(i) + "]", "id": cv.education[i].id})
+      + range(size(cv.certifications)).map(i, {"p": "certifications[" + to_text(i) + "]", "id": cv.certifications[i].id})
+      + range(size(cv.projects)).map(i, {"p": "projects[" + to_text(i) + "]", "id": cv.projects[i].id})
+      + range(size(cv.skills)).map(i, {"p": "skills[" + to_text(i) + "]", "id": cv.skills[i].id}))
+      .map(x, {"p": x.p, "id": to_text(x.id) == x.id && trim(x.id) != "" ? x.id : null})
+    as: x
+    that: x.id != null && matches(x.id, "^[a-z][a-z0-9-]{0,39}$")
+    message: 'M1: {x.p}{x.id == null ? " has no id" : " id \"" + x.id + "\" doesn''t match ^[a-z][a-z0-9-]\u007b0,39\u007d$"}'
+  - id: M2
+    kind: require
+    when: cv != null && contact != null
+    that: to_text(contact.name) == contact.name && trim(contact.name) != ""
+    message: the contact details have no name
+  - id: M3
+    kind: require
+    when: cv != null && contact != null
+    that: (to_text(contact.email) == contact.email && trim(contact.email) != "") || (to_text(contact.phone) == contact.phone && trim(contact.phone) != "")
+    message: the contact details have no email or phone
+examples:
+  - name: valid
+    inputs:
+      cv: { person: { name: Alex }, roles: [ { id: acme, achievements: [ { id: acme-a1 } ] } ], skills: [ { id: skill-ci } ] }
+      contact: { name: Alex, phone: "+44 1" }
+    findings: []
+  - name: acme-a1 used twice (FR-381 acceptance)
+    inputs:
+      cv: { person: { name: Alex }, roles: [ { id: acme, achievements: [ { id: acme-a1 }, { id: acme-a1 } ] } ] }
+      contact: { name: Alex, email: a@example.com }
+    findings: ['M1: id "acme-a1" is used 2 times']
+  - name: missing and malformed ids, no contact name or email
+    inputs:
+      cv: { roles: [ { id: Acme, achievements: [ { text: no id } ] } ] }
+      contact: { name: "  ", email: "" }
+    findings:
+      - 'M1: roles[0] id "Acme" doesn''t match ^[a-z][a-z0-9-]{0,39}$'
+      - "M1: roles[0].achievements[0] has no id"
+      - "M2: the contact details have no name"
+      - "M3: the contact details have no email or phone"
+  - name: no contact details
+    inputs:
+      cv: { skills: [] }
+    findings: ["careers.master-cv-valid: the run has no candidate_contact."]

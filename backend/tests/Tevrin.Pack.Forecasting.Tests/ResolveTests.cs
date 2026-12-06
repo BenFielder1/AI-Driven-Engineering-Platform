@@ -108,7 +108,7 @@ public class ResolveTests
         static double Brier(decimal prediction) => Math.Round(OutcomeScoring.Brier((double)prediction, 1), 6);
 
         Assert.Equal([0.1444, 0.2025, 0.0841], S.ExampleA.Select(Brier));
-        Assert.Equal(0.139129, Brier(CombineRules.Combine(CombineRules.Read(new([.. ForecastingAgents.Forecasters.Zip(S.ExampleA, (a, p) => new AggregateItem(a, S.Forecast(p)))])), S.YesPrice).Probability));
+        Assert.Equal(0.139129, Brier(ForecastingRuleHarness.Combine(new([.. ForecastingAgents.Forecasters.Zip(S.ExampleA, (a, p) => new AggregateItem(a, S.Forecast(p)))]), S.YesPrice).Probability));
         Assert.Equal(0.2704, Brier(S.YesPrice));
     }
 }

@@ -14,6 +14,8 @@
     <EmbeddedResource Include="Definitions/*.yaml" LogicalName="Definitions/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Schemas/*.json" LogicalName="Schemas/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Prompts/*.md" LogicalName="Prompts/%(Filename)%(Extension)" />
+    <!-- FR-518 (1.0.0): the rules that replaced the converted guards and handlers. -->
+    <EmbeddedResource Include="Rules/*.rule.yaml" LogicalName="Rules/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

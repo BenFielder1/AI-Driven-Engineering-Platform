@@ -18,7 +18,8 @@ namespace Tevrin.Engine.Domain.Packs;
 /// <c>settings</c>, <c>concurrency.exclusive</c>, <c>status_changes</c>.</item>
 /// <item><c>DEF_USER_PACK_LIMIT</c>: the limits below.</item>
 /// </list>
-/// The rule references (<c>rule:</c>, <c>compute:</c>, <c>fetch:</c>) arrive with the rule model in PR 4 (§4.120).
+/// The rule references (<c>rule:</c>, <c>compute:</c>, <c>fetch:</c>, §4.120) are allowed: the definition validator checks
+/// that they name the pack's own rules (<c>DEF_USER_PACK_REFERENCE</c> otherwise).
 /// </summary>
 public static class UserPackDefinitionRules
 {
@@ -197,6 +198,11 @@ public static class UserPackDefinitionRules
 
         private void Handler(string name, string path)
         {
+            if (RuleHandlers.IsRule(name))
+            {
+                return; // FR-515, FR-516: compute: and fetch: name the pack's own rules (checked by the definition validator).
+            }
+
             var official = _officialHandlers.Contains(name) ? " (an official pack's handler)" : string.Empty;
             Add(DefinitionErrorCodes.UserPackCode, path,
                 $"A user pack can't name the handler '{name}'{official}. Use an agent instead.");

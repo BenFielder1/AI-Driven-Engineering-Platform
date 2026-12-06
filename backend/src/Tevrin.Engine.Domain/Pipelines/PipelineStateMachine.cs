@@ -107,8 +107,8 @@ public static class PipelineStateMachine
         return unmet;
     }
 
-    /// <summary>The unmet reasons of <paramref name="requirements"/>, in declared order. A guard missing from
-    /// <see cref="RunFacts.Guards"/> throws <see cref="InvalidOperationException"/>: the caller must evaluate it.</summary>
+    /// <summary>The unmet reasons of <paramref name="requirements"/>, in declared order. A guard (or FR-513 rule, under
+    /// <see cref="RuleReferences.FactKey"/>) missing from <see cref="RunFacts.Guards"/> throws <see cref="InvalidOperationException"/>: the caller must evaluate it.</summary>
     public static IReadOnlyList<string> UnmetRequirements(IReadOnlyList<StageRequirement> requirements, RunFacts facts, PipelineDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(requirements);
@@ -128,6 +128,16 @@ public static class PipelineStateMachine
                 {
                     unmet.AddRange(result.Reasons.Count > 0 ? result.Reasons : [TransitionMessages.GuardFailed(guard.Guard)]);
                 }
+            }
+            else if (requirement is RuleRequirement rule)
+            {
+                // FR-513: a requires rule blocks the stage with its findings; its result is under its fact key.
+                if (!facts.Guards.TryGetValue(RuleReferences.FactKey(rule.Rule), out var result))
+                {
+                    throw new InvalidOperationException($"Rule '{rule.Rule}' was not evaluated; put its result in the run facts.");
+                }
+
+                unmet.AddRange(result.Reasons);
             }
             else if (BuiltInRequirements.Unmet(definition, requirement, facts.LockedArtifacts, facts.PendingGates, facts.PresentInputs) is { } reason)
             {

@@ -10,7 +10,8 @@ namespace Tevrin.Pack.Studio.Tests;
 
 /// <summary>FR-398, FR-399, FR-400, FR-403, FR-404, FR-405: the studio pack registers <c>content-studio</c>, which loads
 /// through the real loader and the §4.49 validator, with its schemas, prompts, guards and handler, and no tools or
-/// external handlers.</summary>
+/// external handlers. FR-518 (1.0.0): version 2 names the rules that replaced the converted guards
+/// (<see cref="StudioRules"/>) where version 1 named them.</summary>
 public class StudioDefinitionTests
 {
     private static PipelineRegistry Registry() => new([new StudioPack()], [], Array.Empty<JobHandlerRegistration>());
@@ -82,7 +83,7 @@ public class StudioDefinitionTests
             (StudioPack.PipelineId, StudioArtifacts.Topic, "365d", GenericRunStatus.Completed),
             (runs.Pipeline, runs.Artifact, runs.Window, runs.Status));
         Assert.Equal<StageRequirement>(
-            [new InputRequirement(StudioArtifacts.ContentBrief), new GuardRequirement(StudioGuardNames.BriefLimits)], scout.Requires);
+            [new InputRequirement(StudioArtifacts.ContentBrief), new RuleRequirement(StudioRules.BriefLimits)], scout.Requires);
         Assert.Equal([new VetoDefinition(StudioGuardNames.RepeatTopic, null)], scout.Veto);
         Assert.Equal(OnVetoDefinition.EndVetoed, scout.OnVeto);
     }
@@ -218,6 +219,11 @@ public class StudioDefinitionTests
         Assert.All(StudioGuardNames.All, g => Assert.True(registry.Registers(PipelineComponentKind.Guard, g), g));
         Assert.All(StudioHandlerNames.All, h => Assert.True(registry.Registers(PipelineComponentKind.StageHandler, h), h));
         Assert.All(StudioGuardNames.All.Concat(StudioHandlerNames.All), n => Assert.StartsWith(StudioPack.PackId + ".", n, StringComparison.Ordinal));
+
+        // FR-518 (1.0.0): the converted items are rules of the pack, which load with their examples passing.
+        Assert.Equal(StudioRules.All.Select(r => r + ".rule.yaml"), pack.Rules.Select(r => r.Name));
+        Assert.Equal(StudioRules.All.Order(StringComparer.Ordinal), registry.RulesOf(StudioPack.PackId).Rules.Keys.Order(StringComparer.Ordinal));
+        Assert.True(registry.IsValid, string.Join(" | ", registry.Errors.Select(e => e.Error.ToString())));
     }
 
     [Fact]

@@ -23,17 +23,8 @@ namespace Tevrin.Engine.Runtime.Runs;
 public sealed partial class EngineRunDriver
 {
     /// <summary>FR-395: <paramref name="facts"/> with the run's current declared scores (metric, then branch).</summary>
-    private async Task<FactBag> WithOutcomesFactAsync(PipelineRun run, FactBag facts, CancellationToken cancellationToken)
-    {
-        var runId = run.Id;
-        var rows = await db.OutcomeScores.AsNoTracking()
-            .Where(s => s.PipelineRunId == runId && s.MetricDeclared && s.SupersededAt == null)
-            .Select(s => new { s.Metric, s.Branch, s.Value, s.Score })
-            .ToListAsync(cancellationToken);
-        return facts.With(new OutcomesFact([.. rows
-            .OrderBy(r => r.Metric, StringComparer.Ordinal).ThenBy(r => r.Branch, StringComparer.Ordinal)
-            .Select(r => new CurrentOutcome(r.Metric, r.Branch, r.Value, r.Score))]));
-    }
+    private async Task<FactBag> WithOutcomesFactAsync(PipelineRun run, FactBag facts, CancellationToken cancellationToken) =>
+        facts.With(new OutcomesFact(await RunArtifactReads.CurrentScoresAsync(db, run.Id, cancellationToken)));
 
     /// <summary>FR-395: the outcomes <paramref name="handled"/> observed, checked before anything of the stage is stored
     /// (so a stage failing with <c>VALIDATION</c> stores no output version); none for a failed result.</summary>

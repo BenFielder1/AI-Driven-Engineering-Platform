@@ -28,6 +28,7 @@ import { reviewHandlers } from './review'
 import { runHandlers } from './runs'
 import { stackHandlers } from './stack'
 import { trackerHandlers } from './trackers'
+import { userPackRuleHandlers } from './user-pack-rules'
 import { userPackToolHandlers } from './user-pack-tools'
 import { userPackHandlers } from './user-packs'
 import { versionHandlers } from './versions'
@@ -44,6 +45,7 @@ export const handlers = [
   ...userPackHandlers,
   // 1.0.0 FR-455, FR-457: a user pack's secrets and the tool test.
   ...userPackToolHandlers,
+  ...userPackRuleHandlers,
   ...connectionHandlers,
   ...llmHandlers,
   ...platformConnectionHandlers,

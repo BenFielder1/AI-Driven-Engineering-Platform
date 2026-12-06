@@ -372,6 +372,9 @@ public sealed record StageDefinition
     /// <summary>A registered <see cref="IStageHandler"/> name (<c>&lt;pack&gt;.&lt;name&gt;</c>).</summary>
     public string? Handler { get; init; }
 
+    /// <summary>FR-509 (1.0.0): <c>handler: { name, inputs }</c>, the inputs <see cref="Handler"/> receives, or <c>null</c>.</summary>
+    public DeclaredInputs? HandlerInputs { get; init; }
+
     public IReadOnlyList<string> Inputs { get; init; } = [];
 
     public string? Output { get; init; }
@@ -489,8 +492,12 @@ public sealed record ArtifactLockedRequirement(string ArtifactKey) : StageRequir
 /// <summary><c>{ no_pending_gates: { except: [...] } }</c>: no gate is pending on the run, apart from the listed types.</summary>
 public sealed record NoPendingGatesRequirement(IReadOnlyList<string> Except) : StageRequirement;
 
-/// <summary><c>{ guard: &lt;pack&gt;.&lt;name&gt; }</c>: a registered <see cref="IGuard"/> passes.</summary>
-public sealed record GuardRequirement(string Guard) : StageRequirement;
+/// <summary><c>{ guard: &lt;pack&gt;.&lt;name&gt; }</c>: a registered <see cref="IGuard"/> passes. FR-509 (1.0.0): with
+/// <c>inputs: { … }</c>, <see cref="Inputs"/> are what the guard receives.</summary>
+public sealed record GuardRequirement(string Guard) : StageRequirement
+{
+    public DeclaredInputs? Inputs { get; init; }
+}
 
 /// <summary>
 /// FR-335 (0.8.0): <c>{ input: &lt;key&gt; }</c>: the run has a version of the input artifact <paramref name="ArtifactKey"/>
@@ -506,6 +513,13 @@ public sealed record StageValidation(string? Guard)
 {
     /// <summary>FR-350: the bound validator agent's key, or <c>null</c> for a guard.</summary>
     public string? Agent { get; init; }
+
+    /// <summary>FR-509 (1.0.0): a guard entry's declared inputs, or <c>null</c>.</summary>
+    public DeclaredInputs? Inputs { get; init; }
+
+    /// <summary>FR-513 (1.0.0): <c>{ rule: &lt;key&gt; }</c>, a check rule of the pack (<see cref="Guard"/> and
+    /// <see cref="Agent"/> are then <c>null</c>); it declares its own inputs.</summary>
+    public string? Rule { get; init; }
 }
 
 /// <summary>FR-282, §4.55: what happens when validation fails.</summary>
@@ -555,26 +569,6 @@ public sealed record LoopDefinition(string To, string? On, IterationCap? MaxIter
     public string? Title { get; init; }
 
     public string EffectiveTitle => string.IsNullOrWhiteSpace(Title) ? DefaultTitle : Title;
-}
-
-/// <summary>Turns keys into words for default texts.</summary>
-public static class KeyWords
-{
-    /// <summary><c>release_completed</c> → "Release completed": underscores and hyphens become spaces, the first letter
-    /// upper-case.</summary>
-    public static string Humanise(string key)
-    {
-        ArgumentNullException.ThrowIfNull(key);
-        var words = key.Replace('_', ' ').Replace('-', ' ');
-        return words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
-    }
-
-    /// <summary>"Review cycle" → "review cycle": the first letter lower-cased (for use mid-sentence).</summary>
-    public static string LowerFirst(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        return text.Length > 0 && char.IsUpper(text[0]) ? char.ToLowerInvariant(text[0]) + text[1..] : text;
-    }
 }
 
 /// <summary>

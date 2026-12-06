@@ -97,12 +97,18 @@ export function useSaveComponent<K extends ComponentKind>({
   itemTo,
   noun,
   fieldIds,
+  fieldMessage,
+  onApiError,
 }: {
   kind: K
   item: ComponentDto<K> | undefined
   itemTo: string
   noun: string
   fieldIds: FieldIds
+  /** How an API field error reads under its field (FR-513: a rule's `CODE (at n): message` lines); as sent by default. */
+  fieldMessage?: (field: string, message: string) => string
+  /** Every API error of a failed save, before it is shown (FR-513: the Rules editor lists a refused rule's problems). */
+  onApiError?: (error: unknown) => void
 }) {
   const { project } = useEngineProject()
   const navigate = useNavigate()
@@ -113,6 +119,7 @@ export function useSaveComponent<K extends ComponentKind>({
   const [conflict, setConflict] = useState(false)
 
   const fail = (error: unknown) => {
+    onApiError?.(error)
     if (item && isStaleWrite(error)) {
       setConflict(true)
       return
@@ -125,7 +132,7 @@ export function useSaveComponent<K extends ComponentKind>({
     const rest: string[] = []
     if (isApiError(error)) {
       for (const [field, messages] of Object.entries(error.fieldErrors)) {
-        const message = messages[0] ?? ''
+        const message = fieldMessage ? fieldMessage(field, messages[0] ?? '') : (messages[0] ?? '')
         // `config.participants[1].role` belongs to the `config` field (FR-458).
         const owner = Object.keys(fieldIds).find((f) => field === f || field.startsWith(`${f}.`) || field.startsWith(`${f}[`))
         if (owner) {

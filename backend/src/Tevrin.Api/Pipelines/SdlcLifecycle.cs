@@ -101,7 +101,7 @@ public sealed partial class SdlcLifecycle(PipelineRegistryHost registries, Pipel
             var missing = resolved is null
                 ? "(the definition is neither registered nor stored)"
                 : registries.Registry is { } registry
-                    ? string.Join(", ", PipelineDefinitionResolver.MissingNames(registry, resolved.Definition))
+                    ? string.Join(", ", PipelineDefinitionResolver.MissingNames(registry, resolved.Definition, resolved.PackId))
                     : "(no pipeline registry)";
             LogDefinitionUnavailable(logger, project.Id, run.Id, run.DefinitionHash, missing);
             return Result.Failure<SdlcRun>(new DomainError(ErrorCodes.DefinitionUnavailable, DefinitionUnavailableMessage) { Details = [missing] });

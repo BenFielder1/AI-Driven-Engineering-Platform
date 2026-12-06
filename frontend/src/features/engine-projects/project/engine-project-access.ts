@@ -22,6 +22,9 @@ export const engineRoutes = {
   // FR-455: HTTP tools, with the pack's secrets on the list page.
   tools: '/engine/$id/tools',
   tool: '/engine/$id/tools/$key',
+  // FR-513: rules, with the tester on each rule's page (FR-514).
+  rules: '/engine/$id/rules',
+  rule: '/engine/$id/rules/$key',
   flows: '/engine/$id/flows',
   flow: '/engine/$id/flows/$key',
   pipelines: '/engine/$id/pipelines',

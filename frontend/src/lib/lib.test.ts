@@ -9,6 +9,8 @@ import {
   errorMessages,
   errorReasons,
   rollbackBlockedMessages,
+  ruleDiagnosticMessage,
+  ruleTestErrorMessage,
   toApiError,
 } from './errors'
 import { canInProject, canViewAdmin, isWriter, projectCapabilities } from './permissions'
@@ -116,6 +118,29 @@ describe('error reasons (FR-11)', () => {
     expect(formatRelativeTime('2026-09-01T11:59:30Z', now)).toBe('just now')
     expect(formatRelativeTime('2026-09-01T11:55:00Z', now)).toBe('5 minutes ago')
     expect(formatRelativeTime('2026-08-31T12:00:00Z', now)).toBe('yesterday')
+  })
+})
+
+describe('rule diagnostics (FR-511–FR-514)', () => {
+  it('FR514: maps every rule diagnostic the Rules editor shows, and leaves other codes to the API message', () => {
+    for (const code of ['FORMULA_SYNTAX', 'FORMULA_UNKNOWN_NAME', 'DEF_RULE_INPUT', 'RULE_EXAMPLE_FAILED', 'DEF_PARSE']) {
+      expect(ruleDiagnosticMessage(code)).toMatch(/\w/)
+    }
+    expect(ruleDiagnosticMessage('CANVAS_START')).toBeNull()
+    // FORMULA_EVAL and FORMULA_LIMIT are run-time codes with errorCode copy.
+    expect(errorMessages.FORMULA_EVAL).toMatch(/Rules page/)
+    expect(errorMessages.FORMULA_LIMIT).toMatch(/limit/)
+  })
+
+  it('FR516: maps the data source stage errors to the §6 copy', () => {
+    expect(errorMessages.FETCH_NOT_FOUND).toBe("The data source didn't find what was asked for.")
+    expect(errorMessages.FETCH_UNAVAILABLE).toBe("The data source couldn't be reached. Retry the stage.")
+  })
+
+  it('FR514: a rate-limited rule test names the wait', () => {
+    const limited = toApiError({ errorCode: 'RATE_LIMITED' }, new Response(null, { status: 429, headers: { 'Retry-After': '7' } }))
+    expect(ruleTestErrorMessage(limited)).toBe("You've run a lot of rule tests in the last minute. Wait 7 seconds, then test again.")
+    expect(ruleTestErrorMessage(new ApiError({ status: 400, errorCode: 'VALIDATION' }))).toBe(errorMessages.VALIDATION)
   })
 })
 

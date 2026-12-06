@@ -1,0 +1,86 @@
+# FR-389 (1.0.0 FR-518: converted from careers.track, which aliases it): the application_record. It is applied when the
+# person's submission is sent (with its sentAt), else not_sent (no sentAt); it carries the job's company and title, the
+# posting URL (the posting's url, else the job's applyUrl), the fit score and band, the channel and notes, and the run id.
+# A key with no value (url, sentAt, channel, notes) is left out, so the record is written as text first, its null optional
+# keys removed (a JSON string can't hold an unescaped quote, so ,"url":null only ever matches the key), then parsed.
+key: track
+type: compute
+title: Application record
+inputs:
+  job: { artifact: job, optional: true }
+  fit: { artifact: fit, optional: true }
+  posting: { artifact: job_posting, optional: true }
+  submission: { artifact: submission, optional: true }
+  run: run
+let:
+  missing: 'job == null ? "job" : fit == null ? "fit" : submission == null ? "submission" : null'
+  status: 'to_text(submission.status) == submission.status && trim(submission.status) != "" ? submission.status : null'
+  sent: 'status == "sent"'
+  sent_at: 'to_text(submission.sentAt) == submission.sentAt && trim(submission.sentAt) != "" ? submission.sentAt : null'
+  posting_url: 'to_text(posting.url) == posting.url && trim(posting.url) != "" ? posting.url : null'
+  apply_url: 'to_text(job.applyUrl) == job.applyUrl && trim(job.applyUrl) != "" ? job.applyUrl : null'
+  record: >-
+    {"status": sent ? "applied" : "not_sent",
+    "company": to_text(job.company) == job.company && trim(job.company) != "" ? job.company : "",
+    "title": to_text(job.title) == job.title && trim(job.title) != "" ? job.title : "",
+    "url": posting_url != null ? posting_url : apply_url,
+    "fitScore": fit.score == null || to_text(fit.score) == fit.score ? 0 : fit.score,
+    "band": to_text(fit.band) == fit.band && trim(fit.band) != "" ? fit.band : "",
+    "sentAt": sent ? sent_at : null,
+    "channel": to_text(submission.channel) == submission.channel && trim(submission.channel) != "" ? submission.channel : null,
+    "notes": to_text(submission.notes) == submission.notes && trim(submission.notes) != "" ? submission.notes : null,
+    "runId": run.id}
+  text: >-
+    join(split(join(split(join(split(join(split(to_text(record), ",\"url\":null"), ""), ",\"sentAt\":null"), ""),
+    ",\"channel\":null"), ""), ",\"notes\":null"), "")
+fail_when:
+  when: 'missing != null || !(status in ["sent", "not_sent"]) || (sent && sent_at == null)'
+  message: >-
+    {missing != null ? "careers.track: the run has no " + missing + "."
+    : !(status in ["sent", "not_sent"]) ? "careers.track: submission status '" + (status == null ? "" : status) + "' is neither sent nor not_sent."
+    : "careers.track: submission is sent but has no sentAt."}
+output:
+  format: indented
+  value: parse_json(text)
+examples:
+  - name: sent
+    inputs:
+      job: { company: Initech, title: Platform Engineer, applyUrl: "https://initech.example/apply" }
+      fit: { score: 94, band: strong }
+      posting: { text: x, url: "https://initech.example/jobs/42" }
+      submission: { status: sent, sentAt: "2026-12-01T10:00:00Z", channel: portal }
+      run: { id: 01900000-0000-7000-8000-0000000000aa, startedAt: "2026-11-30T09:00:00Z" }
+    findings: []
+    output:
+      status: applied
+      company: Initech
+      title: Platform Engineer
+      url: "https://initech.example/jobs/42"
+      fitScore: 94
+      band: strong
+      sentAt: "2026-12-01T10:00:00Z"
+      channel: portal
+      runId: 01900000-0000-7000-8000-0000000000aa
+  - name: not sent, with the job's apply URL and no sent time
+    inputs:
+      job: { company: Initech, title: Platform Engineer, applyUrl: "https://initech.example/apply" }
+      fit: { score: 94, band: strong }
+      submission: { status: not_sent, sentAt: "2026-12-01T10:00:00Z", notes: role filled }
+      run: { id: 01900000-0000-7000-8000-0000000000aa, startedAt: "2026-11-30T09:00:00Z" }
+    findings: []
+    output:
+      status: not_sent
+      company: Initech
+      title: Platform Engineer
+      url: "https://initech.example/apply"
+      fitScore: 94
+      band: strong
+      notes: role filled
+      runId: 01900000-0000-7000-8000-0000000000aa
+  - name: sent without a time
+    inputs:
+      job: { company: Initech, title: Platform Engineer }
+      fit: { score: 94, band: strong }
+      submission: { status: sent }
+      run: { id: 01900000-0000-7000-8000-0000000000aa, startedAt: "2026-11-30T09:00:00Z" }
+    findings: ["careers.track: submission is sent but has no sentAt."]

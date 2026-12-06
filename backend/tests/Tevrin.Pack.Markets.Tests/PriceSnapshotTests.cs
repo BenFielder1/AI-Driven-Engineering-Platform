@@ -5,7 +5,8 @@ using S = Tevrin.IntegrationTests.Pipelines.MarketsFlowSamples;
 
 namespace Tevrin.Pack.Markets.Tests;
 
-/// <summary>FR-422, §4.97: the price snapshot handler and the <c>markets.universe</c> veto (U1–U3).</summary>
+/// <summary>FR-422, §4.97: the price snapshot handler and the <c>markets.universe</c> veto (U1–U3), since 1.0.0 the
+/// <c>universe</c> rule (FR-518, invoked through <see cref="MarketsRuleHarness"/>).</summary>
 public class PriceSnapshotTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -81,20 +82,20 @@ public class PriceSnapshotTests
     [InlineData(true, "crypto", "U1: NVDA is crypto, not a US equity or ETF")]
     public void FR422_U1_an_untradable_or_non_equity_asset_is_vetoed(bool tradable, string assetClass, string finding)
     {
-        var snapshot = PriceSnapshot.Read(PriceSnapshotRules.SnapshotJson(S.Asset(tradable: tradable, assetClass: assetClass), S.History, S.Start));
+        var snapshot = PriceSnapshotRules.SnapshotJson(S.Asset(tradable: tradable, assetClass: assetClass), S.History, S.Start);
 
-        Assert.Equal([finding], PriceSnapshotRules.Universe(snapshot, DeskProfile.Read(S.DeskProfile)));
+        Assert.Equal([finding], MarketsRuleHarness.Universe(snapshot, S.DeskProfile));
     }
 
     [Fact]
     public void FR422_U2_a_restricted_symbol_and_U3_fewer_than_20_bars_are_vetoed()
     {
-        var restricted = PriceSnapshot.Read(PriceSnapshotRules.SnapshotJson(S.Asset("GME"), S.History, S.Start));
-        var short19 = PriceSnapshot.Read(S.Snapshot(bars: 19));
+        var restricted = PriceSnapshotRules.SnapshotJson(S.Asset("GME"), S.History, S.Start);
+        var short19 = S.Snapshot(bars: 19);
 
-        Assert.Equal(["U2: GME is on the desk's restricted list"], PriceSnapshotRules.Universe(restricted, DeskProfile.Read(S.DeskProfile)));
-        Assert.Equal(["U3: NVDA has 19 daily bars; at least 20 are needed"], PriceSnapshotRules.Universe(short19, DeskProfile.Default));
-        Assert.Empty(PriceSnapshotRules.Universe(PriceSnapshot.Read(S.Snapshot(bars: 20)), DeskProfile.Read(S.DeskProfile)));
+        Assert.Equal(["U2: GME is on the desk's restricted list"], MarketsRuleHarness.Universe(restricted, S.DeskProfile));
+        Assert.Equal(["U3: NVDA has 19 daily bars; at least 20 are needed"], MarketsRuleHarness.Universe(short19, null));
+        Assert.Empty(MarketsRuleHarness.Universe(S.Snapshot(bars: 20), S.DeskProfile));
     }
 
     [Fact]
@@ -127,8 +128,8 @@ public class PriceSnapshotTests
         var run = Contexts.Run();
         run[MarketsArtifacts.PriceSnapshot] = PriceSnapshotRules.SnapshotJson(S.Asset("GME"), S.History, S.Start);
 
-        var vetoed = await new UniverseGuard(new FakeInputs(run)).EvaluateAsync(Contexts.Guard("snapshot"), Ct);
-        var passed = await new UniverseGuard(new FakeInputs(Contexts.Run())).EvaluateAsync(Contexts.Guard("snapshot"), Ct);
+        var vetoed = await MarketsRuleHarness.Guard(MarketsRules.Universe, new FakeInputs(run)).EvaluateAsync(Contexts.Guard("snapshot"), Ct);
+        var passed = await MarketsRuleHarness.Guard(MarketsRules.Universe, new FakeInputs(Contexts.Run())).EvaluateAsync(Contexts.Guard("snapshot"), Ct);
 
         Assert.False(vetoed.Ok);
         Assert.Equal(["U2: GME is on the desk's restricted list"], vetoed.Reasons);

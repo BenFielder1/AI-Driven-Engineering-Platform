@@ -16,7 +16,8 @@ public static partial class PipelineDefinitionValidator
             var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (stage, at) in _allStages)
             {
-                if (!string.IsNullOrEmpty(stage.Handler) && !names.Add(stage.Handler))
+                // FR-515, FR-516: the same compute: or fetch: rule may be named by several stages (§4.120).
+                if (!string.IsNullOrEmpty(stage.Handler) && !RuleHandlers.IsRule(stage.Handler) && !names.Add(stage.Handler))
                 {
                     Add(DefinitionErrorCodes.DuplicateId, $"{at}.handler", DuplicateHandler(stage.Handler));
                 }
@@ -40,16 +41,19 @@ public static partial class PipelineDefinitionValidator
                 }
 
                 // FR-355: a map or reduce handler is a handler name too (registration is checked with the map).
-                if (stage.Map?.Handler is { Length: > 0 } mapHandler && !names.Add(mapHandler))
+                if (stage.Map?.Handler is { Length: > 0 } mapHandler && !RuleHandlers.IsRule(mapHandler) && !names.Add(mapHandler))
                 {
                     Add(DefinitionErrorCodes.DuplicateId, $"{at}.map.handler", DuplicateHandler(mapHandler));
                 }
 
-                if (stage.Reduce?.Handler is { Length: > 0 } reduceHandler && !names.Add(reduceHandler))
+                if (stage.Reduce?.Handler is { Length: > 0 } reduceHandler && !RuleHandlers.IsRule(reduceHandler) && !names.Add(reduceHandler))
                 {
                     Add(DefinitionErrorCodes.DuplicateId, $"{at}.reduce.handler", DuplicateHandler(reduceHandler));
                 }
             }
+
+            ValidateDeclaredInputs(); // FR-509: the inputs guard and handler references declare.
+            ValidateRuleReferences(); // FR-513: the rules stages name, their type and their own inputs.
         }
 
         private static string DuplicateHandler(string handler) =>

@@ -1270,6 +1270,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rules/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-520: every check kind and formula function (and list macro) with its parameters, description and an example, from the engine's own metadata (any signed-in user). */
+        get: operations["GetRuleCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/stack": {
         parameters: {
             query?: never;
@@ -1468,6 +1485,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/engine-projects/{id}/pack/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED). Lists them in key order (Viewer+). */
+        get: operations["ListPackRules"];
+        put?: never;
+        /** FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED). Adds one (Contributor+). 409 CONFLICT when the key is used, LIMIT_EXCEEDED when the pack is full. */
+        post: operations["CreatePackRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/rules/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED). One by key (Viewer+). */
+        get: operations["GetPackRule"];
+        /** FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED). Replaces one (Contributor+); send its version (409 CONFLICT when stale). */
+        put: operations["UpdatePackRule"];
+        post?: never;
+        /** FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED). Deletes one (Contributor+); version is optional (409 CONFLICT when stale, or when a pipeline still uses it). */
+        delete: operations["DeletePackRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/engine-projects/{id}/pack/flows": {
         parameters: {
             query?: never;
@@ -1640,6 +1694,23 @@ export interface paths {
         put?: never;
         /** FR-457: one call with sample arguments under §4.107 (Contributor+): status, duration and the first 4,000 characters, redacted. 400 TOOL_CALL_BLOCKED; 409 SECRET_REQUIRED (a secret with no value, or not confirmed for the host); 400 VALIDATION (arguments, or an unconfirmed destructive tool); 429 RATE_LIMITED past 10 a minute. */
         post: operations["TestPackTool"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/rules/{key}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-514: runs the rule (or the unsaved definition in the body) on sample inputs or a saved example (Contributor+): findings, the computed output (null for a check), each formula's value or error with its position, and whether a bound stopped it. Definition problems come back as diagnostics. FR-515, FR-516: a computation returns its output; a data source sends its requests for real (a saved example uses its responses). 400 VALIDATION (inputs not an object, an unknown example); 400 TOOL_CALL_BLOCKED (a data source's address isn't allowed); 409 SECRET_REQUIRED (a secret with no value, or not confirmed for the host); 404 when the rule isn't saved and no definition is sent; 429 RATE_LIMITED (a real data source test also counts against the tool tester's rate, and is audited as PACK_RULE_TESTED). */
+        post: operations["TestPackRule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4452,6 +4523,29 @@ export interface components {
         ChangeSystemRoleRequest: {
             systemRole: components["schemas"]["SystemRole"];
         };
+        /**
+         * @description FR-520: a check kind: its name, parameters, when it finds something, the values its message may insert, and an
+         *         example check (YAML) with what it finds.
+         */
+        CheckKindDto: {
+            name: string;
+            parameters: components["schemas"]["CheckParameterDto"][];
+            findingWhen: string;
+            messageValues: string[];
+            example: string;
+            exampleFinding: string;
+        };
+        /**
+         * @description FR-520: a check parameter: its name, how it is written (`formula`, `name`, `unit`,
+         *         `flag`), whether it is required, whether it is evaluated per item, and what it is.
+         */
+        CheckParameterDto: {
+            name: string;
+            type: string;
+            required: boolean;
+            perItem: boolean;
+            description: string;
+        };
         /** @enum {unknown} */
         CheckRunConclusion: "success" | "failure" | "neutral" | "cancelled" | "skipped" | "timed_out" | "action_required" | null;
         /**
@@ -4861,6 +4955,14 @@ export interface components {
             mode: components["schemas"]["UserPackPipelineMode"];
             yaml: null | string;
             canvas?: unknown;
+        };
+        /** @description FR-513: a new rule (key: lower-case kebab, 2–40 characters). Only `check` rules run until M95. */
+        CreatePackRuleRequest: {
+            key: null | string;
+            type: components["schemas"]["UserPackRuleType"];
+            title: null | string;
+            definition: null | components["schemas"]["JsonElement"];
+            examples: null | components["schemas"]["JsonElement"];
         };
         /**
          * @description FR-455: a new tool (key: lower-case kebab, 3–40 characters). `tier` defaults to the method's minimum
@@ -5858,6 +5960,27 @@ export interface components {
          * @enum {unknown}
          */
         FindingSource: "deterministic" | "agent";
+        /**
+         * @description FR-520: a catalogue function (or list macro): name, group, signature, parameters, what it returns, a description,
+         *         and an example formula with its result as JSON.
+         */
+        FormulaFunctionDto: {
+            name: string;
+            group: string;
+            signature: string;
+            parameters: components["schemas"]["FormulaParameterDto"][];
+            returns: string;
+            description: string;
+            example: string;
+            exampleResult: string;
+        };
+        /** @description FR-520: a function or macro parameter. */
+        FormulaParameterDto: {
+            name: string;
+            type: string;
+            description: string;
+            optional: boolean;
+        };
         /**
          * @description An approval gate (§4.2, FR-12–FR-15). `artifactId`, `artifactType` and `artifactVersion` identify
          *     the gated artifact (spec and plan gates). Escalation gates carry `escalationReason` and, once decided,
@@ -6945,6 +7068,42 @@ export interface components {
         PackPipelineDto: {
             id: string;
             title: string;
+        };
+        /**
+         * @description FR-513: a rule. `definition` is its JSON (`inputs`, `checks`); `examples` its tests
+         *     (`[{ name, inputs, findings }]`, not in the snapshot or its hash). `diagnostics` are the rule's current
+         *     problems: a saved rule's definition is valid, so these are the examples it fails (`RULE_EXAMPLE_FAILED`), which
+         *     keep the pack from running or being published. `usedBy` are the keys of the pipelines that name it.
+         */
+        PackRuleDto: {
+            key: string;
+            type: components["schemas"]["UserPackRuleType"];
+            title: string;
+            definition: components["schemas"]["JsonElement"];
+            examples: components["schemas"]["JsonElement"];
+            diagnostics: components["schemas"]["RuleDiagnosticDto"][];
+            usedBy: string[];
+            /** Format: uint32 */
+            version: number;
+        };
+        /**
+         * @description FR-514: a rule test. When the rule has definition problems, `diagnostics` lists them and nothing runs. Otherwise
+         *     `findings` (check order, then document order), `output` (a computation's artefact; `null` for a check),
+         *     the `trace` of each formula (at most 500 entries), the formula `error` that stopped it, whether it stopped on a
+         *     bound (`limitHit`, FR-521) and the steps it took. For a saved example, `expected` are its findings and
+         *     `passed` whether they match; otherwise `passed` is "no findings".
+         */
+        PackRuleTestResultDto: {
+            diagnostics: components["schemas"]["RuleDiagnosticDto"][];
+            findings: string[];
+            output: null | components["schemas"]["JsonElement"];
+            trace: components["schemas"]["RuleTraceEntryDto"][];
+            error: null | components["schemas"]["RuleFormulaErrorDto"];
+            limitHit: boolean;
+            /** Format: int32 */
+            steps: number;
+            expected: null | string[];
+            passed: boolean;
         };
         /**
          * @description FR-455: a pack secret, without its value. `hasValue` says whether an Owner has set one; `last4` (its last 4
@@ -9000,6 +9159,55 @@ export interface components {
          */
         RolloutStepState: "pending" | "running" | "succeeded" | "failed" | "skipped";
         /**
+         * @description FR-520: the rule catalogue: the keys every check has (`kind`, `id`, `when`, `message`), the
+         *         check kinds, the functions (catalogue order) and the list macros.
+         */
+        RuleCatalogueDto: {
+            commonCheckKeys: string[];
+            checkKinds: components["schemas"]["CheckKindDto"][];
+            functions: components["schemas"]["FormulaFunctionDto"][];
+            macros: components["schemas"]["FormulaFunctionDto"][];
+        };
+        /**
+         * @description FR-513, FR-514: a rule problem. `code` is `DEF_PARSE`, `DEF_RULE_INPUT`, `FORMULA_SYNTAX`,
+         *     `FORMULA_UNKNOWN_NAME`, `FORMULA_LIMIT` or `RULE_EXAMPLE_FAILED`; `path` is where in the rule
+         *     (`checks[0].that`, `examples.untitled`); `position` is the zero-based character offset in that formula.
+         */
+        RuleDiagnosticDto: {
+            code: string;
+            path: string;
+            message: string;
+            /** Format: int32 */
+            position: null | number;
+        };
+        /** @description A formula error: its code (`FORMULA_EVAL`, `FORMULA_LIMIT`), message and position in the formula. */
+        RuleFormulaErrorDto: {
+            code: string;
+            message: string;
+            /** Format: int32 */
+            position: null | number;
+        };
+        /** @description FR-467, FR-514: a rule's problem count on the readiness checklist (a failing example is one). */
+        RuleReadinessDto: {
+            key: string;
+            title: string;
+            /** Format: int32 */
+            errors: number;
+        };
+        /**
+         * @description FR-514: one formula evaluation: its path in the rule (`checks[0].that`), the item it was evaluated for
+         *     (`lines[1]`, or `null`), the formula, and its value (JSON; `null` with `truncated` when larger than
+         *     16 KB) or its error.
+         */
+        RuleTraceEntryDto: {
+            path: string;
+            item: null | string;
+            formula: string;
+            value: null | components["schemas"]["JsonElement"];
+            truncated: boolean;
+            error: null | components["schemas"]["RuleFormulaErrorDto"];
+        };
+        /**
          * @description FR-330: who starts and moves a pipeline's runs.
          * @enum {unknown}
          */
@@ -9629,6 +9837,17 @@ export interface components {
         /** @enum {unknown} */
         SystemRole: "user" | "admin";
         /**
+         * @description FR-514: what to test. `inputs` are the sample values by input name (a JSON object), or `example` names one of the
+         *     rule's saved examples to run (its expected findings come back as `expected`). Send `definition` (and
+         *     `type`) to test an unsaved edit, or a rule not saved yet; otherwise the saved rule runs.
+         */
+        TestPackRuleRequest: {
+            inputs: null | components["schemas"]["JsonElement"];
+            example: null | string;
+            type: null | components["schemas"]["UserPackRuleType"];
+            definition: null | components["schemas"]["JsonElement"];
+        };
+        /**
          * @description FR-457: a test call with sample `arguments` (a JSON object). A `destructive` tool's test needs
          *         `confirm: true`.
          */
@@ -9889,6 +10108,15 @@ export interface components {
             version: number;
             canvas?: unknown;
         };
+        /** @description FR-513: replace a rule's fields; the key is the route's. */
+        UpdatePackRuleRequest: {
+            type: components["schemas"]["UserPackRuleType"];
+            title: null | string;
+            definition: null | components["schemas"]["JsonElement"];
+            examples: null | components["schemas"]["JsonElement"];
+            /** Format: uint32 */
+            version: number;
+        };
         /**
          * @description FR-455, FR-522, §4.122: describe a secret, say who provides it (only `publisher` until FR-522) and, when
          *         `confirmedHosts` is given, replace the hosts its value may be sent to (at most 20).
@@ -9980,7 +10208,7 @@ export interface components {
          * @enum {unknown}
          */
         UserPackArtifactFormat: "json" | "markdown" | "text";
-        /** @description FR-452: how many of each component a user pack holds. */
+        /** @description FR-452: how many of each component a user pack holds (`rules`: FR-513, M94). */
         UserPackCountsDto: {
             /** Format: int32 */
             agents: number;
@@ -9994,6 +10222,8 @@ export interface components {
             pipelines: number;
             /** Format: int32 */
             secrets: number;
+            /** Format: int32 */
+            rules: number;
         };
         /**
          * @description FR-452: an engine project's own user pack. `slug` stays `null` until it is first published.
@@ -10035,9 +10265,11 @@ export interface components {
         UserPackPipelineMode: "canvas" | "yaml";
         /**
          * @description FR-467: whether the pack is ready. `pipelines` in key order; `unusedComponents` the agents, artefact templates,
-         *     tools and flows no pipeline uses (`kind`: `agent`, `artifact`, `tool`, `flow`);
+         *     tools, flows and rules no pipeline uses (`kind`: `agent`, `artifact`, `tool`, `flow`, `rule`);
          *     `missingSecrets` the secret names tools use that have no value. `canRun`: at least one pipeline compiles (a
          *     draft run pins the valid pipelines, FR-466); `canPublish`: every pipeline compiles and no secret is missing.
+         *     `rules` (FR-514, M94): each rule's problem count, in key order; a rule with any keeps the pack from running and
+         *     publishing (`canRun` and `canPublish` are then false).
          */
         UserPackReadinessDto: {
             pipelines: components["schemas"]["PipelineReadinessDto"][];
@@ -10046,7 +10278,13 @@ export interface components {
             unconfirmedSecretHosts: components["schemas"]["UnconfirmedSecretHostsDto"][];
             canRun: boolean;
             canPublish: boolean;
+            rules: components["schemas"]["RuleReadinessDto"][];
         };
+        /**
+         * @description FR-513 (PR 4): what a rule is.
+         * @enum {unknown}
+         */
+        UserPackRuleType: "check" | "compute" | "fetch";
         /**
          * @description FR-460: what to validate instead of the saved pipeline (an unsaved edit): `canvas` (canvas mode) or
          *         `yaml` (yaml mode). With neither, the saved pipeline is validated.
@@ -15217,6 +15455,35 @@ export interface operations {
             };
         };
     };
+    GetRuleCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleCatalogueDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetAdminStackCatalog: {
         parameters: {
             query?: never;
@@ -16648,6 +16915,352 @@ export interface operations {
             };
         };
     };
+    ListPackRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRuleDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreatePackRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePackRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRuleDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPackRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRuleDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePackRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePackRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRuleDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeletePackRule: {
+        parameters: {
+            query?: {
+                version?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListPackFlows: {
         parameters: {
             query?: never;
@@ -17845,6 +18458,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackToolTestResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    TestPackRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestPackRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRuleTestResultDto"];
                 };
             };
             /** @description Bad Request */

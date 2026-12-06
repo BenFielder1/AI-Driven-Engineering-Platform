@@ -1,4 +1,3 @@
-using System.Globalization;
 using static Tevrin.Pack.Markets.MarketsJson;
 
 namespace Tevrin.Pack.Markets;
@@ -20,7 +19,8 @@ public static class PriceSnapshotRules
 
     public const int KeptBars = 60;
 
-    /// <summary>§4.97 U3: the fewest bars the desk researches.</summary>
+    /// <summary>§4.97 U3: the fewest bars the desk researches (the <c>universe</c> rule's 20), and the closes
+    /// <c>return20d</c> spans.</summary>
     public const int MinBars = 20;
 
     /// <summary>The numeric fields a <c>price:&lt;field&gt;</c> ref may cite (§4.98), in stored order.</summary>
@@ -95,35 +95,6 @@ public static class PriceSnapshotRules
 
             w.WriteEndArray();
         });
-    }
-
-    /// <summary>§4.97: the <c>markets.universe</c> findings, in rule order; empty when the desk may research the symbol.</summary>
-    public static IReadOnlyList<string> Universe(PriceSnapshot snapshot, DeskProfile profile)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(profile);
-        var findings = new List<string>();
-        var symbol = snapshot.Symbol;
-        if (!snapshot.Tradable)
-        {
-            findings.Add($"U1: {symbol} isn't tradable");
-        }
-        else if (!string.Equals(snapshot.Class, MarketAsset.UsEquity, StringComparison.Ordinal))
-        {
-            findings.Add($"U1: {symbol} is {(snapshot.Class.Length == 0 ? "an unknown class" : snapshot.Class)}, not a US equity or ETF");
-        }
-
-        if (profile.Restricted.Contains(symbol.ToUpperInvariant(), StringComparer.Ordinal))
-        {
-            findings.Add($"U2: {symbol} is on the desk's restricted list");
-        }
-
-        if (snapshot.BarCount < MinBars)
-        {
-            findings.Add($"U3: {symbol} has {snapshot.BarCount.ToString(CultureInfo.InvariantCulture)} daily bars; at least {MinBars} are needed");
-        }
-
-        return findings;
     }
 
     private static decimal? Mean(List<decimal> closes, int window) =>

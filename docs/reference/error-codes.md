@@ -68,6 +68,19 @@ These codes aren't HTTP errors. They are the `errorCode` of a failed stage execu
 
 New validator codes are `DEF_OUTCOME_TARGET`, `DEF_OUTCOME_KIND`, `DEF_OUTCOME_METRIC` and `DEF_FOLLOWUP_REPEAT`. Guard and veto findings aren't error codes.
 
+## Codes added in 1.0.0 (rules, formulas and data sources)
+
+These codes aren't HTTP errors. They are the `errorCode` of a failed stage execution, shown in the timeline:
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `FETCH_NOT_FOUND` | stage error | A data source's request answered with a status listed as not found |
+| `FETCH_UNAVAILABLE` | stage error | A data source timed out, failed after retries, was too large or wasn't JSON |
+
+An official pack can map these two to its own codes, such as `MARKET_DATA_NOT_FOUND`. See the [Rules and formulas guide](../guides/rules-and-formulas.md).
+
+New definition diagnostics are `FORMULA_SYNTAX`, `FORMULA_UNKNOWN_NAME`, `DEF_RULE_INPUT` and `RULE_EXAMPLE_FAILED`. They are reported with a path when a rule or definition is saved or validated, not as HTTP errors. The run-time formula errors `FORMULA_EVAL` and `FORMULA_LIMIT` appear in findings, and as stage errors in a computation or data source. `SOURCE_ARTIFACT_MISSING` also fails a stage whose required rule input has no artifact.
+
 ## Families
 
 | Family | Examples |

@@ -463,7 +463,7 @@ public static partial class PipelineDefinitionValidator
                 CheckJobType(enqueue, path + ".enqueue_on_enter");
             }
 
-            if (stage.Handler is { } handler && !string.IsNullOrEmpty(handler) && !_handlers.Contains(handler))
+            if (stage.Handler is { } handler && !string.IsNullOrEmpty(handler) && !IsKnownHandler(handler))
             {
                 Add(DefinitionErrorCodes.UnknownHandler, path + ".handler", $"No pack registered stage handler '{handler}'.");
             }
@@ -529,7 +529,7 @@ public static partial class PipelineDefinitionValidator
             for (var j = 0; j < stage.Validate.Count; j++)
             {
                 var validation = stage.Validate[j];
-                if (validation.Agent is null)
+                if (validation.Agent is null && validation.Rule is null) // FR-513: a rule entry is checked with the rules
                 {
                     CheckGuard(validation.Guard!, $"{path}.validate[{j}].guard");
                 }
@@ -537,7 +537,7 @@ public static partial class PipelineDefinitionValidator
                 {
                     Add(DefinitionErrorCodes.Parse, $"{path}.validate[{j}]", "A 'validate' entry needs exactly one of 'guard' and 'agent'.");
                 }
-                else
+                else if (validation.Agent is not null)
                 {
                     // FR-350: a validator agent is one the stage binds under 'agents:'.
                     CheckBoundAgent(stage, validation.Agent, $"{path}.validate[{j}].agent");

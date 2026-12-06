@@ -1,24 +1,60 @@
 import { http, HttpResponse } from 'msw'
 
 import type { Schemas } from '../../api/client'
-import { readCanvasDocument, type CanvasDocument } from '../../engine/canvas/editor/canvas-document'
+import { isRuleEntry, nodeRuleKeys, takesRequires, readCanvasDocument, type CanvasDocument, type CanvasNode, type CheckEntry } from '../../engine/canvas/editor/canvas-document'
 import { secretNamesIn } from '../../features/pack-builder/tools/tool-model'
 import { problem } from './problem'
 import { access, record } from './projects'
-import type { MockPipeline, StoredUserPack } from './user-pack-store'
+import type { MockPipeline, MockRule, StoredUserPack } from './user-pack-store'
 
 /**
  * FR-459, FR-460, FR-467 (M92): the mock of `…/pack/pipelines/{key}/validate` and of the pack readiness. A canvas
  * document gets the §4.106 structural checks (CanvasAnalysis: start, unreachable, cycle, dead end, edges) and the
  * pack-reference checks, with the backend's messages; a yaml pipeline has one error when the test lists it as `broken`.
+ * FR-513, FR-515, FR-516 (M95): rule entries on a node (`{ rule }` in validators, veto and requires) and Compute and
+ * Data source nodes are checked as CanvasAnalysis.Rules does (unknown rule, wrong type, missing rule or output), and a
+ * rule node with no inputs of its own reads its rule's required artefacts (CANVAS_INPUT at `data.rule`).
  */
 
 type Diagnostic = Schemas['PipelineDiagnosticDto']
 
 const diag = (code: string, path: string, message: string, nodeId: string | null = null, edgeId: string | null = null): Diagnostic => ({ code, path, message, nodeId, edgeId })
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/**
+ * FR-515, FR-516: the artefacts a rule reads (`inputs: { name: { artifact, optional? } }`): by default the required ones
+ * (a rule node's default inputs); with `requiredOnly` false also optional ones and `{ validator_warnings: <artifact> }`
+ * (what UserPackUsage counts as used).
+ */
+export function ruleArtefacts(rule: Pick<MockRule, 'definition'> | undefined, requiredOnly = true): string[] {
+  const inputs = isRecord(rule?.definition) && isRecord(rule.definition.inputs) ? Object.values(rule.definition.inputs) : []
+  const keys = inputs.flatMap((source) => {
+    if (!isRecord(source)) {
+      return []
+    }
+    if (typeof source.artifact === 'string') {
+      return requiredOnly && source.optional === true ? [] : [source.artifact]
+    }
+    return !requiredOnly && typeof source.validator_warnings === 'string' ? [source.validator_warnings] : []
+  })
+  return [...new Set(keys)]
+}
+
+/** As CanvasAnalysis.InputsOf: a node's inputs, or a compute or fetch node's rule's required artefacts when it has none. */
+function inputsOf(node: CanvasNode, rules: readonly MockRule[]): { keys: string[]; fromRule: boolean } {
+  const own = node.data.inputs ?? []
+  if (own.length > 0 || (node.type !== 'compute' && node.type !== 'fetch') || !node.data.rule) {
+    return { keys: own, fromRule: false }
+  }
+  return { keys: ruleArtefacts(rules.find((r) => r.key === node.data.rule)), fromRule: true }
+}
+
+const ruleTypeWords = { compute: "a Compute node runs a 'compute' rule", fetch: "a Data source node runs a 'fetch' rule", check: "a validator, veto or requirement names a 'check' rule" } as const
+
 /** §4.106's structural diagnostics and the user-pack references of one canvas document. */
-export function canvasDiagnostics(doc: CanvasDocument, pack: Pick<StoredUserPack, 'agents' | 'artifacts' | 'flows'>): Diagnostic[] {
+export function canvasDiagnostics(doc: CanvasDocument, pack: Pick<StoredUserPack, 'agents' | 'artifacts' | 'flows'> & { rules?: MockRule[] }): Diagnostic[] {
+  const rules = pack.rules ?? []
   const out: Diagnostic[] = []
   const index = new Map(doc.nodes.map((n, i) => [n.id, i]))
   const byId = new Map(doc.nodes.map((n) => [n.id, n]))
@@ -30,10 +66,54 @@ export function canvasDiagnostics(doc: CanvasDocument, pack: Pick<StoredUserPack
         out.push(diag('DEF_USER_PACK_REFERENCE', `nodes[${String(i)}].data.${field}`, `'${key}' isn't one of this pack's ${noun}.`, n.id))
       }
     }
+    const rule = (field: string, key: string, type: keyof typeof ruleTypeWords) => {
+      const found = rules.find((r) => r.key === key)
+      if (!found) {
+        out.push(diag('DEF_USER_PACK_REFERENCE', `nodes[${String(i)}].data.${field}`, `'${key}' isn't one of this pack's rules.`, n.id))
+      } else if (found.type !== type) {
+        out.push(diag('DEF_RULE_INPUT', `nodes[${String(i)}].data.${field}`, `Rule '${key}' is a '${found.type}' rule; ${ruleTypeWords[type]}.`, n.id))
+      }
+    }
+    const checks = (field: 'validators' | 'veto' | 'requires', list: readonly CheckEntry[] | undefined) => {
+      ;(list ?? []).forEach((c, k) => {
+        if (isRuleEntry(c)) {
+          rule(`${field}[${String(k)}].rule`, c.rule, 'check')
+        } else {
+          ref(`${field}[${String(k)}]`, c, pack.agents, 'agents')
+        }
+      })
+    }
     if (n.type === 'agent') {
       ref('agent', n.data.agent, pack.agents, 'agents')
       ref('output', n.data.output, pack.artifacts, 'artefact templates')
+      checks('validators', n.data.validators)
+      checks('veto', n.data.veto)
+      checks('requires', n.data.requires)
     }
+    if (n.type === 'compute' || n.type === 'fetch') {
+      if (n.data.rule) {
+        rule('rule', n.data.rule, n.type)
+      } else {
+        const what = n.type === 'fetch' ? "the data source ('fetch' rule)" : "the computation ('compute' rule)"
+        out.push(diag('DEF_PARSE', `nodes[${String(i)}].data.rule`, `Choose ${what} this node runs.`, n.id))
+      }
+      if (n.data.output) {
+        ref('output', n.data.output, pack.artifacts, 'artefact templates')
+      } else {
+        out.push(diag('DEF_PARSE', `nodes[${String(i)}].data.output`, 'Choose the artefact this node writes.', n.id))
+      }
+      checks('requires', n.data.requires)
+    }
+    // As CanvasDocumentReader: check entries a node type doesn't compile are DEF_PARSE (validators and veto on agents
+    // only; requires on agent, compute and fetch nodes).
+    const notHere = (field: 'validators' | 'veto' | 'requires', applies: boolean) => {
+      if (!applies && (n.data[field] ?? []).length > 0) {
+        out.push(diag('DEF_PARSE', `nodes[${String(i)}].data.${field}`, `A ${n.type} node has no '${field}'; remove them or move them to an agent node.`, n.id))
+      }
+    }
+    notHere('validators', n.type === 'agent')
+    notHere('veto', n.type === 'agent')
+    notHere('requires', takesRequires(n.type))
     if (n.type === 'flow') {
       ref('flow', n.data.flow, pack.flows, 'flows')
     }
@@ -101,6 +181,40 @@ export function canvasDiagnostics(doc: CanvasDocument, pack: Pick<StoredUserPack
       }
     }
   }
+  // CANVAS_INPUT (compute and fetch nodes): an artefact no node before it produces, that isn't an input or project-scoped.
+  const reaches = (from: string, to: string) => {
+    const seen = new Set<string>()
+    const stack = [from]
+    while (stack.length > 0) {
+      const id = stack.pop() ?? ''
+      for (const e of success.filter((x) => x.source === id)) {
+        if (e.target === to) {
+          return true
+        }
+        if (!seen.has(e.target)) {
+          seen.add(e.target)
+          stack.push(e.target)
+        }
+      }
+    }
+    return false
+  }
+  doc.nodes.forEach((n, i) => {
+    if (n.type !== 'compute' && n.type !== 'fetch') {
+      return
+    }
+    const { keys, fromRule } = inputsOf(n, rules)
+    keys.forEach((key, k) => {
+      const template = pack.artifacts.find((t) => t.key === key)
+      if (!template || template.input || template.scope === 'project') {
+        return
+      }
+      if (!doc.nodes.some((m) => m !== n && m.data.output === key && reaches(m.id, n.id))) {
+        const field = fromRule ? 'data.rule' : `data.inputs[${String(k)}]`
+        out.push(diag('CANVAS_INPUT', `nodes[${String(i)}].${field}`, `No node before '${n.id}' produces '${key}', and it isn't an input (input: true) or a project artefact.`, n.id))
+      }
+    })
+  })
   for (const n of nonEnds.filter((x) => !success.some((e) => e.source === x.id))) {
     out.push(diag('CANVAS_DEAD_END', at(n.id), `'${n.id}' has no success edge; connect it to the next node or an end.`, n.id))
   }
@@ -123,11 +237,22 @@ export function pipelineDiagnostics(pack: StoredUserPack, p: MockPipeline, unsav
   return pack.broken.includes(p.key) ? [diag('DEF_REFERENCE', 'stages[0].agent', "Stage 'draft' uses agent 'writer', which the pack doesn't have.")] : []
 }
 
-/** Whether a pipeline names component `key` (a yaml word, or a canvas node's settings). */
-export function pipelineNames(p: MockPipeline, key: string): boolean {
+/**
+ * Whether a pipeline names component `key` (a yaml word, or a canvas node's settings), as UserPackUsage: a canvas node's
+ * agents, artefacts and flow, its rules (FR-513: `{ rule }` entries, a Compute or Data source node's rule) and, with
+ * `rules`, the artefacts those rules read.
+ */
+export function pipelineNames(p: MockPipeline, key: string, rules: readonly MockRule[] = []): boolean {
   if (p.mode === 'canvas') {
-    return readCanvasDocument(p.canvas).nodes.some((n) =>
-      [n.data.agent, n.data.output, n.data.approves, n.data.flow, n.data.branchOutput, ...(n.data.inputs ?? []), ...(n.data.validators ?? []), ...(n.data.veto ?? []), ...Object.values(n.data.branchOutputs ?? {})].includes(key),
+    const nodes = readCanvasDocument(p.canvas).nodes
+    const named = new Set(nodes.flatMap(nodeRuleKeys))
+    const ruleReads = rules.filter((r) => named.has(r.key)).flatMap((r) => ruleArtefacts(r, false))
+    return (
+      named.has(key) ||
+      ruleReads.includes(key) ||
+      nodes.some((n) =>
+        [n.data.agent, n.data.output, n.data.approves, n.data.flow, n.data.branchOutput, ...(n.data.inputs ?? []), ...(n.data.validators ?? []), ...(n.data.veto ?? []), ...Object.values(n.data.branchOutputs ?? {})].includes(key),
+      )
     )
   }
   return p.yaml !== null && new RegExp(`(^|[^a-z0-9_-])${key}($|[^a-z0-9_-])`, 'm').test(p.yaml)
@@ -141,7 +266,7 @@ const hostOf = (url: string) => /^https:\/\/([^/?#:]+)/i.exec(url)?.[1]?.toLower
 /** FR-467, as UserPackReadiness: per-pipeline counts, unused components, missing secrets, unconfirmed hosts. */
 export function packReadiness(pack: StoredUserPack): Schemas['UserPackReadinessDto'] {
   const pipelines = pack.pipelines.map((p) => ({ key: p.key, title: p.title, mode: p.mode, errors: pipelineDiagnostics(pack, p).length, warnings: 0 }))
-  const used = (key: string) => pack.pipelines.some((p) => pipelineNames(p, key))
+  const used = (key: string) => pack.pipelines.some((p) => pipelineNames(p, key, pack.rules))
   const usedFlows = pack.flows.filter((f) => used(f.key))
   const flowNames = (key: string) => usedFlows.some((f) => JSON.stringify(f.config).includes(`"${key}"`))
   const usedAgents = pack.agents.filter((a) => used(a.key) || flowNames(a.key))
@@ -173,6 +298,8 @@ export function packReadiness(pack: StoredUserPack): Schemas['UserPackReadinessD
     unusedComponents,
     missingSecrets,
     unconfirmedSecretHosts,
+    // FR-514: user-packs.ts adds the rules (withRules).
+    rules: [],
     canRun,
     canPublish: canRun && pipelines.every((p) => p.errors === 0) && missingSecrets.length === 0,
   }

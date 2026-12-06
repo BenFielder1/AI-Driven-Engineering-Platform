@@ -153,6 +153,12 @@ export const errorMessages = {
     "The agent's conversation grew past 1 MB while waiting for a tool approval, so the stage failed. Shorten its inputs or split the stage.",
   EXTERNAL_ACTION_REJECTED:
     "The external action was rejected, so nothing was sent and the stage failed.",
+  // 1.0.0 §4.117, FR-510, FR-521: run-time formula errors (a check's finding, or a computation's or data source's stage error).
+  FORMULA_EVAL: "A rule's formula couldn't be worked out. Check the rule with its examples on the Rules page.",
+  FORMULA_LIMIT: "A rule's formula went over a size, step or time limit. Simplify the rule or its inputs.",
+  // 1.0.0 §6, FR-516: a data source's stage errors (a status listed as not found; a timeout, retries, size or non-JSON).
+  FETCH_NOT_FOUND: "The data source didn't find what was asked for.",
+  FETCH_UNAVAILABLE: "The data source couldn't be reached. Retry the stage.",
   // Market data adapters (0.9.0 FR-408, FR-419): stage errors of the forecasting and markets packs.
   MARKET_DATA_UNAVAILABLE: "Market data couldn't be loaded. Check the market data settings, then retry the stage.",
   MARKET_DATA_NOT_FOUND: "That market or symbol wasn't found.",

@@ -21,7 +21,7 @@ public sealed class PackArchiveTests
             ("../x", Text("x")));
 
         var files = PackArchive.ReadZip("pack.zip", zip);
-        var plan = PackImportPlanner.Plan(UserPackContent.Empty, PackImportReader.Read(files));
+        var plan = PackImportPlanner.Plan(UserPackContent.Empty, PackImportReader.Read(files), TestContext.Current.CancellationToken);
 
         Assert.Equal(["agents/big.md", "notes.txt", "../x"], files.Problems.Select(p => p.Path));
         Assert.Equal(3, plan.Problems.Count);

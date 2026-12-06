@@ -1,5 +1,6 @@
 using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Packs.Canvas;
+using Tevrin.Engine.Domain.Rules;
 using Tevrin.Engine.Runtime.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Packs;
@@ -11,7 +12,10 @@ namespace Tevrin.Engine.Runtime.Packs;
 /// <c>canvas</c> pipeline (M92) uses what its nodes name, read from the document even when it doesn't compile: agents
 /// (a node's agent, validators and veto agents, and the agents of the flows it places), flows, artefact templates, and
 /// the tools of those agents (the compiler offers each agent its own tools). An agent a flow arranges is used by that
-/// flow (FR-458), and a tool an agent may call by that agent (FR-455).
+/// flow (FR-458), and a tool an agent may call by that agent (FR-455). A rule (FR-513, M94) is used by the <c>yaml</c>
+/// pipelines that name it (<c>rule:</c> in <c>validate</c>, <c>requires</c>, <c>veto</c>, a conversation's <c>stop</c> or an
+/// aggregate's <c>disagreement</c>, and <c>compute:</c> or <c>fetch:</c> where a handler is), and (M95) by the <c>canvas</c>
+/// pipelines whose nodes name it (a validator, veto or requirement <c>{ rule }</c>, a Compute or Data source node's rule).
 /// </summary>
 public static class UserPackUsage
 {
@@ -74,6 +78,7 @@ public static class UserPackUsage
             users.AddPipeline(PackComponentKind.Agent, agents, pipeline.Key);
             users.AddPipeline(PackComponentKind.ArtifactTemplate, definition.Artifacts.Select(a => a.Key), pipeline.Key);
             users.AddPipeline(PackComponentKind.Tool, tools, pipeline.Key);
+            users.AddPipeline(PackComponentKind.Rule, UserPackRules.NamedBy(definition), pipeline.Key);
         }
 
         foreach (var flow in content.Flows.OrderBy(f => f.Key, StringComparer.Ordinal))
@@ -98,16 +103,27 @@ public static class UserPackUsage
 
         var flowKeys = document.Nodes.Select(n => n.Type == CanvasNodeType.Flow ? n.Data.Flow : null).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var agents = document.Nodes
-            .SelectMany(n => (n.Data.Agent is { } a && n.Type == CanvasNodeType.Agent ? [a] : Array.Empty<string>()).Concat(n.Data.Validators).Concat(n.Data.Veto))
+            .Where(n => n.Type == CanvasNodeType.Agent) // only an agent node runs an agent or has validators and veto agents
+            .SelectMany(n => (n.Data.Agent is { } a ? [a] : Array.Empty<string>()).Concat(n.Data.CheckAgents))
             .Concat(content.Flows.Where(f => flowKeys.Contains(f.Key)).SelectMany(UserPackFlows.AgentsOf))
             .ToHashSet(StringComparer.Ordinal);
+        var rules = document.Nodes.SelectMany(n => n.RuleKeys).ToHashSet(StringComparer.Ordinal);
+
+        // The compiled definition also declares the artefacts its rules read (M95), so those are used as a yaml pipeline's are.
+        var ruleTemplates = content.Rules.Where(r => rules.Contains(r.Key))
+            .Select(r => RuleParser.Parse(r.Key, r.Type, r.Definition).Rule)
+            .SelectMany(r => r?.Inputs?.Entries ?? [])
+            .Select(i => i.Artifact)
+            .OfType<string>();
         var templates = document.Nodes.SelectMany(n =>
-            n.Data.Inputs.Concat(n.Data.BranchOutputs.Values).Concat(new[] { n.Data.Output, n.Data.Approves, n.Data.BranchOutput }.OfType<string>()));
+            n.Data.Inputs.Concat(n.Data.BranchOutputs.Values).Concat(new[] { n.Data.Output, n.Data.Approves, n.Data.BranchOutput }.OfType<string>()))
+            .Concat(ruleTemplates);
         var tools = content.Agents.Where(a => agents.Contains(a.Key)).SelectMany(a => a.Tools);
         users.AddPipeline(PackComponentKind.Agent, agents.Order(StringComparer.Ordinal), pipeline.Key);
         users.AddPipeline(PackComponentKind.ArtifactTemplate, templates, pipeline.Key);
         users.AddPipeline(PackComponentKind.Tool, tools, pipeline.Key);
         users.AddPipeline(PackComponentKind.Flow, flowKeys, pipeline.Key);
+        users.AddPipeline(PackComponentKind.Rule, rules.Order(StringComparer.Ordinal), pipeline.Key);
     }
 }
 

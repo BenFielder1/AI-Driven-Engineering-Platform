@@ -237,6 +237,11 @@ public static partial class HttpToolRules
                 return Failure($"'{name}' must be text, a number or true/false.");
             }
 
+            if (IsDotSegment(text))
+            {
+                return Failure($"'{name}' can't be '{text}': a URL path or query value of '.' or '..' is refused.");
+            }
+
             path.Append(url.PathAndQuery, last, match.Index - last).Append(Uri.EscapeDataString(text));
             last = match.Index + match.Length;
         }
@@ -452,6 +457,52 @@ public static partial class HttpToolRules
         }
 
         return null;
+    }
+
+    /// <summary>FR-516: why a data source may not set header <paramref name="name"/> (an invalid name, or one §4.107 rule 3's
+    /// list forbids), or <c>null</c>.</summary>
+    public static string? HeaderNameProblem(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (!HeaderName().IsMatch(name))
+        {
+            return $"'{name}' isn't a valid header name.";
+        }
+
+        return ForbiddenHeaders.Contains(name, StringComparer.OrdinalIgnoreCase) || name.StartsWith("proxy-", StringComparison.OrdinalIgnoreCase)
+            ? $"The header '{name}' can't be set."
+            : null;
+    }
+
+    /// <summary>FR-516: the <c>{name}</c> placeholders of <paramref name="template"/> (in order of appearance, each once).</summary>
+    public static IReadOnlyList<string> PlaceholdersOf(string template)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        return [.. Placeholder().Matches(template).Select(m => m.Groups["name"].Value).Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <summary>§4.120, §4.107: a value of <c>.</c> or <c>..</c>, which percent-encoding leaves as is and a URL would read as a
+    /// path segment; a placeholder may not take one.</summary>
+    public static bool IsDotSegment(string value) => value is "." or "..";
+
+    /// <summary>FR-516: <paramref name="template"/> with each <c>{name}</c> replaced by its percent-encoded value from
+    /// <paramref name="values"/>, or the first placeholder with no value.</summary>
+    public static (string? Filled, string? Missing) Fill(string template, IReadOnlyDictionary<string, string> values)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        ArgumentNullException.ThrowIfNull(values);
+        string? missing = null;
+        var filled = Placeholder().Replace(template, m =>
+        {
+            if (values.TryGetValue(m.Groups["name"].Value, out var value))
+            {
+                return Uri.EscapeDataString(value);
+            }
+
+            missing ??= m.Groups["name"].Value;
+            return string.Empty;
+        });
+        return missing is null ? (filled, null) : (null, missing);
     }
 
     private static Result<HttpToolRequestPlan> Failure(string message) =>

@@ -4,7 +4,8 @@ using Tevrin.Engine.Domain.Pipelines;
 namespace Tevrin.Pack.Careers.Tests;
 
 /// <summary>FR-383, §4.79: fit evidence (E1–E3), the deterministic score and bands, and the threshold veto (F1, F2), with
-/// examples A and B.</summary>
+/// examples A and B. FR-518: the fit score and threshold are the <c>fit-score</c> and <c>fit-threshold</c> rules now,
+/// invoked through <see cref="CareersRuleHarness"/>; the evidence check stays compiled (D-1.0.0-58).</summary>
 public class FitRulesTests
 {
     private static Job JobOf(params (string Id, bool Must)[] requirements) =>
@@ -28,12 +29,12 @@ public class FitRulesTests
     {
         var (job, assessment) = ExampleA();
 
-        var fit = FitRules.Score(job, assessment);
+        var fit = CareersRuleHarness.FitScore(job, assessment);
 
         Assert.Equal((50, FitBands.Weak), (fit.Score, fit.Band));
         Assert.Equal((2, 1, 2), (fit.Met, fit.Partial, fit.Missing));
         Assert.Equal(["r3"], fit.MustMissing);
-        Assert.Equal(["F1: fit 50 is below your threshold 60"], FitRules.Threshold(fit, SearchProfile.Default, ignoreFitThreshold: false));
+        Assert.Equal(["F1: fit 50 is below your threshold 60"], CareersRuleHarness.FitThreshold(fit, SearchProfile.Default, ignoreFitThreshold: false));
     }
 
     [Fact]
@@ -41,11 +42,11 @@ public class FitRulesTests
     {
         var (job, assessment) = ExampleB();
 
-        var fit = FitRules.Score(job, assessment);
+        var fit = CareersRuleHarness.FitScore(job, assessment);
 
         Assert.Equal((94, FitBands.Strong), (fit.Score, fit.Band));
         Assert.Empty(fit.MustMissing);
-        Assert.Empty(FitRules.Threshold(fit, SearchProfile.Default, false));
+        Assert.Empty(CareersRuleHarness.FitThreshold(fit, SearchProfile.Default, false));
     }
 
     [Theory]
@@ -57,7 +58,7 @@ public class FitRulesTests
     [InlineData(40, "weak")]
     [InlineData(39, "poor")]
     [InlineData(0, "poor")]
-    public void FR383_bands(int score, string band) => Assert.Equal(band, FitRules.Band(score));
+    public void FR383_bands(int score, string band) => Assert.Equal(band, CareersRuleHarness.FitBand(score));
 
     [Fact]
     public void FR383_a_missing_must_caps_the_band_at_weak_without_changing_the_score()
@@ -66,7 +67,7 @@ public class FitRulesTests
         var job = JobOf([("m", true), .. Enumerable.Range(1, 9).Select(i => ($"n{i}", false))]);
         var assessment = AssessmentOf([("m", MatchLevel.Missing), .. Enumerable.Range(1, 9).Select(i => ($"n{i}", MatchLevel.Met))]);
 
-        var fit = FitRules.Score(job, assessment);
+        var fit = CareersRuleHarness.FitScore(job, assessment);
 
         Assert.Equal((75, FitBands.Weak), (fit.Score, fit.Band));
         Assert.Equal(["m"], fit.MustMissing);
@@ -77,13 +78,13 @@ public class FitRulesTests
     {
         // must met (3) + nice partial (0.5) over 3 + 1 + 1 + 1 = 6 → 58.33 → 58; the unmatched nices are missing.
         var job = JobOf(("r1", true), ("r2", false), ("r3", false), ("r4", false));
-        var fit = FitRules.Score(job, AssessmentOf(("r1", MatchLevel.Met), ("r2", MatchLevel.Partial)));
+        var fit = CareersRuleHarness.FitScore(job, AssessmentOf(("r1", MatchLevel.Met), ("r2", MatchLevel.Partial)));
         Assert.Equal((58, 2), (fit.Score, fit.Missing));
 
-        Assert.Equal(50, FitRules.Score(JobOf(("r1", false)), AssessmentOf(("r1", MatchLevel.Partial))).Score);
+        Assert.Equal(50, CareersRuleHarness.FitScore(JobOf(("r1", false)), AssessmentOf(("r1", MatchLevel.Partial))).Score);
 
         // 1.5 / 4 = 37.5 → 38 (half up), band poor.
-        Assert.Equal(38, FitRules.Score(JobOf(("a", false), ("b", false), ("c", false), ("d", false)),
+        Assert.Equal(38, CareersRuleHarness.FitScore(JobOf(("a", false), ("b", false), ("c", false), ("d", false)),
             AssessmentOf(("a", MatchLevel.Met), ("b", MatchLevel.Partial))).Score);
     }
 
@@ -94,9 +95,9 @@ public class FitRulesTests
 
         Assert.Equal(
             ["F1: fit 70 is below your threshold 75", "F2: deal breaker \"no relocation\": the job requires moving to Berlin"],
-            FitRules.Threshold(fit, new SearchProfile(75), false));
-        Assert.Equal(["F2: deal breaker \"no relocation\": the job requires moving to Berlin"], FitRules.Threshold(fit, SearchProfile.Default, false));
-        Assert.Empty(FitRules.Threshold(fit, new SearchProfile(75), ignoreFitThreshold: true));
+            CareersRuleHarness.FitThreshold(fit, new SearchProfile(75), false));
+        Assert.Equal(["F2: deal breaker \"no relocation\": the job requires moving to Berlin"], CareersRuleHarness.FitThreshold(fit, SearchProfile.Default, false));
+        Assert.Empty(CareersRuleHarness.FitThreshold(fit, new SearchProfile(75), ignoreFitThreshold: true));
         Assert.Equal(60, SearchProfile.Read("""{ "locale": "en-GB" }""").MinFitScore);
     }
 
@@ -157,7 +158,7 @@ public class FitRulesTests
             """;
         var inputs = new FakeInputs(new() { [CareersArtifacts.Job] = CareersSamples.Job, [CareersArtifacts.FitAssessment] = Assessment });
 
-        var result = await new FitScoreHandler(inputs).ExecuteAsync(CareersSamples.Handler(runId, "score"), TestContext.Current.CancellationToken);
+        var result = await CareersRuleHarness.Handler(CareersRules.FitScore, inputs).ExecuteAsync(CareersSamples.Handler(runId, "score"), TestContext.Current.CancellationToken);
 
         Assert.Equal(StageHandlerOutcome.Completed, result.Outcome);
         // (3 + 0 + 0.5) / 7 = 50 → weak.
@@ -168,8 +169,21 @@ public class FitRulesTests
                 """),
             JsonNode.Parse(result.Output!)), result.Output);
         Assert.All(inputs.Reads, r => Assert.Equal(runId, r.RunId));
-        Assert.Equal(result.Output, (await new FitScoreHandler(inputs).ExecuteAsync(CareersSamples.Handler(runId, "score"), TestContext.Current.CancellationToken)).Output);
-        Assert.Equal(StageHandlerOutcome.Failed, (await new FitScoreHandler(new FakeInputs([])).ExecuteAsync(CareersSamples.Handler(runId, "score"), TestContext.Current.CancellationToken)).Outcome);
+        Assert.Equal(result.Output, (await CareersRuleHarness.Handler(CareersRules.FitScore, inputs).ExecuteAsync(CareersSamples.Handler(runId, "score"), TestContext.Current.CancellationToken)).Output);
+        Assert.Equal(StageHandlerOutcome.Failed, (await CareersRuleHarness.Handler(CareersRules.FitScore, new FakeInputs([])).ExecuteAsync(CareersSamples.Handler(runId, "score"), TestContext.Current.CancellationToken)).Outcome);
+    }
+
+    /// <summary>FR-518 (1.0.0): the <c>fit-score</c> rule fails a run missing an artifact with 0.9.0's handler message.</summary>
+    [Fact]
+    public async Task FR518_fit_score_without_an_artifact_fails_with_the_0_9_0_message()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var noJob = await CareersRuleHarness.Handler(CareersRules.FitScore, new FakeInputs([])).ExecuteAsync(CareersSamples.Handler(Guid.CreateVersion7(), "score"), ct);
+        var noAssessment = await CareersRuleHarness.Handler(CareersRules.FitScore, new FakeInputs(new() { [CareersArtifacts.Job] = CareersSamples.Job }))
+            .ExecuteAsync(CareersSamples.Handler(Guid.CreateVersion7(), "score"), ct);
+
+        Assert.Equal((StageHandlerOutcome.Failed, "careers.fit-score: the run has no job."), (noJob.Outcome, noJob.Message));
+        Assert.Equal((StageHandlerOutcome.Failed, "careers.fit-score: the run has no fit_assessment."), (noAssessment.Outcome, noAssessment.Message));
     }
 
     [Fact]
@@ -180,9 +194,9 @@ public class FitRulesTests
         var vetoed = new FakeInputs(new() { [CareersArtifacts.Fit] = Weak, [CareersArtifacts.SearchProfile] = """{ "minFitScore": 60 }""", [CareersArtifacts.JobPosting] = """{ "text": "x" }""" });
         var ignored = new FakeInputs(new() { [CareersArtifacts.Fit] = Weak, [CareersArtifacts.JobPosting] = """{ "text": "x", "ignoreFitThreshold": true }""" });
 
-        Assert.Equal(["F1: fit 50 is below your threshold 60"], (await new FitThresholdGuard(vetoed).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "score"), ct)).Reasons);
-        Assert.True((await new FitThresholdGuard(ignored).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "score"), ct)).Ok);
-        Assert.True((await new FitThresholdGuard(new FakeInputs(new() { [CareersArtifacts.Fit] = CareersSamples.Fit })).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "score"), ct)).Ok);
-        Assert.False((await new FitThresholdGuard(new FakeInputs([])).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "score"), ct)).Ok);
+        Assert.Equal(["F1: fit 50 is below your threshold 60"], (await CareersRuleHarness.Guard(CareersRules.FitThreshold, vetoed).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "score"), ct)).Reasons);
+        Assert.True((await CareersRuleHarness.Guard(CareersRules.FitThreshold, ignored).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "score"), ct)).Ok);
+        Assert.True((await CareersRuleHarness.Guard(CareersRules.FitThreshold, new FakeInputs(new() { [CareersArtifacts.Fit] = CareersSamples.Fit })).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "score"), ct)).Ok);
+        Assert.False((await CareersRuleHarness.Guard(CareersRules.FitThreshold, new FakeInputs([])).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "score"), ct)).Ok);
     }
 }

@@ -12,17 +12,26 @@ The market research desk pack (`markets`) runs on the [pipeline engine](pipeline
 
 ## The pipeline
 
+**Rules and compiled code.** In 1.0.0 two items became [rules](rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Markets/Rules/`. `market-research` is now version 2 and names them directly.
+
+| Item | Now | Kind | File |
+| --- | --- | --- | --- |
+| `universe` | rule | check | `universe.rule.yaml` |
+| `record` | rule | compute | `record.rule.yaml` |
+
+A run pinned to the 0.9.0 definition (version 1) uses the old `markets.universe` and `markets.record` names. Each resolves through an alias to its rule, with the same findings and the same bytes. The other items (`price-snapshot`, `case-grounding`, `risk-limits` and `grade`) are still compiled and unchanged. The Alpaca adapter is still the compiled host adapter.
+
 `market-research` is engine-controlled and runs many at once (`concurrency: { runs: many }`). It starts manually or from a signed webhook (input `research_request`). Its modes are `strict`, `advisory` (the default) and `autonomous`.
 
 | # | Stage | Kind | Reads | Writes | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `snapshot` | handler `markets.price-snapshot` | `research_request` and Alpaca | `price_snapshot` | needs `research_request`; the veto `markets.universe` (U1–U3) ends the run `vetoed` |
+| 1 | `snapshot` | handler `markets.price-snapshot` | `research_request` and Alpaca | `price_snapshot` | needs `research_request`; the veto rule `universe` (U1–U3) ends the run `vetoed` |
 | 2 | `scan` | agent `scanner` | `research_request`, `price_snapshot`, `desk_profile` | `scan` | grounded (C1–C3); 3 attempts, then an escalation |
 | 3 | `cases` | parallel: `bull` (agent `bull-analyst`) and `bear` (agent `bear-analyst`) | `scan`, `price_snapshot`, `research_request` | `bull_case`, `bear_case` | grounded; 3 attempts each, then the group fails; earlier lessons injected |
 | 4 | `rebuttals` | parallel: `bull_rebut` (agent `bull-rebuttal`) and `bear_rebut` (agent `bear-rebuttal`) | both cases, `price_snapshot`, `research_request` | `bull_rebuttal`, `bear_rebuttal` | grounded; both share the `markets.rebuttal` prompt |
 | 5 | `propose` | agent `portfolio-manager` | the scan, the four cases and rebuttals, `price_snapshot`, `desk_profile`, `portfolio` | `proposal` | the risk limits (K1–K5) are checked, 3 attempts then an escalation; the `risk-manager` veto ends the run `vetoed` |
 | 6 | `review` | gate `decision_review` (strict mode only) | `proposal` | | rejecting sends it back to `propose` (at most 3 times) |
-| 7 | `record` | handler `markets.record` | `proposal`, `price_snapshot`, `research_request` | `decision_record` | |
+| 7 | `record` | computation (rule) `record` | `proposal`, `price_snapshot`, `research_request` | `decision_record` | |
 
 After the run completes, two follow-ups run outside the main flow:
 
@@ -81,7 +90,7 @@ Every output is JSON and locks automatically.
 
 For example, 20 closes rising from 100 to 119 give `sma20` 109.50 and `return20d` 19.0.
 
-Then the `markets.universe` veto checks it. Any finding ends the run `vetoed` before an agent runs:
+Then the `universe` rule (a check, used as a veto) checks it. Any finding ends the run `vetoed` before an agent runs:
 
 | Rule | Vetoes when |
 | --- | --- |

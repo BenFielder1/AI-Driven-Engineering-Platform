@@ -75,8 +75,8 @@ public sealed class CanvasExpressibilityTests
     public void FR459_an_imported_yaml_the_canvas_expresses_opens_in_canvas_mode_with_the_same_definition()
     {
         var imported = PackImportPlanner.Pipeline(Content, PipelineKey, Title, GoldenYaml);
-        var fromYaml = UserPackCompiler.Compile(Content with { Pipelines = [Pipeline() with { Mode = UserPackPipelineMode.Yaml, Canvas = null, Yaml = GoldenYaml }] }, null, UserPackFixture.Official);
-        var fromCanvas = UserPackCompiler.Compile(Content with { Pipelines = [imported] }, null, UserPackFixture.Official);
+        var fromYaml = UserPackCompiler.Compile(Content with { Pipelines = [Pipeline() with { Mode = UserPackPipelineMode.Yaml, Canvas = null, Yaml = GoldenYaml }] }, null, UserPackFixture.Official, TestContext.Current.CancellationToken);
+        var fromCanvas = UserPackCompiler.Compile(Content with { Pipelines = [imported] }, null, UserPackFixture.Official, TestContext.Current.CancellationToken);
 
         Assert.Equal((UserPackPipelineMode.Canvas, (string?)null), (imported.Mode, imported.Yaml));
         Assert.Null(StoredJson.Problem(imported.Canvas!));
@@ -98,8 +98,8 @@ public sealed class CanvasExpressibilityTests
         var exported = files.Single(f => f.Path == $"pipelines/{PipelineKey}.pipeline.yaml").Text;
 
         var imported = PackImportPlanner.Pipeline(Content with { Pipelines = [] }, PipelineKey, Title, exported);
-        var before = UserPackCompiler.Compile(Content, null, UserPackFixture.Official);
-        var after = UserPackCompiler.Compile(Content with { Pipelines = [imported] }, null, UserPackFixture.Official);
+        var before = UserPackCompiler.Compile(Content, null, UserPackFixture.Official, TestContext.Current.CancellationToken);
+        var after = UserPackCompiler.Compile(Content with { Pipelines = [imported] }, null, UserPackFixture.Official, TestContext.Current.CancellationToken);
 
         Assert.Equal(UserPackPipelineMode.Canvas, imported.Mode);
         Assert.Equal(before.Snapshot!.ContentHash, after.Snapshot!.ContentHash);
@@ -113,15 +113,15 @@ public sealed class CanvasExpressibilityTests
         var content = Content with { Pipelines = [Pipeline(), rough] };
 
         var files = PackExport.Files("Pack", content);
-        var plan = PackImportPlanner.Plan(UserPackContent.Empty, PackImportReader.Read(PackArchive.ReadZip("pack.zip", PackExport.Write("Pack", content))));
+        var plan = PackImportPlanner.Plan(UserPackContent.Empty, PackImportReader.Read(PackArchive.ReadZip("pack.zip", PackExport.Write("Pack", content))), TestContext.Current.CancellationToken);
 
         Assert.Equal(rough.Canvas, files.Single(f => f.Path == "pipelines/rough.canvas.json").Text);
         Assert.DoesNotContain(files, f => f.Path == "pipelines/rough.pipeline.yaml");
         Assert.True(plan.IsValid, string.Join("; ", plan.Problems.Select(p => p.Message)));
         Assert.Equal(rough, plan.Merged.Pipelines.Single(p => p.Key == "rough"));
         Assert.Equal(
-            UserPackCompiler.Compile(content, null, UserPackFixture.Official).Snapshot!.ContentHash,
-            UserPackCompiler.Compile(plan.Merged, null, UserPackFixture.Official).Snapshot!.ContentHash);
+            UserPackCompiler.Compile(content, null, UserPackFixture.Official, TestContext.Current.CancellationToken).Snapshot!.ContentHash,
+            UserPackCompiler.Compile(plan.Merged, null, UserPackFixture.Official, TestContext.Current.CancellationToken).Snapshot!.ContentHash);
     }
 
     [Fact]

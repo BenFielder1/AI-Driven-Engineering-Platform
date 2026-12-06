@@ -130,11 +130,13 @@ public sealed partial class EngineRunDriver
         var check = FollowUpRules.ReadCheckLabel(label);
         var repeat = check is not null && FollowUpRules.EntryOf(definition, stage.Id) is { } entry ? FollowUpRules.Repeat(entry) : null;
         var completedAt = run.CompletedAt ?? execution.EnteredAt;
-        var request = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler)
+        var request = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler, stage.Id)
         {
             // FR-395: the run's current declared scores, so a repeating check can skip metrics it has recorded.
             Facts = await WithOutcomesFactAsync(
-                run, FactBag.Empty.With(new StageJobFact(job)).With(new FollowUpFact(label, check?.Check ?? 1, completedAt)), cancellationToken),
+                run,
+                (await JobFactsAsync(job, run, definition, stage, stage.Handler, stage.HandlerInputs, cancellationToken)).With(new FollowUpFact(label, check?.Check ?? 1, completedAt)),
+                cancellationToken),
         };
 
         StageHandlerResult handled;

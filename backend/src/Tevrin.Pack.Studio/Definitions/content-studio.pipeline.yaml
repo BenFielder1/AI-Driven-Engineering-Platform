@@ -5,8 +5,9 @@
 # packager drafts 3 title and thumbnail variants (P1–P3 on each) and the Owner picks one; the render builds the
 # production pack, and a person reviews it and publishes the video themselves (D-0.9.0-17).
 # Nothing leaves Tevrin and nothing is fetched: no stage lists tools, and no handler is external (FR-405).
+# 1.0.0 (FR-518, version 2): the brief limits are a rule of the pack (Rules/brief-limits.rule.yaml); runs pinned to version 1 run it through the alias from the 0.9.0 name (FR-519).
 pipeline: content-studio
-version: 1
+version: 2
 title: Content studio
 triggers:
   - { kind: manual }
@@ -49,7 +50,7 @@ stages:
     output: topic
     requires:
       - { input: content_brief }
-      - { guard: studio.brief-limits }
+      - { rule: brief-limits }
     veto:
       - { guard: studio.repeat-topic }
     on_veto: { end: vetoed }

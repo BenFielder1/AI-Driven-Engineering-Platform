@@ -349,7 +349,7 @@ Rules are generic engine features. Each is tested on an engine fixture before an
 - Given a follow-up `compute` whose `wait_when` is true, then the check records `Waiting` and no outcomes; when it becomes false, then the declared outcomes are recorded once, and a metric with a current score is skipped (FR-515).
 - Given a data source whose URL resolves to `10.0.0.5`, then the stage fails with `TOOL_CALL_BLOCKED` and no request is sent; given a 404 listed as not found, then `FETCH_NOT_FOUND`; given three timeouts, then `FETCH_UNAVAILABLE` after 2 retries (FR-516).
 - Given the forecasting desk after conversion and an unknown market slug, then the stage error is still `MARKET_DATA_NOT_FOUND`; given a user pack with `error_codes`, then `DEF_USER_PACK_FIELD` (FR-517).
-- Given a **Convert** item, then no class implements its old name, and its existing unit, integration and golden tests pass with their assertions unchanged (§4.121). Given a **Try** item that failed parity, then it is still compiled and PROGRESS.md says which test differed (FR-518).
+- Given a **Convert** item that met the parity rule on every input a run can produce (D-1.0.0-58), then no class implements its old name, and its existing unit, integration and golden tests pass with their assertions unchanged (§4.121). Given a **Try** item that failed parity, then it is still compiled and PROGRESS.md says which test differed (FR-518).
 - Given a `forecast` run started on 0.9.0 and waiting on its daily `resolve` check, when 1.0.0 is deployed, then the next check runs through the alias and records the same outcomes the compiled handler would have (FR-519).
 - Given a function added to the catalogue without regenerating `docs/reference/rules.md`, then CI fails (FR-520).
 - Given `matches(text, "(a+)+$")` on a long run of `a`, then it returns within the timeout or reports `FORMULA_LIMIT`, and the job worker isn't blocked (FR-521).
@@ -405,7 +405,7 @@ The move runs in one transaction per (P, K). It is idempotent: a pair already in
 
 - **Component key** (agent, template, tool, flow, pipeline): `^[a-z][a-z0-9_]{1,39}$` for artefact templates (they are artefact keys), `^[a-z][a-z0-9-]{1,39}$` for the others. Unique per kind within a pack. A key in use by a pipeline can't be deleted (409 `CONFLICT`, naming the users).
 - **Pack slug**: `^[a-z][a-z0-9-]{2,39}$`, no `--`, not ending in `-`, unique across all packs (case-insensitive), not reserved. Reserved: `sdlc`, `coach`, `careers`, `studio`, `forecasting`, `markets`, `tevrin`, `engine`, `official`, `admin`, `api`, `auth`, `new`. `PACK_SLUG_TAKEN` (409) when taken or reserved.
-- **Limits per pack**: 30 agents, 50 artefact templates, 20 tools, 60 rules (each ≤ 20 checks and ≤ 20 examples), 20 secrets, 20 flows, 5 pipelines, 60 nodes per pipeline. A prompt ≤ 60,000 characters; a schema ≤ 100 KB; a canvas document ≤ 500 KB. Over a limit: 409 `LIMIT_EXCEEDED`, naming the limit.
+- **Limits per pack**: 30 agents, 50 artefact templates, 20 tools, 60 rules (each ≤ 20 checks, ≤ 20 examples, and examples ≤ 256 KB in all), 20 secrets, 20 flows, 5 pipelines, 60 nodes per pipeline. A prompt ≤ 60,000 characters; a schema ≤ 100 KB; a canvas document ≤ 500 KB. Over a limit: 409 `LIMIT_EXCEEDED`, naming the limit.
 - **Import**: a zip ≤ 5 MB with ≤ 200 entries, each ≤ 2 MB uncompressed and 20 MB in total; only the FR-462 paths and extensions; UTF-8 text only; no absolute paths, `..` segments or symlinks; YAML read with the engine's `SafeYamlReader`. Any failure gives 400 `IMPORT_INVALID` with every problem listed, and nothing is changed.
 
 | Slug | Result |
@@ -459,7 +459,7 @@ Everything else in the definition language (`routes`, `followups`, `outcomes`, `
 
 A canvas document is `{ nodes: [{ id, type, position: { x, y }, data }], edges: [{ id, source, target, kind }] }`.
 
-- Node `type`: `agent` (`data`: `agent`, `inputs[]`, `output`, `validators[]`, `onInvalid`, `veto`, `toolPolicy`), `gate` (`gateType`, `approves`, `modes[]`, `description`), `flow` (`flow`, `inputs[]`, `output`) and `end` (`status`: `completed` or `failed`). Node ids are stage ids: `^[a-z][a-z0-9_]{1,39}$`.
+- Node `type`: `agent` (`data`: `agent`, `inputs[]`, `output`, `validators[]`, `onInvalid`, `veto`, `toolPolicy`), `gate` (`gateType`, `approves`, `modes[]`, `description`), `flow` (`flow`, `inputs[]`, `output`), `compute` and `fetch` (`rule`, `output`, optional `title`, `inputs[]` and `requires[]`; with no `inputs`, the stage reads the artefacts the rule requires, in declared order) and `end` (`status`: `completed` or `failed`). From PR 4 an agent node's `validators[]` and `veto` entries are an agent key or `{ rule: <key> }` (a check rule), and its `requires[]` holds `{ rule: <key> }` entries; these compile to `validate`, `veto` and `requires` in node order. Rules in follow-ups, `map`/`reduce`, a conversation's `stop` and an aggregate's `disagreement` stay YAML-only. A rule entry where the compiler can't use it (validators or veto on a non-agent node, `requires` on a gate, flow or end node) is `DEF_PARSE` on that node and isn't counted as a use. A YAML `compute` or `fetch` stage with no `inputs:` whose rule reads artefacts stays in YAML mode, with that reason given. Node ids are stage ids: `^[a-z][a-z0-9_]{1,39}$`.
 - Edge `kind`: `success` (default), `reject` (from a gate to an earlier node), `veto` (from an agent to an earlier node or an `end`).
 - **Compile** (`CanvasCompiler.Compile`, pure): stages are emitted in topological order of `success` edges, ties by `y` then `x` then id. `start` is the node with no incoming `success` edge. Each stage's `status` is its id with `generic: active`; an `end` node gives a status with `generic: completed` or `failed`. Triggers default to `manual`, then `webhook` when the start node reads an `input: true` artefact, then `schedule`; webhook and schedule take that artefact as `input`. Approval modes default to those the gates use (else `strict`), and `default_approval_mode` is the first of them. A validator agent is bound in the stage's `agents:` (`job_type: user-agent.<stage>.<agent>`). A `reject` edge's cap is `max_iterations` (default 3).
 - **Structural diagnostics**: no start or more than one (`CANVAS_START`); a node unreachable from start (`CANVAS_UNREACHABLE`); a `success` cycle (`CANVAS_CYCLE`; loops go through `reject` or `veto` edges); a non-`end` node with no outgoing `success` edge (`CANVAS_DEAD_END`); a `reject` edge not from a gate, or to a node that isn't upstream (`CANVAS_EDGE`); an input artefact no upstream node produces and that isn't `input: true` or `scope: project` (`CANVAS_INPUT`).
@@ -625,7 +625,7 @@ A missing or unusable binding refuses the start (409 `PROVIDER_NOT_CONFIGURED`).
 - `&&`, `||` and `? :` evaluate only the side they need.
 - Evaluation is deterministic: no clock, no randomness. `now` is an input the engine supplies.
 
-**Limits:** source ≤ 2,000 characters; nesting depth ≤ 32; ≤ 100,000 steps per evaluation (one per node visited and per macro iteration); a string ≤ 100,000 characters; a result ≤ 256 KB as JSON. Exceeding one is `FORMULA_LIMIT`.
+**Limits:** source ≤ 2,000 characters; nesting depth ≤ 32; ≤ 100,000 steps per evaluation (one per node visited and per macro iteration); a string ≤ 100,000 characters; a result ≤ 256 KB as JSON; an expression tree ≤ 256 levels high (so long `a + b + …` chains can't exhaust the stack); ≤ 10,000,000 units of work per evaluation (characters read or built, list items built); `range` ≤ 10,000 items; any value a formula builds ≤ 1 MB as JSON, counting a shared value once per place it appears (inputs aren't held to this). Exceeding one is `FORMULA_LIMIT`. Building a list or map, comparing values (`==`, `in`, `distinct`) and `to_text` charge their full size to the work budget. A call with the wrong number of arguments is `FORMULA_SYNTAX`; text functions read `null` as empty text (as the packs' readers do: `lower(null)` is `""`, `numbers(null)` is `[]`); dates never read the clock (`now` is an input).
 
 **Errors:** `FORMULA_SYNTAX` and `FORMULA_UNKNOWN_NAME` are found when the rule is saved, with a position. `FORMULA_EVAL` and `FORMULA_LIMIT` happen at run time: in a check they become the finding `<rule key>: <error>` (the attempt is rejected, as a guard's `FormatException` is today); in a computation or data source they fail the stage.
 
@@ -675,7 +675,7 @@ Each function's exact behaviour is the code it replaces, and the tests of that c
 
 ### 4.119 Check kinds
 
-Every check has `kind`, optional `id`, optional `when` (skip the check unless true) and `message`. In a message, `{name}` inserts a formula's value and `{path}` the document path of the item (`experience[0].bullets[1]`).
+Every check has `kind`, optional `id`, optional `when` (skip the check unless true) and `message`. In a message, `{name}` inserts a formula's value and `{path}` the document path of the item (`experience[0].bullets[1]`). A finding reads `<id>: <message>`, or the message alone when the check has no `id`. A formula error stops the rule: the findings already made are kept and `<rule key>: <error>` is added. A `conversation.stop` rule stops the conversation when it returns no findings. A rule holds at most 20 inputs and 20 checks (§4.105). A message as written is at most 500 characters (longer is `FORMULA_LIMIT` when the rule is checked). A message as rendered is cut at 1,000 characters, ending in `…`. A rule returns at most 500 findings; past that the evaluation is `FORMULA_LIMIT`. An official pack's rule examples run when the pack registers, as a user pack's do when it is validated.
 
 | Kind | Parameters | Finding when |
 | --- | --- | --- |
@@ -755,6 +755,8 @@ A `veto` or `requires` rule vetoes or blocks when it returns any finding. A `dis
 | `now` | the engine's clock, as an ISO string |
 | `{ validator_warnings: <artifact key> }` | the warnings the validator agents recorded for that artefact's current version |
 
+A compiled guard or handler declares the same inputs where it is named: `{ guard: <pack>.<name>, inputs: { … } }`, or `handler: { name: <pack>.<name>, inputs: { … } }` on a stage, `map` or `reduce`. It reads them as one JSON object (`DeclaredInputsFact`); a missing optional input is `null`, and a missing required one fails the stage with `SOURCE_ARTIFACT_MISSING`. A guard or handler with no `inputs:` gets exactly what it got in 0.9.0, and a `{ name }`-only handler hashes as the plain name.
+
 **A computation:**
 
 ```yaml
@@ -809,10 +811,14 @@ shape:
   outcomes: parse_json(market.outcomes)
 ```
 
-- A request's URL is `base` + `path`. `base` is a fixed `https://host` string, or `secret("NAME")` so an operator can point an official pack at another base URL. The host can't come from a run's data.
+- A request's URL is `base` + `path`. `base` is a fixed `https://host` string, or, in an official pack only, `secret("NAME")` so an operator can point it at another base URL (a user pack's `base` is always fixed text, so its hosts can be confirmed). The host can't come from a run's data, and a path or query value of `.` or `..` is refused.
 - `{name}` placeholders fill the path and query only, from `params`, and are percent-encoded.
 - Header values may be `secret("NAME")` or fixed text.
-- Each response is parsed as JSON and is available to later requests and to `shape` under its `name`. A response that isn't JSON is `FETCH_UNAVAILABLE`.
+- Each response is parsed as JSON and is available to later requests and to `shape` under its `name`. A response that isn't JSON is `FETCH_UNAVAILABLE`. With no `shape`, the output is `{ <name>: <response> }` for each request.
+- Header names are unique ignoring case. A secret a data source uses is a use of that secret like a tool's: setting it confirms the data source's host, it is listed with its users, and readiness flags it when unset. Secret values are redacted from the run log, the stored artefact and the tester's output and trace.
+- `error_codes: { not_found, unavailable }` on an official pack's rule maps the `FETCH_*` codes to the pack's own (such as `MARKET_DATA_NOT_FOUND`); a user pack rule with `error_codes` is `DEF_USER_PACK_FIELD`.
+- The rule tester runs a data source offline on a saved example's recorded `responses`. On pasted inputs it sends real requests under the tool tester's safeguards (FR-457): the same rate limit (`ToolTestPerMinute`), an audit event `PACK_RULE_TESTED` naming the rule, host, outcome and error code, and the same address and secret checks.
+- The same rule may be named by several stages of one pipeline.
 
 ### 4.121 Converting the official packs, and the parity rule
 
@@ -852,7 +858,7 @@ shape:
 | markets | `record` | the decision record | **Convert** (compute; uses `truncate`) |
 | markets | `grade` | daily: returns after 1, 5 and 20 trading days | **Try** (fetch + compute). Counting completed sessions is the risk |
 
-That is 16 **Convert**, 12 **Try** and 3 **Stay**. If every Try item of a desk passes, its adapter in `Tevrin.Infrastructure/MarketData` has no caller left and is deleted with its tests, whose recorded fixtures move to the data source's tests (D-1.0.0-51). The host context providers (`STAGE_ID`, `SIDE`, `GRADES`) and the validator agents' job types stay compiled.
+That is 16 **Convert**, 12 **Try** and 3 **Stay**. The column is the plan. What 1.0.0 shipped is in PROGRESS.md: 10 items converted (careers master-cv-valid, fit-threshold, fit-score and track; studio brief-limits; forecasting market-open, combine and spread; markets universe and record) and the rest compiled. Six **Convert** items stayed compiled under D-1.0.0-58 (careers fit-evidence; studio research-grounding, script-traceability and package-rules; forecasting news-grounding; markets risk-limits), no **Try** item passed, and both market data adapters remain. If every Try item of a desk passes, its adapter in `Tevrin.Infrastructure/MarketData` has no caller left and is deleted with its tests, whose recorded fixtures move to the data source's tests (D-1.0.0-51). The host context providers (`STAGE_ID`, `SIDE`, `GRADES`) and the validator agents' job types stay compiled.
 
 **Aliases** (FR-519). A converted name maps to its rule: `careers.fit-score → fit-score`. A 0.9.0 definition that says `handler: careers.fit-score` runs the `fit-score` computation with the inputs the rule declares.
 
@@ -1211,14 +1217,15 @@ sequenceDiagram
 
 | | Local dev loop | Docker Desktop Kubernetes | Railway `preview` | Railway `production` |
 | --- | --- | --- | --- | --- |
-| `web` | :3000 | localhost:8080 | existing domain | `www.tevrin.dev` |
+| `web` | :3000 | localhost:8080 | `tevrin.benfielder.com` (was `aide.benfielder.com`) | `www.tevrin.dev` |
 | `api` | :5080 | private | private | private |
-| `auth` | :5081 | localhost:8081 | `auth.benfielder.com` | `auth.tevrin.dev` |
-| `consumer-api` | :5082 | localhost:8082 | `api.benfielder.com` | `api.tevrin.dev` |
+| `auth` | :5081 | localhost:8081 | `auth.tevrin.benfielder.com` | `auth.tevrin.dev` |
+| `consumer-api` | :5082 | localhost:8082 | `api.tevrin.benfielder.com` | `api.tevrin.dev` |
 
 - **New configuration:** `Auth__Issuer`, `Auth__ConsumerAudience`, `Auth__SigningCertificates__0__Pfx` and `__Password`, `Auth__EncryptionCertificates__0__…`, `Consumer__Limits__*`, `Tools__Http__AllowPrivateNetworks`, `Tools__Http__DeniedHosts`. `App__PublicBaseUrl` gains siblings `App__AuthBaseUrl` and `App__ConsumerBaseUrl`, which the UI shows in snippets. Secrets are never committed (rule 6); the certificates are operator-set Railway variables on `auth` only.
 - **Certificates:** Ben creates two RSA certificates per environment before PR 5 deploys (Q2). He does this when asked: the agent building M99 stops and tells Ben when the `auth` service is ready to deploy and needs them, and doesn't deploy `auth` before he confirms. The operations page gives the commands and the rotation steps.
-- **DNS:** the four custom domains above (D-1.0.0-43), added by hand as today, then recorded in `deploy/railway/README.md`. `Auth__Issuer` is `https://auth.benfielder.com/` on preview and `https://auth.tevrin.dev/` on production, and `Auth__ConsumerAudience` is the matching `https://api.…/`.
+- **DNS:** the custom domains above (D-1.0.0-43, D-1.0.0-55), added by hand as today, then recorded in `deploy/railway/README.md`. `Auth__Issuer` is `https://auth.tevrin.benfielder.com/` on preview and `https://auth.tevrin.dev/` on production, and `Auth__ConsumerAudience` is the matching `https://api.…/`.
+- **Preview web domain move (D-1.0.0-55):** preview `web` moves from `aide.benfielder.com` to `tevrin.benfielder.com`. Ben adds the custom domain on `web` and its DNS record. Then `App__PublicBaseUrl` on `api` (preview), `RAILWAY_WEB_URL` in the `preview` GitHub environment, and the preview GitHub App's homepage and callback URLs change to `https://tevrin.benfielder.com`. Once the smoke test passes on the new domain, the old domain is removed. The repo's docs, IaC comments and variable inventory name the new domain.
 - **Railway IaC:** `.railway/railway.ts` adds the `auth` and `consumer-api` services (same image build as `api`, different `TEVRIN_HOST`, no volume, no pre-deploy command). Plan size and cost are Ben's call (Q8).
 - **Email:** only FR-483's verification link and the optional invite notice use SMTP. Without SMTP, private packs still work for accounts verified through a Git host or by an admin.
 - **Seed data (Development and E2E):** one engine project with a sample user pack (two agents, a gate, one `GET` tool against the in-process fake), one published listing, and one app with access.
@@ -1270,7 +1277,7 @@ sequenceDiagram
 | D-1.0.0-40 | Secrets are per pack, shared by tools and data sources. Official packs take theirs from instance configuration under the existing variable names | Claude | assumed |
 | D-1.0.0-41 | Functions are frozen once released: new behaviour means a new name, so a published pack version never changes meaning | Claude | assumed |
 | D-1.0.0-42 | A rule's examples must pass before a pack runs or is published, and are not part of the content hash | Claude | assumed |
-| D-1.0.0-43 | Public domains: preview `auth.benfielder.com` and `api.benfielder.com`; production `auth.tevrin.dev` and `api.tevrin.dev` (was Q1) | Ben (answers) | agreed |
+| D-1.0.0-43 | Public domains: preview `auth.tevrin.benfielder.com` and `api.tevrin.benfielder.com` (amended 2026-12-04, were `auth.benfielder.com` and `api.benfielder.com`); production `auth.tevrin.dev` and `api.tevrin.dev` (was Q1) | Ben (answers) | agreed |
 | D-1.0.0-44 | Installing another user's marketplace pack into an engine project is not in 1.0.0, and may come later (was Q3) | Ben (answers) | agreed |
 | D-1.0.0-45 | RFC 7592 client management, `private_key_jwt` and "Sign in with Tevrin" are likely for 1.1.0, not 1.0.0 (was Q5) | Ben (answers) | agreed |
 | D-1.0.0-46 | OpenIddict stays on the current stable line (7.10.x). A move to 8.0 is probable once it is stable (was Q6) | Ben (answers) | agreed |
@@ -1281,7 +1288,11 @@ sequenceDiagram
 | D-1.0.0-51 | A desk's market data adapter is deleted in 1.0.0 once all its items pass parity (was Q15) | Ben (answers) | agreed |
 | D-1.0.0-52 | A consumer's secret value is sent only to the hosts its owner saw and confirmed when setting it. A version that sends it elsewhere needs a new confirmation before it runs for that app (§4.122) | Claude | assumed |
 | D-1.0.0-53 | Consumer secret values are set only in Tevrin, in a browser session, never through the consumer API: only `api` holds the encryption keys | Claude | assumed |
-| D-1.0.0-54 | A secret used as a data source's `base` URL is always `publisher`, so a consumer can't redirect a pack's requests. Official packs' secrets stay `publisher` in 1.0.0 | Claude | assumed |
+| D-1.0.0-54 | A secret `base` URL is allowed only in official packs (amended 2026-12-05); it stays `publisher`, so a consumer can't redirect a pack's requests. Official packs' secrets stay `publisher` in 1.0.0 | Claude | assumed |
+| D-1.0.0-55 | Preview `web` moves from `aide.benfielder.com` to `tevrin.benfielder.com`, so preview's three domains sit under `tevrin.benfielder.com` (2026-12-04). Done with M99's DNS work, by the §9.5 steps; Ben may move it earlier by hand | Ben | agreed |
+| D-1.0.0-56 | A rule's definition is stored as `jsonb` and snapshotted with sorted keys, which loses mapping order. So a `compute` rule's `let` and `output.value`, whose order matters (§4.120), are stored as ordered lists of `{ name, formula }` on every write (API, import and the official-pack loader), and export writes them back as YAML mappings in declared order. Check rules are unaffected (2026-12-05, M94 review) | Claude | assumed |
+| D-1.0.0-57 | FR-513's canvas inspector picker for check rules (validation, requirements, veto) ships in M95 with the canvas's compute and data source nodes, because the canvas document needs rule references in the backend model first. Until then an agent node lists the pack's check rules read-only, each linked to its page, and pipelines name rules in YAML mode (2026-12-05, M94 review) | Claude | assumed |
+| D-1.0.0-58 | Parity is judged on every input a real run can produce, not only on the existing tests: a rule that matches every test but gives a different finding, order, artefact byte or limit failure on a schema-valid input stays compiled. This applies to **Convert** rows too, so FR-518's "no class implements its old name" holds only for the items that converted; PROGRESS.md records, for each item that stayed, the tests that would fail or the real input that differs. In 1.0.0 the Convert rows kept compiled this way are careers' fit-evidence, studio's research-grounding, script-traceability and package-rules, forecasting's news-grounding and markets' risk-limits (2026-12-06, M96–M97 reviews) | Claude | assumed |
 
 ## 11. Open questions
 
@@ -1328,13 +1339,13 @@ Q1, Q3–Q6, Q9, Q10 and Q13–Q15 were answered on 2026-12-03 and are now D-1.0
 **PR 4: Rules**
 11. **M93 Engine inputs and formulas** (FR-509–FR-511, FR-521): declared inputs for guards, handlers and rules; the formula language with §4.117's table; the function catalogue with §4.118's, taking over the packs' text tests.
 12. **M94 Checks and the Rules page** (after M93; FR-512–FR-514, FR-520): the check kinds, rules as a component, examples and the tester, the catalogue endpoint, the canvas inspector.
-13. **M95 Computations and data sources** (after M94; FR-515–FR-517): `compute` and `fetch` stages against the in-process fake server, pack secrets, official secrets and error codes, the canvas nodes.
+13. **M95 Computations and data sources** (after M94; FR-515–FR-517): `compute` and `fetch` stages against the in-process fake server, pack secrets, official secrets and error codes, the canvas nodes, and the canvas inspector's rule picker (D-1.0.0-57).
 14. **M96 Convert careers and studio** (after M95; FR-518, FR-519): every Convert and Try item of the two packs under the parity rule, aliases, and the deleted inputs sources.
 15. **M97 Convert forecasting, markets and coach** (after M95; FR-518, FR-519): the same, with the data sources tested on the adapters' recorded fixtures; coach reads its inputs through FR-509. M96 and M97 don't depend on each other; build them one at a time, because both touch `Tevrin.Packs.Hosting`.
 16. **M98 Clean-up and guide** (after M96, M97; FR-518, FR-520): delete what no compiled item needs, including a desk's market data adapter once all its items pass parity, update the five pack guides, write the rules guide, and record every item's outcome in PROGRESS.md.
 
 **PR 5: Auth and apps**
-17. **M99 Auth host** (FR-468–FR-471, FR-477, FR-478): the project, OpenIddict, keys, the store and its migration, hardening, the image mode, Kubernetes, Railway and CI. Before the first `auth` deploy the agent stops and asks Ben for Q2 (certificates) and Q8 (Railway plan), and for the DNS records of D-1.0.0-43.
+17. **M99 Auth host** (FR-468–FR-471, FR-477, FR-478): the project, OpenIddict, keys, the store and its migration, hardening, the image mode, Kubernetes, Railway and CI. Before the first `auth` deploy the agent stops and asks Ben for Q2 (certificates) and Q8 (Railway plan), and for the DNS records of D-1.0.0-43, and moves the preview `web` domain (D-1.0.0-55) in the same pass.
 18. **M100 Developer apps** (after M99; FR-472–FR-476): the app entity and API, credentials, the registration endpoint and initial access tokens, the Apps pages.
 
 **PR 6: Marketplace and consumer API**

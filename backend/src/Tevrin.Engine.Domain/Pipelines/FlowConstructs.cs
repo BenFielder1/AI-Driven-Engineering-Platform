@@ -32,8 +32,15 @@ public enum BranchFailurePolicy
 }
 
 /// <summary>FR-344: one <c>veto:</c> entry, <c>{ guard: &lt;pack&gt;.&lt;name&gt; }</c> or <c>{ agent: &lt;key&gt; }</c>
-/// (an agent the stage binds in <c>agents:</c>). Exactly one is set.</summary>
-public sealed record VetoDefinition(string? Guard, string? Agent);
+/// (an agent the stage binds in <c>agents:</c>); FR-513 (1.0.0): or <c>{ rule: &lt;key&gt; }</c>. Exactly one is set.</summary>
+public sealed record VetoDefinition(string? Guard, string? Agent)
+{
+    /// <summary>FR-509 (1.0.0): a guard entry's declared inputs, or <c>null</c>.</summary>
+    public DeclaredInputs? Inputs { get; init; }
+
+    /// <summary>FR-513 (1.0.0): a check rule that vetoes when it finds anything, or <c>null</c>.</summary>
+    public string? Rule { get; init; }
+}
 
 /// <summary>FR-344: <c>on_veto: { to: &lt;earlier stage&gt; }</c> or <c>on_veto: { end: vetoed }</c>
 /// (<see cref="To"/> <c>null</c>).</summary>
@@ -54,7 +61,15 @@ public sealed record FanOutDefinition(IReadOnlyList<string> Agents, int? Count)
 }
 
 /// <summary>FR-346: <c>aggregate: { from: &lt;fan-out stage or parallel group id&gt;, disagreement: { guard } }</c>.</summary>
-public sealed record AggregateDefinition(string From, string? DisagreementGuard);
+public sealed record AggregateDefinition(string From, string? DisagreementGuard)
+{
+    /// <summary>FR-509 (1.0.0): <c>disagreement: { guard, inputs }</c>, the guard's declared inputs, or <c>null</c>.</summary>
+    public DeclaredInputs? DisagreementInputs { get; init; }
+
+    /// <summary>FR-513 (1.0.0): <c>disagreement: { rule }</c>, a check rule whose findings are stored as the warning, or
+    /// <c>null</c>.</summary>
+    public string? DisagreementRule { get; init; }
+}
 
 /// <summary>FR-348: pipeline-level <c>limits: { revisions: n, then: escalate | fail }</c> (§4.66).</summary>
 public sealed record RunLimits(int Revisions, InvalidOutcome Then)

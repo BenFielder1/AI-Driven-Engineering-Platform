@@ -47,3 +47,12 @@ public sealed class RenderApplicationHandler(ICareersInputsSource inputs) : ISta
         }
     }
 }
+
+/// <summary>The careers handlers' results: completed with an output (D-0.8.0-25 <see cref="StageHandlerResult.Output"/>),
+/// or failed with <c>VALIDATION</c>.</summary>
+internal static class CareersHandlerResults
+{
+    public static StageHandlerResult Completed(string output) => new(StageHandlerOutcome.Completed) { Output = output };
+
+    public static StageHandlerResult Failed(string message) => new(StageHandlerOutcome.Failed, message);
+}

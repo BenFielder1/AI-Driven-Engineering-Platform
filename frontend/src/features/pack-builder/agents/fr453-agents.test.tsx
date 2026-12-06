@@ -35,6 +35,7 @@ describe('FR-453: agents', ROUTE_TESTS, () => {
       'Agents',
       'Artefact templates',
       'Tools',
+      'Rules',
       'Flows',
       'Pipelines',
     ])

@@ -13,7 +13,8 @@ namespace Tevrin.Api.Features.Packs;
 /// above write (<see cref="ProjectAction.CreateDraft"/>). Writes send the row's <c>version</c> (409 <c>CONFLICT</c> when
 /// stale); a full pack is 409 <c>LIMIT_EXCEEDED</c>; a bad key 400 <c>VALIDATION</c>; a project without a user pack of its
 /// own 409 <c>PROJECT_KIND_MISMATCH</c>. Import and export (FR-462, M90) are in <see cref="UserPackTransferEndpoints"/>;
-/// secrets and the tool test (FR-455, FR-457, M91) in <see cref="UserPackToolEndpoints"/>.
+/// secrets and the tool test (FR-455, FR-457, M91) in <see cref="UserPackToolEndpoints"/>; the rule tester and the rule
+/// catalogue (FR-514, FR-520, M94) in <see cref="UserPackRuleEndpoints"/>.
 /// </summary>
 public static class UserPackEndpoints
 {
@@ -42,6 +43,11 @@ public static class UserPackEndpoints
             group, "tools", "PackTool", "PackTools", "FR-455: HTTP tools (§4.107); headers name pack secrets as {{secret.NAME}}, never their values",
             (e, id, ct) => e.ListToolsAsync(id, ct), (e, id, k, ct) => e.GetToolAsync(id, k, ct), (e, id, r, ct) => e.CreateToolAsync(id, r, ct),
             (e, id, k, r, ct) => e.UpdateToolAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeleteToolAsync(id, k, v, ct), d => d.Key);
+        MapComponent<PackRuleDto, CreatePackRuleRequest, UpdatePackRuleRequest>(
+            group, "rules", "PackRule", "PackRules", "FR-513: rules (check rules until M95); a definition problem is 400 VALIDATION under its field as 'CODE (at n): message', a failing example is saved and listed in diagnostics (RULE_EXAMPLE_FAILED)",
+            (e, id, ct) => e.ListRulesAsync(id, ct), (e, id, k, ct) => e.GetRuleAsync(id, k, ct), (e, id, r, ct) => e.CreateRuleAsync(id, r, ct),
+            (e, id, k, r, ct) => e.UpdateRuleAsync(id, k, r, ct), (e, id, k, v, ct) => e.DeleteRuleAsync(id, k, v, ct), d => d.Key,
+            writes: w => w.WithMetadata(new RequestSizeLimitAttribute(UserPackRuleEndpoints.MaxRuleRequestBytes)));
         MapComponent<PackFlowDto, CreatePackFlowRequest, UpdatePackFlowRequest>(
             group, "flows", "PackFlow", "PackFlows", "FR-458: communication flows; config is a JSON object",
             (e, id, ct) => e.ListFlowsAsync(id, ct), (e, id, k, ct) => e.GetFlowAsync(id, k, ct), (e, id, r, ct) => e.CreateFlowAsync(id, r, ct),
@@ -62,6 +68,7 @@ public static class UserPackEndpoints
         validate.ProducesProblem(StatusCodes.Status429TooManyRequests);
         UserPackTransferEndpoints.MapTransfer(group); // FR-462 (M90)
         UserPackToolEndpoints.MapSecretsAndTests(group); // FR-455, FR-457 (M91)
+        UserPackRuleEndpoints.MapRuleTest(group); // FR-514 (M94)
         return app;
     }
 

@@ -49,7 +49,7 @@ public sealed class UserPackTransferTests(TevrinApiFactory factory)
             ["agent writer", "artifact note", "flow drafts", "pipeline notes"],
             imported.Added.Select(c => $"{c.Kind} {c.Key}").Order(StringComparer.Ordinal));
         Assert.Empty(imported.Replaced);
-        Assert.Equal(new UserPackCountsDto(1, 1, 0, 1, 1, 0), imported.Pack.Counts);
+        Assert.Equal(new UserPackCountsDto(1, 1, 0, 1, 1, 0, 0), imported.Pack.Counts);
         var first = await ProjectApi.ReadAsync<PipelineRunDto>(await UserPackApi.StartAsync(source), HttpStatusCode.Created);
         var second = await ProjectApi.ReadAsync<PipelineRunDto>(await UserPackApi.StartAsync(target), HttpStatusCode.Created);
         var hashes = await ProjectApi.WithDbAsync(factory, db => db.PackVersions.AsNoTracking()
@@ -74,7 +74,7 @@ public sealed class UserPackTransferTests(TevrinApiFactory factory)
 
         Assert.Equal(["agents/big.md", "notes.txt", "../x"], problem.GetProperty("problems").EnumerateArray().Select(p => p.GetProperty("path").GetString()));
         var pack = await ProjectApi.ReadAsync<UserPackDto>(await fixture.Viewer.Client.GetAsync(PackPath(fixture), Ct));
-        Assert.Equal(new UserPackCountsDto(0, 0, 0, 0, 0, 0), pack.Counts);
+        Assert.Equal(new UserPackCountsDto(0, 0, 0, 0, 0, 0, 0), pack.Counts);
     }
 
     [Fact]

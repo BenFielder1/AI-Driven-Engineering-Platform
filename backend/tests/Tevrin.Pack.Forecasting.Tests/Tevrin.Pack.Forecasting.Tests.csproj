@@ -32,4 +32,9 @@
     <Compile Include="../Tevrin.IntegrationTests/Pipelines/ForecastFlowSamples.cs" Link="Linked/ForecastFlowSamples.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- FR-519 (1.0.0): the 0.9.0 forecast definition, as runs pinned to it stored it. -->
+    <None Include="Fixtures/*.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

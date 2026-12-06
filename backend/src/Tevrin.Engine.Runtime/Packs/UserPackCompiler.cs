@@ -20,18 +20,22 @@ public sealed record UserPackDiagnostic(string Pipeline, string Code, string Pat
 /// The outcome of compiling a user pack: every pipeline's diagnostics, the definitions of the pipelines that compile with
 /// none (by key), and the snapshot of the pack with only those pipelines (§4.104; components stay whole), or <c>null</c>
 /// when no pipeline compiles. FR-466 (M92 decision): a valid pipeline runs while another has errors (<see cref="CanRun"/>);
-/// publishing needs every pipeline valid (<see cref="IsValid"/>).
+/// publishing needs every pipeline valid (<see cref="IsValid"/>). FR-514 (M94): <see cref="RuleDiagnostics"/> are the
+/// rules' problems (a failing example is <c>RULE_EXAMPLE_FAILED</c>); any of them stops the pack running and publishing.
 /// </summary>
 public sealed record UserPackCompilation(
     IReadOnlyList<UserPackDiagnostic> Diagnostics,
     IReadOnlyDictionary<string, PipelineDefinition> Definitions,
     PackSnapshot? Snapshot)
 {
-    /// <summary>Every pipeline compiles with no diagnostics (what a publish needs).</summary>
-    public bool IsValid => Diagnostics.Count == 0 && Snapshot is not null;
+    /// <summary>FR-514: every rule's problems, rules in key order (<see cref="UserPackRules.DiagnosticsOf"/>).</summary>
+    public IReadOnlyList<UserPackRuleDiagnostic> RuleDiagnostics { get; init; } = [];
 
-    /// <summary>At least one pipeline compiles, so the draft can run it.</summary>
-    public bool CanRun => Snapshot is not null;
+    /// <summary>Every pipeline compiles with no diagnostics and every rule agrees with its examples (what a publish needs).</summary>
+    public bool IsValid => Diagnostics.Count == 0 && RuleDiagnostics.Count == 0 && Snapshot is not null;
+
+    /// <summary>At least one pipeline compiles and no rule has a problem (FR-514), so the draft can run it.</summary>
+    public bool CanRun => Snapshot is not null && RuleDiagnostics.Count == 0;
 
     /// <summary>
     /// FR-467: the pack can be published: every pipeline compiles and no secret its tools use is missing.
@@ -57,7 +61,8 @@ public sealed record UserPackCompilation(
 /// </summary>
 public static class UserPackCompiler
 {
-    public static UserPackCompilation Compile(UserPackContent content, string? slug, OfficialPackNames official)
+    public static UserPackCompilation Compile(
+        UserPackContent content, string? slug, OfficialPackNames official, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(official);
@@ -77,22 +82,27 @@ public static class UserPackCompiler
         var snapshot = definitions.Count == 0
             ? null
             : PackSnapshot.From(content with { Pipelines = [.. content.Pipelines.Where(p => definitions.ContainsKey(p.Key))] }, definitions);
-        return new UserPackCompilation(diagnostics, definitions, snapshot);
+        return new UserPackCompilation(diagnostics, definitions, snapshot) { RuleDiagnostics = UserPackRules.DiagnosticsOf(content, cancellationToken) };
     }
 
     /// <summary>
     /// The catalog a user pack's definitions are validated against: the official guards, handlers and tools (so naming
     /// one is only the user-pack rule's <c>DEF_USER_PACK_*</c>), the pack's own tools with their tiers, the <c>json</c>
-    /// templates' schemas (<c>&lt;key&gt;.schema.json</c>, with the invalid ones) and the
-    /// agents' prompts by key.
+    /// templates' schemas (<c>&lt;key&gt;.schema.json</c>, with the invalid ones), the
+    /// agents' prompts by key and (FR-513) the pack's rules.
     /// </summary>
     public static PackCatalog CatalogFor(UserPackContent content, OfficialPackNames official)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(official);
         var schemas = SchemasOf(content);
+        var rules = Rules.PackRuleSet.From(content.Rules);
         return new PackCatalog
         {
+            // FR-513, §4.105: a user pack names only its own rules.
+            Rules = rules.Rules,
+            InvalidRules = rules.Invalid,
+            UnknownRuleCode = DefinitionErrorCodes.UserPackReference,
             Guards = official.Guards,
             Handlers = official.Handlers,
             Tools = [.. content.Tools.Select(t => t.Key).Concat(official.Tools).Distinct(StringComparer.Ordinal)],

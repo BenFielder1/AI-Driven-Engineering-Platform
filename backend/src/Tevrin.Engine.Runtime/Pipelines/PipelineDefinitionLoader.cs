@@ -16,7 +16,7 @@ public sealed record PipelineDefinitionParseResult(PipelineDefinition? Definitio
 /// string that is missing or unreadable is left empty for <see cref="PipelineDefinitionValidator"/> to report. Canonical
 /// JSON (<see cref="DefinitionHash.CanonicalJson"/>) is valid input and reads back to the same model.
 /// </summary>
-public static class PipelineDefinitionLoader
+public static partial class PipelineDefinitionLoader
 {
     private const string Root = "$";
 
@@ -57,7 +57,7 @@ public static class PipelineDefinitionLoader
         return parsed with { Errors = errors };
     }
 
-    private sealed class Mapper(List<DefinitionError> errors)
+    private sealed partial class Mapper(List<DefinitionError> errors)
     {
         private static readonly string[] TopKeys =
         [
@@ -72,7 +72,7 @@ public static class PipelineDefinitionLoader
         private static readonly string[] StageKeys =
         [
             "id", "title", "status", "agent", "handler", "inputs", "output", "requires", "validate", "on_invalid", "gate",
-            "on_success", "on_reject", "loop", "enqueue_on_enter", "agents", "handlers",
+            "on_success", "on_reject", "loop", "enqueue_on_enter", "agents", "handlers", "compute", "fetch",
 
             // FR-343–FR-349 (0.8.0): the flow constructs.
             "parallel", "veto", "on_veto", "fan_out", "aggregate", "routes", "variants", "feedback", "writes_feedback",
@@ -249,6 +249,7 @@ public static class PipelineDefinitionLoader
 
             var (inputs, fromRuns) = Inputs(obj);
             var parallel = Parallel(obj, out var parallelId);
+            var handler = HandlerOrRule(obj); // FR-509: or { name, inputs }; FR-515, FR-516: or compute: / fetch:
             return new StageDefinition
             {
                 Id = obj.OptionalString("id") ?? parallelId ?? string.Empty,
@@ -256,7 +257,8 @@ public static class PipelineDefinitionLoader
                 Status = obj.String("status"),
                 Agent = Agent(obj),
                 Agents = Bindings(obj, inputs),
-                Handler = obj.OptionalString("handler"),
+                Handler = handler.Name,
+                HandlerInputs = handler.Inputs,
 
                 // D-0.7.0-43: secondary stage handlers, as agents: binds secondary agents.
                 Handlers = obj.StringList("handlers"),
@@ -287,49 +289,6 @@ public static class PipelineDefinitionLoader
             };
         }
 
-        /// <summary>A stage's <c>inputs:</c>: artifact keys, and (FR-357) <c>{ from_runs: { pipeline, artifact, window, status } }</c>
-        /// entries, each kept with its position. <c>status</c> defaults to <c>completed</c>; the rest is checked by the validator.</summary>
-        private (List<string> Inputs, List<RunsInputDefinition> FromRuns) Inputs(Obj stage)
-        {
-            var keys = new List<string>();
-            var fromRuns = new List<RunsInputDefinition>();
-            var entries = stage.List("inputs", (node, path) => (Node: node, Path: path));
-            for (var i = 0; i < entries.Count; i++)
-            {
-                var (node, path) = entries[i];
-                if (node is not YamlMapping map)
-                {
-                    keys.Add(Text(node, path) ?? string.Empty);
-                    continue;
-                }
-
-                var entry = Object(map, path, ["from_runs"]);
-                if (entry.Mapping("from_runs") is not { } runs)
-                {
-                    if (entry.Entries.Count > 0)
-                    {
-                        Error(Join(path, "from_runs"), "Expected a mapping.");
-                    }
-                    else
-                    {
-                        Error(path, "An input is an artifact key or '{ from_runs: { pipeline, artifact, window } }'.");
-                    }
-
-                    continue;
-                }
-
-                var obj = Object(runs.Map, runs.Path, ["pipeline", "artifact", "window", "status", "with_outcomes"]);
-                fromRuns.Add(new RunsInputDefinition(obj.String("pipeline"), obj.String("artifact"), obj.String("window"))
-                {
-                    Status = obj.Enum<GenericRunStatus>("status") ?? GenericRunStatus.Completed,
-                    Position = i,
-                    WithOutcomes = obj.Bool("with_outcomes") ?? false,
-                });
-            }
-
-            return (keys, fromRuns);
-        }
-
         /// <summary>FR-355: <c>map: { over, agent | handler, max_parallel, max_items, on_item_failure, max_failed }</c>, the
         /// defaults filled (8, 1000, skip, 5%).</summary>
         private MapDefinition? Map(Obj stage)
@@ -339,7 +298,7 @@ public static class PipelineDefinitionLoader
                 return null;
             }
 
-            var obj = Object(map.Map, map.Path, ["over", "agent", "handler", "max_parallel", "max_items", "on_item_failure", "max_failed"]);
+            var obj = Object(map.Map, map.Path, ["over", "agent", "handler", "compute", "fetch", "max_parallel", "max_items", "on_item_failure", "max_failed"]);
             var maxFailed = MapFailureLimit.Default;
             if (obj.OptionalString("max_failed") is { } text)
             {
@@ -353,8 +312,10 @@ public static class PipelineDefinitionLoader
                 }
             }
 
-            return new MapDefinition(obj.String("over"), obj.OptionalString("agent"), obj.OptionalString("handler"))
+            var handler = HandlerOrRule(obj);
+            return new MapDefinition(obj.String("over"), obj.OptionalString("agent"), handler.Name)
             {
+                HandlerInputs = handler.Inputs,
                 MaxParallel = obj.Int("max_parallel") ?? MapDefinition.DefaultMaxParallel,
                 MaxItems = obj.Int("max_items") ?? MapDefinition.DefaultMaxItems,
                 OnItemFailure = obj.Enum<MapItemFailure>("on_item_failure") ?? MapItemFailure.Skip,
@@ -370,8 +331,9 @@ public static class PipelineDefinitionLoader
                 return null;
             }
 
-            var obj = Object(reduce.Map, reduce.Path, ["agent", "handler"]);
-            return new ReduceDefinition(obj.OptionalString("agent"), obj.OptionalString("handler"));
+            var obj = Object(reduce.Map, reduce.Path, ["agent", "handler", "compute", "fetch"]);
+            var handler = HandlerOrRule(obj);
+            return new ReduceDefinition(obj.OptionalString("agent"), handler.Name) { HandlerInputs = handler.Inputs };
         }
 
         /// <summary>FR-356: <c>conversation: { participants: [{ agent, role }…], opener, max_turns, stop: { guard } | { phrase } }</c>;
@@ -386,13 +348,7 @@ public static class PipelineDefinitionLoader
             var obj = Object(conversation.Map, conversation.Path, ["participants", "opener", "max_turns", "stop"]);
             var participants = obj.List("participants", (node, path) =>
                 AsObject(node, path, ["agent", "role"]) is { } p ? new ConversationParticipant(p.String("agent"), p.String("role")) : null);
-            ConversationStop? stop = null;
-            if (obj.Mapping("stop") is { } stopMap)
-            {
-                var s = Object(stopMap.Map, stopMap.Path, ["guard", "phrase"]);
-                stop = new ConversationStop(s.OptionalString("guard"), s.OptionalString("phrase"));
-            }
-
+            var stop = obj.Mapping("stop") is { } stopMap ? Stop(stopMap.Map, stopMap.Path) : null;
             return new ConversationDefinition([.. participants.OfType<ConversationParticipant>()], obj.String("opener"))
             {
                 TurnLimit = obj.Int("max_turns") ?? ConversationDefinition.DefaultMaxTurns,
@@ -521,10 +477,6 @@ public static class PipelineDefinitionLoader
             };
         }
 
-        /// <summary>FR-344: one <c>veto:</c> entry; the validator checks that exactly one of <c>guard</c> and <c>agent</c> is set.</summary>
-        private VetoDefinition? Veto(YamlNode node, string path) =>
-            AsObject(node, path, ["guard", "agent"]) is { } obj ? new VetoDefinition(obj.OptionalString("guard"), obj.OptionalString("agent")) : null;
-
         /// <summary>FR-344: <c>on_veto: { to: &lt;stage&gt; }</c> or <c>on_veto: { end: vetoed }</c>.</summary>
         private OnVetoDefinition? OnVeto(Obj stage)
         {
@@ -565,24 +517,6 @@ public static class PipelineDefinitionLoader
             }
 
             return new FanOutDefinition(obj.StringList("agents"), hasCount ? obj.Int("count") ?? 0 : null);
-        }
-
-        /// <summary>FR-346: <c>aggregate: { from, disagreement: { guard } }</c>.</summary>
-        private AggregateDefinition? Aggregate(Obj stage)
-        {
-            if (stage.Mapping("aggregate") is not { } aggregate)
-            {
-                return null;
-            }
-
-            var obj = Object(aggregate.Map, aggregate.Path, ["from", "disagreement"]);
-            string? guard = null;
-            if (obj.Mapping("disagreement") is { } disagreement)
-            {
-                guard = Object(disagreement.Map, disagreement.Path, ["guard"]).String("guard");
-            }
-
-            return new AggregateDefinition(obj.String("from"), guard);
         }
 
         /// <summary>FR-351, §4.75: <c>feedback: { inject, limit }</c>; <c>limit</c> defaults to 10.</summary>
@@ -714,55 +648,6 @@ public static class PipelineDefinitionLoader
                     ToolPolicy = ToolPolicy(obj),
                 };
             }).OfType<AgentBindingDefinition>().ToList();
-
-        private List<StageValidation> Validations(Obj owner) =>
-            owner.List("validate", (item, itemPath) =>
-            {
-                // FR-350: { agent: <key> } names a validator agent; otherwise the entry is a guard, as before.
-                var v = AsObject(item, itemPath, ["guard", "agent"]);
-                if (v is null)
-                {
-                    return null;
-                }
-
-                return v.OptionalString("agent") is { } agent
-                    ? new StageValidation(v.OptionalString("guard")) { Agent = agent }
-                    : new StageValidation(v.String("guard"));
-            }).OfType<StageValidation>().ToList();
-
-        private List<StageRequirement> Requirements(Obj owner, string key) =>
-            owner.List(key, (node, path) =>
-            {
-                if (node is not YamlMapping map || map.Entries.Count != 1)
-                {
-                    Error(path, "A requirement is one of { artifact_locked: <key> }, { no_pending_gates: { except: [...] } }, { guard: <name> } or { input: <key> }.");
-                    return null;
-                }
-
-                var (kind, value) = (map.Entries[0].Key.Value, map.Entries[0].Value);
-                var valuePath = Join(path, kind);
-                switch (kind)
-                {
-                    case "artifact_locked":
-                        return new ArtifactLockedRequirement(Text(value, valuePath) ?? string.Empty);
-                    case "guard":
-                        return new GuardRequirement(Text(value, valuePath) ?? string.Empty);
-                    case "input":
-                        // FR-335: the run waits for a version of this input artifact.
-                        return new InputRequirement(Text(value, valuePath) ?? string.Empty);
-                    case "no_pending_gates":
-                        if (value is YamlScalar { IsNull: true })
-                        {
-                            return new NoPendingGatesRequirement([]);
-                        }
-
-                        var obj = AsObject(value, valuePath, ["except"]);
-                        return new NoPendingGatesRequirement(obj?.StringList("except") ?? []);
-                    default:
-                        Error(valuePath, $"Unknown requirement '{kind}'.");
-                        return (StageRequirement?)null;
-                }
-            }).OfType<StageRequirement>().ToList();
 
         private OnInvalidPolicy? OnInvalid(Obj stage)
         {
@@ -980,7 +865,8 @@ public static class PipelineDefinitionLoader
                 return null;
             }
 
-            public (YamlMapping Map, string Path)? Mapping(string key)
+            /// <summary>The mapping at <paramref name="key"/>; <paramref name="quiet"/> skips the error when it is something else.</summary>
+            public (YamlMapping Map, string Path)? Mapping(string key, bool quiet = false)
             {
                 if (Present(key) is not { } p)
                 {
@@ -992,7 +878,11 @@ public static class PipelineDefinitionLoader
                     return (map, p.Path);
                 }
 
-                mapper.Error(p.Path, "Expected a mapping.");
+                if (!quiet)
+                {
+                    mapper.Error(p.Path, "Expected a mapping.");
+                }
+
                 return null;
             }
 

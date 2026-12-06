@@ -1941,6 +1941,65 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("packs", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("definition");
+
+                    b.Property<string>("Examples")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("examples")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("key");
+
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pack_rules");
+
+                    b.HasIndex("PackId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pack_rules_pack_id_key");
+
+                    b.ToTable("pack_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pack_rules_type", "type IN ('check', 'compute', 'fetch')");
+                        });
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.PackSecret", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5115,6 +5174,16 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_packs_projects_project_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackRule", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pack_rules_packs_pack_id");
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.PackSecret", b =>

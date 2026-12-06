@@ -7,9 +7,10 @@ namespace Tevrin.Engine.Runtime.Stages;
 /// <summary>
 /// FR-280, FR-319, D-0.7.0-43: run the stage handler <see cref="Handler"/> (<c>&lt;pack&gt;.&lt;name&gt;</c>) of run
 /// <see cref="RunId"/>, pinned to <see cref="DefinitionHash"/>. The handler runs on the stage of the pinned definition that
-/// declares it (<c>handler:</c> or <c>handlers:</c>), with <see cref="Facts"/> from the host.
+/// declares it (<c>handler:</c> or <c>handlers:</c>), with <see cref="Facts"/> from the host. FR-515, FR-516: a
+/// <c>compute:</c> or <c>fetch:</c> reference may back several stages, so it runs on <see cref="StageId"/>'s.
 /// </summary>
-public sealed record StageHandlerRequest(Guid RunId, Guid ProjectId, string DefinitionHash, string Handler)
+public sealed record StageHandlerRequest(Guid RunId, Guid ProjectId, string DefinitionHash, string Handler, string? StageId = null)
 {
     public FactBag Facts { get; init; } = FactBag.Empty;
 }

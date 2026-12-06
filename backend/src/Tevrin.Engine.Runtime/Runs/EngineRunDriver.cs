@@ -185,7 +185,7 @@ public sealed partial class EngineRunDriver(
             return;
         }
 
-        await FlagDisagreementAsync(run, stage, execution, definition, cancellationToken);
+        await FlagDisagreementAsync(run, stage, execution, definition, output, cancellationToken);
         await TransitionAsync(job, run, stage, execution, definition, output, cancellationToken);
     }
 
@@ -259,7 +259,7 @@ public sealed partial class EngineRunDriver(
                 break;
 
             case DriverStep.RunHandler handler:
-                var handlerRequest = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler.Handler)
+                var handlerRequest = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler.Handler, stage.Id)
                 {
                     // FR-346: the aggregate list; FR-357: the from_runs lists; FR-395: the run's current declared scores.
                     Facts = await RunsInputs.WithFactAsync(
@@ -268,7 +268,7 @@ public sealed partial class EngineRunDriver(
                         stage,
                         time.GetUtcNow(),
                         await AggregateFactsAsync(
-                            run, stage, definition, await WithOutcomesFactAsync(run, FactBag.Empty.With(new StageJobFact(job)), cancellationToken), cancellationToken),
+                            run, stage, definition, await WithOutcomesFactAsync(run, await JobFactsAsync(job, run, definition, stage, stage.Handler, stage.HandlerInputs, cancellationToken), cancellationToken), cancellationToken),
                         cancellationToken),
                 };
                 if (handlers.IsExternal(handler.Handler))
@@ -328,7 +328,7 @@ public sealed partial class EngineRunDriver(
         // §4.62 step 5: the veto, then the transition (a route, else next).
         if (stage.Veto.Count > 0)
         {
-            var findings = await VetoFindingsAsync(job, run, stage, cancellationToken);
+            var findings = await VetoFindingsAsync(job, run, stage, definition, output, cancellationToken);
             if (findings.Count > 0)
             {
                 await VetoAsync(run, execution, definition, findings, cancellationToken);
@@ -379,90 +379,6 @@ public sealed partial class EngineRunDriver(
         {
             return output;
         }
-    }
-
-    /// <summary>
-    /// FR-344: every <c>veto</c> entry of <paramref name="stage"/>, in order: a guard's reasons when it isn't met, and a veto
-    /// agent's findings (its own agent run, id derived from the job, so a redelivery reuses it). An unreadable veto agent
-    /// output fails the stage (<c>VALIDATION</c>).
-    /// </summary>
-    private async Task<IReadOnlyList<string>> VetoFindingsAsync(JobExecution job, PipelineRun run, StageDefinition stage, CancellationToken cancellationToken)
-    {
-        var findings = new List<string>();
-        foreach (var veto in stage.Veto)
-        {
-            if (veto.Guard is { } name)
-            {
-                var guard = services.GetPipelineGuard(name)
-                    ?? throw new JobFailedException($"Guard '{name}' is not bound.", transient: false, EngineErrorCodes.DefinitionUnavailable);
-                var result = await guard.EvaluateAsync(new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, FactBag.Empty), cancellationToken);
-                if (!result.Ok)
-                {
-                    findings.AddRange(result.Reasons.Count == 0 ? [$"{name} vetoed the stage."] : result.Reasons.Select(r => $"{name}: {r}"));
-                }
-
-                continue;
-            }
-
-            var agentKey = veto.Agent!;
-            var vetoRun = await agents.RunAsync(
-                new AgentStageRequest(run.Id, stage.Id, JobTriggers.StageEntered)
-                {
-                    AgentKey = agentKey,
-                    AgentRunId = AgentRunRules.RunId(job.Id, VetoRunKey(agentKey)),
-                    JobAttempt = job.Attempt,
-                    JobId = job.Id,
-                },
-                cancellationToken);
-            vetoRun.ThrowIfFailed();
-            if (vetoRun.End != AgentStageEnd.Stored)
-            {
-                throw new JobFailedException($"The {agentKey} veto of {stage.Id} did not finish.", transient: false, EngineErrorCodes.Validation);
-            }
-
-            var said = RunDriverRules.ReadVetoFindings(OutputText(vetoRun.Last))
-                ?? throw new JobFailedException(
-                    $"The {agentKey} veto of {stage.Id} must answer {{ \"findings\": [...] }} or {{ \"approve\": true }}.",
-                    transient: false,
-                    EngineErrorCodes.Validation);
-            findings.AddRange(said.Select(f => $"{agentKey}: {f}"));
-        }
-
-        return findings;
-    }
-
-    /// <summary>FR-344: the run key of a veto agent's run (FR-310).</summary>
-    public static string VetoRunKey(string agentKey) => "veto-" + agentKey;
-
-    /// <summary>FR-344: store the findings on the stage execution, then <c>on_veto</c>: back to its target, or end
-    /// <c>completed</c> with outcome <c>vetoed</c> (one save).</summary>
-    private async Task VetoAsync(
-        PipelineRun run, StageExecution execution, PipelineDefinition definition, IReadOnlyList<string> findings, CancellationToken cancellationToken)
-    {
-        execution.VetoFindings = JsonSerializer.Serialize(findings);
-        var next = RunDriverRules.OnVetoed(definition, State(run), run.Revisions);
-        // §8: one line per veto (ids and counts; the stage execution's span carries tevrin.veto once it closes).
-        var vetoes = string.Join(",", EngineTelemetry.VetoNames(findings));
-        LogVetoed(logger, run.Id, run.CurrentStage, vetoes, findings.Count, next is VetoNext.EndVetoed ? "end" : "route");
-        switch (next)
-        {
-            case VetoNext.Move move:
-                await BackAsync(run, definition, move.Back, cancellationToken);
-                break;
-
-            case VetoNext.EndVetoed end:
-                var now = time.GetUtcNow();
-                run.PackStatus = end.PackStatus;
-                run.Status = GenericRunStatus.Completed;
-                run.Outcome = RunDriverRules.VetoedOutcome;
-                run.CompletedAt = now;
-                await StageExecutionWriter.EndAsync(db, run.Id, GenericRunStatus.Completed, now, cancellationToken);
-                ScheduleFollowUps(run, definition, now);
-                LogCompleted(logger, run.Id);
-                break;
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>FR-347, FR-344, FR-348: a backward move (in the caller's save).</summary>
@@ -518,14 +434,7 @@ public sealed partial class EngineRunDriver(
         // entry, so it never fails the stage's own no_pending_gates requirement when the waiting job is delivered again.
         var pending = gates.Where(g => g.Status == GateStatus.Pending && !EngineGates.IsMidStage(g.Type)).Select(g => g.Type).ToList();
 
-        var guards = new Dictionary<string, GuardResult>(StringComparer.Ordinal);
-        foreach (var guard in stage.Requires.OfType<GuardRequirement>())
-        {
-            var bound = services.GetPipelineGuard(guard.Guard)
-                ?? throw new JobFailedException($"Guard '{guard.Guard}' is not bound.", transient: false, EngineErrorCodes.DefinitionUnavailable);
-            guards[guard.Guard] = await bound.EvaluateAsync(
-                new GuardContext(run.Id, run.ProjectId, stage.Id, run.ApprovalMode, FactBag.Empty), cancellationToken);
-        }
+        var guards = await RequiresChecksAsync(run, definition, stage, RunDriverRules.MissingInputs(stage, present).Count > 0, cancellationToken);
 
         var facts = new RunFacts
         {

@@ -64,7 +64,7 @@ public static class CanvasDocumentWriter
         Text(json, "agent", data.Agent);
         List(json, "inputs", data.Inputs);
         Text(json, "output", data.Output);
-        List(json, "validators", data.Validators);
+        Checks(json, "validators", data.Validators);
         if (data.OnInvalid is { } invalid)
         {
             json.WriteStartObject("onInvalid");
@@ -73,7 +73,9 @@ public static class CanvasDocumentWriter
             json.WriteEndObject();
         }
 
-        List(json, "veto", data.Veto);
+        Checks(json, "veto", data.Veto);
+        Checks(json, "requires", data.Requires);
+        Text(json, "rule", data.Rule);
         Text(json, "toolPolicy", data.ToolPolicy?.ToWire());
         Text(json, "gateType", data.GateType);
         Text(json, "approves", data.Approves);
@@ -102,6 +104,32 @@ public static class CanvasDocumentWriter
         {
             json.WriteString(name, value);
         }
+    }
+
+    /// <summary>FR-513: an agent entry as its key, a rule entry as <c>{ "rule": "&lt;key&gt;" }</c>.</summary>
+    private static void Checks(Utf8JsonWriter json, string name, IReadOnlyList<CanvasCheck> checks)
+    {
+        if (checks.Count == 0)
+        {
+            return;
+        }
+
+        json.WriteStartArray(name);
+        foreach (var check in checks)
+        {
+            if (check.Rule is { } rule)
+            {
+                json.WriteStartObject();
+                json.WriteString("rule", rule);
+                json.WriteEndObject();
+            }
+            else
+            {
+                json.WriteStringValue(check.Agent);
+            }
+        }
+
+        json.WriteEndArray();
     }
 
     private static void List(Utf8JsonWriter json, string name, IReadOnlyList<string> values)

@@ -14,15 +14,25 @@ The forecasting desk pack (`forecasting`) runs on the [pipeline engine](pipeline
 
 ### `forecast`
 
+**Rules and compiled code.** In 1.0.0 three items became [rules](rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Forecasting/Rules/`. `forecast` is now version 2 and names them directly. `forecast-calibration` is unchanged (version 1).
+
+| Item | Now | Kind | File |
+| --- | --- | --- | --- |
+| `market-open` | rule | check | `market-open.rule.yaml` |
+| `combine` | rule | compute | `combine.rule.yaml` |
+| `spread` | rule | check | `spread.rule.yaml` |
+
+A run pinned to the 0.9.0 definition (version 1) uses the old `forecasting.*` names. Each resolves through an alias to its rule, with the same findings and the same bytes. A 0.9.0 run still waiting on its daily `resolve` check carries on. The other items (`market-snapshot`, `market-price`, `news-grounding`, `resolve` and `calibration-stats`) are still compiled and unchanged. The Polymarket adapter is still the compiled host adapter.
+
 One run forecasts one market. A project can have many runs at once (`concurrency: { runs: many }`). A run starts by hand or from a signed webhook whose body is the `forecast_request`. The approval modes are `advisory` and `autonomous` (the default). The pipeline declares no gates, because nothing is acted on.
 
 | # | Stage | Who | Reads | Writes | Checks |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `snapshot` | handler `forecasting.market-snapshot` | `forecast_request` and Polymarket | `market` | needs `forecast_request`; the veto `forecasting.market-open` (O1–O3) ends the run `vetoed` |
+| 1 | `snapshot` | handler `forecasting.market-snapshot` | `forecast_request` and Polymarket | `market` | needs `forecast_request`; the veto rule `market-open` (O1–O3) ends the run `vetoed` |
 | 2 | `price` | handler `forecasting.market-price` | Polymarket | `market_price` | |
 | 3 | `news` | agent `news-analyst` | `market`, `forecast_request` | `news_brief` | grounding rules N1–N3; up to 3 attempts, then an escalation |
 | 4 | `forecast` | agents `forecaster-base-rate`, `forecaster-news`, `forecaster-skeptic` (fan-out) | `market`, `news_brief` | `forecast` (one per forecaster) | the schema; up to 2 attempts, then the run fails |
-| 5 | `combine` | handler `forecasting.combine` | every `forecast`, `market_price` | `consensus` | the spread warning `forecasting.spread` (never fails the stage) |
+| 5 | `combine` | computation (rule) `combine` | every `forecast`, `market_price` | `consensus` | the spread warning rule `spread` (never fails the stage) |
 | 6 | `brief` | agent `desk-writer` | `market`, `market_price`, `news_brief`, `consensus` | `forecast_brief` | |
 
 After the run completes, the follow-up `resolve` (handler `forecasting.resolve`) checks the market once a day for up to 400 days (`followups: [{ stage: resolve, every: 1d, for: 400d }]`).
@@ -68,7 +78,7 @@ An event with several markets is vetoed with `O2: event <e> has 4 markets; give 
 
 ## The market snapshot and the veto
 
-`snapshot` reads the market's question, rules and dates from Polymarket and stores them as `market`. Then the `forecasting.market-open` veto checks it. Any finding ends the run `vetoed` before an agent runs:
+`snapshot` reads the market's question, rules and dates from Polymarket and stores them as `market`. Then the `market-open` rule (a check, used as a veto) checks it. Any finding ends the run `vetoed` before an agent runs:
 
 | Rule | Vetoes when |
 | --- | --- |
@@ -106,7 +116,7 @@ The analyst never fetches anything: it reads only what you paste. Pasted news an
 
 ## Combine and the spread warning
 
-`forecasting.combine` is deterministic. With the three probabilities in agent order (base rate, news, skeptic), in decimal arithmetic, rounding half up to 3 places:
+The `combine` rule (a computation) is deterministic. With the three probabilities in agent order (base rate, news, skeptic), in decimal arithmetic, rounding half up to 3 places:
 
 | Field | Value |
 | --- | --- |
@@ -118,7 +128,7 @@ The analyst never fetches anything: it reads only what you paste. Pasted news an
 
 Example: forecasts 0.62, 0.55 and 0.71, with a Yes price of 0.48, give probability 0.627, spread 0.160, edge 0.147 and `above_market`.
 
-When the spread is 0.25 or more, the `forecasting.spread` guard adds a warning to the `combine` stage execution, which the timeline shows. For forecasts 0.30, 0.72 and 0.50 it's `S1: forecasters disagree by 0.42 (0.30–0.72)`. The warning never fails the stage: the run goes on, and the desk writer says the forecasters disagree.
+When the spread is 0.25 or more, the `spread` rule adds a warning to the `combine` stage execution, which the timeline shows. For forecasts 0.30, 0.72 and 0.50 it's `S1: forecasters disagree by 0.42 (0.30–0.72)`. The warning never fails the stage: the run goes on, and the desk writer says the forecasters disagree.
 
 ## Resolution and Brier scores
 

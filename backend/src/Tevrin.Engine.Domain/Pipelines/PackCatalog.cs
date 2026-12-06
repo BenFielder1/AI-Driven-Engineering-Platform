@@ -50,6 +50,17 @@ public sealed record PackCatalog
     /// <summary>Artifact keys a pack handler (not a stage) produces, e.g. an import job's output.</summary>
     public IReadOnlyCollection<string> ProducedArtifacts { get; init; } = [];
 
+    /// <summary>FR-513 (1.0.0): the defining pack's rules by key, which <c>{ rule: &lt;key&gt; }</c> may name (their type
+    /// and declared inputs are checked where they are named, <c>DEF_RULE_INPUT</c>).</summary>
+    public IReadOnlyDictionary<string, Rules.RuleDefinition> Rules { get; init; } = new Dictionary<string, Rules.RuleDefinition>(StringComparer.Ordinal);
+
+    /// <summary>FR-513: the pack's rules that don't parse: key → reason (naming one is <c>DEF_RULE_INPUT</c>).</summary>
+    public IReadOnlyDictionary<string, string> InvalidRules { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The code of a <c>{ rule: &lt;key&gt; }</c> naming no rule of the pack: <c>DEF_RULE_INPUT</c>, and
+    /// <c>DEF_USER_PACK_REFERENCE</c> in a user pack (§4.105: a user pack names only its own rules).</summary>
+    public string UnknownRuleCode { get; init; } = DefinitionErrorCodes.RuleInput;
+
     public bool HasJobType(string jobType) =>
         EngineJobTypes.All.Contains(jobType, StringComparer.Ordinal) || JobTypes.Contains(jobType, StringComparer.Ordinal);
 }

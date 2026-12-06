@@ -21,6 +21,9 @@ public sealed record UserPackVersion(
     /// <summary>FR-456: the version's HTTP tools by key.</summary>
     public IReadOnlyDictionary<string, UserPackTool> Tools { get; init; } = new Dictionary<string, UserPackTool>(StringComparer.Ordinal);
 
+    /// <summary>FR-513 (PR 4): the version's rules by key, parsed from its snapshot.</summary>
+    public Rules.PackRuleSet Rules { get; init; } = Tevrin.Engine.Runtime.Rules.PackRuleSet.Empty;
+
     /// <summary>The version's size for the caches: its snapshot's length in characters.</summary>
     public long Size { get; init; }
 
@@ -81,7 +84,23 @@ public sealed record UserPackVersion(
                 }
             }
 
-            return new UserPackVersion(snapshot.ContentHash, pipelines, prompts, schemas) { Tools = tools, Size = snapshot.Json.Length };
+            // FR-513: §4.104's rules, { key, type, definition } (the examples aren't in the snapshot).
+            var rules = new List<UserPackRule>();
+            if (root.TryGetProperty("rules", out var ruleList))
+            {
+                rules.AddRange(ruleList.EnumerateArray().Select(r => new UserPackRule(
+                    r.GetProperty("key").GetString()!,
+                    Tevrin.Engine.Domain.Common.EnumStrings.Parse<UserPackRuleType>(r.GetProperty("type").GetString()!),
+                    string.Empty,
+                    r.GetProperty("definition").GetRawText())));
+            }
+
+            return new UserPackVersion(snapshot.ContentHash, pipelines, prompts, schemas)
+            {
+                Tools = tools,
+                Rules = Tevrin.Engine.Runtime.Rules.PackRuleSet.From(rules),
+                Size = snapshot.Json.Length,
+            };
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

@@ -7,6 +7,7 @@ import { intakeDefinition } from './engine-run-control'
 import { problem } from './problem'
 import { access, record, type Access } from './projects'
 import { compiles, packReadiness, pipelineDiagnostics, pipelineNames, validateHandler } from './user-pack-canvas'
+import { checkRuleBody, readRuleFile, ruleDiagnostics, rulesBlockingRun, rulesReadiness } from './user-pack-rule-model'
 import {
   nextVersion,
   packOfProject,
@@ -14,6 +15,7 @@ import {
   type MockAgent,
   type MockFlow,
   type MockPipeline,
+  type MockRule,
   type MockTemplate,
   type MockTool,
   type MockZip,
@@ -25,12 +27,12 @@ import {
  * the draft pipelines read through a project, and PACK_INVALID on a draft run. Viewers read; Contributors and up write.
  */
 
-type Kind = 'agents' | 'artifacts' | 'tools' | 'flows' | 'pipelines'
-type Component = MockAgent | MockTemplate | MockTool | MockFlow | MockPipeline
+type Kind = 'agents' | 'artifacts' | 'tools' | 'rules' | 'flows' | 'pipelines'
+type Component = MockAgent | MockTemplate | MockTool | MockRule | MockFlow | MockPipeline
 type Granted = Exclude<Access, Response>
 
-const limits: Record<Kind, number> = { agents: 30, artifacts: 50, tools: 20, flows: 20, pipelines: 5 }
-const refKinds: Record<Kind, string> = { agents: 'agent', artifacts: 'artifact', tools: 'tool', flows: 'flow', pipelines: 'pipeline' }
+const limits: Record<Kind, number> = { agents: 30, artifacts: 50, tools: 20, rules: 60, flows: 20, pipelines: 5 }
+const refKinds: Record<Kind, string> = { agents: 'agent', artifacts: 'artifact', tools: 'tool', rules: 'rule', flows: 'flow', pipelines: 'pipeline' }
 const keyPattern = (kind: Kind) => (kind === 'artifacts' ? /^[a-z][a-z0-9_]{1,39}$/ : /^[a-z][a-z0-9-]{1,39}$/)
 const validJsonTypes = new Set(['object', 'array', 'string', 'number', 'integer', 'boolean', 'null'])
 
@@ -108,6 +110,10 @@ function checkFields(kind: Kind, body: Record<string, unknown>): Record<string, 
   if (kind === 'tools') {
     Object.assign(errors, checkTool(body))
   }
+  if (kind === 'rules') {
+    const rule = checkRuleBody(body)
+    Object.assign(errors, 'errors' in rule ? rule.errors : {})
+  }
   if (kind === 'pipelines') {
     if (body.mode === 'canvas') {
       const canvas = body.canvas as { nodes?: unknown } | null | undefined
@@ -173,6 +179,8 @@ function toComponent(kind: Kind, key: string, body: Record<string, unknown>, pre
         version,
       }
     }
+    case 'rules':
+      return { key, title, type: body.type as MockRule['type'], definition: body.definition ?? {}, examples: body.examples ?? [], version }
     case 'flows':
       return { key, title, kind: body.kind as MockFlow['kind'], config: body.config ?? {}, usedBy: [], version }
     case 'pipelines':
@@ -208,17 +216,26 @@ function usersOf(pack: StoredUserPack, kind: Kind, key: string): string[] {
   if (kind === 'pipelines') {
     return []
   }
-  const pipelines = pack.pipelines.filter((p) => pipelineNames(p, key)).map((p) => p.key).sort()
+  const pipelines = pack.pipelines.filter((p) => pipelineNames(p, key, pack.rules)).map((p) => p.key).sort()
   const flows = kind === 'agents' ? pack.flows.filter((f) => namesKey(f.config, key)).map((f) => `flow ${f.key}`).sort() : []
   const agents = kind === 'tools' ? pack.agents.filter((a) => a.tools.includes(key)).map((a) => `agent ${a.key}`).sort() : []
   return [...pipelines, ...flows, ...agents]
 }
 
-function view(pack: StoredUserPack, kind: Kind, c: Component): Component {
+function view(pack: StoredUserPack, kind: Kind, c: Component): Component | Schemas['PackRuleDto'] {
   if (kind === 'tools') {
     return toolView(pack, c as MockTool)
   }
+  if (kind === 'rules') {
+    return { ...(c as MockRule), usedBy: usersOf(pack, kind, c.key), diagnostics: ruleDiagnostics(c as MockRule) }
+  }
   return kind === 'pipelines' ? c : { ...c, usedBy: usersOf(pack, kind, c.key) }
+}
+
+/** FR-513: a rule save over a limit (§4.105: 20 checks, 20 examples and 256 KB of examples per rule). */
+function ruleLimit(kind: Kind, body: Record<string, unknown>): Response | null {
+  const rule = kind === 'rules' ? checkRuleBody(body) : null
+  return rule && 'limit' in rule ? problem(409, 'LIMIT_EXCEEDED', "The rule is over a limit.", { reason: rule.limit }) : null
 }
 function setList(pack: StoredUserPack, kind: Kind, list: Component[]) {
   ;(pack as unknown as Record<Kind, Component[]>)[kind] = list
@@ -233,13 +250,22 @@ export const packDto = (pack: StoredUserPack): Schemas['UserPackDto'] => ({
     agents: pack.agents.length,
     artifacts: pack.artifacts.length,
     tools: pack.tools.length,
+    rules: pack.rules.length,
     flows: pack.flows.length,
     pipelines: pack.pipelines.length,
     secrets: pack.secrets.length,
   },
   version: pack.version,
-  readiness: packReadiness(pack),
+  readiness: withRules(pack, packReadiness(pack)),
 })
+
+/** FR-514: rules in the readiness: their problem counts, the unused ones, and no run or publish while one has a problem. */
+function withRules(pack: StoredUserPack, base: Schemas['UserPackReadinessDto']): Schemas['UserPackReadinessDto'] {
+  const rules = rulesReadiness(pack)
+  const ok = rules.every((r) => r.errors === 0)
+  const unused = pack.rules.filter((r) => !pack.pipelines.some((p) => pipelineNames(p, r.key, pack.rules))).map((r) => ({ kind: 'rule', key: r.key }))
+  return { ...base, unusedComponents: [...base.unusedComponents, ...unused], rules, canRun: base.canRun && ok, canPublish: base.canPublish && ok }
+}
 
 function componentHandlers(kind: Kind) {
   const base = `*/api/engine-projects/:id/pack/${kind}`
@@ -270,6 +296,10 @@ function componentHandlers(kind: Kind) {
       if (Object.keys(errors).length > 0) {
         return validation(errors)
       }
+      const over = ruleLimit(kind, body)
+      if (over) {
+        return over
+      }
       const list = listOf(r.pack, kind)
       if (list.some((c) => c.key === key)) {
         return problem(409, 'CONFLICT', `'${key}' is already used in this pack.`, { errors: { key: [`'${key}' is already used in this pack.`] } })
@@ -295,6 +325,10 @@ function componentHandlers(kind: Kind) {
       const errors = checkFields(kind, body)
       if (Object.keys(errors).length > 0) {
         return validation(errors)
+      }
+      const over = ruleLimit(kind, body)
+      if (over) {
+        return over
       }
       if (body.version !== current.version) {
         return stale()
@@ -359,7 +393,7 @@ async function uploadsOf(request: Request): Promise<Upload[]> {
 
 /** One uploaded file as components or problems (single files by their FR-462 path names; zips by `userPacksDb.zips`). */
 function readUpload({ name, text }: Upload): MockZip {
-  const key = name.replace(/\.(md|schema\.json|tool\.json|flow\.yaml|pipeline\.yaml)$/, '')
+  const key = name.replace(/\.(md|schema\.json|tool\.json|rule\.yaml|flow\.yaml|pipeline\.yaml)$/, '')
   if (name.endsWith('.zip')) {
     return userPacksDb.zips[name] ?? { problems: [{ path: name, message: 'The zip is empty.' }] }
   }
@@ -386,6 +420,9 @@ function readUpload({ name, text }: Upload): MockZip {
     } catch {
       return { problems: [{ path: name, message: 'The file is not valid JSON.' }] }
     }
+  }
+  if (name.endsWith('.rule.yaml')) {
+    return { rules: [{ ...readRuleFile(key, text), version: nextVersion() }] }
   }
   if (name.endsWith('.flow.yaml')) {
     const kind = (/kind:\s*(\w+)/.exec(text)?.[1] ?? 'ensemble') as MockFlow['kind']
@@ -420,7 +457,7 @@ const transferHandlers = [
     }
     const added: Schemas['PackComponentRefDto'][] = []
     const replaced: Schemas['PackComponentRefDto'][] = []
-    const kinds: Kind[] = ['agents', 'artifacts', 'tools', 'flows', 'pipelines']
+    const kinds: Kind[] = ['agents', 'artifacts', 'tools', 'rules', 'flows', 'pipelines']
     for (const kind of kinds) {
       for (const c of uploads.flatMap((u) => (u[kind] ?? []) as Component[])) {
         ;(listOf(r.pack, kind).some((x) => x.key === c.key) ? replaced : added).push({ kind: refKinds[kind], key: c.key })
@@ -503,10 +540,13 @@ export const userPackDraftHandlers = [
     const pipeline = pack.pipelines.find((p) => p.key === pipelineId)
     const own = pack.diagnostics.filter((d) => !/^[a-z][a-z0-9-]*: /.test(d) || d.startsWith(`${pipelineId}: `))
     const details = [...own, ...(pipeline ? pipelineDiagnostics(pack, pipeline).map((d) => `${pipelineId}: ${d.message}`) : [])]
-    if (details.length === 0) {
+    // FR-514 (UserPackRuns.Invalid): a rule with a problem blocks every draft run; only rules → the title names them.
+    const rules = rulesBlockingRun(pack)
+    if (details.length === 0 && !rules) {
       return undefined
     }
-    return problem(409, 'PACK_INVALID', "Fix the pipeline's errors first.", { details })
+    const title = details.length === 0 && rules ? rules.title : "Fix the pipeline's errors first."
+    return problem(409, 'PACK_INVALID', title, { details: [...details, ...(rules?.details ?? [])] })
   }),
 ]
 
@@ -536,6 +576,7 @@ export const userPackHandlers = [
   ...componentHandlers('agents'),
   ...componentHandlers('artifacts'),
   ...componentHandlers('tools'),
+  ...componentHandlers('rules'),
   ...componentHandlers('flows'),
   ...componentHandlers('pipelines'),
   ...userPackDraftHandlers,

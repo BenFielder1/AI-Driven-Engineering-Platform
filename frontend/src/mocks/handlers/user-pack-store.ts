@@ -11,6 +11,10 @@ export type MockTemplate = Schemas['PackArtifactTemplateDto']
 export type MockFlow = Schemas['PackFlowDto']
 export type MockPipeline = Schemas['UserPackPipelineDto']
 export type MockTool = Schemas['PackToolDto']
+/** FR-513: a stored rule; `diagnostics` and `usedBy` are worked out when it is read. */
+export type MockRule = Omit<Schemas['PackRuleDto'], 'diagnostics' | 'usedBy'>
+/** FR-514: what a test's run of a rule gives for some inputs (the mocks don't evaluate formulas). */
+export type MockRuleRun = (inputs: unknown, definition: unknown) => Partial<Schemas['PackRuleTestResultDto']>
 /**
  * FR-455: a stored secret. Never its value: only whether one is set and its last 4 characters, as the API keeps them, and
  * the hosts an Owner confirmed it may be sent to (`usedBy` and `unconfirmedHosts` are worked out from the tools).
@@ -22,6 +26,7 @@ export interface MockZip {
   agents?: MockAgent[]
   artifacts?: MockTemplate[]
   tools?: MockTool[]
+  rules?: MockRule[]
   flows?: MockFlow[]
   pipelines?: MockPipeline[]
   problems?: Schemas['PackImportProblemDto'][]
@@ -36,6 +41,7 @@ export interface StoredUserPack {
   agents: MockAgent[]
   artifacts: MockTemplate[]
   tools: MockTool[]
+  rules: MockRule[]
   secrets: MockSecret[]
   flows: MockFlow[]
   pipelines: MockPipeline[]
@@ -58,6 +64,10 @@ export const userPacksDb = {
   toolTests: [] as { projectId: string; key: string; body: Schemas['TestPackToolRequest'] }[],
   /** FR-457: what a test of a tool answers, by tool key (default: 200 with a small JSON body). */
   toolAnswers: {} as Record<string, Partial<Schemas['PackToolTestResultDto']>>,
+  /** FR-514: each rule test request (who sent it and when, for the per-user rate limit) and its body. */
+  ruleTests: [] as { projectId: string; userId: string; at: number; key: string; body: Schemas['TestPackRuleRequest'] }[],
+  /** FR-514: how a rule "runs", by rule key (default: no findings); saved examples are checked with it too. */
+  ruleRuns: {} as Record<string, MockRuleRun>,
 }
 
 export function resetUserPacksDb() {
@@ -69,6 +79,8 @@ export function resetUserPacksDb() {
   userPacksDb.staged = []
   userPacksDb.toolTests = []
   userPacksDb.toolAnswers = {}
+  userPacksDb.ruleTests = []
+  userPacksDb.ruleRuns = {}
 }
 
 /** A fresh `xmin`-like token. */
@@ -79,12 +91,13 @@ export const packOfProject = (projectId: string) => userPacksDb.packs.find((p) =
 /** Creates a project's user pack (blank, or with components). */
 export function createUserPack(
   projectId: string,
-  init: { id: string; title: string } & Partial<Pick<StoredUserPack, 'agents' | 'artifacts' | 'tools' | 'secrets' | 'flows' | 'pipelines' | 'broken' | 'diagnostics'>>,
+  init: { id: string; title: string } & Partial<Pick<StoredUserPack, 'agents' | 'artifacts' | 'tools' | 'rules' | 'secrets' | 'flows' | 'pipelines' | 'broken' | 'diagnostics'>>,
 ): StoredUserPack {
   const pack: StoredUserPack = {
     agents: [],
     artifacts: [],
     tools: [],
+    rules: [],
     secrets: [],
     flows: [],
     pipelines: [],
@@ -149,6 +162,22 @@ export const fixtures = {
     last4: 'f9k2',
     updatedAt: '2026-12-01T10:00:00Z',
     confirmedHosts: ['api.acme.test'],
+    ...overrides,
+  }),
+  /** FR-513: §4.119's `citations` check (S1 and S2), with an example expecting no findings. */
+  rule: (key: string, overrides: Partial<MockRule> = {}): MockRule => ({
+    key,
+    type: 'check',
+    title: `${key.charAt(0).toUpperCase()}${key.slice(1)}`,
+    definition: {
+      inputs: { script: 'output', notes: { artifact: 'research_notes' } },
+      checks: [
+        { id: 'S1', kind: 'each', over: 'script.lines', as: 'l', where: 'l.kind == "claim"', that: 'size(l.factIds) > 0', message: '{path} is a claim with no fact' },
+        { id: 'S2', kind: 'references', over: 'script.lines', as: 'l', ids: 'l.factIds', in: 'notes.facts.map(f, f.id)', message: "{path} cites {id}, which isn't in the research notes" },
+      ],
+    },
+    examples: [{ name: 'grounded', inputs: { script: { lines: [{ kind: 'claim', text: 'Revenue grew 12% in 2025', factIds: ['f1'] }] }, notes: { facts: [{ id: 'f1' }] } }, findings: [] }],
+    version: nextVersion(),
     ...overrides,
   }),
   flow: (key: string, overrides: Partial<MockFlow> = {}): MockFlow => ({

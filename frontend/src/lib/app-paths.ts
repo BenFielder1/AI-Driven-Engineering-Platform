@@ -61,6 +61,9 @@ export const appPaths = [
   // FR-455: HTTP tools (and the pack's secrets).
   '/engine/$id/tools',
   '/engine/$id/tools/$key',
+  // FR-513: rules (checks; computations and data sources later).
+  '/engine/$id/rules',
+  '/engine/$id/rules/$key',
   '/engine/$id/flows',
   '/engine/$id/flows/$key',
   '/engine/$id/pipelines',

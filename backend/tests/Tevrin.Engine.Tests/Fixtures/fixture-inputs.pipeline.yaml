@@ -1,0 +1,59 @@
+# Fixture pipeline (1.0.0, M93b, FR-509): declared inputs on guards and handlers, tested on the engine before any pack
+# uses them. A posting (input) is screened by a handler that declares the posting, the project's pinned search profile
+# (optional), earlier runs' screenings, the run's scores, the run and the clock; a veto guard reads the pinned profile
+# and the screening it checks; a requires guard reads the posting; then a handler summarises every screening version and
+# the validator warnings on the current one.
+pipeline: fixture-inputs
+version: 1
+title: Fixture inputs
+trigger: { kind: manual }
+approval_modes: [advisory]
+default_approval_mode: advisory
+start: [screen]
+
+artifacts:
+  fixture_profile: { title: Fixture profile, format: json, approval: required, cascade: none, scope: project }
+  posting:        { title: Posting, format: json, approval: auto_lock, cascade: none, input: true }
+  screening:      { title: Screening, format: json, approval: auto_lock, cascade: downstream }
+  summary:        { title: Summary, format: markdown, approval: auto_lock, cascade: none }
+
+statuses:
+  screening:   { generic: active }
+  summarising: { generic: active }
+
+stages:
+  - id: screen
+    title: Screen
+    status: screening
+    inputs: [posting]
+    requires:
+      - { input: posting }
+      - guard: fixture-inputs.posting-titled
+        inputs:
+          posting: { artifact: posting }
+    handler:
+      name: fixture-inputs.screen
+      inputs:
+        posting: { artifact: posting }
+        profile: { artifact: fixture_profile, version: pinned, optional: true }
+        earlier: { from_runs: { pipeline: fixture-inputs, artifact: screening, window: 30d } }
+        scores: outcomes
+        run: run
+        now: now
+    output: screening
+    veto:
+      - guard: fixture-inputs.profile-veto
+        inputs:
+          profile: { artifact: fixture_profile, version: pinned, optional: true }
+          screening: output
+    on_veto: { end: vetoed }
+
+  - id: summarise
+    title: Summarise
+    status: summarising
+    handler:
+      name: fixture-inputs.summarise
+      inputs:
+        screenings: { artifact: screening, version: all }
+        warnings: { validator_warnings: screening }
+    output: summary

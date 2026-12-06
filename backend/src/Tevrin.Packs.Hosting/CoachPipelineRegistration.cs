@@ -13,7 +13,8 @@ namespace Tevrin.Packs.Hosting;
 /// <summary>
 /// FR-338–FR-341: the Impulse coaching pack in the host. It registers the pack (its definition, schemas and prompts) and
 /// binds <see cref="CoachGuardNames.VelocityLoadRules"/> to <see cref="VelocityLoadRulesGuard"/>, which reads its inputs
-/// from <see cref="CoachVelocityInputsSource"/>. Its agent stages run on the generic agent stage job with the generic
+/// through its declared inputs (FR-509, version 2) or, for a run pinned to version 1, from
+/// <see cref="CoachVelocityInputsSource"/>. Its agent stages run on the generic agent stage job with the generic
 /// hooks (budget, token accounting, audit and redaction, D-0.8.0-7).
 /// </summary>
 internal static class CoachPipelineRegistration

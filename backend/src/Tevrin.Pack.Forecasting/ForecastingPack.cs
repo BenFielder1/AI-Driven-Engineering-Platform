@@ -4,7 +4,8 @@ namespace Tevrin.Pack.Forecasting;
 
 /// <summary>
 /// FR-407: the forecasting desk pack. It registers <c>forecast</c> and <c>forecast-calibration</c>, the JSON artifacts'
-/// schemas, the agents' prompt templates, the forecasters' job types, and its guard and handler names. It registers no
+/// schemas, the agents' prompt templates, the forecasters' job types, its guard and handler names, and (1.0.0, FR-518,
+/// FR-519) its rule files and the aliases from the converted 0.9.0 names. It registers no
 /// tools, and no handler is external: the desk only reads public market data and never bets (D-0.9.0-18). It references
 /// only the engine (D-0.7.0-23) and makes no network calls: the host implements <see cref="IPredictionMarketSource"/>.
 /// Both pipelines are engine-controlled (the default <see cref="IPipelinePack.RunControlOf"/>).
@@ -39,6 +40,12 @@ public sealed class ForecastingPack : EmbeddedPack
     protected override IEnumerable<string> Guards => ForecastingGuardNames.All;
 
     protected override IEnumerable<string> Handlers => ForecastingHandlerNames.All;
+
+    /// <summary>FR-518 (1.0.0): the rules that replaced the converted guards and handler.</summary>
+    protected override IEnumerable<string> Rules => ForecastingRules.All;
+
+    /// <summary>FR-519 (1.0.0): each converted 0.9.0 name and its rule, so runs pinned to 0.9.0 keep working.</summary>
+    protected override IEnumerable<KeyValuePair<string, string>> Aliases => ForecastingRules.Aliases;
 
     /// <summary>An embedded definition, by its name (<see cref="DefinitionNames"/>).</summary>
     public static Stream OpenDefinition(string name) => OpenResource(typeof(ForecastingPack).Assembly, DefinitionsFolder + name);

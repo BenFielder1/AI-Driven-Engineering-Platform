@@ -164,11 +164,16 @@ public sealed partial class EngineRunDriver
 
         var handler = map.Handler!;
         var dispatch = await handlers.RunAsync(
-            new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler)
+            new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler, stage.Id)
             {
                 // FR-357: a map stage's from_runs lists too.
                 Facts = await RunsInputs.WithFactAsync(
-                    new EngineAgentStageStore(db), run, stage, time.GetUtcNow(), FactBag.Empty.With(new StageJobFact(job)).With(new MapItemFact(index, element)), cancellationToken),
+                    new EngineAgentStageStore(db),
+                    run,
+                    stage,
+                    time.GetUtcNow(),
+                    (await JobFactsAsync(job, run, definition, stage, map.Handler, map.HandlerInputs, cancellationToken)).With(new MapItemFact(index, element)),
+                    cancellationToken),
             },
             cancellationToken);
         var handled = dispatch.RequireRan(handler);
@@ -316,10 +321,15 @@ public sealed partial class EngineRunDriver
             {
                 var handler = reduce.Handler!;
                 var dispatch = await handlers.RunAsync(
-                    new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler)
+                    new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler, stage.Id)
                     {
                         Facts = await RunsInputs.WithFactAsync(
-                            new EngineAgentStageStore(db), run, stage, time.GetUtcNow(), FactBag.Empty.With(new StageJobFact(job)).With(new AggregateListFact(list)), cancellationToken),
+                            new EngineAgentStageStore(db),
+                            run,
+                            stage,
+                            time.GetUtcNow(),
+                            (await JobFactsAsync(job, run, definition, stage, reduce.Handler, reduce.HandlerInputs, cancellationToken)).With(new AggregateListFact(list)),
+                            cancellationToken),
                     },
                     cancellationToken);
                 var handled = dispatch.RequireRan(handler);

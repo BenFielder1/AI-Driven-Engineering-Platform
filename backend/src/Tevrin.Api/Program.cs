@@ -66,6 +66,8 @@ builder.AddTevrinHosting(new TevrinHostingOptions
     // NFR-OBS: job and agent-run spans, tagged tevrin.project_id / tevrin.job_id / tevrin.run_id like their log scopes;
     // §8: stage-execution and agent-stage spans from the engine.
     TraceSources = [TevrinTelemetry.SourceName, Tevrin.Engine.Runtime.EngineTelemetry.SourceName],
+    // FR-521: the rule counters (evaluations, findings, limit hits per pack).
+    MeterSources = [Tevrin.Engine.Runtime.Rules.RuleTelemetry.MeterName],
     // Notification requests are left out: Slack and Teams webhook URLs are credentials (NFR-SEC).
     TraceHttpClientRequest = request => !NotificationHttp.IsNotificationRequest(request),
     ConfigureTracing = tracing => tracing.AddNpgsql(),
@@ -107,6 +109,7 @@ builder.AddTevrinAuth();
 builder.Services.AddScoped<ProjectCreator>();
 builder.Services.AddScoped<EngineProjectCreator>(); // FR-441
 builder.Services.AddScoped<Tevrin.Api.Features.Packs.UserPackEditor>(); // FR-452–FR-459
+builder.Services.AddSingleton<Tevrin.Api.Features.Packs.DataSourceTestLimiter>(); // FR-457, FR-516: real-fetch rule tests
 // FR-456 (M91): HTTP tool settings (Tools:Http: DeniedHosts, AllowPrivateNetworks; true in Development).
 builder.Services.Configure<Tevrin.Engine.Runtime.Tools.HttpToolOptions>(builder.Configuration.GetSection(Tevrin.Engine.Runtime.Tools.HttpToolOptions.SectionName));
 
@@ -239,6 +242,7 @@ app.MapProjectEndpoints();
 app.MapEngineProjectEndpoints(); // FR-441
 app.MapUserPackEndpoints(); // FR-452–FR-459
 app.MapPackEndpoints(); // FR-441, FR-451
+app.MapRuleCatalogueEndpoints(); // FR-520
 app.MapProjectMemberEndpoints();
 app.MapProjectSettingsEndpoints();
 app.MapDeploymentEndpoints();

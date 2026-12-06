@@ -30,7 +30,8 @@ public sealed record ResolvedDefinition(string Hash, string PackId, PipelineDefi
 /// FR-299, FR-301: a run's pinned definition by hash: the registered definition, else the stored canonical JSON in
 /// <c>pipeline_definitions</c> (checked against its hash, parsed once and cached). A definition is available when it is
 /// registered, or when every guard, handler and tool it names is registered in this build (§6
-/// <c>DEFINITION_UNAVAILABLE</c>).
+/// <c>DEFINITION_UNAVAILABLE</c>). FR-519 (1.0.0): a stored definition's guard and handler names that its pack aliases to
+/// the rules that replaced them resolve as those rules (<see cref="RuleAliases"/>).
 /// </summary>
 public sealed class PipelineDefinitionResolver(
     PipelineRegistryHost registryHost, IEngineDbContext db, PipelineDefinitionCache cache, Packs.UserPackRuns? userPacks = null)
@@ -87,7 +88,9 @@ public sealed class PipelineDefinitionResolver(
             cache.Add(hash, stored);
         }
 
-        return new ResolvedDefinition(hash, stored.PackId, stored.Definition, IsRunnable(registry, stored.Definition));
+        // FR-519: an official pack's aliased guard and handler names run the rules that replaced them.
+        var definition = registry?.WithAliases(stored.Definition, stored.PackId) ?? stored.Definition;
+        return new ResolvedDefinition(hash, stored.PackId, definition, IsRunnable(registry, definition, stored.PackId));
     }
 
     /// <summary>Every registered pipeline's current valid definition.</summary>
@@ -119,19 +122,24 @@ public sealed class PipelineDefinitionResolver(
     }
 
     /// <summary>§6 <c>DEFINITION_UNAVAILABLE</c>: whether every guard (in <c>requires</c>, <c>validate</c> and
-    /// <c>loop.requires</c>), handler and tool <paramref name="definition"/> names is registered; never without a registry.</summary>
-    public static bool IsRunnable(PipelineRegistry? registry, PipelineDefinition definition) =>
-        registry is not null && MissingNames(registry, definition).Count == 0;
+    /// <c>loop.requires</c>), handler and tool <paramref name="definition"/> names is registered, and (FR-513) every rule it
+    /// names is a runnable check rule of pack <paramref name="packId"/>; never without a registry.</summary>
+    public static bool IsRunnable(PipelineRegistry? registry, PipelineDefinition definition, string? packId = null) =>
+        registry is not null && MissingNames(registry, definition, packId).Count == 0;
 
     /// <summary>
     /// FR-277 acceptance: the guards, handlers and tools <paramref name="definition"/> names that <paramref name="registry"/>
     /// doesn't register, as <c>guard:&lt;name&gt;</c>, <c>handler:&lt;name&gt;</c> and <c>tool:&lt;name&gt;</c> (distinct,
-    /// in stage order), for the <c>DEFINITION_UNAVAILABLE</c> log. Empty when the definition is runnable.
+    /// in stage order), for the <c>DEFINITION_UNAVAILABLE</c> log. Empty when the definition is runnable. FR-513: then the
+    /// rules it names that pack <paramref name="packId"/> can't run there, as <c>rule:&lt;key&gt;</c>
+    /// (<see cref="RuleReferences.Unrunnable"/>; every named rule when no pack is given). FR-519: a guard or handler name
+    /// the pack aliases to a rule counts as that rule (<see cref="PipelineRegistry.WithAliases"/>).
     /// </summary>
-    public static IReadOnlyList<string> MissingNames(PipelineRegistry registry, PipelineDefinition definition)
+    public static IReadOnlyList<string> MissingNames(PipelineRegistry registry, PipelineDefinition definition, string? packId = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(definition);
+        definition = registry.WithAliases(definition, packId);
         var missing = new List<string>();
         void Check(PipelineComponentKind kind, string prefix, string name)
         {
@@ -159,7 +167,8 @@ public sealed class PipelineDefinitionResolver(
 
             // D-0.7.0-43: the primary handler, then the secondary ones.
             // FR-355: then the map and reduce handlers (their agents are bindings, whose tools follow).
-            foreach (var handler in stage.AllHandlers().Concat(stage.ConstructHandlers()))
+            // FR-515, FR-516: a compute: or fetch: reference is a rule, checked with the rules below.
+            foreach (var handler in stage.AllHandlers().Concat(stage.ConstructHandlers()).Where(h => !RuleHandlers.IsRule(h)))
             {
                 Check(PipelineComponentKind.StageHandler, "handler", handler);
             }
@@ -171,6 +180,8 @@ public sealed class PipelineDefinitionResolver(
             }
         }
 
+        var rules = packId is null ? Rules.PackRuleSet.Empty.Rules : registry.RulesOf(packId).Rules;
+        missing.AddRange(RuleReferences.Unrunnable(definition, rules).Select(r => "rule:" + r));
         return missing;
     }
 }

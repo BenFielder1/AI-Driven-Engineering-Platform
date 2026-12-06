@@ -37,6 +37,8 @@ public sealed class PackRegistration : IPackRegistry
     private readonly HashSet<string> _jobTypes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _settings = new(StringComparer.Ordinal);
     private readonly HashSet<string> _producedArtifacts = new(StringComparer.Ordinal);
+    private readonly List<PackDefinitionSource> _rules = [];
+    private readonly Dictionary<string, string> _aliases = new(StringComparer.Ordinal);
 
     public PackRegistration(string packId)
     {
@@ -79,6 +81,12 @@ public sealed class PackRegistration : IPackRegistry
     public IReadOnlyCollection<string> Settings => _settings;
 
     public IReadOnlyCollection<string> ProducedArtifacts => _producedArtifacts;
+
+    /// <summary>FR-513: the rule files the pack registered, before parsing.</summary>
+    public IReadOnlyList<PackDefinitionSource> Rules => _rules;
+
+    /// <summary>FR-519: the pack's aliases, from an earlier version's guard or handler name to the rule key that replaced it.</summary>
+    public IReadOnlyDictionary<string, string> Aliases => _aliases;
 
     public void AddDefinition(string name, string yaml)
     {
@@ -163,6 +171,26 @@ public sealed class PackRegistration : IPackRegistry
     {
         ArgumentException.ThrowIfNullOrEmpty(artifactKey);
         _producedArtifacts.Add(artifactKey);
+    }
+
+    public void AddRule(string name, string yaml)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(yaml);
+        _rules.Add(new PackDefinitionSource(PackId, name, yaml));
+    }
+
+    /// <summary>FR-519: an old name aliases one rule; aliasing it twice to different rules is a programming error.</summary>
+    public void AddAlias(string name, string rule)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(rule);
+        _ = Namespaced(name);
+        if (_aliases.TryGetValue(name, out var earlier) && !string.Equals(earlier, rule, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"'{name}' is already an alias of rule '{earlier}'.", nameof(name));
+        }
+
+        _aliases[name] = rule;
     }
 
     private string Namespaced(string name)

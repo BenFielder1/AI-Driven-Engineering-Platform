@@ -6,6 +6,7 @@ import { writeCanvasDocument, type CanvasDocument } from '../../../engine/canvas
 import type { CanvasCatalog } from '../../../engine/canvas/editor/palette'
 import { unwrap } from '../../../engine/api/hooks'
 import { errorMessage, isStaleWrite } from '../../../lib/errors'
+import { engineRoutes } from '../../engine-projects/project/engine-project-access'
 import { settingsOf } from '../flows/flow-model'
 import { packKeys, updatePackPipeline, usePackComponents, useRefreshPack, type PackPipeline } from '../pack-api'
 
@@ -55,11 +56,12 @@ export function usePipelineDiagnostics(projectId: string, key: string, body: Val
 export const diagnosticsState = (q: ReturnType<typeof usePipelineDiagnostics>) =>
   q.isError ? ('failed' as const) : q.isFetching || q.isPending ? ('checking' as const) : ('checked' as const)
 
-/** FR-461: what the palette and inspector offer: the pack's agents, flows (with a debate's sides) and templates. */
+/** FR-461: what the palette and inspector offer: the pack's agents, flows (with a debate's sides), templates and rules. */
 export function useCanvasCatalog(projectId: string): CanvasCatalog {
   const agents = usePackComponents(projectId, 'agents')
   const artifacts = usePackComponents(projectId, 'artifacts')
   const flows = usePackComponents(projectId, 'flows')
+  const rules = usePackComponents(projectId, 'rules')
   return {
     agents: (agents.data ?? []).map((a) => ({ key: a.key, title: a.title })),
     artifacts: (artifacts.data ?? []).map((t) => ({ key: t.key, title: t.title })),
@@ -69,6 +71,9 @@ export function useCanvasCatalog(projectId: string): CanvasCatalog {
       kind: f.kind,
       branches: f.kind === 'debate' ? settingsOf(f.kind, f.config).branches.map((b) => b.name).filter(Boolean) : [],
     })),
+    // FR-513, FR-515, FR-516: every rule, by type (the inspector offers check rules for validation, requirements and
+    // veto, and compute and fetch rules for Compute and Data source nodes), each linked to its page.
+    rules: (rules.data ?? []).map((r) => ({ key: r.key, title: r.title, type: r.type, link: { to: engineRoutes.rule, params: { id: projectId, key: r.key } } })),
   }
 }
 

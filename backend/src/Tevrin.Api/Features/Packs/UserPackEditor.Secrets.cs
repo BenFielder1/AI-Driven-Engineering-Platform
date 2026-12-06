@@ -40,8 +40,8 @@ internal sealed partial class UserPackEditor
 
         var packId = pack.Value.Id;
         var rows = await db.PackSecrets.AsNoTracking().Where(s => s.PackId == packId).ToListAsync(cancellationToken);
-        var tools = await EngineToolsAsync(packId, cancellationToken);
-        var names = rows.Select(r => r.Name).Union(tools.SelectMany(t => t.SecretNames), StringComparer.Ordinal).Order(StringComparer.Ordinal);
+        var tools = await SecretUsesAsync(packId, cancellationToken);
+        var names = rows.Select(r => r.Name).Union(PackSecretUses.Names(tools), StringComparer.Ordinal).Order(StringComparer.Ordinal);
         return Result.Success<IReadOnlyList<PackSecretDto>>([.. names.Select(name =>
             rows.FirstOrDefault(r => r.Name == name) is { } row
                 ? ToDto(row, showLast4, tools)
@@ -69,7 +69,7 @@ internal sealed partial class UserPackEditor
         var row = secret.Value;
         row.ValueEncrypted = protectors.ForPurpose(SecretPurposes.PackSecret).Protect(request.Value!);
         row.Last4 = LlmCredential.Last4Of(request.Value!);
-        row.ConfirmedHosts = PackSecretHosts.HostsUsing(await EngineToolsAsync(row.PackId, cancellationToken), name);
+        row.ConfirmedHosts = PackSecretHosts.HostsUsing(await SecretUsesAsync(row.PackId, cancellationToken), name);
         return await SavedSecretAsync(projectId, row, "value_set", cancellationToken);
     }
 
@@ -179,20 +179,21 @@ internal sealed partial class UserPackEditor
             return Result.Failure<PackSecretDto>(error);
         }
 
-        return Result.Success(ToDto(row, showLast4: true, await EngineToolsAsync(row.PackId, cancellationToken)));
+        return Result.Success(ToDto(row, showLast4: true, await SecretUsesAsync(row.PackId, cancellationToken)));
     }
 
-    /// <summary>The pack's tools in the engine's form (for the secret names their headers use and their hosts).</summary>
-    private async Task<IReadOnlyList<UserPackTool>> EngineToolsAsync(Guid packId, CancellationToken cancellationToken)
+    /// <summary>FR-455, FR-516: the secret uses of the pack's tools and data sources (the names their headers and bases use,
+    /// and their hosts).</summary>
+    private async Task<IReadOnlyList<PackSecretUse>> SecretUsesAsync(Guid packId, CancellationToken cancellationToken)
     {
         var tools = await db.PackTools.AsNoTracking().Where(t => t.PackId == packId).ToListAsync(cancellationToken);
-        return [.. tools.Select(ToEngine)];
+        var fetches = await db.PackRules.AsNoTracking().Where(r => r.PackId == packId && r.Type == UserPackRuleType.Fetch).ToListAsync(cancellationToken);
+        return PackSecretUses.Of(tools.Select(ToEngine), fetches.Select(r => new UserPackRule(r.Key, r.Type, r.Title, r.Definition)));
     }
 
-    private static IReadOnlyList<string> UsedBy(IReadOnlyList<UserPackTool> tools, string name) =>
-        [.. tools.Where(t => t.SecretNames.Contains(name, StringComparer.Ordinal)).Select(t => t.Key).Order(StringComparer.Ordinal)];
+    private static IReadOnlyList<string> UsedBy(IReadOnlyList<PackSecretUse> uses, string name) => PackSecretUses.UsedBy(uses, name);
 
-    private static PackSecretDto ToDto(PackSecret s, bool showLast4, IReadOnlyList<UserPackTool> tools)
+    private static PackSecretDto ToDto(PackSecret s, bool showLast4, IReadOnlyList<PackSecretUse> tools)
     {
         var hasValue = s.ValueEncrypted is not null;
         return new PackSecretDto(

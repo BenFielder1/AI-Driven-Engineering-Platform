@@ -26,7 +26,9 @@ export const packFileTypes = {
   agent: '.md',
   template: '.json',
   tool: '.json',
-  flow: '.yaml,.yml',
+  // PackArchive.Layout reads only `rules/<key>.rule.yaml` and `flows/<key>.flow.yaml` (never `.yml`).
+  rule: '.yaml',
+  flow: '.yaml',
   pipeline: '.yaml,.yml,.json',
 } as const
 

@@ -12,6 +12,8 @@ The content studio pack (`studio`) runs on the [pipeline engine](pipelines-and-p
 
 ## The pipeline: `content-studio`
 
+**Rules and compiled code.** In 1.0.0 one item became a [rule](rules-and-formulas.md): `brief-limits`, a check in `backend/src/Tevrin.Pack.Studio/Rules/brief-limits.rule.yaml`. `content-studio` is now version 2 and names it directly. A run pinned to the 0.9.0 definition (version 1) uses the old `studio.brief-limits` name, which resolves through an alias to the rule, with the same findings. The other items (`repeat-topic`, `research-grounding`, `script-traceability`, `package-rules` and `render`) are still compiled guards and handlers, unchanged.
+
 One run makes one video. A project can have many runs at once (`concurrency: { runs: many }`). A run starts by hand or from a signed webhook whose body is the `content_brief`. The approval modes are `strict` and `advisory` (the default).
 
 | # | Stage | Who | Reads | Writes | Checks |
@@ -70,7 +72,7 @@ A Contributor adds versions and an Owner locks them, from the API or the **Proje
 | `targetMinutes` | | The video's target length; the channel's `defaultMinutes` when left out |
 | `allowRepeat` | | Default `false`. `true` skips the repeat veto (V1) |
 
-The schema can't check the 200,000-character total, so the `studio.brief-limits` guard checks it when `scout` starts. A brief over the limit fails the stage before any agent runs, with a reason such as `content_brief: the sources hold 200,005 characters in all; paste at most 200,000`.
+The schema can't check the 200,000-character total, so the `brief-limits` rule (the pack's rule that replaced 0.9.0's `studio.brief-limits` guard) checks it when `scout` starts. A brief over the limit fails the stage before any agent runs, with a reason such as `content_brief: the sources hold 200,005 characters in all; paste at most 200,000`.
 
 ### Stage outputs
 

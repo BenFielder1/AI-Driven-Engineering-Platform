@@ -8,8 +8,12 @@ namespace Tevrin.Engine.Domain.Packs.Canvas;
 /// <list type="bullet">
 /// <item><see cref="Blockers"/>: the constructs only <c>yaml</c> mode has (§4.105: <c>routes</c>, <c>followups</c>,
 /// <c>outcomes</c>, <c>from_runs</c>, <c>loop</c>, <c>feedback</c>, plus anything else the canvas has no node or setting
-/// for: handlers, guards, <c>requires</c>, a parallel, fan-out, map, conversation or variants stage written by hand,
-/// <c>settings</c>, <c>status_changes</c>, <c>limits</c>, <c>on_success</c>, a stage that is neither an agent nor only a gate).
+/// for: compiled handlers, guards, a <c>requires</c> entry that isn't a rule, a parallel, fan-out, map, conversation or
+/// variants stage written by hand, <c>settings</c>, <c>status_changes</c>, <c>limits</c>, <c>on_success</c>, a stage that is
+/// neither an agent, nor only a gate, nor a <c>compute:</c> or <c>fetch:</c> stage). FR-513, FR-515, FR-516 (M95): check rules
+/// in <c>validate</c>, <c>veto</c> and <c>requires</c>, and <c>compute:</c> and <c>fetch:</c> stages, are on the canvas; a rule
+/// in a follow-up (<c>followups</c>), <c>map</c> or <c>reduce</c> (flow constructs), a conversation's <c>stop</c> or an
+/// aggregate's <c>disagreement</c> stays YAML.
 /// A flow placed on the canvas compiles to such stages, but YAML doesn't say which pack flow wrote them, so it stays
 /// YAML.</item>
 /// <item><see cref="Layout"/>: the document of a definition with no blockers: one node per stage in definition order, the
@@ -24,8 +28,10 @@ public static class CanvasExpressibility
     /// <summary>Horizontal distance between layers in <see cref="Layout"/>.</summary>
     public const int LayerWidth = 240;
 
-    /// <summary>Why the canvas can't express <paramref name="definition"/> (empty when it may: the round trip decides).</summary>
-    public static IReadOnlyList<string> Blockers(PipelineDefinition definition)
+    /// <summary>Why the canvas can't express <paramref name="definition"/> (empty when it may: the round trip decides). With
+    /// the pack's <paramref name="content"/>, also a <c>compute:</c> or <c>fetch:</c> stage with no <c>inputs</c> whose rule
+    /// reads required artefacts: a canvas node with no inputs takes those (FR-515), so it can't say "none".</summary>
+    public static IReadOnlyList<string> Blockers(PipelineDefinition definition, UserPackContent? content = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         var reasons = new List<string>();
@@ -49,24 +55,27 @@ public static class CanvasExpressibility
             Add(stage.FromRuns.Count > 0, "from_runs");
             Add(stage.Loop is not null, "loop");
             Add(stage.Feedback is not null || stage.WritesFeedback.Count > 0, "feedback");
-            Add(stage.Handler is not null || stage.Handlers.Count > 0, "handlers");
-            Add(stage.Requires.Count > 0, "requires");
+            Add((stage.Handler is not null && !RuleHandlers.IsRule(stage.Handler)) || stage.HandlerInputs is not null || stage.Handlers.Count > 0, "handlers");
+            Add(stage.Requires.Any(r => r is not RuleRequirement), "requires");
             Add(stage.Validate.Any(v => v.Guard is not null) || stage.Veto.Any(v => v.Guard is not null), "guards");
             Add(stage.Parallel is not null || stage.FanOut is not null || stage.Aggregate is not null || stage.Map is not null
                 || stage.Conversation is not null || stage.Variants is not null, "flow constructs");
             Add(stage.OnSuccess is not null, "on_success");
             Add(stage.Agent is not null && stage.Gate is not null, "a gate on an agent stage");
             Add(stage.Agent is null && stage.Gate is null && stage.Handler is null, "a manual stage");
+            Add(content is not null && stage.Inputs.Count == 0 && RuleHandlers.Parse(stage.Handler) is { } named
+                && CanvasAnalysis.DefaultInputs(content.Rules.FirstOrDefault(r => string.Equals(r.Key, named.Key, StringComparison.Ordinal))).Count > 0,
+                "a compute or fetch stage without inputs whose rule reads artefacts");
         }
 
         return reasons;
     }
 
     /// <summary>The canvas document of <paramref name="definition"/>, or <c>null</c> when it has <see cref="Blockers"/>.</summary>
-    public static CanvasDocument? Layout(PipelineDefinition definition)
+    public static CanvasDocument? Layout(PipelineDefinition definition, UserPackContent? content = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        if (Blockers(definition).Count > 0)
+        if (Blockers(definition, content).Count > 0)
         {
             return null;
         }
@@ -77,7 +86,9 @@ public static class CanvasExpressibility
         for (var i = 0; i < definition.Stages.Count; i++)
         {
             var stage = definition.Stages[i];
-            nodes.Add(stage.Agent is not null ? AgentNode(stage, i) : GateNode(stage, i));
+            nodes.Add(stage.Agent is not null ? AgentNode(stage, i)
+                : RuleHandlers.Parse(stage.Handler) is { } rule ? RuleNode(stage, rule.Type, rule.Key, i)
+                : GateNode(stage, i));
             var next = i + 1 < definition.Stages.Count ? definition.Stages[i + 1].Id : completed;
             Edge(edges, stage.Id, next, CanvasEdgeKind.Success);
             if (stage.OnReject is { } reject)
@@ -111,7 +122,7 @@ public static class CanvasExpressibility
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(title);
-        if (Layout(definition) is not { } document)
+        if (Layout(definition, content) is not { } document)
         {
             return null;
         }
@@ -130,11 +141,29 @@ public static class CanvasExpressibility
             Agent = stage.Agent!.Prompt ?? stage.Agent.Key,
             Inputs = stage.Inputs,
             Output = stage.Output,
-            Validators = [.. stage.Validate.Select(v => v.Agent).OfType<string>()],
+            Validators = [.. stage.Validate.Select(v => Check(v.Agent, v.Rule)).OfType<CanvasCheck>()],
             OnInvalid = stage.OnInvalid is { } invalid ? new CanvasOnInvalid(invalid.MaxAttempts, invalid.Then) : null,
-            Veto = [.. stage.Veto.Select(v => v.Agent).OfType<string>()],
+            Veto = [.. stage.Veto.Select(v => Check(v.Agent, v.Rule)).OfType<CanvasCheck>()],
+            Requires = Requires(stage),
             ToolPolicy = stage.ToolPolicy?.MaxTier,
         });
+
+    /// <summary>FR-515, FR-516: a <c>compute:</c> or <c>fetch:</c> stage as a Compute or Data source node.</summary>
+    private static CanvasNode RuleNode(StageDefinition stage, UserPackRuleType type, string rule, int layer) =>
+        new(stage.Id, type == UserPackRuleType.Fetch ? CanvasNodeType.Fetch : CanvasNodeType.Compute, Position(layer, 0), new CanvasNodeData
+        {
+            Title = stage.Title,
+            Rule = rule,
+            Inputs = stage.Inputs,
+            Output = stage.Output,
+            Requires = Requires(stage),
+        });
+
+    private static CanvasCheck? Check(string? agent, string? rule) =>
+        rule is not null ? CanvasCheck.OfRule(rule) : agent is not null ? CanvasCheck.OfAgent(agent) : null;
+
+    private static List<CanvasCheck> Requires(StageDefinition stage) =>
+        [.. stage.Requires.OfType<RuleRequirement>().Select(r => CanvasCheck.OfRule(r.Rule))];
 
     private static CanvasNode GateNode(StageDefinition stage, int layer) =>
         new(stage.Id, CanvasNodeType.Gate, Position(layer, 0), new CanvasNodeData

@@ -266,7 +266,7 @@ const ENGINE_PROJECT: NavSection = {
 /** FR-451: an official pack's read-only page (its graph, schemas and gates), before Settings. */
 const ENGINE_PACK_ITEM: NavItem = { key: 'engine-pack', label: 'Pack', to: '/engine/$id/pack', icon: Package, keywords: ['official', 'graph', 'schemas', 'gates'] }
 
-/** FR-453, FR-454, FR-455, FR-458, FR-459: a user pack's builder pages, in their own section after the engine project's. */
+/** FR-453, FR-454, FR-455, FR-458, FR-459, FR-513: a user pack's builder pages, in their own section after the engine project's. */
 const PACK_BUILDER: NavSection = {
   key: 'pack-builder',
   label: 'Pack builder',
@@ -274,6 +274,7 @@ const PACK_BUILDER: NavSection = {
     { key: 'pack-agents', label: 'Agents', to: '/engine/$id/agents', icon: Bot, keywords: ['prompt', 'model', 'builder'] },
     { key: 'pack-templates', label: 'Artefact templates', to: '/engine/$id/templates', icon: FileText, keywords: ['artifacts', 'schema', 'json', 'markdown'] },
     { key: 'pack-tools', label: 'Tools', to: '/engine/$id/tools', icon: Wrench, keywords: ['http', 'api', 'secrets', 'tier', 'test call'] },
+    { key: 'pack-rules', label: 'Rules', to: '/engine/$id/rules', icon: ListChecks, keywords: ['checks', 'formulas', 'validation', 'examples', 'tester'] },
     { key: 'pack-flows', label: 'Flows', to: '/engine/$id/flows', icon: Users, keywords: ['conversation', 'debate', 'ensemble', 'map', 'variants'] },
     { key: 'pack-pipelines', label: 'Pipelines', to: '/engine/$id/pipelines', icon: ListTree, keywords: ['yaml', 'definition', 'stages'] },
   ],

@@ -27,22 +27,31 @@ public static class PackSecretHosts
     public static string? HostOf(string url) => HttpToolRules.ParseUrl(url).Url is { } parsed ? Normalise(parsed.Host) : null;
 
     /// <summary>The hosts of <paramref name="tools"/> whose headers name secret <paramref name="name"/>, sorted.</summary>
-    public static IReadOnlyList<string> HostsUsing(IEnumerable<UserPackTool> tools, string name)
+    public static IReadOnlyList<string> HostsUsing(IEnumerable<UserPackTool> tools, string name) => HostsUsing(PackSecretUses.Of(tools), name);
+
+    /// <summary>FR-516: the hosts of the tools and data sources (<paramref name="uses"/>) that send secret
+    /// <paramref name="name"/>, sorted.</summary>
+    public static IReadOnlyList<string> HostsUsing(IEnumerable<PackSecretUse> uses, string name)
     {
-        ArgumentNullException.ThrowIfNull(tools);
-        return [.. tools
-            .Where(t => t.SecretNames.Contains(name, StringComparer.Ordinal))
-            .Select(t => HostOf(t.Url))
+        ArgumentNullException.ThrowIfNull(uses);
+        return [.. uses
+            .Where(u => u.Names.Contains(name, StringComparer.Ordinal))
+            .Select(u => u.Host)
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
 
     /// <summary>The hosts the tools send <paramref name="name"/> to that aren't in <paramref name="confirmed"/>.</summary>
-    public static IReadOnlyList<string> Unconfirmed(IEnumerable<UserPackTool> tools, string name, IEnumerable<string> confirmed)
+    public static IReadOnlyList<string> Unconfirmed(IEnumerable<UserPackTool> tools, string name, IEnumerable<string> confirmed) =>
+        Unconfirmed(PackSecretUses.Of(tools), name, confirmed);
+
+    /// <summary>FR-516: the hosts the tools and data sources send <paramref name="name"/> to that aren't in
+    /// <paramref name="confirmed"/>.</summary>
+    public static IReadOnlyList<string> Unconfirmed(IEnumerable<PackSecretUse> uses, string name, IEnumerable<string> confirmed)
     {
         var known = confirmed.Select(Normalise).ToHashSet(StringComparer.Ordinal);
-        return [.. HostsUsing(tools, name).Where(h => !known.Contains(h))];
+        return [.. HostsUsing(uses, name).Where(h => !known.Contains(h))];
     }
 
     /// <summary>

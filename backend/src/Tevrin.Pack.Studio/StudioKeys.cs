@@ -64,10 +64,13 @@ public static class StudioGates
     public static IReadOnlyList<string> All { get; } = [PublishApproval, EngineGates.VariantSelect, EngineGates.Escalation];
 }
 
-/// <summary>FR-401, FR-402, FR-404: the guard names the studio pack registers (namespaced by <see cref="StudioPack.PackId"/>).</summary>
+/// <summary>FR-401, FR-402, FR-404: the studio pack's guard names (namespaced by <see cref="StudioPack.PackId"/>). FR-518
+/// (1.0.0): <see cref="All"/> are the guards that stay compiled; the other is a 0.9.0 name, now an alias of the rule that
+/// replaced it (<see cref="StudioRules.Aliases"/>), which no class implements.</summary>
 public static class StudioGuardNames
 {
-    /// <summary>§5.2: the brief's 200,000-character total, a requires-guard on <c>scout</c>.</summary>
+    /// <summary>§5.2: 0.9.0's requires-guard on <c>scout</c> (the brief's 200,000-character total); an alias of
+    /// <see cref="StudioRules.BriefLimits"/>.</summary>
     public const string BriefLimits = "studio.brief-limits";
 
     /// <summary>FR-401, §4.89 V1: a veto on <c>scout</c>.</summary>
@@ -82,7 +85,8 @@ public static class StudioGuardNames
     /// <summary>FR-404, §4.91 P1–P3: validates each <c>package</c> variant on <c>package</c>.</summary>
     public const string PackageRules = "studio.package-rules";
 
-    public static IReadOnlyList<string> All { get; } = [BriefLimits, RepeatTopic, ResearchGrounding, ScriptTraceability, PackageRules];
+    /// <summary>The guards the pack registers (compiled).</summary>
+    public static IReadOnlyList<string> All { get; } = [RepeatTopic, ResearchGrounding, ScriptTraceability, PackageRules];
 }
 
 /// <summary>FR-405: the stage handler names the studio pack registers. None is external: Tevrin publishes nothing.</summary>

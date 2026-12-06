@@ -28,6 +28,9 @@ public sealed record MapDefinition(string Over, string? Agent, string? Handler)
 
     public MapFailureLimit MaxFailed { get; init; } = MapFailureLimit.Default;
 
+    /// <summary>FR-509 (1.0.0): <c>handler: { name, inputs }</c>, the item handler's declared inputs, or <c>null</c>.</summary>
+    public DeclaredInputs? HandlerInputs { get; init; }
+
     /// <summary>The artifact key of <see cref="Over"/>: the text before the first <c>.</c>.</summary>
     public string SourceArtifact => Over.Split('.', 2)[0];
 
@@ -83,7 +86,11 @@ public sealed record MapFailureLimit(int Value, bool IsPercent)
 
 /// <summary>FR-355: <c>reduce: { agent | handler }</c>, allowed only with <c>map</c>: it gets every item output (the FR-346
 /// shape). Exactly one is set.</summary>
-public sealed record ReduceDefinition(string? Agent, string? Handler);
+public sealed record ReduceDefinition(string? Agent, string? Handler)
+{
+    /// <summary>FR-509 (1.0.0): <c>handler: { name, inputs }</c>, the reduce handler's declared inputs, or <c>null</c>.</summary>
+    public DeclaredInputs? HandlerInputs { get; init; }
+}
 
 /// <summary>
 /// FR-356 (0.8.0, §4.69): <c>conversation: { participants: [{ agent, role }…], opener, max_turns, stop }</c>. Two to six
@@ -108,8 +115,20 @@ public sealed record ConversationDefinition(IReadOnlyList<ConversationParticipan
 /// <summary>FR-356: one participant, a bound agent key and its role name.</summary>
 public sealed record ConversationParticipant(string Agent, string Role);
 
-/// <summary>FR-356: <c>stop: { guard: &lt;name&gt; }</c> or <c>stop: { phrase: "&lt;text&gt;" }</c>; exactly one is set.</summary>
-public sealed record ConversationStop(string? Guard, string? Phrase);
+/// <summary>FR-356: <c>stop: { guard: &lt;name&gt; }</c> or <c>stop: { phrase: "&lt;text&gt;" }</c>; FR-513 (1.0.0): or
+/// <c>stop: { rule: &lt;key&gt; }</c>. Exactly one is set.</summary>
+public sealed record ConversationStop(string? Guard, string? Phrase)
+{
+    /// <summary>FR-509 (1.0.0): the stop guard's declared inputs, or <c>null</c>.</summary>
+    public DeclaredInputs? Inputs { get; init; }
+
+    /// <summary>FR-513 (1.0.0): a check rule that stops the conversation when it finds nothing (as a passing stop guard
+    /// does), or <c>null</c>.</summary>
+    public string? Rule { get; init; }
+
+    /// <summary>Whether a guard or rule is asked after each turn.</summary>
+    public bool HasCheck => Guard is not null || Rule is not null;
+}
 
 /// <summary>
 /// FR-357 (0.8.0): a stage input <c>{ from_runs: { pipeline, artifact, window, status } }</c>: the final versions of
