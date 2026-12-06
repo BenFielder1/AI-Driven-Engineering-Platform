@@ -66,7 +66,10 @@ public class CoachDefinitionTests
         var plan = stages["plan"];
         Assert.Equal((CoachAgents.ProgrammePlanner, CoachArtifacts.PlanDraft), (plan.Agent!.Key, plan.Output));
         Assert.Equal([CoachArtifacts.Performance, CoachArtifacts.AthleteProfile], plan.Inputs);
-        Assert.Equal([new StageValidation(CoachGuardNames.VelocityLoadRules)], plan.Validate);
+        // 1.0.0 (FR-509, §4.121): the guard declares its inputs; the entry is otherwise the 0.9.0 one.
+        Assert.Equal([CoachGuardNames.VelocityLoadRules], plan.Validate.Select(v => v.Guard));
+        Assert.Equal([(VelocityInputs.ProfileInput, InputVersion.Pinned, true), (VelocityInputs.SessionLogsInput, InputVersion.All, false)],
+            plan.Validate[0].Inputs!.Entries.Select(i => (i.Name, i.Version, i.Optional)));
         Assert.Equal(new OnInvalidPolicy(true, 3, InvalidOutcome.Escalate), plan.OnInvalid);
 
         var gate = stages["review"].Gate!;

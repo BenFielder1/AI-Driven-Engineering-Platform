@@ -14,7 +14,10 @@ namespace Tevrin.Engine.Tests.Pipelines;
 /// </summary>
 public class GateDescriptionTests
 {
-    public const string CoachHash = "35c38cafd90772e0b7ca9c90c529da69b87e69f5646bc6c1ce02725678771dd1";
+    /// <summary>1.0.0 M97 (FR-509, FR-518): changed on purpose. <c>impulse-coach</c> version 2 declares the Velocity guard's
+    /// inputs (§4.121: it stays compiled and reads them through FR-509); the 0.9.0 hash (<c>35c38caf…</c>) still resolves
+    /// from the stored definitions (<c>VelocityDeclaredInputsTests</c>). The description itself still changes no hash.</summary>
+    public const string CoachHash = "3c8a1555e2e5dc14043e729cfae7e656ed86505b53a8c65593416aa40b6e6794";
     /// <summary>1.0.0 M96 (FR-518): changed on purpose. <c>job-application</c> version 2 names the careers rules that replaced
     /// four guards and handlers (fit-evidence stays a compiled guard, D-1.0.0-58), so it has a new hash; the 0.9.0 hash
     /// (<c>24c9d20b…</c>) still resolves from the stored definitions through the aliases (FR-519, <c>CareersAliasTests</c>).

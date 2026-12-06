@@ -19,7 +19,11 @@ public class DeclaredInputsHashTests
     public static TheoryData<string, string, string> OfficialHashes => new()
     {
         { "sdlc", "sdlc.pipeline.yaml", AgentBindingHashTests.SdlcHash },
-        { "coach", "impulse-coach.pipeline.yaml", "35c38cafd90772e0b7ca9c90c529da69b87e69f5646bc6c1ce02725678771dd1" },
+        // 1.0.0 M97 (FR-509, FR-518): changed on purpose. Version 2 declares the Velocity guard's inputs (the coach row of
+        // §4.121 stays compiled and reads its inputs through FR-509), so this is the one official definition whose canonical
+        // JSON has "inputs". Runs pinned to the 0.9.0 hash 35c38caf… still run: their entry declares none, so the guard reads
+        // the host's IVelocityInputsSource (VelocityDeclaredInputsTests).
+        { "coach", "impulse-coach.pipeline.yaml", GateDescriptionTests.CoachHash },
         // 1.0.0 M96 (FR-518): changed on purpose, not by declared inputs: version 2 names the careers rules (and declares no
         // inputs: the rules declare their own). Runs pinned to the 0.9.0 hash 24c9d20b… resolve through the aliases (FR-519).
         { "careers", "job-application.pipeline.yaml", GateDescriptionTests.JobApplicationHash },
@@ -47,7 +51,10 @@ public class DeclaredInputsHashTests
         var parsed = PipelineDefinitionLoader.Parse(source.Yaml);
         Assert.Empty(parsed.Errors);
         Assert.Equal(hash, DefinitionHash.Compute(parsed.Definition!));
-        Assert.DoesNotContain("\"inputs\":{", DefinitionHash.CanonicalJson(parsed.Definition!), StringComparison.Ordinal);
+        if (packId != CoachPack.PackId)
+        {
+            Assert.DoesNotContain("\"inputs\":{", DefinitionHash.CanonicalJson(parsed.Definition!), StringComparison.Ordinal);
+        }
     }
 
     [Fact]

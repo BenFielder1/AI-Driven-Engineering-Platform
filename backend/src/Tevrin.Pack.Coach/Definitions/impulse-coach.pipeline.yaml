@@ -3,8 +3,10 @@
 # with feedback, capped at 3 attempts, then escalation; the coach approves the plan; coach-voice writes the message.
 # Triggers: manual, a webhook whose signed body is the session log, and a schedule (e.g. a weekly plan). While a run is
 # active, a webhook call or schedule fire is skipped (on_active: skip, the default).
+# 1.0.0 (FR-509, FR-518, §4.121): version 2. The Velocity guard stays compiled and reads the pinned athlete_profile and the
+# run's session_log versions through its declared inputs; runs pinned to version 1 read them from the host as in 0.9.0.
 pipeline: impulse-coach
-version: 1
+version: 2
 title: Impulse coaching
 triggers:
   - { kind: manual }
@@ -45,7 +47,10 @@ stages:
     inputs: [performance, athlete_profile]
     output: plan_draft
     validate:
-      - { guard: coach.velocity-load-rules }
+      - guard: coach.velocity-load-rules
+        inputs:
+          athlete_profile: { artifact: athlete_profile, version: pinned, optional: true }
+          session_logs: { artifact: session_log, version: all }
     on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
 
   - id: review

@@ -25,4 +25,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- FR-509, FR-518 (1.0.0): the 0.8.0-0.9.0 impulse-coach definition (version 1), as runs pinned to it stored it. -->
+    <None Include="Fixtures/*.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
