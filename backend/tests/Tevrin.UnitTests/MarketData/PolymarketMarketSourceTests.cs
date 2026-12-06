@@ -1,8 +1,14 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Tevrin.Engine.Domain.Common;
+using Tevrin.Engine.Domain.Pipelines;
+using Tevrin.Engine.Domain.Rules;
+using Tevrin.Engine.Runtime.Pipelines;
+using Tevrin.Engine.Runtime.Rules;
 using Tevrin.Infrastructure.MarketData.Polymarket;
 using Tevrin.Pack.Forecasting;
 
@@ -118,8 +124,23 @@ public class PolymarketMarketSourceTests
             Assert.Empty(e.Outcomes);
             Assert.Null(e.YesPrice);
         });
-        var findings = MarketSnapshotRules.Open(MarketSnapshot.Read(MarketSnapshotRules.MarketJson(byUrl)), DateTimeOffset.UnixEpoch);
+        var findings = MarketOpen(MarketSnapshotRules.MarketJson(byUrl), DateTimeOffset.UnixEpoch);
         Assert.Equal(["O2: event london-weather has 4 markets; give a market slug"], findings);
+    }
+
+    /// <summary>FR-518 (1.0.0): the O1–O3 veto is the forecasting pack's <c>market-open</c> rule (was
+    /// <c>MarketSnapshotRules.Open</c>), evaluated as the engine evaluates it over a stored market and the run's start.</summary>
+    private static IReadOnlyList<string> MarketOpen(string market, DateTimeOffset started)
+    {
+        var registration = new PackRegistration(ForecastingPack.PackId);
+        new ForecastingPack().Register(registration);
+        var rule = Assert.IsType<CheckRule>(PackRuleSet.Load(registration.Rules).Find(ForecastingRules.MarketOpen));
+        var inputs = JsonSerializer.SerializeToElement(new JsonObject
+        {
+            ["market"] = JsonNode.Parse(market),
+            ["run"] = new JsonObject { ["id"] = Guid.CreateVersion7().ToString(), ["startedAt"] = DeclaredInputValues.Time(started) },
+        });
+        return CheckRuleEvaluator.Evaluate(rule, inputs, Ct).Findings;
     }
 
     [Theory]

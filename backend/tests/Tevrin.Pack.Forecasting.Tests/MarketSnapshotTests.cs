@@ -19,13 +19,15 @@ internal sealed class FakeMarkets(Func<string, PredictionMarket> read) : IPredic
 
 internal sealed class FakeInputs(Dictionary<string, string> artifacts, DateTimeOffset? started = null) : IForecastingInputsSource
 {
+    /// <summary>The run's start, which a rule declaring <c>run</c> reads (<see cref="ForecastingRuleHarness"/>).</summary>
+    public DateTimeOffset? Started => started;
+
     public Task<string?> ReadArtifactAsync(Guid runId, string artifactKey, CancellationToken cancellationToken) =>
         Task.FromResult(artifacts.GetValueOrDefault(artifactKey));
-
-    public Task<DateTimeOffset?> ReadRunStartAsync(GuardContext context, CancellationToken cancellationToken) => Task.FromResult(started);
 }
 
-/// <summary>FR-411, §4.93: the snapshot and price handlers, and the <c>forecasting.market-open</c> veto (O1–O3).</summary>
+/// <summary>FR-411, §4.93: the snapshot and price handlers, and the <c>forecasting.market-open</c> veto (O1–O3), since
+/// 1.0.0 the <c>market-open</c> rule (FR-518, invoked through <see cref="ForecastingRuleHarness"/>).</summary>
 public class MarketSnapshotTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -37,7 +39,7 @@ public class MarketSnapshotTests
     private static GuardContext Guard() => new(Guid.CreateVersion7(), Guid.CreateVersion7(), "snapshot", ApprovalMode.Autonomous, FactBag.Empty);
 
     private static IReadOnlyList<string> Open(PredictionMarket market) =>
-        MarketSnapshotRules.Open(MarketSnapshot.Read(MarketSnapshotRules.MarketJson(market)), Started);
+        ForecastingRuleHarness.MarketOpen(MarketSnapshotRules.MarketJson(market), Started);
 
     private sealed class Clock(DateTimeOffset now) : TimeProvider
     {
@@ -113,11 +115,11 @@ public class MarketSnapshotTests
         Assert.Equal(["https://polymarket.com/market/" + S.Slug], markets.Requests);
 
         run[ForecastingArtifacts.Market] = snapshot.Output!;
-        var veto = await new MarketOpenGuard(new FakeInputs(run, Started)).EvaluateAsync(Guard(), Ct);
+        var veto = await ForecastingRuleHarness.Guard(ForecastingRules.MarketOpen, new FakeInputs(run, Started)).EvaluateAsync(Guard(), Ct);
         Assert.Equal([$"O1: market {S.Slug} is closed"], veto.Reasons);
         Assert.Equal(
             ["forecasting.market-open: the run's start couldn't be read."],
-            (await new MarketOpenGuard(new FakeInputs(run)).EvaluateAsync(Guard(), Ct)).Reasons);
+            (await ForecastingRuleHarness.Guard(ForecastingRules.MarketOpen, new FakeInputs(run)).EvaluateAsync(Guard(), Ct)).Reasons);
     }
 
     [Fact]
