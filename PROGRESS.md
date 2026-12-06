@@ -97,19 +97,19 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-506 | Architecture and operations | 3.7 | docs + deploy | M105 | todo | |
 | FR-507 | Sample app | 3.7 | docs | M105 | todo | |
 | FR-508 | Release 1.0.0 | 3.7 | docs + deploy | M106 | todo | |
-| FR-509 | Inputs from the engine | 3.8 | backend | M93 | todo | |
-| FR-510 | Formula language | 3.8 | backend | M93 | todo | |
-| FR-511 | Function catalogue | 3.8 | backend | M93 | todo | |
-| FR-512 | Check kinds | 3.8 | backend | M94 | todo | |
-| FR-513 | Rules in a pack | 3.8 | backend + frontend + data | M94 | todo | |
-| FR-514 | Examples and the rule tester | 3.8 | backend + frontend | M94 | todo | |
-| FR-515 | Computations | 3.8 | backend | M95 | todo | |
-| FR-516 | Data sources | 3.8 | backend | M95 | todo | |
-| FR-517 | Official secrets and error codes | 3.8 | backend + deploy | M95 | todo | |
-| FR-518 | Convert the official packs | 3.8 | backend | M96 | todo | |
-| FR-519 | Old runs keep working | 3.8 | backend | M96 | todo | |
-| FR-520 | Catalogue endpoint and docs | 3.8 | backend + frontend + docs | M94 | todo | |
-| FR-521 | Safety of rules | 3.8 | backend | M93 | todo | |
+| FR-509 | Inputs from the engine | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
+| FR-510 | Formula language | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
+| FR-511 | Function catalogue | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
+| FR-512 | Check kinds | 3.8 | backend | M94 | done | 0f37b06, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47552425103) |
+| FR-513 | Rules in a pack | 3.8 | backend + frontend + data | M94 | done | 0f37b06, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47552425103) |
+| FR-514 | Examples and the rule tester | 3.8 | backend + frontend | M94 | done | 0f37b06, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47552425103) |
+| FR-515 | Computations | 3.8 | backend | M95 | done | d74f48e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47643531186) |
+| FR-516 | Data sources | 3.8 | backend | M95 | done | d74f48e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47643531186) |
+| FR-517 | Official secrets and error codes | 3.8 | backend + deploy | M95 | done | d74f48e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47643531186) |
+| FR-518 | Convert the official packs | 3.8 | backend | M96 | done | db3269b … 8417d1d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47671257687) |
+| FR-519 | Old runs keep working | 3.8 | backend | M96 | done | db3269b + M97, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47668948491) |
+| FR-520 | Catalogue endpoint and docs | 3.8 | backend + frontend + docs | M94 | done | 0f37b06 … 8417d1d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47671257687) |
+| FR-521 | Safety of rules | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
 | FR-522 | Who provides a secret | 3.9 | backend + frontend + data | M101 | todo | |
 | FR-523 | A consumer's values | 3.9 | backend + frontend + data | M102 | todo | |
 | FR-524 | Using the right value | 3.9 | backend | M103 | todo | |
@@ -161,8 +161,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] a. Forecasting (reviewed: 0 Critical, 0 Major, 3 Minor, fixed or recorded as D-1.0.0-58): 3 converted, 5 compiled
   - [x] b. Markets (reviewed: 0 Critical, 0 Major, 2 Minor — test coverage, and the guide for M98): 2 converted, 4 compiled; careers fit-evidence reverted to compiled under D-1.0.0-58
   - [x] c. Coach (inputs through FR-509; reviewed: 0 Critical, 0 Major, 2 Minor, fixed or recorded): stays compiled, `impulse-coach` version 2
-- [x] M98 Clean-up and guide — FR-518, FR-520 (reviewed: 0 Critical, 0 Major, 5 Minor, all fixed; the guide's three rules parse and pass their examples)
-- [ ] Build PR 4 to `main`
+- [x] M98 Clean-up and guide — FR-518, FR-520 — 8417d1d, CI green on 19d4523: run 47671257687 (reviewed: 0 Critical, 0 Major, 5 Minor, all fixed; the guide's three rules parse and pass their examples)
+- [x] Build PR 4 to `main` (opened 2026-12-06)
 
 **PR 5, PR 6 and the release:** see SPEC §12 (M99–M106).
 
