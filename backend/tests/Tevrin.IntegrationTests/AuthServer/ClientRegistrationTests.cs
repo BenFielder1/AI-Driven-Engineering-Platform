@@ -63,7 +63,9 @@ public sealed class ClientRegistrationTests(TevrinApiFactory api) : IAsyncLifeti
         Assert.Equal(body.GetProperty("client_id").GetString(), app.ClientId);
         await using var scope = api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
-        var registered = await db.Events.AsNoTracking().SingleAsync(e => e.Type == EventTypes.AppRegistered && e.Payload.Contains(app.ClientId), Ct);
+        var registered = Assert.Single(
+            await db.Events.AsNoTracking().Where(e => e.Type == EventTypes.AppRegistered).ToListAsync(Ct),
+            e => e.Payload.Contains(app.ClientId, StringComparison.Ordinal));
         Assert.Contains("registration", registered.Payload, StringComparison.Ordinal);
         Assert.Equal(owner.User!.Id.ToString(), registered.Actor);
     }

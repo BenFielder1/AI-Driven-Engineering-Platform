@@ -407,6 +407,9 @@ public static class ErrorCodes
     /// <summary>FR-452, §4.103, §6 (409): a user pack's count or size limit was reached; the detail names it.</summary>
     public const string LimitExceeded = EngineErrorCodes.LimitExceeded;
 
+    /// <summary>FR-473, §4.111, §6 (403): the developer app is disabled or deleted (the consumer API's check 2).</summary>
+    public const string AppDisabled = "APP_DISABLED";
+
     /// <summary>FR-479, §4.103, §6 (409): the pack slug is in use or reserved.</summary>
     public const string PackSlugTaken = EngineErrorCodes.PackSlugTaken;
 
@@ -585,6 +588,7 @@ public static class ErrorCodes
         [OutcomeTargetMissing] = 409,
         [ProjectKindMismatch] = 409,
         [LimitExceeded] = 409,
+        [AppDisabled] = 403,
         [PackSlugTaken] = 409,
         [PackInvalid] = 409,
         [ImportInvalid] = 400,

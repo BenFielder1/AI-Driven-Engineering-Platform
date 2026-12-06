@@ -43,7 +43,7 @@ public sealed class DeveloperAppEndpointTests(TevrinApiFactory factory)
             .SingleAsync(a => a.ClientId == created.App.ClientId, Ct);
         Assert.Equal("confidential", client.ClientType);
         Assert.NotEqual(created.ClientSecret, client.ClientSecret);
-        Assert.True(await db.Events.AnyAsync(e => e.Type == EventTypes.AppRegistered && e.Payload.Contains(created.App.ClientId), Ct));
+        Assert.Contains(await EventsAsync(db, EventTypes.AppRegistered), e => e.Payload.Contains(created.App.ClientId, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -157,7 +157,8 @@ public sealed class DeveloperAppEndpointTests(TevrinApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, enable.StatusCode);
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
-        var events = await db.Events.AsNoTracking().Where(e => e.Payload.Contains(created.App.ClientId)).ToListAsync(Ct);
+        var events = (await db.Events.AsNoTracking().Where(e => e.ProjectId == null).ToListAsync(Ct))
+            .Where(e => e.Payload.Contains(created.App.ClientId, StringComparison.Ordinal)).ToList();
         Assert.Contains(events, e => e.Type == EventTypes.AppSecretRotated && e.Actor == owner.User!.Id.ToString());
         Assert.Contains(events, e => e.Type == EventTypes.AppDisabled);
         Assert.Contains(events, e => e.Type == EventTypes.AppEnabled);
@@ -218,7 +219,7 @@ public sealed class DeveloperAppEndpointTests(TevrinApiFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
         Assert.False(await db.DeveloperApps.AnyAsync(a => a.Id == created.App.Id, Ct));
         Assert.False(await db.Set<OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication<Guid>>().AnyAsync(a => a.ClientId == created.App.ClientId, Ct));
-        Assert.True(await db.Events.AnyAsync(e => e.Type == EventTypes.AppDeleted && e.Payload.Contains(created.App.ClientId), Ct));
+        Assert.Contains(await EventsAsync(db, EventTypes.AppDeleted), e => e.Payload.Contains(created.App.ClientId, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -255,6 +256,10 @@ public sealed class DeveloperAppEndpointTests(TevrinApiFactory factory)
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<CreatedDeveloperAppDto>(ApiSession.Json, Ct))!;
     }
+
+    /// <summary>The events of a type (payloads are jsonb, so they're filtered in memory).</summary>
+    private static Task<List<Tevrin.Engine.Domain.Entities.AuditEvent>> EventsAsync(TevrinDbContext db, string type) =>
+        db.Events.AsNoTracking().Where(e => e.Type == type).ToListAsync(Ct);
 
     private static async Task<string> PatAsync(ApiSession session)
     {

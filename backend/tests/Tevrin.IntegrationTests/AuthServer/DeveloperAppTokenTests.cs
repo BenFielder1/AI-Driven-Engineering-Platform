@@ -78,7 +78,9 @@ public sealed class DeveloperAppTokenTests(TevrinApiFactory api) : IAsyncLifetim
         await using (var scope = api.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
-            Assert.True(await db.Events.AnyAsync(e => e.Type == EventTypes.AppClientAuthFailed && e.Payload.Contains(created.App.ClientId), Ct));
+            Assert.Contains(
+                await db.Events.AsNoTracking().Where(e => e.Type == EventTypes.AppClientAuthFailed).ToListAsync(Ct),
+                e => e.Payload.Contains(created.App.ClientId, StringComparison.Ordinal));
         }
 
         using (await owner.Client.PostAsync(new Uri($"/api/apps/{created.App.Id}/enable", UriKind.Relative), null, Ct))
