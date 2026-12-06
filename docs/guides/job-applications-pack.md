@@ -14,20 +14,31 @@ The job applications pack (`careers`) is the third pack on the [pipeline engine]
 
 The pack has two pipelines. The engine controls both.
 
+**Rules and compiled code.** In 1.0.0 four items became [rules](rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Careers/Rules/`. `job-application` is now version 2, and it names them directly.
+
+| Item | Now | Kind | File |
+| --- | --- | --- | --- |
+| `master-cv-valid` | rule | check | `master-cv-valid.rule.yaml` |
+| `fit-threshold` | rule | check | `fit-threshold.rule.yaml` |
+| `fit-score` | rule | compute | `fit-score.rule.yaml` |
+| `track` | rule | compute | `track.rule.yaml` |
+
+A run pinned to the 0.9.0 definition (version 1) keeps working. It names the old `careers.*` handler and guard names, and each one resolves through an alias to its rule, with the same findings and the same bytes. The other items (`duplicate-posting`, `fit-evidence`, `cv-traceability`, `letter-traceability`, `digest-stats` and `render-application`) are still compiled guards and handlers, unchanged. `render-application` was always meant to stay compiled. `fit-evidence` was converted, then kept compiled because one input gave a different finding (D-1.0.0-58). The rest were tried and failed the parity rule: a finding or a number differed from 0.9.0.
+
 ### `job-application`
 
 One run handles one posting. A project can have many runs at once (`concurrency: { runs: many }`). It starts by hand or by a signed webhook whose body is the `job_posting`. The approval modes are `strict` and `advisory` (the default). There is no autonomous mode.
 
 | Stage | Does | Reads | Writes | Checks |
 | --- | --- | --- | --- | --- |
-| `scout` | Agent `job-scout` structures the posting | `job_posting`, `search_profile` | `job` | Needs `job_posting` and passes `careers.master-cv-valid` before it starts. Vetoed (run ends) by `careers.duplicate-posting` |
+| `scout` | Agent `job-scout` structures the posting | `job_posting`, `search_profile` | `job` | Needs `job_posting` and passes the rule `master-cv-valid` before it starts. Vetoed (run ends) by `careers.duplicate-posting` |
 | `assess` | Agent `fit-scorer` maps each requirement to evidence in your master CV | `job`, `master_cv`, `search_profile` | `fit_assessment` | Guard `careers.fit-evidence`. Up to 3 attempts, then escalation |
-| `score` | Handler `careers.fit-score` computes the score | `job`, `fit_assessment`, `search_profile` | `fit` | Vetoed (run ends) by `careers.fit-threshold` |
+| `score` | Computation (rule) `fit-score` computes the score | `job`, `fit_assessment`, `search_profile` | `fit` | Vetoed (run ends) by the rule `fit-threshold` |
 | `tailor` | Agent `cv-tailor` writes the tailored CV | `master_cv`, `job`, `fit`, `search_profile` | `tailored_cv` | Guard `careers.cv-traceability`, then the `cv-fact-checker` agent. Up to 3 attempts, then escalation |
 | `letter` | Agent `cover-letter-writer` drafts the letter | `master_cv`, `job`, `fit`, `tailored_cv`, `search_profile` | `cover_letter` | Guard `careers.letter-traceability`, then the `letter-fact-checker` agent. Up to 3 attempts, then escalation |
 | `render` | Handler `careers.render-application` builds the Markdown pack | `tailored_cv`, `cover_letter`, `candidate_contact`, `job`, `fit` | `application_pack` | None. It is deterministic |
 | `review` | The `application_approval` gate. You review the pack | `application_pack` | none | Reject goes back to `tailor`, at most 3 times |
-| `track` | Handler `careers.track` records the application | `job`, `fit`, `job_posting`, `submission` | `application_record` | Waits for the `submission` input (**Mark sent**) |
+| `track` | Computation (rule) `track` records the application | `job`, `fit`, `job_posting`, `submission` | `application_record` | Waits for the `submission` input (**Mark sent**) |
 
 A run that ends at `scout` or `score` because of a veto is `completed` with outcome `vetoed`. If all 3 attempts at `assess`, `tailor` or `letter` fail, the run raises one `escalation` gate and the next stage doesn't run.
 
@@ -148,7 +159,7 @@ Replace the example content with your full CV. Add your credentials to each call
 
 ### Contact details and the search profile
 
-`candidate_contact` is separate on purpose. **It is never sent to the model.** Only the `render` handler reads it, and it merges your name, email, phone, location and links into the final pack. Before `scout` runs, the `careers.master-cv-valid` guard checks the pinned master CV and contact details and fails the stage with these reasons:
+`candidate_contact` is separate on purpose. **It is never sent to the model.** Only the `render` handler reads it, and it merges your name, email, phone, location and links into the final pack. Before `scout` runs, the `master-cv-valid` rule (a check) checks the pinned master CV and contact details and fails the stage with these reasons:
 
 | Rule | Meaning |
 | --- | --- |
@@ -172,7 +183,7 @@ Example finding: `M1: id "acme-a1" is used 2 times`.
 
 ## The fit score
 
-The `fit-scorer` agent matches each job requirement to evidence in your master CV. It doesn't give the score. A handler computes the score from its matches, so the same matches always give the same score.
+The `fit-scorer` agent matches each job requirement to evidence in your master CV. It doesn't give the score. The `fit-score` rule (a computation) computes the score from its matches, so the same matches always give the same score.
 
 - A requirement of kind `must` weighs 3. A `nice` weighs 1.
 - A match is `met` (1), `partial` (0.5) or `missing` (0).
@@ -203,7 +214,7 @@ Before scoring, the `careers.fit-evidence` guard checks the assessment. If it fa
 
 ### Threshold and deal breakers
 
-The `careers.fit-threshold` veto ends the run when either rule fires:
+The `fit-threshold` rule (a check, used as a veto) ends the run when either rule fires:
 
 | Rule | Fires when | Example finding |
 | --- | --- | --- |
@@ -317,7 +328,7 @@ curl -X POST "$TEVRIN/api/pipeline-runs/$RUN_ID/inputs/submission" \
   -d '{ "status": "sent", "sentAt": "2026-12-01T09:30:00Z", "channel": "portal" }'
 ```
 
-The `track` handler then writes the `application_record`, with status `applied` or `not_sent`, and the run is `completed`.
+The `track` rule then writes the `application_record`, with status `applied` or `not_sent`, and the run is `completed`.
 
 ## Record outcomes
 

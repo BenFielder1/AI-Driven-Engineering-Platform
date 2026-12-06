@@ -19,6 +19,8 @@ The pipeline is `impulse-coach`. The engine controls it, and it has four stages.
 | `review` | The `plan_approval` gate. A person approves the plan | `plan_draft` | none |
 | `write` | Agent `coach-voice` writes the message | `plan_draft` | `coach_message` |
 
+**Inputs.** The guard `coach.velocity-load-rules` stays compiled code, not a rule: grouping sessions into weeks needs more than a formula can hold. From `impulse-coach` version 2 it reads its inputs through [declared inputs](rules-and-formulas.md#declared-inputs): the pinned `athlete_profile` and every version of `session_log`. Its findings are unchanged. A run pinned to version 1 reads them as before.
+
 **Guard and retries.** If the guard finds a broken rule, the planner runs again with the findings as feedback. It gets up to 3 attempts. If the third still fails, the run raises one `escalation` gate and `write` doesn't run.
 
 **Approval modes.** `strict` (the default) and `advisory` both use the `plan_approval` gate.

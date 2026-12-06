@@ -26,4 +26,5 @@ Task-based guides for connecting Tevrin to the services it works with. Start wit
 | [Job applications pack](job-applications-pack.md) | Turn job postings into reviewed, fact-checked applications that you send yourself |
 | [Content studio pack](content-studio-pack.md) | Turn pasted sources into a grounded YouTube script and title concepts that you publish yourself |
 | [Forecasting desk pack](forecasting-desk-pack.md) | Forecast binary Polymarket markets with three isolated forecasters, score them on resolution and track calibration (read-only; it never bets) |
+| [Rules and formulas](rules-and-formulas.md) | Write a check, a computation and a data source rule for a pack, and test it on the Rules page |
 | [Market research desk pack](market-research-desk-pack.md) | Research a US stock or ETF with a bull and bear debate, risk limits and a risk veto, then grade the paper decision and learn from a post-mortem (nothing is traded) |

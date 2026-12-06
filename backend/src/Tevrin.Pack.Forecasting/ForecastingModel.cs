@@ -42,17 +42,6 @@ public sealed record MarketSnapshot(
     }
 }
 
-/// <summary>§4.93 <c>market_price</c>: the Yes price the run read.</summary>
-public sealed record MarketPrice(decimal YesPrice)
-{
-    public static MarketPrice Read(string? json)
-    {
-        using var document = Parse(json, ForecastingArtifacts.MarketPrice);
-        return new MarketPrice(Num(document.RootElement, "yesPrice")
-            ?? throw new FormatException($"{ForecastingArtifacts.MarketPrice} has no yesPrice."));
-    }
-}
-
 /// <summary>FR-412: one news brief fact: a claim grounded in a verbatim quote of a news item.</summary>
 public sealed record NewsFact(string Id, string Claim, string NewsId, string Quote);
 
