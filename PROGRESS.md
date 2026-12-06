@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22, opened as #78) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -173,7 +173,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M100 Developer apps — FR-472–FR-476 — 1b6396d + fixes a6303f3, bb847f4; CI green on bb847f4: [run 47698695022](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022)
   - [x] a. Backend: apps API, credentials, `/connect/register`, initial access tokens (reviewed: 0 Critical, 1 Major — spec not updated, now D-1.0.0-59 — and 6 Minor, all fixed)
   - [x] b. Apps pages (reviewed: 0 Critical, 0 Major, 5 Minor, all fixed)
-- [x] Build PR 5 to `main` (opened 2026-12-06)
+- [x] Build PR 5 to `main`: #78 (opened 2026-12-06)
 
 **PR 6 and the release:** see SPEC §12 (M101–M106).
 
