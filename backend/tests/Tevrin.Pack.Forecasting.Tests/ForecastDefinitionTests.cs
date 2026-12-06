@@ -1,5 +1,6 @@
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Pipelines;
@@ -8,7 +9,8 @@ namespace Tevrin.Pack.Forecasting.Tests;
 
 /// <summary>FR-407, FR-409, FR-410, FR-416: the forecasting pack registers <c>forecast</c> and
 /// <c>forecast-calibration</c>, which load through the real loader and the §4.49 validator, with their schemas, prompts,
-/// guards and handlers, and no tools, gates or external handlers.</summary>
+/// guards and handlers, and no tools, gates or external handlers. FR-518 (1.0.0): <c>forecast</c> version 2 names the rules
+/// that replaced the converted guards and handler (<see cref="ForecastingRules"/>) where version 1 named them.</summary>
 public class ForecastDefinitionTests
 {
     private static PipelineRegistry Registry() => new([new ForecastingPack()], [], Array.Empty<JobHandlerRegistration>());
@@ -74,7 +76,7 @@ public class ForecastDefinitionTests
         Assert.Equal((ForecastingHandlerNames.MarketSnapshot, ForecastingArtifacts.Market), (snapshot.Handler, snapshot.Output));
         Assert.Equal([ForecastingArtifacts.ForecastRequest], snapshot.Inputs);
         Assert.Equal<StageRequirement>([new InputRequirement(ForecastingArtifacts.ForecastRequest)], snapshot.Requires);
-        Assert.Equal([new VetoDefinition(ForecastingGuardNames.MarketOpen, null)], snapshot.Veto);
+        Assert.Equal([new VetoDefinition(null, null) { Rule = ForecastingRules.MarketOpen }], snapshot.Veto);
         Assert.Equal(OnVetoDefinition.EndVetoed, snapshot.OnVeto);
         Assert.Equal((ForecastingHandlerNames.MarketPrice, ForecastingArtifacts.MarketPrice), (price.Handler, price.Output));
     }
@@ -113,9 +115,9 @@ public class ForecastDefinitionTests
         var combine = stages["combine"];
         var brief = stages["brief"];
 
-        Assert.Equal((ForecastingHandlerNames.Combine, ForecastingArtifacts.Consensus), (combine.Handler, combine.Output));
+        Assert.Equal((RuleHandlers.Name(UserPackRuleType.Compute, ForecastingRules.Combine), ForecastingArtifacts.Consensus), (combine.Handler, combine.Output));
         Assert.Equal([ForecastingArtifacts.MarketPrice], combine.Inputs);
-        Assert.Equal(new AggregateDefinition("forecast", ForecastingGuardNames.Spread), combine.Aggregate);
+        Assert.Equal(new AggregateDefinition("forecast", null) { DisagreementRule = ForecastingRules.Spread }, combine.Aggregate);
         Assert.Equal((ForecastingAgents.DeskWriter, ForecastingArtifacts.ForecastBrief), (brief.Agent!.Key, brief.Output));
         Assert.Equal(
             [ForecastingArtifacts.Market, ForecastingArtifacts.MarketPrice, ForecastingArtifacts.NewsBrief, ForecastingArtifacts.Consensus],

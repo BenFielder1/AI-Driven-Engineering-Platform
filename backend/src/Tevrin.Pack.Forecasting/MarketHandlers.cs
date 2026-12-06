@@ -99,36 +99,3 @@ public sealed class MarketPriceHandler(IForecastingInputsSource inputs, IPredict
         }
     }
 }
-
-/// <summary>
-/// FR-411, §4.93: <c>forecasting.market-open</c>, the veto on <c>snapshot</c>. A veto guard gets no stage facts, so it
-/// reads the run's <c>market</c> and start time through the inputs source; any O1–O3 finding ends the run <c>vetoed</c>
-/// before an agent runs.
-/// </summary>
-public sealed class MarketOpenGuard(IForecastingInputsSource inputs) : IGuard
-{
-    public async Task<GuardResult> EvaluateAsync(GuardContext context, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        var json = await inputs.ReadArtifactAsync(context.RunId, ForecastingArtifacts.Market, cancellationToken).ConfigureAwait(false);
-        if (json is null)
-        {
-            return GuardResult.Fail("forecasting.market-open: the run has no market.");
-        }
-
-        if (await inputs.ReadRunStartAsync(context, cancellationToken).ConfigureAwait(false) is not { } started)
-        {
-            return GuardResult.Fail("forecasting.market-open: the run's start couldn't be read.");
-        }
-
-        try
-        {
-            var findings = MarketSnapshotRules.Open(MarketSnapshot.Read(json), started);
-            return findings.Count == 0 ? GuardResult.Pass : GuardResult.Fail([.. findings]);
-        }
-        catch (FormatException e)
-        {
-            return GuardResult.Fail("forecasting.market-open: " + e.Message);
-        }
-    }
-}

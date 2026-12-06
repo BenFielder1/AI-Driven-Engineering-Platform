@@ -6,8 +6,10 @@
 # brief. Once the run completes, resolve checks the market every day for up to 400 days and records Brier scores for each
 # forecaster, the desk and the market itself (§4.95).
 # The desk only reads public market data: no stage lists tools, no handler is external, and nothing is bet (D-0.9.0-18).
+# 1.0.0 (FR-518, version 2): the market-open veto, the combine computation and its spread rule are rules of the pack
+# (Rules/*.rule.yaml); runs pinned to version 1 run them through the aliases from the 0.9.0 names (FR-519).
 pipeline: forecast
-version: 1
+version: 2
 title: Forecast
 triggers:
   - { kind: manual }
@@ -47,7 +49,7 @@ stages:
     requires:
       - { input: forecast_request }
     veto:
-      - { guard: forecasting.market-open }
+      - { rule: market-open }
     on_veto: { end: vetoed }
 
   # Its own stage, so the price is its own artifact, which the forecasters never get (FR-413).
@@ -85,12 +87,12 @@ stages:
   - id: combine
     title: Combine the forecasts
     status: combining
-    handler: forecasting.combine
+    compute: combine
     inputs: [market_price]
     output: consensus
     aggregate:
       from: forecast
-      disagreement: { guard: forecasting.spread }
+      disagreement: { rule: spread }
 
   - id: brief
     title: Write the brief

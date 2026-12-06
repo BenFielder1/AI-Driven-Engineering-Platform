@@ -28,7 +28,10 @@ public class DeclaredInputsHashTests
         // declares its own inputs). Runs pinned to the 0.9.0 hash 924480f4… resolve through the alias (FR-519,
         // StudioAliasTests).
         { "studio", "content-studio.pipeline.yaml", "bc3244d569fb211ef36107443f8728cbcd25dd6650b6ea2e81e03ce57511c57d" },
-        { "forecasting", "forecast.pipeline.yaml", "7a4ed9e7852256dea56565e8f1a2e33ae1d2d9e8eabec481255e609549c715ea" },
+        // 1.0.0 M97 (FR-518): changed on purpose, not by declared inputs: version 2 names the market-open, combine and
+        // spread rules (which declare their own inputs). Runs pinned to the 0.9.0 hash 7a4ed9e7… resolve through the aliases
+        // (FR-519, ForecastingAliasTests).
+        { "forecasting", "forecast.pipeline.yaml", "5b77145cfd3c7c1836722327f7b07e38ff0ab27aa18ebcb62bf20d2f92e9318e" },
         { "forecasting", "forecast-calibration.pipeline.yaml", "6dbc16cfaa8e0a68a3522696b408b0fffb4f175e0588649ebe3e8764d81bcbd0" },
         { "markets", "market-research.pipeline.yaml", "38199de2369e3669a9685af775ca0b9ab8ecb41b14e3d0fd56563f6ebc6dc5ee" },
     };

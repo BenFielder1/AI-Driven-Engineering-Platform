@@ -91,36 +91,44 @@ public static class ForecastingGates
     public static IReadOnlyList<string> All { get; } = [EngineGates.Escalation];
 }
 
-/// <summary>FR-411, FR-412, FR-414: the guard names the pack registers (namespaced by <see cref="ForecastingPack.PackId"/>).</summary>
+/// <summary>FR-411, FR-412, FR-414: the pack's guard names (namespaced by <see cref="ForecastingPack.PackId"/>). FR-518
+/// (1.0.0): <see cref="All"/> are the guards that stay compiled; the others are 0.9.0 names, now aliases of the rules that
+/// replaced them (<see cref="ForecastingRules.Aliases"/>), which no class implements.</summary>
 public static class ForecastingGuardNames
 {
-    /// <summary>FR-411, §4.93 O1–O3: a veto on <c>snapshot</c>.</summary>
+    /// <summary>FR-411, §4.93 O1–O3: 0.9.0's veto on <c>snapshot</c>; an alias of <see cref="ForecastingRules.MarketOpen"/>.</summary>
     public const string MarketOpen = "forecasting.market-open";
 
     /// <summary>FR-412 N1–N3: validates <c>news_brief</c> on <c>news</c>.</summary>
     public const string NewsGrounding = "forecasting.news-grounding";
 
-    /// <summary>FR-414, §4.94: <c>combine</c>'s disagreement guard (a warning, never a failure).</summary>
+    /// <summary>FR-414, §4.94: 0.9.0's disagreement guard on <c>combine</c>; an alias of
+    /// <see cref="ForecastingRules.Spread"/>.</summary>
     public const string Spread = "forecasting.spread";
 
-    public static IReadOnlyList<string> All { get; } = [MarketOpen, NewsGrounding, Spread];
+    /// <summary>The guards the pack registers (compiled).</summary>
+    public static IReadOnlyList<string> All { get; } = [NewsGrounding];
 }
 
 /// <summary>FR-411, FR-414, FR-415, FR-416: the stage handler names the pack registers. None is external: the desk
-/// only reads public market data and never bets.</summary>
+/// only reads public market data and never bets. FR-518 (1.0.0): <see cref="All"/> are the handlers that stay compiled;
+/// <see cref="Combine"/> is a 0.9.0 name, now an alias of the computation that replaced it (<see cref="ForecastingRules.Aliases"/>),
+/// which no class implements.</summary>
 public static class ForecastingHandlerNames
 {
     public const string MarketSnapshot = "forecasting.market-snapshot";
 
     public const string MarketPrice = "forecasting.market-price";
 
+    /// <summary>FR-414, §4.94: 0.9.0's aggregate handler on <c>combine</c>; an alias of <see cref="ForecastingRules.Combine"/>.</summary>
     public const string Combine = "forecasting.combine";
 
     public const string Resolve = "forecasting.resolve";
 
     public const string CalibrationStats = "forecasting.calibration-stats";
 
-    public static IReadOnlyList<string> All { get; } = [MarketSnapshot, MarketPrice, Combine, Resolve, CalibrationStats];
+    /// <summary>The handlers the pack registers (compiled).</summary>
+    public static IReadOnlyList<string> All { get; } = [MarketSnapshot, MarketPrice, Resolve, CalibrationStats];
 }
 
 /// <summary>FR-410: the job types of the forecasters' <c>agents:</c> bindings (a binding needs a registered job type,

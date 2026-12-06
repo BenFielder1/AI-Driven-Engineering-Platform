@@ -1,0 +1,74 @@
+# FR-414, 0.9.0 §4.94 (1.0.0 FR-518: converted from forecasting.combine, which aliases it): the consensus, from every
+# forecaster's forecast (the aggregate) and the run's Yes price. The branches go in agent order (base-rate, news, skeptic,
+# then any other label in the order given). In decimal arithmetic, rounding half up to 3 places and keeping them:
+# probability is the mean, spread is max − min, edge is probability − the Yes price; stance is above_market at an edge
+# ≥ 0.05, below_market at ≤ −0.05, else in_line; disagreement is a spread ≥ 0.25. Each branch keeps its probability as
+# written. 0.9.0's failure messages are kept, in its order (the list, the price, each forecast, the price's yesPrice,
+# then an empty list).
+key: combine
+type: compute
+title: Combine the forecasts
+inputs:
+  forecasts: aggregate
+  price: { artifact: market_price, optional: true }
+let:
+  items: 'forecasts == null ? [] : forecasts'
+  branch_problem: >-
+    first(items.map(i, to_text(i.content) == i.content && trim(i.content) == "" ? "forecast (" + i.label + ") is empty."
+    : !(to_text(i.content) != i.content && starts_with(to_text(i.content), "{")) ? "forecast (" + i.label + ") is not a JSON object."
+    : !(to_text(i.content.probability) != i.content.probability && matches(to_text(i.content.probability), "^-?[0-9]"))
+      ? "forecast (" + i.label + ") has no probability."
+    : null).filter(m, m != null))
+  problem: >-
+    forecasts == null ? "the stage has no forecast list."
+    : price == null ? "the run has no market_price."
+    : branch_problem != null ? branch_problem
+    : !(to_text(price) != price && starts_with(to_text(price), "{")) ? "market_price is not a JSON object."
+    : !(to_text(price.yesPrice) != price.yesPrice && matches(to_text(price.yesPrice), "^-?[0-9]")) ? "market_price has no yesPrice."
+    : size(items) == 0 ? "there are no forecasts to combine."
+    : null
+  ordered: >-
+    flatten([items.filter(i, i.label == "forecaster-base-rate"), items.filter(i, i.label == "forecaster-news"),
+    items.filter(i, i.label == "forecaster-skeptic"),
+    items.filter(i, i.label != "forecaster-base-rate" && i.label != "forecaster-news" && i.label != "forecaster-skeptic")])
+  ps: 'problem != null ? [] : ordered.map(i, i.content.probability)'
+  probability: 'problem != null ? 0 : fixed(sum(ps) / size(ps), 3)'
+  spread: 'problem != null ? 0 : fixed(max(ps) - min(ps), 3)'
+  edge: 'problem != null ? 0 : fixed(probability - price.yesPrice, 3)'
+fail_when:
+  when: problem != null
+  message: "forecasting.combine: {problem}"
+output:
+  format: compact
+  value:
+    probability: probability
+    spread: spread
+    edge: edge
+    stance: 'edge >= 0.05 ? "above_market" : edge <= -0.05 ? "below_market" : "in_line"'
+    disagreement: spread >= 0.25
+    branches: >-
+      ordered.map(i, {"agent": i.label, "probability": i.content.probability,
+      "confidence": to_text(i.content.confidence) == i.content.confidence ? i.content.confidence : ""})
+examples:
+  - name: 0.9.0 §4.94 example A
+    inputs:
+      forecasts:
+        - { label: forecaster-skeptic, content: { probability: 0.71, confidence: medium } }
+        - { label: forecaster-base-rate, content: { probability: 0.62, confidence: medium } }
+        - { label: forecaster-news, content: { probability: 0.55, confidence: medium } }
+      price: { yesPrice: 0.48, volume: 125000.5, fetchedAt: "2026-12-01T10:00:00Z" }
+    findings: []
+    output:
+      probability: 0.627
+      spread: 0.160
+      edge: 0.147
+      stance: above_market
+      disagreement: false
+      branches:
+        - { agent: forecaster-base-rate, probability: 0.62, confidence: medium }
+        - { agent: forecaster-news, probability: 0.55, confidence: medium }
+        - { agent: forecaster-skeptic, probability: 0.71, confidence: medium }
+  - name: no market price
+    inputs:
+      forecasts: [ { label: forecaster-base-rate, content: { probability: 0.62, confidence: medium } } ]
+    findings: ["forecasting.combine: the run has no market_price."]

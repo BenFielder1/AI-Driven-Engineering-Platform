@@ -1,0 +1,74 @@
+# FR-411, 0.9.0 §4.93 O1–O3 (1.0.0 FR-518: converted from forecasting.market-open, which aliases it): the veto on
+# snapshot. O1: the market is closed. O2: it is an event with several markets, or its outcomes aren't exactly [Yes, No].
+# O3: it ends within 24 hours of the run's start (or has ended); a market with no end date passes O3.
+# The market is written only by forecasting.market-snapshot, whose endDate is UTC to the second (yyyy-MM-ddTHH:mm:ssZ). So
+# "ends at most 24 hours after the start" is compared exactly as text: the end against the start plus a day, both to the
+# second (the end has no fraction, so a start with one can't tip it), and the end is quoted as stored.
+key: market-open
+type: check
+title: The market is open, binary and not about to end
+inputs:
+  market: { artifact: market, optional: true }
+  run: run
+checks:
+  - kind: require
+    that: market != null
+    message: "forecasting.market-open: the run has no market."
+  - kind: require
+    when: market != null
+    that: run.startedAt != null
+    message: "forecasting.market-open: the run's start couldn't be read."
+  - id: O1
+    kind: require
+    when: market != null && run.startedAt != null
+    that: market.closed != true
+    message: 'market {to_text(market.slug) == market.slug ? market.slug : ""} is closed'
+  # O2 is one check (a check id is used once): an event with several markets, else outcomes other than [Yes, No]. It goes
+  # over a one-item list so the message can read the values it built.
+  - id: O2
+    kind: each
+    when: market != null && run.startedAt != null
+    over: >-
+      [{"slug": to_text(market.slug) == market.slug ? market.slug : "",
+      "event": market.eventMarkets > 1 && floor(market.eventMarkets) > 1,
+      "eventSlug": to_text(market.eventSlug) == market.eventSlug ? market.eventSlug : to_text(market.slug) == market.slug ? market.slug : "",
+      "count": market.eventMarkets > 1 ? to_text(floor(market.eventMarkets)) : "",
+      "outcomes": to_text(market.outcomes) != market.outcomes && starts_with(to_text(market.outcomes), "[")
+        ? market.outcomes.filter(o, to_text(o) == o) : []}]
+    as: m
+    that: '!m.event && m.outcomes == ["Yes", "No"]'
+    message: >-
+      {m.event ? "event " + m.eventSlug + " has " + m.count + " markets; give a market slug"
+      : "market " + m.slug + " has outcomes [" + join(m.outcomes, ", ") + "], not [Yes, No]"}
+  - id: O3
+    kind: require
+    when: >-
+      market != null && run.startedAt != null && to_text(market.endDate) == market.endDate
+      && matches(market.endDate, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+    that: truncate(market.endDate, 19) > truncate(add_days(run.startedAt, 1), 19)
+    message: >-
+      market {to_text(market.slug) == market.slug ? market.slug : ""} ends {market.endDate}, within 24 hours of the run's
+      start
+examples:
+  - name: open, binary and a month off
+    inputs:
+      market: { slug: rain, question: q, rules: r, endDate: "2026-12-31T10:00:00Z", outcomes: ["Yes", "No"], closed: false, resolution: null }
+      run: { id: r1, startedAt: "2026-12-01T10:00:00Z" }
+    findings: []
+  - name: closed, not binary, and ending exactly 24 hours after the start
+    inputs:
+      market: { slug: rain, question: q, rules: r, endDate: "2026-12-02T10:00:00Z", outcomes: ["No", "Yes"], closed: true, resolution: null }
+      run: { id: r1, startedAt: "2026-12-01T10:00:00.25Z" }
+    findings:
+      - "O1: market rain is closed"
+      - "O2: market rain has outcomes [No, Yes], not [Yes, No]"
+      - "O3: market rain ends 2026-12-02T10:00:00Z, within 24 hours of the run's start"
+  - name: an event with several markets, ending a second after the 24 hours
+    inputs:
+      market: { slug: weather, question: q, rules: r, endDate: "2026-12-02T10:00:01Z", outcomes: [], closed: false, resolution: null, eventSlug: weather, eventMarkets: 4 }
+      run: { id: r1, startedAt: "2026-12-01T10:00:00Z" }
+    findings: ["O2: event weather has 4 markets; give a market slug"]
+  - name: no market
+    inputs:
+      run: { id: r1, startedAt: "2026-12-01T10:00:00Z" }
+    findings: ["forecasting.market-open: the run has no market."]
