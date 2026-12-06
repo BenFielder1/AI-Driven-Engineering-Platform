@@ -14,11 +14,21 @@
  * - `${{service.VAR}}` inside a plain string is Railway's own reference syntax, resolved by Railway at deploy time.
  *   Ordinary (non-template) string literals are used for those values so TypeScript doesn't interpolate them.
  * - Not expressible here (one-time dashboard/CLI steps in deploy/railway/README.md): the `web` domains (custom
- *   www.tevrin.dev in production, aide.benfielder.com in preview, D-V6-27) and `App__PublicBaseUrl`, Postgres and volume
- *   backup schedules, and the GitHub repo connection (none: deploys come from
- *   GitHub Actions with `railway up`, SPEC D-V3-7).
+ *   www.tevrin.dev in production, tevrin.benfielder.com in preview (was aide.benfielder.com, D-1.0.0-55), D-V6-27), the
+ *   `auth` domains (auth.tevrin.dev, auth.tevrin.benfielder.com, D-1.0.0-43) and `App__PublicBaseUrl`, Postgres and
+ *   volume backup schedules, and the GitHub repo connection (none: deploys come from GitHub Actions with `railway up`,
+ *   SPEC D-V3-7).
+ * - The `auth` service (FR-478) is declared only when TEVRIN_AUTH_ENABLED=true in the environment that evaluates this
+ *   file. deploy-environment.yml sets it from the GitHub environment variable AUTH_ENABLED, so until Ben turns auth on
+ *   for an environment (certificates set, plan chosen: SPEC Q2, Q8), CI's drift check doesn't expect a service that
+ *   doesn't exist yet. Ben creates it with `TEVRIN_AUTH_ENABLED=true railway config apply` (deploy/railway/README.md).
  */
 import { database, defineRailway, project, service, volume } from 'railway/iac'
+
+// FR-478: the auth service exists in an environment only once Ben turns it on there (see the header). `process` isn't
+// typed here (tsconfig `types: []`), so it is read through globalThis.
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
+const authEnabled = env.TEVRIN_AUTH_ENABLED === 'true'
 
 // FR-107 / FR-112: variables set per environment in Railway, never in git (deploy/railway/variables.md). IaC ignores
 // these names, so setting or removing one in either environment needs no change here and never shows up as drift.
@@ -33,8 +43,8 @@ const catalogExtensionVariables = (
 )
 
 const operatorSetApiVariables = [
-  // Required: the environment's public URL (D-V6-27): https://www.tevrin.dev in production, https://aide.benfielder.com in
-  // preview. Set per environment because the custom domains differ and IaC is one definition for both. It replaces the
+  // Required: the environment's public URL (D-V6-27): https://www.tevrin.dev in production, https://tevrin.benfielder.com in
+  // preview (was https://aide.benfielder.com until the D-1.0.0-55 move). Set per environment because the custom domains differ and IaC is one definition for both. It replaces the
   // reference https://${{web.RAILWAY_PUBLIC_DOMAIN}}, which depended on a generated domain (production has none).
   'App__PublicBaseUrl',
   // Required secret: one-click approval links (FR-48), 64 random characters, different per environment.
@@ -97,6 +107,23 @@ const operatorSetApiVariables = [
   'MarketData__Alpaca__Feed',
   // Optional (FR-408): Polymarket's public market data API for the forecasting desk; unset = the default Gamma URL.
   'MarketData__Polymarket__BaseUrl',
+  // §9.5: the auth host's public base URL on `api`, shown by the UI in snippets (https://auth.tevrin.dev,
+  // https://auth.tevrin.benfielder.com). Per environment, like App__PublicBaseUrl.
+  'App__AuthBaseUrl',
+]
+
+// FR-468, FR-469, §9.5: set per environment on `auth` only, never in git (deploy/railway/variables.md,
+// docs/operations/auth-certificates.md). Auth__Issuer and Auth__ConsumerAudience are the public URLs (they differ per
+// environment); the certificates are secrets. Index 1 is the rotation slot: during a rotation both certificates are
+// listed. `variables.ignore` is one list for the project, so these names sit next to the api ones.
+const operatorSetAuthVariables = [
+  'Auth__Issuer',
+  'Auth__ConsumerAudience',
+  ...[0, 1].flatMap((index) =>
+    ['Signing', 'Encryption'].flatMap((kind) =>
+      ['Pfx', 'Password'].map((field) => `Auth__${kind}Certificates__${String(index)}__${field}`),
+    ),
+  ),
 ]
 
 export default defineRailway(() => {
@@ -173,7 +200,7 @@ export default defineRailway(() => {
     healthcheck: '/healthz',
     replicas: 1,
     // Public domains are set per environment in Railway, not here (D-V6-27): custom domain www.tevrin.dev in production and
-    // aide.benfielder.com in preview (target port 8080), plus preview's generated *.up.railway.app domain. IaC is one
+    // tevrin.benfielder.com in preview (D-1.0.0-55; aide.benfielder.com until the move) (target port 8080), plus preview's generated *.up.railway.app domain. IaC is one
     // definition for both environments, so a per-environment custom domain can't be declared in it.
     env: {
       BACKEND_URL: 'http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8080',
@@ -184,9 +211,35 @@ export default defineRailway(() => {
     },
   })
 
+  // FR-478: the auth host. The api image (same root directory and Dockerfile), started as Tevrin.Auth by
+  // TEVRIN_HOST=auth (backend/entrypoint.sh). Public and stateless: no volume, no pre-deploy command (api's pre-deploy
+  // runs the migrations for every host, D-1.0.0-17), readiness on /health/ready. Its public domain (custom
+  // auth.tevrin.dev / auth.tevrin.benfielder.com, target port 8080) is added by hand, like web's (README, step 8).
+  const auth = service('auth', {
+    source: { type: 'github', rootDirectory: 'backend' },
+    build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile' },
+    healthcheck: '/health/ready',
+    replicas: 1,
+    env: {
+      TEVRIN_HOST: 'auth',
+      ASPNETCORE_ENVIRONMENT: 'Production',
+      ASPNETCORE_HTTP_PORTS: '8080',
+      PORT: '8080',
+      // Browser or client -> Railway edge -> auth: one trusted X-Forwarded-* hop. The edge terminates TLS, so the host
+      // sees https through X-Forwarded-Proto (OpenIddict requires HTTPS; the issuer itself is fixed, FR-468).
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: 'true',
+      ForwardedHeaders__ForwardLimit: '1',
+      Telemetry__ConsoleExporter: 'false',
+      // D-1.0.0-17: the same database as api, over the private network.
+      ConnectionStrings__Tevrin:
+        'Host=${{postgres.PGHOST}};Port=${{postgres.PGPORT}};Database=${{postgres.PGDATABASE}};' +
+        'Username=${{postgres.PGUSER}};Password=${{postgres.PGPASSWORD}}',
+    },
+  })
+
   // `variables` isn't in the railway 3.16 types yet; project() passes unknown fields through to the CLI engine.
   return project('tevrin', {
-    resources: [db, apiData, api, web],
-    variables: { managed: true, ignore: operatorSetApiVariables },
+    resources: authEnabled ? [db, apiData, api, auth, web] : [db, apiData, api, web],
+    variables: { managed: true, ignore: [...operatorSetApiVariables, ...operatorSetAuthVariables] },
   } as Parameters<typeof project>[1])
 })

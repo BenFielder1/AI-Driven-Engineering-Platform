@@ -329,9 +329,64 @@ jobs:
             || { echo "::error::expected uid 1654 and /data/keys, /data/workspaces owned by 1654; got '$ids'"; exit 1; }
           docker run --rm --user 1654 --read-only --tmpfs /tmp:exec,size=512m tevrin-api:ci /app/efbundle --help > /dev/null
           echo "api container smoke passed"
+      # FR-478, FR-469: the same image as the auth host (TEVRIN_HOST=auth), run as on Railway and Kubernetes: Production,
+      # read-only root FS, started as root (the entrypoint drops to 1654), against a PostgreSQL 18 migrated by the image's
+      # own bundle. Throwaway RSA certificates are made here (never stored). Checks: an unknown TEVRIN_HOST is refused;
+      # without certificates auth exits non-zero naming Auth:SigningCertificates; with them deploy/scripts/smoke-auth.sh
+      # passes (health, discovery issuer == Auth__Issuer, client_credentials only, JWKS). X-Forwarded-Proto: https stands
+      # in for the TLS edge (forwarded headers on, as on Railway).
+      - name: Smoke the auth mode (TEVRIN_HOST=auth, Production, certificates, discovery issuer)
+        if: matrix.image == 'api'
+        env:
+          ISSUER: https://auth.ci.tevrin.invalid/
+        run: |
+          set -euo pipefail
+          out="$(docker run --rm -e TEVRIN_HOST=bogus tevrin-api:ci 2>&1)" && { echo "::error::TEVRIN_HOST=bogus started"; exit 1; }
+          grep -q "TEVRIN_HOST='bogus' is not a Tevrin host" <<<"$out" || { echo "::error::unexpected output for TEVRIN_HOST=bogus: $out"; exit 1; }
+
+          docker network create tevrin-ci
+          db_pw="$(openssl rand -hex 16)"; echo "::add-mask::$db_pw"
+          conn="Host=db;Port=5432;Database=tevrin;Username=tevrin;Password=$db_pw"
+          docker run -d --name db --network tevrin-ci -e POSTGRES_DB=tevrin -e POSTGRES_USER=tevrin -e POSTGRES_PASSWORD="$db_pw" postgres:18
+          for _ in $(seq 1 60); do docker exec db pg_isready -U tevrin -d tevrin >/dev/null 2>&1 && break; sleep 1; done
+          docker exec db pg_isready -U tevrin -d tevrin
+          docker run --rm --network tevrin-ci tevrin-api:ci /app/efbundle --connection "$conn" > /dev/null
+
+          common=(--network tevrin-ci --read-only --tmpfs /tmp:exec,size=64m -e TEVRIN_HOST=auth
+                  -e ASPNETCORE_ENVIRONMENT=Production -e ASPNETCORE_FORWARDEDHEADERS_ENABLED=true -e ForwardedHeaders__ForwardLimit=1
+                  -e Auth__Issuer="$ISSUER" -e Auth__ConsumerAudience=https://api.ci.tevrin.invalid/
+                  -e ConnectionStrings__Tevrin="$conn")
+
+          # FR-469: no certificate in Production -> non-zero exit, and the log names the setting.
+          code=0; out="$(timeout 120 docker run --rm --name tevrin-auth-nocert "${common[@]}" tevrin-api:ci 2>&1)" || code=$?
+          docker rm -f tevrin-auth-nocert > /dev/null 2>&1 || true
+          [ "$code" != 0 ] && [ "$code" != 124 ] || { echo "::error::auth without certificates exited $code (want a non-zero exit, not a timeout)"; echo "$out" | tail -n 30; exit 1; }
+          grep -q 'Auth:SigningCertificates' <<<"$out" || { echo "::error::auth's start-up failure doesn't name Auth:SigningCertificates"; echo "$out" | tail -n 30; exit 1; }
+
+          certs="$RUNNER_TEMP/auth-certs"; mkdir -p "$certs"
+          for kind in Signing:digitalSignature Encryption:keyEncipherment; do
+            name="${kind%%:*}"; usage="${kind#*:}"
+            pw="$(openssl rand -hex 16)"; echo "::add-mask::$pw"
+            openssl req -x509 -newkey rsa:2048 -sha256 -days 30 -nodes -subj "/CN=Tevrin CI auth $name" \
+              -addext "keyUsage=critical,$usage" -keyout "$certs/$name.key" -out "$certs/$name.crt" 2>/dev/null
+            openssl pkcs12 -export -inkey "$certs/$name.key" -in "$certs/$name.crt" -out "$certs/$name.pfx" \
+              -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256 -passout "pass:$pw"
+            common+=(-e "Auth__${name}Certificates__0__Pfx=$(base64 -w0 "$certs/$name.pfx")" -e "Auth__${name}Certificates__0__Password=$pw")
+          done
+          rm -rf -- "$certs"
+
+          docker run -d --name tevrin-auth -p 8081:8080 "${common[@]}" tevrin-api:ci
+          SMOKE_TIMEOUT=90 SMOKE_AUTH_HEADER="X-Forwarded-Proto: https" bash deploy/scripts/smoke-auth.sh http://localhost:8081 "$ISSUER"
+          # FR-106: the entrypoint exec'd the host through setpriv, so PID 1 runs as 1654, not root.
+          pid1_uid="$(docker exec tevrin-auth cat /proc/1/status | awk '/^Uid:/ {print $2}')"
+          [ "$pid1_uid" = 1654 ] || { echo "::error::the auth process runs as uid $pid1_uid, want 1654 (entrypoint setpriv drop)"; exit 1; }
+          echo "auth mode smoke passed"
       - name: Container logs
         if: failure() && matrix.image == 'web'
         run: docker logs tevrin-web || true
+      - name: auth container logs
+        if: failure() && matrix.image == 'api'
+        run: docker logs tevrin-auth 2>&1 | tail -n 200 || true
 
   # NFR-TEST / NFR-TEST2 / NFR-A11Y2: Playwright against the API on 5080 + the production Next.js server on 3000
   # (`npm run build && npm start` = node server.ts, started by playwright.config.ts's webServer because BASE_URL is unset

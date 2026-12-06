@@ -17,8 +17,10 @@ cleanup() { [[ -n "${WORK:-}" && -d "$WORK" && "$WORK" == *tevrin-k8s-validate.*
 trap cleanup EXIT
 
 # Copy without the real secrets file or generated output (tar keeps relative layout; works in Git Bash and Linux).
-tar -C "$SRC" --exclude='./overlays/local/secrets.env' --exclude='./.generated' -cf - . | tar -C "$WORK" -xf -
+tar -C "$SRC" --exclude='./overlays/local/secrets.env' --exclude='./overlays/local/auth-secrets.env' --exclude='./.generated' \
+  -cf - . | tar -C "$WORK" -xf -
 cp "$WORK/overlays/local/secrets.env.example" "$WORK/overlays/local/secrets.env"
+cp "$WORK/overlays/local/auth-secrets.env.example" "$WORK/overlays/local/auth-secrets.env"
 
 command -v kubeconform >/dev/null 2>&1 || echo "kubeconform not installed; schema validation skipped."
 
@@ -33,6 +35,19 @@ doc_of() {
     /^metadata:/ { inmeta = 1; next }
     /^[^ ]/ { inmeta = 0 }
     inmeta && $0 == "  name: " name { n = 1 }
+    END { flush() }'
+}
+
+# secret_of PREFIX < rendered: the Secret document named PREFIX or PREFIX-<hash> (the secretGenerator suffix).
+secret_of() {
+  awk -v prefix="$1" '
+    function flush() { if (k && n) printf "%s", buf; buf = ""; k = 0; n = 0; inmeta = 0 }
+    /^---$/ { flush(); next }
+    { buf = buf $0 "\n" }
+    $0 == "kind: Secret" { k = 1 }
+    /^metadata:/ { inmeta = 1; next }
+    /^[^ ]/ { inmeta = 0 }
+    inmeta && ($0 == "  name: " prefix || index($0, "  name: " prefix "-") == 1) { n = 1 }
     END { flush() }'
 }
 
@@ -94,6 +109,48 @@ for overlay in overlays/local overlays/local-e2e; do
   done
   grep -qE 'mountPath: /var/lib/postgresql$' <<<"$DB_STATEFULSET" \
     || { echo "ERROR: $overlay db StatefulSet must mount its volume at /var/lib/postgresql (FR-163)." >&2; exit 1; }
+
+  # FR-478: the auth host is the api image with TEVRIN_HOST=auth, public on localhost:8081 (LoadBalancer), stateless
+  # (no volume, no envFrom app-secrets), probed on /health/*, and given its issuer and certificates (FR-468, FR-469).
+  AUTH_DEPLOY="$(doc_of Deployment auth <<<"$RENDERED")"
+  AUTH_SVC="$(doc_of Service auth <<<"$RENDERED")"
+  AUTH_CONFIG="$(doc_of ConfigMap auth-config <<<"$RENDERED")"
+  [[ -n "$AUTH_DEPLOY" && -n "$AUTH_SVC" && -n "$AUTH_CONFIG" ]] \
+    || { echo "ERROR: $overlay needs the Deployment and Service 'auth' and the ConfigMap 'auth-config' (FR-478)." >&2; exit 1; }
+  for kv in 'type: LoadBalancer' 'port: 8081'; do
+    grep -qF "$kv" <<<"$AUTH_SVC" || { echo "ERROR: $overlay auth Service is missing '$kv' (FR-478)." >&2; exit 1; }
+  done
+  for kv in 'image: tevrin-api:' 'name: auth-config' 'runAsUser: 1654' 'runAsNonRoot: true' 'readOnlyRootFilesystem: true' \
+            'key: ConnectionStrings__Tevrin'; do
+    grep -qF "$kv" <<<"$AUTH_DEPLOY" || { echo "ERROR: $overlay auth Deployment is missing '$kv' (FR-478)." >&2; exit 1; }
+  done
+  grep -A3 -E '^ +readinessProbe:' <<<"$AUTH_DEPLOY" | grep -qF 'path: /health/ready' \
+    || { echo "ERROR: $overlay auth Deployment: readinessProbe must probe /health/ready (FR-478)." >&2; exit 1; }
+  # The certificates come from the auth-secrets Secret (envFrom), and only there; api's app-secrets isn't envFrom here.
+  grep -qE '^ +name: auth-secrets(-[a-z0-9]+)?$' <<<"$AUTH_DEPLOY" \
+    || { echo "ERROR: $overlay auth Deployment must read the Secret auth-secrets (FR-469)." >&2; exit 1; }
+  if grep -qE 'persistentVolumeClaim' <<<"$AUTH_DEPLOY" || grep -A2 -E '^ +- secretRef:' <<<"$AUTH_DEPLOY" | grep -qE 'name: app-secrets'; then
+    echo "ERROR: $overlay auth Deployment must have no volume claim and no envFrom app-secrets (stateless; api's secrets stay on api)." >&2
+    exit 1
+  fi
+  for kv in 'TEVRIN_HOST: auth' 'Auth__Issuer: http://localhost:8081/' 'Auth__ConsumerAudience: http://localhost:8082/' \
+            'Auth__AllowLoopbackHttp: "true"'; do
+    grep -qF "$kv" <<<"$AUTH_CONFIG" || { echo "ERROR: $overlay auth-config is missing '$kv' (FR-478, §9.5)." >&2; exit 1; }
+  done
+  if grep -qE '^  TEVRIN_HOST:' <<<"$APP_CONFIG"; then
+    echo "ERROR: $overlay app-config must not set TEVRIN_HOST (api runs with it unset; FR-478)." >&2
+    exit 1
+  fi
+  # The private keys never reach api: not by env/secretKeyRef or envFrom auth-secrets in its Deployment, and not through
+  # envFrom app-secrets (the rendered app-secrets Secret must hold no Auth__*Certificates key).
+  API_DEPLOY="$(doc_of Deployment api <<<"$RENDERED")"
+  APP_SECRET="$(secret_of app-secrets <<<"$RENDERED")"
+  [[ -n "$API_DEPLOY" && -n "$APP_SECRET" ]] || { echo "ERROR: $overlay has no Deployment 'api' or Secret 'app-secrets'." >&2; exit 1; }
+  if grep -qE 'Auth__[A-Za-z]+Certificates|auth-secrets' <<<"$API_DEPLOY" \
+     || grep -qE '^  Auth__[A-Za-z]+Certificates' <<<"$APP_SECRET"; then
+    echo "ERROR: $overlay: api can see the auth certificates (Auth__*Certificates in its env, envFrom auth-secrets, or app-secrets). They belong to auth-secrets, read by auth only." >&2
+    exit 1
+  fi
 
   if command -v kubeconform >/dev/null 2>&1; then
     kubeconform -strict -summary -ignore-missing-schemas <<<"$RENDERED"

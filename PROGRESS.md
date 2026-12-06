@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, opened as #77) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -164,7 +164,16 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M98 Clean-up and guide — FR-518, FR-520 — 8417d1d, CI green on 19d4523: run 47671257687 (reviewed: 0 Critical, 0 Major, 5 Minor, all fixed; the guide's three rules parse and pass their examples)
 - [x] Build PR 4 to `main`: #77 (opened 2026-12-06)
 
-**PR 5, PR 6 and the release:** see SPEC §12 (M99–M106).
+**PR 5: Auth and apps** (`build/tevrin-1.0.0-auth`)
+
+- [ ] M99 Auth host — FR-468–FR-471, FR-477, FR-478
+  - [x] a. Backend: the `auth` host, OpenIddict, keys, the store and its migration, hardening, the image mode
+  - [x] b. Deploy and CI: Kubernetes, Railway IaC, CI; operations page (a and b reviewed together: 0 Critical, 1 Major — the per-client token limit counted claimed client ids before authentication — and 5 Minor, all fixed)
+  - [ ] c. Before the first `auth` deploy: Ben answers Q2 (certificates) and Q8 (Railway plan), adds the DNS records (D-1.0.0-43) and moves preview `web` (D-1.0.0-55)
+- [ ] M100 Developer apps — FR-472–FR-476
+- [ ] Build PR 5 to `main`
+
+**PR 6 and the release:** see SPEC §12 (M101–M106).
 
 ## Decisions
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
@@ -237,6 +246,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-06 — M97c, coach (§4.121 Stay row): velocity-load-rules stays compiled and, from `impulse-coach` version 2 (hash `3c8a1555…`), reads the pinned athlete_profile (`version: pinned, optional: true`, so a missing profile still gives 0.9.0's "the run has no athlete_profile.") and every session_log version through FR-509; the findings are unchanged. A run pinned to version 1 has no declared inputs and reads through the host's `IVelocityInputsSource`, so the guard keeps its name and needs no alias. Known difference, accepted: FR-509 reads only intact artefacts, so a profile or log marked corrupted (or whose hash no longer matches) is skipped where 0.9.0's host read used it — that is tampered data, not an input a run produces, so it isn't a D-1.0.0-58 parity break. Follow-up: `IVelocityInputsSource` and `CoachVelocityInputsSource` can't be deleted in M98 while version-1 runs exist; removing them needs an engine feature that supplies declared inputs to a legacy guard reference — Claude
 
 - 2026-12-06 — M98: clean-up deleted the code only the converted items used (careers `FitRules.Score`/`Band`, `FitBands`, `FitResult.ToJson`, `SearchProfile`, `JobPosting.IgnoreFitThreshold`, `MasterCv.Ids`; forecasting `MarketPrice`); the 0.9.0 copies the parity tests compare against moved into the test projects. Nothing else could go: both market data adapters still have compiled callers (no Try item passed), and coach's `IVelocityInputsSource` serves runs pinned to version 1. **Final §4.121 outcome: 10 converted** — careers master-cv-valid, fit-threshold, fit-score, track; studio brief-limits; forecasting market-open, combine, spread; markets universe, record — **and 21 compiled**: 6 Convert items kept under D-1.0.0-58 (careers fit-evidence; studio research-grounding, script-traceability, package-rules; forecasting news-grounding; markets risk-limits), all 12 Try items (each failed parity; reasons and tests in the M96–M97 entries), and the 3 Stay items. Spec fix from the review: §4.119's message limit is two limits in the code — a written template of at most 500 characters (`FORMULA_LIMIT`), and a rendered message cut at 1,000 with `…` — Claude
+
+- 2026-12-06 — M99: §9.2 puts the pure rules of §4.103–§4.115 in `Tevrin.Platform.Domain` and has `Tevrin.Auth → Hosting & Platform`. `Tevrin.Platform` doesn't exist yet, so in M99 `Tevrin.Auth` references Hosting and Infrastructure (FR-502 allows the Infrastructure reference) and the §4.109/§4.110 scope rule (`ScopeRequestRules`) lives in the host. It moves to `Tevrin.Platform.Domain` when that project is created (M101/M102), and `FR502_auth_project_references_only_hosting_and_infrastructure` changes then. `/connect/register` is advertised in discovery and answers 401 `invalid_token` until M100 replaces it. A rate-limited request gets 429 `{"error":"rate_limited"}` with `Retry-After` (to document in `docs/reference/oauth.md`, M105). `auth` deploys only when the `preview`/`production` GitHub environment variable `AUTH_ENABLED` is `true`, so merging PR 5 before the certificates exist leaves preview unchanged — Claude
 
 ## Manual checks (Ben)
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.

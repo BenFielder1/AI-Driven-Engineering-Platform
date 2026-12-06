@@ -427,6 +427,13 @@ public static class EventTypes
     /// </summary>
     public const string PackSecretChanged = "PACK_SECRET_CHANGED";
 
+    /// <summary>
+    /// FR-477 (1.0.0): the auth host refused a token request with <c>invalid_client</c> (unknown client, wrong secret,
+    /// disabled app): <c>{clientId, ipAddress}</c>, no project. Never the secret or the request body. Uncategorised: a
+    /// security record.
+    /// </summary>
+    public const string AppClientAuthFailed = "APP_CLIENT_AUTH_FAILED";
+
     private static readonly Dictionary<EventCategory, IReadOnlyList<string>> ByCategory = new()
     {
         [EventCategory.Transition] = [PhaseChanged],

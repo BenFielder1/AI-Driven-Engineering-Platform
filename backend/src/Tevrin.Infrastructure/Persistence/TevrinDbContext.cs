@@ -221,6 +221,9 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
         // their relationships to Tevrin tables (projects, users, gates).
         builder.ApplyTevrinEngineModel();
         builder.ApplyConfigurationsFromAssembly(typeof(TevrinDbContext).Assembly);
+
+        // FR-471 (1.0.0): the OpenIddict store (Guid keys, openiddict_* tables), served by the auth host.
+        builder.UseTevrinOpenIddict();
     }
 
     private static void MapEnum<TEnum>(ModelConfigurationBuilder configurationBuilder)

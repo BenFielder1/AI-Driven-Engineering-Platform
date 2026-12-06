@@ -196,7 +196,7 @@ builder.Services.AddLiveOriginCheck();
 builder.Services.AddOptions<SeedOptions>().BindConfiguration(SeedOptions.SectionName);
 builder.Services.AddHostedService<DevSeeder>();
 builder.Services.AddHealthChecks()
-    .AddCheck<DatabaseReadyHealthCheck>("database", tags: [HealthEndpoints.ReadyTag])
+    .AddCheck<Tevrin.Infrastructure.Persistence.DatabaseReadyHealthCheck>("database", tags: [HealthEndpoints.ReadyTag])
     .AddCheck<StackCatalogHealthCheck>("stack-catalog", tags: [HealthEndpoints.ReadyTag])
     .AddCheck<PipelineDefinitionsHealthCheck>("pipeline-definitions", tags: [HealthEndpoints.ReadyTag]);
 

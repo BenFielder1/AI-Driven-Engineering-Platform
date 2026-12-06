@@ -5,12 +5,15 @@
 CTX=docker-desktop
 NS=tevrin
 APP_PORT="${APP_PORT:-8080}"
+AUTH_PORT="${AUTH_PORT:-8081}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OVERLAY_DIR="deploy/k8s/overlays/local"
 GENERATED_DIR="deploy/k8s/.generated"
 SECRETS_FILE="$OVERLAY_DIR/secrets.env"
 SECRETS_EXAMPLE="$OVERLAY_DIR/secrets.env.example"
+AUTH_SECRETS_FILE="$OVERLAY_DIR/auth-secrets.env"
+AUTH_SECRETS_EXAMPLE="$OVERLAY_DIR/auth-secrets.env.example"
 
 # Git Bash on Windows: stop MSYS from rewriting arguments that look like POSIX paths (e.g. /app/efbundle).
 export MSYS_NO_PATHCONV=1

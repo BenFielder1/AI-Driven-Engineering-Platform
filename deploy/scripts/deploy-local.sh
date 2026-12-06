@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the images, apply the local overlay, run migrations, roll out and smoke-test.
-# Target: Docker Desktop Kubernetes (context docker-desktop) only. App: http://localhost:8080
+# Target: Docker Desktop Kubernetes (context docker-desktop) only. App: http://localhost:8080, auth host (FR-478):
+# http://localhost:8081 (same image as api, TEVRIN_HOST=auth).
 # Idempotent: safe to re-run. Never deletes data (PVCs, namespace).
 # Stops before changing anything if the database volume still holds PostgreSQL 17 data (FR-164; see README.md).
 #
@@ -115,6 +116,59 @@ if [[ "$signing_key_value" == "change-me" || ${#signing_key_value} -lt 32 ]]; th
 fi
 unset signing_key_value
 
+# FR-469 / FR-478: the auth host runs in Production here, so it needs a signing and an encryption certificate (base64
+# PFX + password). They live in their own git-ignored file, $AUTH_SECRETS_FILE (Secret auth-secrets, read by the auth
+# pod only, never by api). Create it from the example if missing, then generate a self-signed local pair with openssl
+# for a kind whose Pfx or Password is missing, blank or 'change-me'; a set pair is kept byte-for-byte. Values are never
+# printed. Local only: never reuse them on Railway.
+if [[ ! -f "$AUTH_SECRETS_FILE" ]]; then
+  [[ -f "$AUTH_SECRETS_EXAMPLE" ]] || die "Missing $AUTH_SECRETS_EXAMPLE"
+  cp "$AUTH_SECRETS_EXAMPLE" "$AUTH_SECRETS_FILE"
+  info "Created $AUTH_SECRETS_FILE (git-ignored) from the example."
+fi
+git check-ignore -q "$AUTH_SECRETS_FILE" || die "$AUTH_SECRETS_FILE is not git-ignored. Refusing to continue."
+if grep -q $'\r' "$AUTH_SECRETS_FILE"; then die "$AUTH_SECRETS_FILE has Windows (CRLF) line endings. Convert it to LF and re-run."; fi
+# The certificates must not reach the api pod (it reads all of app-secrets): refuse them in secrets.env.
+if grep -qE '^Auth__[A-Za-z]+Certificates__' "$SECRETS_FILE"; then
+  die "$SECRETS_FILE contains Auth__*Certificates__* lines, which would expose the auth host's private keys to api.
+       Move them to $AUTH_SECRETS_FILE (or delete them: a new local pair is generated there) and re-run."
+fi
+# set_secret KEY VALUE: replace KEY's line in the auth secrets file, or append it.
+set_secret() {
+  local tmp
+  tmp="$(mktemp "$AUTH_SECRETS_FILE.XXXXXX")"
+  if grep -q "^$1=" "$AUTH_SECRETS_FILE"; then
+    awk -v key="$1" -v value="$2" 'index($0, key "=") == 1 { print key "=" value; next } { print }' "$AUTH_SECRETS_FILE" > "$tmp"
+  else
+    { cat "$AUTH_SECRETS_FILE"; [[ -z "$(tail -c 1 "$AUTH_SECRETS_FILE")" ]] || echo; echo "$1=$2"; } > "$tmp"
+  fi
+  mv -f "$tmp" "$AUTH_SECRETS_FILE"
+}
+secret_value() { sed -n "s/^$1=//p" "$AUTH_SECRETS_FILE" | tail -n 1 | tr -d '[:space:]'; }
+for kind in Signing:digitalSignature Encryption:keyEncipherment; do
+  name="${kind%%:*}"; usage="${kind#*:}"
+  pfx="$(secret_value "Auth__${name}Certificates__0__Pfx")"
+  pw="$(secret_value "Auth__${name}Certificates__0__Password")"
+  if [[ -n "$pfx" && "$pfx" != change-me && -n "$pw" && "$pw" != change-me ]]; then continue; fi
+  command -v openssl >/dev/null 2>&1 \
+    || die "openssl is needed to create the local auth $name certificate (Auth__${name}Certificates__0__*). Install it, or set the values yourself (docs/operations/auth-certificates.md)."
+  certdir="$(mktemp -d)"
+  pw="$(rand_hex 24)"
+  # RSA 2048, 2 years. keyUsage matches the role (OpenIddict checks it). AES PFX encryption loads on every .NET
+  # platform (OpenSSL 1.1's default RC2/3DES PFX may not).
+  openssl req -x509 -newkey rsa:2048 -sha256 -days 730 -nodes -subj "/CN=Tevrin local auth ${name,,}" \
+    -addext "keyUsage=critical,$usage" -keyout "$certdir/key.pem" -out "$certdir/cert.pem" 2>/dev/null \
+    || { rm -rf -- "$certdir"; die "openssl could not create the local auth $name certificate."; }
+  openssl pkcs12 -export -inkey "$certdir/key.pem" -in "$certdir/cert.pem" -out "$certdir/cert.pfx" \
+    -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256 -passout "pass:$pw" \
+    || { rm -rf -- "$certdir"; die "openssl could not export the local auth $name certificate as PFX."; }
+  set_secret "Auth__${name}Certificates__0__Pfx" "$(base64 < "$certdir/cert.pfx" | tr -d '\r\n')"
+  set_secret "Auth__${name}Certificates__0__Password" "$pw"
+  rm -rf -- "$certdir"
+  info "Generated a local auth ${name,,} certificate (Auth__${name}Certificates__0__Pfx and __Password)."
+done
+unset kind name usage pfx pw certdir
+
 # Non-string options with a blank value (KEY=) bind an empty string and fail config binding/validation at startup.
 # Comment such lines out so the backend default applies (only blank lines are changed; set values are kept).
 BLANK_UNSAFE_KEYS='Smtp__Port|Smtp__EnableSsl|Smtp__Timeout|Smtp__From|App__PublicBaseUrl'
@@ -174,12 +228,13 @@ EOF
 
 # Images currently deployed, to decide whether a restart is needed (same tag = rebuilt image, no spec change).
 PREV_API_IMAGE="$($K -n "$NS" get deploy api -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
+PREV_AUTH_IMAGE="$($K -n "$NS" get deploy auth -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
 PREV_WEB_IMAGE="$($K -n "$NS" get deploy web -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
 
 # ---------------------------------------------------------------------------
-# Two passes, split by the label tevrin.deploy/stage=app (api + web Deployments/Services):
+# Two passes, split by the label tevrin.deploy/stage=app (api, auth and web Deployments/Services):
 #   1. everything else (namespace, config, secret, PVCs, db, db-migrate Job) -> wait for migrations
-#   2. api + web, only after the Job succeeded. A failed migration leaves the running api/web untouched.
+#   2. api, auth and web, only after the Job succeeded. A failed migration leaves the running ones untouched.
 RENDERED="$GENERATED_DIR/rendered.yaml"
 kubectl kustomize "$GENERATED_DIR" > "$RENDERED"
 [[ -s "$RENDERED" ]] || die "Rendered manifests are empty."
@@ -211,11 +266,13 @@ done
 $K -n "$NS" logs job/db-migrate -c migrate --tail=20 || true
 
 # ---------------------------------------------------------------------------
-step "Applying api + web (pass 2) and rolling out"
+step "Applying api, auth and web (pass 2) and rolling out"
 $K apply -f "$RENDERED" -l 'tevrin.deploy/stage=app'
 [[ "$PREV_API_IMAGE" == "$API_IMAGE" ]] && { info "api tag unchanged; restarting to pick up the rebuilt image"; $K -n "$NS" rollout restart deploy/api; }
+# auth runs the api image (FR-478).
+[[ "$PREV_AUTH_IMAGE" == "$API_IMAGE" ]] && { info "auth tag unchanged; restarting to pick up the rebuilt image"; $K -n "$NS" rollout restart deploy/auth; }
 [[ "$PREV_WEB_IMAGE" == "$WEB_IMAGE" ]] && { info "web tag unchanged; restarting to pick up the rebuilt image"; $K -n "$NS" rollout restart deploy/web; }
-for d in api web; do
+for d in api auth web; do
   if ! $K -n "$NS" rollout status "deploy/$d" --timeout="${TIMEOUT}s"; then
     echo "--- deploy/$d logs ---" >&2
     $K -n "$NS" logs "deploy/$d" --tail=100 >&2 || true
@@ -245,7 +302,7 @@ if [[ $E2E -eq 1 ]]; then
   fi
 fi
 
-step "Deployed $TAG ($MODE mode) -> http://localhost:$APP_PORT"
+step "Deployed $TAG ($MODE mode) -> http://localhost:$APP_PORT (auth: http://localhost:$AUTH_PORT)"
 if [[ $E2E -eq 1 ]]; then
   info "E2E mode: Fake deployments + Fake trackers + Fake LLM default, Local import root /data/import (existing-app). Run without --e2e to switch back."
 fi

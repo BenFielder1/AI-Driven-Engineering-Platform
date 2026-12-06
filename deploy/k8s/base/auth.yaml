@@ -1,0 +1,104 @@
+# FR-478: the auth host (Tevrin.Auth, OpenIddict, FR-468). Same image as api, TEVRIN_HOST=auth. Public on
+# localhost:8081 (Docker Desktop publishes LoadBalancer Services on localhost), stateless: no volume, no Data Protection
+# keys (FR-477). Shares the database with api (D-1.0.0-17); migrations come from the db-migrate Job, never from here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+  labels:
+    tevrin.deploy/stage: app
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: auth
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  labels:
+    tevrin.deploy/stage: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: auth
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: auth
+    spec:
+      # The auth server needs no Kubernetes API access.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: auth
+          image: tevrin-api
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          # Only what the auth host needs: auth-config (non-secret), auth-secrets (the certificates; read by auth only,
+          # never by api) and the connection string from app-secrets by name. Not envFrom app-secrets: the LLM, Git host
+          # and SMTP secrets stay on api.
+          envFrom:
+            - configMapRef:
+                name: auth-config
+            # FR-469: ASPNETCORE_ENVIRONMENT is Production here, so auth refuses to start without a signing and an
+            # encryption certificate. The overlay generates auth-secrets from overlays/local/auth-secrets.env
+            # (git-ignored), which deploy-local.sh fills with a local pair. Index 1 (rotation) can be added there too.
+            - secretRef:
+                name: auth-secrets
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: ASPNETCORE_ENVIRONMENT }
+            - name: ConnectionStrings__Tevrin
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: ConnectionStrings__Tevrin }
+          startupProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 4
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+# Non-secret settings of the auth host. The overlay sets the public URLs (Auth__Issuer, Auth__ConsumerAudience).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-config
+data:
+  TEVRIN_HOST: auth
+  ASPNETCORE_HTTP_PORTS: "8080"
+  Telemetry__ConsoleExporter: "false"

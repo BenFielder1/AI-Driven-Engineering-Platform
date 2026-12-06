@@ -14,10 +14,20 @@
   </ItemGroup>
 
   <ItemGroup Label="EF Core / PostgreSQL">
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12" />
+    <!-- One EF Core version everywhere (runtime, Relational, Design and the dotnet-ef tool in dotnet-tools.json): 10.0.15,
+         the floor OpenIddict.EntityFrameworkCore 7.10.1 sets. Bump them together. -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.13" />
+  </ItemGroup>
+
+  <ItemGroup Label="Auth server">
+    <!-- FR-468, D-1.0.0-19, SPEC §8.1: OpenIddict 7.10.x (Apache-2.0), the newest patch of the stable line. 8.0 changes the
+         schema; move after it is stable (D-1.0.0-46). -->
+    <PackageVersion Include="OpenIddict.Server.AspNetCore" Version="7.10.1" />
+    <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
   </ItemGroup>
 
   <ItemGroup Label="Observability">

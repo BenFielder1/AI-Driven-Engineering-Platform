@@ -18,6 +18,8 @@ resources:
 # Local-only settings (DEP-2 seed) merged into base app-config.
 patches:
   - path: app-config-local.yaml
+  # FR-478: the auth host's public issuer and audience (localhost:8081 / :8082).
+  - path: auth-config-local.yaml
 
 images:
   - name: tevrin-api
@@ -29,3 +31,8 @@ secretGenerator:
   - name: app-secrets
     envs:
       - secrets.env
+  # FR-469, FR-478: the auth host's certificates, read only by the auth Deployment (never api). Git-ignored, filled by
+  # deploy-local.sh; template auth-secrets.env.example.
+  - name: auth-secrets
+    envs:
+      - auth-secrets.env

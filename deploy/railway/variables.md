@@ -34,7 +34,8 @@ of every API key are in the [README configuration reference](../../README.md#con
 | `Seed__Enabled` | literal | `false` | yes | FR-108. No seed admin on Railway: register the first Admin yourself |
 | `Telemetry__ConsoleExporter` | literal | `false` | yes | JSON logs only |
 | `ConnectionStrings__Tevrin` | reference | `Host=${{postgres.PGHOST}};Port=${{postgres.PGPORT}};Database=${{postgres.PGDATABASE}};Username=${{postgres.PGUSER}};Password=${{postgres.PGPASSWORD}}` | yes | D-V3-9. Private network. Used by the app and by the pre-deploy migration bundle. Since 0.9.0 the app no longer reads the pre-0.8.0 name and refuses to start if only that name is set (FR-368); `railway config plan` shows a leftover one for removal |
-| `App__PublicBaseUrl` | operator-set (ignored in IaC) | `https://www.tevrin.dev` (production), `https://aide.benfielder.com` (preview) | yes | D-V6-27. The environment's custom domain, with no trailing slash. Links in emails and notifications, OAuth callbacks and the GitHub App manifest use it. Validated at start-up, so set it before the first deploy |
+| `App__PublicBaseUrl` | operator-set (ignored in IaC) | `https://www.tevrin.dev` (production), `https://tevrin.benfielder.com` (preview; `https://aide.benfielder.com` until the D-1.0.0-55 move, README step 9) | yes | D-V6-27. The environment's custom domain, with no trailing slash. Links in emails and notifications, OAuth callbacks and the GitHub App manifest use it. Validated at start-up, so set it before the first deploy |
+| `App__AuthBaseUrl` | operator-set (ignored in IaC) | `https://auth.tevrin.dev` (production), `https://auth.tevrin.benfielder.com` (preview) | with auth | 1.0.0 §9.5. The auth host's public URL, no trailing slash; the UI shows it in snippets (token endpoint). Set it when `auth` is turned on |
 | `Llm__Providers__Ollama__Enabled` | literal | `false` | yes | FR-157. Ollama has no reachable endpoint on Railway (the default `host.docker.internal:11434` doesn't resolve, and Tevrin doesn't host an Ollama service), so it is turned off and hidden from every provider list |
 | `Llm__Providers__Fake__Enabled` | literal | `false` | yes | FR-157. The Fake LLM never serves real users. Projects still bound to Fake from before 0.4.0 fail their next run with `LLM_PROVIDER_UNAVAILABLE` |
 | `GitLab__AllowPrivateNetworks` | literal | `false` | yes | SPEC §8 SSRF guard. On Railway private addresses (10/8, 172.16/12, 192.168/16, fc00::/7, `*.railway.internal`) are Tevrin's own services, so GitLab hosts resolving there are refused. Backend default `true` (Docker Desktop, dev loop) |
@@ -83,6 +84,30 @@ first (or declare a literal, if it's the same non-secret value in both environme
 show no changes and no destroys. While a listed name is unset, the plan prints
 `variables.ignore pattern "<name>" matches no variable`: expected and harmless.
 
+## `auth` (Tevrin.Auth, public; 1.0.0 FR-478)
+
+Exists only once turned on per environment (`AUTH_ENABLED`, README "Turn on the auth service"). The same image as `api`;
+no volume, no pre-deploy command (api's pre-deploy migrates the shared database, D-1.0.0-17), healthcheck `/health/ready`.
+Public domain: `auth.tevrin.dev` (production), `auth.tevrin.benfielder.com` (preview), target port 8080.
+
+| Variable | Source | Value | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `TEVRIN_HOST` | literal | `auth` | yes | FR-478. `backend/entrypoint.sh` starts `Tevrin.Auth` from `/app/hosts/auth`. Unset means `api`; any other value stops the container |
+| `ASPNETCORE_ENVIRONMENT` | literal | `Production` | yes | Production never uses ephemeral keys: auth stops at start-up without its certificates (FR-469) |
+| `ASPNETCORE_HTTP_PORTS`, `PORT` | literal | `8080` | yes | As on `api` |
+| `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | literal | `true` | yes | The Railway edge terminates TLS; the host sees `https` through `X-Forwarded-Proto` |
+| `ForwardedHeaders__ForwardLimit` | literal | `1` | yes | Client → Railway edge → auth: one hop (rate limits per IP, FR-477) |
+| `Telemetry__ConsoleExporter` | literal | `false` | yes | JSON logs only |
+| `ConnectionStrings__Tevrin` | reference | same as `api` | yes | D-1.0.0-17: one database for every host |
+| `Auth__Issuer` | operator-set (ignored in IaC) | `https://auth.tevrin.dev/` (production), `https://auth.tevrin.benfielder.com/` (preview) | yes | FR-468. Fixed, never inferred from the request; **trailing slash included**. The deploy's smoke test requires the discovery `issuer` to equal exactly this value |
+| `Auth__ConsumerAudience` | operator-set (ignored in IaC) | `https://api.tevrin.dev/` (production), `https://api.tevrin.benfielder.com/` (preview) | yes | FR-469. The `aud` of every access token: the consumer API (1.0.0 PR 6) |
+| `Auth__SigningCertificates__0__Pfx` | **secret** (ignored in IaC) | base64 of an RSA PFX | yes | FR-469. Signs access tokens. Made by Ben per environment ([Auth certificates](../../docs/operations/auth-certificates.md)). Set with `--stdin` |
+| `Auth__SigningCertificates__0__Password` | **secret** (ignored in IaC) | the PFX password | yes | Same as above |
+| `Auth__EncryptionCertificates__0__Pfx`, `__Password` | **secret** (ignored in IaC) | base64 PFX, password | yes | FR-469. OpenIddict's encryption credential (access tokens themselves are signed, not encrypted) |
+| `Auth__SigningCertificates__1__*`, `Auth__EncryptionCertificates__1__*` | **secret** (ignored in IaC) | | during a rotation | The rotation slot: both certificates are listed while tokens signed by the old one can still be presented. Index 2 and up must be added to `operatorSetAuthVariables` in `railway.ts` first |
+| `Auth__AllowLoopbackHttp` | — | **unset** (`false`) | — | Local Docker Desktop only (loopback http issuer). Never on Railway: the issuer is https |
+| `RAILWAY_RUN_UID` | — | **unset** | — | The entrypoint drops to `$APP_UID` (FR-106) |
+
 ## `web` (Next.js custom server, public)
 
 | Variable | Source | Value | Required | Notes |
@@ -105,4 +130,5 @@ Railway manages these (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`,
 | `RAILWAY_TOKEN` | secret | GitHub environment `preview`, and GitHub environment `production` | A Railway **project token** scoped to that Railway environment. Used by `railway up` and the read-only deployment, domain and TCP-proxy queries |
 | `RAILWAY_API_TOKEN` | secret | both GitHub environments | A Railway **workspace token**. Used only by the read-only `railway config plan` drift check, because IaC rejects project tokens ("Unauthorized") |
 | `SMOKE_EMAIL`, `SMOKE_PASSWORD` | secret | both GitHub environments | The per-environment smoke account (README). Optional: without them only the read-only checks run |
-| `RAILWAY_WEB_URL` | variable | both GitHub environments | `https://<web domain>`. The smoke test base URL |
+| `RAILWAY_WEB_URL` | variable | both GitHub environments | `https://<web domain>`. The smoke test base URL. Preview: `https://tevrin.benfielder.com` after the D-1.0.0-55 move (was `https://aide.benfielder.com`) |
+| `AUTH_ENABLED` | variable | both GitHub environments | FR-478 deploy guard. `true`: the deploy declares `auth` in the drift check (`TEVRIN_AUTH_ENABLED`), deploys it after `api`, requires it to have a public domain and smoke-tests its discovery issuer (`https://auth.tevrin.benfielder.com/` preview, `https://auth.tevrin.dev/` production, fixed in `deploy-environment.yml`). Unset or anything else: `auth` is skipped with a warning in the job summary. Set it only after `TEVRIN_AUTH_ENABLED=true railway config apply` created the service and its variables are set |

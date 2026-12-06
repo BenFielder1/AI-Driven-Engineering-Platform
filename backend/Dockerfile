@@ -1,5 +1,10 @@
 # syntax=docker/dockerfile:1
-# Tevrin API image: ASP.NET Core app + self-contained EF Core migration bundle (/app/efbundle).
+# Tevrin backend image (D-1.0.0-18, FR-478): every backend host + a self-contained EF Core migration bundle (/app/efbundle).
+#   /app             Tevrin.Api  (TEVRIN_HOST=api or unset; the paths Kubernetes and Railway already use)
+#   /app/hosts/auth  Tevrin.Auth (TEVRIN_HOST=auth)
+# Each host is published to its own folder: each has its own appsettings.json and deps.json, and transitive package
+# versions aren't pinned across projects, so one shared folder could overwrite a dependency. entrypoint.sh picks the
+# host and starts it from its folder.
 # Build context: backend/   (docker build -f backend/Dockerfile backend)
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -14,6 +19,7 @@ ENV OpenApiGenerateDocuments=false \
 # Restore layer: only the files that affect restore, so code edits don't bust the package cache.
 COPY global.json Directory.Build.props Directory.Packages.props dotnet-tools.json ./
 COPY src/Tevrin.Api/Tevrin.Api.csproj src/Tevrin.Api/
+COPY src/Tevrin.Auth/Tevrin.Auth.csproj src/Tevrin.Auth/
 COPY src/Tevrin.Domain/Tevrin.Domain.csproj src/Tevrin.Domain/
 COPY src/Tevrin.Infrastructure/Tevrin.Infrastructure.csproj src/Tevrin.Infrastructure/
 COPY src/Tevrin.Hosting/Tevrin.Hosting.csproj src/Tevrin.Hosting/
@@ -29,12 +35,14 @@ COPY src/Tevrin.Pack.Markets/Tevrin.Pack.Markets.csproj src/Tevrin.Pack.Markets/
 COPY src/Tevrin.Packs.Hosting/Tevrin.Packs.Hosting.csproj src/Tevrin.Packs.Hosting/
 RUN dotnet tool restore
 RUN RID="linux-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')" \
- && dotnet restore src/Tevrin.Api/Tevrin.Api.csproj \
- && dotnet restore src/Tevrin.Api/Tevrin.Api.csproj -r "$RID"
+ && for project in src/Tevrin.Api/Tevrin.Api.csproj src/Tevrin.Auth/Tevrin.Auth.csproj; do \
+      dotnet restore "$project" && dotnet restore "$project" -r "$RID" || exit 1; \
+    done
 
 COPY src/ src/
 
-RUN dotnet publish src/Tevrin.Api/Tevrin.Api.csproj -c Release --no-restore -o /app/publish
+RUN dotnet publish src/Tevrin.Api/Tevrin.Api.csproj -c Release --no-restore -o /app/publish \
+ && dotnet publish src/Tevrin.Auth/Tevrin.Auth.csproj -c Release --no-restore -o /app/publish-auth
 
 # Migration bundle for the node's architecture (uname -m in the build stage matches the local node).
 # The DbContext tolerates a missing connection string at design time (EF.IsDesignTime); the Job passes --connection.
@@ -56,6 +64,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish .
+COPY --from=build /app/publish-auth /app/hosts/auth
 COPY --from=build /app/efbundle /app/efbundle
 COPY --chmod=0755 entrypoint.sh /app/entrypoint.sh
 # The pod runs with a read-only root FS; /tmp is a writable emptyDir. HOME=/tmp gives git (and .NET) a writable

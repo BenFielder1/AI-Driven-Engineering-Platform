@@ -15,6 +15,8 @@
     <ProjectReference Include="../../src/Tevrin.Infrastructure/Tevrin.Infrastructure.csproj" />
     <!-- FR-272, FR-273: the SDLC's job handler registrations and payload triggers, read without a host or a database. -->
     <ProjectReference Include="../../src/Tevrin.Api/Tevrin.Api.csproj" />
+    <!-- FR-468–FR-471, FR-477 (1.0.0): the auth host's pure rules and its architecture (no host or database). -->
+    <ProjectReference Include="../../src/Tevrin.Auth/Tevrin.Auth.csproj" />
   </ItemGroup>
 
   <ItemGroup>
