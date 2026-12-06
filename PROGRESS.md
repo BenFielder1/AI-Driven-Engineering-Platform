@@ -157,7 +157,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M96 Convert careers and studio — FR-518, FR-519 — db3269b, CI green: run 47660523157
   - [x] a. Aliases (FR-519) and careers (reviewed: 0 Critical, 0 Major, 6 Minor, all fixed): 5 converted, 5 compiled; fit-evidence reverted to compiled in M97 under D-1.0.0-58 (4 converted, 6 compiled)
   - [x] b. Studio (reviewed: 0 Critical, 1 Major, 2 Minor, fixed by keeping package-rules compiled): 1 converted, 5 compiled
-- [ ] M97 Convert forecasting, markets and coach — FR-518, FR-519
+- [x] M97 Convert forecasting, markets and coach — FR-518, FR-519 — 46a4bf6, 8adbd7a, 7257805, a0421ce, cefe3a8; CI green on cefe3a8: run 47668948491 (the runs on 7257805 and a0421ce were cancelled by the next push)
   - [x] a. Forecasting (reviewed: 0 Critical, 0 Major, 3 Minor, fixed or recorded as D-1.0.0-58): 3 converted, 5 compiled
   - [x] b. Markets (reviewed: 0 Critical, 0 Major, 2 Minor — test coverage, and the guide for M98): 2 converted, 4 compiled; careers fit-evidence reverted to compiled under D-1.0.0-58
   - [x] c. Coach (inputs through FR-509; reviewed: 0 Critical, 0 Major, 2 Minor, fixed or recorded): stays compiled, `impulse-coach` version 2
