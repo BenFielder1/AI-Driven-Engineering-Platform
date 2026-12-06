@@ -141,8 +141,7 @@ public partial class MarketsPackRegistrationTests
         Valid(MarketsArtifacts.BearRebuttal, S.BearRebuttal);
         Valid(MarketsArtifacts.Proposal, S.ProposalAttemptOne);
         Valid(MarketsArtifacts.Proposal, S.Proposal);
-        Valid(MarketsArtifacts.DecisionRecord, RecordRules.DecisionRecordJson(
-            Proposal.Read(S.Proposal), PriceSnapshot.Read(S.Snapshot()), ResearchRequest.Read(S.Request()), Guid.CreateVersion7()));
+        Valid(MarketsArtifacts.DecisionRecord, MarketsRuleHarness.Record(S.Proposal, S.Snapshot(), S.Request(), Guid.CreateVersion7()));
         Valid(MarketsArtifacts.Grade, """{"barsAfterEntry":20,"returns":{"return_1d":1.50,"return_5d":-2.80,"return_20d":8.00}}""");
         Valid(MarketsArtifacts.Postmortem, S.Postmortem);
         Valid(MarketsArtifacts.Postmortem, S.PostmortemVetoed);
@@ -156,8 +155,7 @@ public partial class MarketsPackRegistrationTests
         Invalid(MarketsArtifacts.ResearchRequest, """{ "symbol": ".." }""");
         Invalid(MarketsArtifacts.ResearchRequest, """{ "symbol": ".A" }""");
         Valid(MarketsArtifacts.ResearchRequest, """{ "symbol": "BRK.B" }""");
-        Invalid(MarketsArtifacts.DecisionRecord, RecordRules.DecisionRecordJson(
-            Proposal.Read(S.Proposal), PriceSnapshot.Read(S.Snapshot()), ResearchRequest.Read(S.Request(".")), Guid.CreateVersion7()));
+        Invalid(MarketsArtifacts.DecisionRecord, MarketsRuleHarness.Record(S.Proposal, S.Snapshot(), S.Request("."), Guid.CreateVersion7()));
         Invalid(MarketsArtifacts.ResearchRequest, """{ "sector": "tech" }""");
         Invalid(MarketsArtifacts.Postmortem, """{ "summary": "s", "calledRight": true, "lessons": { "bull": ["a", "b", "c", "d"], "bear": [], "pm": [] } }""");
         Invalid(MarketsArtifacts.Proposal, S.Proposal.Replace("\"buy\"", "\"sell\"", StringComparison.Ordinal));

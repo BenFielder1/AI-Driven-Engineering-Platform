@@ -4,8 +4,8 @@ using Tevrin.Engine.Domain.Pipelines;
 namespace Tevrin.Pack.Careers.Tests;
 
 /// <summary>FR-383, §4.79: fit evidence (E1–E3), the deterministic score and bands, and the threshold veto (F1, F2), with
-/// examples A and B. FR-518: they are the <c>fit-evidence</c>, <c>fit-score</c> and <c>fit-threshold</c> rules now, invoked
-/// through <see cref="CareersRuleHarness"/>.</summary>
+/// examples A and B. FR-518: the fit score and threshold are the <c>fit-score</c> and <c>fit-threshold</c> rules now,
+/// invoked through <see cref="CareersRuleHarness"/>; the evidence check stays compiled (D-1.0.0-58).</summary>
 public class FitRulesTests
 {
     private static Job JobOf(params (string Id, bool Must)[] requirements) =>
@@ -104,7 +104,7 @@ public class FitRulesTests
     [Fact]
     public void FR383_evidence_E1_E2_E3_one_finding_per_instance()
     {
-        var master = CareersSamples.MasterCv;
+        var master = MasterCv.Read(CareersSamples.MasterCv);
         var job = JobOf(("r1", true), ("r2", true), ("r3", false));
         var assessment = new FitAssessment(
         [
@@ -122,8 +122,8 @@ public class FitRulesTests
                 "E2: matches[3] (r3) is partial but has no evidence",
                 "E3: matches[0].evidence[1] \"nope-1\" isn't in the master CV",
             ],
-            CareersRuleHarness.FitEvidence(job, assessment, master));
-        Assert.Empty(CareersRuleHarness.FitEvidence(job, AssessmentOf(("r1", MatchLevel.Met), ("r2", MatchLevel.Partial), ("r3", MatchLevel.Missing)), master));
+            FitRules.Evidence(job, assessment, master));
+        Assert.Empty(FitRules.Evidence(job, AssessmentOf(("r1", MatchLevel.Met), ("r2", MatchLevel.Partial), ("r3", MatchLevel.Missing)), master));
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public class FitRulesTests
               { "requirementId": "r3", "match": "missing" } ], "dealBreakersHit": [], "interviewProbability": 0.6, "offerProbability": 0.2, "reason": "ok" }
             """;
         const string Bad = """{ "matches": [ { "requirementId": "r1", "match": "met", "evidence": ["ghost"] } ], "dealBreakersHit": [] }""";
-        var guard = CareersRuleHarness.Guard(CareersRules.FitEvidence, inputs);
+        var guard = new FitEvidenceGuard(inputs);
 
         Assert.True((await guard.EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "assess", CareersArtifacts.FitAssessment, Good), ct)).Ok);
         var bad = await guard.EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "assess", CareersArtifacts.FitAssessment, Bad), ct);

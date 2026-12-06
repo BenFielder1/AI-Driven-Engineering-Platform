@@ -87,8 +87,8 @@ public class CareersFlowSampleTests
         var jobB = Job.Read(CareersFlowSamples.JobB);
         var profile = SearchProfile.Read(CareersFlowSamples.SearchProfile);
 
-        Assert.Empty(CareersRuleHarness.FitEvidence(jobA, FitAssessment.Read(CareersFlowSamples.FitA), CareersFlowSamples.MasterCv));
-        Assert.Empty(CareersRuleHarness.FitEvidence(jobB, FitAssessment.Read(CareersFlowSamples.FitB), CareersFlowSamples.MasterCv));
+        Assert.Empty(FitRules.Evidence(jobA, FitAssessment.Read(CareersFlowSamples.FitA), Master));
+        Assert.Empty(FitRules.Evidence(jobB, FitAssessment.Read(CareersFlowSamples.FitB), Master));
         var a = CareersRuleHarness.FitScore(jobA, FitAssessment.Read(CareersFlowSamples.FitA));
         var b = CareersRuleHarness.FitScore(jobB, FitAssessment.Read(CareersFlowSamples.FitB));
         Assert.Equal((50, "weak"), (a.Score, a.Band));

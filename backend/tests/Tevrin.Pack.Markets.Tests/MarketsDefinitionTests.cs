@@ -1,5 +1,6 @@
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Pipelines;
@@ -7,7 +8,8 @@ using Tevrin.Engine.Runtime.Pipelines;
 namespace Tevrin.Pack.Markets.Tests;
 
 /// <summary>FR-418, FR-420, FR-421: the markets pack registers <c>market-research</c>, which loads through the real loader
-/// and the §4.49 validator, with its schemas, prompts, guards and handlers.</summary>
+/// and the §4.49 validator, with its schemas, prompts, guards and handlers. FR-518 (1.0.0): version 2 names the rules that
+/// replaced the converted guard and handler (<see cref="MarketsRules"/>) where version 1 named them.</summary>
 public class MarketsDefinitionTests
 {
     private static readonly string[] Grounded = ["scan", "bull", "bear", "bull_rebut", "bear_rebut"];
@@ -67,7 +69,7 @@ public class MarketsDefinitionTests
 
         Assert.Equal((MarketsHandlerNames.PriceSnapshot, MarketsArtifacts.PriceSnapshot), (snapshot.Handler, snapshot.Output));
         Assert.Equal<StageRequirement>([new InputRequirement(MarketsArtifacts.ResearchRequest)], snapshot.Requires);
-        Assert.Equal([new VetoDefinition(MarketsGuardNames.Universe, null)], snapshot.Veto);
+        Assert.Equal([new VetoDefinition(null, null) { Rule = MarketsRules.Universe }], snapshot.Veto);
         Assert.Equal(OnVetoDefinition.EndVetoed, snapshot.OnVeto);
     }
 
@@ -128,7 +130,7 @@ public class MarketsDefinitionTests
         Assert.StartsWith("Paper decision: nothing is traded.", gate.Description, StringComparison.Ordinal);
         Assert.Contains("not financial advice", gate.Description, StringComparison.Ordinal);
         Assert.Equal(new RejectTransition("propose", IterationCap.Fixed(3)), stages["review"].OnReject);
-        Assert.Equal((MarketsHandlerNames.Record, MarketsArtifacts.DecisionRecord), (stages["record"].Handler, stages["record"].Output));
+        Assert.Equal((RuleHandlers.Name(UserPackRuleType.Compute, MarketsRules.Record), MarketsArtifacts.DecisionRecord), (stages["record"].Handler, stages["record"].Output));
     }
 
     [Fact]

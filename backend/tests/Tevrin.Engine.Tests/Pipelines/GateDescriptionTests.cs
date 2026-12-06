@@ -16,9 +16,10 @@ public class GateDescriptionTests
 {
     public const string CoachHash = "35c38cafd90772e0b7ca9c90c529da69b87e69f5646bc6c1ce02725678771dd1";
     /// <summary>1.0.0 M96 (FR-518): changed on purpose. <c>job-application</c> version 2 names the careers rules that replaced
-    /// five guards and handlers, so it has a new hash; the 0.9.0 hash (<c>24c9d20b…</c>) still resolves from the stored
-    /// definitions through the aliases (FR-519, <c>CareersAliasTests</c>). The description itself still changes no hash.</summary>
-    public const string JobApplicationHash = "67a0530650163981168d84854b617fadb1fff3776fb5e457866844f5fb62dc78";
+    /// four guards and handlers (fit-evidence stays a compiled guard, D-1.0.0-58), so it has a new hash; the 0.9.0 hash
+    /// (<c>24c9d20b…</c>) still resolves from the stored definitions through the aliases (FR-519, <c>CareersAliasTests</c>).
+    /// The description itself still changes no hash.</summary>
+    public const string JobApplicationHash = "91ccd9a80dfc3ba6548d19b70fc0ea96e6997a10e84bb5806b3b51d637c840f1";
     public const string JobDigestHash = "10abccfb2b49e6b57b2df63512c86788bc4363721aab4bceaa8b9565c6d733d5";
 
     private const string GateLine = "gate: { type: report_approval, modes: [strict], approves: report }";

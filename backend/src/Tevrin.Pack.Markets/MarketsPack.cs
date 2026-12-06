@@ -4,8 +4,8 @@ namespace Tevrin.Pack.Markets;
 
 /// <summary>
 /// FR-418: the market research desk pack. It registers <c>market-research</c>, the JSON artifacts' schemas, the agents'
-/// prompt templates, the risk manager's job type, the context names the host fills (<c>side</c>, <c>grades</c>), and its
-/// guard and handler names. It registers no tools, and no handler is external: decisions are paper records and nothing
+/// prompt templates, the risk manager's job type, the context names the host fills (<c>side</c>, <c>grades</c>), its
+/// guard and handler names, and (1.0.0, FR-518, FR-519) its rule files and the aliases from the converted 0.9.0 names. It registers no tools, and no handler is external: decisions are paper records and nothing
 /// is traded (FR-425, D-0.9.0-18). It references only the engine (D-0.7.0-23) and makes no network calls: the host
 /// implements <see cref="IPriceHistorySource"/>. The pipeline is engine-controlled (the default
 /// <see cref="IPipelinePack.RunControlOf"/>).
@@ -35,6 +35,12 @@ public sealed class MarketsPack : EmbeddedPack
     protected override IEnumerable<string> Guards => MarketsGuardNames.All;
 
     protected override IEnumerable<string> Handlers => MarketsHandlerNames.All;
+
+    /// <summary>FR-518 (1.0.0): the rules that replaced the converted guard and handler.</summary>
+    protected override IEnumerable<string> Rules => MarketsRules.All;
+
+    /// <summary>FR-519 (1.0.0): each converted 0.9.0 name and its rule, so runs pinned to 0.9.0 keep working.</summary>
+    protected override IEnumerable<KeyValuePair<string, string>> Aliases => MarketsRules.Aliases;
 
     /// <summary>An embedded definition, by its name (<see cref="DefinitionName"/>).</summary>
     public static Stream OpenDefinition(string name) => OpenResource(typeof(MarketsPack).Assembly, DefinitionsFolder + name);

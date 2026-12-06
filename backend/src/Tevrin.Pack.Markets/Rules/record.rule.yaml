@@ -1,0 +1,102 @@
+# FR-425, 0.9.0 §5.4 (1.0.0 FR-518: converted from markets.record, which aliases it): the decision_record, a paper record
+# (nothing is traded). From the run's proposal, price_snapshot and research_request: the action; the symbol (the request's,
+# trimmed and upper-cased, else the snapshot asset's); the entry close and date (the snapshot's lastClose and asOf, as
+# stored); the size, the stop (left out when the proposal has none), the horizon (truncated to a whole number) and
+# upProbability, a missing number being 0; a summary (the trimmed rationale, else the trimmed thesis, cut to 1,999
+# characters and "…" when over 2,000); and the run id. 0.9.0's failure messages are kept, in its order (the artefacts, the
+# proposal's action, the snapshot's lastClose, then its asOf).
+key: record
+type: compute
+title: Record the decision
+inputs:
+  proposal: { artifact: proposal, optional: true }
+  snapshot: { artifact: price_snapshot, optional: true }
+  request: { artifact: research_request, optional: true }
+  run: run
+let:
+  action: 'to_text(proposal.action) == proposal.action ? proposal.action : ""'
+  problem: >-
+    proposal == null || snapshot == null || request == null ? "the run has no proposal, price_snapshot or research_request."
+    : !(action in ["buy", "short", "hold", "avoid"]) ? "proposal has action '" + action + "'; use buy, short, hold or avoid."
+    : !(to_text(snapshot.lastClose) != snapshot.lastClose && matches(to_text(snapshot.lastClose), "^-?[0-9]"))
+      ? "price_snapshot has no lastClose."
+    : !(to_text(snapshot.asOf) == snapshot.asOf && matches(snapshot.asOf, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+      ? "price_snapshot has no asOf."
+    : null
+  requested: 'upper(trim(to_text(request.symbol) == request.symbol ? request.symbol : ""))'
+  symbol: >-
+    requested != "" ? requested
+    : upper(trim(to_text(snapshot.asset.symbol) == snapshot.asset.symbol ? snapshot.asset.symbol : ""))
+  rationale: 'trim(to_text(proposal.rationale) == proposal.rationale ? proposal.rationale : "")'
+  text: 'rationale != "" ? rationale : trim(to_text(proposal.thesis) == proposal.thesis ? proposal.thesis : "")'
+  summary: 'length(text) > 2000 ? truncate(text, 1999) + "…" : text'
+  size: >-
+    to_text(proposal.sizePct) != proposal.sizePct && matches(to_text(proposal.sizePct), "^-?[0-9]") ? proposal.sizePct : 0
+  stop: >-
+    to_text(proposal.stopPct) != proposal.stopPct && matches(to_text(proposal.stopPct), "^-?[0-9]") ? proposal.stopPct : null
+  horizon: >-
+    to_text(proposal.horizonDays) != proposal.horizonDays && matches(to_text(proposal.horizonDays), "^-?[0-9]")
+    ? (proposal.horizonDays < 0 ? ceil(proposal.horizonDays) : floor(proposal.horizonDays)) : 0
+  up: >-
+    to_text(proposal.upProbability) != proposal.upProbability && matches(to_text(proposal.upProbability), "^-?[0-9]")
+    ? proposal.upProbability : 0
+fail_when:
+  when: problem != null
+  message: "markets.record: {problem}"
+output:
+  format: compact
+  value: >-
+    stop == null
+    ? {"action": action, "symbol": symbol, "entryClose": snapshot.lastClose, "entryDate": snapshot.asOf, "sizePct": size,
+      "horizonDays": horizon, "upProbability": up, "summary": summary, "runId": run.id}
+    : {"action": action, "symbol": symbol, "entryClose": snapshot.lastClose, "entryDate": snapshot.asOf, "sizePct": size,
+      "stopPct": stop, "horizonDays": horizon, "upProbability": up, "summary": summary, "runId": run.id}
+examples:
+  - name: 0.9.0 §4.99 attempt 2, recorded
+    inputs:
+      proposal: { action: buy, sizePct: 4, stopPct: 10, horizonDays: 30, upProbability: 0.65, conviction: 4, thesis: "Results reset the trend.", invalidation: "A close below 93.", rationale: " The bull case answers the stretch. " }
+      snapshot: { asset: { symbol: NVDA, class: us_equity, tradable: true }, asOf: "2030-12-02", lastClose: 100.00, barCount: 60 }
+      request: { symbol: " nvda ", sector: tech }
+      run: { id: 01900000-0000-7000-8000-0000000000aa, startedAt: "2030-12-02T22:00:00Z" }
+    findings: []
+    output:
+      action: buy
+      symbol: NVDA
+      entryClose: 100.00
+      entryDate: "2030-12-02"
+      sizePct: 4
+      stopPct: 10
+      horizonDays: 30
+      upProbability: 0.65
+      summary: The bull case answers the stretch.
+      runId: 01900000-0000-7000-8000-0000000000aa
+  - name: a hold with no stop and no rationale
+    inputs:
+      proposal: { action: hold, sizePct: 0, horizonDays: 30.0, upProbability: 0.5, conviction: 2, thesis: " Wait for results. ", invalidation: x, rationale: "  " }
+      snapshot: { asset: { symbol: NVDA }, asOf: "2030-12-02", lastClose: 100.00, barCount: 60 }
+      request: { symbol: NVDA }
+      run: { id: 01900000-0000-7000-8000-0000000000aa, startedAt: "2030-12-02T22:00:00Z" }
+    findings: []
+    output:
+      action: hold
+      symbol: NVDA
+      entryClose: 100.00
+      entryDate: "2030-12-02"
+      sizePct: 0
+      horizonDays: 30
+      upProbability: 0.5
+      summary: Wait for results.
+      runId: 01900000-0000-7000-8000-0000000000aa
+  - name: no price snapshot
+    inputs:
+      proposal: { action: buy, sizePct: 4 }
+      request: { symbol: NVDA }
+      run: { id: 01900000-0000-7000-8000-0000000000aa, startedAt: "2030-12-02T22:00:00Z" }
+    findings: ["markets.record: the run has no proposal, price_snapshot or research_request."]
+  - name: a snapshot with no bars
+    inputs:
+      proposal: { action: buy, sizePct: 4 }
+      snapshot: { asset: { symbol: NVDA }, asOf: null, lastClose: null, barCount: 0 }
+      request: { symbol: NVDA }
+      run: { id: 01900000-0000-7000-8000-0000000000aa, startedAt: "2030-12-02T22:00:00Z" }
+    findings: ["markets.record: price_snapshot has no lastClose."]

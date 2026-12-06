@@ -39,6 +39,9 @@ internal sealed class FailingPrices(PriceHistoryException error) : IPriceHistory
 /// <summary>The run's artifacts and start time, as the host's inputs source would read them.</summary>
 internal sealed class FakeInputs(Dictionary<string, string> artifacts, DateTimeOffset? started = null) : IMarketsInputsSource
 {
+    /// <summary>The run's start, which a rule declaring <c>run</c> reads (<see cref="MarketsRuleHarness"/>).</summary>
+    public DateTimeOffset? Started => started;
+
     public Task<string?> ReadArtifactAsync(Guid runId, string artifactKey, CancellationToken cancellationToken) =>
         Task.FromResult(artifacts.GetValueOrDefault(artifactKey));
 

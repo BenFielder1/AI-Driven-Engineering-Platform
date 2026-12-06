@@ -6,15 +6,15 @@ using S = Tevrin.IntegrationTests.Pipelines.MarketsFlowSamples;
 
 namespace Tevrin.Pack.Markets.Tests;
 
-/// <summary>FR-425, FR-426, §4.100: <c>markets.record</c> and the <c>markets.grade</c> follow-up.</summary>
+/// <summary>FR-425, FR-426, §4.100: <c>markets.record</c> (since 1.0.0 the <c>record</c> computation, FR-518, invoked
+/// through <see cref="MarketsRuleHarness"/>) and the <c>markets.grade</c> follow-up.</summary>
 public class GradeTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static readonly Guid RunId = Guid.CreateVersion7();
 
-    private static string Record() => RecordRules.DecisionRecordJson(
-        Proposal.Read(S.Proposal), PriceSnapshot.Read(S.Snapshot()), ResearchRequest.Read(S.Request()), RunId);
+    private static string Record() => MarketsRuleHarness.Record(S.Proposal, S.Snapshot(), S.Request(), RunId);
 
     /// <summary>Check day <paramref name="day"/> after the run's start (22:00 UTC, after that day's session).</summary>
     private static DateTimeOffset Day(int day) => S.Start.AddDays(day);
@@ -50,7 +50,7 @@ public class GradeTests
         run[MarketsArtifacts.Proposal] = S.Proposal;
         var context = new StageHandlerContext(RunId, Guid.CreateVersion7(), "record", FactBag.Empty);
 
-        var result = await new RecordHandler(new FakeInputs(run)).ExecuteAsync(context, Ct);
+        var result = await MarketsRuleHarness.Handler(MarketsRules.Record, new FakeInputs(run)).ExecuteAsync(context, Ct);
 
         Assert.Equal((StageHandlerOutcome.Completed, Record()), (result.Outcome, result.Output));
     }

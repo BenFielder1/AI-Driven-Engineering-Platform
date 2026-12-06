@@ -1,0 +1,212 @@
+# FR-421 (M81): one paper research decision on one US stock or ETF per run, engine-controlled, many runs at once. The
+# snapshot reads the asset and its daily bars (a symbol that isn't a tradable US equity or ETF, is restricted, or has too
+# little history is vetoed, §4.97); the scanner frames the setup; bull and bear write their cases in parallel without
+# seeing each other, then rebut each other in a second parallel round (D-0.9.0-19); every point is grounded in price
+# fields or pasted news (§4.98). The portfolio manager proposes within the desk's risk limits (§4.99), and the risk
+# manager can veto. In strict mode a person reviews the proposal; the record stage writes the decision record. Once the
+# run completes, grade checks the bars every day and records the 1-, 5- and 20-trading-day returns (§4.100), and a
+# post-mortem at 32 days turns lessons into feedback for the analysts and the portfolio manager (FR-427).
+# Decisions are paper records only: no stage lists tools, no handler is external, and nothing is traded (FR-425).
+pipeline: market-research
+version: 1
+title: Market research
+triggers:
+  - { kind: manual }
+  - { kind: webhook, input: research_request }
+approval_modes: [strict, advisory, autonomous]
+default_approval_mode: advisory
+start: [snapshot]
+concurrency: { runs: many }
+
+artifacts:
+  desk_profile:     { title: Desk profile, format: json, schema: desk_profile.schema.json, approval: required, cascade: none, scope: project }
+  portfolio:        { title: Portfolio, format: json, schema: portfolio.schema.json, approval: required, cascade: none, scope: project }
+  research_request: { title: Research request, format: json, schema: research_request.schema.json, approval: auto_lock, cascade: downstream, input: true }
+  price_snapshot:   { title: Price snapshot, format: json, schema: price_snapshot.schema.json, approval: auto_lock, cascade: downstream }
+  scan:             { title: Scan, format: json, schema: scan.schema.json, approval: auto_lock, cascade: downstream }
+  bull_case:        { title: Bull case, format: json, schema: bull_case.schema.json, approval: auto_lock, cascade: downstream }
+  bear_case:        { title: Bear case, format: json, schema: bear_case.schema.json, approval: auto_lock, cascade: downstream }
+  bull_rebuttal:    { title: Bull rebuttal, format: json, schema: bull_rebuttal.schema.json, approval: auto_lock, cascade: downstream }
+  bear_rebuttal:    { title: Bear rebuttal, format: json, schema: bear_rebuttal.schema.json, approval: auto_lock, cascade: downstream }
+  proposal:         { title: Proposal, format: json, schema: proposal.schema.json, approval: auto_lock, cascade: downstream }
+  decision_record:  { title: Decision record, format: json, schema: decision_record.schema.json, approval: auto_lock, cascade: none }
+  grade:            { title: Grade, format: json, schema: grade.schema.json, approval: auto_lock, cascade: none }
+  postmortem:       { title: Post-mortem, format: json, schema: postmortem.schema.json, approval: auto_lock, cascade: none }
+
+statuses:
+  snapshotting:     { generic: active }
+  scanning:         { generic: active }
+  debating:         { generic: active }
+  rebutting:        { generic: active }
+  proposing:        { generic: active }
+  reviewing:        { generic: active }
+  recording:        { generic: active }
+  grading:          { generic: active }
+  reviewing_result: { generic: active }
+  researched:       { generic: completed }
+
+stages:
+  - id: snapshot
+    title: Read the prices
+    status: snapshotting
+    handler: markets.price-snapshot
+    inputs: [research_request]
+    output: price_snapshot
+    requires:
+      - { input: research_request }
+    veto:
+      - { guard: markets.universe }
+    on_veto: { end: vetoed }
+
+  - id: scan
+    title: Scan the setup
+    status: scanning
+    agent: { key: scanner, prompt: markets.scanner }
+    inputs: [research_request, price_snapshot, desk_profile]
+    output: scan
+    validate:
+      - { guard: markets.case-grounding }
+    on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
+
+  # Bull and bear write at once and never see each other's case (D-0.9.0-19, SPEC §8 isolation).
+  - id: cases
+    title: Bull and bear cases
+    status: debating
+    parallel:
+      id: cases
+      join: all
+      on_branch_failure: fail
+      branches:
+        - - id: bull
+            title: Bull case
+            status: debating
+            agent: { key: bull-analyst, prompt: markets.bull-analyst }
+            inputs: [scan, price_snapshot, research_request]
+            output: bull_case
+            validate:
+              - { guard: markets.case-grounding }
+            on_invalid: { retry_with_feedback: true, max_attempts: 3, then: fail }
+            feedback: { inject: true, limit: 10 }
+        - - id: bear
+            title: Bear case
+            status: debating
+            agent: { key: bear-analyst, prompt: markets.bear-analyst }
+            inputs: [scan, price_snapshot, research_request]
+            output: bear_case
+            validate:
+              - { guard: markets.case-grounding }
+            on_invalid: { retry_with_feedback: true, max_attempts: 3, then: fail }
+            feedback: { inject: true, limit: 10 }
+
+  # Each side rebuts the other's case; both read both cases. {{SIDE}} comes from the host's context provider.
+  - id: rebuttals
+    title: Rebuttals
+    status: rebutting
+    parallel:
+      id: rebuttals
+      join: all
+      on_branch_failure: fail
+      branches:
+        - - id: bull_rebut
+            title: Bull rebuttal
+            status: rebutting
+            agent: { key: bull-rebuttal, prompt: markets.rebuttal }
+            inputs: [bull_case, bear_case, price_snapshot, research_request]
+            output: bull_rebuttal
+            validate:
+              - { guard: markets.case-grounding }
+            on_invalid: { retry_with_feedback: true, max_attempts: 3, then: fail }
+        - - id: bear_rebut
+            title: Bear rebuttal
+            status: rebutting
+            agent: { key: bear-rebuttal, prompt: markets.rebuttal }
+            inputs: [bull_case, bear_case, price_snapshot, research_request]
+            output: bear_rebuttal
+            validate:
+              - { guard: markets.case-grounding }
+            on_invalid: { retry_with_feedback: true, max_attempts: 3, then: fail }
+
+  # The limits are a validate guard (the portfolio manager revises its size with the findings); the risk manager is a
+  # veto agent that sees the proposal, both cases, both rebuttals and the limits (FR-424).
+  - id: propose
+    title: Propose
+    status: proposing
+    agent: { key: portfolio-manager, prompt: markets.portfolio-manager }
+    inputs: [scan, bull_case, bear_case, bull_rebuttal, bear_rebuttal, price_snapshot, desk_profile, portfolio, research_request]
+    output: proposal
+    agents:
+      - key: risk-manager
+        job_type: markets.risk-review
+        prompt: markets.risk-manager
+        inputs: [proposal, bull_case, bear_case, bull_rebuttal, bear_rebuttal, price_snapshot, desk_profile, portfolio, research_request]
+    validate:
+      - { guard: markets.risk-limits }
+    on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
+    veto:
+      - { agent: risk-manager }
+    on_veto: { end: vetoed }
+    feedback: { inject: true, limit: 10 }
+
+  - id: review
+    title: Review the decision
+    status: reviewing
+    gate:
+      type: decision_review
+      modes: [strict]
+      approves: proposal
+      # The reviewer copy the gate inbox shows (§7, FR-425): a paper decision, nothing is traded.
+      description: >-
+        Paper decision: nothing is traded. Review the proposal against both cases and the desk's limits; approving
+        records it as a paper decision and starts grading. This is not financial advice. Reject with a comment to send
+        it back to the portfolio manager.
+    on_reject: { to: propose, max_iterations: 3 }
+
+  - id: record
+    title: Record the decision
+    status: recording
+    handler: markets.record
+    inputs: [proposal, price_snapshot, research_request]
+    output: decision_record
+
+  # The daily grade check (a follow-up: the main flow never reaches it).
+  - id: grade
+    title: Grade the decision
+    status: grading
+    handler: markets.grade
+    inputs: [decision_record]
+    output: grade
+
+  # The 32-day post-mortem (a follow-up). Its lessons become feedback for the analysts and the portfolio manager.
+  - id: postmortem
+    title: Post-mortem
+    status: reviewing_result
+    agent: { key: post-mortem, prompt: markets.post-mortem }
+    inputs: [decision_record, proposal, bull_case, bear_case, bull_rebuttal, bear_rebuttal, price_snapshot]
+    output: postmortem
+    writes_feedback:
+      - { agent: bull-analyst, from: lessons.bull }
+      - { agent: bear-analyst, from: lessons.bear }
+      - { agent: portfolio-manager, from: lessons.pm }
+
+followups:
+  - { stage: grade, every: 1d, for: 45d }
+  - { stage: postmortem, after: [32d] }
+
+outcomes:
+  - metric: return_1d
+    title: Return after 1 trading day (%)
+    kind: number
+    target: { stage: record }
+  - metric: return_5d
+    title: Return after 5 trading days (%)
+    kind: number
+    target: { stage: record }
+  - metric: return_20d
+    title: Return after 20 trading days (%)
+    kind: number
+    target: { stage: record }
+  - metric: direction_20d
+    title: Brier score of the up probability after 20 trading days
+    kind: probability_brier
+    target: { stage: propose }
+    prediction: { artifact: proposal, path: upProbability }

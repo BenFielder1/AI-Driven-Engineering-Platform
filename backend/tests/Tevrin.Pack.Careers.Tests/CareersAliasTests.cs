@@ -36,7 +36,10 @@ public class CareersAliasTests
 
         Assert.Equal(CareersRules.Aliases.OrderBy(a => a.Key, StringComparer.Ordinal), pack.Aliases.OrderBy(a => a.Key, StringComparer.Ordinal));
         Assert.Equal(CareersRules.All.Order(StringComparer.Ordinal), CareersRules.Aliases.Values.Order(StringComparer.Ordinal));
-        foreach (var guard in new[] { CareersGuardNames.MasterCvValid, CareersGuardNames.FitEvidence, CareersGuardNames.FitThreshold })
+        // D-1.0.0-58: the evidence check stays compiled, so its 0.9.0 name is no alias.
+        Assert.False(CareersRules.Aliases.ContainsKey(CareersGuardNames.FitEvidence));
+        Assert.Contains(CareersGuardNames.FitEvidence, pack.Guards);
+        foreach (var guard in new[] { CareersGuardNames.MasterCvValid, CareersGuardNames.FitThreshold })
         {
             Assert.Equal(UserPackRuleType.Check, rules[CareersRules.Aliases[guard]].Type);
             Assert.DoesNotContain(guard, pack.Guards);
@@ -68,7 +71,7 @@ public class CareersAliasTests
         Assert.Empty(PipelineDefinitionResolver.MissingNames(registry, stored, CareersPack.PackId));
         Assert.True(PipelineDefinitionResolver.IsRunnable(registry, stored, CareersPack.PackId));
         Assert.Equal(
-            ["guard:careers.master-cv-valid", "guard:careers.fit-evidence", "guard:careers.fit-threshold", "handler:careers.fit-score", "handler:careers.track"],
+            ["guard:careers.master-cv-valid", "guard:careers.fit-threshold", "handler:careers.fit-score", "handler:careers.track"],
             PipelineDefinitionResolver.MissingNames(registry, stored));
     }
 

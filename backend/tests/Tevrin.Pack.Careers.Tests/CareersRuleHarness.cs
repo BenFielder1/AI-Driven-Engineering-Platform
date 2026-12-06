@@ -12,7 +12,7 @@ namespace Tevrin.Pack.Careers.Tests;
 /// FR-518 (1.0.0, §4.121's parity rule): how the careers tests invoke the units that became rules. Only the invocation
 /// changed: a test that built a guard or handler over a fake <see cref="ICareersInputsSource"/> builds the rule's guard or
 /// handler here over the same fake (<see cref="Guard"/>, <see cref="Handler"/>), and a test that called the pure function
-/// calls its form here with the same values (<see cref="MasterCvValid"/>, <see cref="FitEvidence"/>, <see cref="FitScore"/>,
+/// calls its form here with the same values (<see cref="MasterCvValid"/>, <see cref="FitScore"/>,
 /// <see cref="FitBand"/>, <see cref="FitThreshold"/>, <see cref="Track"/>). The rules are the pack's embedded rule files,
 /// loaded as the registry loads them (their examples run); they run as the engine runs them (<see cref="CheckRuleGuard"/>,
 /// <see cref="ComputeStageHandler"/>) over the inputs they declare, built as the engine builds them
@@ -42,10 +42,6 @@ internal static class CareersRuleHarness
     /// <summary><c>master-cv-valid</c>'s findings for a master CV (JSON) and contact details.</summary>
     public static IReadOnlyList<string> MasterCvValid(string masterCv, CandidateContact contact) =>
         Findings(CareersRules.MasterCvValid, new JsonObject { ["cv"] = JsonNode.Parse(masterCv), ["contact"] = Json(contact) });
-
-    /// <summary><c>fit-evidence</c>'s findings for a job, an assessment (the output) and a master CV (JSON).</summary>
-    public static IReadOnlyList<string> FitEvidence(Job job, FitAssessment assessment, string masterCv) =>
-        Findings(CareersRules.FitEvidence, new JsonObject { ["fa"] = Json(assessment), ["job"] = Json(job), ["cv"] = JsonNode.Parse(masterCv) });
 
     /// <summary><c>fit-score</c>'s <c>fit</c> for a job and an assessment.</summary>
     public static FitResult FitScore(Job job, FitAssessment assessment) =>

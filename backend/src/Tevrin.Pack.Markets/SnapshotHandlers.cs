@@ -60,33 +60,3 @@ public sealed class PriceSnapshotHandler(IMarketsInputsSource inputs, IPriceHist
         }
     }
 }
-
-/// <summary>
-/// FR-422, §4.97: <c>markets.universe</c>, the veto on <c>snapshot</c>. A veto guard gets no stage facts, so it reads the
-/// run's <c>price_snapshot</c> and pinned <c>desk_profile</c> through the inputs source; any U1–U3 finding ends the run
-/// <c>vetoed</c> before an agent runs.
-/// </summary>
-public sealed class UniverseGuard(IMarketsInputsSource inputs) : IGuard
-{
-    public async Task<GuardResult> EvaluateAsync(GuardContext context, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        var snapshot = await inputs.ReadArtifactAsync(context.RunId, MarketsArtifacts.PriceSnapshot, cancellationToken).ConfigureAwait(false);
-        if (snapshot is null)
-        {
-            return GuardResult.Fail("markets.universe: the run has no price_snapshot.");
-        }
-
-        var profile = await inputs.ReadArtifactAsync(context.RunId, MarketsArtifacts.DeskProfile, cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var findings = PriceSnapshotRules.Universe(
-                PriceSnapshot.Read(snapshot), profile is null ? DeskProfile.Default : DeskProfile.Read(profile));
-            return findings.Count == 0 ? GuardResult.Pass : GuardResult.Fail([.. findings]);
-        }
-        catch (FormatException e)
-        {
-            return GuardResult.Fail("markets.universe: " + e.Message);
-        }
-    }
-}

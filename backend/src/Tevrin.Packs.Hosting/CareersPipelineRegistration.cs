@@ -15,7 +15,7 @@ namespace Tevrin.Packs.Hosting;
 /// <c>{{STAGE_ID}}</c> comes from <see cref="CareersStageContextProvider"/> (FR-385, D-0.9.0-13). Its agent stages run on
 /// the generic agent stage job with the generic hooks (budget, token accounting, audit and redaction, D-0.8.0-7). Nothing
 /// is external: the pack has no tools and no external handlers (FR-388). FR-518 (1.0.0): the master CV check, fit
-/// evidence, fit score, threshold and tracker are the pack's rules, which the engine runs (and reads their declared inputs
+/// score, threshold and tracker are the pack's rules, which the engine runs (and reads their declared inputs
 /// for); only the guards and handlers that stay compiled are bound here.
 /// </summary>
 internal static class CareersPipelineRegistration
@@ -29,6 +29,7 @@ internal static class CareersPipelineRegistration
         services.AddScoped<IAgentContextProvider>(_ => new CareersStageContextProvider(CareersPack.DigestPipelineId));
 
         services.AddPipelineGuard<DuplicatePostingGuard>(CareersGuardNames.DuplicatePosting);
+        services.AddPipelineGuard<FitEvidenceGuard>(CareersGuardNames.FitEvidence);
         services.AddPipelineGuard<CvTraceabilityGuard>(CareersGuardNames.CvTraceability);
         services.AddPipelineGuard<LetterTraceabilityGuard>(CareersGuardNames.LetterTraceability);
 

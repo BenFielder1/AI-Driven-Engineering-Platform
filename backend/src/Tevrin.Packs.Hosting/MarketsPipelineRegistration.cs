@@ -10,7 +10,8 @@ namespace Tevrin.Packs.Hosting;
 
 /// <summary>
 /// FR-418–FR-429: the market research desk pack in the host. It registers the pack (its definition, schemas and prompts),
-/// binds its guards and handlers by name, implements what they read besides the engine's facts
+/// binds its compiled guards and handlers by name (FR-518, 1.0.0: the universe veto and the record are rules of the pack,
+/// <see cref="MarketsRules"/>), implements what they read besides the engine's facts
 /// (<see cref="MarketsInputsSource"/>), fills the rebuttals' <c>{{SIDE}}</c> and the post-mortem's <c>{{GRADES}}</c>
 /// (<see cref="MarketsContextProvider"/>, D-0.9.0-13). The price history, FR-419's read-only Alpaca adapter as the pack's
 /// <see cref="IPriceHistorySource"/>, lives in Tevrin.Infrastructure and the host binds it. Nothing is external: the pack has no tools and no external handlers, and
@@ -24,12 +25,10 @@ internal static class MarketsPipelineRegistration
         services.AddScoped<IMarketsInputsSource, MarketsInputsSource>();
         services.AddScoped<IAgentContextProvider, MarketsContextProvider>();
 
-        services.AddPipelineGuard<UniverseGuard>(MarketsGuardNames.Universe);
         services.AddPipelineGuard<CaseGroundingGuard>(MarketsGuardNames.CaseGrounding);
         services.AddPipelineGuard<RiskLimitsGuard>(MarketsGuardNames.RiskLimits);
 
         services.AddPipelineStageHandler<PriceSnapshotHandler>(MarketsHandlerNames.PriceSnapshot);
-        services.AddPipelineStageHandler<RecordHandler>(MarketsHandlerNames.Record);
         services.AddPipelineStageHandler<GradeHandler>(MarketsHandlerNames.Grade);
         return services;
     }

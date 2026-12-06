@@ -4,7 +4,7 @@
 # traceability rules first, then a fact-checker (FR-377; cv-fact-checker and letter-fact-checker share one prompt, D-0.9.0-13), with retry with feedback, capped at 3 attempts, then
 # escalation; a person reviews the rendered application, sends it themselves and marks it sent; the tracker records it.
 # Nothing leaves Tevrin: no stage lists tools, and no handler is external (FR-388).
-# 1.0.0 (FR-518, version 2): the master CV check, fit evidence, fit score, threshold and tracker are rules of the pack
+# 1.0.0 (FR-518, version 2): the master CV check, fit score, threshold and tracker are rules of the pack
 # (Rules/*.rule.yaml); runs pinned to version 1 run them through the aliases from the 0.9.0 names (FR-519).
 pipeline: job-application
 version: 2
@@ -63,7 +63,7 @@ stages:
     inputs: [job, master_cv, search_profile]
     output: fit_assessment
     validate:
-      - { rule: fit-evidence }
+      - { guard: careers.fit-evidence }
     on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
 
   - id: score

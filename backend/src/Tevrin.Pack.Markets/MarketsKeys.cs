@@ -97,10 +97,12 @@ public static class MarketsGates
     public static IReadOnlyList<string> All { get; } = [DecisionReview, EngineGates.Escalation];
 }
 
-/// <summary>FR-422–FR-424: the guard names the pack registers (namespaced by <see cref="MarketsPack.PackId"/>).</summary>
+/// <summary>FR-422–FR-424: the pack's guard names (namespaced by <see cref="MarketsPack.PackId"/>). FR-518 (1.0.0):
+/// <see cref="All"/> are the guards that stay compiled; <see cref="Universe"/> is a 0.9.0 name, now an alias of the rule that
+/// replaced it (<see cref="MarketsRules.Aliases"/>), which no class implements.</summary>
 public static class MarketsGuardNames
 {
-    /// <summary>§4.97 U1–U3: the veto on <c>snapshot</c>.</summary>
+    /// <summary>§4.97 U1–U3: 0.9.0's veto on <c>snapshot</c>; an alias of <see cref="MarketsRules.Universe"/>.</summary>
     public const string Universe = "markets.universe";
 
     /// <summary>§4.98 C1–C3: validates <c>scan</c>, the cases and the rebuttals.</summary>
@@ -109,19 +111,24 @@ public static class MarketsGuardNames
     /// <summary>§4.99 K1–K5: validates <c>proposal</c>.</summary>
     public const string RiskLimits = "markets.risk-limits";
 
-    public static IReadOnlyList<string> All { get; } = [Universe, CaseGrounding, RiskLimits];
+    /// <summary>The guards the pack registers (compiled).</summary>
+    public static IReadOnlyList<string> All { get; } = [CaseGrounding, RiskLimits];
 }
 
-/// <summary>FR-422, FR-425, FR-426: the stage handler names. None is external: nothing is traded (FR-425).</summary>
+/// <summary>FR-422, FR-425, FR-426: the stage handler names. None is external: nothing is traded (FR-425). FR-518 (1.0.0):
+/// <see cref="All"/> are the handlers that stay compiled; <see cref="Record"/> is a 0.9.0 name, now an alias of the
+/// computation that replaced it (<see cref="MarketsRules.Aliases"/>), which no class implements.</summary>
 public static class MarketsHandlerNames
 {
     public const string PriceSnapshot = "markets.price-snapshot";
 
+    /// <summary>FR-425: 0.9.0's handler on <c>record</c>; an alias of <see cref="MarketsRules.Record"/>.</summary>
     public const string Record = "markets.record";
 
     public const string Grade = "markets.grade";
 
-    public static IReadOnlyList<string> All { get; } = [PriceSnapshot, Record, Grade];
+    /// <summary>The handlers the pack registers (compiled).</summary>
+    public static IReadOnlyList<string> All { get; } = [PriceSnapshot, Grade];
 }
 
 /// <summary>FR-424: the job type of the risk manager's <c>agents:</c> binding (D-0.7.0-42).</summary>

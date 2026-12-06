@@ -50,14 +50,63 @@ public sealed record FitResult(
 /// <c>partial</c> 0.5 and <c>missing</c> (or no match) 0; <c>score = round_half_up(100 × Σ(weight × match) / Σ weight)</c>.
 /// Bands: ≥ 75 strong, 60–74 good, 40–59 weak, &lt; 40 poor; a missing <c>must</c> caps the band at weak. FR-518 (1.0.0):
 /// the pack runs the <c>fit-score</c> rule (<c>Rules/fit-score.rule.yaml</c>) instead; this stays as the reference the
-/// engine's FR-515 parity test compares the computation's bytes with (removed in the 1.0.0 clean-up, M98). The evidence and
-/// threshold checks are the <c>fit-evidence</c> and <c>fit-threshold</c> rules.
+/// engine's FR-515 parity test compares the computation's bytes with (removed in the 1.0.0 clean-up, M98). The threshold
+/// check is the <c>fit-threshold</c> rule. <see cref="Evidence"/> (<c>careers.fit-evidence</c>: E1 every requirement id
+/// appears exactly once and no match names an id that isn't a requirement; E2 every <c>met</c>/<c>partial</c> has evidence;
+/// E3 every evidence id is in the master CV) stays compiled (D-1.0.0-58: its unparsable-output finding quotes the parser).
 /// </summary>
 public static class FitRules
 {
     public const int MustWeight = 3;
 
     public const int NiceWeight = 1;
+
+    public static IReadOnlyList<string> Evidence(Job job, FitAssessment assessment, MasterCv masterCv)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(assessment);
+        ArgumentNullException.ThrowIfNull(masterCv);
+        var e1 = new List<string>();
+        var e2 = new List<string>();
+        var e3 = new List<string>();
+        var requirementIds = job.Requirements.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var requirement in job.Requirements)
+        {
+            var count = assessment.Matches.Count(m => string.Equals(m.RequirementId, requirement.Id, StringComparison.Ordinal));
+            if (count == 0)
+            {
+                e1.Add($"E1: requirement {requirement.Id} has no match");
+            }
+            else if (count > 1)
+            {
+                e1.Add($"E1: requirement {requirement.Id} is matched {count} times");
+            }
+        }
+
+        for (var i = 0; i < assessment.Matches.Count; i++)
+        {
+            var match = assessment.Matches[i];
+            if (!requirementIds.Contains(match.RequirementId))
+            {
+                e1.Add($"E1: matches[{i}] names requirement \"{match.RequirementId}\", which isn't a requirement of the job");
+            }
+
+            if (match.Level is MatchLevel.Met or MatchLevel.Partial && match.Evidence.Count == 0)
+            {
+                e2.Add($"E2: matches[{i}] ({match.RequirementId}) is {LevelName(match.Level)} but has no evidence");
+            }
+
+            for (var j = 0; j < match.Evidence.Count; j++)
+            {
+                if (masterCv.Item(match.Evidence[j]) is null)
+                {
+                    e3.Add($"E3: matches[{i}].evidence[{j}] \"{match.Evidence[j]}\" isn't in the master CV");
+                }
+            }
+        }
+
+        return [.. e1, .. e2, .. e3];
+    }
 
     public static FitResult Score(Job job, FitAssessment assessment)
     {
@@ -112,4 +161,6 @@ public static class FitRules
         >= 40 => FitBands.Weak,
         _ => FitBands.Poor,
     };
+
+    private static string LevelName(MatchLevel? level) => level == MatchLevel.Met ? "met" : "partial";
 }

@@ -11,7 +11,8 @@ public static class CareersGuardNames
     /// <summary>FR-382, §4.78: a veto on <c>scout</c>.</summary>
     public const string DuplicatePosting = "careers.duplicate-posting";
 
-    /// <summary>FR-383, §4.79 E1–E3: 0.9.0's check of <c>fit_assessment</c>; an alias of <see cref="CareersRules.FitEvidence"/>.</summary>
+    /// <summary>FR-383, §4.79 E1–E3: validates <c>fit_assessment</c> on <c>assess</c>. Stays compiled (D-1.0.0-58): its
+    /// finding for an unparsable output quotes the JSON parser's message, which a rule can't.</summary>
     public const string FitEvidence = "careers.fit-evidence";
 
     /// <summary>FR-383, §4.79 F1–F2: 0.9.0's veto on <c>score</c>; an alias of <see cref="CareersRules.FitThreshold"/>.</summary>
@@ -24,5 +25,5 @@ public static class CareersGuardNames
     public const string LetterTraceability = "careers.letter-traceability";
 
     /// <summary>The guards the pack registers (compiled).</summary>
-    public static IReadOnlyList<string> All { get; } = [DuplicatePosting, CvTraceability, LetterTraceability];
+    public static IReadOnlyList<string> All { get; } = [DuplicatePosting, FitEvidence, CvTraceability, LetterTraceability];
 }

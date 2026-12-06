@@ -137,7 +137,7 @@ public class CareersDefinitionTests
 
         Assert.Equal((CareersAgents.FitScorer, CareersArtifacts.FitAssessment), (assess.Agent!.Key, assess.Output));
         Assert.Equal([CareersArtifacts.Job, CareersArtifacts.MasterCv, CareersArtifacts.SearchProfile], assess.Inputs);
-        Assert.Equal([new StageValidation(null) { Rule = CareersRules.FitEvidence }], assess.Validate);
+        Assert.Equal([new StageValidation(CareersGuardNames.FitEvidence)], assess.Validate);
         Assert.Equal(new OnInvalidPolicy(true, 3, InvalidOutcome.Escalate), assess.OnInvalid);
 
         Assert.Equal((RuleHandlers.Name(UserPackRuleType.Compute, CareersRules.FitScore), CareersArtifacts.Fit), (score.Handler, score.Output));

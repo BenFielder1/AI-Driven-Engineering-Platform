@@ -33,7 +33,10 @@ public class DeclaredInputsHashTests
         // (FR-519, ForecastingAliasTests).
         { "forecasting", "forecast.pipeline.yaml", "5b77145cfd3c7c1836722327f7b07e38ff0ab27aa18ebcb62bf20d2f92e9318e" },
         { "forecasting", "forecast-calibration.pipeline.yaml", "6dbc16cfaa8e0a68a3522696b408b0fffb4f175e0588649ebe3e8764d81bcbd0" },
-        { "markets", "market-research.pipeline.yaml", "38199de2369e3669a9685af775ca0b9ab8ecb41b14e3d0fd56563f6ebc6dc5ee" },
+        // 1.0.0 M97 (FR-518): changed on purpose, not by declared inputs: version 2 names the universe and record rules
+        // (which declare their own inputs). Runs pinned to the 0.9.0 hash 38199de2… resolve through the aliases (FR-519,
+        // MarketsAliasTests).
+        { "markets", "market-research.pipeline.yaml", "5b359fa6244def9473c9257bc370021b49cd1d7bdb976090fe2dd68547273a10" },
     };
 
     [Theory]

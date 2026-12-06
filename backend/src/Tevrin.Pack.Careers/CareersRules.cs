@@ -10,10 +10,6 @@ public static class CareersRules
     /// <summary>FR-381, §4.80 M1–M3: a requires-rule on <c>scout</c> (was <see cref="CareersGuardNames.MasterCvValid"/>).</summary>
     public const string MasterCvValid = "master-cv-valid";
 
-    /// <summary>FR-383, §4.79 E1–E3: validates <c>fit_assessment</c> on <c>assess</c> (was
-    /// <see cref="CareersGuardNames.FitEvidence"/>).</summary>
-    public const string FitEvidence = "fit-evidence";
-
     /// <summary>FR-383, §4.79: <c>fit_assessment</c> → <c>fit</c>, a computation (was <see cref="CareersHandlerNames.FitScore"/>).</summary>
     public const string FitScore = "fit-score";
 
@@ -24,13 +20,12 @@ public static class CareersRules
     public const string Track = "track";
 
     /// <summary>The rule keys, in registration order.</summary>
-    public static IReadOnlyList<string> All { get; } = [MasterCvValid, FitEvidence, FitScore, FitThreshold, Track];
+    public static IReadOnlyList<string> All { get; } = [MasterCvValid, FitScore, FitThreshold, Track];
 
     /// <summary>FR-519: each converted 0.9.0 name and the rule that replaced it.</summary>
     public static IReadOnlyDictionary<string, string> Aliases { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [CareersGuardNames.MasterCvValid] = MasterCvValid,
-        [CareersGuardNames.FitEvidence] = FitEvidence,
         [CareersHandlerNames.FitScore] = FitScore,
         [CareersGuardNames.FitThreshold] = FitThreshold,
         [CareersHandlerNames.Track] = Track,
