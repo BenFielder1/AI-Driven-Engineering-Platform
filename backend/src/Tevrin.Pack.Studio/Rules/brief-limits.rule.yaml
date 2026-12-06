@@ -1,0 +1,32 @@
+# 0.9.0 §5.2 (1.0.0 FR-518: converted from studio.brief-limits, which aliases it): a requires-rule on scout. The content
+# brief's sources hold at most 200,000 characters of text in all (each is at most 50,000, and there are 1–20, which the
+# schema checks), so a brief over the limit fails scout before the topic scout is called. The total is written with
+# thousands separators, as the 0.9.0 guard wrote it.
+key: brief-limits
+type: check
+title: The brief's sources fit the limit
+inputs:
+  brief: { artifact: content_brief, optional: true }
+checks:
+  - kind: require
+    that: brief != null
+    message: "studio.brief-limits: the run has no content_brief."
+  - kind: each
+    when: brief != null
+    over: >-
+      [sum(range(size(brief.sources)).map(i, to_text(brief.sources[i].text) == brief.sources[i].text ? size(brief.sources[i].text) : 0))]
+      .map(t, {"t": t, "text": t < 1000 ? to_text(t)
+        : (t < 1000000 ? to_text(floor(t / 1000))
+          : to_text(floor(t / 1000000)) + "," + (floor(t / 1000) % 1000 < 10 ? "00" : floor(t / 1000) % 1000 < 100 ? "0" : "") + to_text(floor(t / 1000) % 1000))
+          + "," + (t % 1000 < 10 ? "00" : t % 1000 < 100 ? "0" : "") + to_text(t % 1000)})
+    as: x
+    that: x.t <= 200000
+    message: "content_brief: the sources hold {x.text} characters in all; paste at most 200,000"
+examples:
+  - name: within the limit
+    inputs:
+      brief: { sources: [ { id: s1, title: t, text: "UK CPI inflation fell to 2.3% in April 2024, the ONS said." } ] }
+    findings: []
+  - name: no content brief
+    inputs: {}
+    findings: ["studio.brief-limits: the run has no content_brief."]

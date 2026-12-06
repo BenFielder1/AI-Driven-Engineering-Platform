@@ -24,7 +24,7 @@ namespace Tevrin.IntegrationTests.Pipelines;
 /// <see cref="CareersFlowSamples"/>, which the pack's unit tests check against the schemas and rules).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class CareersPackTests(TevrinApiFactory factory)
+public sealed partial class CareersPackTests(TevrinApiFactory factory)
 {
     private const string Pipeline = CareersPack.ApplicationPipelineId;
 

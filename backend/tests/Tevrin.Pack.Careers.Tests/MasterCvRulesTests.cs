@@ -1,6 +1,7 @@
 namespace Tevrin.Pack.Careers.Tests;
 
-/// <summary>FR-381, §4.80 M1: <c>careers.master-cv-valid</c>.</summary>
+/// <summary>FR-381, §4.80 M1: <c>careers.master-cv-valid</c>, now the <c>master-cv-valid</c> rule (FR-518, invoked through
+/// <see cref="CareersRuleHarness"/>).</summary>
 public class MasterCvRulesTests
 {
     private const string DuplicateIds = """
@@ -14,13 +15,13 @@ public class MasterCvRulesTests
     [Fact]
     public void FR381_a_valid_master_cv_and_contact_pass()
     {
-        Assert.Empty(MasterCvRules.Check(MasterCv.Read(CareersSamples.MasterCv), CandidateContact.Read(CareersSamples.Contact)));
+        Assert.Empty(CareersRuleHarness.MasterCvValid(CareersSamples.MasterCv, CandidateContact.Read(CareersSamples.Contact)));
     }
 
     [Fact]
     public void FR381_acceptance_duplicate_id_acme_a1_is_M1()
     {
-        Assert.Equal(["M1: id \"acme-a1\" is used 2 times"], MasterCvRules.Check(MasterCv.Read(DuplicateIds), Contact()));
+        Assert.Equal(["M1: id \"acme-a1\" is used 2 times"], CareersRuleHarness.MasterCvValid(DuplicateIds, Contact()));
     }
 
     [Fact]
@@ -39,19 +40,19 @@ public class MasterCvRulesTests
                 "M1: roles[0] id \"Acme\" doesn't match ^[a-z][a-z0-9-]{0,39}$",
                 "M1: roles[0].achievements[0] has no id",
             ],
-            MasterCvRules.Check(MasterCv.Read(Cv), Contact()));
+            CareersRuleHarness.MasterCvValid(Cv, Contact()));
     }
 
     [Fact]
     public void FR381_contact_needs_a_name_and_an_email_or_phone()
     {
-        var cv = MasterCv.Read(CareersSamples.MasterCv);
+        var cv = CareersSamples.MasterCv;
 
-        Assert.Empty(MasterCvRules.Check(cv, Contact(email: null, phone: "+44 1")));
-        Assert.Equal(["M2: the contact details have no name"], MasterCvRules.Check(cv, Contact(name: null)));
-        Assert.Equal(["M3: the contact details have no email or phone"], MasterCvRules.Check(cv, Contact(email: null)));
+        Assert.Empty(CareersRuleHarness.MasterCvValid(cv, Contact(email: null, phone: "+44 1")));
+        Assert.Equal(["M2: the contact details have no name"], CareersRuleHarness.MasterCvValid(cv, Contact(name: null)));
+        Assert.Equal(["M3: the contact details have no email or phone"], CareersRuleHarness.MasterCvValid(cv, Contact(email: null)));
         Assert.Equal(["M2: the contact details have no name", "M3: the contact details have no email or phone"],
-            MasterCvRules.Check(cv, CandidateContact.Read("""{ "name": "  ", "email": "" }""")));
+            CareersRuleHarness.MasterCvValid(cv, CandidateContact.Read("""{ "name": "  ", "email": "" }""")));
     }
 
     [Fact]
@@ -61,11 +62,11 @@ public class MasterCvRulesTests
         var bad = new FakeInputs(new() { [CareersArtifacts.MasterCv] = DuplicateIds, [CareersArtifacts.CandidateContact] = CareersSamples.Contact });
         var good = new FakeInputs(new() { [CareersArtifacts.MasterCv] = CareersSamples.MasterCv, [CareersArtifacts.CandidateContact] = CareersSamples.Contact });
 
-        Assert.Equal(["M1: id \"acme-a1\" is used 2 times"], (await new MasterCvValidGuard(bad).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "scout"), ct)).Reasons);
-        Assert.True((await new MasterCvValidGuard(good).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "scout"), ct)).Ok);
+        Assert.Equal(["M1: id \"acme-a1\" is used 2 times"], (await CareersRuleHarness.Guard(CareersRules.MasterCvValid, bad).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "scout"), ct)).Reasons);
+        Assert.True((await CareersRuleHarness.Guard(CareersRules.MasterCvValid, good).EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "scout"), ct)).Ok);
         Assert.Equal(
             ["careers.master-cv-valid: the run has no candidate_contact."],
-            (await new MasterCvValidGuard(new FakeInputs(new() { [CareersArtifacts.MasterCv] = CareersSamples.MasterCv }))
+            (await CareersRuleHarness.Guard(CareersRules.MasterCvValid, new FakeInputs(new() { [CareersArtifacts.MasterCv] = CareersSamples.MasterCv }))
                 .EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "scout"), ct)).Reasons);
     }
 }

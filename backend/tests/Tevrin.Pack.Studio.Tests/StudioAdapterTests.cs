@@ -127,10 +127,10 @@ public class StudioAdapterTests
         static ContentBrief Brief(params int[] lengths) =>
             new([.. lengths.Select((n, i) => new BriefSource($"s{i + 1}", "t", null, null, new string('x', n)))], null, false);
 
-        Assert.Empty(BriefLimits.Check(Brief(50_000, 50_000, 50_000, 50_000)));
+        Assert.Empty(StudioRuleHarness.BriefLimits(Brief(50_000, 50_000, 50_000, 50_000)));
         Assert.Equal(
             ["content_brief: the sources hold 200,001 characters in all; paste at most 200,000"],
-            BriefLimits.Check(Brief(50_000, 50_000, 50_000, 50_000, 1)));
+            StudioRuleHarness.BriefLimits(Brief(50_000, 50_000, 50_000, 50_000, 1)));
     }
 
     [Fact]
@@ -140,12 +140,12 @@ public class StudioAdapterTests
         var big = Run();
         big[StudioArtifacts.ContentBrief] = $$"""{ "sources": [ {{sources}} ] }""";
 
-        Assert.True((await new BriefLimitsGuard(new Inputs(Run())).EvaluateAsync(Context("scout"), Ct)).Ok);
+        Assert.True((await StudioRuleHarness.Guard(StudioRules.BriefLimits, new Inputs(Run())).EvaluateAsync(Context("scout"), Ct)).Ok);
         Assert.Equal(
             ["content_brief: the sources hold 200,005 characters in all; paste at most 200,000"],
-            (await new BriefLimitsGuard(new Inputs(big)).EvaluateAsync(Context("scout"), Ct)).Reasons);
+            (await StudioRuleHarness.Guard(StudioRules.BriefLimits, new Inputs(big)).EvaluateAsync(Context("scout"), Ct)).Reasons);
         Assert.Equal(
             ["studio.brief-limits: the run has no content_brief."],
-            (await new BriefLimitsGuard(new Inputs(Run(StudioArtifacts.ContentBrief))).EvaluateAsync(Context("scout"), Ct)).Reasons);
+            (await StudioRuleHarness.Guard(StudioRules.BriefLimits, new Inputs(Run(StudioArtifacts.ContentBrief))).EvaluateAsync(Context("scout"), Ct)).Reasons);
     }
 }

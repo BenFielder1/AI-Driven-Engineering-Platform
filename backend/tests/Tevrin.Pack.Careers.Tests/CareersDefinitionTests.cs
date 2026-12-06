@@ -2,6 +2,7 @@ using System.Text.Json;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Pipelines;
@@ -11,7 +12,8 @@ namespace Tevrin.Pack.Careers.Tests;
 
 /// <summary>FR-378, FR-379, FR-380, FR-388, FR-390: the careers pack registers <c>job-application</c> and <c>job-digest</c>,
 /// which load through the real loader and the §4.49 validator, with their schemas, prompts, guards and handlers, and no
-/// tools or external handlers.</summary>
+/// tools or external handlers. FR-518 (1.0.0): <c>job-application</c> version 2 names the rules that replaced the
+/// converted guards and handlers (<see cref="CareersRules"/>) where version 1 named them.</summary>
 public class CareersDefinitionTests
 {
     private static PipelineRegistry Registry() => new([new CareersPack()], [], Array.Empty<JobHandlerRegistration>());
@@ -121,7 +123,7 @@ public class CareersDefinitionTests
         Assert.Equal((CareersAgents.JobScout, CareersPrompts.JobScout, CareersArtifacts.Job), (scout.Agent!.Key, scout.Agent.Prompt, scout.Output));
         Assert.Equal([CareersArtifacts.JobPosting, CareersArtifacts.SearchProfile], scout.Inputs);
         Assert.Equal<StageRequirement>(
-            [new InputRequirement(CareersArtifacts.JobPosting), new GuardRequirement(CareersGuardNames.MasterCvValid)], scout.Requires);
+            [new InputRequirement(CareersArtifacts.JobPosting), new RuleRequirement(CareersRules.MasterCvValid)], scout.Requires);
         Assert.Equal([new VetoDefinition(CareersGuardNames.DuplicatePosting, null)], scout.Veto);
         Assert.Equal(OnVetoDefinition.EndVetoed, scout.OnVeto);
     }
@@ -135,12 +137,12 @@ public class CareersDefinitionTests
 
         Assert.Equal((CareersAgents.FitScorer, CareersArtifacts.FitAssessment), (assess.Agent!.Key, assess.Output));
         Assert.Equal([CareersArtifacts.Job, CareersArtifacts.MasterCv, CareersArtifacts.SearchProfile], assess.Inputs);
-        Assert.Equal([new StageValidation(CareersGuardNames.FitEvidence)], assess.Validate);
+        Assert.Equal([new StageValidation(null) { Rule = CareersRules.FitEvidence }], assess.Validate);
         Assert.Equal(new OnInvalidPolicy(true, 3, InvalidOutcome.Escalate), assess.OnInvalid);
 
-        Assert.Equal((CareersHandlerNames.FitScore, CareersArtifacts.Fit), (score.Handler, score.Output));
+        Assert.Equal((RuleHandlers.Name(UserPackRuleType.Compute, CareersRules.FitScore), CareersArtifacts.Fit), (score.Handler, score.Output));
         Assert.Equal([CareersArtifacts.Job, CareersArtifacts.FitAssessment, CareersArtifacts.SearchProfile], score.Inputs);
-        Assert.Equal([new VetoDefinition(CareersGuardNames.FitThreshold, null)], score.Veto);
+        Assert.Equal([new VetoDefinition(null, null) { Rule = CareersRules.FitThreshold }], score.Veto);
         Assert.Equal(OnVetoDefinition.EndVetoed, score.OnVeto);
     }
 
@@ -195,7 +197,7 @@ public class CareersDefinitionTests
         Assert.Equal("tailor", review.OnReject!.To);
         Assert.Equal(IterationCap.Fixed(4), review.OnReject.MaxIterations);
 
-        Assert.Equal((CareersHandlerNames.Track, CareersArtifacts.ApplicationRecord), (track.Handler, track.Output));
+        Assert.Equal((RuleHandlers.Name(UserPackRuleType.Compute, CareersRules.Track), CareersArtifacts.ApplicationRecord), (track.Handler, track.Output));
         Assert.Equal([CareersArtifacts.Job, CareersArtifacts.Fit, CareersArtifacts.JobPosting, CareersArtifacts.Submission], track.Inputs);
         Assert.Equal<StageRequirement>([new InputRequirement(CareersArtifacts.Submission)], track.Requires);
     }
@@ -274,6 +276,11 @@ public class CareersDefinitionTests
         Assert.All(CareersGuardNames.All, g => Assert.True(registry.Registers(PipelineComponentKind.Guard, g), g));
         Assert.All(CareersHandlerNames.All, h => Assert.True(registry.Registers(PipelineComponentKind.StageHandler, h), h));
         Assert.All(CareersGuardNames.All.Concat(CareersHandlerNames.All), n => Assert.StartsWith(CareersPack.PackId + ".", n, StringComparison.Ordinal));
+
+        // FR-518 (1.0.0): the converted items are rules of the pack, which load with their examples passing.
+        Assert.Equal(CareersRules.All.Select(r => r + ".rule.yaml"), pack.Rules.Select(r => r.Name));
+        Assert.Equal(CareersRules.All.Order(StringComparer.Ordinal), registry.RulesOf(CareersPack.PackId).Rules.Keys.Order(StringComparer.Ordinal));
+        Assert.True(registry.IsValid, string.Join(" | ", registry.Errors.Select(e => e.Error.ToString())));
     }
 
     [Fact]

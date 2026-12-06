@@ -1,0 +1,130 @@
+# FR-400 (M79): one YouTube video per run, engine-controlled, many runs at once. The topic scout picks an angle from the
+# brief (a topic repeated within 365 days is vetoed, §4.89 V1); the researcher grounds facts in verbatim quotes of the
+# pasted sources (R1–R4); the script writer cites those facts (S1–S6, then a fact-checker, FR-377); the editor sends the
+# work back to research or writing, or lets it continue (FR-403, at most 3 backward moves, then an escalation); the
+# packager drafts 3 title and thumbnail variants (P1–P3 on each) and the Owner picks one; the render builds the
+# production pack, and a person reviews it and publishes the video themselves (D-0.9.0-17).
+# Nothing leaves Tevrin and nothing is fetched: no stage lists tools, and no handler is external (FR-405).
+pipeline: content-studio
+version: 1
+title: Content studio
+triggers:
+  - { kind: manual }
+  - { kind: webhook, input: content_brief }
+approval_modes: [strict, advisory]
+default_approval_mode: advisory
+start: [scout]
+concurrency: { runs: many }
+limits: { revisions: 3, then: escalate }
+
+artifacts:
+  channel_profile: { title: Channel profile, format: json, schema: channel_profile.schema.json, approval: required, cascade: none, scope: project }
+  content_brief:   { title: Content brief, format: json, schema: content_brief.schema.json, approval: auto_lock, cascade: downstream, input: true }
+  topic:           { title: Topic, format: json, schema: topic.schema.json, approval: auto_lock, cascade: downstream }
+  research_notes:  { title: Research notes, format: json, schema: research_notes.schema.json, approval: auto_lock, cascade: downstream }
+  script:          { title: Script, format: json, schema: script.schema.json, approval: auto_lock, cascade: downstream }
+  edit_review:     { title: Edit review, format: json, schema: edit_review.schema.json, approval: auto_lock, cascade: none }
+  package:         { title: Title and thumbnail, format: json, schema: package.schema.json, approval: auto_lock, cascade: downstream }
+  production_pack: { title: Production pack, format: markdown, approval: required, cascade: downstream }
+
+statuses:
+  scouting:    { generic: active }
+  researching: { generic: active }
+  writing:     { generic: active }
+  editing:     { generic: active }
+  packaging:   { generic: active }
+  rendering:   { generic: active }
+  reviewing:   { generic: active }
+  produced:    { generic: completed }
+
+stages:
+  - id: scout
+    title: Pick the topic
+    status: scouting
+    agent: { key: topic-scout, prompt: studio.topic-scout }
+    inputs:
+      - content_brief
+      - channel_profile
+      - from_runs: { pipeline: content-studio, artifact: topic, window: 365d }
+    output: topic
+    requires:
+      - { input: content_brief }
+      - { guard: studio.brief-limits }
+    veto:
+      - { guard: studio.repeat-topic }
+    on_veto: { end: vetoed }
+
+  - id: research
+    title: Research the sources
+    status: researching
+    agent: { key: researcher, prompt: studio.researcher }
+    inputs: [content_brief, topic]
+    output: research_notes
+    validate:
+      - { guard: studio.research-grounding }
+    on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
+    feedback: { inject: true, limit: 10 }
+
+  - id: write
+    title: Write the script
+    status: writing
+    agent: { key: script-writer, prompt: studio.script-writer }
+    inputs: [topic, research_notes, channel_profile]
+    output: script
+    agents:
+      - { key: script-fact-checker, job_type: studio.script-fact-check, prompt: studio.script-fact-checker, inputs: [research_notes, content_brief] }
+    validate:
+      - { guard: studio.script-traceability }
+      - { agent: script-fact-checker }
+    on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
+    feedback: { inject: true, limit: 10 }
+
+  - id: edit
+    title: Edit
+    status: editing
+    agent: { key: editor, prompt: studio.editor }
+    inputs: [topic, research_notes, script, channel_profile]
+    output: edit_review
+    routes: [research, write]
+
+  - id: package
+    title: Title and thumbnail
+    status: packaging
+    agent: { key: packager, prompt: studio.packager }
+    inputs: [topic, research_notes, script, channel_profile]
+    output: package
+    variants: { count: 3, select: gate }
+    validate:
+      - { guard: studio.package-rules }
+    on_invalid: { retry_with_feedback: true, max_attempts: 2, then: fail }
+
+  - id: render
+    title: Render the production pack
+    status: rendering
+    handler: studio.render
+    inputs: [topic, script, research_notes, package, content_brief]
+    output: production_pack
+
+  - id: review
+    title: Review the production pack
+    status: reviewing
+    gate:
+      type: publish_approval
+      modes: [strict, advisory]
+      approves: production_pack
+      # The reviewer copy the gate inbox shows (§7, FR-405): Tevrin publishes nothing.
+      description: >-
+        Tevrin publishes nothing. Review the production pack, then record and publish the video yourself.
+        Reject with a comment to send the script back to the writer.
+    # A rejection is a backward move: it counts toward limits.revisions with the editor's routes (FR-403).
+    on_reject: { to: write, max_iterations: 3 }
+
+outcomes:
+  - metric: views_7d
+    title: Views in the first 7 days
+    kind: number
+    target: { stage: package }
+  - metric: ctr_pct
+    title: Click-through rate (%)
+    kind: number
+    target: { stage: package }

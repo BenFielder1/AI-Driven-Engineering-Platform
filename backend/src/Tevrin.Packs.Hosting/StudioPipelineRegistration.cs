@@ -13,7 +13,9 @@ namespace Tevrin.Packs.Hosting;
 /// its guards and handler by name, and implements what they read besides the engine's facts
 /// (<see cref="StudioInputsSource"/>, <see cref="StudioTopicHistorySource"/>). Its agent stages run on the generic agent
 /// stage job with the generic hooks (budget, token accounting, audit and redaction, D-0.8.0-7). Nothing is external: the
-/// pack has no tools and no external handlers (FR-405).
+/// pack has no tools and no external handlers (FR-405). FR-518 (1.0.0): the brief limits are the pack's rule, which the
+/// engine runs (and reads its declared inputs for); only the guards and handler that stay compiled are
+/// bound here.
 /// </summary>
 internal static class StudioPipelineRegistration
 {
@@ -23,7 +25,6 @@ internal static class StudioPipelineRegistration
         services.AddScoped<IStudioInputsSource, StudioInputsSource>();
         services.AddScoped<ITopicHistorySource, StudioTopicHistorySource>();
 
-        services.AddPipelineGuard<BriefLimitsGuard>(StudioGuardNames.BriefLimits);
         services.AddPipelineGuard<RepeatTopicGuard>(StudioGuardNames.RepeatTopic);
         services.AddPipelineGuard<ResearchGroundingGuard>(StudioGuardNames.ResearchGrounding);
         services.AddPipelineGuard<ScriptTraceabilityGuard>(StudioGuardNames.ScriptTraceability);

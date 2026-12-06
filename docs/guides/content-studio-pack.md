@@ -70,7 +70,7 @@ A Contributor adds versions and an Owner locks them, from the API or the **Proje
 | `targetMinutes` | | The video's target length; the channel's `defaultMinutes` when left out |
 | `allowRepeat` | | Default `false`. `true` skips the repeat veto (V1) |
 
-The schema can't check the 200,000-character total, so the `studio.brief-limits` guard checks it when `scout` starts. A brief over the limit fails the stage before any agent runs, with a reason such as `content_brief: the sources hold 200,005 characters in all; paste at most 200,000`.
+The schema can't check the 200,000-character total, so the `brief-limits` rule (the pack's rule that replaced 0.9.0's `studio.brief-limits` guard) checks it when `scout` starts. A brief over the limit fails the stage before any agent runs, with a reason such as `content_brief: the sources hold 200,005 characters in all; paste at most 200,000`.
 
 ### Stage outputs
 

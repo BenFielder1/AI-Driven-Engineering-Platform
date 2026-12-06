@@ -20,9 +20,14 @@ public class DeclaredInputsHashTests
     {
         { "sdlc", "sdlc.pipeline.yaml", AgentBindingHashTests.SdlcHash },
         { "coach", "impulse-coach.pipeline.yaml", "35c38cafd90772e0b7ca9c90c529da69b87e69f5646bc6c1ce02725678771dd1" },
-        { "careers", "job-application.pipeline.yaml", "24c9d20b6341ff05f226ae932eb79532cd4369ec38c54b8f57ef167c4f59b585" },
+        // 1.0.0 M96 (FR-518): changed on purpose, not by declared inputs: version 2 names the careers rules (and declares no
+        // inputs: the rules declare their own). Runs pinned to the 0.9.0 hash 24c9d20b… resolve through the aliases (FR-519).
+        { "careers", "job-application.pipeline.yaml", GateDescriptionTests.JobApplicationHash },
         { "careers", "job-digest.pipeline.yaml", "10abccfb2b49e6b57b2df63512c86788bc4363721aab4bceaa8b9565c6d733d5" },
-        { "studio", "content-studio.pipeline.yaml", "924480f455eb8994c43e403f7a8a81400a934bc2583358d4af078167b76da188" },
+        // 1.0.0 M96 (FR-518): changed on purpose, not by declared inputs: version 2 names the brief-limits rule (which
+        // declares its own inputs). Runs pinned to the 0.9.0 hash 924480f4… resolve through the alias (FR-519,
+        // StudioAliasTests).
+        { "studio", "content-studio.pipeline.yaml", "bc3244d569fb211ef36107443f8728cbcd25dd6650b6ea2e81e03ce57511c57d" },
         { "forecasting", "forecast.pipeline.yaml", "7a4ed9e7852256dea56565e8f1a2e33ae1d2d9e8eabec481255e609549c715ea" },
         { "forecasting", "forecast-calibration.pipeline.yaml", "6dbc16cfaa8e0a68a3522696b408b0fffb4f175e0588649ebe3e8764d81bcbd0" },
         { "markets", "market-research.pipeline.yaml", "38199de2369e3669a9685af775ca0b9ab8ecb41b14e3d0fd56563f6ebc6dc5ee" },

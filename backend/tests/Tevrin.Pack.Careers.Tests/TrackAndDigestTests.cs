@@ -3,7 +3,8 @@ using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Pack.Careers.Tests;
 
-/// <summary>FR-389, FR-390, §4.84: <c>careers.track</c> and <c>careers.digest-stats</c>, with the §4.84 worked example.</summary>
+/// <summary>FR-389, FR-390, §4.84: <c>careers.track</c> and <c>careers.digest-stats</c>, with the §4.84 worked example. FR-518:
+/// <c>careers.track</c> is the <c>track</c> rule now, invoked through <see cref="CareersRuleHarness"/>.</summary>
 public class TrackAndDigestTests
 {
     private static readonly Guid RunId = Guid.Parse("01900000-0000-7000-8000-0000000000aa");
@@ -19,7 +20,7 @@ public class TrackAndDigestTests
     [Fact]
     public async Task FR389_a_sent_submission_is_recorded_as_applied()
     {
-        var result = await new TrackHandler(Inputs("""{ "status": "sent", "sentAt": "2026-12-01T10:00:00Z", "channel": "portal" }"""))
+        var result = await CareersRuleHarness.Handler(CareersRules.Track, Inputs("""{ "status": "sent", "sentAt": "2026-12-01T10:00:00Z", "channel": "portal" }"""))
             .ExecuteAsync(CareersSamples.Handler(RunId, "track"), TestContext.Current.CancellationToken);
 
         Assert.Equal(StageHandlerOutcome.Completed, result.Outcome);
@@ -34,7 +35,7 @@ public class TrackAndDigestTests
     [Fact]
     public async Task FR389_a_not_sent_submission_is_recorded_as_not_sent_without_a_sent_time()
     {
-        var result = await new TrackHandler(Inputs("""{ "status": "not_sent", "sentAt": "2026-12-01T10:00:00Z", "notes": "role filled" }"""))
+        var result = await CareersRuleHarness.Handler(CareersRules.Track, Inputs("""{ "status": "not_sent", "sentAt": "2026-12-01T10:00:00Z", "notes": "role filled" }"""))
             .ExecuteAsync(CareersSamples.Handler(RunId, "track"), TestContext.Current.CancellationToken);
 
         var record = JsonNode.Parse(result.Output!)!.AsObject();
@@ -49,9 +50,9 @@ public class TrackAndDigestTests
         var ct = TestContext.Current.CancellationToken;
         var noSubmission = new FakeInputs(new() { [CareersArtifacts.Job] = CareersSamples.Job, [CareersArtifacts.Fit] = CareersSamples.Fit });
 
-        Assert.Equal(StageHandlerOutcome.Failed, (await new TrackHandler(noSubmission).ExecuteAsync(CareersSamples.Handler(RunId, "track"), ct)).Outcome);
-        Assert.Equal(StageHandlerOutcome.Failed, (await new TrackHandler(Inputs("""{ "status": "sent" }""")).ExecuteAsync(CareersSamples.Handler(RunId, "track"), ct)).Outcome);
-        Assert.Equal(StageHandlerOutcome.Failed, (await new TrackHandler(Inputs("""{ "status": "maybe" }""")).ExecuteAsync(CareersSamples.Handler(RunId, "track"), ct)).Outcome);
+        Assert.Equal(StageHandlerOutcome.Failed, (await CareersRuleHarness.Handler(CareersRules.Track, noSubmission).ExecuteAsync(CareersSamples.Handler(RunId, "track"), ct)).Outcome);
+        Assert.Equal(StageHandlerOutcome.Failed, (await CareersRuleHarness.Handler(CareersRules.Track, Inputs("""{ "status": "sent" }""")).ExecuteAsync(CareersSamples.Handler(RunId, "track"), ct)).Outcome);
+        Assert.Equal(StageHandlerOutcome.Failed, (await CareersRuleHarness.Handler(CareersRules.Track, Inputs("""{ "status": "maybe" }""")).ExecuteAsync(CareersSamples.Handler(RunId, "track"), ct)).Outcome);
     }
 
     private static readonly DateTimeOffset StageTime = new(2026, 12, 28, 8, 0, 0, TimeSpan.Zero);

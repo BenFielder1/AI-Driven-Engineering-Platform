@@ -16,11 +16,15 @@ namespace Tevrin.Engine.Runtime.Rules;
 public sealed record BoundCheck(string Name, IGuard Guard, DeclaredInputs? Inputs)
 {
     /// <summary><paramref name="reason"/> attributed to the check (<c>&lt;name&gt;: &lt;reason&gt;</c>). A rule's formula error
-    /// finding already names the rule (<c>&lt;key&gt;: FORMULA_…</c>), so it isn't prefixed again.</summary>
+    /// finding already names the rule (<c>&lt;key&gt;: FORMULA_…</c>), so it isn't prefixed again. FR-519: a rule an official
+    /// pack converted from a guard is named by that guard's name (<see cref="RuleAliases.Label"/>).</summary>
     public string Attribute(string reason)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return Guard is CheckRuleGuard && reason.StartsWith(Name + ": FORMULA_", StringComparison.Ordinal) ? reason : $"{Name}: {reason}";
+        return Guard is CheckRuleGuard rule
+            && (reason.StartsWith(Name + ": FORMULA_", StringComparison.Ordinal) || reason.StartsWith(rule.Rule.Key + ": FORMULA_", StringComparison.Ordinal))
+            ? reason
+            : $"{Name}: {reason}";
     }
 }
 
@@ -45,8 +49,10 @@ public sealed class RuleChecks(PipelineDefinitionResolver definitions, PipelineR
             : UserPackIds.IsUserPack(packId)
                 ? userPacks is not null && userPacks.TryGet(packId, out var version) ? version.Rules : PackRuleSet.Empty
                 : registry.RulesOf(packId);
+        // FR-519: a rule an official pack converted from a guard keeps the guard's name in its findings.
+        var label = packId is null || UserPackIds.IsUserPack(packId) ? RuleReferences.Label(key) : RuleAliases.Label(key, registry.AliasesOf(packId));
         return rules.Find(key) is CheckRule rule
-            ? new BoundCheck(RuleReferences.Label(key), new CheckRuleGuard(rule, packId!), rule.Inputs)
+            ? new BoundCheck(label, new CheckRuleGuard(rule, packId!), rule.Inputs)
             : throw new JobFailedException($"Rule '{key}' is not available to this run.", transient: false, EngineErrorCodes.DefinitionUnavailable);
     }
 

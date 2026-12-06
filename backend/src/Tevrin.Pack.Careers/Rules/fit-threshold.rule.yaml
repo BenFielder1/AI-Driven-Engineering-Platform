@@ -1,0 +1,48 @@
+# FR-383, 0.9.0 §4.79 F1–F2 (1.0.0 FR-518, §4.121's example: converted from careers.fit-threshold, which aliases it): a
+# veto on score. F1: the fit's score is below the search profile's minFitScore (60 when there is no profile or no number);
+# F2: one finding per deal breaker hit, in order. A posting with ignoreFitThreshold: true skips both.
+key: fit-threshold
+type: check
+title: Fit meets the threshold
+inputs:
+  fit: { artifact: fit, optional: true }
+  profile: { artifact: search_profile, optional: true }
+  posting: { artifact: job_posting, optional: true }
+checks:
+  - kind: require
+    that: fit != null
+    message: "careers.fit-threshold: the run has no fit."
+  - id: F1
+    kind: require
+    when: fit != null && posting.ignoreFitThreshold != true
+    that: >-
+      !((fit.score == null ? 0 : fit.score) < (profile.minFitScore == null || to_text(profile.minFitScore) == profile.minFitScore ? 60 : profile.minFitScore))
+    message: >-
+      fit {fit.score == null ? 0 : fit.score} is below your threshold
+      {profile.minFitScore == null || to_text(profile.minFitScore) == profile.minFitScore ? 60 : profile.minFitScore}
+  - id: F2
+    kind: each
+    when: fit != null && posting.ignoreFitThreshold != true
+    over: fit.dealBreakersHit
+    as: d
+    that: "false"
+    message: 'deal breaker "{to_text(d.rule) == d.rule && trim(d.rule) != "" ? d.rule : ""}": {to_text(d.reason) == d.reason && trim(d.reason) != "" ? d.reason : ""}'
+examples:
+  - name: 0.9.0 §4.79 example A is vetoed
+    inputs:
+      fit: { score: 50, band: weak, dealBreakersHit: [] }
+      profile: { minFitScore: 60 }
+      posting: { text: x }
+    findings: ["F1: fit 50 is below your threshold 60"]
+  - name: the profile's threshold, and deal breakers
+    inputs:
+      fit: { score: 70, band: good, dealBreakersHit: [ { rule: no relocation, reason: the job requires moving to Berlin } ] }
+      profile: { minFitScore: 75 }
+    findings:
+      - "F1: fit 70 is below your threshold 75"
+      - 'F2: deal breaker "no relocation": the job requires moving to Berlin'
+  - name: ignored
+    inputs:
+      fit: { score: 50, band: weak, dealBreakersHit: [] }
+      posting: { text: x, ignoreFitThreshold: true }
+    findings: []

@@ -30,6 +30,8 @@ public sealed record LoadedPipelineDefinition(
 /// </summary>
 public sealed class PipelineRegistry
 {
+    private static readonly IReadOnlyDictionary<string, string> NoAliases = new Dictionary<string, string>(StringComparer.Ordinal);
+
     private readonly Dictionary<string, LoadedPipelineDefinition> _byId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LoadedPipelineDefinition> _byHash = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Rules.PackRuleSet> _rules;
@@ -82,6 +84,12 @@ public sealed class PipelineRegistry
             .GroupBy(e => e.File, StringComparer.Ordinal)
             .Select(g => new LoadedPipelineDefinition(r.PackId, g.Key, null, null, null, [.. g.Select(e => e.Error)])))];
 
+        // FR-519: an alias names a rule the pack registers, and its old name is no longer a compiled guard or handler.
+        Definitions = [.. Definitions, .. registrations
+            .Select(r => (r.PackId, Errors: AliasErrors(r, _rules[r.PackId], componentList)))
+            .Where(r => r.Errors.Count > 0)
+            .Select(r => new LoadedPipelineDefinition(r.PackId, AliasesSource, null, null, null, r.Errors))];
+
         // FR-330: each parsed definition carries its pack's run-control mode.
         Definitions = [.. Definitions.Select(d => d.Definition is null
             ? d
@@ -92,6 +100,32 @@ public sealed class PipelineRegistry
             _byId[loaded.Definition!.Pipeline] = loaded;
             _byHash[loaded.Hash!] = loaded;
         }
+    }
+
+    /// <summary>The source name the registry reports a pack's alias errors under (FR-519).</summary>
+    public const string AliasesSource = "aliases";
+
+    /// <summary>FR-519: why <paramref name="registration"/>'s aliases are wrong: one naming no rule the pack loaded, or an
+    /// old name the pack (or the host) still registers as a compiled guard or handler.</summary>
+    private static List<DefinitionError> AliasErrors(
+        PackRegistration registration, Rules.PackRuleSet rules, IReadOnlyList<PipelineComponentRegistration> components)
+    {
+        var errors = new List<DefinitionError>();
+        foreach (var (name, rule) in registration.Aliases.OrderBy(a => a.Key, StringComparer.Ordinal))
+        {
+            if (!rules.Rules.ContainsKey(rule))
+            {
+                errors.Add(new DefinitionError(DefinitionErrorCodes.Parse, $"aliases.{name}", $"'{name}' aliases rule '{rule}', which the pack doesn't register."));
+            }
+
+            if (registration.Guards.Contains(name) || registration.Handlers.Contains(name)
+                || components.Any(c => c.Kind is PipelineComponentKind.Guard or PipelineComponentKind.StageHandler && string.Equals(c.Name, name, StringComparison.Ordinal)))
+            {
+                errors.Add(new DefinitionError(DefinitionErrorCodes.DuplicateId, $"aliases.{name}", $"'{name}' is an alias and still a compiled guard or handler."));
+            }
+        }
+
+        return errors;
     }
 
     /// <summary>What each pack registered.</summary>
@@ -111,6 +145,17 @@ public sealed class PipelineRegistry
 
     /// <summary>FR-513: pack <paramref name="packId"/>'s rules (empty for a pack that isn't registered).</summary>
     public Rules.PackRuleSet RulesOf(string packId) => _rules.GetValueOrDefault(packId) ?? Rules.PackRuleSet.Empty;
+
+    /// <summary>FR-519: pack <paramref name="packId"/>'s aliases, from an earlier version's guard or handler name to the rule
+    /// that replaced it (empty for a pack that isn't registered or declares none).</summary>
+    public IReadOnlyDictionary<string, string> AliasesOf(string packId) =>
+        Packs.FirstOrDefault(p => string.Equals(p.PackId, packId, StringComparison.Ordinal))?.Aliases ?? NoAliases;
+
+    /// <summary>FR-519: <paramref name="definition"/> of pack <paramref name="packId"/> with the pack's aliased names rewritten
+    /// as the rules that replaced them (<see cref="RuleAliases.Apply"/>); unchanged without a pack or aliases.</summary>
+    public PipelineDefinition WithAliases(PipelineDefinition definition, string? packId) =>
+        packId is null ? definition : RuleAliases.Apply(definition, AliasesOf(packId), RulesOf(packId).Rules);
+
 
     /// <summary>The valid definition with id <paramref name="pipelineId"/>.</summary>
     public bool TryGet(string pipelineId, out LoadedPipelineDefinition definition) =>

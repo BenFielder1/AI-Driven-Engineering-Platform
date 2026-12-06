@@ -4,6 +4,7 @@ using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Domain.Rules;
 using Tevrin.Engine.Runtime.Packs;
 using Tevrin.Engine.Runtime.Pipelines;
+using Tevrin.Engine.Runtime.Rules;
 using Tevrin.Pack.Careers;
 
 namespace Tevrin.Engine.Tests.Rules;
@@ -98,17 +99,26 @@ public sealed class ComputeRuleTests
         },
     };
 
+    /// <summary>The careers pack's shipped <c>fit-score</c> rule, loaded as the registry loads it.</summary>
+    private static readonly Lazy<ComputeRule> ShippedFitScore = new(() =>
+    {
+        var registration = new PackRegistration(CareersPack.PackId);
+        new CareersPack().Register(registration);
+        return Assert.IsType<ComputeRule>(PackRuleSet.Load(registration.Rules).Find("fit-score"));
+    });
+
     [Theory]
     [MemberData(nameof(FitExamples))]
     public void FR515_the_fit_score_computation_writes_the_same_bytes_as_the_careers_handler(string example, string job, string assessment)
     {
-        var rule = Parse<ComputeRule>(FitScoreYaml);
+        // 1.0.0 M96 (FR-518): the rule the careers pack ships (Rules/fit-score.rule.yaml), against the 0.9.0 handler's
+        // function, byte for byte (kept while FitRules exists; M98 removes both).
         var expected = FitRules.Score(Job.Read(job), FitAssessment.Read(assessment)).ToJson();
 
-        var result = ComputeRuleEvaluator.Evaluate(rule, Json($$"""{ "job": {{job}}, "assessment": {{assessment}} }"""), null, null, Ct);
+        var result = ComputeRuleEvaluator.Evaluate(ShippedFitScore.Value, Json($$"""{ "job": {{job}}, "assessment": {{assessment}} }"""), null, null, Ct);
 
         Assert.True(result.State == ComputeState.Completed, $"example {example}: {result.Message}");
-        Assert.Equal(expected, result.Output);
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes(expected), System.Text.Encoding.UTF8.GetBytes(result.Output!));
     }
 
     [Fact]
