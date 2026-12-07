@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
   turbopack: { root },
   // FR-100: Next's dev request logging prints raw URLs (approval tokens); server.ts writes redacted JSON lines instead.
   logging: { incomingRequests: false },
+  experimental: { agentUpgrade: 'security' },
 }
 
 export default nextConfig
