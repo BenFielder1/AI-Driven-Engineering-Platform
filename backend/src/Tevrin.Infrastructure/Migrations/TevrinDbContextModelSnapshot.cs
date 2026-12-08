@@ -1284,6 +1284,54 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("developer_apps", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.EmailVerificationLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("citext")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("token_hash")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_verification_links");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_email_verification_links_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_email_verification_links_user_id");
+
+                    b.ToTable("email_verification_links", (string)null);
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.EngineProjectMove", b =>
                 {
                     b.Property<Guid>("SourceProjectId")
@@ -2198,6 +2246,34 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasDatabaseName("ix_pack_flows_pack_id_key");
 
                     b.ToTable("pack_flows", (string)null);
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackInvite", b =>
+                {
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("citext")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<Guid?>("AddedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by");
+
+                    b.HasKey("PackId", "Email")
+                        .HasName("pk_pack_invites");
+
+                    b.HasIndex("AddedBy")
+                        .HasDatabaseName("ix_pack_invites_added_by");
+
+                    b.ToTable("pack_invites", (string)null);
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.PackListing", b =>
@@ -5449,6 +5525,16 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasConstraintName("fk_developer_apps_users_owner_user_id");
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.EmailVerificationLink", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_email_verification_links_users_user_id");
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.EngineProjectMove", b =>
                 {
                     b.HasOne("Tevrin.Domain.Entities.Project", null)
@@ -5625,6 +5711,22 @@ namespace Tevrin.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_pack_flows_packs_pack_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackInvite", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AddedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_pack_invites_users_added_by");
+
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pack_invites_packs_pack_id");
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.PackListing", b =>

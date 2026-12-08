@@ -43,6 +43,18 @@ public sealed class TevrinAuthOptions
         /// <summary>FR-514: rule tests per minute per user (the Rules page tests as the user edits).</summary>
         [Range(1, 100_000)]
         public int RuleTestPerMinute { get; set; } = 60;
+
+        /// <summary>FR-485: marketplace searches per minute per user (the page searches as the user types).</summary>
+        [Range(1, 100_000)]
+        public int MarketplaceSearchPerMinute { get; set; } = 120;
+
+        /// <summary>FR-483: verification emails asked for per minute per user.</summary>
+        [Range(1, 100_000)]
+        public int VerifyEmailPerMinute { get; set; } = 3;
+
+        /// <summary>FR-483: verification link confirmations per minute per client IP (the anonymous confirm route).</summary>
+        [Range(1, 100_000)]
+        public int VerifyEmailConfirmPerMinute { get; set; } = 10;
     }
 }
 
@@ -94,4 +106,13 @@ public static class AuthConstants
 
     /// <summary>FR-514: a user pack's rule tests, per signed-in user.</summary>
     public const string RuleTestRateLimit = "pack-rule-test";
+
+    /// <summary>FR-485: marketplace searches, per signed-in user.</summary>
+    public const string MarketplaceSearchRateLimit = "marketplace-search";
+
+    /// <summary>FR-483: asking for a verification email, per signed-in user.</summary>
+    public const string VerifyEmailRateLimit = "verify-email";
+
+    /// <summary>FR-483: confirming a verification link, per client IP.</summary>
+    public const string VerifyEmailConfirmRateLimit = "verify-email-confirm";
 }

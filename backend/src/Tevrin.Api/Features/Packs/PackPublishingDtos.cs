@@ -93,7 +93,7 @@ internal static class PackPublishingMapping
     public static PackListingDto ToDto(this PackListingView v) =>
         new(v.PackId, v.Slug, v.Exists, v.Visibility, v.Status, v.Summary, v.Description, v.Tags, v.UpdatedAt, v.RowVersion, v.LatestVersion, v.Detail is { } d ? ToDto(d) : null);
 
-    private static PackListingDetailDto ToDto(ListingDetail d) => new(
+    internal static PackListingDetailDto ToDto(this ListingDetail d) => new(
         d.Scope,
         [.. d.Pipelines.Select(p => new PackListingPipelineDto(
             p.Id,

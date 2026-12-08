@@ -114,6 +114,7 @@ builder.Services.AddScoped<Tevrin.Api.Features.Packs.UserPackEditor>(); // FR-45
 builder.Services.AddSingleton<Tevrin.Api.Features.Packs.DataSourceTestLimiter>(); // FR-457, FR-516: real-fetch rule tests
 builder.Services.AddDeveloperApps(); // FR-472–FR-475: developer apps, their OpenIddict clients and initial access tokens
 builder.Services.AddTevrinPackPublishing(); // FR-479–FR-481, FR-484: publishing, listings and the official pack sync
+builder.Services.AddTevrinMarketplace(); // FR-482, FR-483, FR-485: invites, email verification, the marketplace
 // FR-456 (M91): HTTP tool settings (Tools:Http: DeniedHosts, AllowPrivateNetworks; true in Development).
 builder.Services.Configure<Tevrin.Engine.Runtime.Tools.HttpToolOptions>(builder.Configuration.GetSection(Tevrin.Engine.Runtime.Tools.HttpToolOptions.SectionName));
 
@@ -231,6 +232,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthEndpoints();
 app.MapAuthEndpoints();
+app.MapEmailVerificationEndpoints(); // FR-483
 app.MapApiTokenEndpoints();
 app.MapLlmConnectionEndpoints();
 app.MapLlmProviderEndpoints();
@@ -247,6 +249,7 @@ app.MapProjectEndpoints();
 app.MapEngineProjectEndpoints(); // FR-441
 app.MapUserPackEndpoints(); // FR-452–FR-459
 app.MapPackEndpoints(); // FR-441, FR-451
+app.MapMarketplaceEndpoints(); // FR-485
 app.MapDeveloperAppEndpoints(); // FR-472–FR-475
 app.MapRuleCatalogueEndpoints(); // FR-520
 app.MapProjectMemberEndpoints();

@@ -58,6 +58,12 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
     /// <summary>FR-480 (1.0.0, M101): a pack's listing (one per pack).</summary>
     public DbSet<PackListing> PackListings => Set<PackListing>();
 
+    /// <summary>FR-482 (1.0.0, M101): a private listing's invited email addresses.</summary>
+    public DbSet<PackInvite> PackInvites => Set<PackInvite>();
+
+    /// <summary>FR-483 (1.0.0, M101): email verification links (hashed tokens).</summary>
+    public DbSet<EmailVerificationLink> EmailVerificationLinks => Set<EmailVerificationLink>();
+
     /// <summary>FR-444 <c>engine_project_moves</c>.</summary>
     public DbSet<EngineProjectMove> EngineProjectMoves => Set<EngineProjectMove>();
 

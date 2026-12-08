@@ -169,6 +169,12 @@ public static partial class AuthSetup
             PerUserPerMinute(context, o => o.PipelineValidatePerMinute, AuthConstants.PipelineValidateRateLimit));
         options.AddPolicy(AuthConstants.RuleTestRateLimit, context =>
             PerUserPerMinute(context, o => o.RuleTestPerMinute, AuthConstants.RuleTestRateLimit));
+        options.AddPolicy(AuthConstants.MarketplaceSearchRateLimit, context =>
+            PerUserPerMinute(context, o => o.MarketplaceSearchPerMinute, AuthConstants.MarketplaceSearchRateLimit));
+        options.AddPolicy(AuthConstants.VerifyEmailRateLimit, context =>
+            PerUserPerMinute(context, o => o.VerifyEmailPerMinute, AuthConstants.VerifyEmailRateLimit));
+        options.AddPolicy(AuthConstants.VerifyEmailConfirmRateLimit, context =>
+            PerIpPerMinute(context, o => o.VerifyEmailConfirmPerMinute, AuthConstants.VerifyEmailConfirmRateLimit));
         options.OnRejected = async (context, _) =>
         {
             var http = context.HttpContext;

@@ -476,6 +476,18 @@ public static class EventTypes
     /// edit, an admin's unlist or list of an official pack, or a pack's restore). Uncategorised.</summary>
     public const string PackListingChanged = "PACK_LISTING_CHANGED";
 
+    /// <summary>FR-482 (1.0.0): an Owner invited addresses to a pack: <c>{projectId, packId, slug, emails}</c> (only the
+    /// new ones). No project, so the project's members don't see the addresses (only Owners do). Uncategorised.</summary>
+    public const string PackInviteAdded = "PACK_INVITE_ADDED";
+
+    /// <summary>FR-482 (1.0.0): an Owner removed an invited address: <c>{projectId, packId, slug, email}</c>. No project.
+    /// Uncategorised.</summary>
+    public const string PackInviteRemoved = "PACK_INVITE_REMOVED";
+
+    /// <summary>FR-483 (1.0.0): an account's email was verified: <c>{userId, method}</c> with <c>method</c> <c>link</c> or
+    /// <c>admin</c>. No project. Uncategorised: a security record.</summary>
+    public const string EmailVerified = "EMAIL_VERIFIED";
+
     private static readonly Dictionary<EventCategory, IReadOnlyList<string>> ByCategory = new()
     {
         [EventCategory.Transition] = [PhaseChanged],

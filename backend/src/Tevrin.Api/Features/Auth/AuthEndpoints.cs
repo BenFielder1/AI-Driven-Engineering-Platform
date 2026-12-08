@@ -65,7 +65,7 @@ public static partial class AuthEndpoints
 
         group.MapGet("/providers", GetProviders)
             .WithName("GetAuthProviders")
-            .WithSummary("Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), and the GitLab instances offering \"Continue with GitLab\" (FR-131).")
+            .WithSummary("Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering \"Continue with GitLab\" (FR-131), and whether verification emails can be sent (emailVerification, FR-483).")
             .AllowAnonymous();
 
         group.MapGet("/antiforgery", GetAntiforgeryToken)
@@ -191,6 +191,7 @@ public static partial class AuthEndpoints
     }
 
     private static async Task<Ok<AuthProvidersDto>> GetProviders(
+        Platform.Accounts.EmailVerification verification,
         GitHubSignInResolver github,
         Infrastructure.GitLab.IGitLabInstances gitlab,
         Infrastructure.Bitbucket.IBitbucketConsumer bitbucket,
@@ -199,7 +200,10 @@ public static partial class AuthEndpoints
         var mode = await github.ModeAsync(cancellationToken);
         var gitlabInstances = GitLab.GitLabEndpoints.SignInInstances(await gitlab.ListAsync(cancellationToken));
         var bitbucketConsumer = await bitbucket.GetAsync(cancellationToken);
-        return TypedResults.Ok(new AuthProvidersDto(mode != GitHubSignInMode.None, mode, gitlabInstances, bitbucketConsumer.OAuthConfigured));
+        return TypedResults.Ok(new AuthProvidersDto(mode != GitHubSignInMode.None, mode, gitlabInstances, bitbucketConsumer.OAuthConfigured)
+        {
+            EmailVerification = verification.CanSendLinks,
+        });
     }
 
     private static NoContent GetAntiforgeryToken(HttpContext httpContext)

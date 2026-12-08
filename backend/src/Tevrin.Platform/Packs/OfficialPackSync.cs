@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OpenIddict.Abstractions;
+using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Platform.Domain.Access;
@@ -110,6 +111,18 @@ public static class PackPublishingServices
         services.AddScoped<PackVersionResolver>();
         services.AddScoped<IPackAccessRevocation, NoPackAccessRevocation>();
         services.AddHostedService<OfficialPackSyncService>();
+        return services;
+    }
+
+    /// <summary>FR-482, FR-483, FR-485 (M101): invite lists, email verification, the marketplace and their email jobs.
+    /// Needs the job queue and the notification options (<c>App</c>, <c>Smtp</c>) of the API host.</summary>
+    public static IServiceCollection AddTevrinMarketplace(this IServiceCollection services)
+    {
+        services.AddScoped<PackInvites>();
+        services.AddScoped<Marketplace>();
+        services.AddScoped<Accounts.EmailVerification>();
+        services.AddJobHandler<EmailVerificationJobHandler>(PlatformJobTypes.EmailVerification);
+        services.AddJobHandler<PackInviteNoticeJobHandler>(PlatformJobTypes.PackInviteNotice);
         return services;
     }
 }

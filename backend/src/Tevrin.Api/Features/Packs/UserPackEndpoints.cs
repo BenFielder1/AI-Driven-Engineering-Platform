@@ -70,6 +70,7 @@ public static class UserPackEndpoints
         UserPackToolEndpoints.MapSecretsAndTests(group); // FR-455, FR-457 (M91)
         UserPackRuleEndpoints.MapRuleTest(group); // FR-514 (M94)
         PackPublishingEndpoints.MapPublishing(group); // FR-479–FR-481 (M101)
+        PackInviteEndpoints.MapInvites(group); // FR-482 (M101)
         return app;
     }
 

@@ -251,6 +251,43 @@ internal sealed class PackListingConfiguration : IEntityTypeConfiguration<PackLi
     }
 }
 
+/// <summary>
+/// FR-482, §5 <c>pack_invites</c> (1.0.0, M101): one row per (pack, address); the address is <c>citext</c>, so the pair is
+/// unique case-insensitively (§4.108). Deleting the pack deletes its invites; deleting the inviter keeps them.
+/// </summary>
+internal sealed class PackInviteConfiguration : IEntityTypeConfiguration<PackInvite>
+{
+    public void Configure(EntityTypeBuilder<PackInvite> builder)
+    {
+        builder.ToTable("pack_invites");
+        builder.HasKey(i => new { i.PackId, i.Email });
+        builder.Property(i => i.Email).HasColumnType("citext").HasMaxLength(PackInvite.EmailMaxLength).IsRequired();
+
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(i => i.PackId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(i => i.AddedBy).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(i => i.AddedBy);
+    }
+}
+
+/// <summary>
+/// FR-483 (1.0.0, M101): email verification links. The token hash is unique; deleting the account deletes its links.
+/// </summary>
+internal sealed class EmailVerificationLinkConfiguration : IEntityTypeConfiguration<EmailVerificationLink>
+{
+    public void Configure(EntityTypeBuilder<EmailVerificationLink> builder)
+    {
+        builder.ToTable("email_verification_links");
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.Email).HasColumnType("citext").HasMaxLength(PackInvite.EmailMaxLength).IsRequired();
+        builder.Property(l => l.TokenHash).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.HasIndex(l => l.TokenHash).IsUnique();
+
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(l => l.UserId);
+    }
+}
+
 /// <summary>FR-444, §4.102, §5 <c>engine_project_moves</c>: one row per moved (SDLC project, official pack) pair.</summary>
 internal sealed class EngineProjectMoveConfiguration : IEntityTypeConfiguration<EngineProjectMove>
 {

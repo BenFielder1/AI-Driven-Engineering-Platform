@@ -291,7 +291,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), and the GitLab instances offering \"Continue with GitLab\" (FR-131).",
+        "summary": "Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering \"Continue with GitLab\" (FR-131), and whether verification emails can be sent (emailVerification, FR-483).",
         "operationId": "GetAuthProviders",
         "responses": {
           "200": {
@@ -410,6 +410,104 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/verify-email": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "FR-483: email a verification link (valid 24 hours, single use) to the signed-in account's address. 202 when queued; 409 CONFLICT when the email is already verified or SMTP isn't configured (GET /api/auth/providers says which: emailVerification). Rate limited per user.",
+        "operationId": "RequestEmailVerification",
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/verify-email/confirm": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "FR-483: confirm a verification link's token (anonymous: the token is the credential); the account's email becomes verified. 404 NOT_FOUND for an unknown token; 410 LINK_USED once used; 410 LINK_EXPIRED after 24 hours or when the account's email changed. Rate limited per IP.",
+        "operationId": "ConfirmEmailVerification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEmailVerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5305,6 +5403,68 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{id}/verify-email": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "FR-483: mark a user's email verified (browser session only), so it can match a private pack's invite. Repeating it is a no-op. 404 NOT_FOUND for an unknown user.",
+        "operationId": "VerifyUserEmail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11640,6 +11800,411 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/invites": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-482: the pack's invited email addresses, oldest first (Owner). Only verified account emails match one (§4.108).",
+        "operationId": "ListPackInvites",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackInviteDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-482: invite email addresses (Owner); those already invited are skipped, and the whole list is returned. Takes effect at once. When SMTP is configured and the pack is published, each new address gets one notice with the listing link (sent in the background; a failed send never fails this request). 400 VALIDATION listing every bad address; 409 LIMIT_EXCEEDED past 200 addresses.",
+        "operationId": "AddPackInvites",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPackInvitesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackInviteDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/invites/{email}": {
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-482: remove an invited address (Owner), compared case-insensitively. Takes effect at once: that account's apps lose access to the pack (ACCESS_REVOKED). 404 NOT_FOUND when it isn't invited.",
+        "operationId": "RemovePackInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/marketplace": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "FR-485: the listed packs the caller may see (§4.108), in title order. search matches the title, summary and tags (case-insensitive); filter is official, public (public user packs) or private_invited (private packs the caller may see); tag matches one tag exactly. Paged (page from 1, limit up to 100). Rate limited per user.",
+        "operationId": "BrowseMarketplace",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "official",
+                "public",
+                "private_invited"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "maxLength": 30,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfMarketplaceListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/marketplace/{slug}": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "FR-480, FR-485: a pack's listing page: the listing, its description, what the latest version shows (pipelines with their inputs' schemas and gates, the scope, the hosts it calls, its secrets) and the versions with notes. An unlisted pack is shown by direct link. 404 NOT_FOUND when the caller may not see it (§4.108), or it is withdrawn.",
+        "operationId": "GetMarketplaceListing",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceListingDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22721,6 +23286,24 @@
         },
         "description": "Adds an existing user by email (FR-8)."
       },
+      "AddPackInvitesRequest": {
+        "required": [
+          "emails"
+        ],
+        "type": "object",
+        "properties": {
+          "emails": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-482: addresses to invite (1–200 per request); those already invited are skipped."
+      },
       "AdminAgentRunDto": {
         "required": [
           "id",
@@ -23293,6 +23876,10 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "description": "FR-483: the account's email is verified."
           }
         },
         "description": "A user as shown on the admin users page."
@@ -24530,6 +25117,10 @@
           },
           "bitbucket": {
             "type": "boolean"
+          },
+          "emailVerification": {
+            "type": "boolean",
+            "description": "FR-483: SMTP is configured, so an account can ask for a verification link\n    (`POST /api/auth/verify-email`); when false the Account page offers the other ways (a Git host sign-in, or an\n    admin)."
           }
         },
         "description": "Which sign-in providers are available (the frontend hides \"Continue with GitHub\" when `github` is false).\n`githubMode` (D-V2-7) says how GitHub sign-in works: `app` (the Tevrin GitHub App's user authorization flow\nwith PKCE), `oauth` (the 0.1.0 OAuth App, only while no App is registered) or `none`; `github` is\n`githubMode != none`. `gitlab` (FR-131) lists the enabled GitLab instances with an OAuth application: one\n\"Continue with GitLab\" button each (`GET /api/auth/gitlab/start` with `instanceId` and `mode=signin`).\n`bitbucket` (FR-134) is true when a Bitbucket OAuth consumer is configured: \"Continue with Bitbucket\"\n(`GET /api/auth/bitbucket/start?mode=signin`) and OAuth connect are offered."
@@ -25907,6 +26498,21 @@
           }
         },
         "description": "Confirms the decision of a one-click approval link; `comment` is optional (feedback on reject)."
+      },
+      "ConfirmEmailVerificationRequest": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-483: `POST /api/auth/verify-email/confirm`: the token from the verification email's link."
       },
       "CreateAgentFeedbackRequest": {
         "type": "object",
@@ -31389,6 +31995,16 @@
         },
         "description": "FR-144: link an existing platform resource (from `GET /api/me/connections/platforms/:id/resources`)."
       },
+      "ListingSight": {
+        "enum": [
+          "Hidden",
+          "Public",
+          "Member",
+          "Invited",
+          "Admin"
+        ],
+        "description": "§4.108: why a viewer may see a listing, or ListingSight.Hidden (404 everywhere)."
+      },
       "LiveTargetDto": {
         "required": [
           "component",
@@ -31781,6 +32397,133 @@
           "failed"
         ],
         "description": "FR-355: where one map item execution is."
+      },
+      "MarketplaceListingDetailDto": {
+        "required": [
+          "listing",
+          "description",
+          "status",
+          "detail",
+          "versions"
+        ],
+        "type": "object",
+        "properties": {
+          "listing": {
+            "$ref": "#/components/schemas/MarketplaceListingDto"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PackListingStatus"
+          },
+          "detail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PackListingDetailDto"
+              }
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceVersionDto"
+            }
+          }
+        },
+        "description": "FR-480, FR-485: a listing's page: the listing, its Markdown description and status (`listed`, or `unlisted`\nwhen reached by direct link), what the latest version shows (`detail`: the scope, pipelines with their inputs'\nschemas and gates, the hosts it calls and its secrets; `null` when it doesn't load) and its versions, highest\nfirst."
+      },
+      "MarketplaceListingDto": {
+        "required": [
+          "packId",
+          "slug",
+          "title",
+          "summary",
+          "tags",
+          "official",
+          "visibility",
+          "publisher",
+          "latestVersion",
+          "seenAs"
+        ],
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "official": {
+            "type": "boolean"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/PackListingVisibility"
+          },
+          "publisher": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latestVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seenAs": {
+            "$ref": "#/components/schemas/ListingSight"
+          }
+        },
+        "description": "FR-485: a listing in the marketplace. `publisher` is \"Tevrin\" for an official pack, else the display name of who\npublished the latest version (`null` once that account is deleted). `seenAs` is why the caller may see it\n(§4.108): `public`, `member` (of the pack's engine project), `invited` (their verified email) or\n`admin`."
+      },
+      "MarketplaceVersionDto": {
+        "required": [
+          "version",
+          "state",
+          "notes",
+          "publishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PackVersionState"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-479, FR-485: a published (or withdrawn) version on the listing page, with its release notes (Markdown)."
       },
       "MemberDto": {
         "required": [
@@ -32774,6 +33517,38 @@
         },
         "description": "FR-462: what an import added and replaced, and the pack after it."
       },
+      "PackInviteDto": {
+        "required": [
+          "email",
+          "addedAt",
+          "addedBy",
+          "addedByName"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "addedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "addedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-482: an invited address, as the pack's Owners see it: when it was added and by whom (display name;\n    `null` once that account is deleted)."
+      },
       "PackKind": {
         "enum": [
           "user",
@@ -33610,6 +34385,36 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DeadLetterDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "One page of results. int PagedResult&lt;T&gt;.Page is 1-based."
+      },
+      "PagedResultOfMarketplaceListingDto": {
+        "required": [
+          "items",
+          "page",
+          "limit",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceListingDto"
             }
           },
           "page": {
@@ -42960,6 +43765,10 @@
           "commitCreditOptOut": {
             "type": "boolean",
             "description": "FR-177: the user turned off \"Credit me on commits made by Tevrin\"."
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "description": "FR-483: the account's email is verified (signed in through GitHub, GitLab or Bitbucket, confirmed a link,\n    or marked by an admin). Only verified emails match a private pack's invite (§4.108)."
           }
         },
         "description": "The signed-in user (or a user, for admins)."
@@ -43323,6 +44132,9 @@
     },
     {
       "name": "Pipeline triggers"
+    },
+    {
+      "name": "Marketplace"
     },
     {
       "name": "Apps"

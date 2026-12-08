@@ -114,7 +114,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), and the GitLab instances offering "Continue with GitLab" (FR-131). */
+        /** Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering "Continue with GitLab" (FR-131), and whether verification emails can be sent (emailVerification, FR-483). */
         get: operations["GetAuthProviders"];
         put?: never;
         post?: never;
@@ -186,6 +186,40 @@ export interface paths {
         get: operations["GitHubCallback"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-483: email a verification link (valid 24 hours, single use) to the signed-in account's address. 202 when queued; 409 CONFLICT when the email is already verified or SMTP isn't configured (GET /api/auth/providers says which: emailVerification). Rate limited per user. */
+        post: operations["RequestEmailVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/verify-email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-483: confirm a verification link's token (anonymous: the token is the credential); the account's email becomes verified. 404 NOT_FOUND for an unknown token; 410 LINK_USED once used; 410 LINK_EXPIRED after 24 hours or when the account's email changed. Rate limited per IP. */
+        post: operations["ConfirmEmailVerification"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1029,6 +1063,23 @@ export interface paths {
         patch: operations["ChangeUserSystemRole"];
         trace?: never;
     };
+    "/api/admin/users/{id}/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-483: mark a user's email verified (browser session only), so it can match a private pack's invite. Repeating it is a no-op. 404 NOT_FOUND for an unknown user. */
+        post: operations["VerifyUserEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/events": {
         parameters: {
             query?: never;
@@ -1848,6 +1899,75 @@ export interface paths {
         get: operations["GetPackListing"];
         /** FR-480: edit the listing (Owner): visibility, status (listed or unlisted), summary (≤ 160), description (≤ 10,000), up to 5 tags. 400 VALIDATION listing every problem; 409 CONFLICT when withdrawn or the version is stale. */
         put: operations["UpdatePackListing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-482: the pack's invited email addresses, oldest first (Owner). Only verified account emails match one (§4.108). */
+        get: operations["ListPackInvites"];
+        put?: never;
+        /** FR-482: invite email addresses (Owner); those already invited are skipped, and the whole list is returned. Takes effect at once. When SMTP is configured and the pack is published, each new address gets one notice with the listing link (sent in the background; a failed send never fails this request). 400 VALIDATION listing every bad address; 409 LIMIT_EXCEEDED past 200 addresses. */
+        post: operations["AddPackInvites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/invites/{email}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** FR-482: remove an invited address (Owner), compared case-insensitively. Takes effect at once: that account's apps lose access to the pack (ACCESS_REVOKED). 404 NOT_FOUND when it isn't invited. */
+        delete: operations["RemovePackInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-485: the listed packs the caller may see (§4.108), in title order. search matches the title, summary and tags (case-insensitive); filter is official, public (public user packs) or private_invited (private packs the caller may see); tag matches one tag exactly. Paged (page from 1, limit up to 100). Rate limited per user. */
+        get: operations["BrowseMarketplace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-480, FR-485: a pack's listing page: the listing, its description, what the latest version shows (pipelines with their inputs' schemas and gates, the scope, the hosts it calls, its secrets) and the versions with notes. An unlisted pack is shown by direct link. 404 NOT_FOUND when the caller may not see it (§4.108), or it is withdrawn. */
+        get: operations["GetMarketplaceListing"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3885,6 +4005,10 @@ export interface components {
             email: string;
             role: components["schemas"]["ProjectRole"];
         };
+        /** @description FR-482: addresses to invite (1–200 per request); those already invited are skipped. */
+        AddPackInvitesRequest: {
+            emails: null | string[];
+        };
         /**
          * @description One agent run in the cross-project admin run log (FR-23, FR-51): the project, agent, phase, step, provider, model,
          *     prompt template version, status, provider attempts, token counts, estimated cost in USD, duration and error. Input
@@ -4082,6 +4206,8 @@ export interface components {
             githubLinked: boolean;
             /** Format: date-time */
             createdAt: string;
+            /** @description FR-483: the account's email is verified. */
+            emailVerified?: boolean;
         };
         /** @description "Advance to next phase" (FR-12). `reason` is recorded on the state transition. */
         AdvancePhaseRequest: {
@@ -4488,6 +4614,12 @@ export interface components {
             githubMode: components["schemas"]["GitHubSignInMode"];
             gitlab: components["schemas"]["GitLabInstanceSummaryDto"][];
             bitbucket: boolean;
+            /**
+             * @description FR-483: SMTP is configured, so an account can ask for a verification link
+             *         (`POST /api/auth/verify-email`); when false the Account page offers the other ways (a Git host sign-in, or an
+             *         admin).
+             */
+            emailVerification?: boolean;
         };
         /**
          * @description A Bitbucket connection of the caller (FR-134); never a token or the API token's email. `externalUserId` is the
@@ -4989,6 +5121,10 @@ export interface components {
         /** @description Confirms the decision of a one-click approval link; `comment` is optional (feedback on reject). */
         ConfirmApprovalLinkRequest: {
             comment?: null | string;
+        };
+        /** @description FR-483: `POST /api/auth/verify-email/confirm`: the token from the verification email's link. */
+        ConfirmEmailVerificationRequest: {
+            token: null | string;
         };
         /** @description FR-351: a human feedback entry for an agent. */
         CreateAgentFeedbackRequest: {
@@ -6872,6 +7008,11 @@ export interface components {
             resourceId: string;
         };
         /**
+         * @description §4.108: why a viewer may see a listing, or ListingSight.Hidden (404 everywhere).
+         * @enum {unknown}
+         */
+        ListingSight: "Hidden" | "Public" | "Member" | "Invited" | "Admin";
+        /**
          * @description FR-149: where a released version is live: the component, the host (`provider` and its `providerName`, e.g.
          *     "Netlify") and the production `url` — for "Released 0.1.0 · live on Netlify and Render".
          */
@@ -7027,6 +7168,46 @@ export interface components {
          * @enum {unknown}
          */
         MapItemStatus: "open" | "completed" | "failed";
+        /**
+         * @description FR-480, FR-485: a listing's page: the listing, its Markdown description and status (`listed`, or `unlisted`
+         *     when reached by direct link), what the latest version shows (`detail`: the scope, pipelines with their inputs'
+         *     schemas and gates, the hosts it calls and its secrets; `null` when it doesn't load) and its versions, highest
+         *     first.
+         */
+        MarketplaceListingDetailDto: {
+            listing: components["schemas"]["MarketplaceListingDto"];
+            description: string;
+            status: components["schemas"]["PackListingStatus"];
+            detail: null | components["schemas"]["PackListingDetailDto"];
+            versions: components["schemas"]["MarketplaceVersionDto"][];
+        };
+        /**
+         * @description FR-485: a listing in the marketplace. `publisher` is "Tevrin" for an official pack, else the display name of who
+         *     published the latest version (`null` once that account is deleted). `seenAs` is why the caller may see it
+         *     (§4.108): `public`, `member` (of the pack's engine project), `invited` (their verified email) or
+         *     `admin`.
+         */
+        MarketplaceListingDto: {
+            /** Format: uuid */
+            packId: string;
+            slug: string;
+            title: string;
+            summary: string;
+            tags: string[];
+            official: boolean;
+            visibility: components["schemas"]["PackListingVisibility"];
+            publisher: null | string;
+            latestVersion: null | string;
+            seenAs: components["schemas"]["ListingSight"];
+        };
+        /** @description FR-479, FR-485: a published (or withdrawn) version on the listing page, with its release notes (Markdown). */
+        MarketplaceVersionDto: {
+            version: string;
+            state: components["schemas"]["PackVersionState"];
+            notes: null | string;
+            /** Format: date-time */
+            publishedAt: null | string;
+        };
         /** @description A project member (FR-8). */
         MemberDto: {
             /** Format: uuid */
@@ -7398,6 +7579,18 @@ export interface components {
             pack: components["schemas"]["UserPackDto"];
         };
         /**
+         * @description FR-482: an invited address, as the pack's Owners see it: when it was added and by whom (display name;
+         *         `null` once that account is deleted).
+         */
+        PackInviteDto: {
+            email: string;
+            /** Format: date-time */
+            addedAt: string;
+            /** Format: uuid */
+            addedBy: null | string;
+            addedByName: null | string;
+        };
+        /**
          * @description §5 (1.0.0): where a pack comes from.
          * @enum {unknown}
          */
@@ -7664,6 +7857,16 @@ export interface components {
         /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
         PagedResultOfDeadLetterDto: {
             items: components["schemas"]["DeadLetterDto"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+            /** Format: int32 */
+            total: number;
+        };
+        /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
+        PagedResultOfMarketplaceListingDto: {
+            items: components["schemas"]["MarketplaceListingDto"][];
             /** Format: int32 */
             page: number;
             /** Format: int32 */
@@ -10671,6 +10874,11 @@ export interface components {
             githubLinked: boolean;
             /** @description FR-177: the user turned off "Credit me on commits made by Tevrin". */
             commitCreditOptOut?: boolean;
+            /**
+             * @description FR-483: the account's email is verified (signed in through GitHub, GitLab or Bitbucket, confirmed a link,
+             *         or marked by an admin). Only verified emails match a private pack's invite (§4.108).
+             */
+            emailVerified?: boolean;
         };
         /**
          * @description FR-454: an artefact template's format. UserPackArtifactFormat.Text is new in 1.0.0 (the engine's own artefacts are
@@ -11174,6 +11382,100 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestEmailVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ConfirmEmailVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmEmailVerificationRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15038,6 +15340,55 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    VerifyUserEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19699,6 +20050,294 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPackInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackInviteDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddPackInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPackInvitesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackInviteDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemovePackInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                email: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BrowseMarketplace: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                search?: string;
+                filter?: "official" | "public" | "private_invited";
+                tag?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfMarketplaceListingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMarketplaceListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceListingDetailDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
