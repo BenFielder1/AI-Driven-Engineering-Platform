@@ -100,4 +100,18 @@ public class ListingVisibilityRulesTests
         Assert.Equal(ListingSight.Invited, ListingVisibilityRules.See(PrivateListed, ana, Invites));
         Assert.Equal(ListingSight.Hidden, ListingVisibilityRules.See(PrivateListed, ana, ["raj@acme.test"]));
     }
+
+    [Fact]
+    public void S4_108_one_normalisation_trim_and_invariant_lower_case_serves_matching_and_deduplication()
+    {
+        Assert.Equal("ana@acme.test", ListingVisibilityRules.NormalizeEmail("  Ana@ACME.test "));
+        Assert.Equal(string.Empty, ListingVisibilityRules.NormalizeEmail(null));
+        Assert.True(ListingVisibilityRules.EmailComparer.Equals("ÉVA@acme.test", " éva@acme.test"));
+        Assert.Equal(
+            ListingVisibilityRules.EmailComparer.GetHashCode("ÉVA@acme.test"),
+            ListingVisibilityRules.EmailComparer.GetHashCode("éva@acme.test"));
+        Assert.True(ListingVisibilityRules.EmailMatches("ÉVA@acme.test", "éva@acme.test"));
+        Assert.Equal(["ÉVA@acme.test"], PackInviteRules.NewAddresses(["ÉVA@acme.test", "éva@acme.test"], []));
+        Assert.Empty(PackInviteRules.NewAddresses(["ÉVA@acme.test"], ["éva@acme.test"]));
+    }
 }

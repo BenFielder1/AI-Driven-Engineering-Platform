@@ -20,6 +20,20 @@ public sealed class PackInvite
 }
 
 /// <summary>
+/// FR-482 (1.0.0, M101 review): the invite notices a pack has queued, one per (pack, address) ever, so removing and
+/// adding an address again never emails it twice. Kept when the invite is removed; deleted with the pack.
+/// </summary>
+public sealed class PackInviteNotice
+{
+    public Guid PackId { get; set; }
+
+    /// <summary>The address, as §4.108 normalises it (trimmed, lower-case).</summary>
+    public string Email { get; set; } = string.Empty;
+
+    public DateTimeOffset QueuedAt { get; set; }
+}
+
+/// <summary>
 /// FR-483, §5 (1.0.0, M101): a verification link sent to an account's email by <c>POST /api/auth/verify-email</c>. Only
 /// the token's SHA-256 hash is stored; the link confirms once (<see cref="UsedAt"/>), within 24 hours, and only while the
 /// account's email is still <see cref="Email"/>.

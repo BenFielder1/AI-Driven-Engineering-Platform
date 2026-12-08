@@ -118,6 +118,10 @@ public static class PackPublishingServices
     /// Needs the job queue and the notification options (<c>App</c>, <c>Smtp</c>) of the API host.</summary>
     public static IServiceCollection AddTevrinMarketplace(this IServiceCollection services)
     {
+        services.AddOptions<EmailVerificationOptions>()
+            .BindConfiguration(EmailVerificationOptions.SectionName)
+            .Validate(o => o.MaxPerDay is >= 1 and <= 100, "Auth:EmailVerification:MaxPerDay must be 1–100.")
+            .ValidateOnStart();
         services.AddScoped<PackInvites>();
         services.AddScoped<Marketplace>();
         services.AddScoped<Accounts.EmailVerification>();

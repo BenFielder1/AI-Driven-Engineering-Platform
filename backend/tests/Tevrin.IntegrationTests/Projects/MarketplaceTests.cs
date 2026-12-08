@@ -133,6 +133,11 @@ public sealed class MarketplaceTests(TevrinApiFactory factory)
         await AgentJobs.RunAsync(app.Factory, job);
         var sent = Assert.Single(app.Email.Sent, m => m.To == address);
         Assert.Contains($"/marketplace/{slug}", sent.TextBody, StringComparison.Ordinal);
+
+        // One notice per (pack, address) ever: removing and adding it again queues none.
+        Assert.Equal(HttpStatusCode.NoContent, (await fixture.Owner.Client.DeleteAsync($"{Invites(fixture)}/{Uri.EscapeDataString(address)}", Ct)).StatusCode);
+        await ProjectApi.ReadAsync<List<PackInviteDto>>(await fixture.Owner.Client.PostAsJsonAsync(Invites(fixture), EmailsBody(address), Ct));
+        Assert.Empty(await QueuedJobsAsync(app.Factory, PlatformJobTypes.PackInviteNotice, address));
     }
 
     [Fact]
@@ -278,7 +283,9 @@ public sealed class MarketplaceTests(TevrinApiFactory factory)
         await AgentJobs.RunAsync(app.Factory, job);
 
         var message = Assert.Single(app.Email.Sent, m => m.To == email);
-        var token = message.TextBody.Split("token=")[1].Split(['\r', '\n'])[0];
+        Assert.Contains("/verify-email#token=", message.TextBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("?token=", message.TextBody, StringComparison.Ordinal);
+        var token = message.TextBody.Split("#token=")[1].Split(['\r', '\n'])[0];
         Assert.False(await ProjectApi.WithDbAsync(app.Factory, db => db.EmailVerificationLinks.AnyAsync(l => l.TokenHash == token, Ct)));
 
         using var anonymous = new ApiSession(app.Factory);
@@ -302,7 +309,7 @@ public sealed class MarketplaceTests(TevrinApiFactory factory)
         using var user = await ApiSession.RegisterAsync(app.Factory);
         Assert.Equal(HttpStatusCode.Accepted, (await user.Client.PostAsync(new Uri("/api/auth/verify-email", UriKind.Relative), null, Ct)).StatusCode);
         await AgentJobs.RunAsync(app.Factory, Assert.Single(await QueuedJobsAsync(app.Factory, PlatformJobTypes.EmailVerification, user.User!.Id.ToString())));
-        var token = Assert.Single(app.Email.Sent, m => m.To == user.User.Email).TextBody.Split("token=")[1].Split(['\r', '\n'])[0];
+        var token = Assert.Single(app.Email.Sent, m => m.To == user.User.Email).TextBody.Split("#token=")[1].Split(['\r', '\n'])[0];
         await ProjectApi.WithDbAsync(app.Factory, db => db.EmailVerificationLinks
             .Where(l => l.UserId == user.User.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)), Ct));
@@ -327,5 +334,36 @@ public sealed class MarketplaceTests(TevrinApiFactory factory)
 
         await Problems.AssertAsync(await admin.Client.PostAsync(new Uri($"/api/admin/users/{Guid.NewGuid()}/verify-email", UriKind.Relative), null, Ct), HttpStatusCode.NotFound, ErrorCodes.NotFound);
         Assert.Equal(HttpStatusCode.Forbidden, (await user.Client.PostAsync(new Uri(path, UriKind.Relative), null, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task FR483_verification_emails_are_capped_per_day_RATE_LIMITED_and_a_new_link_expires_the_old_one()
+    {
+        var app = NotificationTestApp.For(factory);
+        using var user = await ApiSession.RegisterAsync(app.Factory);
+        var userId = user.User!.Id;
+        Assert.Equal(HttpStatusCode.Accepted, (await user.Client.PostAsync(new Uri("/api/auth/verify-email", UriKind.Relative), null, Ct)).StatusCode);
+        await AgentJobs.RunAsync(app.Factory, Assert.Single(await QueuedJobsAsync(app.Factory, PlatformJobTypes.EmailVerification, userId.ToString())));
+        var first = Assert.Single(app.Email.Sent, m => m.To == user.User.Email).TextBody.Split("#token=")[1].Split(['\r', '\n'])[0];
+        Assert.Equal(HttpStatusCode.Accepted, (await user.Client.PostAsync(new Uri("/api/auth/verify-email", UriKind.Relative), null, Ct)).StatusCode);
+        await AgentJobs.RunAsync(app.Factory, Assert.Single(await QueuedJobsAsync(app.Factory, PlatformJobTypes.EmailVerification, userId.ToString())));
+
+        await Problems.AssertAsync(
+            await user.Client.PostAsJsonAsync("/api/auth/verify-email/confirm", new { token = first }, Ct), HttpStatusCode.Gone, ErrorCodes.LinkExpired);
+
+        await ProjectApi.WithDbAsync(app.Factory, async db =>
+        {
+            db.EmailVerificationLinks.AddRange(Enumerable.Range(0, 3).Select(i => new EmailVerificationLink
+            {
+                UserId = userId,
+                Email = user.User.Email,
+                TokenHash = $"{i}{Guid.NewGuid():N}{Guid.NewGuid():N}"[..64],
+                ExpiresAt = DateTimeOffset.UtcNow.AddHours(1),
+                CreatedAt = DateTimeOffset.UtcNow,
+            }));
+            await db.SaveChangesAsync(Ct);
+        });
+        await Problems.AssertAsync(
+            await user.Client.PostAsync(new Uri("/api/auth/verify-email", UriKind.Relative), null, Ct), HttpStatusCode.TooManyRequests, ErrorCodes.RateLimited);
     }
 }

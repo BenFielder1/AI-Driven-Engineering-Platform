@@ -4,6 +4,7 @@ using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Platform.Domain.Packs;
 
 namespace Tevrin.Platform.Packs;
@@ -46,81 +47,100 @@ public sealed record MarketplaceDetail(
 
 /// <summary>
 /// FR-485, §4.108 (1.0.0, M101): the marketplace. Who may see what is decided by one pure function,
-/// <see cref="ListingVisibilityRules.See"/>, for browsing and the listing page alike (and for access requests, M102). The
-/// database query only narrows the candidates (listed listings that are public, of a project the viewer is a member of, or
-/// invited to their address, or every one for an admin), then the rule decides, and the search, filters and paging
-/// (<see cref="MarketplaceSearch"/>) run over what it lets through. A listing the viewer may not see is 404.
+/// <see cref="ListingVisibilityRules.See"/>, for browsing and the listing page alike (and for access requests, M102).
+/// Browsing states the same rule, the search and the filters (<see cref="MarketplaceSearch"/>) in SQL so it pages there;
+/// the pure rules then check the returned page. A listing the viewer may not see is 404.
 /// </summary>
 public sealed class Marketplace(TevrinDbContext db, PipelineRegistryHost registry)
 {
-    /// <summary>FR-485: the listed listings the viewer may see, searched, filtered and paged, in title order.</summary>
+    /// <summary>
+    /// FR-485: the listed listings the viewer may see, searched, filtered and paged, in title order then slug. Visibility
+    /// (§4.108), the search, the tag, the filter, the order, the count and the page are all SQL; the pure rules then check
+    /// the page and can only drop a row, never add one.
+    /// </summary>
     public async Task<MarketplacePage> BrowseAsync(MarketplaceViewer viewer, MarketplaceQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(query);
         var me = await AccountAsync(viewer.UserId, cancellationToken);
-        // §4.108 compares the whole address case-insensitively: ILIKE with the LIKE wildcards escaped.
-        var pattern = me.Email?.Trim() is { Length: > 0 } address ? EscapeLike(address) : null;
+
+        // §4.108: one normalisation; the invite column is citext, so SQL equality is case-insensitive too.
+        var address = me.Verified && ListingVisibilityRules.NormalizeEmail(me.Email) is { Length: > 0 } normalized ? normalized : null;
         var userId = viewer.UserId;
         var isAdmin = viewer.IsAdmin;
-        var rows = await (
+        var rows =
             from l in db.PackListings.AsNoTracking()
             join p in db.Packs.AsNoTracking() on l.PackId equals p.Id
             where l.Status == PackListingStatus.Listed && p.Slug != null
-            select new
-            {
-                p.Id,
-                p.Kind,
-                Slug = p.Slug!,
-                p.Title,
-                l.Visibility,
-                l.Status,
-                l.Summary,
-                l.Tags,
-                Member = p.ProjectId != null && db.ProjectMembers.Any(m => m.ProjectId == p.ProjectId && m.UserId == userId),
-                Invited = pattern != null && db.PackInvites.Any(i => i.PackId == p.Id && EF.Functions.ILike(i.Email, pattern, "\\")),
-                Published = p.Kind == PackKind.Official || db.PackVersions.Any(v => v.PackId == p.Id && v.State == PackVersionState.Published),
-            } into r
-            where isAdmin || r.Visibility == PackListingVisibility.Public || r.Member || r.Invited
-            select r)
-            .ToListAsync(cancellationToken);
+            where p.Kind == PackKind.Official || db.PackVersions.Any(v => v.PackId == p.Id && v.State == PackVersionState.Published)
+            let member = p.ProjectId != null && db.ProjectMembers.Any(m => m.ProjectId == p.ProjectId && m.UserId == userId)
+            let invited = address != null && db.PackInvites.Any(i => i.PackId == p.Id && i.Email == address)
+            where isAdmin || l.Visibility == PackListingVisibility.Public || member || invited
+            select new { p.Id, p.Kind, Slug = p.Slug!, p.Title, l.Visibility, l.Status, l.Summary, l.Tags, Member = member };
 
-        var visible = rows
-            .Select(r =>
-            {
-                var facts = Facts(r.Visibility, r.Status, r.Published);
-                var sight = ListingVisibilityRules.See(facts, new ListingViewer(isAdmin, r.Member, me.Email, me.Verified), r.Invited && me.Email is { } email ? [email] : []);
-                return (Row: r, Facts: facts, Sight: sight);
-            })
-            .Where(x => ListingVisibilityRules.InBrowse(x.Facts, x.Sight))
-            .Where(x => MarketplaceSearch.Matches(
-                new MarketplaceEntry(x.Row.Kind == PackKind.Official, x.Row.Visibility == PackListingVisibility.Public, x.Row.Title, x.Row.Summary, x.Row.Tags),
-                query.Search,
-                query.Filter,
-                query.Tag))
-            .OrderBy(x => x.Row.Title, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(x => x.Row.Slug, StringComparer.Ordinal)
-            .ToList();
-
-        var page = visible.Skip((int)Math.Min((long)(query.Page - 1) * query.Limit, int.MaxValue)).Take(query.Limit).ToList();
-        var latest = await LatestAsync([.. page.Where(x => x.Row.Kind == PackKind.User).Select(x => x.Row.Id)], cancellationToken);
-        var items = page.Select(x =>
+        rows = query.Filter switch
         {
-            var official = x.Row.Kind == PackKind.Official;
-            var version = latest.GetValueOrDefault(x.Row.Id);
-            return new MarketplaceItem(
-                x.Row.Id,
-                x.Row.Slug,
-                x.Row.Title,
-                x.Row.Summary,
-                x.Row.Tags,
+            MarketplaceFilter.Official => rows.Where(r => r.Kind == PackKind.Official),
+            MarketplaceFilter.Public => rows.Where(r => r.Kind == PackKind.User && r.Visibility == PackListingVisibility.Public),
+            MarketplaceFilter.PrivateInvited => rows.Where(r => r.Visibility == PackListingVisibility.Private),
+            _ => rows,
+        };
+
+        if (query.Tag?.Trim().ToLowerInvariant() is { Length: > 0 } tag)
+        {
+            var tagged = db.Database.SqlQuery<Guid>(
+                $"""SELECT pack_id AS "Value" FROM pack_listings WHERE tags @> CAST({TevrinJson.Serialize(new[] { tag })} AS jsonb)""");
+            rows = rows.Where(r => tagged.Contains(r.Id));
+        }
+
+        if (query.Search?.Trim() is { Length: > 0 } search)
+        {
+            var like = $"%{EscapeLike(search)}%";
+            var byTag = db.Database.SqlQuery<Guid>(
+                $"""SELECT pack_id AS "Value" FROM pack_listings WHERE EXISTS (SELECT 1 FROM jsonb_array_elements_text(tags) AS t(value) WHERE t.value ILIKE {like} ESCAPE '\')""");
+            rows = rows.Where(r => EF.Functions.ILike(r.Title, like, "\\") || EF.Functions.ILike(r.Summary, like, "\\") || byTag.Contains(r.Id));
+        }
+
+        var total = await rows.CountAsync(cancellationToken);
+        var skip = (long)(query.Page - 1) * query.Limit;
+        var page = skip >= total
+            ? []
+            : await rows.OrderBy(r => r.Title).ThenBy(r => r.Slug).Skip((int)skip).Take(query.Limit).ToListAsync(cancellationToken);
+
+        // The final check: §4.108 against the stored invites, and the search rule, on the page only.
+        var ids = page.Select(r => r.Id).ToList();
+        var invites = address is null
+            ? []
+            : await db.PackInvites.AsNoTracking().Where(i => ids.Contains(i.PackId) && i.Email == address).Select(i => new { i.PackId, i.Email }).ToListAsync(cancellationToken);
+        var latest = await LatestAsync([.. page.Where(r => r.Kind == PackKind.User).Select(r => r.Id)], cancellationToken);
+        var items = new List<MarketplaceItem>(page.Count);
+        foreach (var r in page)
+        {
+            var facts = Facts(r.Visibility, r.Status, published: true);
+            var sight = ListingVisibilityRules.See(
+                facts, new ListingViewer(isAdmin, r.Member, me.Email, me.Verified), [.. invites.Where(i => i.PackId == r.Id).Select(i => i.Email)]);
+            var official = r.Kind == PackKind.Official;
+            if (!ListingVisibilityRules.InBrowse(facts, sight)
+                || !MarketplaceSearch.Matches(new MarketplaceEntry(official, r.Visibility == PackListingVisibility.Public, r.Title, r.Summary, r.Tags), query.Search, query.Filter, query.Tag))
+            {
+                continue;
+            }
+
+            var version = latest.GetValueOrDefault(r.Id);
+            items.Add(new MarketplaceItem(
+                r.Id,
+                r.Slug,
+                r.Title,
+                r.Summary,
+                r.Tags,
                 official,
-                x.Row.Visibility,
+                r.Visibility,
                 official ? OfficialPackListings.Publisher : version?.Publisher,
                 official ? ProductVersion.Current : version?.Version,
-                x.Sight);
-        }).ToList();
-        return new MarketplacePage(items, query.Page, query.Limit, visible.Count);
+                sight));
+        }
+
+        return new MarketplacePage(items, query.Page, query.Limit, total);
     }
 
     /// <summary>

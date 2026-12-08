@@ -23,7 +23,7 @@ public static class EmailVerificationEndpoints
 
         group.MapPost("", RequestAsync)
             .WithName("RequestEmailVerification")
-            .WithSummary("FR-483: email a verification link (valid 24 hours, single use) to the signed-in account's address. 202 when queued; 409 CONFLICT when the email is already verified or SMTP isn't configured (GET /api/auth/providers says which: emailVerification). Rate limited per user.")
+            .WithSummary("FR-483: email a verification link (valid 24 hours, single use) to the signed-in account's address. 202 when queued; 409 CONFLICT when the email is already verified or SMTP isn't configured (GET /api/auth/providers says which: emailVerification); 429 RATE_LIMITED per minute and past the daily cap (Auth:EmailVerification:MaxPerDay, default 5). The link's token is in its fragment (/verify-email#token=…).")
             .RequireAuthorization()
             .RequireRateLimiting(AuthConstants.VerifyEmailRateLimit)
             .Produces(StatusCodes.Status202Accepted)

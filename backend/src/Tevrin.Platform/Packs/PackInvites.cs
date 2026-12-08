@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
@@ -75,17 +76,32 @@ public sealed class PackInvites(
                 db.PackInvites.Add(new PackInvite { PackId = pack.Id, Email = address, AddedBy = actor.UserId, AddedAt = now });
             }
 
-            // The listing link needs the slug, set at the first publish: before it there is nothing to link to.
+            // The listing link needs the slug, set at the first publish: before it there is nothing to link to. One notice
+            // per (pack, address) ever, so removing and adding an address again doesn't email it twice.
             if (email.IsConfigured && pack.Slug is not null)
             {
-                foreach (var address in added)
+                var normalized = added.Select(ListingVisibilityRules.NormalizeEmail).ToList();
+                var noticed = await db.PackInviteNotices.Where(n => n.PackId == pack.Id && normalized.Contains(n.Email)).Select(n => n.Email).ToListAsync(cancellationToken);
+                foreach (var address in added.Where(a => !noticed.Contains(ListingVisibilityRules.NormalizeEmail(a), ListingVisibilityRules.EmailComparer)))
                 {
+                    db.PackInviteNotices.Add(new PackInviteNotice { PackId = pack.Id, Email = ListingVisibilityRules.NormalizeEmail(address), QueuedAt = now });
                     await jobs.EnqueueAsync(PlatformJobTypes.PackInviteNotice, new PackInviteNoticeJob(pack.Id, address), null, cancellationToken, now);
                 }
             }
 
             db.AddEvent(EventTypes.PackInviteAdded, null, new { projectId, packId = pack.Id, slug = pack.Slug, emails = added }, actor.Actor, now);
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // An address the database's citext comparison already holds (it can differ from ours for a few non-ASCII
+                // letters): nothing is added, as for any address already invited.
+                await transaction.RollbackAsync(cancellationToken);
+                db.ChangeTracker.Clear();
+                return Result.Success(await ViewAsync(pack.Id, cancellationToken));
+            }
         }
 
         await transaction.CommitAsync(cancellationToken);

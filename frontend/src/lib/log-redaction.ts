@@ -18,11 +18,21 @@ const SEPARATOR = String.raw`(?:\/|%2F|%252F)`
 const TOKEN_CHAR = String.raw`(?:[^/?#&=%\s"'<>]|%(?!(?:25)?(?:2f|3f|23|26)))`
 const TOKEN_PATTERN = new RegExp(String.raw`(${SEPARATOR}approvals${SEPARATOR})${TOKEN_CHAR}+`, 'gi')
 
+/**
+ * FR-483 (1.0.0): a `token` query parameter (e.g. an email verification link opened with the token in the query instead
+ * of the fragment), raw or percent-encoded once or twice inside another URL's query (`returnUrl=%2Fverify-email%3Ftoken%3D…`).
+ * The value ends at the next `&` or `#` (raw or encoded), whitespace or a quote.
+ */
+const QUERY_TOKEN_PATTERN = new RegExp(
+  String.raw`((?:[?&#]|%3F|%26|%23|%253F|%2526|%2523)token(?:=|%3D|%253D))(?:[^&#%\s"'<>]|%(?!(?:25)?(?:26|23)))+`,
+  'gi',
+)
+
 export const REDACTED = '[redacted]'
 
-/** Redacts every approval token in a string (path, URL, query or free text). */
+/** Redacts every approval token, and every `token` query parameter, in a string (path, URL, query or free text). */
 export function redactApprovalTokens(value: string): string {
-  return value.replace(TOKEN_PATTERN, `$1${REDACTED}`)
+  return value.replace(TOKEN_PATTERN, `$1${REDACTED}`).replace(QUERY_TOKEN_PATTERN, `$1${REDACTED}`)
 }
 
 /** Redacts approval tokens in a request path (with optional query/hash). */

@@ -61,6 +61,9 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
     /// <summary>FR-482 (1.0.0, M101): a private listing's invited email addresses.</summary>
     public DbSet<PackInvite> PackInvites => Set<PackInvite>();
 
+    /// <summary>FR-482 (1.0.0, M101): the invite notices queued, one per (pack, address) ever.</summary>
+    public DbSet<PackInviteNotice> PackInviteNotices => Set<PackInviteNotice>();
+
     /// <summary>FR-483 (1.0.0, M101): email verification links (hashed tokens).</summary>
     public DbSet<EmailVerificationLink> EmailVerificationLinks => Set<EmailVerificationLink>();
 

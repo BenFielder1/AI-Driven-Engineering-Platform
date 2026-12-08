@@ -28,12 +28,15 @@ public static class PackInviteEndpoints
             "ListPackInvites",
             "FR-482: the pack's invited email addresses, oldest first (Owner). Only verified account emails match one (§4.108).");
 
-        UserPackEndpoints.Describe<IReadOnlyList<PackInviteDto>>(
-            group.MapPost("/invites", async (Guid id, AddPackInvitesRequest request, IProjectAccess access, ICurrentUser user, PackInvites invites, CancellationToken ct) =>
+        var add = group.MapPost("/invites", async (Guid id, AddPackInvitesRequest request, IProjectAccess access, ICurrentUser user, PackInvites invites, CancellationToken ct) =>
                 await UserPackEndpoints.Run(
-                    access, id, ProjectAction.ChangeSettings, async () => Map(await invites.AddAsync(id, request.Emails, PackPublishingEndpoints.Actor(user), ct)), ct)),
+                    access, id, ProjectAction.ChangeSettings, async () => Map(await invites.AddAsync(id, request.Emails, PackPublishingEndpoints.Actor(user), ct)), ct))
+            .RequireRateLimiting(AuthConstants.PackInviteRateLimit);
+        UserPackEndpoints.Describe<IReadOnlyList<PackInviteDto>>(
+            add,
             "AddPackInvites",
-            "FR-482: invite email addresses (Owner); those already invited are skipped, and the whole list is returned. Takes effect at once. When SMTP is configured and the pack is published, each new address gets one notice with the listing link (sent in the background; a failed send never fails this request). 400 VALIDATION listing every bad address; 409 LIMIT_EXCEEDED past 200 addresses.");
+            "FR-482: invite email addresses (Owner); those already invited are skipped, and the whole list is returned. Takes effect at once. When SMTP is configured and the pack is published, a new address gets one notice with the listing link, once per pack ever (sent in the background; a failed send never fails this request). 400 VALIDATION listing every bad address; 409 LIMIT_EXCEEDED past 200 addresses; 429 RATE_LIMITED past the per-user rate.");
+        add.ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         group.MapDelete("/invites/{email}", RemoveAsync)
             .WithName("RemovePackInvite")

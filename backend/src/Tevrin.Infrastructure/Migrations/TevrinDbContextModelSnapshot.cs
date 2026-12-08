@@ -2276,6 +2276,27 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("pack_invites", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackInviteNotice", b =>
+                {
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("citext")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("QueuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("queued_at");
+
+                    b.HasKey("PackId", "Email")
+                        .HasName("pk_pack_invite_notices");
+
+                    b.ToTable("pack_invite_notices", (string)null);
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.PackListing", b =>
                 {
                     b.Property<Guid>("PackId")
@@ -5727,6 +5748,16 @@ namespace Tevrin.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_pack_invites_packs_pack_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackInviteNotice", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pack_invite_notices_packs_pack_id");
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.PackListing", b =>

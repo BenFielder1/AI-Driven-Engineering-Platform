@@ -55,6 +55,10 @@ public sealed class TevrinAuthOptions
         /// <summary>FR-483: verification link confirmations per minute per client IP (the anonymous confirm route).</summary>
         [Range(1, 100_000)]
         public int VerifyEmailConfirmPerMinute { get; set; } = 10;
+
+        /// <summary>FR-482: invite-list additions per minute per user (each may email new addresses).</summary>
+        [Range(1, 100_000)]
+        public int PackInvitePerMinute { get; set; } = 30;
     }
 }
 
@@ -115,4 +119,7 @@ public static class AuthConstants
 
     /// <summary>FR-483: confirming a verification link, per client IP.</summary>
     public const string VerifyEmailConfirmRateLimit = "verify-email-confirm";
+
+    /// <summary>FR-482: adding invites to a pack, per signed-in user.</summary>
+    public const string PackInviteRateLimit = "pack-invite";
 }

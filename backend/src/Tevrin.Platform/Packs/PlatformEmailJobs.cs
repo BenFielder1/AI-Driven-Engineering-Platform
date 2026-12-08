@@ -22,6 +22,25 @@ public static class PlatformJobTypes
     public const string PackInviteNotice = "pack_invite_notice";
 }
 
+/// <summary>
+/// FR-483 (section <c>Auth:EmailVerification</c>): at most <see cref="MaxPerDay"/> verification emails per account in any
+/// 24 hours (env <c>Auth__EmailVerification__MaxPerDay</c>), so the instance's email can't be used to flood an address.
+/// </summary>
+public sealed class EmailVerificationOptions
+{
+    public const string SectionName = "Auth:EmailVerification";
+
+    public int MaxPerDay { get; set; } = 5;
+
+    /// <summary>The verification links the account was sent in the 24 hours before <paramref name="now"/>.</summary>
+    public static Task<int> SentTodayAsync(TevrinDbContext db, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var since = now.AddDays(-1);
+        return db.EmailVerificationLinks.CountAsync(l => l.UserId == userId && l.CreatedAt > since, cancellationToken);
+    }
+}
+
 /// <summary>FR-483: the <see cref="PlatformJobTypes.EmailVerification"/> payload.</summary>
 public sealed record EmailVerificationJob(Guid UserId);
 
@@ -48,17 +67,22 @@ internal static class EmailJobOutcome
 
 /// <summary>
 /// FR-483: creates a verification link for the account and emails it. The token exists only here and in the email (only
-/// its hash is stored, so it never sits in the job's payload); a retried job makes a new link. Nothing happens when the
-/// account is gone or already verified, or SMTP isn't configured.
+/// its hash is stored, so it never sits in the job's payload); a retried job makes a new link, and every earlier unused
+/// link of the account expires, so only the newest one works. Nothing happens when the account is gone or already
+/// verified, SMTP isn't configured, or the account reached its daily cap (<see cref="EmailVerificationOptions"/>).
+/// The token travels in the link's fragment (<c>/verify-email#token=…</c>), which browsers never send to a server, so it
+/// can't reach a request log, a Referer or a sign-in redirect.
 /// </summary>
 public sealed partial class EmailVerificationJobHandler(
     TevrinDbContext db,
     IEmailTransport email,
     IOptions<AppOptions> app,
+    IOptions<EmailVerificationOptions> options,
     TimeProvider time,
     ILogger<EmailVerificationJobHandler> logger) : IJobHandler
 {
-    /// <summary>The web page that confirms a link (it posts the token to <c>/api/auth/verify-email/confirm</c>).</summary>
+    /// <summary>The web page that confirms a link: it reads the token from <c>location.hash</c> and posts it to
+    /// <c>/api/auth/verify-email/confirm</c>.</summary>
     public const string ConfirmPath = "/verify-email";
 
     public async Task HandleAsync(JobExecution job, CancellationToken cancellationToken)
@@ -77,8 +101,17 @@ public sealed partial class EmailVerificationJobHandler(
             return;
         }
 
-        var token = EmailVerificationRules.Format(RandomNumberGenerator.GetBytes(EmailVerificationRules.SecretBytes));
         var now = time.GetUtcNow();
+        if (await EmailVerificationOptions.SentTodayAsync(db, user.Id, now, cancellationToken) >= options.Value.MaxPerDay)
+        {
+            LogCapped(logger, user.Id);
+            return;
+        }
+
+        await db.EmailVerificationLinks
+            .Where(l => l.UserId == user.Id && l.UsedAt == null && l.ExpiresAt > now)
+            .ExecuteUpdateAsync(u => u.SetProperty(l => l.ExpiresAt, now), cancellationToken);
+        var token = EmailVerificationRules.Format(RandomNumberGenerator.GetBytes(EmailVerificationRules.SecretBytes));
         db.EmailVerificationLinks.Add(new EmailVerificationLink
         {
             UserId = user.Id,
@@ -89,7 +122,7 @@ public sealed partial class EmailVerificationJobHandler(
         });
         await db.SaveChangesAsync(cancellationToken);
 
-        var link = app.Value.Absolute($"{ConfirmPath}?token={Uri.EscapeDataString(token)}");
+        var link = app.Value.Absolute($"{ConfirmPath}#token={token}");
         var body = $"""
             Hello {user.Name},
 
@@ -105,6 +138,9 @@ public sealed partial class EmailVerificationJobHandler(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "FR-483: no verification email for user {UserId}: SMTP isn't configured")]
     private static partial void LogNotConfigured(ILogger logger, Guid userId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "FR-483: no verification email for user {UserId}: the daily cap is reached")]
+    private static partial void LogCapped(ILogger logger, Guid userId);
 }
 
 /// <summary>

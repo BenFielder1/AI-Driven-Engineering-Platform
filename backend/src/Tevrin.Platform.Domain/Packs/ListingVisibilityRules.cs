@@ -88,9 +88,23 @@ public static class ListingVisibilityRules
     /// trimming. <c>raj+dev@acme.test</c> doesn't match <c>raj@acme.test</c>, and dots aren't rewritten.</summary>
     public static bool EmailMatches(string? accountEmail, string? invited)
     {
-        var account = accountEmail?.Trim();
-        var address = invited?.Trim();
-        return !string.IsNullOrEmpty(account) && !string.IsNullOrEmpty(address) && string.Equals(account, address, StringComparison.OrdinalIgnoreCase);
+        var account = NormalizeEmail(accountEmail);
+        var address = NormalizeEmail(invited);
+        return account.Length > 0 && string.Equals(account, address, StringComparison.Ordinal);
+    }
+
+    /// <summary>§4.108's one normalisation of an address: trimmed and lower-cased (invariant culture). Every comparison
+    /// (in memory, and the value sent to the <c>citext</c> equality in SQL) uses it.</summary>
+    public static string NormalizeEmail(string? email) => email?.Trim().ToLowerInvariant() ?? string.Empty;
+
+    /// <summary>Compares addresses as <see cref="NormalizeEmail"/> does (deduplicating against the stored list).</summary>
+    public static IEqualityComparer<string> EmailComparer { get; } = new NormalizedEmailComparer();
+
+    private sealed class NormalizedEmailComparer : IEqualityComparer<string>
+    {
+        public bool Equals(string? x, string? y) => string.Equals(NormalizeEmail(x), NormalizeEmail(y), StringComparison.Ordinal);
+
+        public int GetHashCode(string obj) => StringComparer.Ordinal.GetHashCode(NormalizeEmail(obj));
     }
 
     /// <summary>FR-480, FR-485: browsing shows only <c>listed</c> listings the viewer may see; an <c>unlisted</c> one is

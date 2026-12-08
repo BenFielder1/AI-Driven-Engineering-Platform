@@ -201,7 +201,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FR-483: email a verification link (valid 24 hours, single use) to the signed-in account's address. 202 when queued; 409 CONFLICT when the email is already verified or SMTP isn't configured (GET /api/auth/providers says which: emailVerification). Rate limited per user. */
+        /** FR-483: email a verification link (valid 24 hours, single use) to the signed-in account's address. 202 when queued; 409 CONFLICT when the email is already verified or SMTP isn't configured (GET /api/auth/providers says which: emailVerification); 429 RATE_LIMITED per minute and past the daily cap (Auth:EmailVerification:MaxPerDay, default 5). The link's token is in its fragment (/verify-email#token=…). */
         post: operations["RequestEmailVerification"];
         delete?: never;
         options?: never;
@@ -1916,7 +1916,7 @@ export interface paths {
         /** FR-482: the pack's invited email addresses, oldest first (Owner). Only verified account emails match one (§4.108). */
         get: operations["ListPackInvites"];
         put?: never;
-        /** FR-482: invite email addresses (Owner); those already invited are skipped, and the whole list is returned. Takes effect at once. When SMTP is configured and the pack is published, each new address gets one notice with the listing link (sent in the background; a failed send never fails this request). 400 VALIDATION listing every bad address; 409 LIMIT_EXCEEDED past 200 addresses. */
+        /** FR-482: invite email addresses (Owner); those already invited are skipped, and the whole list is returned. Takes effect at once. When SMTP is configured and the pack is published, a new address gets one notice with the listing link, once per pack ever (sent in the background; a failed send never fails this request). 400 VALIDATION listing every bad address; 409 LIMIT_EXCEEDED past 200 addresses; 429 RATE_LIMITED past the per-user rate. */
         post: operations["AddPackInvites"];
         delete?: never;
         options?: never;
@@ -20188,6 +20188,15 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

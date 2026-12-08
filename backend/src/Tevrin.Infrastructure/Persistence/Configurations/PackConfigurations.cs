@@ -269,6 +269,18 @@ internal sealed class PackInviteConfiguration : IEntityTypeConfiguration<PackInv
     }
 }
 
+/// <summary>FR-482 (1.0.0, M101): one notice per (pack, address) ever; deleting the pack deletes them.</summary>
+internal sealed class PackInviteNoticeConfiguration : IEntityTypeConfiguration<PackInviteNotice>
+{
+    public void Configure(EntityTypeBuilder<PackInviteNotice> builder)
+    {
+        builder.ToTable("pack_invite_notices");
+        builder.HasKey(n => new { n.PackId, n.Email });
+        builder.Property(n => n.Email).HasColumnType("citext").HasMaxLength(PackInvite.EmailMaxLength).IsRequired();
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(n => n.PackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 /// <summary>
 /// FR-483 (1.0.0, M101): email verification links. The token hash is unique; deleting the account deletes its links.
 /// </summary>

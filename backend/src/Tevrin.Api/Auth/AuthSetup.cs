@@ -175,6 +175,8 @@ public static partial class AuthSetup
             PerUserPerMinute(context, o => o.VerifyEmailPerMinute, AuthConstants.VerifyEmailRateLimit));
         options.AddPolicy(AuthConstants.VerifyEmailConfirmRateLimit, context =>
             PerIpPerMinute(context, o => o.VerifyEmailConfirmPerMinute, AuthConstants.VerifyEmailConfirmRateLimit));
+        options.AddPolicy(AuthConstants.PackInviteRateLimit, context =>
+            PerUserPerMinute(context, o => o.PackInvitePerMinute, AuthConstants.PackInviteRateLimit));
         options.OnRejected = async (context, _) =>
         {
             var http = context.HttpContext;

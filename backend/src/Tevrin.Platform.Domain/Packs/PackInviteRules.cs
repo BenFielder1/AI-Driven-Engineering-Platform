@@ -45,7 +45,7 @@ public static partial class PackInviteRules
             {
                 problems.Add($"emails[{i}]: '{Shorten(email)}' isn't an email address.");
             }
-            else if (!clean.Contains(email, StringComparer.OrdinalIgnoreCase))
+            else if (!clean.Contains(email, ListingVisibilityRules.EmailComparer))
             {
                 clean.Add(email);
             }
@@ -66,12 +66,12 @@ public static partial class PackInviteRules
             ? null
             : new DomainError(EngineErrorCodes.LimitExceeded, $"A pack can invite at most {MaxInvites} email addresses; it has {current}.") { Reason = Limit };
 
-    /// <summary>The sent addresses that aren't on the list yet (case-insensitive), in order.</summary>
+    /// <summary>The sent addresses that aren't on the list yet (compared as §4.108 normalises them), in order.</summary>
     public static IReadOnlyList<string> NewAddresses(IEnumerable<string> sent, IEnumerable<string> existing)
     {
         ArgumentNullException.ThrowIfNull(sent);
         ArgumentNullException.ThrowIfNull(existing);
-        var known = existing.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var known = existing.ToHashSet(ListingVisibilityRules.EmailComparer);
         return [.. sent.Where(known.Add)];
     }
 
