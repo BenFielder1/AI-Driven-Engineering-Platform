@@ -52,5 +52,8 @@ public sealed record PackImport(
     /// <summary>FR-513 (M94): the upload's rules.</summary>
     public IReadOnlyList<ImportedRule> Rules { get; init; } = [];
 
+    /// <summary>FR-522 (M101): the manifest's secret declarations (name, description, who provides it; never a value).</summary>
+    public IReadOnlyList<UserPackSecret> Secrets { get; init; } = [];
+
     public bool IsEmpty => Agents.Count + Templates.Count + Tools.Count + Rules.Count + Flows.Count + Pipelines.Count == 0;
 }

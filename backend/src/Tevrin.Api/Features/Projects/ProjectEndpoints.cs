@@ -347,10 +347,11 @@ public static partial class ProjectEndpoints
             return ApiProblems.NotFound("The project was not found.");
         }
 
-        // §4.101, FR-481 (M101): an engine project whose pack has a listed or unlisted listing is refused: withdraw it first,
-        // so apps using the pack aren't cut off by a delete.
+        // §4.101, FR-481 (M101): an engine project whose published pack (slug set) has a listed or unlisted listing is
+        // refused: withdraw it first, so apps using the pack aren't cut off by a delete. A listing edited before the first
+        // publish doesn't count (an unpublished pack can't be withdrawn).
         if (await db.PackListings.AsNoTracking().AnyAsync(
-                l => l.Status != PackListingStatus.Withdrawn && db.Packs.Any(p => p.Id == l.PackId && p.ProjectId == id), cancellationToken))
+                l => l.Status != PackListingStatus.Withdrawn && db.Packs.Any(p => p.Id == l.PackId && p.ProjectId == id && p.Slug != null), cancellationToken))
         {
             return ApiProblems.Of(ErrorCodes.Conflict, "This project's pack is published. Withdraw it before deleting the project.");
         }

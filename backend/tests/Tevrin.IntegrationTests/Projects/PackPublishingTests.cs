@@ -52,7 +52,7 @@ public sealed class PackPublishingTests(TevrinApiFactory factory)
         var version = await ProjectApi.ReadAsync<PackVersionDto>(response, HttpStatusCode.Created);
         Assert.Equal(("1.0.0", PackVersionState.Published, "First release"), (version.Version, version.State, version.Notes));
         Assert.Equal(fixture.Owner.User!.Id, version.PublishedBy);
-        Assert.StartsWith("sha256:", version.ContentHash, StringComparison.Ordinal);
+        Assert.Matches("^[0-9a-f]{64}$", version.ContentHash);
         Assert.NotNull(response.Headers.Location);
 
         var listing = await ProjectApi.ReadAsync<PackListingDto>(await fixture.Viewer.Client.GetAsync(Listing(fixture), Ct));
@@ -193,6 +193,16 @@ public sealed class PackPublishingTests(TevrinApiFactory factory)
         var (fixture, _) = await PublishedAsync();
         await Problems.AssertAsync(await fixture.Owner.Client.DeleteAsync(new Uri(fixture.Path, UriKind.Relative), Ct), HttpStatusCode.Conflict, ErrorCodes.Conflict);
         await fixture.Owner.Client.PostAsync(new Uri($"{UserPackApi.PackPath(fixture)}/withdraw", UriKind.Relative), null, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, (await fixture.Owner.Client.DeleteAsync(new Uri(fixture.Path, UriKind.Relative), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task FR481_a_project_whose_listing_was_edited_before_the_first_publish_can_be_deleted()
+    {
+        var fixture = await UserPackApi.BlankFixtureAsync(factory);
+        await ProjectApi.ReadAsync<PackListingDto>(
+            await fixture.Owner.Client.PutAsJsonAsync(Listing(fixture), new { visibility = "public", status = "listed", summary = "Soon" }, Ct));
+
         Assert.Equal(HttpStatusCode.NoContent, (await fixture.Owner.Client.DeleteAsync(new Uri(fixture.Path, UriKind.Relative), Ct)).StatusCode);
     }
 

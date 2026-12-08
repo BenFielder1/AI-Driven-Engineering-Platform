@@ -27,6 +27,7 @@ namespace Tevrin.Engine.Runtime.Packs;
 /// <c>{{secret.NAME}}</c>).</item>
 /// <item><c>rules/&lt;key&gt;.rule.yaml</c> (M94): <c>type</c>, <c>title</c>, the definition (<c>inputs</c>, <c>checks</c>) and
 /// <c>examples</c> (<see cref="RuleFiles"/>).</item>
+/// <item>The manifest's <c>secrets:</c> (M101, FR-522): each secret's <c>description</c> and <c>provided_by</c>.</item>
 /// </list>
 /// Every problem is reported, at its file, prefixed by the field it is about.
 /// </summary>
@@ -40,7 +41,7 @@ public static class PackImportReader
         ArgumentNullException.ThrowIfNull(files);
         var problems = new List<PackImportProblem>(files.Problems);
         var manifest = files.Files.Where(f => f.Kind == PackFileKind.Manifest).ToList();
-        var (metas, pipelineTitles) = manifest.Count == 1 ? Manifest(manifest[0], problems) : ([], []);
+        var (metas, pipelineTitles, secrets) = manifest.Count == 1 ? Manifest(manifest[0], problems) : ([], [], []);
 
         var agents = new List<ImportedAgent>();
         var schemas = new Dictionary<string, (string Path, string Schema, string? Title)>(StringComparer.Ordinal);
@@ -107,7 +108,7 @@ public static class PackImportReader
                 return new ImportedTemplate(hasSchema ? schema.Path : PackArchive.ManifestPath, key, metas.GetValueOrDefault(key), hasSchema ? schema.Schema : null, hasSchema ? schema.Title : null);
             })
             .ToList();
-        return new PackImport(agents, templates, flows, pipelines, problems) { Tools = tools, Rules = rules };
+        return new PackImport(agents, templates, flows, pipelines, problems) { Tools = tools, Rules = rules, Secrets = secrets };
     }
 
     /// <summary>Splits a Markdown file into its front matter (the YAML between the first two <c>---</c> lines) and body;
@@ -333,17 +334,19 @@ public static class PackImportReader
         return null;
     }
 
-    private static (Dictionary<string, ImportedTemplateMeta> Metas, Dictionary<string, string> PipelineTitles) Manifest(PackFile file, List<PackImportProblem> problems)
+    private static (Dictionary<string, ImportedTemplateMeta> Metas, Dictionary<string, string> PipelineTitles, List<UserPackSecret> Secrets) Manifest(
+        PackFile file, List<PackImportProblem> problems)
     {
         var metas = new Dictionary<string, ImportedTemplateMeta>(StringComparer.Ordinal);
         var titles = new Dictionary<string, string>(StringComparer.Ordinal);
+        var secrets = new List<UserPackSecret>();
         var fields = new Fields(file.Path, problems);
         if (fields.Mapping(file.Text, allowEmpty: false) is not { } root)
         {
-            return (metas, titles);
+            return (metas, titles, secrets);
         }
 
-        fields.Known(root, null, "format", "title", "artifacts", "pipelines");
+        fields.Known(root, null, "format", "title", "artifacts", "pipelines", "secrets");
         if (fields.Int(root, "format", 1, int.MaxValue) is { } format && format != ManifestFormat)
         {
             fields.Problem("format", $"This is a format {format} pack; Tevrin reads format {ManifestFormat}.");
@@ -380,7 +383,27 @@ public static class PackImportReader
             }
         }
 
-        return (metas, titles);
+        // FR-522 (M101): secret declarations; a description is at most 1,000 characters.
+        foreach (var (name, entry) in fields.Entries(root, "secrets"))
+        {
+            var at = $"secrets.{name}";
+            fields.Known(entry, at, "description", "provided_by");
+            var description = fields.Text(entry, "description", at);
+            if (!HttpToolRules.IsSecretName(name))
+            {
+                fields.Problem(at, "A secret name is 1–64 letters, digits and underscores, starting with a letter or underscore.");
+            }
+            else if (description is { Length: > 1_000 })
+            {
+                fields.Problem($"{at}.description", "Use at most 1,000 characters.");
+            }
+            else
+            {
+                secrets.Add(new UserPackSecret(name, description, fields.Enum(entry, "provided_by", at, UserPackSecretProvider.Publisher)));
+            }
+        }
+
+        return (metas, titles, secrets);
     }
 
     /// <summary>Reads typed fields of a pack file's YAML or JSON, recording each problem at the file.</summary>

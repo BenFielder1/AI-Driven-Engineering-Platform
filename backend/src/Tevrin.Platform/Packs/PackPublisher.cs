@@ -29,6 +29,12 @@ public sealed partial class PackPublisher(
 {
     private const string UniqueViolation = "23505";
 
+    private const string SlugIndex = "ix_packs_slug";
+
+    private const string ScopeNameIndex = "ix_openiddict_scopes_name";
+
+    private const string VersionIndex = "ux_pack_versions_pack_id_version";
+
     /// <summary>FR-479: the pack's published and withdrawn versions, highest first (drafts aren't listed).</summary>
     public async Task<Result<IReadOnlyList<PublishedPackVersion>>> ListVersionsAsync(Guid projectId, CancellationToken cancellationToken)
     {
@@ -153,10 +159,17 @@ public sealed partial class PackPublisher(
 
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: UniqueViolation })
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: UniqueViolation, ConstraintName: SlugIndex or ScopeNameIndex })
         {
             // Another pack took the slug (or its scope) between the check and the insert.
             return Result.Failure<PublishedPackVersion>(PackKeys.SlugTaken());
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: UniqueViolation, ConstraintName: VersionIndex })
+        {
+            // A concurrent publish of the same version number won (the pack row lock makes this unlikely).
+            return Result.Failure<PublishedPackVersion>(new DomainError(
+                EngineErrorCodes.VersionNotGreater, $"Version {version.Version} is already published.")
+            { Field = PackVersionNumber.Field });
         }
 
         await transaction.CommitAsync(cancellationToken);

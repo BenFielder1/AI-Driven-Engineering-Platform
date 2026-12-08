@@ -63,7 +63,19 @@ public static class PackImportPlanner
             (i, old) => i.Canvas is { } canvas
                 ? new UserPackPipeline(i.Key, (string.IsNullOrWhiteSpace(i.Title) ? old?.Title ?? i.Key : i.Title).Trim(), UserPackPipelineMode.Canvas, canvas, null)
                 : Pipeline(components, i.Key, (string.IsNullOrWhiteSpace(i.Title) ? old?.Title ?? i.Key : i.Title).Trim(), i.Yaml));
-        var merged = existing with { Agents = agents, Artifacts = templates, Tools = tools, Rules = rules, Flows = flows, Pipelines = pipelines };
+        // FR-522 (M101): the upload's secret declarations replace same-name ones (values are kept by the host).
+        var imported = import.Secrets.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        var merged = existing with
+        {
+            Agents = agents,
+            Artifacts = templates,
+            Tools = tools,
+            Rules = rules,
+            Flows = flows,
+            Pipelines = pipelines,
+            Secrets = [.. existing.Secrets.Where(s => !imported.Contains(s.Name)), .. import.Secrets],
+            SecretNames = [.. existing.SecretNames.Union(imported, StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+        };
 
         var toolKeys = merged.Tools.Select(t => t.Key).ToList();
         var agentKeys = merged.Agents.Select(a => a.Key).ToList();

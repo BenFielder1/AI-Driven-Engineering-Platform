@@ -75,7 +75,7 @@ public static class PackPublishingEndpoints
             cancellationToken);
         return result.Result switch
         {
-            Ok<PackVersionDto> ok => TypedResults.Created($"{UserPackEndpoints.Route.Replace("{id:guid}", id.ToString(), StringComparison.Ordinal)}/versions/{ok.Value!.Version}", ok.Value),
+            Ok<PackVersionDto> ok => TypedResults.Created($"{UserPackEndpoints.Route.Replace("{id:guid}", id.ToString(), StringComparison.Ordinal)}/versions", ok.Value),
             ValidationProblem invalid => invalid,
             _ => (ProblemHttpResult)result.Result,
         };
