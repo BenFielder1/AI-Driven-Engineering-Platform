@@ -68,10 +68,10 @@ public static partial class ErrorCodes
     // Release versions (§4.10, FR-60–FR-66)
 
     /// <summary>FR-61: not <c>MAJOR.MINOR.PATCH[-prerelease]</c>.</summary>
-    public const string VersionInvalid = "VERSION_INVALID";
+    public const string VersionInvalid = EngineErrorCodes.VersionInvalid;
 
     /// <summary>FR-61: not strictly greater than the released version (or the version already exists).</summary>
-    public const string VersionNotGreater = "VERSION_NOT_GREATER";
+    public const string VersionNotGreater = EngineErrorCodes.VersionNotGreater;
 
     /// <summary>FR-61: a version is already in development.</summary>
     public const string VersionInProgress = "VERSION_IN_PROGRESS";
@@ -415,6 +415,9 @@ public static partial class ErrorCodes
 
     /// <summary>FR-466, FR-479, §6 (409): the pack has validation errors, so it can't run or be published.</summary>
     public const string PackInvalid = EngineErrorCodes.PackInvalid;
+
+    /// <summary>FR-481, §6 (409, 1.0.0): the pack or version a run asks for is withdrawn or doesn't exist.</summary>
+    public const string PackVersionUnavailable = EngineErrorCodes.PackVersionUnavailable;
 
     /// <summary>FR-462, §4.103, §6 (400): a pack upload failed one or more checks; <c>problems[]</c> lists them.</summary>
     public const string ImportInvalid = EngineErrorCodes.ImportInvalid;

@@ -41,7 +41,7 @@ public static class UserPackToolEndpoints
                     UserPackEndpoints.Run(access, id, ProjectAction.ChangeSettings, () => editor.UpdateSecretAsync(id, name, request, ct), ct))
                 .RequireAuthorization(AuthConstants.BrowserSessionPolicy),
             "UpdatePackSecret",
-            "FR-455, FR-522, §4.122: describe a secret, say who provides it (only publisher until FR-522) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session).");
+            "FR-455, FR-522, §4.122: describe a secret, say who provides it (publisher, either or consumer; part of the snapshot, so it takes effect in the next published version) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session). 409 CONFLICT when a data source's base names the secret and it isn't publisher.");
 
         group.MapDelete("/secrets/{name}", DeleteSecretAsync)
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)

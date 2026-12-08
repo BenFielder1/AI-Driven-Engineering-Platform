@@ -71,7 +71,8 @@ public sealed record PackSecretDto(
 /// kept when omitted.</summary>
 public sealed record SetPackSecretRequest(string? Value, string? Description);
 
-/// <summary>FR-455, FR-522, §4.122: describe a secret, say who provides it (only <c>publisher</c> until FR-522) and, when
+/// <summary>FR-455, FR-522, §4.122: describe a secret, say who provides it (<c>publisher</c>, <c>either</c> or
+/// <c>consumer</c>; a data source's <c>base</c> secret must be <c>publisher</c>) and, when
 /// <c>confirmedHosts</c> is given, replace the hosts its value may be sent to (at most 20).</summary>
 public sealed record UpdatePackSecretRequest(string? Description, PackSecretProvider? ProvidedBy)
 {

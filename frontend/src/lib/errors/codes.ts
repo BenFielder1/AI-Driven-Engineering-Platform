@@ -130,6 +130,7 @@ export const errorMessages = {
   LIMIT_EXCEEDED: "You've reached this pack's limit. Remove something first.",
   PACK_SLUG_TAKEN: "That name is taken. Choose another.",
   PACK_INVALID: "Fix the pipeline's errors first.",
+  PACK_VERSION_UNAVAILABLE: "That version of the pack isn't available. It may have been withdrawn.",
   // FR-462: the upload's problems[] follow this line in the UI.
   IMPORT_INVALID: "The file couldn't be imported.",
   // FR-456, FR-457, §4.107: a blocked tool call (400 on a tool test; a stage error at run time) and a tool result.

@@ -2200,6 +2200,64 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("pack_flows", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackListing", b =>
+                {
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("description");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Tags")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("tags")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("visibility");
+
+                    b.HasKey("PackId")
+                        .HasName("pk_pack_listings");
+
+                    b.ToTable("pack_listings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pack_listings_status", "status IN ('listed', 'unlisted', 'withdrawn')");
+
+                            t.HasCheckConstraint("ck_pack_listings_visibility", "visibility IN ('public', 'private')");
+                        });
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.PackPipeline", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5567,6 +5625,16 @@ namespace Tevrin.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_pack_flows_packs_pack_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackListing", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Tevrin.Domain.Entities.PackListing", "PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pack_listings_packs_pack_id");
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.PackPipeline", b =>

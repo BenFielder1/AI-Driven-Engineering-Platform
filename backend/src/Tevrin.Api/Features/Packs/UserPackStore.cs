@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Domain.Entities;
-using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Packs;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Platform.Packs;
 
 namespace Tevrin.Api.Features.Packs;
 
@@ -45,29 +45,4 @@ internal sealed class UserPackStore(TevrinDbContext db) : IUserPackStore
             .Where(v => v.Id == versionId)
             .Select(v => new StoredUserPackVersion(v.Id, v.ContentHash, v.Snapshot))
             .FirstOrDefaultAsync(cancellationToken);
-}
-
-/// <summary>FR-452: a user pack's rows as the engine's <see cref="UserPackContent"/>.</summary>
-internal static class UserPackContents
-{
-    public static async Task<UserPackContent> LoadAsync(TevrinDbContext db, Guid packId, CancellationToken cancellationToken)
-    {
-        var agents = await db.PackAgents.AsNoTracking().Where(a => a.PackId == packId).ToListAsync(cancellationToken);
-        var artifacts = await db.PackArtifactTemplates.AsNoTracking().Where(a => a.PackId == packId).ToListAsync(cancellationToken);
-        var tools = await db.PackTools.AsNoTracking().Where(t => t.PackId == packId).ToListAsync(cancellationToken);
-        var rules = await db.PackRules.AsNoTracking().Where(r => r.PackId == packId).ToListAsync(cancellationToken);
-        var flows = await db.PackFlows.AsNoTracking().Where(f => f.PackId == packId).ToListAsync(cancellationToken);
-        var pipelines = await db.PackPipelines.AsNoTracking().Where(p => p.PackId == packId).ToListAsync(cancellationToken);
-        var secrets = await db.PackSecrets.AsNoTracking().Where(s => s.PackId == packId).Select(s => s.Name).ToListAsync(cancellationToken);
-        return new UserPackContent
-        {
-            Agents = [.. agents.Select(a => new UserPackAgent(a.Key, a.Title, a.Description, a.Prompt, a.PromptVersion, a.Model, a.Tools))],
-            Artifacts = [.. artifacts.Select(a => new UserPackArtifactTemplate(a.Key, a.Title, a.Format, a.Schema, a.Skeleton, a.Approval, a.Cascade, a.Input, a.Scope))],
-            Tools = [.. tools.Select(t => new UserPackTool(t.Key, t.Title, t.Description, t.InputSchema, t.Method, t.Url, t.Headers, t.Tier))],
-            Rules = [.. rules.Select(r => new UserPackRule(r.Key, r.Type, r.Title, r.Definition, r.Examples))],
-            Flows = [.. flows.Select(f => new UserPackFlow(f.Key, f.Title, f.Kind, f.Config))],
-            Pipelines = [.. pipelines.Select(p => new UserPackPipeline(p.Key, p.Title, p.Mode, p.Canvas, p.Yaml))],
-            SecretNames = secrets,
-        };
-    }
 }

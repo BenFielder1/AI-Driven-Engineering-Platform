@@ -225,6 +225,32 @@ internal sealed class PackVersionConfiguration : IEntityTypeConfiguration<PackVe
     }
 }
 
+/// <summary>
+/// FR-480, §5 <c>pack_listings</c> (1.0.0, M101): one listing per pack, keyed by the pack and going with it. Visibility and
+/// status are checked strings; the summary is at most 160 characters and the description 10,000.
+/// </summary>
+internal sealed class PackListingConfiguration : IEntityTypeConfiguration<PackListing>
+{
+    public void Configure(EntityTypeBuilder<PackListing> builder)
+    {
+        builder.ToTable("pack_listings", t =>
+        {
+            t.HasCheckConstraint("ck_pack_listings_visibility", "visibility IN ('public', 'private')");
+            t.HasCheckConstraint("ck_pack_listings_status", "status IN ('listed', 'unlisted', 'withdrawn')");
+        });
+        builder.HasKey(l => l.PackId);
+        builder.Property(l => l.PackId).ValueGeneratedNever();
+        builder.Property(l => l.Visibility).IsRequired();
+        builder.Property(l => l.Status).IsRequired();
+        builder.Property(l => l.Summary).HasMaxLength(PackListing.SummaryMaxLength).IsRequired();
+        builder.Property(l => l.Description).HasMaxLength(PackListing.DescriptionMaxLength).IsRequired();
+        builder.Property(l => l.Tags).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired();
+        builder.Property(l => l.RowVersion).IsXminRowVersion();
+
+        builder.HasOne<PackRecord>().WithOne().HasForeignKey<PackListing>(l => l.PackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 /// <summary>FR-444, §4.102, §5 <c>engine_project_moves</c>: one row per moved (SDLC project, official pack) pair.</summary>
 internal sealed class EngineProjectMoveConfiguration : IEntityTypeConfiguration<EngineProjectMove>
 {

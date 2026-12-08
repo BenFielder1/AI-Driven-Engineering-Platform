@@ -1165,6 +1165,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/official-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-484: the official packs' listings on this instance (visibility, status), published by Tevrin at the product version. Admins only. */
+        get: operations["ListOfficialPackListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/official-packs/{slug}/unlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-484: unlist an official pack on this instance (hidden from browsing and new access requests; existing access keeps working). Repeating it is a no-op. 404 NOT_FOUND for a slug that isn't an official pack. Admins only. */
+        post: operations["UnlistOfficialPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/official-packs/{slug}/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-484: list an unlisted official pack again. Repeating it is a no-op. 404 NOT_FOUND for a slug that isn't an official pack. Admins only. */
+        post: operations["ListOfficialPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -1211,7 +1262,7 @@ export interface paths {
         get: operations["GetProject"];
         put?: never;
         post?: never;
-        /** Delete a project and everything it owns (Owner). */
+        /** Delete a project and everything it owns (Owner). §4.101: 409 CONFLICT for an engine project whose pack has a listed or unlisted listing (withdraw it first). */
         delete: operations["DeleteProject"];
         options?: never;
         head?: never;
@@ -1679,7 +1730,7 @@ export interface paths {
         delete: operations["DeletePackSecret"];
         options?: never;
         head?: never;
-        /** FR-455, FR-522, §4.122: describe a secret, say who provides it (only publisher until FR-522) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session). */
+        /** FR-455, FR-522, §4.122: describe a secret, say who provides it (publisher, either or consumer; part of the snapshot, so it takes effect in the next published version) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session). 409 CONFLICT when a data source's base names the secret and it isn't publisher. */
         patch: operations["UpdatePackSecret"];
         trace?: never;
     };
@@ -1711,6 +1762,93 @@ export interface paths {
         put?: never;
         /** FR-514: runs the rule (or the unsaved definition in the body) on sample inputs or a saved example (Contributor+): findings, the computed output (null for a check), each formula's value or error with its position, and whether a bound stopped it. Definition problems come back as diagnostics. FR-515, FR-516: a computation returns its output; a data source sends its requests for real (a saved example uses its responses). 400 VALIDATION (inputs not an object, an unknown example); 400 TOOL_CALL_BLOCKED (a data source's address isn't allowed); 409 SECRET_REQUIRED (a secret with no value, or not confirmed for the host); 404 when the rule isn't saved and no definition is sent; 429 RATE_LIMITED (a real data source test also counts against the tool tester's rate, and is audited as PACK_RULE_TESTED). */
         post: operations["TestPackRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-479: the pack's published and withdrawn versions, highest first; drafts aren't listed (Viewer+). */
+        get: operations["ListPackVersions"];
+        put?: never;
+        /** FR-479: publish the current draft as version x.y.z with release notes (Owner). The first publish sets the slug (never changed after) and creates the scope pack:<slug> and the listing (private, listed). 400 VERSION_INVALID (not x.y.z), VALIDATION (notes, slug format, slug missing on the first publish or changed later); 409 PACK_SLUG_TAKEN (reserved or in use), VERSION_NOT_GREATER, PACK_INVALID (a pipeline or rule has problems, no pipeline, or a used secret has no value and isn't consumer-provided), CONFLICT (nothing changed since the latest published version). */
+        post: operations["PublishPackVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/versions/{version}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-481: withdraw one published version (Owner or admin): new runs of it are refused with PACK_VERSION_UNAVAILABLE; active runs finish. 404 NOT_FOUND for a version never published; 409 CONFLICT when already withdrawn. */
+        post: operations["WithdrawPackVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-481: withdraw the pack (Owner or admin): the listing becomes withdrawn (hidden), new runs are refused with PACK_VERSION_UNAVAILABLE and every app's access stops; active runs finish. 409 CONFLICT before the first publish or when already withdrawn. */
+        post: operations["WithdrawPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-481: undo a withdrawal (Owner): the listing becomes unlisted (list it again with PUT …/pack/listing); apps must request access again. 409 CONFLICT when the pack isn't withdrawn. */
+        post: operations["RestorePack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/listing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-480: the pack's listing and what the latest published version shows: pipelines, inputs' schemas, gates, the scope, the hosts its tools and data sources call, and its secrets with who provides them (Viewer+). */
+        get: operations["GetPackListing"];
+        /** FR-480: edit the listing (Owner): visibility, status (listed or unlisted), summary (≤ 160), description (≤ 10,000), up to 5 tags. 400 VALIDATION listing every problem; 409 CONFLICT when withdrawn or the version is stale. */
+        put: operations["UpdatePackListing"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7096,6 +7234,17 @@ export interface components {
          * @enum {unknown}
          */
         NotificationType: "gate_required" | "gate_overdue" | "gate_reminder" | "artifact_ready" | "step_blocked" | "run_failed" | "budget_exceeded" | "review_completed" | "release_completed" | "release_failed" | "rollback" | "release_awaiting_merge" | "deployment_failed" | "preview_ready" | "connection_invalid" | "llm_binding_cleared" | "git_binding_cleared" | "database_provisioning_failed" | "database_expiring" | "migration_failed" | "deployment_target_attention" | "stack_profile_ready" | "tracker_import_failed";
+        /** @description FR-484: an official pack's listing on this instance, published by Tevrin at the product version. */
+        OfficialPackListingDto: {
+            /** Format: uuid */
+            packId: string;
+            slug: string;
+            title: string;
+            visibility: components["schemas"]["PackListingVisibility"];
+            status: components["schemas"]["PackListingStatus"];
+            publisher: string;
+            version: string;
+        };
         /**
          * @description FR-353: a stored outcome score. `score` is the value for `number`, the Brier score for `probability_brier`.
          *                 FR-374: `declared` when it records a declared metric, and `supersededAt` once a later record replaced it.
@@ -7253,6 +7402,79 @@ export interface components {
          * @enum {unknown}
          */
         PackKind: "user" | "official";
+        /**
+         * @description FR-480: what the listing shows from the latest published version, never written by the publisher: the scope,
+         *         the pipelines with their inputs' schemas and gates, the hosts its tools and data sources call (`sendsDataTo` is
+         *         the disclosure line, e.g. "Sends data to: api.acme.test"; `null` when it calls none) and its secrets.
+         */
+        PackListingDetailDto: {
+            scope: string;
+            pipelines: components["schemas"]["PackListingPipelineDto"][];
+            hosts: string[];
+            sendsDataTo: null | string;
+            secrets: components["schemas"]["PackListingSecretDto"][];
+        };
+        /**
+         * @description FR-480, FR-481: a pack's listing. `exists` is false before the first publish or edit (the fields are the defaults
+         *     a first publish stores: private, listed). `latestVersion` and `detail` come from the latest published version
+         *     that isn't withdrawn (`null` when there is none). `version` is the listing's concurrency token.
+         */
+        PackListingDto: {
+            /** Format: uuid */
+            packId: string;
+            slug: null | string;
+            exists: boolean;
+            visibility: components["schemas"]["PackListingVisibility"];
+            status: components["schemas"]["PackListingStatus"];
+            summary: string;
+            description: string;
+            tags: string[];
+            /** Format: date-time */
+            updatedAt: null | string;
+            /** Format: uint32 */
+            version: number;
+            latestVersion: null | string;
+            detail: null | components["schemas"]["PackListingDetailDto"];
+        };
+        /** @description FR-480: a gate of a published pipeline, on stage `stage`. */
+        PackListingGateDto: {
+            stage: string;
+            stageTitle: string;
+            type: string;
+            description: null | string;
+        };
+        /** @description FR-480: an input of a published pipeline; `schema` is its JSON Schema for a `json` input. */
+        PackListingInputDto: {
+            key: string;
+            title: string;
+            format: components["schemas"]["ArtifactFormat"];
+            schema: null | components["schemas"]["JsonElement"];
+        };
+        /** @description FR-480: a published pipeline; `id` is its marketplace id, `&lt;slug&gt;.&lt;key&gt;`. */
+        PackListingPipelineDto: {
+            id: string;
+            key: string;
+            title: string;
+            inputs: components["schemas"]["PackListingInputDto"][];
+            gates: components["schemas"]["PackListingGateDto"][];
+        };
+        /** @description FR-480, FR-522: a secret of the published version: who provides it and the hosts it is sent to (never a value). */
+        PackListingSecretDto: {
+            name: string;
+            description: null | string;
+            providedBy: components["schemas"]["PackSecretProvider"];
+            hosts: string[];
+        };
+        /**
+         * @description FR-480, FR-481 (1.0.0): a listing's state (wire values `listed`, `unlisted`, `withdrawn`).
+         * @enum {unknown}
+         */
+        PackListingStatus: "listed" | "unlisted" | "withdrawn";
+        /**
+         * @description FR-480, §4.108 (1.0.0): who may see a listing (wire values `public`, `private`).
+         * @enum {unknown}
+         */
+        PackListingVisibility: "public" | "private";
         /** @description FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it. */
         PackPipelineDto: {
             id: string;
@@ -7377,6 +7599,28 @@ export interface components {
             message: null | string;
             request: components["schemas"]["PackToolCallDto"];
         };
+        /**
+         * @description FR-479: a published or withdrawn version (immutable except its state). `publishedByName` is the
+         *         publisher's display name (`null` once the account is deleted).
+         */
+        PackVersionDto: {
+            /** Format: uuid */
+            id: string;
+            version: string;
+            state: components["schemas"]["PackVersionState"];
+            contentHash: string;
+            notes: null | string;
+            /** Format: uuid */
+            publishedBy: null | string;
+            publishedByName: null | string;
+            /** Format: date-time */
+            publishedAt: null | string;
+        };
+        /**
+         * @description §4.104: a pack version's state (wire values `draft`, `published`, `withdrawn`).
+         * @enum {unknown}
+         */
+        PackVersionState: "draft" | "published" | "withdrawn";
         /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
         PagedResultOfAdminAgentRunDto: {
             items: components["schemas"]["AdminAgentRunDto"][];
@@ -8813,6 +9057,16 @@ export interface components {
             /** Format: double */
             failureRate: number;
             outcomes: components["schemas"]["PromptOutcomeDto"][];
+        };
+        /**
+         * @description FR-479: publish the current draft as `version` (`x.y.z`, greater than every published version) with
+         *         optional release notes (Markdown, at most 10,000 characters). `slug` is required on the first publish (§4.103) and
+         *         may be omitted or repeated after it; a different one is 400 `VALIDATION`.
+         */
+        PublishPackVersionRequest: {
+            version: null | string;
+            notes: null | string;
+            slug: null | string;
         };
         /** @description A commit on the project branch that isn't on the default branch; `url` links it on GitHub (`null` for Local). */
         PullRequestCommitDto: {
@@ -10299,6 +10553,21 @@ export interface components {
             /** Format: uint32 */
             version: number;
         };
+        /**
+         * @description FR-480: an Owner's listing edit. `visibility` and `status` (`listed` or `unlisted`;
+         *         `withdrawn` is reached by withdrawing the pack) are required; `summary` at most 160 characters, one line;
+         *         `description` Markdown, at most 10,000; at most 5 `tags` (1–30 lower-case letters, digits and hyphens).
+         *         `version`, when sent, must be current (409 `CONFLICT`).
+         */
+        UpdatePackListingRequest: {
+            visibility: null | components["schemas"]["PackListingVisibility"];
+            status: null | components["schemas"]["PackListingStatus"];
+            summary: null | string;
+            description: null | string;
+            tags: null | string[];
+            /** Format: uint32 */
+            version: null | number;
+        };
         /** @description FR-459: replace a pipeline's fields; the key is the route's. */
         UpdatePackPipelineRequest: {
             title: null | string;
@@ -10318,7 +10587,8 @@ export interface components {
             version: number;
         };
         /**
-         * @description FR-455, FR-522, §4.122: describe a secret, say who provides it (only `publisher` until FR-522) and, when
+         * @description FR-455, FR-522, §4.122: describe a secret, say who provides it (`publisher`, `either` or
+         *         `consumer`; a data source's `base` secret must be `publisher`) and, when
          *         `confirmedHosts` is given, replace the hosts its value may be sent to (at most 20).
          */
         UpdatePackSecretRequest: {
@@ -15183,6 +15453,160 @@ export interface operations {
             };
         };
     };
+    ListOfficialPackListings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialPackListingDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UnlistOfficialPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialPackListingDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListOfficialPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialPackListingDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListProjects: {
         parameters: {
             query?: {
@@ -15444,6 +15868,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18788,6 +19221,484 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPackVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackVersionDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PublishPackVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishPackVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackVersionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    WithdrawPackVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackVersionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    WithdrawPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackListingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RestorePack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackListingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPackListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackListingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePackListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePackListingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackListingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

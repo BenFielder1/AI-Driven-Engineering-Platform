@@ -24,6 +24,10 @@ public sealed record UserPackVersion(
     /// <summary>FR-513 (PR 4): the version's rules by key, parsed from its snapshot.</summary>
     public Rules.PackRuleSet Rules { get; init; } = Tevrin.Engine.Runtime.Rules.PackRuleSet.Empty;
 
+    /// <summary>FR-522 (M101): the version's secrets with who provides each, by name order (none in a snapshot written
+    /// before M101, or of a pack without secrets: every secret is then the publisher's).</summary>
+    public IReadOnlyList<UserPackSecret> Secrets { get; init; } = [];
+
     /// <summary>The version's size for the caches: its snapshot's length in characters.</summary>
     public long Size { get; init; }
 
@@ -95,9 +99,19 @@ public sealed record UserPackVersion(
                     r.GetProperty("definition").GetRawText())));
             }
 
+            var secrets = new List<UserPackSecret>();
+            if (root.TryGetProperty("secrets", out var secretList))
+            {
+                secrets.AddRange(secretList.EnumerateArray().Select(s => new UserPackSecret(
+                    s.GetProperty("name").GetString()!,
+                    s.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null,
+                    Tevrin.Engine.Domain.Common.EnumStrings.Parse<UserPackSecretProvider>(s.GetProperty("providedBy").GetString()!))));
+            }
+
             return new UserPackVersion(snapshot.ContentHash, pipelines, prompts, schemas)
             {
                 Tools = tools,
+                Secrets = secrets,
                 Rules = Tevrin.Engine.Runtime.Rules.PackRuleSet.From(rules),
                 Size = snapshot.Json.Length,
             };

@@ -55,6 +55,9 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
     /// <summary>FR-463 <c>pack_versions</c>: immutable snapshots (only <c>state</c> changes).</summary>
     public DbSet<PackVersion> PackVersions => Set<PackVersion>();
 
+    /// <summary>FR-480 (1.0.0, M101): a pack's listing (one per pack).</summary>
+    public DbSet<PackListing> PackListings => Set<PackListing>();
+
     /// <summary>FR-444 <c>engine_project_moves</c>.</summary>
     public DbSet<EngineProjectMove> EngineProjectMoves => Set<EngineProjectMove>();
 
@@ -168,6 +171,8 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
         MapEnum<Engine.Domain.Packs.UserPackPipelineMode>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackRuleType>(configurationBuilder);
         MapEnum<PackVersionState>(configurationBuilder);
+        MapEnum<PackListingVisibility>(configurationBuilder);
+        MapEnum<PackListingStatus>(configurationBuilder);
         MapEnum<Engine.Domain.Pipelines.ArtifactApproval>(configurationBuilder);
         MapEnum<Engine.Domain.Pipelines.CascadeMode>(configurationBuilder);
         MapEnum<Engine.Domain.Pipelines.ToolTier>(configurationBuilder);

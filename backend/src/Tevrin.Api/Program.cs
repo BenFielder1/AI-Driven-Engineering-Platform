@@ -52,6 +52,7 @@ using Tevrin.Infrastructure.Configuration;
 using Tevrin.Infrastructure.MarketData.Alpaca;
 using Tevrin.Infrastructure.MarketData.Polymarket;
 using Tevrin.Packs.Hosting;
+using Tevrin.Platform.Packs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -112,6 +113,7 @@ builder.Services.AddScoped<EngineProjectCreator>(); // FR-441
 builder.Services.AddScoped<Tevrin.Api.Features.Packs.UserPackEditor>(); // FR-452–FR-459
 builder.Services.AddSingleton<Tevrin.Api.Features.Packs.DataSourceTestLimiter>(); // FR-457, FR-516: real-fetch rule tests
 builder.Services.AddDeveloperApps(); // FR-472–FR-475: developer apps, their OpenIddict clients and initial access tokens
+builder.Services.AddTevrinPackPublishing(); // FR-479–FR-481, FR-484: publishing, listings and the official pack sync
 // FR-456 (M91): HTTP tool settings (Tools:Http: DeniedHosts, AllowPrivateNetworks; true in Development).
 builder.Services.Configure<Tevrin.Engine.Runtime.Tools.HttpToolOptions>(builder.Configuration.GetSection(Tevrin.Engine.Runtime.Tools.HttpToolOptions.SectionName));
 
@@ -240,6 +242,7 @@ app.MapBitbucketEndpoints();
 app.MapAdminUserEndpoints();
 app.MapAdminOperationsEndpoints();
 app.MapAdminIntegrationEndpoints();
+app.MapAdminPackEndpoints(); // FR-484
 app.MapProjectEndpoints();
 app.MapEngineProjectEndpoints(); // FR-441
 app.MapUserPackEndpoints(); // FR-452–FR-459

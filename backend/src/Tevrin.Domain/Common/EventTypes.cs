@@ -461,6 +461,21 @@ public static class EventTypes
     /// the token or its hash. Uncategorised: a security record.</summary>
     public const string AppInitialAccessTokenCreated = "APP_INITIAL_ACCESS_TOKEN_CREATED";
 
+    /// <summary>FR-479 (1.0.0): an Owner published a pack version: <c>{packId, slug, version, contentHash, firstPublish}</c>.
+    /// Uncategorised: a publishing record.</summary>
+    public const string PackVersionPublished = "PACK_VERSION_PUBLISHED";
+
+    /// <summary>FR-481 (1.0.0): an Owner or admin withdrew a pack version: <c>{packId, slug, version}</c>. Uncategorised.</summary>
+    public const string PackVersionWithdrawn = "PACK_VERSION_WITHDRAWN";
+
+    /// <summary>FR-481 (1.0.0): an Owner or admin withdrew the whole pack, or its Owner restored it: <c>{packId, slug,
+    /// change}</c> with <c>change</c> <c>withdrawn</c> or <c>restored</c>. Uncategorised.</summary>
+    public const string PackWithdrawn = "PACK_WITHDRAWN";
+
+    /// <summary>FR-480, FR-484 (1.0.0): a listing changed: <c>{packId, slug, visibility, status, tags}</c> (an Owner's
+    /// edit, an admin's unlist or list of an official pack, or a pack's restore). Uncategorised.</summary>
+    public const string PackListingChanged = "PACK_LISTING_CHANGED";
+
     private static readonly Dictionary<EventCategory, IReadOnlyList<string>> ByCategory = new()
     {
         [EventCategory.Transition] = [PhaseChanged],

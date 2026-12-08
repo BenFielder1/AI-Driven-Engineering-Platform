@@ -7,6 +7,7 @@ using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Runtime.Tools;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Security;
+using Tevrin.Platform.Packs;
 
 namespace Tevrin.Api.Features.Packs;
 
@@ -73,18 +74,15 @@ internal sealed partial class UserPackEditor
         return await SavedSecretAsync(projectId, row, "value_set", cancellationToken);
     }
 
-    /// <summary>FR-455, FR-522, §4.122: describes secret <paramref name="name"/> (adding it, without a value, when it is new)
-    /// and, when given, replaces the hosts its value is confirmed for. Until FR-522 only <c>publisher</c> provides a value.</summary>
+    /// <summary>FR-455, FR-522, §4.122: describes secret <paramref name="name"/> (adding it, without a value, when it is new),
+    /// says who provides it (<c>publisher</c>, <c>either</c> or <c>consumer</c>; a data source's <c>base</c> secret stays the
+    /// publisher's: 409 <c>CONFLICT</c>) and, when given, replaces the hosts its value is confirmed for. The description and
+    /// provider are in the snapshot, so a change takes effect in the next published version.</summary>
     public Task<Result<PackSecretDto>> UpdateSecretAsync(Guid projectId, string name, UpdatePackSecretRequest request, CancellationToken cancellationToken) =>
         InPackTransactionAsync(() => UpdateSecretCoreAsync(projectId, name, request, cancellationToken), cancellationToken);
 
     private async Task<Result<PackSecretDto>> UpdateSecretCoreAsync(Guid projectId, string name, UpdatePackSecretRequest request, CancellationToken cancellationToken)
     {
-        if (request.ProvidedBy is { } provider && provider != PackSecretProvider.Publisher)
-        {
-            return Invalid<PackSecretDto>("providedBy", "Only the publisher provides secret values for now; consumer-provided secrets arrive with developer apps.");
-        }
-
         var hosts = PackSecretHosts.Check(request.ConfirmedHosts);
         if (hosts.IsFailure)
         {
@@ -95,6 +93,19 @@ internal sealed partial class UserPackEditor
         if (secret.IsFailure)
         {
             return Result.Failure<PackSecretDto>(secret.Error!);
+        }
+
+        // FR-522: a secret used as a data source's base must stay the publisher's (409 CONFLICT naming the data sources).
+        if (request.ProvidedBy is { } provider && provider != secret.Value.ProvidedBy)
+        {
+            var rules = await db.PackRules.AsNoTracking()
+                .Where(r => r.PackId == secret.Value.PackId && r.Type == UserPackRuleType.Fetch)
+                .Select(r => new UserPackRule(r.Key, r.Type, r.Title, r.Definition, null))
+                .ToListAsync(cancellationToken);
+            if (Platform.Domain.Packs.PackSecretProviderRules.Check(name, UserPackContents.ToEngine(provider), rules) is { } baseSecret)
+            {
+                return Result.Failure<PackSecretDto>(baseSecret);
+            }
         }
 
         secret.Value.ProvidedBy = request.ProvidedBy ?? secret.Value.ProvidedBy;

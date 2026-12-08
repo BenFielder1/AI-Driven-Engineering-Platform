@@ -94,6 +94,7 @@ public static partial class ErrorCodes
         [AppDisabled] = 403,
         [PackSlugTaken] = 409,
         [PackInvalid] = 409,
+        [PackVersionUnavailable] = 409,
         [ImportInvalid] = 400,
         [ToolCallBlocked] = 400,
         [SecretRequired] = 409,

@@ -82,6 +82,17 @@ public static class EngineErrorCodes
     /// <summary>FR-479, §4.103, §6 (409, 1.0.0): the pack slug is in use or reserved.</summary>
     public const string PackSlugTaken = "PACK_SLUG_TAKEN";
 
+    /// <summary>FR-61, FR-479, §6 (400): a version isn't <c>MAJOR.MINOR.PATCH</c> (a pack version also takes no pre-release
+    /// or build tag, §4.104). Declared here from 1.0.0 because the platform's pack rules return it too.</summary>
+    public const string VersionInvalid = "VERSION_INVALID";
+
+    /// <summary>FR-61, FR-479, §6 (409): the version isn't greater than the released one (a pack: than every version it
+    /// has published, §4.104).</summary>
+    public const string VersionNotGreater = "VERSION_NOT_GREATER";
+
+    /// <summary>FR-481, §6 (409, 1.0.0): the pack or the version a run asks for is withdrawn or doesn't exist.</summary>
+    public const string PackVersionUnavailable = "PACK_VERSION_UNAVAILABLE";
+
     /// <summary>FR-466, FR-479, §6 (409, 1.0.0): the pack has validation errors, so it can't run or be published; the
     /// details list the diagnostics.</summary>
     public const string PackInvalid = "PACK_INVALID";

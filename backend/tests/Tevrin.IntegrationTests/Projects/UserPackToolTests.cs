@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Packs;
 using Tevrin.Domain.Common;
+using Tevrin.Domain.Entities;
 using Tevrin.Engine.Runtime.Tools;
 using Tevrin.IntegrationTests.Support;
 
@@ -140,10 +141,10 @@ public sealed class UserPackToolTests(TevrinApiFactory factory)
         Assert.Equal(2, audit.Count);
         Assert.All(audit, payload => Assert.DoesNotContain(SecretValue, payload, StringComparison.Ordinal));
 
-        await Problems.AssertAsync(
-            await fixture.Owner.Client.PatchAsJsonAsync($"{UserPackApi.PackPath(fixture)}/secrets/TOKEN", new { providedBy = "consumer" }, Ct),
-            HttpStatusCode.BadRequest,
-            ErrorCodes.Validation);
+        // FR-522 (M101): a secret may be consumer-provided.
+        var consumer = await fixture.Owner.Client.PatchAsJsonAsync($"{UserPackApi.PackPath(fixture)}/secrets/TOKEN", new { providedBy = "consumer" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, consumer.StatusCode);
+        Assert.Equal(PackSecretProvider.Consumer, (await ProjectApi.ReadAsync<PackSecretDto>(consumer)).ProvidedBy);
         Assert.Equal(HttpStatusCode.NoContent, (await fixture.Owner.Client.DeleteAsync($"{UserPackApi.PackPath(fixture)}/secrets/TOKEN", Ct)).StatusCode);
         var removed = Assert.Single(await ProjectApi.ReadAsync<List<PackSecretDto>>(await fixture.Owner.Client.GetAsync($"{UserPackApi.PackPath(fixture)}/secrets", Ct)));
         Assert.False(removed.HasValue);

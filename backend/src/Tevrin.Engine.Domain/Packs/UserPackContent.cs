@@ -28,7 +28,28 @@ public sealed record UserPackContent
     /// <summary>FR-455: the names of the pack's secrets (never their values). Counted against §4.103's limit; not in the
     /// snapshot.</summary>
     public IReadOnlyList<string> SecretNames { get; init; } = [];
+
+    /// <summary>FR-522 (1.0.0, M101): the pack's secrets with their description and who provides each (never a value). They
+    /// are in the snapshot, so a published version fixes them (§4.104).</summary>
+    public IReadOnlyList<UserPackSecret> Secrets { get; init; } = [];
 }
+
+/// <summary>FR-522, §4.122 (1.0.0): who supplies a pack secret's value for a consumer's run (wire values <c>publisher</c>,
+/// <c>either</c>, <c>consumer</c>). The publisher's own engine project always uses the publisher's value.</summary>
+public enum UserPackSecretProvider
+{
+    /// <summary>The default: the publisher's value is used for every run.</summary>
+    Publisher = 0,
+
+    /// <summary>A consumer's value when they gave one, else the publisher's.</summary>
+    Either = 1,
+
+    /// <summary>A consumer must give their own; the publisher's value is used only in the publisher's own project.</summary>
+    Consumer = 2,
+}
+
+/// <summary>FR-522: a pack secret as a snapshot holds it: its name, description and who provides it. Never its value.</summary>
+public sealed record UserPackSecret(string Name, string? Description, UserPackSecretProvider ProvidedBy);
 
 /// <summary>FR-453: an agent. <see cref="Prompt"/> is Markdown with the engine's placeholders; <see cref="Tools"/> are the
 /// keys of the pack's tools it may call, in the author's order.</summary>
