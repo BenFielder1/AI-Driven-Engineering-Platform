@@ -1,10 +1,10 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Net.Http.Headers;
-using Tevrin.Domain.Apps;
 using Tevrin.Domain.Common;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Infrastructure.Persistence.Apps;
+using Tevrin.Platform.Apps;
+using Tevrin.Platform.Domain.Apps;
 
 namespace Tevrin.Auth.Server;
 

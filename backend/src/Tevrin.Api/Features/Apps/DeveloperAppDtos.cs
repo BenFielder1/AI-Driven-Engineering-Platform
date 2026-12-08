@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using Tevrin.Domain.Apps;
 using Tevrin.Domain.Entities;
+using Tevrin.Platform.Domain.Apps;
 
 namespace Tevrin.Api.Features.Apps;
 

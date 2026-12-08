@@ -18,6 +18,8 @@
     <ProjectReference Include="..\Tevrin.Pack.Sdlc\Tevrin.Pack.Sdlc.csproj" />
     <!-- FR-433: the official packs (coach, careers, studio, forecasting, markets) with their guards, handlers and inputs sources. -->
     <ProjectReference Include="..\Tevrin.Packs.Hosting\Tevrin.Packs.Hosting.csproj" />
+    <!-- SPEC §9.2 (1.0.0): the platform services (developer apps) shared with the auth host. -->
+    <ProjectReference Include="..\Tevrin.Platform\Tevrin.Platform.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -136,13 +136,13 @@ public sealed class ClientRegistrationTests(TevrinApiFactory api) : IAsyncLifeti
         await using (var scope = api.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
-            var hash = Tevrin.Domain.Apps.InitialAccessTokenRules.Hash(expired);
+            var hash = Tevrin.Platform.Domain.Apps.InitialAccessTokenRules.Hash(expired);
             await db.InitialAccessTokens.Where(t => t.TokenHash == hash)
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)), Ct);
         }
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await RegisterAsync(null, Profile)).Status);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await RegisterAsync(Tevrin.Domain.Apps.InitialAccessTokenRules.Format(new byte[32]), Profile)).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RegisterAsync(Tevrin.Platform.Domain.Apps.InitialAccessTokenRules.Format(new byte[32]), Profile)).Status);
         var (status, body) = await RegisterAsync(expired, Profile);
         Assert.Equal(HttpStatusCode.Unauthorized, status);
         Assert.Equal("invalid_token", body.GetProperty("error").GetString());

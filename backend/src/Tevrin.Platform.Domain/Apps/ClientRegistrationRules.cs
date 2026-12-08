@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Tevrin.Domain.Apps;
+namespace Tevrin.Platform.Domain.Apps;
 
 /// <summary>The accepted metadata of an RFC 7591 registration (FR-474).</summary>
 public sealed record ClientRegistrationMetadata(string ClientName, string? ClientUri, string TokenEndpointAuthMethod);

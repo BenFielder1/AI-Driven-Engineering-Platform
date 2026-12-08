@@ -1,4 +1,4 @@
-namespace Tevrin.Auth.Server;
+namespace Tevrin.Platform.Domain.Access;
 
 /// <summary>
 /// FR-470, §4.109, §4.110 (pure): which scopes a client may request at the token endpoint. Each pack has one scope,

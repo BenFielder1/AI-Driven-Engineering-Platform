@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22, opened as #78) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22, merged in #78), then `build/tevrin-1.0.0-marketplace` (PR 6: M101–M105, from `main` e5cbf74, which includes the Next.js 16.5.0 security upgrade, #80) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -175,7 +175,20 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] b. Apps pages (reviewed: 0 Critical, 0 Major, 5 Minor, all fixed)
 - [x] Build PR 5 to `main`: #78 (opened 2026-12-06)
 
-**PR 6 and the release:** see SPEC §12 (M101–M106).
+**PR 6: Marketplace and consumer API** (`build/tevrin-1.0.0-marketplace`)
+
+- [ ] M101 Publishing — FR-479–FR-485, FR-522
+  - [x] 0. `Tevrin.Platform` and `Tevrin.Platform.Domain` (SPEC §9.2); the developer-app rules and store move there (no behaviour change)
+  - [ ] a. Backend: versions, listings, withdraw, official listings, who provides a secret
+  - [ ] b. Backend: invites, verified email, listing visibility (§4.108), marketplace browse
+  - [ ] c. Pages: marketplace, the Publish page, the Account email state, secret settings
+- [ ] M102 Access — FR-486–FR-488, FR-523
+- [ ] M103 Consumer host — FR-489–FR-497, FR-499, FR-501, FR-502, FR-524
+- [ ] M104 App runs and webhooks — FR-498, FR-500
+- [ ] M105 Docs — FR-503–FR-507
+- [ ] Build PR 6 to `main`
+
+**Release:** M106 (SPEC §12), on Ben's confirmation.
 
 ## Decisions
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes

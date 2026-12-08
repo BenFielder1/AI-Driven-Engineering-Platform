@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- SPEC §9.2 (1.0.0): the platform services shared by the hosts (developer apps, access, marketplace, packs) on the one
+       database. The API and the auth host reference it; the auth host reaches the engine only through it (FR-502). -->
+  <PropertyGroup>
+    <RootNamespace>Tevrin.Platform</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tevrin.Platform.Domain\Tevrin.Platform.Domain.csproj" />
+    <ProjectReference Include="..\Tevrin.Engine.Runtime\Tevrin.Engine.Runtime.csproj" />
+    <ProjectReference Include="..\Tevrin.Infrastructure\Tevrin.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

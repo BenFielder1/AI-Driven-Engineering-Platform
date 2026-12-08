@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Tevrin.Domain.Apps;
+using Tevrin.Platform.Domain.Apps;
 
 namespace Tevrin.UnitTests.Apps;
 

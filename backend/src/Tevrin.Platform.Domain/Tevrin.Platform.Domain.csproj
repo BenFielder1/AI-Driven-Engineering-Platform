@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- SPEC §9.2 (1.0.0): the pure rules of developer apps, access, the marketplace and packs (§4.103–§4.115). No EF Core,
+       no ASP.NET Core, no I/O, and of ours only Tevrin.Engine.Domain (architecture test PlatformDependencyTests). -->
+  <PropertyGroup>
+    <RootNamespace>Tevrin.Platform.Domain</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Result, DomainError and EngineErrorCodes. -->
+    <ProjectReference Include="..\Tevrin.Engine.Domain\Tevrin.Engine.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

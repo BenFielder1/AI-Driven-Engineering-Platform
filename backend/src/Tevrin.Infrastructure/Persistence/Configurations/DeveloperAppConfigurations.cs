@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Tevrin.Domain.Apps;
 using Tevrin.Domain.Entities;
 using Tevrin.Infrastructure.Persistence.Identity;
 
@@ -19,9 +18,12 @@ internal sealed class DeveloperAppConfiguration : IEntityTypeConfiguration<Devel
         builder.ToTable("developer_apps");
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Id).ValueGeneratedNever();
-        builder.Property(a => a.Name).HasColumnType("citext").HasMaxLength(DeveloperAppRules.MaxNameLength).IsRequired();
-        builder.Property(a => a.Description).HasMaxLength(DeveloperAppRules.MaxDescriptionLength);
-        builder.Property(a => a.WebsiteUrl).HasMaxLength(DeveloperAppRules.MaxWebsiteUrlLength);
+
+        // The limits of DeveloperAppRules (Tevrin.Platform.Domain), which Infrastructure doesn't reference (SPEC §9.2);
+        // DeveloperAppModelTests checks that they agree.
+        builder.Property(a => a.Name).HasColumnType("citext").HasMaxLength(100).IsRequired();
+        builder.Property(a => a.Description).HasMaxLength(1000);
+        builder.Property(a => a.WebsiteUrl).HasMaxLength(2000);
         builder.Property(a => a.ClientId).HasMaxLength(100).IsRequired();
         builder.Property(a => a.Status).IsRequired();
         builder.Property(a => a.Version).IsConcurrencyToken();

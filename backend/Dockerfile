@@ -33,6 +33,8 @@ COPY src/Tevrin.Pack.Studio/Tevrin.Pack.Studio.csproj src/Tevrin.Pack.Studio/
 COPY src/Tevrin.Pack.Forecasting/Tevrin.Pack.Forecasting.csproj src/Tevrin.Pack.Forecasting/
 COPY src/Tevrin.Pack.Markets/Tevrin.Pack.Markets.csproj src/Tevrin.Pack.Markets/
 COPY src/Tevrin.Packs.Hosting/Tevrin.Packs.Hosting.csproj src/Tevrin.Packs.Hosting/
+COPY src/Tevrin.Platform/Tevrin.Platform.csproj src/Tevrin.Platform/
+COPY src/Tevrin.Platform.Domain/Tevrin.Platform.Domain.csproj src/Tevrin.Platform.Domain/
 RUN dotnet tool restore
 RUN RID="linux-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')" \
  && for project in src/Tevrin.Api/Tevrin.Api.csproj src/Tevrin.Auth/Tevrin.Auth.csproj; do \

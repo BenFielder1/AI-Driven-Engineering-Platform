@@ -2,10 +2,9 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
-using Tevrin.Domain.Common;
 using Tevrin.Engine.Domain.Common;
 
-namespace Tevrin.Domain.Apps;
+namespace Tevrin.Platform.Domain.Apps;
 
 /// <summary>
 /// FR-475 (1.0.0): initial access tokens for dynamic client registration (FR-474). The plain token is
@@ -72,7 +71,7 @@ public static class InitialAccessTokenRules
     public static DomainError? CheckAdd(int liveCount) =>
         liveCount < MaxUnexpiredPerUser
             ? null
-            : new DomainError(ErrorCodes.LimitExceeded, $"You can have at most {MaxUnexpiredPerUser} unexpired initial access tokens.") { Reason = Limit };
+            : new DomainError(EngineErrorCodes.LimitExceeded, $"You can have at most {MaxUnexpiredPerUser} unexpired initial access tokens.") { Reason = Limit };
 
     /// <summary>The token of an <c>Authorization: Bearer …</c> header, or <c>null</c> when there is none.</summary>
     public static string? FromAuthorization(string? authorization)

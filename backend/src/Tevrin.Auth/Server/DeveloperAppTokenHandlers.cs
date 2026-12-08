@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
 using OpenIddict.Server;
-using Tevrin.Domain.Apps;
 using Tevrin.Domain.Entities;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Platform.Domain.Apps;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 using static OpenIddict.Server.OpenIddictServerEvents;
 
@@ -38,7 +38,7 @@ public sealed class DisabledAppHandler(TevrinDbContext db) : IOpenIddictServerHa
             .Where(a => a.ClientId == context.ClientId)
             .Select(a => (DeveloperAppStatus?)a.Status)
             .FirstOrDefaultAsync(context.CancellationToken);
-        if (DeveloperAppRules.IsRefusedAtTokenEndpoint(status))
+        if (DeveloperAppRules.IsRefusedAtTokenEndpoint(status is { } known ? known == DeveloperAppStatus.Disabled : null))
         {
             context.Reject(error: Errors.InvalidClient, description: Description);
         }

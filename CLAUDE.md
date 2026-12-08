@@ -55,6 +55,8 @@ backend/
   src/Tevrin.Engine.Runtime/  YAML loader, pipeline registry, job queue, LLM providers, artifact store, gates, notifications, run log, `AgentStageRunner`
   src/Tevrin.Engine.Api/      generic endpoints (definitions, pipeline runs, timeline, replay, gate inbox) and hub events
   src/Tevrin.Hosting/         shared host setup: JSON console logging with the redacted request scope, OpenTelemetry, ProblemDetails with errorCode, forwarded headers, health endpoints, options validation, security headers; references no Tevrin project
+  src/Tevrin.Platform.Domain/ pure platform rules (§4.103–§4.115): developer apps, initial access tokens, RFC 7591 registration profile, pack scopes; references `Tevrin.Engine.Domain` only (architecture test `PlatformDependencyTests`)
+  src/Tevrin.Platform/        platform services shared by the API and auth hosts (`DeveloperAppStore`, `AddTevrinDeveloperApps()`); references `Tevrin.Platform.Domain`, `Tevrin.Engine.Runtime`, `Tevrin.Infrastructure`
   src/Tevrin.Packs.Hosting/   `AddOfficialPacks()` registers the coach, careers, studio, forecasting and markets packs with their guards, handlers and inputs sources (the SDLC pack registration stays in `Tevrin.Api`); references `Tevrin.Engine.Runtime` and the five packs
   src/Tevrin.Pack.Sdlc/       the SDLC pack: Definitions/sdlc.pipeline.yaml, key constants (`SdlcAgents`, `SdlcArtifacts`, `SdlcGates`, `SdlcJobTypes`), `SdlcPack`
   src/Tevrin.Pack.Coach/      the coach pack (0.8.0): Definitions/, Schemas/, Prompts/, key constants (`CoachAgents`, `CoachArtifacts`, `CoachGates`), `CoachPack` (official packs derive from `EmbeddedPack` in `Tevrin.Engine.Domain`), the `coach.velocity-load-rules` guard (`VelocityLoadRulesGuard`)

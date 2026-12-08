@@ -7,9 +7,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OpenIddict.Abstractions;
 using Tevrin.Auth.Configuration;
-using Tevrin.Auth.Server;
 using Tevrin.Infrastructure;
 using Tevrin.IntegrationTests.Support;
+using Tevrin.Platform.Domain.Access;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace Tevrin.IntegrationTests.AuthServer;

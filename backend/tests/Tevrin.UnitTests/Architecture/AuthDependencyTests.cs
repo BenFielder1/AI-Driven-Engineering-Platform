@@ -32,12 +32,13 @@ public partial class AuthDependencyTests
     }
 
     [Fact]
-    public void FR502_auth_project_references_only_hosting_and_infrastructure()
+    public void FR502_auth_project_references_only_hosting_and_platform()
     {
+        // SPEC §9.2: AUTH → HOSTING & PLAT; Tevrin.Infrastructure comes through Tevrin.Platform.
         var project = XDocument.Load(Path.Combine(SourceRoot(), "Tevrin.Auth", "Tevrin.Auth.csproj"));
 
         Assert.Equal(
-            ["Tevrin.Hosting", "Tevrin.Infrastructure"],
+            ["Tevrin.Hosting", "Tevrin.Platform"],
             project.Descendants("ProjectReference")
                 .Select(e => Path.GetFileNameWithoutExtension(((string?)e.Attribute("Include") ?? string.Empty).Replace((char)92, '/')))
                 .Order(StringComparer.Ordinal));

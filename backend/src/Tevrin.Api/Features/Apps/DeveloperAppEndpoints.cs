@@ -5,11 +5,11 @@ using Npgsql;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Domain.Access;
-using Tevrin.Domain.Apps;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Infrastructure.Persistence.Apps;
+using Tevrin.Platform.Apps;
+using Tevrin.Platform.Domain.Apps;
 
 namespace Tevrin.Api.Features.Apps;
 

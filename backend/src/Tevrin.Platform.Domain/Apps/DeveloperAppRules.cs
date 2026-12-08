@@ -1,17 +1,15 @@
 using System.Buffers.Text;
-using Tevrin.Domain.Common;
-using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
 
-namespace Tevrin.Domain.Apps;
+namespace Tevrin.Platform.Domain.Apps;
 
 /// <summary>The checked and normalised fields of an app (names and text trimmed, blank optional fields <c>null</c>).</summary>
 public sealed record DeveloperAppFields(string Name, string? Description, string? WebsiteUrl);
 
 /// <summary>
 /// FR-472, FR-473 (1.0.0): the pure rules of developer apps: the fields, the 20-app limit, the client id and secret
-/// formats, and who may get a token. SPEC §9.2 puts these in <c>Tevrin.Platform.Domain</c>, which doesn't exist yet; until
-/// it does they live here (PROGRESS M100 decision), next to <see cref="Access.ApiTokenRules"/>.
+/// formats, and who may get a token (SPEC §9.2: <c>Tevrin.Platform.Domain</c>). The entity and its status live in
+/// <c>Tevrin.Domain.Entities</c> (the model is <c>TevrinDbContext</c>'s), so these rules take plain values.
 /// </summary>
 public static class DeveloperAppRules
 {
@@ -95,7 +93,7 @@ public static class DeveloperAppRules
 
         return problems.Count == 0
             ? Result.Success(new DeveloperAppFields(trimmedName, trimmedDescription, trimmedWebsite))
-            : Result.Failure<DeveloperAppFields>(new DomainError(ErrorCodes.Validation, "The app is invalid.") { Details = problems });
+            : Result.Failure<DeveloperAppFields>(new DomainError(EngineErrorCodes.Validation, "The app is invalid.") { Details = problems });
     }
 
     /// <summary>An absolute <c>http</c> or <c>https</c> URL of at most <see cref="MaxWebsiteUrlLength"/> characters.</summary>
@@ -110,15 +108,15 @@ public static class DeveloperAppRules
     public static DomainError? CheckAdd(int currentCount) =>
         currentCount < MaxAppsPerUser
             ? null
-            : new DomainError(ErrorCodes.LimitExceeded, $"You can have at most {MaxAppsPerUser} apps.") { Reason = AppsLimit };
+            : new DomainError(EngineErrorCodes.LimitExceeded, $"You can have at most {MaxAppsPerUser} apps.") { Reason = AppsLimit };
 
     /// <summary>FR-472: 409 <c>CONFLICT</c> when the owner already has an app with this name.</summary>
     public static DomainError NameTaken() =>
-        new(ErrorCodes.Conflict, "You already have an app with this name.") { Field = "name" };
+        new(EngineErrorCodes.Conflict, "You already have an app with this name.") { Field = "name" };
 
     /// <summary>FR-473, §4.110: a disabled app gets <c>invalid_client</c> at the token endpoint. A client with no app row
-    /// (not created through FR-472 or FR-474) is OpenIddict's alone to judge.</summary>
-    public static bool IsRefusedAtTokenEndpoint(DeveloperAppStatus? status) => status == DeveloperAppStatus.Disabled;
+    /// (<paramref name="isDisabled"/> <c>null</c>: not created through FR-472 or FR-474) is OpenIddict's alone to judge.</summary>
+    public static bool IsRefusedAtTokenEndpoint(bool? isDisabled) => isDisabled == true;
 
     /// <summary>FR-476: whether a token issued at <paramref name="now"/> should be written to <c>last_used_at</c>.</summary>
     public static bool ShouldRecordUse(DateTimeOffset? lastUsedAt, DateTimeOffset now) =>

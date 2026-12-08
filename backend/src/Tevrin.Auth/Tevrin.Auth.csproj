@@ -11,7 +11,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Tevrin.Hosting\Tevrin.Hosting.csproj" />
-    <ProjectReference Include="..\Tevrin.Infrastructure\Tevrin.Infrastructure.csproj" />
+    <!-- SPEC §9.2: the platform's rules and services (developer apps, scopes); Tevrin.Infrastructure comes through it. -->
+    <ProjectReference Include="..\Tevrin.Platform\Tevrin.Platform.csproj" />
   </ItemGroup>
 
   <ItemGroup>

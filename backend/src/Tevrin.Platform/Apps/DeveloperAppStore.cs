@@ -2,13 +2,14 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OpenIddict.Abstractions;
-using Tevrin.Domain.Apps;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
+using Tevrin.Infrastructure.Persistence;
+using Tevrin.Platform.Domain.Apps;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
-namespace Tevrin.Infrastructure.Persistence.Apps;
+namespace Tevrin.Platform.Apps;
 
 /// <summary>A new app with its client secret, which is never shown again (FR-473).</summary>
 public sealed record CreatedDeveloperApp(DeveloperApp App, string ClientSecret);

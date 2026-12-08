@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Apps;
 using Tevrin.Api.Features.Tokens;
-using Tevrin.Domain.Apps;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.IntegrationTests.Support;
+using Tevrin.Platform.Domain.Apps;
 
 namespace Tevrin.IntegrationTests.Apps;
 
