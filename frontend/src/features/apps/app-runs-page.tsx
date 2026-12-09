@@ -143,6 +143,9 @@ export function AppRunsPage({ appId }: { appId: string }) {
     }
     return <ErrorState error={app.error} onRetry={() => void app.refetch()} title="The app couldn't load" />
   }
+  if (owner.error) {
+    return <ErrorState error={owner.error} onRetry={owner.retry} title="The app couldn't load" />
+  }
   return (
     <>
       <PageHeader

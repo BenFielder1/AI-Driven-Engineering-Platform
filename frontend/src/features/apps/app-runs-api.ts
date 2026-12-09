@@ -24,6 +24,13 @@ export interface AppRunFilters {
   to?: string
 }
 
+/** `YYYY-MM-DD` → the next day's start in UTC (`2026-12-31` → `2027-01-01T00:00:00Z`): the API's `to` is exclusive. */
+export function nextDayStart(day: string): string {
+  const next = new Date(`${day}T00:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + 1)
+  return `${next.toISOString().slice(0, 10)}T00:00:00Z`
+}
+
 /** FR-500: runs per page ("Load more" follows `nextCursor`). */
 export const APP_RUNS_PAGE_SIZE = 25
 
@@ -37,9 +44,15 @@ export const appRunKeys = {
  * FR-497, FR-500: whether the signed-in user owns the app. `GET /api/apps` lists only the caller's own apps, so an admin
  * reading someone else's app gets `false` (the owner-only routes answer 404 for them).
  */
-export function useOwnsApp(appId: string): { pending: boolean; owns: boolean } {
+export function useOwnsApp(appId: string): { pending: boolean; owns: boolean; error: unknown; retry: () => void } {
   const apps = useApps()
-  return { pending: apps.isPending, owns: apps.data?.some((a) => a.id === appId) === true }
+  return {
+    pending: apps.isPending,
+    owns: apps.data?.some((a) => a.id === appId) === true,
+    // Not knowing whether the user owns the app is an error to retry, not "not the owner".
+    error: apps.isError ? apps.error : null,
+    retry: () => void apps.refetch(),
+  }
 }
 
 /** FR-500: GET /api/apps/{appId}/runs, newest first, filtered, cursor-paged (owner). */
@@ -57,9 +70,9 @@ export function useAppRuns(appId: string, filters: AppRunFilters, enabled = true
               ...(filters.subject ? { subject: filters.subject } : {}),
               ...(filters.status ? { status: filters.status } : {}),
               ...(filters.version ? { version: filters.version } : {}),
-              // Whole UTC days: `from` at its start, `to` at its end.
+              // Whole UTC days: `from` at its start; `to` is exclusive (StartedAt < to), so the start of the next day.
               ...(filters.from ? { from: `${filters.from}T00:00:00Z` } : {}),
-              ...(filters.to ? { to: `${filters.to}T23:59:59.999Z` } : {}),
+              ...(filters.to ? { to: nextDayStart(filters.to) } : {}),
               ...(pageParam ? { cursor: pageParam } : {}),
             },
           },

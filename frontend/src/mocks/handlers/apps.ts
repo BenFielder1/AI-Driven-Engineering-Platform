@@ -40,6 +40,8 @@ export const appsDb = {
   deletedWorkspaces: [] as string[],
   /** The query of every GET /api/apps/{appId}/runs (FR-500), to assert the filters sent. */
   runQueries: [] as Record<string, string>[],
+  /** Test knob: the page size GET /api/apps/{appId}/runs uses instead of the requested `limit` (paging tests). */
+  runPageSize: null as number | null,
 }
 
 export function resetAppsDb() {
@@ -49,6 +51,7 @@ export function resetAppsDb() {
   appsDb.appRuns = []
   appsDb.deletedWorkspaces = []
   appsDb.runQueries = []
+  appsDb.runPageSize = null
   appsDb.initialAccessTokens = new Map()
   appsDb.viaPat = false
 }

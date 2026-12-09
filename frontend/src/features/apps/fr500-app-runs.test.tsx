@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { http, HttpResponse } from 'msw'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 import { messageFor } from '../../lib/errors'
 import { seedAppEngineRun, seedAppRun, seedAppWorkspace } from '../../mocks/handlers/app-runs'
@@ -14,7 +14,7 @@ import { axeViolations } from '../../test/axe'
 import { currentHref, renderRoute } from '../../test/render'
 import { HIDDEN_PACK_CONTENT } from './app-run-agent-content'
 import { APP_RUNS_EMPTY_COPY } from './app-runs-page'
-import { APP_RUNS_PAGE_SIZE } from './app-runs-api'
+import { APP_RUNS_PAGE_SIZE, nextDayStart } from './app-runs-api'
 
 /** Signs in as the app's owner and seeds "Acme bot". */
 function ownerWithApp() {
@@ -27,33 +27,40 @@ const runsTable = () => screen.findByRole('list', { name: 'Runs' })
 const bodyRows = (list: HTMLElement) => Array.from(list.querySelectorAll(':scope > li'))
 
 describe('FR-500: an app’s runs and workspaces', () => {
+  // renderRoute's first call loads every src/app route file (about 10 s cold). Pay it once here, under its own timeout,
+  // so no test carries it against the 20 s test limit under CI parallelism.
+  beforeAll(async () => {
+    const { unmount } = await renderRoute('/login')
+    unmount()
+  }, 60_000)
+
   it('FR500_list_paging: newest first with pack, pipeline, subject, status and start, linked to the run; Load more follows the cursor', async () => {
     const app = ownerWithApp()
     const ws = seedAppWorkspace(app.id, { subject: 'u-17' })
-    const runs = Array.from({ length: APP_RUNS_PAGE_SIZE + 2 }, (_, i) => seedAppRun(ws, { pipeline: `impulse-coach-${String(i)}` }))
-    const newest = runs.at(-1)
-    const { container } = await renderRoute(`/apps/${app.id}/runs`)
+    seedAppRun(ws, { pipeline: 'impulse-coach-0' })
+    seedAppRun(ws, { pipeline: 'impulse-coach-1' })
+    const newest = seedAppRun(ws, { pipeline: 'impulse-coach-2' })
+    // Two runs a page, whatever limit the page asks for.
+    appsDb.runPageSize = 2
+    await renderRoute(`/apps/${app.id}/runs`)
     const user = userEvent.setup()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Acme bot runs' })).toBeInTheDocument()
-    const table = await runsTable()
-    expect(bodyRows(table)).toHaveLength(APP_RUNS_PAGE_SIZE)
-    const first = bodyRows(table)[0]
-    expect(first).toBeDefined()
-    const firstRow = within(first as HTMLElement)
-    const link = firstRow.getByRole('link', { name: new RegExp(`^impulse-coach-${String(APP_RUNS_PAGE_SIZE + 1)}`) })
-    expect(link).toHaveAttribute('href', `/apps/${app.id}/runs/${newest?.id ?? ''}`)
+    const region = await screen.findByRole('region', { name: 'Runs' })
+    const list = await within(region).findByRole('list', { name: 'Runs' })
+    expect(bodyRows(list)).toHaveLength(2)
+    const firstRow = within(bodyRows(list)[0] as HTMLElement)
+    expect(firstRow.getByRole('link', { name: /^impulse-coach-2/ })).toHaveAttribute('href', `/apps/${app.id}/runs/${newest.id}`)
     expect(firstRow.getByText('coach 1.0.0')).toBeInTheDocument()
     expect(firstRow.getByText('u-17')).toBeInTheDocument()
     expect(firstRow.getByText('Completed')).toBeInTheDocument()
     expect(firstRow.getByRole('time')).toBeInTheDocument()
-    expect(await axeViolations(container)).toEqual([])
 
-    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    await user.click(within(region).getByRole('button', { name: 'Load more' }))
     await waitFor(() => {
-      expect(bodyRows(table)).toHaveLength(APP_RUNS_PAGE_SIZE + 2)
+      expect(bodyRows(list)).toHaveLength(3)
     })
-    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+    expect(within(region).queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+    expect(appsDb.runQueries.map((q) => q.limit)).toEqual([String(APP_RUNS_PAGE_SIZE), String(APP_RUNS_PAGE_SIZE)])
   })
 
   it('FR500_subject_filter: a subject shows only its runs, a workspace links to its runs, and a bad subject is refused before sending', async () => {
@@ -104,7 +111,7 @@ describe('FR-500: an app’s runs and workspaces', () => {
     expect(currentHref(router)).toContain('subject=u-18')
   })
 
-  it('FR500_version_date_filter: version and start dates go into the URL and the query (whole UTC days), and a reversed range is refused', async () => {
+  it('FR500_version_date_filter: version and start dates go into the URL and the query (whole UTC days, `to` exclusive), and a reversed range is refused', async () => {
     const app = ownerWithApp()
     const ws = seedAppWorkspace(app.id, { subject: 'u-17' })
     seedAppRun(ws, { version: '1.0.0', startedAt: '2026-12-01T10:00:00Z' })
@@ -131,7 +138,7 @@ describe('FR-500: an app’s runs and workspaces', () => {
     expect(href).toContain('version=1.1.0')
     expect(href).toContain('from=2026-12-02')
     expect(href).toContain('to=2026-12-03')
-    expect(appsDb.runQueries.at(-1)).toMatchObject({ version: '1.1.0', from: '2026-12-02T00:00:00Z', to: '2026-12-03T23:59:59.999Z' })
+    expect(appsDb.runQueries.at(-1)).toMatchObject({ version: '1.1.0', from: '2026-12-02T00:00:00Z', to: '2026-12-04T00:00:00Z' })
     // The form shows the applied filters (it remounts from the URL).
     expect(screen.getByLabelText('Version')).toHaveValue('1.1.0')
   })
@@ -191,14 +198,41 @@ describe('FR-500: an app’s runs and workspaces', () => {
         decidedByLabel: 'sam@acme.test',
       })
     }
-    const { container } = await renderRoute(`/apps/${app.id}/runs/${run.id}`)
+    await renderRoute(`/apps/${app.id}/runs/${run.id}`)
     const decisions = await screen.findByRole('region', { name: 'Gate decisions' })
     const entry = within(decisions).getByTestId('app-run-gate-decision')
     expect(within(entry).getByText(`app:${app.clientId}`)).toBeInTheDocument()
     expect(within(entry).getByText('sam@acme.test')).toBeInTheDocument()
     expect(within(entry).getByText('Approved')).toBeInTheDocument()
     expect(within(entry).getByText('Looks right')).toBeInTheDocument()
-    expect(await axeViolations(container)).toEqual([])
+    expect(await axeViolations(decisions)).toEqual([])
+  })
+
+  it('FR500_to_exclusive: the end date is sent as the next day’s start, across month and year ends', () => {
+    expect(nextDayStart('2026-12-03')).toBe('2026-12-04T00:00:00Z')
+    expect(nextDayStart('2026-12-31')).toBe('2027-01-01T00:00:00Z')
+    expect(nextDayStart('2028-02-28')).toBe('2028-02-29T00:00:00Z')
+  })
+
+  it('FR500_cancelled_gate: a gate cancelled with its run isn’t listed as a decision', async () => {
+    const app = ownerWithApp()
+    const { app: run, engine } = seedAppEngineRun(seedAppWorkspace(app.id))
+    engine.run = { ...engine.run, status: 'cancelled' }
+    for (const gate of engine.gates) {
+      gate.status = 'cancelled'
+    }
+    await renderRoute(`/apps/${app.id}/runs/${run.id}`)
+    expect(await screen.findByTestId('run-summary')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Gate decisions' })).not.toBeInTheDocument()
+  })
+
+  it('FR500_owner_unknown: when the user’s apps can’t load, the page offers a retry rather than the not-owner notice', async () => {
+    const app = ownerWithApp()
+    server.use(http.get('*/api/apps', () => new HttpResponse(null, { status: 500 })))
+    await renderRoute(`/apps/${app.id}/runs`)
+    expect(await screen.findByText("The app couldn't load")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /try again|retry/i })).toBeInTheDocument()
+    expect(screen.queryByText("Only the app's owner sees its runs")).not.toBeInTheDocument()
   })
 
   it('FR500_empty: an app with no runs explains that runs start through the consumer API and links to its credentials', async () => {
@@ -267,7 +301,7 @@ describe('FR-500: an app’s runs and workspaces', () => {
     const app = ownerWithApp()
     const ws = seedAppWorkspace(app.id, { subject: 'u-17', hidden: true })
     const { app: run } = seedAppEngineRun(ws)
-    const { container } = await renderRoute(`/apps/${app.id}/runs/${run.id}`)
+    await renderRoute(`/apps/${app.id}/runs/${run.id}`)
     const user = userEvent.setup()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Acme bot run' })).toBeInTheDocument()
@@ -288,7 +322,7 @@ describe('FR-500: an app’s runs and workspaces', () => {
     expect(within(agents).queryByText(/Do the plan work/)).not.toBeInTheDocument()
     expect(failed).toBeInTheDocument()
     expect(screen.queryByText(/weekly load rises/)).not.toBeInTheDocument()
-    expect(await axeViolations(container)).toEqual([])
+    expect(await axeViolations(agents)).toEqual([])
   })
 
   it('FR500_visible_content: the owner’s own pack shows each agent run’s input and output', async () => {

@@ -146,6 +146,9 @@ export function AppRunDetailPage({ appId, runId }: { appId: string; runId: strin
     }
     return <ErrorState error={app.error} onRetry={() => void app.refetch()} title="The app couldn't load" />
   }
+  if (owner.error) {
+    return <ErrorState error={owner.error} onRetry={owner.retry} title="The app couldn't load" />
+  }
   return (
     <>
       <PageHeader title={`${app.data.name} run`} actions={<BackToRuns appId={appId} />} className="mb-6" />

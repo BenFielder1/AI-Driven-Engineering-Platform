@@ -143,13 +143,14 @@ export const appRunHandlers = [
     const matching = appsDb.appRuns
       .filter((r) => r.appId === app.id)
       .filter((r) => (workflow === null || r.workflow === workflow) && (subject === null || r.subject === subject) && (status === null || r.status === status))
-      .filter((r) => (version === null || r.version === version) && (from === null || r.startedAt >= from) && (to === null || r.startedAt <= to))
+      .filter((r) => (version === null || r.version === version) && (from === null || Date.parse(r.startedAt) >= Date.parse(from)) && (to === null || Date.parse(r.startedAt) < Date.parse(to)))
       .sort((x, y) => y.startedAt.localeCompare(x.startedAt))
     const cursor = q.get('cursor')
     const start = cursor === null ? 0 : matching.findIndex((r) => r.id === cursor) + 1
     if (cursor !== null && start === 0) return invalid('cursor', 'cursor must be a nextCursor from a previous page.')
-    const items = matching.slice(start, start + limit)
-    const more = start + limit < matching.length
+    const size = appsDb.runPageSize ?? limit
+    const items = matching.slice(start, start + size)
+    const more = start + size < matching.length
     return HttpResponse.json<Schemas['AppRunListDto']>({ items: items.map(toRunDto), nextCursor: more ? (items.at(-1)?.id ?? null) : null })
   }),
 

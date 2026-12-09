@@ -37,6 +37,8 @@ export function CancelAppRun({ appId, run }: { appId: string; run: PipelineRun }
         queryClient.invalidateQueries({ queryKey: engineKeys.run(run.id) }),
         queryClient.invalidateQueries({ queryKey: engineKeys.projectRuns(run.projectId) }),
         queryClient.invalidateQueries({ queryKey: appRunKeys.allRuns(appId) }),
+        // The run's pending gates are cancelled with it.
+        queryClient.invalidateQueries({ queryKey: engineKeys.gateInboxAll() }),
       ]),
   })
 
@@ -101,7 +103,8 @@ export function CancelAppRun({ appId, run }: { appId: string; run: PipelineRun }
  */
 export function AppRunGateDecisions({ runId, labels }: { runId: string; labels: DefinitionLabels }) {
   const gates = useRunGates(runId)
-  const decided = (gates.data ?? []).filter((g) => g.status !== 'pending')
+  // A cancelled gate wasn't decided: it ended with its run.
+  const decided = (gates.data ?? []).filter((g) => g.status === 'approved' || g.status === 'rejected')
   if (decided.length === 0) {
     return null
   }
@@ -112,7 +115,7 @@ export function AppRunGateDecisions({ runId, labels }: { runId: string; labels: 
           <li key={gate.id} className="flex flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0" data-testid="app-run-gate-decision">
             <p className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{labels.gate(gate.id, gate.type)}</span>
-              <Badge tone={gate.status === 'approved' ? 'success' : gate.status === 'rejected' ? 'danger' : 'neutral'}>
+              <Badge tone={gate.status === 'approved' ? 'success' : 'danger'}>
                 {gateStatusLabels[gate.status]}
               </Badge>
             </p>
