@@ -74,7 +74,8 @@ check "App route + FR-99 headers" "/login" '200' '' \
 check "Dynamic route" "/projects/00000000-0000-0000-0000-000000000000" '200' '<html' || fail=1
 check "API readiness (via proxy)" "/api/health/ready" '200' '"status"' || fail=1
 SMOKE_TIMEOUT="$TIMEOUT" bash "$(dirname "${BASH_SOURCE[0]}")/smoke-auth.sh" "$AUTH_URL" "$AUTH_ISSUER" || fail=1
-SMOKE_TIMEOUT="$TIMEOUT" SMOKE_CONSUMER_AUTH_URL="${SMOKE_CONSUMER_AUTH_URL:-$AUTH_URL}" \n  bash "$(dirname "${BASH_SOURCE[0]}")/smoke-consumer.sh" "$CONSUMER_URL" || fail=1
+SMOKE_TIMEOUT="$TIMEOUT" SMOKE_CONSUMER_AUTH_URL="${SMOKE_CONSUMER_AUTH_URL:-$AUTH_URL}" \
+  bash "$(dirname "${BASH_SOURCE[0]}")/smoke-consumer.sh" "$CONSUMER_URL" || fail=1
 
 if [[ $fail -ne 0 ]]; then
   echo "Smoke test FAILED. Try: kubectl --context docker-desktop -n tevrin get pods,svc; ... logs deploy/web; ... logs deploy/api; ... logs deploy/auth; ... logs deploy/consumer-api" >&2

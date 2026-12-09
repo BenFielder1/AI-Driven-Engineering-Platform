@@ -347,7 +347,9 @@ jobs:
           # needs_domain SERVICE URL FR STEP: SERVICE must have a public domain; URL's host is expected among them.
           needs_domain() {
             local service="$1" url="$2" fr="$3" where="$4" names msg
-            names="$(public_names "$service domains" railway domain list --service "$service" --environment "$DEPLOY_ENV" --json)"
+            # Called after `||` below, where set -e is off: a failed listing must still fail the step.
+            names="$(public_names "$service domains" railway domain list --service "$service" --environment "$DEPLOY_ENV" --json)" || exit 1
+            [ -n "$names" ] || { echo "::error::couldn't list $service's domains"; exit 1; }
             if [ "$names" = "[]" ]; then
               msg="$service has no public domain. Add the custom domain ${url#https://} (target port 8080) in Railway: $service -> Settings -> Networking, and its DNS record (deploy/railway/README.md, $where)."
               echo "::error::$msg"
@@ -359,8 +361,8 @@ jobs:
             fi
             echo "PASS  $service has a public domain: $names"
           }
-          [ "$AUTH_ENABLED" != true ] || needs_domain auth "$AUTH_URL" FR-478 "step 8"
-          [ "$CONSUMER_ENABLED" != true ] || needs_domain consumer-api "$CONSUMER_URL" FR-501 "step 10"
+          if [ "$AUTH_ENABLED" = true ]; then needs_domain auth "$AUTH_URL" FR-478 "step 8"; fi
+          if [ "$CONSUMER_ENABLED" = true ]; then needs_domain consumer-api "$CONSUMER_URL" FR-501 "step 10"; fi
 
       - name: Smoke test (FR-111)
         if: steps.configured.outputs.ok == 'true'
