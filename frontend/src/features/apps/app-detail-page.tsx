@@ -19,7 +19,7 @@ import { useDocumentTitle } from '../../lib/use-document-title'
 import { cn } from '../../lib/utils'
 import { AppDetailsForm } from './app-details-form'
 import { appStatusLabels, appStatusTones, SECRET_ENV_VAR, tokenRequestSnippet } from './app-rules'
-import { appKeys, useApp, useDeleteApp, useRotateAppSecret, useSetAppStatus, type DeveloperAppDetail, type DeveloperAppSecret } from './apps-api'
+import { appKeys, useApp, useApps, useDeleteApp, useRotateAppSecret, useSetAppStatus, type DeveloperAppDetail, type DeveloperAppSecret } from './apps-api'
 import { CopyField, ShownOnce } from './copy-field'
 import { AppLlmStatus } from './app-llm-status'
 import { InitialAccessTokenPanel } from './initial-access-token-panel'
@@ -114,6 +114,8 @@ const confirmCopy: Record<PendingAction, { title: string; label: string; pending
  */
 export function AppDetailPage({ appId }: { appId: string }) {
   const app = useApp(appId)
+  // FR-497: the LLM binding is owner-only (an admin may read another user's app): GET /api/apps lists only the caller's own.
+  const ownsApp = useApps().data?.some((a) => a.id === appId) === true
   const rotate = useRotateAppSecret(appId)
   const setStatus = useSetAppStatus(appId)
   const remove = useDeleteApp(appId)
@@ -221,7 +223,7 @@ export function AppDetailPage({ appId }: { appId: string }) {
         )}
 
         <ConnectSection app={current} />
-        <AppLlmStatus appId={appId} />
+        {ownsApp && <AppLlmStatus appId={appId} />}
         <section aria-labelledby="app-workflows-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
           <h2 id="app-workflows-title" className="text-lg">
             Workflows

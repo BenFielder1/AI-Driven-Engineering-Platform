@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { describe, expect, it } from 'vitest'
 
+import { messageFor } from '../../lib/errors'
 import { seedAppLlm } from '../../mocks/handlers/app-llm'
 import { appsDb, seedApp } from '../../mocks/handlers/apps'
 import { seedUser, signInAs } from '../../mocks/handlers/auth'
@@ -126,11 +127,64 @@ describe('FR-497: the app’s LLM binding', () => {
   })
 
   it('FR497_unusable: a binding whose connection is gone shows the usable:false warning, on Settings and the overview', async () => {
-    const { form } = await openSettings((_, appId) => {
+    const { form, user } = await openSettings((_, appId) => {
       seedAppLlm(appId, { provider: 'anthropic', model: 'claude-opus-5-5', credentialId: 'deleted-connection' })
     })
     expect(within(form).getByText("Runs can't start with this binding")).toBeInTheDocument()
     expect(within(form).getByTestId('app-llm-current')).toHaveTextContent('Runs use Anthropic/claude-opus-5-5')
+
+    await user.click(screen.getByRole('link', { name: 'Back to the app' }))
+    const status = await screen.findByRole('region', { name: 'LLM' })
+    const alert = await within(status).findByRole('status')
+    expect(alert).toHaveTextContent('Runs use Anthropic/claude-opus-5-5')
+    expect(alert).toHaveTextContent("Its Anthropic connection is missing or can't be used, so runs are refused with PROVIDER_NOT_CONFIGURED.")
+    expect(within(status).getByRole('link', { name: 'Change the LLM' })).toBeInTheDocument()
+  })
+
+  it('FR497_not_found: a 404 without a credentialId error (the app is gone) shows the generic copy, not the connection copy', async () => {
+    server.use(http.put('*/api/apps/:appId/llm', () => problem(404, 'NOT_FOUND', 'The app was not found.')))
+    const { form, user } = await openSettings()
+    await user.selectOptions(within(form).getByLabelText('Provider'), 'ollama')
+    await user.click(within(form).getByRole('button', { name: 'Save LLM binding' }))
+    expect(await within(form).findByText(messageFor('NOT_FOUND'))).toBeInTheDocument()
+    expect(within(form).queryByText(/That connection no longer exists/)).not.toBeInTheDocument()
+  })
+
+  it('FR497_not_found_connection: a 404 naming credentialId shows the connection copy on that field', async () => {
+    server.use(
+      http.put('*/api/apps/:appId/llm', () =>
+        problem(404, 'NOT_FOUND', 'The connection was not found.', { errors: { credentialId: ['The connection was not found.'] } }),
+      ),
+    )
+    const { form, user } = await openSettings((ownerId) => {
+      seedCredential({ userId: ownerId, provider: 'anthropic', label: 'Work key' })
+    })
+    await user.selectOptions(within(form).getByLabelText('Provider'), 'anthropic')
+    await user.click(within(form).getByRole('button', { name: 'Save LLM binding' }))
+    const copy = 'That connection no longer exists. Choose another, or add one in Connections.'
+    expect(await within(form).findAllByText(copy)).not.toHaveLength(0)
+  })
+
+  it('FR497_admin_not_owner: an admin reading another user’s app sees no LLM section and never calls the owner-only route', async () => {
+    let llmCalls = 0
+    server.use(
+      http.get('*/api/apps/:appId/llm', () => {
+        llmCalls += 1
+        return problem(404, 'NOT_FOUND', 'The app was not found.')
+      }),
+    )
+    const other = seedUser({ name: 'Grace' })
+    signInAs({ systemRole: 'admin', name: 'Ada' })
+    const app = seedApp({ name: 'Grace bot', ownerId: other.id })
+    await renderRoute(`/apps/${app.id}`)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Grace bot' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Credentials and endpoints' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByText(/^Loading\b/)).not.toBeInTheDocument()
+    })
+    expect(screen.queryByRole('region', { name: 'LLM' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /the LLM$/ })).not.toBeInTheDocument()
+    expect(llmCalls).toBe(0)
   })
 
   it('FR497_clear: Clear binding asks first, sends all nulls and shows the refusal note again', async () => {

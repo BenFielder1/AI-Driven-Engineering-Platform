@@ -281,6 +281,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 - 2026-12-09 — M103a/c: the consumer host's §4.111 challenges: no token → bare `Bearer`; an invalid token and `APP_DISABLED` → `error="invalid_token"`; `INSUFFICIENT_SCOPE` and `ACCESS_REVOKED` → `error="insufficient_scope", scope="pack:<slug>"`. Unauthenticated `/v1` calls are rate-limited per IP; 413 maps to `VALIDATION`; an unknown or unpublished `?version=` is 404; discover reports each secret's `state` beside `set`; responses are `no-store`; ready means the database and the official definitions loaded. Settings: `Auth:MetadataAddress`, `Auth:AllowHttpMetadata`, `Consumer:Limits:RequestsPerMinute` (120). Deploy: D-1.0.0-63 — Claude — SPEC updated: D-1.0.0-63; the rest at M105
 
+- 2026-12-09 — M103d: the app's name stays editable on the app overview rather than on `/apps/{appId}/settings` (§7 lists it on Settings); Settings holds the LLM binding. The LLM section and its link show only to the owner (admins can read the overview, `/llm` is owner-only) — Claude — SPEC §7 to update at M105
+
 ## Manual checks (Ben)
 
 - PR 5, after the merge: set the GitHub environment variable `AUTH_ENABLED=true` on `preview`, run Deploy for `preview`, and check its job summary (auth deployed between api and web, the discovery `issuer` smoke test). Then the same for `production` when you choose.

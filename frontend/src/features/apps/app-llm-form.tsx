@@ -43,6 +43,8 @@ const schema = z
 
 type Values = z.infer<typeof schema>
 
+const namesCredential = (fieldErrors: Record<string, string[]>) => Object.keys(fieldErrors).some((k) => k.toLowerCase() === 'credentialid')
+
 export const appLlmFieldIds = { provider: 'app-llm-provider', model: 'app-llm-model', credentialId: 'app-llm-connection' } as const
 
 /** The form's values for a saved binding: a provider turned off on this server, or a connection no longer offered, is ''. */
@@ -92,6 +94,7 @@ function LlmBindingForm({ appId, binding, providers }: { appId: string; binding:
     register,
     handleSubmit,
     setError,
+    clearErrors,
     setValue,
     reset,
     control,
@@ -123,7 +126,8 @@ function LlmBindingForm({ appId, binding, providers }: { appId: string; binding:
           saved(next, 'LLM binding saved.')
         },
         onError: (error) => {
-          if (isApiError(error, 'CREDENTIAL_NOT_OWNER') || isApiError(error, 'NOT_FOUND')) {
+          // A 404 is the connection only when it names the field; otherwise the app itself is gone (generic copy).
+          if (isApiError(error, 'CREDENTIAL_NOT_OWNER') || (isApiError(error, 'NOT_FOUND') && namesCredential(error.fieldErrors))) {
             setError('credentialId', { type: 'server', message: errorMessage(error, 'appLlmBinding') })
             return
           }
@@ -133,7 +137,7 @@ function LlmBindingForm({ appId, binding, providers }: { appId: string; binding:
           }
           const unmatched = applyFieldErrors(error, setError, ['provider', 'model', 'credentialId'])
           const matched = isApiError(error, 'VALIDATION') && Object.keys(error.fieldErrors).length > unmatched.length
-          setServerErrors(unmatched.length > 0 ? unmatched : matched ? [] : [errorMessage(error, 'appLlmBinding')])
+          setServerErrors(unmatched.length > 0 ? unmatched : matched ? [] : [errorMessage(error, isApiError(error, 'NOT_FOUND') ? undefined : 'appLlmBinding')])
         },
       },
     )
@@ -193,6 +197,7 @@ function LlmBindingForm({ appId, binding, providers }: { appId: string; binding:
                 void providerField.onChange(e)
                 const next = providers.find((p) => p.provider === e.target.value)
                 if (next) {
+                  clearErrors(['model', 'credentialId'])
                   setValue('model', initialModel(next))
                   setValue('credentialId', needsConnection(next.provider) ? (next.connections[0]?.id ?? '') : '')
                 }
