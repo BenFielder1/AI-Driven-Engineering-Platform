@@ -77,6 +77,27 @@ public sealed class AppAccessTokenTests(TevrinApiFactory api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FR486_S4_108_turning_the_listing_private_makes_an_uninvited_owners_token_request_invalid_scope()
+    {
+        var domain = $"{Guid.NewGuid():N}.test";
+        var (fixture, slug) = await PublishedAsync(api);
+        await ProjectApi.ReadAsync<List<PackInviteDto>>(await fixture.Owner.Client.PostAsJsonAsync(Invites(fixture), new { emails = new[] { $"ana@{domain}" } }, Ct));
+        using var ana = await ApiSession.RegisterAsync(api, $"ana@{domain}");
+        using var eve = await ApiSession.RegisterAsync(api, $"eve@other-{domain}");
+        await VerifyAsync(api, ana);
+        var anaApp = await CreateAppAsync(ana);
+        var eveApp = await CreateAppAsync(eve);
+        await GrantAsync(ana, anaApp.App.Id, slug);
+        await GrantAsync(eve, eveApp.App.Id, slug);
+        var scope = ScopeRequestRules.PackScope(slug);
+
+        await ProjectApi.ReadAsync<PackListingDto>(await fixture.Owner.Client.PutAsJsonAsync(Listing(fixture), new { visibility = "private", status = "listed" }, Ct));
+
+        Assert.Equal((HttpStatusCode.BadRequest, "invalid_scope", null), await TokenAsync(eveApp.App.ClientId, eveApp.ClientSecret, scope));
+        Assert.Equal((HttpStatusCode.OK, null, scope), await TokenAsync(anaApp.App.ClientId, anaApp.ClientSecret, scope));
+    }
+
+    [Fact]
     public async Task FR482_removing_the_owners_email_from_the_invite_list_makes_the_next_token_request_invalid_scope()
     {
         var domain = $"{Guid.NewGuid():N}.test";

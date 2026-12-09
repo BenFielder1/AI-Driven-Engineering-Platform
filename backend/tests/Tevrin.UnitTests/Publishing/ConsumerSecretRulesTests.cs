@@ -132,16 +132,21 @@ public sealed class ConsumerSecretRulesTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("line\nbreak")]
-    [InlineData("café")]
+    [InlineData("café-latte-1")]
     public void FR523_a_value_is_printable_ascii(string value) =>
         Assert.Equal(ConsumerSecretRules.ValueField, ConsumerSecretRules.CheckSet(value, false, ["api.acme.test"], Api).Error!.Field);
 
     [Fact]
-    public void FR523_a_value_is_at_most_4000_characters_and_only_its_last_4_are_kept_to_show()
+    public void FR523_a_value_is_8_to_4000_characters_so_its_last_4_shown_are_never_the_whole_value()
     {
+        Assert.True(ConsumerSecretRules.CheckSet(new string('a', ConsumerSecretRules.MinValueLength), false, [], []).IsSuccess);
+        var tooShort = ConsumerSecretRules.CheckSet(new string('a', ConsumerSecretRules.MinValueLength - 1), false, [], []);
+        Assert.Equal((ErrorCodes.Validation, ConsumerSecretRules.ValueField), (tooShort.Error!.Code, tooShort.Error.Field));
+        Assert.Contains("at least 8", tooShort.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(ConsumerSecretRules.ValueField, ConsumerSecretRules.CheckSet("abcd", false, [], []).Error!.Field);
         Assert.True(ConsumerSecretRules.CheckSet(new string('a', ConsumerSecretRules.MaxValueLength), false, [], []).IsSuccess);
         Assert.True(ConsumerSecretRules.CheckSet(new string('a', ConsumerSecretRules.MaxValueLength + 1), false, [], []).IsFailure);
         Assert.Equal("cdef", ConsumerSecretRules.Last4("sk-live-0123456789abcdef"));
-        Assert.Equal("abc", ConsumerSecretRules.Last4("abc"));
+        Assert.Equal("5678", ConsumerSecretRules.Last4("12345678"));
     }
 }

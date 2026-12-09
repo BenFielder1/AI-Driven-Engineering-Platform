@@ -179,12 +179,14 @@ public static class AppAccessRules
         return activeGrants >= MaxActiveGrants ? AccessRequestOutcome.LimitExceeded : AccessRequestOutcome.Granted;
     }
 
-    /// <summary>§4.111 checks 4 and 6: whether an app with grant <paramref name="state"/> may use a pack right now. The
-    /// consumer API runs its scope check (5) between the two refusals: <see cref="ConsumerAccessDecision.NotFound"/> first,
-    /// then the scope, then <see cref="ConsumerAccessDecision.Revoked"/>.</summary>
-    public static ConsumerAccessDecision Consumer(AccessState? state, bool packWithdrawn) =>
+    /// <summary>§4.111 checks 4 and 6: whether an app with grant <paramref name="state"/> may use a pack right now: an active
+    /// grant, a pack that isn't withdrawn, and a listing the app's owner may still see (§4.108; <paramref name="ownerSeesListing"/>),
+    /// so an owner who loses sight loses access even if a revocation was missed. The consumer API runs its scope check (5)
+    /// between the two refusals: <see cref="ConsumerAccessDecision.NotFound"/> first, then the scope, then
+    /// <see cref="ConsumerAccessDecision.Revoked"/>.</summary>
+    public static ConsumerAccessDecision Consumer(AccessState? state, bool packWithdrawn, bool ownerSeesListing) =>
         state is null ? ConsumerAccessDecision.NotFound
-        : state == AccessState.Active && !packWithdrawn ? ConsumerAccessDecision.Allowed
+        : state == AccessState.Active && !packWithdrawn && ownerSeesListing ? ConsumerAccessDecision.Allowed
         : ConsumerAccessDecision.Revoked;
 
     /// <summary>The error a refused request answers with, or <c>null</c> when it succeeds.</summary>

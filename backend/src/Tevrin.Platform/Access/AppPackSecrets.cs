@@ -31,7 +31,7 @@ public sealed record AppPackSecretView(
 /// secrets take one (a <c>publisher</c> secret is 400 <c>VALIDATION</c>). A value is stored as Data Protection ciphertext
 /// under its own purpose (<see cref="SecretPurposes.AppPackSecret"/>) with its last 4 characters, never returned or logged,
 /// and confirmed for the hosts listed when it was saved (<see cref="ConsumerSecretRules.CheckSet"/>). The app needs a grant
-/// for the pack in any state (values survive removal); deleting the app deletes them. Each change locks the app row and
+/// for the pack in any state (values survive removal) and its owner must still see the listing (§4.108); deleting the app deletes them. Each change locks the app row and
 /// writes an audit event naming the secret, never the value. The endpoints check the owner and the browser session.
 /// </summary>
 public sealed class AppPackSecrets(TevrinDbContext db, ISecretProtectors protectors, TimeProvider time)
@@ -40,7 +40,7 @@ public sealed class AppPackSecrets(TevrinDbContext db, ISecretProtectors protect
     public async Task<Result<IReadOnlyList<AppPackSecretView>>> ListAsync(DeveloperApp app, string slug, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(app);
-        var context = await ContextAsync(app, slug, cancellationToken);
+        var context = await ContextAsync(app, slug, lockPack: false, cancellationToken);
         if (context.IsFailure)
         {
             return Result.Failure<IReadOnlyList<AppPackSecretView>>(context.Error!);
@@ -64,7 +64,7 @@ public sealed class AppPackSecrets(TevrinDbContext db, ISecretProtectors protect
     {
         ArgumentNullException.ThrowIfNull(app);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var context = await ContextAsync(app, slug, cancellationToken);
+        var context = await ContextAsync(app, slug, lockPack: true, cancellationToken);
         if (context.IsFailure)
         {
             return Result.Failure<AppPackSecretView>(context.Error!);
@@ -82,7 +82,11 @@ public sealed class AppPackSecrets(TevrinDbContext db, ISecretProtectors protect
             return Result.Failure<AppPackSecretView>(publisherOnly);
         }
 
-        await AccessLocks.AppsAsync(db, [app.Id], cancellationToken);
+        if (await AccessLocks.AppsAsync(db, [app.Id], cancellationToken) == 0)
+        {
+            return Result.Failure<AppPackSecretView>(new DomainError(ErrorCodes.NotFound, "This app has no access to that workflow."));
+        }
+
         var row = await db.AppPackSecrets.FirstOrDefaultAsync(s => s.AppId == app.Id && s.PackId == pack.Id && s.Name == name, cancellationToken);
         var hosts = ConsumerSecretRules.CheckSet(value, row is not null, confirmHosts, secret.Hosts);
         if (hosts.IsFailure)
@@ -117,7 +121,7 @@ public sealed class AppPackSecrets(TevrinDbContext db, ISecretProtectors protect
     {
         ArgumentNullException.ThrowIfNull(app);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var context = await ContextAsync(app, slug, cancellationToken);
+        var context = await ContextAsync(app, slug, lockPack: true, cancellationToken);
         if (context.IsFailure)
         {
             return Result.Failure(context.Error!);
@@ -174,15 +178,36 @@ public sealed class AppPackSecrets(TevrinDbContext db, ISecretProtectors protect
 
     /// <summary>
     /// The pack <paramref name="slug"/> and its latest published version's secrets (with their hosts), when the app has a
-    /// grant for it in any state; else 404 <c>NOT_FOUND</c>. An official pack, or one with no published version left, has
-    /// no secrets an app provides.
+    /// grant for it in any state (a removed one keeps its values, FR-523) and its owner may still see the listing (§4.108);
+    /// else 404 <c>NOT_FOUND</c>. A change (<paramref name="lockPack"/>) takes the pack's shared lock before reading it,
+    /// so a withdrawal or listing edit can't slip in between. An official pack, or one with no published version left,
+    /// has no secrets an app provides.
     /// </summary>
-    private async Task<Result<(PackRecord Pack, IReadOnlyList<ListingSecret> Secrets)>> ContextAsync(DeveloperApp app, string slug, CancellationToken cancellationToken)
+    private async Task<Result<(PackRecord Pack, IReadOnlyList<ListingSecret> Secrets)>> ContextAsync(DeveloperApp app, string slug, bool lockPack, CancellationToken cancellationToken)
     {
-        var pack = await db.Packs.AsNoTracking().FirstOrDefaultAsync(p => p.Slug == slug, cancellationToken);
-        if (pack?.Slug is null || !await db.AppPackAccess.AsNoTracking().AnyAsync(a => a.AppId == app.Id && a.PackId == pack.Id, cancellationToken))
+        var notFound = Result.Failure<(PackRecord, IReadOnlyList<ListingSecret>)>(new DomainError(ErrorCodes.NotFound, "This app has no access to that workflow."));
+        var packId = await db.Packs.AsNoTracking().Where(p => p.Slug == slug).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(cancellationToken);
+        if (packId is not { } id)
         {
-            return Result.Failure<(PackRecord, IReadOnlyList<ListingSecret>)>(new DomainError(ErrorCodes.NotFound, "This app has no access to that workflow."));
+            return notFound;
+        }
+
+        if (lockPack)
+        {
+            await AccessLocks.SharePackAsync(db, id, cancellationToken);
+        }
+
+        var pack = await db.Packs.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+        var listing = await db.PackListings.AsNoTracking().FirstOrDefaultAsync(l => l.PackId == id, cancellationToken);
+        if (pack?.Slug is null || listing is null || !await db.AppPackAccess.AsNoTracking().AnyAsync(a => a.AppId == app.Id && a.PackId == id, cancellationToken))
+        {
+            return notFound;
+        }
+
+        var (_, sight) = await ListingSights.ForUserAsync(db, pack, listing, app.OwnerUserId, cancellationToken);
+        if (sight == ListingSight.Hidden)
+        {
+            return notFound;
         }
 
         var published = await db.PackVersions.AsNoTracking()

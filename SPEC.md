@@ -517,7 +517,7 @@ Invites: `Ana@Acme.test`, `raj@acme.test`.
 ### 4.109 Scopes and access states
 
 - A pack's scope is `pack:<slug>`, created at first publish and never renamed or reused. Official packs: `pack:coach`, `pack:careers`, `pack:studio`, `pack:forecasting`, `pack:markets`. One scope covers every version and pipeline of the pack.
-- A grant is per (app, pack): `none → active` (request); `active → removed` (the app's owner); `removed → active` (request again); `active | removed → blocked` (the pack's Owner or an admin); `blocked → removed` (unblock; the app must request again); `active → revoked` (the pack is withdrawn, or the owner's email leaves the invite list, or a private listing's owner loses verification); `revoked → active` (request again, if §4.108 allows).
+- A grant is per (app, pack): `none → active` (request); `active → removed` (the app's owner); `removed → active` (request again); `active | removed → blocked` (the pack's Owner or an admin); `blocked → removed` (unblock; the app must request again); `active → revoked` (the pack is withdrawn, or the app's owner can no longer see the listing: their email leaves the invite list, the listing turns private, or a private listing's owner loses verification; D-1.0.0-62); `revoked → active` (request again, if §4.108 allows).
 - Only `active` carries the client's `scp:pack:<slug>` permission. The permission and the grant change in one transaction.
 
 | From | Event | To | Token for that scope | Consumer API |
@@ -527,6 +527,7 @@ Invites: `Ana@Acme.test`, `raj@acme.test`.
 | active | publisher blocks | blocked | `invalid_scope` | 403 `ACCESS_REVOKED` |
 | blocked | request | blocked | — | 403 `ACCESS_BLOCKED` on the request |
 | active | pack withdrawn | revoked | `invalid_scope` | 403 `ACCESS_REVOKED` |
+| active | the owner can no longer see the listing (§4.108) | revoked | `invalid_scope` | 403 `ACCESS_REVOKED` |
 
 ### 4.110 Token requests
 
@@ -948,12 +949,12 @@ Three contracts. `api` is same-origin behind the web server, and its contract an
 | GET, PUT | `…/pack/listing` | FR-480 | `VALIDATION → 400` | Viewer / Owner |
 | GET, POST, DELETE | `…/pack/invites[/{email}]` | FR-482 | `LIMIT_EXCEEDED → 409` | Owner |
 | GET | `…/pack/access` | apps with access and counts (FR-488) | | Owner |
-| POST | `…/pack/access/{appId}/block`, `/unblock` | FR-487 | `NOT_FOUND → 404` | Owner |
+| POST | `…/pack/access/{appId}/block`, `/unblock` | FR-487 | `NOT_FOUND → 404`, `CONFLICT → 409` (a transition §4.109 doesn't allow) | Owner |
 | GET | `/api/marketplace`, `/api/marketplace/{slug}` | browse, detail (FR-485) | `NOT_FOUND → 404` | any user |
 | GET, POST, PATCH, DELETE | `/api/apps[/{appId}]` | FR-472 | `VALIDATION → 400`, `CONFLICT → 409` (name), `LIMIT_EXCEEDED → 409` | owner |
 | POST | `/api/apps/{appId}/secret`, `/disable`, `/enable` | FR-473 | | owner, browser session |
 | POST | `/api/apps/initial-access-tokens` | FR-475 | `LIMIT_EXCEEDED → 409` | browser session |
-| GET, POST, DELETE | `/api/apps/{appId}/access[/{slug}]` | FR-486, FR-487 | `NOT_FOUND → 404`, `ACCESS_BLOCKED → 403`, `PACK_NOT_LISTED → 409`, `LIMIT_EXCEEDED → 409` | owner |
+| GET, POST, DELETE | `/api/apps/{appId}/access[/{slug}]` | FR-486, FR-487 | `VALIDATION → 400`, `NOT_FOUND → 404`, `ACCESS_BLOCKED → 403`, `PACK_NOT_LISTED → 409`, `LIMIT_EXCEEDED → 409`, `CONFLICT → 409` (a transition §4.109 doesn't allow) | owner |
 | GET, PUT, DELETE | `/api/apps/{appId}/access/{slug}/secrets[/{name}]` | list the workflow's secrets with state and hosts; give, confirm or remove this app's value (FR-523) | `NOT_FOUND → 404`, `VALIDATION → 400` (the secret is `publisher`) | owner, browser session |
 | GET, PUT | `/api/apps/{appId}/llm` | FR-497 | `CREDENTIAL_NOT_OWNER → 403` | owner |
 | GET, POST, PATCH, DELETE | `/api/apps/{appId}/webhooks[/{id}]`, `/rotate`, `/deliveries` | FR-498 | `VALIDATION → 400`, `LIMIT_EXCEEDED → 409` | owner |
@@ -1300,6 +1301,7 @@ sequenceDiagram
 | D-1.0.0-59 | Developer apps, as built in M100: the 5-token limit counts unused, unexpired initial access tokens (a used one no longer counts); a registration past the 20-app limit or with a duplicate name gets 400 `invalid_client_metadata` and leaves its token unused; an app records `last_used_at` for the Apps list's "last use", and a token its `created_at`. Writing `last_used_at` must not make an owner's edit fail, so `developer_apps` uses an integer `version` column as its concurrency token instead of `xmin` (the CLAUDE.md convention): it goes up on edit, disable and enable, not on last use. Deleting an app needs no version. Disabling an app asks for confirmation and enabling doesn't (2026-12-06, M100 review) | Claude | assumed |
 | D-1.0.0-60 | A published snapshot keeps each pipeline id as `<key>`, the same as the draft, so its content hash equals the draft's and publishing an unchanged draft is caught (409 `CONFLICT`, FR-479). The public name `<slug>.<key>` is derived from the pack's slug wherever a published pipeline is addressed (the listing, `/api/marketplace`, the consumer API, M103). The snapshot carries `secrets: [{ name, description, providedBy }]` only when the pack declares secrets, so earlier hashes don't change (FR-522). Amends §4.105 row 3 | assumed (Claude, M101a) |
 | D-1.0.0-61 | Invites and email verification, as built in M101b. The verification link is `/verify-email#token=…`: the token is in the fragment, so it never reaches a server log; it is stored hashed (`email_verification_links`), single use, made inside the background email job, and a new link expires the account's earlier unused ones; at most `Auth:EmailVerification:MaxPerDay` (5) a day, then 429 `RATE_LIMITED`. An invite notice is sent once per (pack, address) ever, and only once the pack is published (the link needs its slug); addresses invited earlier get none. `POST /api/auth/verify-email` gives 409 `CONFLICT` when already verified or SMTP isn't configured (`AuthProvidersDto.emailVerification` tells the UI). Invite audit events have no project, so only Owners see invited addresses. A user pack with no published version isn't in the marketplace; an official pack's detail lists no hosts (it reaches market data through host adapters). An account can't become unverified, so §4.109's "owner loses verification" row can't happen yet | assumed (Claude, M101b) |
+| D-1.0.0-62 | Access, as built in M102. An app keeps a grant only while its owner can see the listing (§4.108): making a listing private or removing an invite revokes the grants of owners who lose sight of it, and the consumer API checks visibility on every request as well. An access request checks, in order: not visible → 404, blocked → 403 `ACCESS_BLOCKED`, already active → 200 (even when unlisted), unlisted → 409 `PACK_NOT_LISTED`, over 50 → 409 `LIMIT_EXCEEDED`. A repeated remove or block is a no-op; a transition §4.109 doesn't allow is 409 `CONFLICT`; unblock leaves the grant `removed`. The publisher's view lists grants in every state. A consumer secret value is at least 8 characters; it can be managed while the owner can see the listing, whatever the grant's state, so removing access keeps it; `confirmHosts` must equal the hosts the latest published version sends it to | assumed (Claude, M102) |
 
 ## 11. Open questions
 

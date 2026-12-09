@@ -265,6 +265,40 @@ public sealed class AppAccessTests(TevrinApiFactory factory)
     }
 
     [Fact]
+    public async Task FR486_S4_108_turning_the_listing_private_revokes_an_uninvited_owners_app_and_keeps_an_invited_ones()
+    {
+        var domain = $"{Guid.NewGuid():N}.test";
+        var (fixture, slug) = await PublishedAsync(factory);
+        await ProjectApi.ReadAsync<List<PackInviteDto>>(await fixture.Owner.Client.PostAsJsonAsync(Invites(fixture), new { emails = new[] { $"ana@{domain}" } }, Ct));
+        using var ana = await ApiSession.RegisterAsync(factory, $"ana@{domain}");
+        using var eve = await ApiSession.RegisterAsync(factory, $"eve@other-{domain}");
+        await VerifyAsync(factory, ana);
+        var anaApp = await CreateAppAsync(ana);
+        var eveApp = await CreateAppAsync(eve);
+        await GrantAsync(ana, anaApp.App.Id, slug);
+        await GrantAsync(eve, eveApp.App.Id, slug);
+
+        await ProjectApi.ReadAsync<PackListingDto>(await fixture.Owner.Client.PutAsJsonAsync(Listing(fixture), new { visibility = "private", status = "listed" }, Ct));
+
+        Assert.Equal(AppPackAccessState.Revoked, Assert.Single(await GrantsAsync(eve, eveApp.App.Id)).State);
+        Assert.DoesNotContain(Permission(slug), await PermissionsAsync(factory, eveApp.App.ClientId), StringComparison.Ordinal);
+        await Problems.AssertAsync(await RequestAsync(eve, eveApp.App.Id, slug), HttpStatusCode.NotFound, ErrorCodes.NotFound);
+        await Problems.AssertAsync(await eve.Client.GetAsync(Secrets(eveApp.App.Id, slug), Ct), HttpStatusCode.NotFound, ErrorCodes.NotFound);
+        var events = (await ProjectApi.WithDbAsync(factory, db => db.Events.AsNoTracking().Where(e => e.Type == EventTypes.AppAccessChanged).ToListAsync(Ct)))
+            .Where(e => e.Payload.Contains(eveApp.App.Id.ToString(), StringComparison.OrdinalIgnoreCase) && e.Payload.Contains("\"revoked\"", StringComparison.Ordinal))
+            .ToList();
+        Assert.Contains("\"made_private\"", Assert.Single(events).Payload, StringComparison.Ordinal);
+
+        Assert.Equal(AppPackAccessState.Active, Assert.Single(await GrantsAsync(ana, anaApp.App.Id)).State);
+        Assert.Contains(Permission(slug), await PermissionsAsync(factory, anaApp.App.ClientId), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, (await ana.Client.GetAsync(Secrets(anaApp.App.Id, slug), Ct)).StatusCode);
+
+        // Unlisting (still public to ana) keeps existing access (FR-480).
+        await ProjectApi.ReadAsync<PackListingDto>(await fixture.Owner.Client.PutAsJsonAsync(Listing(fixture), new { visibility = "private", status = "unlisted" }, Ct));
+        Assert.Equal(AppPackAccessState.Active, Assert.Single(await GrantsAsync(ana, anaApp.App.Id)).State);
+    }
+
+    [Fact]
     public async Task FR472_deleting_an_app_deletes_its_grants()
     {
         var (fixture, slug) = await PublishedAsync(factory);

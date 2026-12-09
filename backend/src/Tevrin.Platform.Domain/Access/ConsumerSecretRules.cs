@@ -57,6 +57,9 @@ public static class ConsumerSecretRules
     /// <summary>The longest value an app may give (the pack secrets' limit: it is sent in a request header).</summary>
     public const int MaxValueLength = 4_000;
 
+    /// <summary>The shortest value an app may give, so the last 4 characters shown are never the whole value.</summary>
+    public const int MinValueLength = 8;
+
     public const string ValueField = "value";
 
     public const string HostsField = "confirmHosts";
@@ -119,7 +122,7 @@ public static class ConsumerSecretRules
             : null;
 
     /// <summary>
-    /// FR-523: an owner's PUT. A value, when given, is 1–4,000 printable ASCII characters (it is sent in a request header);
+    /// FR-523: an owner's PUT. A value, when given, is 8–4,000 printable ASCII characters (it is sent in a request header);
     /// with no value one must be stored already (the call only confirms hosts). <paramref name="confirmHosts"/> must be
     /// exactly the hosts listed now (<paramref name="latestHosts"/>), so a page loaded before a new version added a host
     /// can't confirm it unseen. Returns the hosts to store, normalised and sorted.
@@ -153,7 +156,7 @@ public static class ConsumerSecretRules
                 : $"Confirm exactly the hosts the workflow sends it to: {string.Join(", ", listed)}. Reload the page if they changed.");
     }
 
-    /// <summary>The last 4 characters shown for a stored value (the whole value when it is shorter).</summary>
+    /// <summary>The last 4 characters shown for a stored value (values are at least <see cref="MinValueLength"/> long).</summary>
     public static string Last4(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -162,6 +165,7 @@ public static class ConsumerSecretRules
 
     private static string? ValueProblem(string value) =>
         string.IsNullOrWhiteSpace(value) ? "A value is required."
+        : value.Length < MinValueLength ? $"Use at least {MinValueLength} characters."
         : value.Length > MaxValueLength ? $"Use at most {MaxValueLength} characters."
         : value.Any(char.IsControl) ? "A secret value can't contain line breaks or control characters."
         : value.Any(c => c > '~') ? "A secret value can contain only ASCII characters: it is sent in a request header."

@@ -68,25 +68,28 @@ internal static class AccessLocks
     public static Task<int> SharePackAsync(TevrinDbContext db, Guid packId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT id FROM packs WHERE id = {packId} FOR SHARE", cancellationToken);
 
-    /// <summary>Serialises the changes to one app's grants and client permissions.</summary>
-    public static Task<int> AppsAsync(TevrinDbContext db, IReadOnlyCollection<Guid> appIds, CancellationToken cancellationToken)
+    /// <summary>Serialises the changes to one app's grants and client permissions. Returns how many of the apps still exist
+    /// (one deleted meanwhile isn't locked: its caller answers 404 rather than writing a grant for it).</summary>
+    public static async Task<int> AppsAsync(TevrinDbContext db, IReadOnlyCollection<Guid> appIds, CancellationToken cancellationToken)
     {
         var ids = appIds.Distinct().Order().ToArray();
         return ids.Length == 0
-            ? Task.FromResult(0)
-            : db.Database.ExecuteSqlAsync($"SELECT id FROM developer_apps WHERE id = ANY({ids}) ORDER BY id FOR UPDATE", cancellationToken);
+            ? 0
+            : (await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM developer_apps WHERE id = ANY({ids}) ORDER BY id FOR UPDATE")
+                .ToListAsync(cancellationToken)).Count;
     }
 }
 
 /// <summary>
 /// §4.108 for one account on one pack: the listing's facts and why the account may see it, decided by
 /// <see cref="ListingVisibilityRules.See"/> (as the marketplace's listing page does). Admin is the account's own system
-/// role; <c>ignoreInvites</c> answers as if the account weren't invited (an invite removal in progress).
+/// role. The listing's facts come from <c>listing</c> as passed; members and invites are read from the
+/// database.
 /// </summary>
 internal static class ListingSights
 {
     public static async Task<(ListingFacts Facts, ListingSight Sight)> ForUserAsync(
-        TevrinDbContext db, PackRecord pack, PackListing listing, Guid userId, bool ignoreInvites, CancellationToken cancellationToken)
+        TevrinDbContext db, PackRecord pack, PackListing listing, Guid userId, CancellationToken cancellationToken)
     {
         var published = pack.Kind == PackKind.Official
             || await db.PackVersions.AsNoTracking().AnyAsync(v => v.PackId == pack.Id && v.State == PackVersionState.Published, cancellationToken);
@@ -109,8 +112,7 @@ internal static class ListingSights
 
         // §4.108: the same normalised, verified address and citext equality the marketplace uses.
         var address = user.EmailConfirmed && ListingVisibilityRules.NormalizeEmail(user.Email) is { Length: > 0 } normalized ? normalized : null;
-        var invited = !ignoreInvites
-            && address is not null
+        var invited = address is not null
             && listing.Visibility == PackListingVisibility.Private
             && await db.PackInvites.AsNoTracking().AnyAsync(i => i.PackId == pack.Id && i.Email == address, cancellationToken);
         var viewer = new ListingViewer(user.SystemRole == SystemRole.Admin, member, user.Email, user.EmailConfirmed);

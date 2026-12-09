@@ -113,6 +113,10 @@ public sealed class DeveloperAppStore(TevrinDbContext db, IOpenIddictApplication
     {
         ArgumentNullException.ThrowIfNull(app);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // The app's lock serialises this client update with access changes to its permissions (M102), which would
+        // otherwise race on the client's concurrency token.
+        await Access.AccessLocks.AppsAsync(db, [app.Id], cancellationToken);
         var secret = DeveloperAppRules.FormatClientSecret(RandomNumberGenerator.GetBytes(DeveloperAppRules.ClientSecretBytes));
         var client = await applications.FindByClientIdAsync(app.ClientId, cancellationToken)
             ?? throw new InvalidOperationException($"App {app.Id} has no OpenIddict client.");

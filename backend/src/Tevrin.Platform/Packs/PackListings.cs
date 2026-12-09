@@ -5,6 +5,7 @@ using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Runtime.Packs;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Platform.Domain.Access;
 using Tevrin.Platform.Domain.Packs;
 
 namespace Tevrin.Platform.Packs;
@@ -13,9 +14,10 @@ namespace Tevrin.Platform.Packs;
 /// FR-480, FR-484 (1.0.0, M101): a pack's listing. Its Owner edits the visibility, summary, description, tags and
 /// listed/unlisted status (<see cref="PackListingRules"/>); everything else it shows is derived from the latest published
 /// version (<see cref="PackListingDetail"/>). An admin lists or unlists an official pack per instance. Who may see a
-/// listing (§4.108) and browsing are M101b.
+/// listing (§4.108) and browsing are M101b. Turning a listing private revokes the access of every app whose owner no
+/// longer sees it (§4.108, <see cref="IPackAccessRevocation.RevokeHiddenAsync"/>), in the edit's transaction.
 /// </summary>
-public sealed class PackListings(TevrinDbContext db, TimeProvider time)
+public sealed class PackListings(TevrinDbContext db, IPackAccessRevocation revocation, TimeProvider time)
 {
     /// <summary>FR-480: the project's pack's listing (the defaults when it has none yet) with its derived detail.</summary>
     public async Task<Result<PackListingView>> GetAsync(Guid projectId, CancellationToken cancellationToken)
@@ -27,7 +29,8 @@ public sealed class PackListings(TevrinDbContext db, TimeProvider time)
     /// <summary>
     /// FR-480: an Owner's edit (creating the listing when the pack has none yet). 400 <c>VALIDATION</c> listing every
     /// problem (and for <c>status: withdrawn</c>); 409 <c>CONFLICT</c> when the listing is withdrawn or the sent version is
-    /// stale.
+    /// stale. Public to private revokes the active grants of apps whose owner no longer sees the listing (§4.108);
+    /// unlisting keeps existing access (FR-480).
     /// </summary>
     public async Task<Result<PackListingView>> UpdateAsync(Guid projectId, PackListingEdit edit, PackActor actor, CancellationToken cancellationToken)
     {
@@ -67,6 +70,7 @@ public sealed class PackListings(TevrinDbContext db, TimeProvider time)
         }
 
         var now = time.GetUtcNow();
+        var madePrivate = listing.Visibility == PackListingVisibility.Public && edit.Visibility == PackListingVisibility.Private;
         listing.Visibility = edit.Visibility;
         listing.Status = edit.Status;
         listing.Summary = text.Value.Summary;
@@ -86,6 +90,11 @@ public sealed class PackListings(TevrinDbContext db, TimeProvider time)
         catch (DbUpdateConcurrencyException)
         {
             return Result.Failure<PackListingView>(new DomainError(ErrorCodes.Conflict, "Someone else changed this listing first. Reload and try again."));
+        }
+
+        if (madePrivate && pack.Slug is not null)
+        {
+            await revocation.RevokeHiddenAsync(pack.Id, ScopeRequestRules.PackScope(pack.Slug), AccessRevocationReasons.MadePrivate, actor.Actor, cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

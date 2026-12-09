@@ -10,31 +10,27 @@ using Tevrin.Platform.Packs;
 namespace Tevrin.Platform.Access;
 
 /// <summary>
-/// FR-481, FR-482, §4.109 (1.0.0, M102): ends apps' access when a pack is withdrawn or an address leaves its invite list.
-/// Each affected <c>active</c> grant becomes <c>revoked</c> (<see cref="AppAccessRules.Next"/> with
+/// FR-481, FR-482, §4.108, §4.109 (1.0.0, M102): ends apps' access when a pack is withdrawn or an app's owner can no longer
+/// see its listing. Each affected <c>active</c> grant becomes <c>revoked</c> (<see cref="AppAccessRules.Next"/> with
 /// <see cref="AccessEvent.Revoke"/>), its client loses <c>scp:pack:&lt;slug&gt;</c>, and an <c>APP_ACCESS_CHANGED</c>
 /// event records it, all in the caller's transaction. The caller holds the pack row's lock; the apps are locked here in id
 /// order (§4.109's lock order: pack, then apps).
 /// </summary>
 public sealed class PackAccessRevocation(TevrinDbContext db, IOpenIddictApplicationManager applications, TimeProvider time) : IPackAccessRevocation
 {
-    /// <summary><c>reason</c> of a revocation by a withdrawal.</summary>
-    public const string Withdrawn = "withdrawn";
-
-    /// <summary><c>reason</c> of a revocation by an invite removal.</summary>
-    public const string Uninvited = "uninvited";
-
     public async Task RevokeAllAsync(Guid packId, string scope, string actor, CancellationToken cancellationToken)
     {
         var appIds = await db.AppPackAccess.AsNoTracking()
             .Where(a => a.PackId == packId && a.State == AppPackAccessState.Active)
             .Select(a => a.AppId)
             .ToListAsync(cancellationToken);
-        await RevokeAsync(packId, scope, appIds, Withdrawn, actor, cancellationToken);
+        await RevokeAsync(packId, scope, appIds, AccessRevocationReasons.Withdrawn, actor, cancellationToken);
     }
 
-    public async Task RevokeUninvitedAsync(Guid packId, string scope, string email, string actor, CancellationToken cancellationToken)
+    public async Task RevokeHiddenAsync(Guid packId, string scope, string reason, string actor, CancellationToken cancellationToken)
     {
+        // The caller's pending change (a removed invite, an edited listing) is what the sight must be decided on.
+        await db.SaveChangesAsync(cancellationToken);
         var pack = await db.Packs.AsNoTracking().FirstOrDefaultAsync(p => p.Id == packId, cancellationToken);
         var listing = await db.PackListings.AsNoTracking().FirstOrDefaultAsync(l => l.PackId == packId, cancellationToken);
         if (pack is null || listing is null)
@@ -42,30 +38,25 @@ public sealed class PackAccessRevocation(TevrinDbContext db, IOpenIddictApplicat
             return;
         }
 
-        // The active grants of apps whose owner's verified email is the removed address (§4.108's comparison, in memory).
-        var candidates = (await (
+        var grants = await (
                 from a in db.AppPackAccess.AsNoTracking()
                 where a.PackId == packId && a.State == AppPackAccessState.Active
                 join d in db.DeveloperApps.AsNoTracking() on a.AppId equals d.Id
-                join u in db.Users.AsNoTracking() on d.OwnerUserId equals u.Id
-                where u.EmailConfirmed
-                select new { a.AppId, d.OwnerUserId, u.Email })
-                .ToListAsync(cancellationToken))
-            .Where(c => ListingVisibilityRules.EmailMatches(c.Email, email))
-            .ToList();
+                select new { a.AppId, d.OwnerUserId })
+            .ToListAsync(cancellationToken);
 
-        // Revoked only when the owner may no longer see the listing: a member, an admin, or a public listing still sees it.
-        var revoked = new List<Guid>(candidates.Count);
-        foreach (var candidate in candidates)
+        // §4.108 once per owner: a member, an admin, an invited verified address or a public listing still sees it.
+        var hidden = new List<Guid>(grants.Count);
+        foreach (var owner in grants.GroupBy(g => g.OwnerUserId))
         {
-            var (_, sight) = await ListingSights.ForUserAsync(db, pack, listing, candidate.OwnerUserId, ignoreInvites: true, cancellationToken);
+            var (_, sight) = await ListingSights.ForUserAsync(db, pack, listing, owner.Key, cancellationToken);
             if (sight == ListingSight.Hidden)
             {
-                revoked.Add(candidate.AppId);
+                hidden.AddRange(owner.Select(g => g.AppId));
             }
         }
 
-        await RevokeAsync(packId, scope, revoked, Uninvited, actor, cancellationToken);
+        await RevokeAsync(packId, scope, hidden, reason, actor, cancellationToken);
     }
 
     private async Task RevokeAsync(Guid packId, string scope, List<Guid> appIds, string reason, string actor, CancellationToken cancellationToken)

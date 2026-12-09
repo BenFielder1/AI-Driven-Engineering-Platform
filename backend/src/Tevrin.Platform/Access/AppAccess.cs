@@ -85,16 +85,29 @@ public sealed class AppAccess(TevrinDbContext db, IOpenIddictApplicationManager 
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var pack = await PackBySlugAsync(slug.Trim(), cancellationToken);
+
+        // The pack's lock comes before reading its row and listing, so a withdrawal or listing edit that commits first is
+        // seen, and one that starts later waits for this grant (§4.109's lock order: pack, then app).
+        var slugText = slug.Trim();
+        var packId = await db.Packs.AsNoTracking().Where(p => p.Slug == slugText).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(cancellationToken);
+        if (packId is { } id)
+        {
+            await AccessLocks.SharePackAsync(db, id, cancellationToken);
+        }
+
+        var pack = packId is null ? null : await db.Packs.AsNoTracking().FirstOrDefaultAsync(p => p.Id == packId, cancellationToken);
         var listing = pack is null ? null : await db.PackListings.AsNoTracking().FirstOrDefaultAsync(l => l.PackId == pack.Id, cancellationToken);
         if (pack?.Slug is null || listing is null)
         {
             return Result.Failure<AppGrantResult>(AppAccessRules.Error(AccessRequestOutcome.NotFound)!);
         }
 
-        await AccessLocks.SharePackAsync(db, pack.Id, cancellationToken);
-        await AccessLocks.AppsAsync(db, [app.Id], cancellationToken);
-        var (facts, sight) = await ListingSights.ForUserAsync(db, pack, listing, app.OwnerUserId, ignoreInvites: false, cancellationToken);
+        if (await AccessLocks.AppsAsync(db, [app.Id], cancellationToken) == 0)
+        {
+            return Result.Failure<AppGrantResult>(AppAccessRules.Error(AccessRequestOutcome.NotFound)!);
+        }
+
+        var (facts, sight) = await ListingSights.ForUserAsync(db, pack, listing, app.OwnerUserId, cancellationToken);
         var grant = await db.AppPackAccess.FirstOrDefaultAsync(a => a.AppId == app.Id && a.PackId == pack.Id, cancellationToken);
         var active = await db.AppPackAccess.CountAsync(a => a.AppId == app.Id && a.State == AppPackAccessState.Active, cancellationToken);
         var outcome = AppAccessRules.Request(ListingVisibilityRules.RequestAccess(facts, sight), grant?.State.ToRules(), active);
@@ -225,8 +238,8 @@ public sealed class AppAccess(TevrinDbContext db, IOpenIddictApplicationManager 
     /// </summary>
     private async Task<Result> ChangeAsync(DeveloperApp app, PackRecord pack, AccessEvent @event, string change, string actor, CancellationToken cancellationToken)
     {
-        await AccessLocks.AppsAsync(db, [app.Id], cancellationToken);
-        var grant = await db.AppPackAccess.FirstOrDefaultAsync(a => a.AppId == app.Id && a.PackId == pack.Id, cancellationToken);
+        var locked = await AccessLocks.AppsAsync(db, [app.Id], cancellationToken);
+        var grant = locked == 0 ? null : await db.AppPackAccess.FirstOrDefaultAsync(a => a.AppId == app.Id && a.PackId == pack.Id, cancellationToken);
         var from = grant?.State.ToRules();
         var next = AppAccessRules.Next(from, @event);
         if (AppAccessRules.Error(next, @event) is { } refused)

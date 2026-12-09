@@ -118,7 +118,7 @@ public sealed class AppAccessRulesTests
 
         Assert.Equal(to, next.To);
         Assert.Equal(tokenIssued, AppAccessRules.CarriesScope(next.To));
-        Assert.Equal(consumer, AppAccessRules.Consumer(next.To, packWithdrawn: false));
+        Assert.Equal(consumer, AppAccessRules.Consumer(next.To, packWithdrawn: false, ownerSeesListing: true));
     }
 
     [Fact]
@@ -191,18 +191,37 @@ public sealed class AppAccessRulesTests
     }
 
     [Theory]
-    [InlineData(null, false, ConsumerAccessDecision.NotFound)]
-    [InlineData(null, true, ConsumerAccessDecision.NotFound)]
-    [InlineData(AccessState.Active, false, ConsumerAccessDecision.Allowed)]
-    [InlineData(AccessState.Active, true, ConsumerAccessDecision.Revoked)]
-    [InlineData(AccessState.Removed, false, ConsumerAccessDecision.Revoked)]
-    [InlineData(AccessState.Blocked, false, ConsumerAccessDecision.Revoked)]
-    [InlineData(AccessState.Revoked, false, ConsumerAccessDecision.Revoked)]
-    public void FR487_S4_111_checks_4_and_6_never_granted_is_404_and_ended_or_withdrawn_is_ACCESS_REVOKED(
-        AccessState? state, bool withdrawn, ConsumerAccessDecision expected)
+    [InlineData(null, false, true, ConsumerAccessDecision.NotFound)]
+    [InlineData(null, true, false, ConsumerAccessDecision.NotFound)]
+    [InlineData(AccessState.Active, false, true, ConsumerAccessDecision.Allowed)]
+    [InlineData(AccessState.Active, true, true, ConsumerAccessDecision.Revoked)]
+    [InlineData(AccessState.Active, false, false, ConsumerAccessDecision.Revoked)]
+    [InlineData(AccessState.Removed, false, true, ConsumerAccessDecision.Revoked)]
+    [InlineData(AccessState.Blocked, false, true, ConsumerAccessDecision.Revoked)]
+    [InlineData(AccessState.Revoked, false, true, ConsumerAccessDecision.Revoked)]
+    public void FR487_S4_111_checks_4_and_6_never_granted_is_404_and_ended_withdrawn_or_unseen_is_ACCESS_REVOKED(
+        AccessState? state, bool withdrawn, bool ownerSees, ConsumerAccessDecision expected)
     {
-        Assert.Equal(expected, AppAccessRules.Consumer(state, withdrawn));
-        Assert.Equal(expected == ConsumerAccessDecision.Allowed, new AppAccessStatus(state, withdrawn).IsActive);
+        Assert.Equal(expected, AppAccessRules.Consumer(state, withdrawn, ownerSees));
+        Assert.Equal(expected == ConsumerAccessDecision.Allowed, new AppAccessStatus(state, withdrawn, ownerSees).IsActive);
+    }
+
+    [Fact]
+    public void FR486_S4_108_turning_a_listing_private_hides_it_from_an_uninvited_owner_but_not_an_invited_verified_one()
+    {
+        string[] invites = ["ana@acme.test"];
+        var listed = new ListingFacts(IsPublic: true, IsListed: true, IsWithdrawn: false, IsPublished: true);
+        var madePrivate = listed with { IsPublic = false };
+        var ana = new ListingViewer(false, false, "Ana@Acme.test", true);
+        var eve = new ListingViewer(false, false, "eve@other.test", true);
+
+        Assert.NotEqual(ListingSight.Hidden, ListingVisibilityRules.See(listed, eve, invites));
+        Assert.Equal(ListingSight.Hidden, ListingVisibilityRules.See(madePrivate, eve, invites));
+        Assert.NotEqual(ListingSight.Hidden, ListingVisibilityRules.See(madePrivate, ana, invites));
+
+        // The consumer check (defence in depth) refuses eve's still-active grant; ana's is unaffected.
+        Assert.Equal(ConsumerAccessDecision.Revoked, AppAccessRules.Consumer(AccessState.Active, false, ListingVisibilityRules.See(madePrivate, eve, invites) != ListingSight.Hidden));
+        Assert.Equal(ConsumerAccessDecision.Allowed, AppAccessRules.Consumer(AccessState.Active, false, ListingVisibilityRules.See(madePrivate, ana, invites) != ListingSight.Hidden));
     }
 
     [Fact]

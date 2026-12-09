@@ -139,7 +139,7 @@ public sealed class PackInvites(
         db.PackInvites.Remove(invite);
         if (pack.Slug is not null)
         {
-            await revocation.RevokeUninvitedAsync(pack.Id, ScopeRequestRules.PackScope(pack.Slug), invite.Email, actor.Actor, cancellationToken);
+            await revocation.RevokeHiddenAsync(pack.Id, ScopeRequestRules.PackScope(pack.Slug), AccessRevocationReasons.Uninvited, actor.Actor, cancellationToken);
         }
 
         var now = time.GetUtcNow();
