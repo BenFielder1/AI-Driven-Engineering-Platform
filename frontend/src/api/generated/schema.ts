@@ -7011,7 +7011,7 @@ export interface components {
          * @description §4.108: why a viewer may see a listing, or ListingSight.Hidden (404 everywhere).
          * @enum {unknown}
          */
-        ListingSight: "Hidden" | "Public" | "Member" | "Invited" | "Admin";
+        ListingSight: "hidden" | "public" | "member" | "invited" | "admin";
         /**
          * @description FR-149: where a released version is live: the component, the host (`provider` and its `providerName`, e.g.
          *     "Netlify") and the production `url` — for "Released 0.1.0 · live on Netlify and Render".

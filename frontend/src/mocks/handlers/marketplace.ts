@@ -55,7 +55,7 @@ export function seedListing(
       visibility: 'public',
       publisher: 'Ana Acme',
       latestVersion: '1.2.0',
-      seenAs: 'Public',
+      seenAs: 'public',
       ...overrides,
     },
     description: '# What it does\n\nReads a ticket and **tags** it.',
@@ -170,7 +170,7 @@ export const marketplaceHandlers = [
       .filter((l) => l.status === 'listed')
       .map((l) => l.listing)
       .filter((l) => !search || [l.title, l.summary, ...l.tags].some((t) => t.toLowerCase().includes(search)))
-      .filter((l) => !filter || (filter === 'official' ? l.official : filter === 'public' ? l.visibility === 'public' : l.seenAs === 'Invited'))
+      .filter((l) => !filter || (filter === 'official' ? l.official : filter === 'public' ? l.visibility === 'public' : l.seenAs === 'invited'))
       .filter((l) => !tag || l.tags.includes(tag))
     return HttpResponse.json<Schemas['PagedResultOfMarketplaceListingDto']>({
       items: items.slice((page - 1) * limit, page * limit),

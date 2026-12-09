@@ -77,7 +77,7 @@ public sealed class Marketplace(TevrinDbContext db, PipelineRegistryHost registr
             let member = p.ProjectId != null && db.ProjectMembers.Any(m => m.ProjectId == p.ProjectId && m.UserId == userId)
             let invited = address != null && db.PackInvites.Any(i => i.PackId == p.Id && i.Email == address)
             where isAdmin || l.Visibility == PackListingVisibility.Public || member || invited
-            select new { p.Id, p.Kind, Slug = p.Slug!, p.Title, l.Visibility, l.Status, l.Summary, l.Tags, Member = member };
+            select new { p.Id, p.Kind, Slug = p.Slug!, p.Title, l.Visibility, l.Status, l.Summary, l.Tags, Member = member, Invited = invited };
 
         rows = query.Filter switch
         {
@@ -108,19 +108,15 @@ public sealed class Marketplace(TevrinDbContext db, PipelineRegistryHost registr
             ? []
             : await rows.OrderBy(r => r.Title).ThenBy(r => r.Slug).Skip((int)skip).Take(query.Limit).ToListAsync(cancellationToken);
 
-        // What the viewer sees each row as (§4.108, against the stored invites). SQL already applied the rule, the search and
-        // the filters, so no row is dropped here: the page and `total` agree.
-        var ids = page.Select(r => r.Id).ToList();
-        var invites = address is null
-            ? []
-            : await db.PackInvites.AsNoTracking().Where(i => ids.Contains(i.PackId) && i.Email == address).Select(i => new { i.PackId, i.Email }).ToListAsync(cancellationToken);
+        // What the viewer sees each row as (§4.108). SQL already applied the rule, the search and the filters, so no row is
+        // dropped here: the page and `total` agree. Whether the viewer is invited is SQL's citext answer, as on the
+        // listing page (InvitedAs), so browse and detail never disagree.
         var latest = await LatestAsync([.. page.Where(r => r.Kind == PackKind.User).Select(r => r.Id)], cancellationToken);
         var items = new List<MarketplaceItem>(page.Count);
         foreach (var r in page)
         {
             var facts = Facts(r.Visibility, r.Status, published: true);
-            var sight = ListingVisibilityRules.See(
-                facts, new ListingViewer(isAdmin, r.Member, me.Email, me.Verified), [.. invites.Where(i => i.PackId == r.Id).Select(i => i.Email)]);
+            var sight = ListingVisibilityRules.See(facts, new ListingViewer(isAdmin, r.Member, me.Email, me.Verified), InvitedAs(r.Invited, address));
             var official = r.Kind == PackKind.Official;
             var version = latest.GetValueOrDefault(r.Id);
             items.Add(new MarketplaceItem(
@@ -157,9 +153,12 @@ public sealed class Marketplace(TevrinDbContext db, PipelineRegistryHost registr
         var me = await AccountAsync(viewer.UserId, cancellationToken);
         var member = pack.ProjectId is { } projectId
             && await db.ProjectMembers.AsNoTracking().AnyAsync(m => m.ProjectId == projectId && m.UserId == viewer.UserId, cancellationToken);
-        IReadOnlyList<string> invited = listing.Visibility == PackListingVisibility.Private
-            ? await db.PackInvites.AsNoTracking().Where(i => i.PackId == pack.Id).Select(i => i.Email).ToListAsync(cancellationToken)
-            : [];
+        // §4.108: invited is the same citext equality browsing uses, on the same normalised verified address.
+        var address = me.Verified && ListingVisibilityRules.NormalizeEmail(me.Email) is { Length: > 0 } normalized ? normalized : null;
+        var isInvited = address is not null
+            && listing.Visibility == PackListingVisibility.Private
+            && await db.PackInvites.AsNoTracking().AnyAsync(i => i.PackId == pack.Id && i.Email == address, cancellationToken);
+        var invited = InvitedAs(isInvited, address);
         var official = pack.Kind == PackKind.Official;
         IReadOnlyList<MarketplaceVersion> versions = official
             ? [new MarketplaceVersion(ProductVersion.Current, PackVersionState.Published, null, null)]
@@ -188,6 +187,10 @@ public sealed class Marketplace(TevrinDbContext db, PipelineRegistryHost registr
         var item = new MarketplaceItem(pack.Id, pack.Slug, pack.Title, listing.Summary, listing.Tags, official, listing.Visibility, publisher, latestVersion, sight);
         return Result.Success(new MarketplaceDetail(item, listing.Description, listing.Status, detail, versions));
     }
+
+    /// <summary>The invite list <see cref="ListingVisibilityRules.See"/> needs, given SQL's answer (citext equality on the
+    /// normalised verified <paramref name="address"/>): that address when invited, else none.</summary>
+    private static IReadOnlyList<string> InvitedAs(bool invited, string? address) => invited && address is not null ? [address] : [];
 
     private static ListingFacts Facts(PackListingVisibility visibility, PackListingStatus status, bool published) =>
         new(visibility == PackListingVisibility.Public, status == PackListingStatus.Listed, status == PackListingStatus.Withdrawn, published);

@@ -40,11 +40,11 @@ export function parseMarketplaceSearch(search: Record<string, unknown>): Marketp
 
 /** §4.108: why the viewer sees a listing, as a short label (`Hidden` never reaches the page: it is 404). */
 export const seenAsLabels: Record<Schemas['ListingSight'], string> = {
-  Hidden: 'Hidden',
-  Public: 'Public',
-  Member: 'Your project',
-  Invited: 'Invited',
-  Admin: 'Admin view',
+  hidden: 'Hidden',
+  public: 'Public',
+  member: 'Your project',
+  invited: 'Invited',
+  admin: 'Admin view',
 }
 
 /** FR-522: who provides a secret's value, as the marketplace (the consumer's side) says it. */

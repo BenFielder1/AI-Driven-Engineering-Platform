@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 using Tevrin.Domain.Common;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Runtime.Jobs;
@@ -74,8 +76,10 @@ public sealed class PackInvites(
             var inserted = new List<string>(added.Count);
             foreach (var address in added)
             {
+                // added_by is nullable: send it typed (uuid), so a null is never an untyped parameter.
+                var addedBy = new NpgsqlParameter("added_by", NpgsqlDbType.Uuid) { Value = (object?)actor.UserId ?? DBNull.Value };
                 if (await db.Database.ExecuteSqlAsync(
-                        $"INSERT INTO pack_invites (pack_id, email, added_by, added_at) VALUES ({pack.Id}, {address}, {actor.UserId}, {now}) ON CONFLICT DO NOTHING",
+                        $"INSERT INTO pack_invites (pack_id, email, added_by, added_at) VALUES ({pack.Id}, {address}, {addedBy}, {now}) ON CONFLICT DO NOTHING",
                         cancellationToken) == 1)
                 {
                     inserted.Add(address);

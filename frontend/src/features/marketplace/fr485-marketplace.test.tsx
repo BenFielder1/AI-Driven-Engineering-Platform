@@ -22,7 +22,7 @@ describe('FR-485: /marketplace', () => {
   it('FR485_browse: lists the visible listings with publisher, version, badges and tags; titles link to their pages', async () => {
     seedListing()
     seedListing({ slug: 'coach', title: 'Coach', official: true, publisher: 'Tevrin', tags: ['fitness'], latestVersion: '1.0.0' })
-    seedListing({ slug: 'acme-private', title: 'Acme private', visibility: 'private', seenAs: 'Invited', tags: [] })
+    seedListing({ slug: 'acme-private', title: 'Acme private', visibility: 'private', seenAs: 'invited', tags: [] })
     const { container } = await openMarketplace()
     const list = await results()
     expect(within(list).getAllByRole('listitem').filter((li) => li.parentElement === list)).toHaveLength(3)

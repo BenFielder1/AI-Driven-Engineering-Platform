@@ -67,9 +67,9 @@ internal static class EmailJobOutcome
 
 /// <summary>
 /// FR-483: creates a verification link for the account and emails it. The token exists only here and in the email (only
-/// its hash is stored, so it never sits in the job's payload); a retried job makes a new link. Once the email is sent its
-/// link is stored and every earlier unused link of the account expires, so only the newest one works; a failed send
-/// stores nothing and counts toward no cap. Nothing happens when the account is gone or already
+/// its hash is stored, so it never sits in the job's payload); a retried job makes a new link. The link is written before
+/// the email is sent and committed after it, with every earlier unused link of the account expired, so only the newest
+/// one works; a failed send rolls its link back and counts toward no cap. Nothing happens when the account is gone or already
 /// verified, SMTP isn't configured, or the account reached its daily cap (<see cref="EmailVerificationOptions"/>).
 /// The token travels in the link's fragment (<c>/verify-email#token=…</c>), which browsers never send to a server, so it
 /// can't reach a request log, a Referer or a sign-in redirect.
@@ -106,8 +106,9 @@ public sealed partial class EmailVerificationJobHandler(
         }
 
         // One job per account at a time (a per-user advisory lock held to the end), so two jobs can't both pass the cap and
-        // send. The link is stored, and the earlier ones expired, only after the email is sent: a failed send counts
-        // toward no cap and leaves the earlier link working.
+        // send. The new link is written (flushed, not committed) before the email goes out, so the emailed link always
+        // exists once the transaction commits; the earlier links expire, and everything commits, only after the send
+        // succeeds. A failed send rolls the new link back: it counts toward no cap and the earlier link keeps working.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({LockPrefix + user.Id.ToString("N")}, 0))", cancellationToken);
         var now = time.GetUtcNow();
@@ -118,6 +119,17 @@ public sealed partial class EmailVerificationJobHandler(
         }
 
         var token = EmailVerificationRules.Format(RandomNumberGenerator.GetBytes(EmailVerificationRules.SecretBytes));
+        var created = new EmailVerificationLink
+        {
+            UserId = user.Id,
+            Email = user.Email,
+            TokenHash = EmailVerificationRules.Hash(token),
+            ExpiresAt = EmailVerificationRules.ExpiresAt(now),
+            CreatedAt = now,
+        };
+        db.EmailVerificationLinks.Add(created);
+        await db.SaveChangesAsync(cancellationToken);
+
         var link = app.Value.Absolute($"{ConfirmPath}#token={token}");
         var body = $"""
             Hello {user.Name},
@@ -132,22 +144,14 @@ public sealed partial class EmailVerificationJobHandler(
         if (result != EmailSendResult.Sent)
         {
             await transaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
             EmailJobOutcome.Throw(result, error);
             return;
         }
 
         await db.EmailVerificationLinks
-            .Where(l => l.UserId == user.Id && l.UsedAt == null && l.ExpiresAt > now)
+            .Where(l => l.UserId == user.Id && l.Id != created.Id && l.UsedAt == null && l.ExpiresAt > now)
             .ExecuteUpdateAsync(u => u.SetProperty(l => l.ExpiresAt, now), cancellationToken);
-        db.EmailVerificationLinks.Add(new EmailVerificationLink
-        {
-            UserId = user.Id,
-            Email = user.Email,
-            TokenHash = EmailVerificationRules.Hash(token),
-            ExpiresAt = EmailVerificationRules.ExpiresAt(now),
-            CreatedAt = now,
-        });
-        await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 

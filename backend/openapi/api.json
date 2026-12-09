@@ -32007,11 +32007,11 @@
       },
       "ListingSight": {
         "enum": [
-          "Hidden",
-          "Public",
-          "Member",
-          "Invited",
-          "Admin"
+          "hidden",
+          "public",
+          "member",
+          "invited",
+          "admin"
         ],
         "description": "§4.108: why a viewer may see a listing, or ListingSight.Hidden (404 everywhere)."
       },
