@@ -109,8 +109,11 @@ jobs:
           - shard: characterisation
             filter: -namespace Tevrin.IntegrationTests.Characterisation
           # The engine run tests (Pipelines, Stages) and Projects outgrew the rest shard's step timeout in 0.8.0 M69.
-          - shard: pipelines-projects
-            filter: -namespace Tevrin.IntegrationTests.Pipelines -namespace Tevrin.IntegrationTests.Stages -namespace Tevrin.IntegrationTests.Projects
+          - shard: pipelines-stages
+            filter: -namespace Tevrin.IntegrationTests.Pipelines -namespace Tevrin.IntegrationTests.Stages
+          # Projects (packs, publishing, the marketplace) outgrew the shared shard's step timeout in 1.0.0 M102.
+          - shard: projects
+            filter: -namespace Tevrin.IntegrationTests.Projects
           # Releases and the GitLab and Bitbucket providers took about half of the rest shard's 22 minutes in 1.0.0 M101.
           - shard: releases-gitlab-bitbucket
             filter: -namespace Tevrin.IntegrationTests.Releases -namespace Tevrin.IntegrationTests.GitLab -namespace Tevrin.IntegrationTests.Bitbucket
