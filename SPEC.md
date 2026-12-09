@@ -917,6 +917,7 @@ One database and one `TevrinDbContext`. Keys are `Guid.CreateVersion7()`, times 
 | AppWebhook (`app_webhooks`) | `id`, `app_id`, `url`, `secret_encrypted`, `previous_secret_encrypted?`, `previous_secret_expires_at?`, `events` (jsonb), `paused`, `failure_streak` | ≤ 5 per app | → developer_apps (cascade) | |
 | AppWebhookDelivery (`app_webhook_deliveries`) | `id`, `webhook_id`, `event_type`, `run_id`, `status`, `attempts`, `next_attempt_at?`, `last_status_code?`, `created_at` | | → app_webhooks (cascade) | kept 30 days |
 | OpenIddict (`openiddict_applications`, `_authorizations`, `_scopes`, `_tokens`) | OpenIddict's, with `Guid` keys | as OpenIddict's configuration | | FR-471 |
+| ApprovalGate (`approval_gates`) | + `decided_by_actor?` (`app:<clientId>` for a gate decided through the consumer API), `decided_by_label?` (≤ 200, the app's `decidedBy`) | | | FR-494; null for decisions made in Tevrin |
 | AppUser (`users`) | `email_confirmed` (exists) | | | FR-483 uses it |
 | EmailVerificationLink (`email_verification_links`) | `id`, `user_id`, `token_hash`, `created_at`, `expires_at`, `used_at?` | `token_hash` unique | → users (cascade) | FR-483, D-1.0.0-61; the plain token is only in the email |
 | PackInviteNotice (`pack_invite_notices`) | `pack_id`, `email` (citext), `sent_at` | unique (`pack_id`, `email`) | → packs (cascade) | FR-482, D-1.0.0-61: at most one invite notice per (pack, address), even after removal and re-adding |

@@ -78,6 +78,16 @@ export const marketplaceContextMessages = {
     FORBIDDEN: "Secret values can only be changed from a signed-in browser session.",
     NOT_FOUND: "The workflow's latest version no longer has this secret. Reload the page.",
   },
+  /**
+   * PUT /api/apps/{appId}/llm (FR-497, §4.115): an app's runs use only its owner's own connections, never the
+   * publisher's or a system key. LLM_PROVIDER_UNAVAILABLE is a provider turned off on this server.
+   */
+  appLlmBinding: {
+    CREDENTIAL_NOT_OWNER: "That connection belongs to someone else. An app's runs use only your own connections: choose one of yours.",
+    NOT_FOUND: "That connection no longer exists. Choose another, or add one in Connections.",
+    LLM_PROVIDER_UNAVAILABLE: "This provider is turned off on this server. Choose another provider.",
+    CONFLICT: "The app was changed at the same time. Reload the page and try again.",
+  },
   /** POST /api/admin/official-packs/{slug}/unlist | list (FR-484). */
   officialPackListing: {
     NOT_FOUND: "That official pack isn't on this instance.",

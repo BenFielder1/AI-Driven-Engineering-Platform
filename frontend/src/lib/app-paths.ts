@@ -83,6 +83,8 @@ export const appPaths = [
   '/apps/$appId',
   // 1.0.0 FR-486, FR-487, FR-523: an app's workflow access and its secret values.
   '/apps/$appId/access',
+  // 1.0.0 FR-497: an app's settings (its LLM binding).
+  '/apps/$appId/settings',
   '/account',
   '/account/connections',
   '/connections',

@@ -9,9 +9,11 @@ type DeveloperAppDetailDto = Schemas['DeveloperAppDetailDto']
 type DeveloperAppEndpointsDto = Schemas['DeveloperAppEndpointsDto']
 
 /** A stored mock app: the list DTO plus its owner and current secret (never returned except once). */
-interface StoredApp extends DeveloperAppDto {
+export interface StoredApp extends DeveloperAppDto {
   ownerId: string
   secret: string
+  /** FR-497: the app's LLM binding as stored (all null: none). */
+  llm: Schemas['SetAppLlmBindingRequest']
 }
 
 /** §9.5: the dev-loop endpoints (`App:AuthBaseUrl`, `App:ConsumerBaseUrl`). */
@@ -28,10 +30,13 @@ export const appsDb = {
   initialAccessTokens: new Map<string, number>(),
   /** Requests are authenticated with a PAT, so browser-session routes answer 403 FORBIDDEN (FR-473, FR-475). */
   viaPat: false,
+  /** Every PUT /api/apps/{appId}/llm body (FR-497), to assert what was sent. */
+  llmBodies: [] as Schemas['SetAppLlmBindingRequest'][],
 }
 
 export function resetAppsDb() {
   appsDb.apps = []
+  appsDb.llmBodies = []
   appsDb.initialAccessTokens = new Map()
   appsDb.viaPat = false
 }
@@ -58,6 +63,7 @@ export function seedApp(overrides: Partial<StoredApp> = {}): DeveloperAppDto {
     version: 1,
     ownerId: currentUser()?.id ?? 'nobody',
     secret: newSecret(),
+    llm: { provider: null, model: null, credentialId: null },
     ...overrides,
   }
   appsDb.apps.push(app)
@@ -89,7 +95,7 @@ const toDetail = (app: StoredApp): DeveloperAppDetailDto => ({ ...toDto(app), en
 
 /** The signed-in user's app (or any app for an admin when `adminMay`: read, disable, enable), else a 404 (another
  * user's app looks the same as none, §2). */
-function ownApp(id: unknown, adminMay = false): StoredApp | Response {
+export function ownApp(id: unknown, adminMay = false): StoredApp | Response {
   const user = currentUser()
   const app = appsDb.apps.find((a) => a.id === id && (a.ownerId === user?.id || (adminMay && user?.systemRole === 'admin')))
   return app ?? problem(404, 'NOT_FOUND', 'The app was not found.')
