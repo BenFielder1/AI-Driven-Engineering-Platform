@@ -149,10 +149,11 @@ public sealed partial class EmailVerificationJobHandler(
             return;
         }
 
+        // The email is out, so finish without the job's token: cancelling now would roll back the link it carries.
         await db.EmailVerificationLinks
             .Where(l => l.UserId == user.Id && l.Id != created.Id && l.UsedAt == null && l.ExpiresAt > now)
-            .ExecuteUpdateAsync(u => u.SetProperty(l => l.ExpiresAt, now), cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+            .ExecuteUpdateAsync(u => u.SetProperty(l => l.ExpiresAt, now), CancellationToken.None);
+        await transaction.CommitAsync(CancellationToken.None);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "FR-483: no verification email for user {UserId}: SMTP isn't configured")]
