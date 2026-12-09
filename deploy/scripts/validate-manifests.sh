@@ -3,7 +3,8 @@
 #   1. copies deploy/k8s (minus the real secrets.env and the generated overlay) to a temp dir
 #   2. puts secrets.env.example in place as secrets.env in the COPY (the real file is never created or modified)
 #   3. renders overlays/local and overlays/local-e2e with `kubectl kustomize`; fails if empty, mode config is wrong
-#      or the web wiring (FR-104: BACKEND_URL, /healthz probes, uid 1000) is missing
+#      or the web wiring (FR-104: BACKEND_URL, /healthz probes, uid 1000), the auth host (FR-478) or the consumer API
+#      (FR-501) wiring is missing
 #   4. runs kubeconform if it is installed
 set -euo pipefail
 
@@ -151,6 +152,41 @@ for overlay in overlays/local overlays/local-e2e; do
     echo "ERROR: $overlay: api can see the auth certificates (Auth__*Certificates in its env, envFrom auth-secrets, or app-secrets). They belong to auth-secrets, read by auth only." >&2
     exit 1
   fi
+
+  # FR-501: the consumer API is the api image with TEVRIN_HOST=consumer, public on localhost:8082 (LoadBalancer),
+  # stateless (no volume, no envFrom app-secrets or auth-secrets), probed on /health/*, with the auth host's issuer and
+  # audience and its JWKS fetched from the auth Service (FR-489, §9.5).
+  CONSUMER_DEPLOY="$(doc_of Deployment consumer-api <<<"$RENDERED")"
+  CONSUMER_SVC="$(doc_of Service consumer-api <<<"$RENDERED")"
+  CONSUMER_CONFIG="$(doc_of ConfigMap consumer-config <<<"$RENDERED")"
+  [[ -n "$CONSUMER_DEPLOY" && -n "$CONSUMER_SVC" && -n "$CONSUMER_CONFIG" ]] \
+    || { echo "ERROR: $overlay needs the Deployment and Service 'consumer-api' and the ConfigMap 'consumer-config' (FR-501)." >&2; exit 1; }
+  for kv in 'type: LoadBalancer' 'port: 8082'; do
+    grep -qF "$kv" <<<"$CONSUMER_SVC" || { echo "ERROR: $overlay consumer-api Service is missing '$kv' (FR-501)." >&2; exit 1; }
+  done
+  for kv in 'image: tevrin-api:' 'name: consumer-config' 'runAsUser: 1654' 'runAsNonRoot: true' 'readOnlyRootFilesystem: true' \
+            'key: ConnectionStrings__Tevrin' 'automountServiceAccountToken: false'; do
+    grep -qF "$kv" <<<"$CONSUMER_DEPLOY" || { echo "ERROR: $overlay consumer-api Deployment is missing '$kv' (FR-501)." >&2; exit 1; }
+  done
+  for probe in startupProbe:/health/live readinessProbe:/health/ready livenessProbe:/health/live; do
+    grep -A3 -E "^ +${probe%%:*}:" <<<"$CONSUMER_DEPLOY" | grep -qF "path: ${probe#*:}" \
+      || { echo "ERROR: $overlay consumer-api Deployment: ${probe%%:*} must probe ${probe#*:} (FR-501)." >&2; exit 1; }
+  done
+  if grep -qE 'persistentVolumeClaim|auth-secrets|Auth__[A-Za-z]+Certificates' <<<"$CONSUMER_DEPLOY" \
+     || grep -A2 -E '^ +- secretRef:' <<<"$CONSUMER_DEPLOY" | grep -qE 'name: app-secrets'; then
+    echo "ERROR: $overlay consumer-api Deployment must have no volume claim, no auth-secrets and no envFrom app-secrets (stateless; FR-502)." >&2
+    exit 1
+  fi
+  for kv in 'TEVRIN_HOST: consumer' 'Auth__Issuer: http://localhost:8081/' 'Auth__ConsumerAudience: http://localhost:8082/' \
+            'Auth__MetadataAddress: http://auth:8081/.well-known/openid-configuration' \
+            'Auth__AllowLoopbackHttp: "true"' 'Auth__AllowHttpMetadata: "true"'; do
+    grep -qF "$kv" <<<"$CONSUMER_CONFIG" || { echo "ERROR: $overlay consumer-config is missing '$kv' (FR-489, §9.5)." >&2; exit 1; }
+  done
+  # The consumer API's issuer and audience are the auth host's, character for character (tokens are refused otherwise).
+  for key in Auth__Issuer Auth__ConsumerAudience; do
+    [[ "$(grep -E "^  $key:" <<<"$CONSUMER_CONFIG")" == "$(grep -E "^  $key:" <<<"$AUTH_CONFIG")" ]] \
+      || { echo "ERROR: $overlay: $key differs between consumer-config and auth-config (FR-489)." >&2; exit 1; }
+  done
 
   if command -v kubeconform >/dev/null 2>&1; then
     kubeconform -strict -summary -ignore-missing-schemas <<<"$RENDERED"

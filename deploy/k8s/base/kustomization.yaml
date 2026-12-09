@@ -16,4 +16,5 @@ resources:
   - migrate-job.yaml
   - api.yaml
   - auth.yaml
+  - consumer-api.yaml
   - web.yaml

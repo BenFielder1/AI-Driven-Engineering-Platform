@@ -21,11 +21,16 @@
 #   variable   AUTH_ENABLED (FR-478): `true` deploys the auth service after api and checks it (public domain, discovery
 #              issuer https://auth.tevrin.dev/ / https://auth.tevrin.benfielder.com/). Unset or anything else: auth is
 #              skipped with a warning in the job summary, and railway.ts doesn't declare it (deploy/railway/README.md).
+#   variable   CONSUMER_ENABLED (FR-501): the same guard for the consumer-api service, deployed last (after web), with
+#              RAILWAY_CONSUMER_URL (optional; default https://api.tevrin.dev / https://api.tevrin.benfielder.com).
+#   optional   SMOKE_CONSUMER_CLIENT_ID, SMOKE_CONSUMER_CLIENT_SECRET (secrets) and SMOKE_CONSUMER_SLUG (variable;
+#              SMOKE_CONSUMER_PIPELINE, SMOKE_CONSUMER_INPUTS optional): preview only, §3.7's quick start against
+#              consumer-api (deploy/scripts/smoke-consumer.sh).
 # Until RAILWAY_TOKEN exists in `preview`, the automatic preview deploy skips with a notice instead of failing.
 # CI never runs `railway config apply`: drift found by `railway config plan` fails the deploy, and Ben reviews it.
 # Each `railway up` is followed by a wait until that deployment is SUCCESS (pre-deploy migration + healthcheck), api
-# before web (auth in between when AUTH_ENABLED). Before the smoke test, CI fails if `api` has any public domain or TCP
-# proxy (FR-111), or if auth is on and has none (FR-478).
+# before web (auth in between when AUTH_ENABLED), consumer-api last when CONSUMER_ENABLED. Before the smoke test, CI fails
+# if `api` has any public domain or TCP proxy (FR-111), or if auth or consumer-api is on and has none (FR-478, FR-501).
 # A workflow_run for a commit older than the newest green main commit is skipped (out-of-order CI completions).
 name: Deploy
 

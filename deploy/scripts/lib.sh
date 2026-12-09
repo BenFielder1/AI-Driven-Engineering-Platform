@@ -6,6 +6,7 @@ CTX=docker-desktop
 NS=tevrin
 APP_PORT="${APP_PORT:-8080}"
 AUTH_PORT="${AUTH_PORT:-8081}"
+CONSUMER_PORT="${CONSUMER_PORT:-8082}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OVERLAY_DIR="deploy/k8s/overlays/local"
