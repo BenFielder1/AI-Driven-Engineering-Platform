@@ -4,7 +4,7 @@ using Tevrin.Domain;
 using Tevrin.Engine.Domain;
 using Tevrin.Platform.Domain;
 
-namespace Tevrin.Api.Json;
+namespace Tevrin.Platform.Json;
 
 /// <summary>
 /// Domain enums on the wire use the same snake_case names as SPEC.md and the database (<c>SystemRole.Admin</c> ⇄
@@ -12,7 +12,8 @@ namespace Tevrin.Api.Json;
 /// Tevrin.Engine.Domain and (1.0.0, M101: <c>ListingSight</c>) Tevrin.Platform.Domain enums (FR-262: e.g. <c>JobStatus</c>, <c>GateStatus</c>, <c>LlmProvider</c> moved there) are
 /// affected, so API-only enums keep their own converters. FR-368 (§4.85): API input accepts the written names only, so a
 /// read-only alias (<c>WireAliasAttribute</c>: <c>MergeStrategy</c>'s <c>aide_merges</c>) is a 400 <c>VALIDATION</c> here;
-/// stored payloads still read it through <c>EnumStrings</c> (FR-369).
+/// stored payloads still read it through <c>EnumStrings</c> (FR-369). In the platform (1.0.0, M103) so the consumer API
+/// writes the same wire values (FR-493).
 /// </summary>
 public sealed class DomainEnumJsonConverter : JsonConverterFactory
 {

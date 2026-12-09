@@ -17,12 +17,6 @@ public interface IConsumerRunLocator
     Task<string?> FindPackSlugAsync(Guid appId, Guid runId, CancellationToken cancellationToken);
 }
 
-/// <summary>Until app runs exist (M103 part b), no run is in any app's workspace.</summary>
-public sealed class NoConsumerRuns : IConsumerRunLocator
-{
-    public Task<string?> FindPackSlugAsync(Guid appId, Guid runId, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
-}
-
 /// <summary>
 /// FR-490, FR-495, §4.111 (1.0.0, M103): the one authorisation of every <c>/v1</c> route. It gathers the facts —
 /// the token (validated by OpenIddict Validation, <see cref="ConsumerTokenValidation"/>), the app behind its client id,

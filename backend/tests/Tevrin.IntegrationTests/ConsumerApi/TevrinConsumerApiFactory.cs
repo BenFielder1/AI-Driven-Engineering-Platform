@@ -23,7 +23,8 @@ namespace Tevrin.IntegrationTests.ConsumerApi;
 /// The key set is static (no discovery request): the auth host's keys when given, plus <see cref="TestKey"/>, so a test can
 /// mint tokens that are expired or for another issuer or audience.
 /// </summary>
-public sealed class TevrinConsumerApiFactory(string connectionString, IEnumerable<SecurityKey>? authKeys = null, int requestsPerMinute = 100_000)
+public sealed class TevrinConsumerApiFactory(
+    string connectionString, IEnumerable<SecurityKey>? authKeys = null, int requestsPerMinute = 100_000, int activeRunsPerApp = 10)
     : WebApplicationFactory<ConsumerAuthOptions>
 {
     public const string Issuer = TevrinAuthFactory.Issuer;
@@ -45,6 +46,7 @@ public sealed class TevrinConsumerApiFactory(string connectionString, IEnumerabl
         builder.UseSetting("Auth:Issuer", Issuer);
         builder.UseSetting("Auth:ConsumerAudience", Audience);
         builder.UseSetting("Consumer:Limits:RequestsPerMinute", requestsPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        builder.UseSetting("Consumer:Limits:ActiveRunsPerApp", activeRunsPerApp.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.ConfigureLogging(logging =>
         {
             logging.ClearProviders();

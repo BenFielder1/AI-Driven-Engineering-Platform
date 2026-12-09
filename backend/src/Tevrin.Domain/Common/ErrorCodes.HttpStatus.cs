@@ -102,6 +102,9 @@ public static partial class ErrorCodes
         [ImportInvalid] = 400,
         [ToolCallBlocked] = 400,
         [SecretRequired] = 409,
+        [IdempotencyConflict] = 409,
+        [QuotaExceeded] = 429,
+        [ProviderNotConfigured] = 409, // FR-497: an app run's start without a usable LLM binding (a job failure elsewhere)
     };
 
     /// <summary>Every code that an endpoint can return, with its HTTP status (SPEC §6).</summary>

@@ -13486,6 +13486,437 @@
         }
       }
     },
+    "/api/apps/{appId}/llm": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-497, §4.115: the app's LLM binding and whether app runs can start with it (owner).",
+        "operationId": "GetAppLlmBinding",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppLlmBindingDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-497: set the app's provider, model and (Anthropic, OpenAI) one of your own connections for that provider; app runs use only it, never the publisher's or a system key. 400 VALIDATION; 403 CREDENTIAL_NOT_OWNER for someone else's connection; 409 CONFLICT for a concurrent edit (owner).",
+        "operationId": "SetAppLlmBinding",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAppLlmBindingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppLlmBindingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/runs": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-500: the app's runs across its workflows, newest first; filters workflow (slug), version, subject, status (wire value), from and to (startedAt); cursor paging (limit 1–200, default 50) (owner).",
+        "operationId": "ListAppRuns",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workflow",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppRunListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/workspaces": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-500, §4.112: the app's workspaces (one per workflow and subject), newest first, with their run counts (owner).",
+        "operationId": "ListAppWorkspaces",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppWorkspaceDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/workspaces/{workspaceId}": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-500: one of the app's workspaces (owner).",
+        "operationId": "GetAppWorkspace",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppWorkspaceDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-500, §4.112: delete a workspace with its project and all its runs (owner). The app's next run for that subject starts a new one.",
+        "operationId": "DeleteAppWorkspace",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/projects/{id}/members": {
       "get": {
         "tags": [
@@ -25452,6 +25883,65 @@
         },
         "description": "FR-486, FR-500: one of an app's grants: the workflow (pack), the scope to request and the grant's state\n    (`active`, `removed`, `blocked` or `revoked`)."
       },
+      "AppLlmBindingDto": {
+        "required": [
+          "provider",
+          "model",
+          "credentialId",
+          "credentialLabel",
+          "credentialLast4",
+          "usable",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LlmProvider"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credentialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "credentialLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credentialLast4": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usable": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-497: an app's LLM binding: provider, model and the owner's connection (its label and last 4 characters,\n    never its key); `usable` is whether app runs can start with it, `problem` why not."
+      },
       "AppPackAccessState": {
         "enum": [
           "active",
@@ -25516,6 +26006,149 @@
           }
         },
         "description": "FR-523: one of a granted workflow's secrets that an app may provide (`either` or `consumer`), with its\ndescription, the hosts the latest version sends it to, and the app's value's state (`not_set`, `set` or\n`needs_confirming`), last 4 characters and confirmed hosts. Never the value."
+      },
+      "AppRunDto": {
+        "required": [
+          "id",
+          "workspaceId",
+          "projectId",
+          "workflow",
+          "pipeline",
+          "version",
+          "subject",
+          "status",
+          "packStatus",
+          "currentStage",
+          "checkpoint",
+          "approvalMode",
+          "startedAt",
+          "completedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "pipeline": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GenericRunStatus"
+          },
+          "packStatus": {
+            "type": "string"
+          },
+          "currentStage": {
+            "type": "string"
+          },
+          "checkpoint": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approvalMode": {
+            "$ref": "#/components/schemas/ApprovalMode"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-500: one of the app's runs: the workflow (slug), its public pipeline id, the pinned version, the subject and\n    the workspace (project) it runs in."
+      },
+      "AppRunListDto": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppRunDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-500: a page of the app's runs, newest first."
+      },
+      "AppWorkspaceDto": {
+        "required": [
+          "id",
+          "packId",
+          "workflow",
+          "subject",
+          "projectId",
+          "projectName",
+          "runs",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "FR-500, §4.112: one of the app's workspaces (the project for a workflow and subject), with its run count."
       },
       "ApprovalArtifactSummaryDto": {
         "required": [
@@ -36149,6 +36782,20 @@
               "string"
             ],
             "description": "0.9.0 (§7, FR-405): the copy the gate shows its reviewer, from the `gate.description` of the stage that\n            declares the gate type in the run's pinned definition; `null` when it gives none (or no stage declares it)."
+          },
+          "decidedByActor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-494 (1.0.0): who decided when it wasn't a user: `app:&lt;clientId&gt;` for a developer app's\n            decision through the consumer API; `null` otherwise."
+          },
+          "decidedByLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-494: the label the app gave with its decision (`decidedBy`); `null` otherwise."
           }
         },
         "description": "FR-301: a gate of a run. `stageId` is the stage that declares the gate type (when one does);\n`artifactKey`/`artifactVersion` name the gated artifact. Decided gates carry `decidedAt`,\n`decidedByUserId`, `comment` and an escalation's `decision`."
@@ -41178,6 +41825,40 @@
           }
         },
         "description": "An artifact version a run used as input (FR-23)."
+      },
+      "SetAppLlmBindingRequest": {
+        "required": [
+          "provider",
+          "model",
+          "credentialId"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LlmProvider"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credentialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "FR-497: set the binding. Anthropic and OpenAI need one of your connections for that provider\n    (`credentialId`); Ollama and Fake take none."
       },
       "SetAppPackSecretRequest": {
         "required": [

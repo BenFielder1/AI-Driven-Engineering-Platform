@@ -2,9 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
-using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Packs;
-using Tevrin.Engine.Runtime.Tools;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Security;
 using Tevrin.Platform.Packs;
@@ -227,54 +225,4 @@ internal sealed partial class UserPackEditor
         : value.Any(char.IsControl) ? new DomainError(ErrorCodes.Validation, "A secret value can't contain line breaks or control characters.") { Field = ValueField }
         : value.Any(c => c > '~') ? new DomainError(ErrorCodes.Validation, "A secret value can contain only ASCII characters: it is sent in a request header.") { Field = ValueField }
         : null;
-}
-
-/// <summary>FR-455, FR-456: a pack's secret values by name with their confirmed hosts, decrypted for one call (a name with
-/// no readable value is left out). Shared by the tool test and the runs' <see cref="IPackSecretSource"/>.</summary>
-internal static class PackSecretValues
-{
-    public static async Task<IReadOnlyDictionary<string, PackSecretValue>> LoadAsync(
-        TevrinDbContext db, ISecretProtectors protectors, Guid packId, IReadOnlyCollection<string> names, CancellationToken cancellationToken)
-    {
-        var values = new Dictionary<string, PackSecretValue>(StringComparer.Ordinal);
-        if (names.Count == 0)
-        {
-            return values;
-        }
-
-        var wanted = names.ToList();
-        var rows = await db.PackSecrets.AsNoTracking()
-            .Where(s => s.PackId == packId && wanted.Contains(s.Name) && s.ValueEncrypted != null)
-            .Select(s => new { s.Name, s.ValueEncrypted, s.ConfirmedHosts })
-            .ToListAsync(cancellationToken);
-        var protector = protectors.ForPurpose(SecretPurposes.PackSecret);
-        foreach (var row in rows)
-        {
-            if (protector.TryUnprotect(row.ValueEncrypted!, out var value))
-            {
-                values[row.Name] = new PackSecretValue(value, row.ConfirmedHosts);
-            }
-        }
-
-        return values;
-    }
-}
-
-/// <summary>
-/// FR-456: a user pack run's secrets come from the pack its pinned version belongs to, read when the tool is called (the
-/// snapshot names secrets only), with the hosts each is confirmed for (§4.122). A run of an official pack has none.
-/// </summary>
-internal sealed class PackSecretSource(TevrinDbContext db, ISecretProtectors protectors) : IPackSecretSource
-{
-    public async Task<IReadOnlyDictionary<string, PackSecretValue>> GetAsync(PipelineRun run, IReadOnlyCollection<string> names, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(run);
-        ArgumentNullException.ThrowIfNull(names);
-        var packId = run.PackVersionId is { } versionId
-            ? await db.PackVersions.AsNoTracking().Where(v => v.Id == versionId).Select(v => (Guid?)v.PackId).FirstOrDefaultAsync(cancellationToken)
-            : null;
-        return packId is { } id
-            ? await PackSecretValues.LoadAsync(db, protectors, id, names, cancellationToken)
-            : new Dictionary<string, PackSecretValue>(StringComparer.Ordinal);
-    }
 }

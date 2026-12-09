@@ -92,7 +92,7 @@ public static partial class ErrorCodes
     public const string CredentialInvalid = "CREDENTIAL_INVALID";
 
     /// <summary>FR-79: an Owner tried to bind a connection that belongs to another user.</summary>
-    public const string CredentialNotOwner = "CREDENTIAL_NOT_OWNER";
+    public const string CredentialNotOwner = EngineErrorCodes.CredentialNotOwner;
 
     // GitHub App and connections (FR-80–FR-86, §4.14)
 
@@ -430,6 +430,12 @@ public static partial class ErrorCodes
 
     /// <summary>FR-487, §4.111, §6 (403, 1.0.0): the app's access to the workflow has ended.</summary>
     public const string AccessRevoked = EngineErrorCodes.AccessRevoked;
+
+    /// <summary>FR-492, §4.113, §6 (409, 1.0.0): the idempotency key was used with a different request body.</summary>
+    public const string IdempotencyConflict = EngineErrorCodes.IdempotencyConflict;
+
+    /// <summary>FR-492, §4.112, §4.113, §6 (429, 1.0.0): an app's run or workspace quota was reached.</summary>
+    public const string QuotaExceeded = EngineErrorCodes.QuotaExceeded;
 
     /// <summary>FR-462, §4.103, §6 (400): a pack upload failed one or more checks; <c>problems[]</c> lists them.</summary>
     public const string ImportInvalid = EngineErrorCodes.ImportInvalid;

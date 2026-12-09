@@ -37,7 +37,7 @@ public sealed class ConsumerAuthOptions
 }
 
 /// <summary>FR-495, §4.113, D-1.0.0-28: the consumer API's limits (section <c>Consumer:Limits</c>), validated at
-/// start-up. Part b adds the quotas.</summary>
+/// start-up: the rate limit and the three run quotas (FR-492).</summary>
 public sealed class ConsumerLimitOptions
 {
     public const string SectionName = "Consumer:Limits";
@@ -46,4 +46,22 @@ public sealed class ConsumerLimitOptions
     /// §4.113: 120); over it, 429 <c>RATE_LIMITED</c> with <c>Retry-After</c>.</summary>
     [Range(1, 1_000_000)]
     public int RequestsPerMinute { get; set; } = 120;
+
+    /// <summary><c>Consumer:Limits:ActiveRunsPerApp</c>: runs an app may have active at once (§4.113: 10); another start is
+    /// 429 <c>QUOTA_EXCEEDED</c> (<c>activeRuns</c>).</summary>
+    [Range(1, 100_000)]
+    public int ActiveRunsPerApp { get; set; } = 10;
+
+    /// <summary><c>Consumer:Limits:RunStartsPerAppPerDay</c>: run starts per app per UTC day (§4.113: 1,000); over it 429
+    /// <c>QUOTA_EXCEEDED</c> (<c>dailyRuns</c>) until midnight UTC.</summary>
+    [Range(1, 10_000_000)]
+    public int RunStartsPerAppPerDay { get; set; } = 1_000;
+
+    /// <summary><c>Consumer:Limits:WorkspacesPerAppPerPack</c>: subjects (workspaces) per app and pack (§4.112: 10,000); a
+    /// start for a new subject past it is 429 <c>QUOTA_EXCEEDED</c> (<c>workspaces</c>).</summary>
+    [Range(1, 10_000_000)]
+    public int WorkspacesPerAppPerPack { get; set; } = 10_000;
+
+    /// <summary>The quotas as the run rules take them.</summary>
+    public Tevrin.Platform.Domain.Runs.AppRunLimits RunLimits() => new(ActiveRunsPerApp, RunStartsPerAppPerDay, WorkspacesPerAppPerPack);
 }

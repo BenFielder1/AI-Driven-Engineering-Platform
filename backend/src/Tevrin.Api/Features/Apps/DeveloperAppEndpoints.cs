@@ -221,7 +221,12 @@ public static partial class DeveloperAppEndpoints
             return NotFound();
         }
 
-        var secret = await store.RotateSecretAsync(app, currentUser.Actor, cancellationToken);
+        // A concurrent delete: 404, as if it had already gone.
+        if (await store.RotateSecretAsync(app, currentUser.Actor, cancellationToken) is not { } secret)
+        {
+            return NotFound();
+        }
+
         var logger = loggers.CreateLogger(typeof(DeveloperAppEndpoints));
         LogRotated(logger, appId);
         return TypedResults.Ok(new DeveloperAppSecretDto(app.ClientId, secret));

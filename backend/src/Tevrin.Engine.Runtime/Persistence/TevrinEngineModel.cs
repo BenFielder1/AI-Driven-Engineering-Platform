@@ -194,6 +194,8 @@ public static class TevrinEngineModel
             b.Property(g => g.Type).HasMaxLength(EnumMaxLength);
             // §5: redacted gate payload (variant labels for variant_select).
             b.Property(g => g.Payload).HasColumnType("jsonb");
+            b.Property(g => g.DecidedByActor).HasMaxLength(200); // FR-494: app:<clientId>
+            b.Property(g => g.DecidedByLabel).HasMaxLength(200); // FR-494: decidedBy
             XminRowVersion(b.Property(g => g.RowVersion));
 
             b.HasOne<Artifact>().WithMany().HasForeignKey(g => g.ArtifactId).OnDelete(DeleteBehavior.NoAction);

@@ -2201,6 +2201,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{appId}/llm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-497, §4.115: the app's LLM binding and whether app runs can start with it (owner). */
+        get: operations["GetAppLlmBinding"];
+        /** FR-497: set the app's provider, model and (Anthropic, OpenAI) one of your own connections for that provider; app runs use only it, never the publisher's or a system key. 400 VALIDATION; 403 CREDENTIAL_NOT_OWNER for someone else's connection; 409 CONFLICT for a concurrent edit (owner). */
+        put: operations["SetAppLlmBinding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-500: the app's runs across its workflows, newest first; filters workflow (slug), version, subject, status (wire value), from and to (startedAt); cursor paging (limit 1–200, default 50) (owner). */
+        get: operations["ListAppRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-500, §4.112: the app's workspaces (one per workflow and subject), newest first, with their run counts (owner). */
+        get: operations["ListAppWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/workspaces/{workspaceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-500: one of the app's workspaces (owner). */
+        get: operations["GetAppWorkspace"];
+        put?: never;
+        post?: never;
+        /** FR-500, §4.112: delete a workspace with its project and all its runs (owner). The app's next run for that subject starts a new one. */
+        delete: operations["DeleteAppWorkspace"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/members": {
         parameters: {
             query?: never;
@@ -4578,6 +4648,20 @@ export interface components {
             changedAt: string;
         };
         /**
+         * @description FR-497: an app's LLM binding: provider, model and the owner's connection (its label and last 4 characters,
+         *         never its key); `usable` is whether app runs can start with it, `problem` why not.
+         */
+        AppLlmBindingDto: {
+            provider: null | components["schemas"]["LlmProvider"];
+            model: null | string;
+            /** Format: uuid */
+            credentialId: null | string;
+            credentialLabel: null | string;
+            credentialLast4: null | string;
+            usable: boolean;
+            problem: null | string;
+        };
+        /**
          * @description FR-486, FR-487, §4.109 (1.0.0): the state of an app's grant for a pack (wire values `active`,
          *                 `removed`, `blocked`, `revoked`). The transitions are `AppAccessRules` (Tevrin.Platform.Domain).
          * @enum {unknown}
@@ -4598,6 +4682,53 @@ export interface components {
             confirmedHosts: string[];
             /** Format: date-time */
             updatedAt: null | string;
+        };
+        /**
+         * @description FR-500: one of the app's runs: the workflow (slug), its public pipeline id, the pinned version, the subject and
+         *         the workspace (project) it runs in.
+         */
+        AppRunDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            projectId: string;
+            workflow: string;
+            pipeline: string;
+            version: null | string;
+            subject: string;
+            status: components["schemas"]["GenericRunStatus"];
+            packStatus: string;
+            currentStage: string;
+            /** Format: int32 */
+            checkpoint: number;
+            approvalMode: components["schemas"]["ApprovalMode"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            completedAt: null | string;
+        };
+        /** @description FR-500: a page of the app's runs, newest first. */
+        AppRunListDto: {
+            items: components["schemas"]["AppRunDto"][];
+            nextCursor: null | string;
+        };
+        /** @description FR-500, §4.112: one of the app's workspaces (the project for a workflow and subject), with its run count. */
+        AppWorkspaceDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            packId: string;
+            workflow: string;
+            subject: string;
+            /** Format: uuid */
+            projectId: string;
+            projectName: string;
+            /** Format: int32 */
+            runs: number;
+            /** Format: date-time */
+            createdAt: string;
         };
         /** @description The artifact a gate approves (spec and plan gates); `title` is its first heading, when it has one. */
         ApprovalArtifactSummaryDto: {
@@ -8310,6 +8441,13 @@ export interface components {
              *                 declares the gate type in the run's pinned definition; `null` when it gives none (or no stage declares it).
              */
             description?: null | string;
+            /**
+             * @description FR-494 (1.0.0): who decided when it wasn't a user: `app:&lt;clientId&gt;` for a developer app's
+             *                 decision through the consumer API; `null` otherwise.
+             */
+            decidedByActor?: null | string;
+            /** @description FR-494: the label the app gave with its decision (`decidedBy`); `null` otherwise. */
+            decidedByLabel?: null | string;
         };
         /**
          * @description FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller
@@ -10056,6 +10194,16 @@ export interface components {
             type: components["schemas"]["ArtifactType"];
             /** Format: int32 */
             version: number;
+        };
+        /**
+         * @description FR-497: set the binding. Anthropic and OpenAI need one of your connections for that provider
+         *         (`credentialId`); Ollama and Fake take none.
+         */
+        SetAppLlmBindingRequest: {
+            provider: null | components["schemas"]["LlmProvider"];
+            model: null | string;
+            /** Format: uuid */
+            credentialId: null | string;
         };
         /**
          * @description FR-523: give or replace the app's value (`value`, optional when one is stored) and confirm the hosts
@@ -21514,6 +21662,295 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAppLlmBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLlmBindingDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetAppLlmBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAppLlmBindingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLlmBindingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAppRuns: {
+        parameters: {
+            query?: {
+                workflow?: string;
+                version?: string;
+                subject?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppRunListDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAppWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWorkspaceDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAppWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWorkspaceDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteAppWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

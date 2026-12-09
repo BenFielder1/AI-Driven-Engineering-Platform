@@ -3,7 +3,38 @@ using Tevrin.Engine.Domain.Common;
 namespace Tevrin.Engine.Domain.Packs;
 
 /// <summary>A pack secret's value for one call, with the hosts an Owner confirmed it may be sent to (FR-455, §4.122).</summary>
-public sealed record PackSecretValue(string Value, IReadOnlyList<string> ConfirmedHosts);
+public sealed record PackSecretValue(string Value, IReadOnlyList<string> ConfirmedHosts)
+{
+    /// <summary>FR-524: the value is the publisher's (the pack's own secret).</summary>
+    public const string PublisherSource = "publisher";
+
+    /// <summary>FR-524: the value is the app's own (an app workspace's run, §4.122).</summary>
+    public const string ConsumerSource = "consumer";
+
+    /// <summary>FR-524 (1.0.0, M103): whose value this is, recorded on each call that sends it (never the value).</summary>
+    public string Source { get; init; } = PublisherSource;
+}
+
+/// <summary>FR-524: the sources of the secrets a call sends, by name, as recorded on the call.</summary>
+public static class PackSecretSources
+{
+    /// <summary>Each of <paramref name="names"/> that has a value, with whose value it is; <c>null</c> when none.</summary>
+    public static IReadOnlyDictionary<string, string>? Of(IEnumerable<string> names, IReadOnlyDictionary<string, PackSecretValue> values)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(values);
+        var sources = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            if (values.TryGetValue(name, out var value))
+            {
+                sources[name] = value.Source;
+            }
+        }
+
+        return sources.Count == 0 ? null : sources;
+    }
+}
 
 /// <summary>
 /// FR-455, §4.122 (1.0.0): a secret's value is sent only to hosts an Owner has confirmed. Setting a value confirms the hosts

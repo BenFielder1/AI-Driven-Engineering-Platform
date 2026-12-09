@@ -3,15 +3,15 @@ using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Packs;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Platform.Packs;
 
-namespace Tevrin.Api.Features.Packs;
+namespace Tevrin.Platform.Packs;
 
 /// <summary>
 /// FR-452, FR-463, FR-464 (1.0.0): the engine's view of the host's user packs (<c>packs</c>, <c>pack_*</c>,
-/// <c>pack_versions</c>). A project runs a user pack only when it is an engine project bound to its own user pack.
+/// <c>pack_versions</c>). A project runs a user pack only when it is an engine project bound to its own user pack. In the
+/// platform so every host that starts or reads runs (the API, the consumer API) registers the same source (FR-489).
 /// </summary>
-internal sealed class UserPackStore(TevrinDbContext db) : IUserPackStore
+public sealed class UserPackStore(TevrinDbContext db) : IUserPackStore
 {
     public async Task<UserPackDraft?> FindDraftAsync(Guid projectId, CancellationToken cancellationToken)
     {

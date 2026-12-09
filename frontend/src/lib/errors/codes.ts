@@ -140,6 +140,10 @@ export const errorMessages = {
   // FR-455, FR-524, §4.122 (409): a secret has no value, or isn't confirmed for the host it would be sent to. The §6 line
   // is the app workspace's; the pack builder words it for Owners in its own context (errors/packs.ts).
   SECRET_REQUIRED: "This workflow needs your own credentials. Add them under Apps → Access.",
+  // 1.0.0 §6, FR-492, §4.113: an app's run start reused an idempotency key with another body (409), or reached a run or
+  // workspace quota (429; the problem's reason names it: activeRuns, dailyRuns or workspaces).
+  IDEMPOTENCY_CONFLICT: "This idempotency key was used for a different request.",
+  QUOTA_EXCEEDED: "The app has reached its {quota} limit. Try again later.",
   // FR-473, §4.111 (403): the app is disabled or deleted (the consumer API's answer; shown on the app pages too).
   APP_DISABLED: "This app is disabled.",
   // 1.0.0 §6, FR-486, FR-487, §4.109: access requests and grants. ACCESS_REVOKED is the consumer API's answer once a grant

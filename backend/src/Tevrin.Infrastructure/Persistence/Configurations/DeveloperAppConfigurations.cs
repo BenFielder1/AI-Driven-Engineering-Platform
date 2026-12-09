@@ -32,6 +32,11 @@ internal sealed class DeveloperAppConfiguration : IEntityTypeConfiguration<Devel
         builder.HasIndex(a => new { a.OwnerUserId, a.Name }).IsUnique();
         builder.HasIndex(a => a.ClientId).IsUnique();
         builder.HasOne<AppUser>().WithMany().HasForeignKey(a => a.OwnerUserId).OnDelete(DeleteBehavior.Cascade);
+
+        // FR-497 (M103): the LLM binding. Deleting the connection clears the binding (the app's starts then answer
+        // PROVIDER_NOT_CONFIGURED until the owner binds another).
+        builder.Property(a => a.LlmModel).HasMaxLength(200);
+        builder.HasOne<LlmCredential>().WithMany().HasForeignKey(a => a.LlmCredentialId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -90,5 +95,48 @@ internal sealed class AppPackSecretConfiguration : IEntityTypeConfiguration<AppP
         builder.HasOne<DeveloperApp>().WithMany().HasForeignKey(s => s.AppId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<PackRecord>().WithMany().HasForeignKey(s => s.PackId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(s => s.PackId);
+    }
+}
+
+/// <summary>
+/// FR-492, §4.112, §5 <c>app_workspaces</c> (1.0.0, M103): unique per (app, pack, subject), one per project. Deleting the
+/// project (the workspace or the app delete) deletes the row; the app's own delete removes its workspaces' projects first.
+/// A pack with workspaces can't be deleted on its own (its versions are pinned by their runs anyway).
+/// </summary>
+internal sealed class AppWorkspaceConfiguration : IEntityTypeConfiguration<AppWorkspace>
+{
+    public void Configure(EntityTypeBuilder<AppWorkspace> builder)
+    {
+        builder.ToTable("app_workspaces");
+        builder.HasKey(w => w.Id);
+        builder.Property(w => w.Id).ValueGeneratedNever();
+        builder.Property(w => w.Subject).HasMaxLength(128).IsRequired();
+        builder.HasIndex(w => new { w.AppId, w.PackId, w.Subject }).IsUnique();
+        builder.HasIndex(w => w.ProjectId).IsUnique();
+        builder.HasIndex(w => w.PackId);
+
+        builder.HasOne<DeveloperApp>().WithMany().HasForeignKey(w => w.AppId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(w => w.PackId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Project>().WithMany().HasForeignKey(w => w.ProjectId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>
+/// FR-492, §4.113, §5 <c>idempotency_keys</c> (1.0.0, M103): one row per (app, key). Goes with its run and with the app;
+/// rows older than 24 hours are deleted by the daily sweep.
+/// </summary>
+internal sealed class IdempotencyKeyConfiguration : IEntityTypeConfiguration<IdempotencyKey>
+{
+    public void Configure(EntityTypeBuilder<IdempotencyKey> builder)
+    {
+        builder.ToTable("idempotency_keys");
+        builder.HasKey(k => new { k.AppId, k.Key });
+        builder.Property(k => k.Key).HasMaxLength(128).IsRequired();
+        builder.Property(k => k.RequestHash).HasMaxLength(64).IsRequired();
+        builder.HasIndex(k => k.CreatedAt);
+        builder.HasIndex(k => k.RunId);
+
+        builder.HasOne<DeveloperApp>().WithMany().HasForeignKey(k => k.AppId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Engine.Domain.Entities.PipelineRun>().WithMany().HasForeignKey(k => k.RunId).OnDelete(DeleteBehavior.Cascade);
     }
 }

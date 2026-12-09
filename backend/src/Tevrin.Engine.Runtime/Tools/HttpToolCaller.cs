@@ -112,7 +112,11 @@ public sealed partial class HttpToolCaller(
         }
 
         var secretValues = values.Values.Select(v => v.Value).ToList();
-        call = call with { Url = HttpToolResults.Redact(plan.Value.Url.AbsoluteUri, secretValues) };
+        call = call with
+        {
+            Url = HttpToolResults.Redact(plan.Value.Url.AbsoluteUri, secretValues),
+            SecretSources = PackSecretSources.Of(tool.SecretNames, values), // FR-524: whose values, never the values
+        };
         var headers = HttpToolRules.ResolveHeaders(tool.Headers, values.ToDictionary(v => v.Key, v => v.Value.Value, StringComparer.Ordinal));
         if (headers.IsFailure)
         {

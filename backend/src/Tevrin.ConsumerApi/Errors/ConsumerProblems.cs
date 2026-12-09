@@ -17,6 +17,18 @@ public static class ConsumerProblems
     /// <summary>The request item holding the <c>errorCode</c> of the answer.</summary>
     public const string ErrorCodeItem = "tevrin.consumer.errorCode";
 
+    /// <summary>The extension with an error's details (<c>INPUT_INVALID</c>'s paths), as the API's problems name it.</summary>
+    public const string DetailsKey = "details";
+
+    /// <summary>FR-524: <c>SECRET_REQUIRED</c>'s secret names.</summary>
+    public const string SecretsKey = "secrets";
+
+    /// <summary>The reason extension (<c>QUOTA_EXCEEDED</c>'s quota: <c>activeRuns</c>, <c>dailyRuns</c> or <c>workspaces</c>).</summary>
+    public const string ReasonKey = "reason";
+
+    /// <summary>Field errors, as validation problems carry them.</summary>
+    public const string ErrorsKey = "errors";
+
     /// <summary>The <c>errorCode</c> of a framework-produced error (routing 404, 405, a body over the cap), or none.</summary>
     public static string? DefaultCodeFor(int status) => status switch
     {
@@ -48,11 +60,37 @@ public static class ConsumerProblems
             extensions: new Dictionary<string, object?> { [ProblemKeys.ErrorCode] = code }));
     }
 
-    /// <summary>A ProblemDetails result for a domain error.</summary>
+    /// <summary>
+    /// A ProblemDetails result for a domain error, with what the error carries: <c>details</c> (e.g. <c>INPUT_INVALID</c>'s
+    /// failing paths), <c>secrets</c> for <c>SECRET_REQUIRED</c> (the names to provide, FR-524), <c>reason</c> (the quota
+    /// <c>QUOTA_EXCEEDED</c> names), <c>errors</c> for a field and, with a wait, <c>Retry-After</c> in whole seconds.
+    /// </summary>
     public static IResult FromError(DomainError error)
     {
         ArgumentNullException.ThrowIfNull(error);
-        return Problem(error.Code, error.Message);
+        var extensions = new Dictionary<string, object?> { [ProblemKeys.ErrorCode] = error.Code };
+        if (error.Details.Count > 0)
+        {
+            extensions[DetailsKey] = error.Details;
+            if (error.Code == ErrorCodes.SecretRequired)
+            {
+                extensions[SecretsKey] = error.Details;
+            }
+        }
+
+        if (error.Reason is not null)
+        {
+            extensions[ReasonKey] = error.Reason;
+        }
+
+        if (error.Field is { Length: > 0 } field)
+        {
+            extensions[ErrorsKey] = new Dictionary<string, string[]>(StringComparer.Ordinal) { [field] = [error.Message] };
+        }
+
+        var status = ErrorCodes.StatusCodeFor(error.Code) ?? StatusCodes.Status500InternalServerError;
+        IResult problem = new CodedResult(error.Code, TypedResults.Problem(statusCode: status, title: Title(error.Code), detail: error.Message, extensions: extensions));
+        return error.RetryAfter is { } wait ? new RetryAfterResult(wait, problem) : problem;
     }
 
     /// <summary>FR-495, §4.113: the 429 <c>RATE_LIMITED</c> answer, with <c>Retry-After</c> in whole seconds.</summary>
@@ -87,6 +125,12 @@ public static class ConsumerProblems
         EngineErrorCodes.AccessRevoked => "Access revoked",
         EngineErrorCodes.NotFound => "Not found",
         ErrorCodes.RateLimited => "Too many requests",
+        ErrorCodes.QuotaExceeded => "Quota exceeded",
+        ErrorCodes.IdempotencyConflict => "Idempotency key reused",
+        ErrorCodes.SecretRequired => "Secret required",
+        ErrorCodes.ProviderNotConfigured => "LLM not configured",
+        ErrorCodes.InputInvalid => "Invalid input",
+        ErrorCodes.Validation => "Invalid request",
         _ => "Request failed",
     };
 
@@ -110,6 +154,17 @@ public static class ConsumerProblems
                 httpContext.Response.Headers[HeaderNames.WWWAuthenticate] = challenge;
             }
 
+            return problem.ExecuteAsync(httpContext);
+        }
+    }
+
+    /// <summary>Sets <c>Retry-After</c> (whole seconds, at least 1), then writes the problem.</summary>
+    private sealed class RetryAfterResult(TimeSpan wait, IResult problem) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            ArgumentNullException.ThrowIfNull(httpContext);
+            httpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
             return problem.ExecuteAsync(httpContext);
         }
     }

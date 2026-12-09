@@ -82,6 +82,10 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
     /// <summary>FR-523 (1.0.0, M102): apps' own values for packs' secrets (encrypted, never returned).</summary>
     public DbSet<AppPackSecret> AppPackSecrets => Set<AppPackSecret>();
 
+    public DbSet<AppWorkspace> AppWorkspaces => Set<AppWorkspace>();
+
+    public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
+
     public DbSet<ProjectGitSettings> ProjectGitSettings => Set<ProjectGitSettings>();
 
     public DbSet<ProjectLlmSettings> ProjectLlmSettings => Set<ProjectLlmSettings>();

@@ -32,6 +32,14 @@ public sealed class ApprovalGate
 
     public string? Comment { get; set; }
 
+    /// <summary>FR-494 (1.0.0): who decided, when it wasn't a user: <c>app:&lt;clientId&gt;</c> for a developer app's decision
+    /// through the consumer API (<see cref="ReviewerId"/> is then <c>null</c>); <c>null</c> otherwise.</summary>
+    public string? DecidedByActor { get; set; }
+
+    /// <summary>FR-494: the label the app supplied with its decision (<c>decidedBy</c>, at most 200 characters), shown next
+    /// to the decision; never an identity Tevrin checks.</summary>
+    public string? DecidedByLabel { get; set; }
+
     public bool Overdue { get; set; }
 
     public DateTimeOffset? RemindedAt { get; set; }

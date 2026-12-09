@@ -32,7 +32,7 @@ public sealed partial class PipelineLivePublisher(
 
     private static readonly HashSet<string> RunEvents = new(StringComparer.Ordinal)
     {
-        EventTypes.RunStarted, EventTypes.RunCompleted, EventTypes.RunFailed, EventTypes.ReviewStarted, EventTypes.ReviewCompleted,
+        EventTypes.RunStarted, EventTypes.AppRunStarted, EventTypes.RunCompleted, EventTypes.RunFailed, EventTypes.ReviewStarted, EventTypes.ReviewCompleted,
         EventTypes.ReviewFailed, EventTypes.ReleaseStarted, EventTypes.ReleaseFailed, EventTypes.ReleaseAwaitingMerge,
         EventTypes.ExecutionStarted, EventTypes.ExecutionCompleted, EventTypes.ArtifactCreated, EventTypes.ArtifactApproved,
     };

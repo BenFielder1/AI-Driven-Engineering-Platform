@@ -110,6 +110,14 @@ public sealed record ResolvedLlm(LlmProvider Provider, string Model, string? Api
     /// <summary>Anthropic and OpenAI need a key; without one the run fails as <c>PROVIDER_NOT_CONFIGURED</c>.</summary>
     public bool IsConfigured => !LlmProviderKeys.Required(Provider) || !string.IsNullOrWhiteSpace(ApiKey);
 
+    /// <summary>§4.115 (1.0.0): for an app workspace's run, the models the binding's provider offers: an agent's own
+    /// <c>model</c> applies only when it is one of them, else <see cref="Model"/>. <c>null</c>: any agent model applies.</summary>
+    public IReadOnlyCollection<string>? OfferedModels { get; init; }
+
+    /// <summary>The model an agent with preference <paramref name="agentModel"/> runs on (§4.115).</summary>
+    public string ModelFor(string? agentModel) =>
+        agentModel is null || (OfferedModels is { } offered && !offered.Contains(agentModel, StringComparer.Ordinal)) ? Model : agentModel;
+
     public override string ToString() => $"ResolvedLlm {{ Provider = {Provider.ToWire()}, Model = {Model}, HasApiKey = {ApiKey is not null}, CredentialId = {CredentialId} }}";
 }
 

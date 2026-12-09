@@ -64,21 +64,9 @@ public static class PackListingDetail
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(secrets);
 
-        // Each call: the host it reaches and the secrets it sends there.
-        var calls = tools.Select(t => (Host: PackSecretHosts.HostOf(t.Url), Secrets: t.SecretNames))
-            .Concat(rules.OfType<FetchRule>().Select(f => (Host: f.Base.Url is { } url ? PackSecretHosts.HostOf(url) : null, Secrets: f.SecretNames)))
-            .ToList();
+        var calls = Calls(tools, rules);
         var hosts = calls.Select(c => c.Host).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-
-        var declared = secrets.GroupBy(s => s.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-        var names = declared.Keys.Concat(calls.SelectMany(c => c.Secrets)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
-        var listed = names.Select(name =>
-        {
-            var secret = declared.GetValueOrDefault(name);
-            var sentTo = calls.Where(c => c.Secrets.Contains(name, StringComparer.Ordinal)).Select(c => c.Host).OfType<string>()
-                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-            return new ListingSecret(name, secret?.Description, secret?.ProvidedBy ?? UserPackSecretProvider.Publisher, sentTo);
-        }).ToList();
+        var listed = Secrets(calls, secrets);
 
         var published = pipelines
             .OrderBy(p => p.Pipeline, StringComparer.Ordinal)
@@ -93,6 +81,36 @@ public static class PackListingDetail
             .ToList();
 
         return new ListingDetail(ScopeRequestRules.PackScope(slug), published, hosts, listed);
+    }
+
+    /// <summary>
+    /// FR-522, §4.122: every secret a version declares or uses, with who provides it (an undeclared one is the
+    /// publisher's) and its hosts: the hosts of every use of it in the version (a tool's URL, a data source's fixed base).
+    /// </summary>
+    public static IReadOnlyList<ListingSecret> Secrets(IEnumerable<UserPackTool> tools, IEnumerable<RuleDefinition> rules, IEnumerable<UserPackSecret> secrets)
+    {
+        ArgumentNullException.ThrowIfNull(tools);
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(secrets);
+        return Secrets(Calls(tools, rules), secrets);
+    }
+
+    /// <summary>Each call: the host it reaches and the secrets it sends there.</summary>
+    private static List<(string? Host, IReadOnlyList<string> Secrets)> Calls(IEnumerable<UserPackTool> tools, IEnumerable<RuleDefinition> rules) =>
+        [.. tools.Select(t => (Host: PackSecretHosts.HostOf(t.Url), Secrets: t.SecretNames))
+            .Concat(rules.OfType<FetchRule>().Select(f => (Host: f.Base.Url is { } url ? PackSecretHosts.HostOf(url) : null, Secrets: f.SecretNames)))];
+
+    private static List<ListingSecret> Secrets(List<(string? Host, IReadOnlyList<string> Secrets)> calls, IEnumerable<UserPackSecret> secrets)
+    {
+        var declared = secrets.GroupBy(s => s.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var names = declared.Keys.Concat(calls.SelectMany(c => c.Secrets)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+        return [.. names.Select(name =>
+        {
+            var secret = declared.GetValueOrDefault(name);
+            var sentTo = calls.Where(c => c.Secrets.Contains(name, StringComparer.Ordinal)).Select(c => c.Host).OfType<string>()
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+            return new ListingSecret(name, secret?.Description, secret?.ProvidedBy ?? UserPackSecretProvider.Publisher, sentTo);
+        })];
     }
 
     /// <summary>FR-480: "Sends data to: a, b" over <paramref name="hosts"/>, or <c>null</c> when there are none.</summary>

@@ -188,12 +188,21 @@ public sealed class AppAccess(TevrinDbContext db, IOpenIddictApplicationManager 
             .OrderByDescending(v => PackVersionNumber.Parse(v).Value)
             .ToList();
 
-        // TODO(M103): app runs live in app workspaces (§4.112, app_workspaces), which M103 creates. Count each app's runs
-        // started in the last RunCountWindow per pinned version there (pipeline_runs.pack_version_id through
-        // app_workspaces.project_id); until then no app has a run, so every count is 0.
-        IReadOnlyList<PackAccessRunCount> none = [.. versions.Select(v => new PackAccessRunCount(v, 0))];
+        // FR-488: each app's runs started in the last RunCountWindow in its workspaces for this pack, by the version they pin.
+        var since = time.GetUtcNow() - RunCountWindow;
+        var counted = await (
+            from w in db.AppWorkspaces.AsNoTracking()
+            where w.PackId == packId
+            join r in db.PipelineRuns.AsNoTracking() on w.ProjectId equals r.ProjectId
+            where r.StartedAt >= since && r.PackVersionId != null
+            join v in db.PackVersions.AsNoTracking() on r.PackVersionId equals v.Id
+            group r by new { w.AppId, v.Version } into g
+            select new { g.Key.AppId, g.Key.Version, Runs = g.Count() })
+            .ToListAsync(cancellationToken);
+        var byApp = counted.ToLookup(c => c.AppId);
         return Result.Success<IReadOnlyList<PackAccessAppView>>([.. rows.Select(r =>
-            new PackAccessAppView(r.AppId, r.Name, r.OwnerName, r.State, r.GrantedAt, r.ChangedAt, none))]);
+            new PackAccessAppView(r.AppId, r.Name, r.OwnerName, r.State, r.GrantedAt, r.ChangedAt, [.. versions.Select(v =>
+                new PackAccessRunCount(v, byApp[r.AppId].Where(c => c.Version == v).Sum(c => c.Runs)))]))]);
     }
 
     /// <summary>

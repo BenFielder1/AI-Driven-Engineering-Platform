@@ -106,7 +106,8 @@ public sealed partial class GateTimerService(TevrinDbContext db, JobEnqueuer job
 /// deliveries (FR-49), every <see cref="NotificationOptions.GateSweepInterval"/> it runs the gate timers (FR-15), and every
 /// <see cref="NotificationOptions.DatabaseExpirySweepInterval"/> it queues the database expiry sweep job (FR-155), and every
 /// <see cref="NotificationOptions.ConnectionExpirySweepInterval"/> it warns of Jira and Linear tokens about to expire (FR-165).
-/// Every pass it also queues due pipeline schedule fires (FR-336), and hourly it deletes expired webhook deliveries (FR-337).
+/// Every pass it also queues due pipeline schedule fires (FR-336), hourly it deletes expired webhook deliveries (FR-337),
+/// and daily app idempotency keys past their 24 hours (FR-492).
 /// Tests turn the loop off (<c>Notifications:SweepEnabled=false</c>) and call the steps directly.
 /// </summary>
 public sealed partial class NotificationSweeper(
@@ -149,6 +150,16 @@ public sealed partial class NotificationSweeper(
         return await scope.ServiceProvider.GetRequiredService<PipelineWebhooks>().PruneDeliveriesAsync(cancellationToken);
     }
 
+    /// <summary>How often expired idempotency keys are deleted (FR-492, §4.113: daily).</summary>
+    public static readonly TimeSpan IdempotencyKeyPruneInterval = TimeSpan.FromDays(1);
+
+    /// <summary>FR-492, §4.113: deletes app idempotency keys older than 24 hours; returns how many.</summary>
+    public async Task<int> PruneIdempotencyKeysAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<Tevrin.Platform.Runs.AppRunMaintenance>().PruneIdempotencyKeysAsync(cancellationToken);
+    }
+
     /// <summary>FR-165: one tracker connection expiry pass; returns how many connections' owners were warned.</summary>
     public async Task<int> RunConnectionExpirySweepAsync(CancellationToken cancellationToken)
     {
@@ -186,6 +197,7 @@ public sealed partial class NotificationSweeper(
         DateTimeOffset? lastDatabaseSweep = null;
         DateTimeOffset? lastConnectionSweep = null;
         DateTimeOffset? lastDeliveryPrune = null;
+        DateTimeOffset? lastKeyPrune = null;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -197,6 +209,12 @@ public sealed partial class NotificationSweeper(
                 {
                     await PruneWebhookDeliveriesAsync(stoppingToken);
                     lastDeliveryPrune = now;
+                }
+
+                if (lastKeyPrune is null || now - lastKeyPrune >= IdempotencyKeyPruneInterval)
+                {
+                    await PruneIdempotencyKeysAsync(stoppingToken);
+                    lastKeyPrune = now;
                 }
 
                 if (lastGateSweep is null || now - lastGateSweep >= _options.GateSweepInterval)

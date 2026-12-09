@@ -237,6 +237,13 @@ public sealed record PipelineGateDto(
     /// <summary>0.9.0 (§7, FR-405): the copy the gate shows its reviewer, from the <c>gate.description</c> of the stage that
     /// declares the gate type in the run's pinned definition; <c>null</c> when it gives none (or no stage declares it).</summary>
     public string? Description { get; init; }
+
+    /// <summary>FR-494 (1.0.0): who decided when it wasn't a user: <c>app:&lt;clientId&gt;</c> for a developer app's
+    /// decision through the consumer API; <c>null</c> otherwise.</summary>
+    public string? DecidedByActor { get; init; }
+
+    /// <summary>FR-494: the label the app gave with its decision (<c>decidedBy</c>); <c>null</c> otherwise.</summary>
+    public string? DecidedByLabel { get; init; }
 }
 
 /// <summary>Approve or reject a gate through the engine (FR-301): the same fields and limits as the project gate endpoints.</summary>

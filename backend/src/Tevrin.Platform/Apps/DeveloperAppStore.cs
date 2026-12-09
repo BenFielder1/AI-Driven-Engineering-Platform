@@ -108,18 +108,26 @@ public sealed class DeveloperAppStore(TevrinDbContext db, IOpenIddictApplication
     public Task<bool> NameTakenAsync(Guid ownerId, string name, Guid? exceptAppId, CancellationToken cancellationToken) =>
         db.DeveloperApps.AnyAsync(a => a.OwnerUserId == ownerId && a.Name == name && a.Id != exceptAppId, cancellationToken);
 
-    /// <summary>FR-473: replaces the client secret at once (OpenIddict keeps only the new hash) and returns the new one.</summary>
-    public async Task<string> RotateSecretAsync(DeveloperApp app, string actor, CancellationToken cancellationToken)
+    /// <summary>FR-473: replaces the client secret at once (OpenIddict keeps only the new hash) and returns the new one;
+    /// <c>null</c> when the app (or its client) was deleted concurrently (the endpoint answers 404).</summary>
+    public async Task<string?> RotateSecretAsync(DeveloperApp app, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(app);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // The app's lock serialises this client update with access changes to its permissions (M102), which would
-        // otherwise race on the client's concurrency token.
-        await Access.AccessLocks.AppsAsync(db, [app.Id], cancellationToken);
+        // otherwise race on the client's concurrency token. No row locked: the app is gone.
+        if (await Access.AccessLocks.AppsAsync(db, [app.Id], cancellationToken) == 0)
+        {
+            return null;
+        }
+
         var secret = DeveloperAppRules.FormatClientSecret(RandomNumberGenerator.GetBytes(DeveloperAppRules.ClientSecretBytes));
-        var client = await applications.FindByClientIdAsync(app.ClientId, cancellationToken)
-            ?? throw new InvalidOperationException($"App {app.Id} has no OpenIddict client.");
+        if (await applications.FindByClientIdAsync(app.ClientId, cancellationToken) is not { } client)
+        {
+            return null;
+        }
+
         db.AddHostEvent(EventTypes.AppSecretRotated, new { appId = app.Id, clientId = app.ClientId }, actor, time.GetUtcNow());
 
         // Saves the context too (the event).
@@ -150,13 +158,17 @@ public sealed class DeveloperAppStore(TevrinDbContext db, IOpenIddictApplication
 
     /// <summary>
     /// FR-472: deletes the app and its client, with the client's authorizations and tokens (OpenIddict's store), in one
-    /// transaction; afterwards the client id gets <c>invalid_client</c>. Its access grants and secret values (M102) go with it (cascade); its workspaces arrive with M103
-    /// and go with the app too.
+    /// transaction; afterwards the client id gets <c>invalid_client</c>. Its access grants and secret values (M102) go with it
+    /// (cascade), and its workspaces (FR-500): their projects are deleted first, with their runs, artifacts and events.
     /// </summary>
     public async Task DeleteAsync(DeveloperApp app, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(app);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // FR-500: the workspace projects (an app_workspaces row only cascades from its project, not to it).
+        var workspaceProjects = db.AppWorkspaces.Where(w => w.AppId == app.Id).Select(w => w.ProjectId);
+        await db.Projects.Where(p => workspaceProjects.Contains(p.Id)).ExecuteDeleteAsync(cancellationToken);
 
         // The owner asked to delete: no concurrency check (a concurrent edit or last-use write doesn't stop it).
         await db.DeveloperApps.Where(a => a.Id == app.Id).ExecuteDeleteAsync(cancellationToken);
