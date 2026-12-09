@@ -163,6 +163,9 @@ jobs:
       # FR-503: the integration guide's TypeScript and Python webhook verifiers accept its documented test vector.
       - name: Guide signature snippets match the test vector (FR-503)
         run: node ../scripts/ci/check-guide-signature.mjs
+      # FR-507: the sample consumer app parses (it is run by hand against a stack: PROGRESS.md Manual checks).
+      - name: Sample consumer app parses (FR-507)
+        run: node --check ../examples/consumer-app/run.mjs
       - run: npm ci
       - name: Client is up to date (frontend/src/api/generated from the committed api.json)
         run: |

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import { liveJoins } from '../../engine/engine-routes.test-utils'
 import { messageFor } from '../../lib/errors'
 import { seedAppEngineRun, seedAppRun, seedAppWorkspace } from '../../mocks/handlers/app-runs'
 import { appsDb, seedApp } from '../../mocks/handlers/apps'
@@ -375,5 +376,33 @@ describe('FR-500: an app’s runs and workspaces', () => {
     await renderRoute(`/apps/${app.id}`)
     const section = await screen.findByRole('region', { name: 'Runs' })
     expect(within(section).getByRole('link', { name: 'Runs and workspaces' })).toHaveAttribute('href', `/apps/${app.id}/runs`)
+  })
+  it('FR499_live_run_detail: a gateUpdated and a pipelineRunUpdated message refetch the run page, which shows the decision and the ended run without a reload', async () => {
+    const app = ownerWithApp()
+    const { app: run, engine } = seedAppEngineRun(seedAppWorkspace(app.id, { subject: 'u-17' }))
+    const { live } = await renderRoute(`/apps/${app.id}/runs/${run.id}`)
+    const runSection = await screen.findByRole('region', { name: 'Run' })
+    expect(await within(runSection).findByRole('button', { name: 'Cancel run' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Gate decisions' })).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(liveJoins(live, engine.run.projectId)).toBe(1)
+    })
+
+    // The consumer API decided the gate and the run ended (relayed to api by NOTIFY tevrin_live): the server's state
+    // changes first, then the hub messages arrive.
+    const gate = engine.gates[0]
+    if (!gate) {
+      throw new Error('no gate')
+    }
+    Object.assign(gate, { status: 'approved', decidedAt: '2026-12-08T11:00:00Z', decidedByActor: `app:${app.clientId}` })
+    engine.run = { ...engine.run, status: 'completed', completedAt: '2026-12-08T11:00:01Z' }
+    live.latest.emitPipeline({ type: 'gateUpdated', gate })
+    live.latest.emitPipeline({ type: 'pipelineRunUpdated', run: engine.run })
+
+    const decisions = await screen.findByRole('region', { name: 'Gate decisions' })
+    expect(within(decisions).getByText(`app:${app.clientId}`)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(within(runSection).queryByRole('button', { name: 'Cancel run' })).not.toBeInTheDocument()
+    })
   })
 })
