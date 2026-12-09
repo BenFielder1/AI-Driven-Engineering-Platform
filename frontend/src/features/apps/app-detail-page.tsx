@@ -240,6 +240,22 @@ export function AppDetailPage({ appId }: { appId: string }) {
             </div>
           </section>
         )}
+        {ownsApp && (
+          // FR-498: webhooks are the owner's too.
+          <section aria-labelledby="app-webhooks-link-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+            <h2 id="app-webhooks-link-title" className="text-lg">
+              Webhooks
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Signed calls to your software when its runs start, end or wait at a gate, so it needn&apos;t poll.
+            </p>
+            <div>
+              <Link to="/apps/$appId/webhooks" params={{ appId }} className={buttonClasses('secondary')}>
+                Manage webhooks
+              </Link>
+            </div>
+          </section>
+        )}
         <section aria-labelledby="app-workflows-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
           <h2 id="app-workflows-title" className="text-lg">
             Workflows

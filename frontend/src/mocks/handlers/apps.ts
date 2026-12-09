@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import type { Schemas } from '../../api/client'
 import { antiforgeryFailure, currentUser, nextId, unauthenticated } from './auth'
 import type { StoredAppRun, StoredAppWorkspace } from './app-runs'
+import type { StoredAppWebhook, StoredAppWebhookDelivery } from './app-webhooks'
 import { problem } from './problem'
 
 type DeveloperAppDto = Schemas['DeveloperAppDto']
@@ -42,6 +43,11 @@ export const appsDb = {
   runQueries: [] as Record<string, string>[],
   /** Test knob: the page size GET /api/apps/{appId}/runs uses instead of the requested `limit` (paging tests). */
   runPageSize: null as number | null,
+  /** FR-498: the apps' webhooks and their deliveries (src/mocks/handlers/app-webhooks.ts). */
+  webhooks: [] as StoredAppWebhook[],
+  webhookDeliveries: [] as StoredAppWebhookDelivery[],
+  /** The query of every GET …/webhooks/{id}/deliveries, to assert the paging sent. */
+  deliveryQueries: [] as Record<string, string>[],
 }
 
 export function resetAppsDb() {
@@ -52,6 +58,9 @@ export function resetAppsDb() {
   appsDb.deletedWorkspaces = []
   appsDb.runQueries = []
   appsDb.runPageSize = null
+  appsDb.webhooks = []
+  appsDb.webhookDeliveries = []
+  appsDb.deliveryQueries = []
   appsDb.initialAccessTokens = new Map()
   appsDb.viaPat = false
 }

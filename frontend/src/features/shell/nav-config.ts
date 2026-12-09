@@ -463,10 +463,10 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
   } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+\/runs$/.test(pathname)) {
     // FR-500: Apps › App › Runs.
     crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App', href: pathname.replace(/\/runs$/, '') }, { label: 'Runs' })
-  } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+\/(access|settings)$/.test(pathname)) {
-    // FR-486, FR-523: Apps › App › Access; FR-497: Apps › App › Settings.
-    const page = pathname.endsWith('/settings') ? 'Settings' : 'Access'
-    crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App', href: pathname.replace(/\/(access|settings)$/, '') }, { label: page })
+  } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+\/(access|settings|webhooks)$/.test(pathname)) {
+    // FR-486, FR-523: Apps › App › Access; FR-497: Apps › App › Settings; FR-498: Apps › App › Webhooks.
+    const page = pathname.endsWith('/settings') ? 'Settings' : pathname.endsWith('/webhooks') ? 'Webhooks' : 'Access'
+    crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App', href: pathname.replace(/\/(access|settings|webhooks)$/, '') }, { label: page })
   } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+/.test(pathname)) {
     // FR-476: Apps › App.
     crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App' })

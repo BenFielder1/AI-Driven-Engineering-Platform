@@ -103,6 +103,35 @@ export const marketplaceContextMessages = {
   deleteAppWorkspace: {
     NOT_FOUND: "That workspace no longer exists: it may have been deleted already. The list now shows the current workspaces.",
   },
+  /** GET /api/apps/{appId}/webhooks[/{id}/deliveries] (FR-498). */
+  appWebhooks: {
+    NOT_FOUND: "This webhook no longer exists, or only the app's owner can see it. Reload the page.",
+  },
+  /**
+   * POST and PATCH /api/apps/{appId}/webhooks[/{id}] (FR-498): LIMIT_EXCEEDED is the 5-per-app limit; FORBIDDEN is a
+   * personal access token (creating shows the secret, so it needs a browser session, D-1.0.0-64).
+   */
+  appWebhookSave: {
+    VALIDATION: "Check the URL and the events: the URL must be https:// on port 443 at a public host, with at least one event.",
+    LIMIT_EXCEEDED: "This app already has 5 webhooks, the most it can. Delete one first.",
+    FORBIDDEN: "Webhooks can only be added from a signed-in browser session.",
+    NOT_FOUND: "This webhook no longer exists. The list now shows the current webhooks.",
+  },
+  /** POST /api/apps/{appId}/webhooks/{id}/test (FR-498, D-1.0.0-64). */
+  appWebhookTest: {
+    RATE_LIMITED: "A test delivery from the last minute is still on its way. Wait a minute, then send another.",
+    CONFLICT: "This webhook is paused, so it can't be tested. Resume it first.",
+    NOT_FOUND: "This webhook no longer exists. The list now shows the current webhooks.",
+  },
+  /** POST /api/apps/{appId}/webhooks/{id}/rotate (FR-498): browser session only. */
+  appWebhookRotate: {
+    FORBIDDEN: "Webhook secrets can only be rotated from a signed-in browser session.",
+    NOT_FOUND: "This webhook no longer exists. The list now shows the current webhooks.",
+  },
+  /** DELETE /api/apps/{appId}/webhooks/{id} (FR-498). */
+  appWebhookDelete: {
+    NOT_FOUND: "This webhook was already deleted. The list now shows the current webhooks.",
+  },
   /** POST /api/admin/official-packs/{slug}/unlist | list (FR-484). */
   officialPackListing: {
     NOT_FOUND: "That official pack isn't on this instance.",

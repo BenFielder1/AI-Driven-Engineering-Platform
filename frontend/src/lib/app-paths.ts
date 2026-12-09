@@ -88,6 +88,8 @@ export const appPaths = [
   // 1.0.0 FR-500: an app's runs (with its workspaces) and one of its runs.
   '/apps/$appId/runs',
   '/apps/$appId/runs/$runId',
+  // 1.0.0 FR-498: an app's webhooks and their deliveries.
+  '/apps/$appId/webhooks',
   '/account',
   '/account/connections',
   '/connections',
