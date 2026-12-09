@@ -3,13 +3,16 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Tevrin.Api.Features.Live;
 using Tevrin.Api.Features.Packs;
 using Tevrin.ConsumerApi.Runs;
 using Tevrin.Domain.Common;
 using Tevrin.Engine.Api;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.IntegrationTests.Live;
 using Tevrin.IntegrationTests.Support;
 using Tevrin.Platform.Domain.Access;
 using static Tevrin.IntegrationTests.Apps.AppAccessApi;
@@ -249,6 +252,48 @@ public sealed class ConsumerRunVisibilityTests(TevrinApiFactory api) : IAsyncLif
             // The pack's own team still sees what the gate would send (FR-360).
             using var admin = await ApiSession.AdminAsync(api);
             Assert.Contains("crm.submit", await TextAsync(admin.Client, $"/api/pipeline-runs/{run.Id}/gates"), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task FR500_FR360_the_gateUpdated_live_message_of_an_app_workspace_has_no_handler_or_request_body()
+    {
+        var g = await GrantedAsync();
+        using (g.Fixture)
+        using (g.Owner)
+        {
+            var run = await StartAsync(g);
+            var projectId = await ProjectApi.WithDbAsync(api, db => db.PipelineRuns.AsNoTracking().Where(r => r.Id == run.Id).Select(r => r.ProjectId).SingleAsync(Ct));
+
+            // The project's whole group gets the same message: even an admin, who may read the pack, gets it redacted (and
+            // refetches the gate through the REST routes).
+            using var admin = await ApiSession.AdminAsync(api);
+            await using var live = await LiveClient.ConnectAsync(api, admin);
+            var received = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+            live.Connection.On<JsonElement>(ProjectsHub.GateUpdatedMethod, m => received.TrySetResult(m));
+            await live.JoinAsync(projectId);
+
+            await using (var scope = api.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
+                var gate = db.ApprovalGates.Add(new ApprovalGate
+                {
+                    ProjectId = projectId,
+                    PipelineRunId = run.Id,
+                    Type = EngineGates.ExternalAction,
+                    Status = GateStatus.Pending,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    Payload = ExternalActionRules.GatePayload("crm.submit", "draft", Guid.NewGuid(), Guid.NewGuid(), """{"crmTicket":"acme-secret-shape"}"""),
+                }).Entity;
+                db.AddEvent(EventTypes.GateCreated, projectId, new { gateId = gate.Id }, "system", DateTimeOffset.UtcNow);
+                await db.SaveChangesAsync(Ct);
+            }
+
+            var message = await received.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            var text = message.GetRawText();
+            Assert.DoesNotContain("crm.submit", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("acme-secret-shape", text, StringComparison.Ordinal);
+            Assert.Equal(PipelineGatePayloadDto.ExternalHandlerKind, message.GetProperty("payload").GetProperty("kind").GetString());
         }
     }
 

@@ -62,6 +62,11 @@ public sealed partial class AppWebhookDispatcher(
             var (kind, key) = LockKey(delivery.WebhookId);
             if (!await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({kind}, {key}) AS \"Value\"").SingleAsync(cancellationToken))
             {
+                // The job comes back later: keep the sweeper from queuing another job for this attempt meanwhile.
+                var leaseEnd = time.GetUtcNow() + AppWebhookRules.QueueLease;
+                await db.AppWebhookDeliveries
+                    .Where(d => d.Id == delivery.Id && d.Status == AppWebhookDeliveryStatus.Pending && d.Attempts == attempt)
+                    .ExecuteUpdateAsync(x => x.SetProperty(d => d.NextAttemptAt, leaseEnd), cancellationToken);
                 return AppWebhookAttemptOutcome.Busy;
             }
 
@@ -168,8 +173,9 @@ public sealed partial class AppWebhookDispatcher(
         var error = outcome.Error is { Length: > 500 } tooLong ? tooLong[..500] : outcome.Error;
         DateTimeOffset? deliveredAt = outcome.Delivered ? finishedAt : null;
         var code = outcome.Status;
-        await db.AppWebhookDeliveries
-            .Where(d => d.Id == delivery.Id)
+        // Conditional: a ping superseded while this attempt was in flight stays failed (D-1.0.0-64).
+        var recorded = await db.AppWebhookDeliveries
+            .Where(d => d.Id == delivery.Id && d.Status == AppWebhookDeliveryStatus.Pending)
             .ExecuteUpdateAsync(
                 s => s.SetProperty(d => d.Status, status)
                     .SetProperty(d => d.NextAttemptAt, next.NextAttemptAt)
@@ -178,7 +184,7 @@ public sealed partial class AppWebhookDispatcher(
                     .SetProperty(d => d.DeliveredAt, deliveredAt),
                 CancellationToken.None);
         LogAttempt(logger, delivery.Id, delivery.WebhookId, delivery.EventType, attempts, status, outcome.Status, error);
-        if (delivery.EventType != AppWebhookEvents.Ping && status != AppWebhookDeliveryStatus.Pending)
+        if (recorded == 1 && delivery.EventType != AppWebhookEvents.Ping && status != AppWebhookDeliveryStatus.Pending)
         {
             await RecordStreakAsync(delivery.WebhookId, status == AppWebhookDeliveryStatus.Delivered, finishedAt);
         }

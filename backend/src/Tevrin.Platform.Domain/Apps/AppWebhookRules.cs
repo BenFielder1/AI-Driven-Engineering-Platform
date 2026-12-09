@@ -130,6 +130,10 @@ public static class AppWebhookRules
     /// after it; a duplicate job finds the attempt already made and does nothing).</summary>
     public static readonly TimeSpan QueueLease = TimeSpan.FromMinutes(10);
 
+    /// <summary>D-1.0.0-64: a test ping newer than this refuses another (429); an older pending one (waiting to retry) is
+    /// superseded by the new one.</summary>
+    public static readonly TimeSpan PingInterval = TimeSpan.FromMinutes(1);
+
     /// <summary>D-1.0.0-64: one attempt in flight per webhook; a job that finds another one sending retries after this.</summary>
     public static readonly TimeSpan BusyRetry = TimeSpan.FromSeconds(15);
 

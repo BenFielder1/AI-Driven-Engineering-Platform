@@ -2334,7 +2334,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FR-498, D-1.0.0-64: queue a signed ping delivery ({ id, type: "ping", createdAt, app }) to check the URL and signature; 202 with the delivery (owner). 429 RATE_LIMITED while a ping is pending; 409 CONFLICT while the webhook is paused. */
+        /** FR-498, D-1.0.0-64: queue a signed ping delivery ({ id, type: "ping", createdAt, app }) to check the URL and signature; 202 with the delivery (owner). 429 RATE_LIMITED within a minute of the last ping (an older pending ping is superseded); 409 CONFLICT while the webhook is paused. */
         post: operations["TestAppWebhook"];
         delete?: never;
         options?: never;

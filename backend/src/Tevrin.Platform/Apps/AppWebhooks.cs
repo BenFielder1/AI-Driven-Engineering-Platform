@@ -175,8 +175,8 @@ public sealed class AppWebhooks(TevrinDbContext db, ISecretProtectors protectors
     }
 
     /// <summary>
-    /// FR-498, D-1.0.0-64: queues a signed <c>ping</c> delivery. At most one ping is pending per webhook (429
-    /// <c>RATE_LIMITED</c>), and a paused webhook takes none (409 <c>CONFLICT</c>: resume it first); <c>NOT_FOUND</c> for
+    /// FR-498, D-1.0.0-64: queues a signed <c>ping</c> delivery. A ping from the last minute refuses another (429
+    /// <c>RATE_LIMITED</c>); an older one still pending (waiting to retry) is superseded and fails; and a paused webhook takes none (409 <c>CONFLICT</c>: resume it first); <c>NOT_FOUND</c> for
     /// another app's webhook.
     /// </summary>
     public async Task<Result<AppWebhookDelivery>> TestAsync(Guid appId, Guid webhookId, CancellationToken cancellationToken)
@@ -194,13 +194,20 @@ public sealed class AppWebhooks(TevrinDbContext db, ISecretProtectors protectors
             return Result.Failure<AppWebhookDelivery>(new DomainError(ErrorCodes.Conflict, "The webhook is paused. Resume it to send a test delivery."));
         }
 
-        if (await db.AppWebhookDeliveries.AnyAsync(
-            d => d.WebhookId == webhookId && d.EventType == AppWebhookEvents.Ping && d.Status == AppWebhookDeliveryStatus.Pending, cancellationToken))
+        var now = time.GetUtcNow();
+        var recent = now - AppWebhookRules.PingInterval;
+        var pending = db.AppWebhookDeliveries.Where(d => d.WebhookId == webhookId && d.EventType == AppWebhookEvents.Ping && d.Status == AppWebhookDeliveryStatus.Pending);
+        if (await pending.AnyAsync(d => d.CreatedAt > recent, cancellationToken))
         {
-            return Result.Failure<AppWebhookDelivery>(new DomainError(ErrorCodes.RateLimited, "A test delivery is already on its way. Wait for it to finish."));
+            return Result.Failure<AppWebhookDelivery>(new DomainError(ErrorCodes.RateLimited, "A test delivery is already on its way. Try again in a minute."));
         }
 
-        var now = time.GetUtcNow();
+        // An older ping still waiting to retry is superseded: it fails now, and its queued job finds nothing to do.
+        await pending.ExecuteUpdateAsync(
+            x => x.SetProperty(d => d.Status, AppWebhookDeliveryStatus.Failed)
+                .SetProperty(d => d.NextAttemptAt, (DateTimeOffset?)null)
+                .SetProperty(d => d.LastError, "Superseded by a newer test delivery."),
+            cancellationToken);
         var delivery = db.AppWebhookDeliveries.Add(new AppWebhookDelivery
         {
             WebhookId = webhookId,
