@@ -1,10 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
 import { describe, expect, it } from 'vitest'
 
 import { accessDb, seedGrant, seedPackSecrets, seedSecretValue } from '../../mocks/handlers/app-access'
 import { seedApp } from '../../mocks/handlers/apps'
 import { signInAs } from '../../mocks/handlers/auth'
+import { problem } from '../../mocks/handlers/problem'
+import { server } from '../../mocks/server'
 import { axeViolations } from '../../test/axe'
 import { renderRoute } from '../../test/render'
 
@@ -120,11 +123,63 @@ describe('FR-523: an app’s own secret values', () => {
   it('FR523_invalid_value: a value with non-ASCII text is refused before sending', async () => {
     const { list, user } = await openSecrets([crmToken()])
     await user.click(within(list).getByRole('button', { name: 'Give a value: CRM_TOKEN' }))
-    await user.type(screen.getByLabelText('Value of CRM_TOKEN', { selector: 'input' }), 'naïve')
+    await user.type(screen.getByLabelText('Value of CRM_TOKEN', { selector: 'input' }), 'naïve-value-123')
     await user.click(screen.getByRole('checkbox', { name: 'api.acme.test' }))
     await user.click(screen.getByRole('button', { name: 'Save value' }))
     expect(await screen.findByText(/Use only ASCII letters, digits and symbols/)).toBeInTheDocument()
     expect(accessDb.secretBodies).toEqual([])
+  })
+
+  it('FR523_min_length: a value under 8 characters is refused before sending, and focus moves to the field', async () => {
+    const { list, user } = await openSecrets([crmToken()])
+    await user.click(within(list).getByRole('button', { name: 'Give a value: CRM_TOKEN' }))
+    const field = screen.getByLabelText('Value of CRM_TOKEN', { selector: 'input' })
+    expect(screen.getByText(/8 or more characters/)).toBeInTheDocument()
+    await user.type(field, 'abc1234')
+    await user.click(screen.getByRole('checkbox', { name: 'api.acme.test' }))
+    await user.click(screen.getByRole('button', { name: 'Save value' }))
+    expect(await screen.findByText('Use at least 8 characters.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(field).toHaveFocus()
+    })
+    expect(accessDb.secretBodies).toEqual([])
+  })
+
+  it('FR523_server_value_error: a refused value from the API is shown beside the field, which takes focus', async () => {
+    server.use(
+      http.put('*/api/apps/:appId/access/:slug/secrets/:name', () =>
+        problem(400, 'VALIDATION', 'The value is invalid.', { errors: { value: ['Use at least 8 characters.'] } }),
+      ),
+    )
+    const { list, user } = await openSecrets([crmToken()])
+    await user.click(within(list).getByRole('button', { name: 'Give a value: CRM_TOKEN' }))
+    const field = screen.getByLabelText('Value of CRM_TOKEN', { selector: 'input' })
+    await user.type(field, 'long-enough-value')
+    await user.click(screen.getByRole('checkbox', { name: 'api.acme.test' }))
+    await user.click(screen.getByRole('button', { name: 'Save value' }))
+    expect(await screen.findByText('Use at least 8 characters.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(field).toHaveFocus()
+    })
+  })
+
+  it('FR523_other_field_error: an error on another field (the secret became publisher-provided) is shown in the summary, which takes focus', async () => {
+    server.use(
+      http.put('*/api/apps/:appId/access/:slug/secrets/:name', () =>
+        problem(400, 'VALIDATION', 'Invalid.', { errors: { name: ["The publisher provides 'CRM_TOKEN', so an app can't give its own value."] } }),
+      ),
+    )
+    const { list, user } = await openSecrets([crmToken()])
+    await user.click(within(list).getByRole('button', { name: 'Give a value: CRM_TOKEN' }))
+    await user.type(screen.getByLabelText('Value of CRM_TOKEN', { selector: 'input' }), 'long-enough-value')
+    await user.click(screen.getByRole('checkbox', { name: 'api.acme.test' }))
+    await user.click(screen.getByRole('button', { name: 'Save value' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("We couldn't save CRM_TOKEN")
+    expect(alert).toHaveTextContent("The publisher provides 'CRM_TOKEN', so an app can't give its own value. Reload the page to see the latest.")
+    await waitFor(() => {
+      expect(alert.parentElement).toHaveFocus()
+    })
   })
 
   it('FR523_remove_confirms: removing a value asks first; then the secret is Not set and focus moves to Give a value', async () => {

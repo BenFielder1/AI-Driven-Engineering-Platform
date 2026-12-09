@@ -12,7 +12,7 @@ import { errorMessage, isApiError } from '../../lib/errors'
 import { keyedElement } from '../../lib/focus-target'
 import { formatDateTime } from '../../lib/format'
 import { useRemoveAppPackSecret, useSaveAppPackSecret, type AppPackSecret } from './access-api'
-import { newHosts, SECRET_VALUE_MAX, secretStateLabel, secretStateTones, secretValueProblem } from './access-model'
+import { newHosts, SECRET_VALUE_MAX, SECRET_VALUE_MIN, secretStateLabel, secretStateTones, secretValueProblem } from './access-model'
 
 const providerCopy: Record<'either' | 'consumer', string> = {
   consumer: 'Required: your app must give its own value. Runs are refused until it is set.',
@@ -48,11 +48,31 @@ function SecretValueForm({
   const added = new Set(newHosts(secret))
   const allTicked = secret.hosts.every((h) => ticked.has(h))
 
+  /** Fields this form shows errors beside; any other field's error goes to the summary. */
+  const shownFields = new Set(['value', 'confirmHosts'])
+  const summaryRef = useRef<HTMLDivElement>(null)
+
+  /** WCAG 3.3.1: after a refused save, focus the first invalid field, else the summary, so it is announced. */
+  const focusProblem = (found: Record<string, string>, summary: boolean) => {
+    window.requestAnimationFrame(() => {
+      const target = found.value
+        ? document.getElementById(`${ids}-value`)
+        : found.confirmHosts !== undefined
+          ? document.getElementById(`${ids}-host-${String(Math.max(0, secret.hosts.findIndex((h) => !ticked.has(h))))}`)
+          : summary
+            ? summaryRef.current
+            : null
+      target?.focus()
+    })
+  }
+
   const submit = async () => {
     const problem = value === '' && stored ? null : secretValueProblem(value)
-    setErrors(problem ? { value: problem } : {})
+    const found: Record<string, string> = problem ? { value: problem } : {}
+    setErrors(found)
     setOther(null)
     if (problem || !allTicked) {
+      focusProblem(found, false)
       return
     }
     try {
@@ -62,10 +82,18 @@ function SecretValueForm({
       onDone()
     } catch (error) {
       if (isApiError(error) && Object.keys(error.fieldErrors).length > 0) {
-        setErrors(Object.fromEntries(Object.entries(error.fieldErrors).map(([f, m]) => [f, m[0] ?? ''])))
+        const entries = Object.entries(error.fieldErrors).map(([f, m]) => [f, m[0] ?? ''] as const)
+        const fieldErrors = Object.fromEntries(entries.filter(([f]) => shownFields.has(f)))
+        const rest = entries.filter(([f]) => !shownFields.has(f)).map(([, m]) => m)
+        setErrors(fieldErrors)
+        if (rest.length > 0) {
+          setOther(`${rest.join(' ')} Reload the page to see the latest.`)
+        }
+        focusProblem(fieldErrors, rest.length > 0)
         return
       }
       setOther(errorMessage(error, 'appPackSecret'))
+      focusProblem({}, true)
     }
   }
 
@@ -79,14 +107,16 @@ function SecretValueForm({
         void submit()
       }}
     >
-      {other && <ErrorSummary title={`We couldn't save ${secret.name}`} errors={[{ message: other }]} />}
+      <div ref={summaryRef} tabIndex={-1} className="outline-none">
+        {other && <ErrorSummary title={`We couldn't save ${secret.name}`} errors={[{ message: other }]} />}
+      </div>
       <TextField
         id={`${ids}-value`}
         label={stored ? `New value for ${secret.name} (optional)` : `Value of ${secret.name}`}
         hint={
           stored
-            ? 'Leave it empty to keep the stored value and only confirm the hosts. A value is never shown again.'
-            : 'Stored encrypted and never shown again. You see only its last 4 characters.'
+            ? `Leave it empty to keep the stored value and only confirm the hosts. A new value is ${String(SECRET_VALUE_MIN)} or more characters, and is never shown again.`
+            : `${String(SECRET_VALUE_MIN)} or more characters. Stored encrypted and never shown again. You see only its last 4 characters.`
         }
         type="password"
         autoComplete="new-password"
@@ -103,9 +133,10 @@ function SecretValueForm({
         <p id={`${ids}-hosts-hint`} className="text-sm text-muted-foreground">
           {secret.hosts.length === 0 ? 'It isn’t sent to any host now.' : 'Tick every host to confirm the workflow may send your value there.'}
         </p>
-        {secret.hosts.map((host) => (
+        {secret.hosts.map((host, i) => (
           <label key={host} className="flex items-center gap-2 text-sm">
             <input
+              id={`${ids}-host-${String(i)}`}
               type="checkbox"
               className="size-4 accent-primary"
               checked={ticked.has(host)}

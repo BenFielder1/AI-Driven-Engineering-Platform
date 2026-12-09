@@ -46,12 +46,16 @@ export function secretStateLabel(secret: AppPackSecret): string {
 
 export const secretStateTones: Record<AppPackSecret['state'], BadgeTone> = { not_set: 'neutral', set: 'success', needs_confirming: 'warning' }
 
-/** ConsumerSecretRules.ValueProblem: 1–4,000 printable ASCII characters (the value is sent in a request header). */
+/** ConsumerSecretRules.ValueProblem: 8–4,000 printable ASCII characters (the value is sent in a request header). */
+export const SECRET_VALUE_MIN = 8
 export const SECRET_VALUE_MAX = 4000
 
 export function secretValueProblem(value: string): string | null {
   if (value.trim() === '') {
     return 'Enter the value.'
+  }
+  if (value.length < SECRET_VALUE_MIN) {
+    return `Use at least ${String(SECRET_VALUE_MIN)} characters.`
   }
   if (value.length > SECRET_VALUE_MAX) {
     return `Use at most ${String(SECRET_VALUE_MAX)} characters.`

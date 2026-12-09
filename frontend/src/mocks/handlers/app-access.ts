@@ -243,6 +243,10 @@ export const appAccessHandlers = [
     if (body.value === null ? stored === undefined : body.value.trim() === '' || /[^\x20-\x7e]/.test(body.value)) {
       return problem(400, 'VALIDATION', 'The value is invalid.', { errors: { value: ['A value is required.'] } })
     }
+    // ConsumerSecretRules: a value is at least 8 characters (else its last 4 would show most of it).
+    if (body.value !== null && body.value.length < 8) {
+      return problem(400, 'VALIDATION', 'The value is invalid.', { errors: { value: ['Use at least 8 characters.'] } })
+    }
     const hosts = [...(body.confirmHosts ?? [])].sort()
     if (JSON.stringify(hosts) !== JSON.stringify([...def.hosts].sort())) {
       return problem(400, 'VALIDATION', 'Confirm exactly the hosts listed.', {
