@@ -37,7 +37,9 @@ public sealed class AppAccessTests(TevrinApiFactory factory)
         Assert.Contains(Permission(slug), await PermissionsAsync(factory, app.App.ClientId), StringComparison.Ordinal);
 
         var again = await ProjectApi.ReadAsync<AppGrantDto>(await RequestAsync(owner, app.App.Id, slug));
-        Assert.Equal((AppPackAccessState.Active, grant.GrantedAt), (again.State, again.GrantedAt));
+        // The first answer carries the in-memory time (100 ns ticks); the repeat reads PostgreSQL's (1 µs).
+        Assert.Equal(AppPackAccessState.Active, again.State);
+        Assert.InRange((again.GrantedAt - grant.GrantedAt).Duration(), TimeSpan.Zero, TimeSpan.FromMicroseconds(1));
         Assert.Equal(slug, Assert.Single(await GrantsAsync(owner, app.App.Id)).Slug);
         var detail = await ProjectApi.ReadAsync<DeveloperAppDetailDto>(await owner.Client.GetAsync($"/api/apps/{app.App.Id}", Ct));
         Assert.Equal(1, detail.WorkflowCount);
