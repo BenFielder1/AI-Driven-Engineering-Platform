@@ -24,6 +24,7 @@ public static class AppRunServices
         services.TryAddScoped<AppWorkspaces>();
         services.TryAddScoped<AppRunMaintenance>();
         services.TryAddScoped<AppLlmBindings>();
+        services.TryAddSingleton<AppLlmProviders>();
         return services;
     }
 

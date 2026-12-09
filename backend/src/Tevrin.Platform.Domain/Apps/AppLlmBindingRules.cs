@@ -20,14 +20,24 @@ public static class AppLlmBindingRules
 {
     public const int ModelMaxLength = 200;
 
+    /// <summary>FR-497: no binding (all three unset).</summary>
+    public static readonly AppLlmBinding Cleared = new(null, null, null);
+
     /// <summary>FR-497: <c>null</c> when <paramref name="binding"/> can run the app's runs; else the refusal. A provider and
-    /// a model are needed, and for a keyed provider the owner's own connection for that provider.</summary>
-    public static DomainError? CheckUsable(AppLlmBinding binding, AppLlmConnection? connection, Guid ownerId)
+    /// a model are needed, the provider turned on by this deployment (<paramref name="providerEnabled"/>, FR-157: turning
+    /// it off later stops the app's runs), and for a keyed provider the owner's own connection for that provider.</summary>
+    public static DomainError? CheckUsable(AppLlmBinding binding, AppLlmConnection? connection, Guid ownerId, Func<LlmProvider, bool> providerEnabled)
     {
         ArgumentNullException.ThrowIfNull(binding);
+        ArgumentNullException.ThrowIfNull(providerEnabled);
         if (binding.Provider is not { } provider || string.IsNullOrWhiteSpace(binding.Model))
         {
             return NotConfigured("This app has no LLM binding. Its owner sets one on the app's Settings page.");
+        }
+
+        if (!providerEnabled(provider))
+        {
+            return NotConfigured($"The {provider.ToWire()} AI provider this app is bound to is turned off on this server. Its owner chooses another one on the app's Settings page.");
         }
 
         if (!LlmProviderKeys.Required(provider))
@@ -44,10 +54,17 @@ public static class AppLlmBindingRules
     /// FR-497: the owner's PUT. A provider and a model (at most 200 characters) are required; a keyed provider needs a
     /// connection (<c>credentialId</c>) that exists (404 <c>NOT_FOUND</c>), is the owner's (403
     /// <c>CREDENTIAL_NOT_OWNER</c>) and is for that provider (400 <c>VALIDATION</c>); a keyless one takes none. Returns
-    /// the binding to store (model trimmed, no connection for a keyless provider).
+    /// the binding to store (model trimmed, no connection for a keyless provider). All three <c>null</c> clears it
+    /// (<see cref="Cleared"/>).
     /// </summary>
     public static Result<AppLlmBinding> CheckSet(LlmProvider? provider, string? model, Guid? credentialId, AppLlmConnection? connection, Guid ownerId)
     {
+        // Nothing sent clears the binding: the app's runs stop (PROVIDER_NOT_CONFIGURED) until its owner sets one again.
+        if (provider is null && model is null && credentialId is null)
+        {
+            return Result.Success(Cleared);
+        }
+
         if (provider is not { } chosen)
         {
             return Invalid("provider", "provider is required.");

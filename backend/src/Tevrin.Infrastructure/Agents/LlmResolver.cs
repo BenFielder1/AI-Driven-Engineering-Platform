@@ -31,6 +31,9 @@ internal sealed partial class LlmResolver(
             return new ResolvedLlm(provider, app.Settings?.DefaultModel ?? string.Empty, app.Settings is null ? null : appKey.ApiKey, appKey.CredentialId)
             {
                 OfferedModels = [.. catalog.Catalog(provider).Select(m => m.Id)],
+
+                // FR-157: a provider turned off after the app bound it stops the app's runs (PROVIDER_NOT_CONFIGURED).
+                Disabled = !catalog.IsEnabled(provider),
             };
         }
 

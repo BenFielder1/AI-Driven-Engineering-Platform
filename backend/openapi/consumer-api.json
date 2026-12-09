@@ -2130,7 +2130,7 @@
             ]
           }
         },
-        "description": "FR-493, FR-494: a gate of the run, the engine's without host-only fields (project, reviewer) and without a tool call's\narguments. `decidedBy` is the actor (`app:&lt;clientId&gt;` when an app decided) and `decidedByLabel` the\napp's label; a gate a person decided in Tevrin has `decidedBy` `user`."
+        "description": "FR-493, FR-494: a gate of the run, the engine's without host-only fields (project, reviewer) and without the pack's\nrequest details: a tool call's arguments, an external handler's name and the external request body it would send\n(`payload.payload`). `decidedBy` is the actor (`app:&lt;clientId&gt;` when an app decided) and `decidedByLabel` the\napp's label; a gate a person decided in Tevrin has `decidedBy` `user`."
       },
       "ConsumerRunDto": {
         "required": [

@@ -50,6 +50,13 @@ public sealed class DeveloperApp
     /// used (§4.115). Cleared when the connection is deleted.</summary>
     public Guid? LlmCredentialId { get; set; }
 
+    /// <summary>§4.113 (1.0.0, M103): the start of the UTC day <see cref="RunStartsThatDay"/> counts; <c>null</c> before the
+    /// app's first run. Deleting workspaces (and their runs) never lowers the count, so the daily quota holds all day.</summary>
+    public DateTimeOffset? RunStartsDay { get; set; }
+
+    /// <summary>§4.113: the app's run starts on <see cref="RunStartsDay"/>, raised under the app's row lock with each start.</summary>
+    public int RunStartsThatDay { get; set; }
+
     /// <summary>
     /// Optimistic concurrency token of the owner's edits (PATCH, disable, enable): raised by one on each, and checked
     /// against the value the caller read. Not <c>xmin</c>: the auth host writes <see cref="LastUsedAt"/> while the app gets

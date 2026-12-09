@@ -11,6 +11,7 @@ using Tevrin.Engine.Runtime.Packs;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Engine.Runtime.Runs;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Platform.Apps;
 using Tevrin.Platform.Domain.Access;
 using Tevrin.Platform.Domain.Apps;
 using Tevrin.Platform.Domain.Packs;
@@ -37,6 +38,7 @@ public sealed class AppRunStarter(
     ArtifactSchemas schemas,
     AppWorkspaces workspaces,
     AppRunQueries queries,
+    AppLlmProviders providers,
     TimeProvider time)
 {
     public async Task<Result<AppRunStartResult>> StartAsync(AppRunCaller caller, AppRunStartRequest request, AppRunLimits limits, CancellationToken cancellationToken)
@@ -107,24 +109,54 @@ public sealed class AppRunStarter(
         AppWorkspace workspace, CancellationToken cancellationToken)
     {
         var version = pinned is null ? ProductVersion.Current : await VersionNumberAsync(pinned.VersionId, cancellationToken);
+        Guid? replayOf = null;
         var start = new StartPipelineRun(workspace.ProjectId, pipelineKey, request.ApprovalMode, ProjectDefaultsMode, request.Inputs, UserId: null)
         {
             Pinned = pinned,
             BeforeSave = async (run, ct) =>
             {
-                // §4.113: the run quotas, decided again under the app's row lock so concurrent starts count each other.
+                // §4.113: under the app's row lock concurrent starts of the app take turns, so each sees the key and the
+                // runs of those that committed before it.
                 var now = time.GetUtcNow();
                 await db.Database.ExecuteSqlAsync($"SELECT id FROM developer_apps WHERE id = {caller.AppId} FOR UPDATE", ct);
+                if (request.IdempotencyKey is { } key)
+                {
+                    var stored = await db.IdempotencyKeys.AsNoTracking().FirstOrDefaultAsync(k => k.AppId == caller.AppId && k.Key == key, ct);
+                    switch (stored is null ? null : AppRunRules.Replay(stored.RequestHash, stored.CreatedAt, request.RequestHash, now))
+                    {
+                        case true:
+                            // The same request committed while this one was checked: replay its run, start nothing.
+                            replayOf = stored!.RunId;
+                            return ReplayInstead;
+                        case false:
+                            return AppRunRules.IdempotencyConflict();
+                        default:
+                            if (stored is not null)
+                            {
+                                // Only an expired key is replaced: its new run is the one replayed from now on (§4.113, 25 hours later → r2).
+                                await db.IdempotencyKeys.Where(k => k.AppId == caller.AppId && k.Key == key && k.CreatedAt == stored.CreatedAt).ExecuteDeleteAsync(ct);
+                            }
+
+                            break;
+                    }
+                }
+
                 if (AppRunRules.CheckQuota(await queries.CountsAsync(caller.AppId, now, ct), limits, now) is { } quota)
                 {
                     return quota;
                 }
 
-                if (request.IdempotencyKey is { } key)
+                // §4.113: count the start on the app's daily counter (a new UTC day starts again at 1), under the same lock.
+                var day = AppRunRules.StartOfUtcDay(now);
+                await db.DeveloperApps.Where(a => a.Id == caller.AppId).ExecuteUpdateAsync(
+                    set => set
+                        .SetProperty(a => a.RunStartsThatDay, a => a.RunStartsDay == day ? a.RunStartsThatDay + 1 : 1)
+                        .SetProperty(a => a.RunStartsDay, day),
+                    ct);
+
+                if (request.IdempotencyKey is { } newKey)
                 {
-                    // An expired key is replaced: its new run is the one replayed from now on (§4.113, 25 hours later → r2).
-                    await db.IdempotencyKeys.Where(k => k.AppId == caller.AppId && k.Key == key).ExecuteDeleteAsync(ct);
-                    db.IdempotencyKeys.Add(new IdempotencyKey { AppId = caller.AppId, Key = key, RequestHash = request.RequestHash, RunId = run.Id, CreatedAt = now });
+                    db.IdempotencyKeys.Add(new IdempotencyKey { AppId = caller.AppId, Key = newKey, RequestHash = request.RequestHash, RunId = run.Id, CreatedAt = now });
                 }
 
                 db.AddEvent(
@@ -144,7 +176,7 @@ public sealed class AppRunStarter(
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } && request.IdempotencyKey is { } key)
         {
-            // A concurrent request with the same key committed first: answer as it would now. Any other conflict is unexpected.
+            // Not expected (the lock orders starts), but a committed twin is still answered as it would be now.
             db.ChangeTracker.Clear();
             if (await ReplayAsync(caller, key, request.RequestHash, cancellationToken) is { } answer)
             {
@@ -157,13 +189,22 @@ public sealed class AppRunStarter(
         if (started.IsFailure)
         {
             db.ChangeTracker.Clear();
-            return Fail(started.Error!);
+            if (ReferenceEquals(started.Error, ReplayInstead) && replayOf is { } runId
+                && await queries.FindAsync(caller.AppId, runId, cancellationToken) is { } earlier)
+            {
+                return Result.Success(new AppRunStartResult(earlier, Replayed: true));
+            }
+
+            return Fail(ReferenceEquals(started.Error, ReplayInstead) ? AppRunRules.IdempotencyConflict() : started.Error!);
         }
 
         var view = await queries.FindAsync(caller.AppId, started.Value.Id, cancellationToken)
             ?? throw new InvalidOperationException($"Run {started.Value.Id} wasn't found after its start.");
         return Result.Success(new AppRunStartResult(view, Replayed: false));
     }
+
+    /// <summary>What the start's hook returns to roll the start back when the same request committed first; never shown.</summary>
+    private static readonly DomainError ReplayInstead = new(EngineErrorCodes.IdempotencyConflict, "The same request started a run first.");
 
     /// <summary>The project mode a workspace run defaults to (a new project's, which app workspaces never change).</summary>
     private const ApprovalMode ProjectDefaultsMode = ProjectDefaults.Mode;
@@ -273,7 +314,7 @@ public sealed class AppRunStarter(
         var connection = app.LlmCredentialId is { } id
             ? await db.LlmCredentials.AsNoTracking().Where(c => c.Id == id).Select(c => new AppLlmConnection(c.Id, c.UserId, c.Provider)).FirstOrDefaultAsync(cancellationToken)
             : null;
-        return AppLlmBindingRules.CheckUsable(new AppLlmBinding(app.LlmProvider, app.LlmModel, app.LlmCredentialId), connection, caller.OwnerUserId);
+        return AppLlmBindingRules.CheckUsable(new AppLlmBinding(app.LlmProvider, app.LlmModel, app.LlmCredentialId), connection, caller.OwnerUserId, providers.IsEnabled);
     }
 
     /// <summary>FR-524, §4.122: the secrets the pipeline can reach that the app must provide and hasn't (for every host the

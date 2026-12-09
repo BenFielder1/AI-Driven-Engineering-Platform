@@ -96,6 +96,9 @@ public static class RunActionEndpoints
             return ConsumerProblems.FromError(new DomainError(EngineErrorCodes.DefinitionUnavailable, "This run uses a pipeline definition this version of Tevrin can't run."));
         }
 
+        // FR-494: the decision and its audit event (which the live relay carries to the owner's open pages, FR-499) commit
+        // together or not at all: the engine's save runs inside this transaction.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var decision = new EngineGateDecision(null, request.Comment) { Choice = approve ? request.Choice : null, Actor = caller.Actor, Label = label.Value };
         var decided = approve
             ? await control.ApproveGateAsync(run, gateId, decision, cancellationToken)
@@ -105,7 +108,6 @@ public static class RunActionEndpoints
             return ConsumerProblems.FromError(decided.Error!);
         }
 
-        // FR-494: the decision's audit event, which the live relay carries to the owner's open pages (FR-499).
         var gate = decided.Value;
         db.AddEvent(
             approve ? EventTypes.GateApproved : EventTypes.GateRejected,
@@ -114,6 +116,7 @@ public static class RunActionEndpoints
             caller.Actor,
             time.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         var dtos = await reader.ToGateDtosAsync([gate], cancellationToken);
         return TypedResults.Ok(ConsumerGateDto.From(dtos[0]));
     }

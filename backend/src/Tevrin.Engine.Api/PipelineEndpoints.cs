@@ -50,7 +50,7 @@ public static class PipelineEndpoints
 
         pipelines.MapGet("/{pipelineId}/prompt-stats", GetPromptStats)
             .WithName("GetPipelinePromptStats")
-            .WithSummary("FR-298: the pipeline's agent runs grouped by agent key and prompt version, over projectId (project viewer) or every project the caller can see. 404 NOT_FOUND for an unknown pipeline or project.")
+            .WithSummary("FR-298: the pipeline's agent runs grouped by agent key and prompt version, over projectId (project viewer) or every project the caller can see. FR-500: only projects whose pack content the caller may read (not an app workspace running someone else's pack). 404 NOT_FOUND for an unknown pipeline or project, or one whose pack content is hidden.")
             .Produces<IReadOnlyList<PromptStatsDto>>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -174,7 +174,9 @@ public static class PipelineEndpoints
                 return problems.FromError(denied);
             }
 
-            if (!official && !await userRuns.AnyAsync(r => r.ProjectId == id, cancellationToken))
+            // FR-500, §8: prompt comparison is pack content, hidden where the caller may not read it.
+            if ((!official && !await userRuns.AnyAsync(r => r.ProjectId == id, cancellationToken))
+                || !await access.CanReadPackContentAsync(id, cancellationToken))
             {
                 return problems.FromError(new DomainError(EngineErrorCodes.NotFound, "The pipeline was not found."));
             }
@@ -183,7 +185,7 @@ public static class PipelineEndpoints
         }
         else
         {
-            var visible = await access.VisibleProjectIdsAsync(cancellationToken);
+            var visible = await access.WithReadablePackContentAsync(await access.VisibleProjectIdsAsync(cancellationToken), cancellationToken);
             if (!official && !await userRuns.AnyAsync(r => visible.Contains(r.ProjectId), cancellationToken))
             {
                 return problems.FromError(new DomainError(EngineErrorCodes.NotFound, "The pipeline was not found."));

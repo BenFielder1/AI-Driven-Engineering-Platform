@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Infrastructure.Persistence;
@@ -18,7 +19,7 @@ public sealed record AppLlmBindingView(
 /// rules are <see cref="AppLlmBindingRules"/>; the binding names one of the owner's own connections, which this reads
 /// without decrypting.
 /// </summary>
-public sealed class AppLlmBindings(TevrinDbContext db, TimeProvider time)
+public sealed class AppLlmBindings(TevrinDbContext db, AppLlmProviders providers, TimeProvider time)
 {
     public async Task<AppLlmBindingView> GetAsync(DeveloperApp app, CancellationToken cancellationToken)
     {
@@ -27,18 +28,28 @@ public sealed class AppLlmBindings(TevrinDbContext db, TimeProvider time)
         var problem = AppLlmBindingRules.CheckUsable(
             new AppLlmBinding(app.LlmProvider, app.LlmModel, app.LlmCredentialId),
             connection is null ? null : new AppLlmConnection(connection.Id, connection.UserId, connection.Provider),
-            app.OwnerUserId);
+            app.OwnerUserId,
+            providers.IsEnabled);
         var mine = connection is not null && connection.UserId == app.OwnerUserId;
         return new AppLlmBindingView(
             app.LlmProvider, app.LlmModel, app.LlmCredentialId, mine ? connection!.Label : null, mine ? connection!.Last4 : null, problem is null, problem?.Message);
     }
 
-    /// <summary>FR-497: sets the binding (the rules' errors: <c>VALIDATION</c>, <c>NOT_FOUND</c>, <c>CREDENTIAL_NOT_OWNER</c>),
+    /// <summary>FR-497: sets the binding (the rules' errors: <c>VALIDATION</c>, <c>NOT_FOUND</c>, <c>CREDENTIAL_NOT_OWNER</c>;
+    /// FR-157: 400 <c>LLM_PROVIDER_UNAVAILABLE</c> on field <c>provider</c> for a provider this deployment turned off). All
+    /// three fields <c>null</c> clears the binding (app runs then stop with <c>PROVIDER_NOT_CONFIGURED</c>),
     /// with a <c>SETTINGS_UPDATED</c> host event (never a key).</summary>
     public async Task<Result<AppLlmBindingView>> SetAsync(
         DeveloperApp app, LlmProvider? provider, string? model, Guid? credentialId, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(app);
+
+        // FR-157: a provider this deployment turned off can't be bound, as on a project's settings (LLM_PROVIDER_UNAVAILABLE).
+        if (provider is { } chosen && LlmProviderRules.IsEnabled(chosen, providers.IsEnabled(chosen)) is { IsFailure: true } off)
+        {
+            return Result.Failure<AppLlmBindingView>(off.Error! with { Field = "provider" });
+        }
+
         var connection = await ConnectionAsync(credentialId, cancellationToken);
         var checkedBinding = AppLlmBindingRules.CheckSet(
             provider, model, credentialId, connection is null ? null : new AppLlmConnection(connection.Id, connection.UserId, connection.Provider), app.OwnerUserId);

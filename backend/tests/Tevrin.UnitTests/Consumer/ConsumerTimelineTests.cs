@@ -69,6 +69,22 @@ public sealed class ConsumerTimelineTests
     }
 
     [Fact]
+    public void FR493_a_failed_stage_shows_only_its_code_never_the_host_in_its_detail()
+    {
+        var stage = new PipelineTimelineItemDto
+        {
+            Id = Guid.CreateVersion7(),
+            At = DateTimeOffset.UnixEpoch,
+            Kind = PipelineTimelineKind.StageEntered,
+            StageId = "fetch",
+            Error = "HTTP_TOOL_FAILED: GET https://api.acme.test/search answered 500",
+        };
+
+        Assert.Equal("HTTP_TOOL_FAILED", ConsumerTimeline.Sanitise(stage).Error);
+        Assert.Equal(PackContentRedaction.StageFailed, ConsumerTimeline.Sanitise(stage with { Error = "api.acme.test refused" }).Error);
+    }
+
+    [Fact]
     public void FR493_other_entries_are_the_engines()
     {
         var gate = new PipelineTimelineItemDto { Id = Guid.CreateVersion7(), At = DateTimeOffset.UnixEpoch, Kind = PipelineTimelineKind.GateDecided, Comment = "ok" };

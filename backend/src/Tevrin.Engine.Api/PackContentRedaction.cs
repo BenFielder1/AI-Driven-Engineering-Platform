@@ -1,0 +1,67 @@
+using System.Text.RegularExpressions;
+using Tevrin.Engine.Domain.Pipelines;
+
+namespace Tevrin.Engine.Api;
+
+/// <summary>
+/// FR-493, FR-500, §8 (1.0.0, M103): a run's view without its pack's content, for callers who may not read it
+/// (<see cref="Hosting.IRunAccessPolicy.CanReadPackContentAsync"/>, and every app on the consumer API). An agent run
+/// loses its input (the rendered prompt) and output text; a failed stage, agent run or map item keeps only its error's
+/// code (<c>CODE: detail</c> → <c>CODE</c>), because the detail can quote a tool's URL or host. A message that doesn't start
+/// with a code reads <see cref="AgentFailed"/>, <see cref="StageFailed"/> or <see cref="ItemFailed"/>. Pure.
+/// </summary>
+public static partial class PackContentRedaction
+{
+    public const string AgentFailed = "AGENT_FAILED";
+
+    public const string StageFailed = "STAGE_FAILED";
+
+    public const string ItemFailed = "ITEM_FAILED";
+
+    /// <summary>The code an error starts with (the whole of it when it is one), else <paramref name="fallback"/>;
+    /// <c>null</c> stays <c>null</c>.</summary>
+    public static string? ErrorCode(string? error, string fallback)
+    {
+        if (error is null)
+        {
+            return null;
+        }
+
+        var match = LeadingCode().Match(error);
+        return match.Success ? match.Groups["code"].Value : fallback;
+    }
+
+    public static PipelineTimelinePageDto Page(PipelineTimelinePageDto page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return page with { Items = [.. page.Items.Select(Item)] };
+    }
+
+    public static PipelineTimelineItemDto Item(PipelineTimelineItemDto item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Kind switch
+        {
+            PipelineTimelineKind.AgentRun => item with
+            {
+                Input = null,
+                InputTruncated = null,
+                Output = null,
+                OutputTruncated = null,
+                Error = ErrorCode(item.Error, AgentFailed),
+            },
+            PipelineTimelineKind.StageEntered => item with { Error = ErrorCode(item.Error, StageFailed) },
+            _ => item,
+        };
+    }
+
+    public static PipelineMapItemPageDto MapItems(PipelineMapItemPageDto page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return page with { Items = [.. page.Items.Select(i => i with { Error = ErrorCode(i.Error, ItemFailed) })] };
+    }
+
+    /// <summary>A code (<c>A_B1</c>, 2–64 characters) alone, or followed by <c>:</c> and a detail.</summary>
+    [GeneratedRegex(@"^(?<code>[A-Z][A-Z0-9_]{1,63})(?::.*)?\z", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex LeadingCode();
+}

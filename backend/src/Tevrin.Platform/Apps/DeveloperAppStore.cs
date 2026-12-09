@@ -166,7 +166,9 @@ public sealed class DeveloperAppStore(TevrinDbContext db, IOpenIddictApplication
         ArgumentNullException.ThrowIfNull(app);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        // FR-500: the workspace projects (an app_workspaces row only cascades from its project, not to it).
+        // FR-500: the workspace projects (an app_workspaces row only cascades from its project, not to it). Only this path
+        // deletes them: a database cascade from the owner (users → developer_apps → app_workspaces) would leave the projects
+        // behind. Nothing deletes a user today; whatever does later must delete their apps through here first.
         var workspaceProjects = db.AppWorkspaces.Where(w => w.AppId == app.Id).Select(w => w.ProjectId);
         await db.Projects.Where(p => workspaceProjects.Contains(p.Id)).ExecuteDeleteAsync(cancellationToken);
 

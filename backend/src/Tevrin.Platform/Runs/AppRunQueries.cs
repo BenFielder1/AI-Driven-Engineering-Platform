@@ -92,7 +92,12 @@ public sealed class AppRunQueries(TevrinDbContext db)
         var active = await runs.CountAsync(
             r => r.Status != GenericRunStatus.Completed && r.Status != GenericRunStatus.Failed && r.Status != GenericRunStatus.Cancelled,
             cancellationToken);
-        var today = await runs.CountAsync(r => r.StartedAt >= dayStart, cancellationToken);
+        // §4.113: today's starts from the app's own counter, not its surviving runs (deleting a workspace removes those).
+        var counter = await db.DeveloperApps.AsNoTracking()
+            .Where(a => a.Id == appId)
+            .Select(a => new { a.RunStartsDay, a.RunStartsThatDay })
+            .FirstOrDefaultAsync(cancellationToken);
+        var today = counter is not null && counter.RunStartsDay == dayStart ? counter.RunStartsThatDay : 0;
         return new AppRunCounts(active, today, 0, NewWorkspace: false);
     }
 

@@ -1,15 +1,15 @@
-using System.Text.RegularExpressions;
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.ConsumerApi.Runs;
 
 /// <summary>
-/// FR-493 (1.0.0, M103): the timeline an app sees. Agent prompts and tool request details are never returned: an agent run's
-/// entry keeps its status, timings and output artifact reference only (no model, prompt version, tokens, cost, feedback,
-/// input or output, and an error only as its code). Other entries are the engine's.
+/// FR-493 (1.0.0, M103): the timeline an app sees. Agent prompts and tool request details are never returned: the pack
+/// content is hidden as for anyone who didn't publish the pack (<see cref="PackContentRedaction"/>: no agent input or
+/// output, and errors of agent runs and stages only as their code, since the detail can name a tool's host). An agent
+/// run's entry also loses its model, prompt version, tokens, cost and feedback, keeping its status and timings.
 /// </summary>
-public static partial class ConsumerTimeline
+public static class ConsumerTimeline
 {
     public static PipelineTimelinePageDto Sanitise(PipelineTimelinePageDto page)
     {
@@ -20,9 +20,10 @@ public static partial class ConsumerTimeline
     public static PipelineTimelineItemDto Sanitise(PipelineTimelineItemDto item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.Kind != PipelineTimelineKind.AgentRun
-            ? item
-            : item with
+        var hidden = PackContentRedaction.Item(item);
+        return hidden.Kind != PipelineTimelineKind.AgentRun
+            ? hidden
+            : hidden with
             {
                 Model = null,
                 PromptVersion = null,
@@ -30,14 +31,6 @@ public static partial class ConsumerTimeline
                 OutputTokens = null,
                 Cost = null,
                 Feedback = null,
-                Input = null,
-                InputTruncated = null,
-                Output = null,
-                OutputTruncated = null,
-                Error = item.Error is { } error && ErrorCode().IsMatch(error) ? error : item.Error is null ? null : "AGENT_FAILED",
             };
     }
-
-    [GeneratedRegex(@"^[A-Z][A-Z0-9_]{1,63}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex ErrorCode();
 }

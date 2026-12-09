@@ -11,13 +11,16 @@ namespace Tevrin.Api.Features.Live;
 /// FR-499 (1.0.0, M103): live updates across hosts. The consumer API commits project events (an app's run start, its gate
 /// decisions) and sends <c>NOTIFY tevrin_live</c> with their ids (<see cref="LiveRelayMessages"/>). This host LISTENs on a
 /// dedicated connection, reads those events by id and hands them to its <see cref="IProjectEventPublisher"/> (SignalR), as
-/// if it had written them, so the owner's open pages update. The connection is re-opened after a failure (1 s, doubling up
-/// to 30 s); events committed while it was down are only seen on the next refresh. No broker (§10 D1).
+/// if it had written them, so the owner's open pages update. The connection (unpooled, with keepalive, pinged after 30 s
+/// without a notification) is re-opened after any failure (1 s, doubling up to 30 s), so the relay never stops the host; events committed while it was down are only seen on the next refresh. No broker (§10 D1).
 /// </summary>
 public sealed partial class LiveRelayListener(
     IConfiguration configuration, IServiceScopeFactory scopes, IProjectEventPublisher publisher, ILogger<LiveRelayListener> logger) : BackgroundService
 {
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long the listener waits for a notification before it pings its connection (also the TCP keepalive).</summary>
+    private static readonly TimeSpan IdleCheck = TimeSpan.FromSeconds(30);
 
     private readonly Channel<LiveRelayMessage> _received = Channel.CreateBounded<LiveRelayMessage>(
         new BoundedChannelOptions(1_000) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
@@ -31,14 +34,23 @@ public sealed partial class LiveRelayListener(
             return;
         }
 
+        // A dedicated, unpooled connection with TCP keepalive: a LISTEN must stay on one session, and a pooled connection
+        // could be reset or handed out. The wait times out every IdleCheck and pings, so a half-open connection fails
+        // (and is re-opened) instead of waiting forever.
+        var listenConnection = new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            Pooling = false,
+            KeepAlive = (int)IdleCheck.TotalSeconds,
+            TcpKeepAlive = true,
+        };
+        await using var dataSource = NpgsqlDataSource.Create(listenConnection.ConnectionString);
         var relay = RelayAsync(stoppingToken);
         var backoff = TimeSpan.FromSeconds(1);
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await using var connection = new NpgsqlConnection(connectionString);
-                await connection.OpenAsync(stoppingToken);
+                await using var connection = await dataSource.OpenConnectionAsync(stoppingToken);
                 connection.Notification += (_, e) =>
                 {
                     if (LiveRelayMessages.Parse(e.Payload) is { } message)
@@ -55,15 +67,20 @@ public sealed partial class LiveRelayListener(
                 backoff = TimeSpan.FromSeconds(1);
                 while (!stoppingToken.IsCancellationRequested)
                 {
-                    await connection.WaitAsync(stoppingToken);
+                    if (!await connection.WaitAsync(IdleCheck, stoppingToken))
+                    {
+                        await using var ping = new NpgsqlCommand("SELECT 1", connection);
+                        await ping.ExecuteNonQueryAsync(stoppingToken);
+                    }
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
             }
-            catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or TimeoutException or IOException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
+                // Whatever failed, the relay only reconnects: it never stops this host.
                 LogReconnecting(logger, backoff, ex);
                 try
                 {
@@ -103,7 +120,7 @@ public sealed partial class LiveRelayListener(
                         await publisher.PublishAsync(events, stoppingToken);
                     }
                 }
-                catch (Exception ex) when (ex is NpgsqlException or DbUpdateException or InvalidOperationException or TimeoutException)
+                catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                 {
                     LogRelayFailed(logger, message.ProjectId, ex);
                 }

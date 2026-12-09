@@ -69,8 +69,8 @@ public static class AppRunEndpoints
 
         group.MapPut("/llm", SetAppLlmBinding)
             .WithName("SetAppLlmBinding")
-            .WithSummary("FR-497: set the app's provider, model and (Anthropic, OpenAI) one of your own connections for that provider; app runs use only it, never the publisher's or a system key. "
-                + "400 VALIDATION; 403 CREDENTIAL_NOT_OWNER for someone else's connection; 409 CONFLICT for a concurrent edit (owner).")
+            .WithSummary("FR-497: set the app's provider, model and (Anthropic, OpenAI) one of your own connections for that provider; app runs use only it, never the publisher's or a system key. All three null clears the binding (200; app runs then stop with PROVIDER_NOT_CONFIGURED). "
+                + "400 VALIDATION; 400 LLM_PROVIDER_UNAVAILABLE for a provider this server turned off (FR-157); 403 CREDENTIAL_NOT_OWNER for someone else's connection; 409 CONFLICT for a concurrent edit (owner).")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);

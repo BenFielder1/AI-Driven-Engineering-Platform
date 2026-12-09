@@ -176,7 +176,7 @@ public sealed partial class AgentStageRunner
 
         if (!attempt.Llm!.IsConfigured)
         {
-            throw new JobFailedException($"No API key is configured for {attempt.Llm.Provider.ToWire()}.", transient: false, EngineErrorCodes.ProviderNotConfigured);
+            throw new JobFailedException(attempt.Llm.NotConfiguredMessage, transient: false, EngineErrorCodes.ProviderNotConfigured);
         }
 
         var user = AgentStagePrompt.UserMessage(template, prompt, request.AppendFeedback ? request.Feedback : null);

@@ -107,8 +107,18 @@ public interface ILlmProvider
 /// connection the key came from (FR-79), <c>null</c> for a system key or a provider without one.</summary>
 public sealed record ResolvedLlm(LlmProvider Provider, string Model, string? ApiKey, Guid? CredentialId = null)
 {
-    /// <summary>Anthropic and OpenAI need a key; without one the run fails as <c>PROVIDER_NOT_CONFIGURED</c>.</summary>
-    public bool IsConfigured => !LlmProviderKeys.Required(Provider) || !string.IsNullOrWhiteSpace(ApiKey);
+    /// <summary>Anthropic and OpenAI need a key; without one, or with <see cref="Disabled"/>, the run fails as
+    /// <c>PROVIDER_NOT_CONFIGURED</c>.</summary>
+    public bool IsConfigured => !Disabled && (!LlmProviderKeys.Required(Provider) || !string.IsNullOrWhiteSpace(ApiKey));
+
+    /// <summary>FR-157, §4.115 (1.0.0): the provider is turned off on this deployment (e.g. after an app bound it), so
+    /// nothing is called.</summary>
+    public bool Disabled { get; init; }
+
+    /// <summary>Why a run with this resolution can't call its provider (when <see cref="IsConfigured"/> is false).</summary>
+    public string NotConfiguredMessage => Disabled
+        ? $"The {Provider.ToWire()} AI provider is turned off on this server."
+        : $"No API key is configured for {Provider.ToWire()}.";
 
     /// <summary>§4.115 (1.0.0): for an app workspace's run, the models the binding's provider offers: an agent's own
     /// <c>model</c> applies only when it is one of them, else <see cref="Model"/>. <c>null</c>: any agent model applies.</summary>

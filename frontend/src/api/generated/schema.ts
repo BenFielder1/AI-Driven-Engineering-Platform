@@ -2210,7 +2210,7 @@ export interface paths {
         };
         /** FR-497, §4.115: the app's LLM binding and whether app runs can start with it (owner). */
         get: operations["GetAppLlmBinding"];
-        /** FR-497: set the app's provider, model and (Anthropic, OpenAI) one of your own connections for that provider; app runs use only it, never the publisher's or a system key. 400 VALIDATION; 403 CREDENTIAL_NOT_OWNER for someone else's connection; 409 CONFLICT for a concurrent edit (owner). */
+        /** FR-497: set the app's provider, model and (Anthropic, OpenAI) one of your own connections for that provider; app runs use only it, never the publisher's or a system key. All three null clears the binding (200; app runs then stop with PROVIDER_NOT_CONFIGURED). 400 VALIDATION; 400 LLM_PROVIDER_UNAVAILABLE for a provider this server turned off (FR-157); 403 CREDENTIAL_NOT_OWNER for someone else's connection; 409 CONFLICT for a concurrent edit (owner). */
         put: operations["SetAppLlmBinding"];
         post?: never;
         delete?: never;
@@ -3685,7 +3685,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-298: the pipeline's agent runs grouped by agent key and prompt version, over projectId (project viewer) or every project the caller can see. 404 NOT_FOUND for an unknown pipeline or project. */
+        /** FR-298: the pipeline's agent runs grouped by agent key and prompt version, over projectId (project viewer) or every project the caller can see. FR-500: only projects whose pack content the caller may read (not an app workspace running someone else's pack). 404 NOT_FOUND for an unknown pipeline or project, or one whose pack content is hidden. */
         get: operations["GetPipelinePromptStats"];
         put?: never;
         post?: never;
@@ -3736,7 +3736,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-300: the run's transitions, stage entries, agent runs, gate events and artifact versions in time order, cursor-paged (limit 1-200, default 50). 400 VALIDATION for a bad cursor or limit. */
+        /** FR-300: the run's transitions, stage entries, agent runs, gate events and artifact versions in time order, cursor-paged (limit 1-200, default 50). FR-500: errors only as their code where the caller may not read the run's pack content. 400 VALIDATION for a bad cursor or limit. */
         get: operations["GetPipelineRunTimeline"];
         put?: never;
         post?: never;
@@ -3753,7 +3753,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-303: the run's timeline with each agent run's input and output. Read-only. 400 VALIDATION for a bad cursor or limit. */
+        /** FR-303: the run's timeline with each agent run's input and output. FR-500: without them (and errors only as their code) where the caller may not read the run's pack content (an app workspace running someone else's pack). Read-only. 400 VALIDATION for a bad cursor or limit. */
         get: operations["GetPipelineRunReplay"];
         put?: never;
         post?: never;

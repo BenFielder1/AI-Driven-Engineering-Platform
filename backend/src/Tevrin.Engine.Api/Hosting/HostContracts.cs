@@ -22,6 +22,17 @@ public interface IRunAccessPolicy
 
     /// <summary>FR-302, FR-448: display names and kinds of <paramref name="projectIds"/> (for the gate inbox), in one query.</summary>
     Task<IReadOnlyDictionary<Guid, InboxProject>> ProjectLabelsAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// FR-500, §8 (1.0.0): whether the caller may read the pack content of <paramref name="projectId"/>'s runs (agent
+    /// input and output, prompt comparison, error detail that can name a tool's host). <c>false</c> hides it
+    /// (<see cref="PackContentRedaction"/>); the host decides who that is (e.g. a project running someone else's pack).
+    /// </summary>
+    Task<bool> CanReadPackContentAsync(Guid projectId, CancellationToken cancellationToken);
+
+    /// <summary>FR-500: of <paramref name="projectIds"/>, those whose pack content the caller may read, as a query the
+    /// engine composes into its own (as <see cref="CanReadPackContentAsync"/> decides for one project).</summary>
+    Task<IQueryable<Guid>> WithReadablePackContentAsync(IQueryable<Guid> projectIds, CancellationToken cancellationToken);
 }
 
 /// <summary>FR-302, FR-448: how the gate inbox names a gate's project, and its kind (§4.101).</summary>

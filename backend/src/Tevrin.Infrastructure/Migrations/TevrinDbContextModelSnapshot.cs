@@ -1401,6 +1401,14 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("owner_user_id");
 
+                    b.Property<DateTimeOffset?>("RunStartsDay")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("run_starts_day");
+
+                    b.Property<int>("RunStartsThatDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("run_starts_that_day");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)

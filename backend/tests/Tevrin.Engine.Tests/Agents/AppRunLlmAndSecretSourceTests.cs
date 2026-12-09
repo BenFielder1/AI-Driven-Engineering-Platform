@@ -37,4 +37,15 @@ public sealed class AppRunLlmAndSecretSourceTests
         Assert.DoesNotContain(sources!.Values, v => v.Contains("s3cret", StringComparison.Ordinal));
         Assert.Null(PackSecretSources.Of([], values));
     }
+
+    [Fact]
+    public void FR497_FR157_a_bound_provider_turned_off_is_not_configured_and_says_why()
+    {
+        var resolved = new ResolvedLlm(LlmProvider.Fake, "fake-model", null) { Disabled = true };
+
+        Assert.False(resolved.IsConfigured);
+        Assert.Contains("turned off", resolved.NotConfiguredMessage, StringComparison.Ordinal);
+        Assert.True((resolved with { Disabled = false }).IsConfigured);
+        Assert.StartsWith("No API key", new ResolvedLlm(LlmProvider.Anthropic, "m", null).NotConfiguredMessage, StringComparison.Ordinal);
+    }
 }

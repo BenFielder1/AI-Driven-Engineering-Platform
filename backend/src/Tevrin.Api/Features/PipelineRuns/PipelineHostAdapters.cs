@@ -4,6 +4,7 @@ using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Api.Features.Gates;
 using Tevrin.Domain.Access;
+using Tevrin.Domain.Entities;
 using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
@@ -45,6 +46,33 @@ internal sealed class ProjectRunAccessPolicy(IProjectAccess access, TevrinDbCont
             .Where(p => ids.Contains(p.Id))
             .Select(p => new { p.Id, p.Name, p.Kind })
             .ToDictionaryAsync(p => p.Id, p => new InboxProject(p.Name, p.Kind), cancellationToken);
+    }
+
+    /// <summary>
+    /// FR-500, §8 (1.0.0, M103): an app workspace (kind <c>app</c>) runs a pack its owner may not have written. Its
+    /// pack content is readable only by an Admin, or when the pack is official, or by a member of the pack's authoring
+    /// engine project (its publisher and their team). Every other project's is readable to whoever can view it.
+    /// </summary>
+    public async Task<bool> CanReadPackContentAsync(Guid projectId, CancellationToken cancellationToken)
+    {
+        var ids = db.Projects.Where(p => p.Id == projectId).Select(p => p.Id);
+        return await (await WithReadablePackContentAsync(ids, cancellationToken)).AnyAsync(cancellationToken);
+    }
+
+    public async Task<IQueryable<Guid>> WithReadablePackContentAsync(IQueryable<Guid> projectIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(projectIds);
+        var userId = currentUser.UserId;
+        if (userId is { } id && await roles.GetAsync(id, cancellationToken) == SystemRole.Admin)
+        {
+            return projectIds;
+        }
+
+        var readableWorkspaces = db.AppWorkspaces
+            .Where(w => db.Packs.Any(p => p.Id == w.PackId
+                && (p.Kind == PackKind.Official || (userId != null && db.ProjectMembers.Any(m => m.ProjectId == p.ProjectId && m.UserId == userId)))))
+            .Select(w => w.ProjectId);
+        return projectIds.Where(pid => !db.Projects.Any(p => p.Id == pid && p.Kind == ProjectKind.App) || readableWorkspaces.Contains(pid));
     }
 }
 

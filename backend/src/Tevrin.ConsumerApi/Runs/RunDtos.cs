@@ -59,8 +59,9 @@ public sealed record DecideGateRequest(string? Comment, string? Choice, string? 
 public sealed record SubmitRunInputRequest(JsonElement Value);
 
 /// <summary>
-/// FR-493, FR-494: a gate of the run, the engine's without host-only fields (project, reviewer) and without a tool call's
-/// arguments. <c>decidedBy</c> is the actor (<c>app:&lt;clientId&gt;</c> when an app decided) and <c>decidedByLabel</c> the
+/// FR-493, FR-494: a gate of the run, the engine's without host-only fields (project, reviewer) and without the pack's
+/// request details: a tool call's arguments, an external handler's name and the external request body it would send
+/// (<c>payload.payload</c>). <c>decidedBy</c> is the actor (<c>app:&lt;clientId&gt;</c> when an app decided) and <c>decidedByLabel</c> the
 /// app's label; a gate a person decided in Tevrin has <c>decidedBy</c> <c>user</c>.
 /// </summary>
 public sealed record ConsumerGateDto(
@@ -85,6 +86,6 @@ public sealed record ConsumerGateDto(
         ArgumentNullException.ThrowIfNull(gate);
         var decidedBy = gate.DecidedByActor ?? (gate.DecidedByUserId is null ? null : "user");
         return new(gate.Id, gate.RunId, gate.Type, gate.Title, gate.StageId, gate.Status, gate.ArtifactKey, gate.ArtifactVersion, gate.CreatedAt,
-            gate.DecidedAt, decidedBy, gate.DecidedByLabel, gate.Comment, gate.Overdue, gate.Payload is null ? null : gate.Payload with { Arguments = null, Handler = null });
+            gate.DecidedAt, decidedBy, gate.DecidedByLabel, gate.Comment, gate.Overdue, gate.Payload is null ? null : gate.Payload with { Arguments = null, Handler = null, Payload = null });
     }
 }
