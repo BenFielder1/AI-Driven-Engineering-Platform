@@ -114,7 +114,7 @@ const confirmCopy: Record<PendingAction, { title: string; label: string; pending
  */
 export function AppDetailPage({ appId }: { appId: string }) {
   const app = useApp(appId)
-  // FR-497: the LLM binding is owner-only (an admin may read another user's app): GET /api/apps lists only the caller's own.
+  // FR-497, FR-500: the LLM binding and the runs are owner-only (an admin may read another user's app): GET /api/apps lists only the caller's own.
   const ownsApp = useApps().data?.some((a) => a.id === appId) === true
   const rotate = useRotateAppSecret(appId)
   const setStatus = useSetAppStatus(appId)
@@ -224,6 +224,22 @@ export function AppDetailPage({ appId }: { appId: string }) {
 
         <ConnectSection app={current} />
         {ownsApp && <AppLlmStatus appId={appId} />}
+        {ownsApp && (
+          // FR-500: the runs and workspaces are the owner's (the API answers 404 to anyone else, an admin included).
+          <section aria-labelledby="app-runs-link-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+            <h2 id="app-runs-link-title" className="text-lg">
+              Runs
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              The runs your software started through the consumer API, and the workspace each subject&apos;s runs live in.
+            </p>
+            <div>
+              <Link to="/apps/$appId/runs" params={{ appId }} className={buttonClasses('secondary')}>
+                Runs and workspaces
+              </Link>
+            </div>
+          </section>
+        )}
         <section aria-labelledby="app-workflows-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
           <h2 id="app-workflows-title" className="text-lg">
             Workflows

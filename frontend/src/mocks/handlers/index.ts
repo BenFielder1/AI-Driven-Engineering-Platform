@@ -2,6 +2,7 @@ import { adminHandlers } from './admin'
 import { analysisHandlers } from './analysis'
 import { appAccessHandlers } from './app-access'
 import { appLlmHandlers } from './app-llm'
+import { appRunHandlers } from './app-runs'
 import { appHandlers } from './apps'
 import { artifactHandlers } from './artifacts'
 import { authHandlers } from './auth'
@@ -54,6 +55,8 @@ export const handlers = [
   ...appAccessHandlers,
   // 1.0.0 FR-497: an app's LLM binding.
   ...appLlmHandlers,
+  // 1.0.0 FR-500: an app's runs and workspaces.
+  ...appRunHandlers,
   // 1.0.0 FR-479–FR-485: publishing a user pack, its listing and invites, and the marketplace.
   ...marketplaceHandlers,
   // 1.0.0 FR-472–FR-475: developer apps, their credentials and initial access tokens.

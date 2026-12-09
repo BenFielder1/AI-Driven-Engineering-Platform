@@ -88,6 +88,21 @@ export const marketplaceContextMessages = {
     LLM_PROVIDER_UNAVAILABLE: "This provider is turned off on this server. Choose another provider.",
     CONFLICT: "The app was changed at the same time. Reload the page and try again.",
   },
+  /** GET /api/apps/{appId}/runs (FR-500): VALIDATION is a filter the API refused (a bad subject, status or cursor). */
+  appRuns: {
+    VALIDATION: "One of the filters isn't valid. Check the subject, then apply the filters again.",
+    NOT_FOUND: "Only the app's owner can see its runs.",
+  },
+  /** POST /api/pipeline-runs/{runId}/cancel from an app's run page (FR-500, FR-333). */
+  cancelAppRun: {
+    RUN_NOT_ACTIVE: "This run has already ended, so there's nothing to cancel. The page now shows its latest state.",
+    RUN_CONTROLLED_BY_HOST: "This run is controlled by its host and can't be cancelled from here.",
+    FORBIDDEN: "Only the app's owner can cancel its runs.",
+  },
+  /** DELETE /api/apps/{appId}/workspaces/{workspaceId} (FR-500, §4.112). */
+  deleteAppWorkspace: {
+    NOT_FOUND: "That workspace no longer exists: it may have been deleted already. The list now shows the current workspaces.",
+  },
   /** POST /api/admin/official-packs/{slug}/unlist | list (FR-484). */
   officialPackListing: {
     NOT_FOUND: "That official pack isn't on this instance.",

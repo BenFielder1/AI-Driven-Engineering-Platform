@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 
 import type { Schemas } from '../../api/client'
 import { antiforgeryFailure, currentUser, nextId, unauthenticated } from './auth'
+import type { StoredAppRun, StoredAppWorkspace } from './app-runs'
 import { problem } from './problem'
 
 type DeveloperAppDto = Schemas['DeveloperAppDto']
@@ -32,11 +33,22 @@ export const appsDb = {
   viaPat: false,
   /** Every PUT /api/apps/{appId}/llm body (FR-497), to assert what was sent. */
   llmBodies: [] as Schemas['SetAppLlmBindingRequest'][],
+  /** FR-500, §4.112: the apps' workspaces and runs (src/mocks/handlers/app-runs.ts). */
+  workspaces: [] as StoredAppWorkspace[],
+  appRuns: [] as StoredAppRun[],
+  /** Every workspace id deleted through DELETE /api/apps/{appId}/workspaces/{id}. */
+  deletedWorkspaces: [] as string[],
+  /** The query of every GET /api/apps/{appId}/runs (FR-500), to assert the filters sent. */
+  runQueries: [] as Record<string, string>[],
 }
 
 export function resetAppsDb() {
   appsDb.apps = []
   appsDb.llmBodies = []
+  appsDb.workspaces = []
+  appsDb.appRuns = []
+  appsDb.deletedWorkspaces = []
+  appsDb.runQueries = []
   appsDb.initialAccessTokens = new Map()
   appsDb.viaPat = false
 }

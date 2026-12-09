@@ -456,6 +456,13 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
   } else if (found?.item.key === 'marketplace' && /^\/marketplace\/[^/]+/.test(pathname)) {
     // FR-485: Marketplace › Workflow.
     crumbs.push({ label: 'Marketplace', href: '/marketplace' }, { label: 'Workflow' })
+  } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+\/runs\/[^/]+$/.test(pathname)) {
+    // FR-500: Apps › App › Runs › Run.
+    const runs = pathname.replace(/\/[^/]+$/, '')
+    crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App', href: runs.replace(/\/runs$/, '') }, { label: 'Runs', href: runs }, { label: 'Run' })
+  } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+\/runs$/.test(pathname)) {
+    // FR-500: Apps › App › Runs.
+    crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App', href: pathname.replace(/\/runs$/, '') }, { label: 'Runs' })
   } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+\/(access|settings)$/.test(pathname)) {
     // FR-486, FR-523: Apps › App › Access; FR-497: Apps › App › Settings.
     const page = pathname.endsWith('/settings') ? 'Settings' : 'Access'

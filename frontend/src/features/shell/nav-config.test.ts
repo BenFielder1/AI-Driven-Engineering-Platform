@@ -242,6 +242,18 @@ describe('FR-445: engine project navigation', () => {
     expect(hasPage('/apps/$appId/settings')).toBe(true)
   })
 
+  it('FR500_breadcrumbs: Apps › App › Runs, and Apps › App › Runs › Run', () => {
+    expect(crumbsFor('/apps/a1/runs', user)).toEqual([{ label: 'Apps', href: '/apps' }, { label: 'App', href: '/apps/a1' }, { label: 'Runs' }])
+    expect(crumbsFor('/apps/a1/runs/r1', user)).toEqual([
+      { label: 'Apps', href: '/apps' },
+      { label: 'App', href: '/apps/a1' },
+      { label: 'Runs', href: '/apps/a1/runs' },
+      { label: 'Run' },
+    ])
+    expect(hasPage('/apps/$appId/runs')).toBe(true)
+    expect(hasPage('/apps/$appId/runs/$runId')).toBe(true)
+  })
+
   it('FR485_breadcrumbs: Marketplace › Workflow', () => {
     expect(crumbsFor('/marketplace', user)).toEqual([{ label: 'Marketplace' }])
     expect(crumbsFor('/marketplace/acme-triage', user)).toEqual([{ label: 'Marketplace', href: '/marketplace' }, { label: 'Workflow' }])

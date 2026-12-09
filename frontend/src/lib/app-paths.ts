@@ -85,6 +85,9 @@ export const appPaths = [
   '/apps/$appId/access',
   // 1.0.0 FR-497: an app's settings (its LLM binding).
   '/apps/$appId/settings',
+  // 1.0.0 FR-500: an app's runs (with its workspaces) and one of its runs.
+  '/apps/$appId/runs',
+  '/apps/$appId/runs/$runId',
   '/account',
   '/account/connections',
   '/connections',
