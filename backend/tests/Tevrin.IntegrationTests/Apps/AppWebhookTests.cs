@@ -337,7 +337,7 @@ public sealed class AppWebhookTests(TevrinApiFactory api)
         await QueueDueAsync(app);
         var leased = (await DeliveriesAsync(app, hook.Webhook.Id)).Single();
         Assert.True(leased.NextAttemptAt > queuedAt.AddMinutes(9));
-        Assert.Equal([new AppWebhookDeliveryJob(ping.Id, 0), new AppWebhookDeliveryJob(ping.Id, 1)], await JobsForAsync(app, ping.Id));
+        Assert.Equal([new AppWebhookDeliveryJob(ping.Id, 0), new AppWebhookDeliveryJob(ping.Id, 1)], (await JobsForAsync(app, ping.Id)).OrderBy(j => j.Attempt));
 
         // While another attempt of the same webhook is in flight (its lock held), the job is told to come back later.
         var (kind, key) = AppWebhookDispatcher.LockKey(hook.Webhook.Id);

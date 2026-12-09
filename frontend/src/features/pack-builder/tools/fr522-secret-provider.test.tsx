@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { fixtures } from '../../../mocks/handlers/user-pack-store'
@@ -28,7 +28,7 @@ describe('FR-522: who provides a secret', () => {
       providedBy: 'consumer',
     })
     expect(pack.secrets[0]?.providedBy).toBe('consumer')
-    expect(within(list).getByRole('button', { name: 'Change who provides CRM_TOKEN' })).toHaveFocus()
+    await waitFor(() => { expect(within(list).getByRole('button', { name: 'Change who provides CRM_TOKEN' })).toHaveFocus() })
   })
 
   it('FR522_base_conflict: a data source’s base secret set to consumer is refused (409) inline, naming the data source', async () => {
