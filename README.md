@@ -18,7 +18,10 @@ Documentation: <https://docs.tevrin.dev/>
 - Stack composition from a versioned catalog, plus stack inference for existing repos.
 - Deployments to Vercel, Netlify, Cloudflare, GitHub Pages, Render and Railway, with managed databases.
 - Issue tracker imports from Jira, Linear, GitHub and GitLab.
-- Live updates, notifications (in-app, email, Slack, Teams, signed webhooks) and the `tevrin` command-line tool.
+- Live updates and notifications (in-app, email, Slack, Teams, signed webhooks).
+- Engine projects that run official packs (coaching, job applications, content studio, forecasting, market research) or packs you build yourself, with agents, artefact templates, HTTPS tools, rules, flows and a pipeline canvas (1.0.0).
+- A marketplace: publish a pack as a versioned workflow, keep it public or invite-only, and let apps use it (1.0.0).
+- Developer apps and an OAuth client-credentials auth host, and a `/v1` consumer API to start runs, follow them, decide gates and read artefacts, with signed webhooks (1.0.0). See [Integrate a workflow](docs/guides/integrate-a-workflow.md) and the sample in [`examples/consumer-app`](examples/consumer-app/README.md).
 
 ## Stack
 
@@ -38,38 +41,72 @@ Tevrin's own stack. [`STACK.md`](STACK.md) holds the packs and shared convention
 
 ```mermaid
 flowchart LR
-  Browser --> Web["web: Next.js server"]
-  Script["scripts"] -->|"Bearer token"| Web
-  Web -->|"/api, same origin"| Api["api: ASP.NET Core<br/>endpoints, workers, SignalR"]
-  Api --> Db[("PostgreSQL 18<br/>data and job table")]
-  Api -.-> Ext["LLMs, Git hosts, platforms,<br/>notification channels"]
-  Mig["db-migrate (EF bundle)"] --> Db
+  subgraph clients [Clients]
+    B[Browser]
+    D[Developer app]
+  end
+
+  subgraph public [Public]
+    W["web<br/>Next.js server<br/>www.tevrin.dev"]
+    AU["auth<br/>Tevrin.Auth · OpenIddict<br/>/connect/token · /connect/register<br/>/.well-known/*"]
+    C["consumer-api<br/>Tevrin.ConsumerApi<br/>/v1/*"]
+  end
+
+  subgraph private [Private network]
+    A["api<br/>Tevrin.Api<br/>/api/* · SignalR hub<br/>job workers · migrations"]
+    DB[("PostgreSQL 18<br/>one database<br/>jobs · packs · runs · OpenIddict")]
+    V[["/data volume<br/>Data Protection keys<br/>Git working copies"]]
+  end
+
+  subgraph ext [External]
+    L[LLM providers]
+    G[Git hosts and deploy platforms]
+    T["Pack HTTP tool hosts<br/>(public HTTPS only)"]
+    M["Data source hosts<br/>Polymarket, Alpaca, packs' own"]
+  end
+
+  B -->|HTTPS| W
+  W -->|"/api + WebSocket"| A
+  D -->|"1 · client credentials"| AU
+  D -->|"2 · Bearer token, scope pack:slug"| C
+  C -.->|JWKS| AU
+  AU --> DB
+  C -->|"runs, gates, NOTIFY"| DB
+  A --> DB
+  DB -.->|"LISTEN tevrin_live"| A
+  A --- V
+  A --> L
+  A --> G
+  A --> T
+  A -->|"data sources (GET)"| M
+  A -->|"signed webhooks"| D
 ```
 
-- One API process runs the endpoints and the background workers. Workers claim jobs from a PostgreSQL table. There is no Redis or broker.
+- Three hosts run from one backend image (`TEVRIN_HOST`): `api` (private: endpoints, workers, migrations), `auth` (OAuth tokens and app registration) and `consumer-api` (`/v1` for apps). `auth` and `consumer-api` are public and stateless. Workers claim jobs from a PostgreSQL table. There is no Redis or broker.
 - The frontend calls the API only through the generated client, at same-origin `/api`. The web server proxies it, WebSockets included.
-- Business rules live in `Tevrin.Domain`: pure and unit-tested. Endpoints stay thin.
-- The contract flows one way: the backend build writes `backend/openapi/api.json`, then `npm run gen:api` writes the client. Never hand-edit either.
+- Business rules live in `Tevrin.Domain`, `Tevrin.Engine.Domain` and `Tevrin.Platform.Domain`: pure and unit-tested. Endpoints stay thin.
+- The contract flows one way: the backend build writes `backend/openapi/api.json`, then `npm run gen:api` writes the client. The consumer API has its own contract, `backend/openapi/consumer-api.json`, and `node scripts/gen-consumer-api-docs.mjs` writes its reference. Never hand-edit any of them.
 - Schema changes are EF Core migrations, run by a bundle before the new version starts.
-- 0.8.0 renamed the internal identifiers to Tevrin (projects, config, cookie, `tevrin_pat_` tokens, images, namespace). 0.9.0 removed the old names, except those held in stored data (see [Upgrading to 0.9.0](docs/operations/upgrading-to-0.9.0.md)). Kept: `AIDE_RUN_MIGRATIONS`, the Data Protection application name `aide`, the dev-loop database and user `aide`, the preview domain `aide.benfielder.com` and the seed admin `admin@aide.local`. See [Rename to Tevrin](docs/operations/rename-to-tevrin.md).
+- 0.8.0 renamed the internal identifiers to Tevrin (projects, config, cookie, `tevrin_pat_` tokens, images, namespace). 0.9.0 removed the old names, except those held in stored data (see [Upgrading to 0.9.0](docs/operations/upgrading-to-0.9.0.md)). Kept: `AIDE_RUN_MIGRATIONS`, the Data Protection application name `aide`, the dev-loop database and user `aide`, the old preview domain `aide.benfielder.com` and the seed admin `admin@aide.local`. See [Rename to Tevrin](docs/operations/rename-to-tevrin.md).
 
 ## Repo layout
 
 ```
-backend/    src/Tevrin.Api, Tevrin.Domain, Tevrin.Infrastructure · tests/ · openapi/api.json (generated)
+backend/    src/Tevrin.Api, Tevrin.Auth, Tevrin.ConsumerApi, Tevrin.Domain, Tevrin.Engine.*, Tevrin.Platform*, Tevrin.Pack.* · tests/ · openapi/*.json (generated)
 frontend/   src/app, src/features, src/api/generated (generated) · server.ts · e2e/
 deploy/     k8s/ (Kustomize) · scripts/ · railway/ (ops docs)
 .railway/   Railway infrastructure as code
 .github/    workflows: ci.yml, deploy.yml, docs.yml
 docs/       the docs site, and the specs of each version in docs/0.1.0 to docs/0.9.0
+examples/   consumer-app: a sample app for the consumer API
 STACK.md · CLAUDE.md
 ```
 
 ## Deployment
 
-**Railway.** One project with `preview` and `production` environments, each with a public `web`, a private `api` and its own Postgres 18. GitHub Actions deploys `preview` after green CI on `main`, and `production` on manual dispatch. See [Railway](docs/operations/railway.md).
+**Railway.** One project with `preview` and `production` environments, each with a public `web`, a private `api`, its own Postgres 18, and (once turned on) a public `auth` and `consumer-api`. GitHub Actions deploys `preview` after green CI on `main`, and `production` when a release is published or on manual dispatch. See [Railway](docs/operations/railway.md).
 
-**Local Kubernetes.** `./deploy/scripts/deploy-local.sh` builds the images and runs the full app on the Docker Desktop cluster at http://localhost:8080. See [Local Kubernetes](docs/operations/local-kubernetes.md). To develop, start with the [dev loop](docs/getting-started/dev-loop.md).
+**Local Kubernetes.** `./deploy/scripts/deploy-local.sh` builds the images and runs the full app on the Docker Desktop cluster at http://localhost:8080, with `auth` on :8081 and `consumer-api` on :8082. See [Local Kubernetes](docs/operations/local-kubernetes.md). To develop, start with the [dev loop](docs/getting-started/dev-loop.md).
 
 ## Documentation
 
@@ -77,9 +114,9 @@ STACK.md · CLAUDE.md
 | --- | --- |
 | [Overview](docs/index.md) | What Tevrin is and where to start |
 | [Getting started](docs/getting-started/index.md) | Prerequisites, dev loop, your first project |
-| [Guides](docs/guides/index.md) | Connections, GitHub App, GitLab, Bitbucket, LLM providers, trackers, stacks, deployments, notifications |
-| [Operations](docs/operations/index.md) | Local Kubernetes, Railway, PostgreSQL 17 to 18 upgrade, CI |
-| [Reference](docs/reference/index.md) | Configuration, API, architecture, testing, error codes, repo layout, the retired CLI |
+| [Guides](docs/guides/index.md) | Connections, LLM providers, trackers, stacks, deployments, notifications, packs, building and publishing a pack, integrating a workflow |
+| [Operations](docs/operations/index.md) | Local Kubernetes, Railway, the auth and consumer hosts, upgrading to 1.0.0, CI |
+| [Reference](docs/reference/index.md) | Configuration, API, consumer API, OAuth, architecture, testing, error codes, repo layout, the retired CLI |
 | [History](docs/history/index.md) | Specs and build logs for versions 0.1.0 to 0.9.0 |
 | [Brand](docs/brand.md) | Logo files, colours, usage rules |
 

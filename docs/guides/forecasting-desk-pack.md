@@ -10,6 +10,8 @@ The forecasting desk pack (`forecasting`) runs on the [pipeline engine](pipeline
 
 **The desk only reads public market data, and it never bets.** There is no order, wallet, position or account code anywhere in Tevrin. The pack registers no tools and no external handlers, and no stage lists `tools:`. Its forecasts are paper records, not financial advice.
 
+**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](integrate-a-workflow.md).
+
 ## The pipelines
 
 ### `forecast`
@@ -184,7 +186,7 @@ The calibration writer turns the stats into `calibration_report`. It reports the
 
 ### From the UI
 
-1. Open the project's Pipeline tab and select **Start run**.
+1. Open the engine project's **Runs** page and select **Start run**.
 2. Pick `forecast`, and an approval mode.
 3. Fill in the `forecast_request` form (the market link, and paste each news item's text), or choose **Upload a JSON file**.
 4. Select **Start run**.

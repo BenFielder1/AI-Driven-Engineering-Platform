@@ -10,6 +10,8 @@ The job applications pack (`careers`) is the third pack on the [pipeline engine]
 
 **Tevrin never sends anything. You send each application yourself.** The pack has no email, no portal submission and no external tracker. It registers no tools and no external handlers, and no stage in either pipeline lists `tools:`. Tevrin never fetches a posting URL either: you paste the text, upload it or post it through a signed webhook. When you have sent an application, you tell Tevrin with **Mark sent**.
 
+**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](integrate-a-workflow.md).
+
 ## The pipelines
 
 The pack has two pipelines. The engine controls both.
@@ -140,7 +142,7 @@ Dates are `YYYY-MM` or `YYYY`. Leave `end` out for your current role.
 
 ### Add, lock and use it
 
-1. Open the project's **Pipeline** tab and find **Project artifacts**. It lists each project artifact with its versions, and marks the newest locked one.
+1. Open the engine project's **Project artifacts** page. It lists each project artifact with its versions, and marks the newest locked one.
 2. Select **Add version** for `master_cv`. A Contributor can use the form, the JSON editor, or **Upload a JSON file**.
 3. Check the new version against the diff view. An Owner then selects **Lock**. A run reads only locked versions.
 4. Repeat for `candidate_contact` and `search_profile`.
@@ -311,7 +313,7 @@ You can reject three times. The `review` gate has `max_iterations: 4`, which cou
 
 ### Mark sent
 
-After approval, send the application yourself. Then, on the Pipeline tab, select **Mark sent** on the run and fill in the form:
+After approval, send the application yourself. Then, on the engine project's **Runs** page, select **Mark sent** on the run and fill in the form:
 
 | Field | Meaning |
 | --- | --- |
@@ -359,7 +361,7 @@ You need a locked `master_cv`, `candidate_contact` and `search_profile` first.
 
 ### From the UI
 
-1. Open the project's Pipeline tab and select **Start run**.
+1. Open the engine project's **Runs** page and select **Start run**.
 2. Pick `job-application`, and an approval mode.
 3. Paste the posting text into the `job_posting` form, or choose **Upload a JSON file**. Add the `url` so duplicates are caught by URL.
 4. Select **Start run**.

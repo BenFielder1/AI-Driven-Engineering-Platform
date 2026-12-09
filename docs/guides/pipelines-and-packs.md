@@ -623,12 +623,26 @@ When a guard or the artifact schema rejects an agent's output, the stage reruns 
 
 In 0.7.0 the SDLC runs on the engine runner. All eight SDLC agents run as agent stages, or as agents bound to a stage (`agents:`), through the same `AgentStageRunner` that new packs use. The SDLC adds its own hooks, context providers and tools (`SdlcAgentExtension`), so the prompts, run records, events, retries and error codes stay the same as in 0.6.1. Golden prompt tests pin the prompts. 0.6.1's separate SDLC runner has been removed. A project that predates pipeline runs gets its run when an agent first needs one.
 
+## Engine projects, user packs and the marketplace (1.0.0)
+
+1.0.0 makes the engine a product. These parts sit on top of the definitions described above.
+
+| Part | What it is | Guide |
+| --- | --- | --- |
+| Engine project | A project that runs one pack's pipelines: an official pack, or a pack you build. It replaces the SDLC project's Pipeline tab for every pack other than the SDLC | [Build a pack](build-a-pack.md) |
+| User pack | Agents, artefact templates, HTTPS tools, rules, flows and up to 5 pipelines, stored in the database and edited on a canvas or in YAML. A user pack's definition may not name a guard or a handler | [Build a pack](build-a-pack.md), [Rules and formulas](rules-and-formulas.md) |
+| Snapshot | The pack's behaviour as canonical JSON with a SHA-256 content hash. A run pins the snapshot it started with, as a run of an official pack pins its definition hash | [Build a pack](build-a-pack.md#run-and-review) |
+| Published version | A snapshot given a semver version `x.y.z`, a listing and a scope `pack:<slug>`. Immutable | [Publish and share a pack](publish-and-share.md) |
+| App | A developer app with client credentials. It starts and follows runs of published packs over the consumer API, and runs spend its owner's LLM keys | [Integrate a workflow](integrate-a-workflow.md) |
+
+The five official packs are in the marketplace too, with the scopes `pack:coach`, `pack:careers`, `pack:studio`, `pack:forecasting` and `pack:markets`. Each can be run in an engine project, or called from an app. The dependency rules above still hold: the auth and consumer hosts don't reference `Tevrin.Api`, and a user pack runs only through the engine. See [Architecture](../reference/architecture.md).
+
 ## Not supported yet
 
 - Changing the SDLC's runs: they stay host-controlled through the project endpoints.
-- Product packs other than the SDLC, coach, careers, studio, forecasting and markets packs. The other constructs are proven on fixture pipelines only, and no pack ships a destructive tool.
+- Official product packs other than the SDLC, coach, careers, studio, forecasting and markets packs. User packs (1.0.0) can use tools with the `destructive` tier, and no official pack ships one.
 - Unordered many-agent conversations and a shared environment (the "agent economy"). Conversations are turn-based, with two to six participants.
-- Uploading or editing definitions at runtime. Definitions ship inside pack assemblies.
+- Uploading or editing the definitions of the official packs. They ship inside pack assemblies. Your own packs are edited in the [pack builder](build-a-pack.md) (1.0.0).
 - Packaging (NuGet and npm packages, a pack template, command-line tooling).
 - Re-running a recorded run against a new prompt version. Replay is read-only.
 
@@ -640,7 +654,7 @@ See also [Architecture](../reference/architecture.md) and [Pipeline definitions]
 
 ## Other packs
 
-Since 0.8.0 a second pack, `coach` (`Tevrin.Pack.Coach`), runs the `impulse-coach` pipeline. It holds only YAML, schemas, prompts and its Velocity guard, and it references only `Tevrin.Engine.Domain`. See the [Impulse coaching pack](impulse-coaching-pack.md) guide. To start runs, schedule them or call them from another system, see [Triggers and webhooks](triggers-and-webhooks.md).
+In 1.0.0 you create an engine project from any of the packs below, and each is in the marketplace for apps. Since 0.8.0 a second pack, `coach` (`Tevrin.Pack.Coach`), runs the `impulse-coach` pipeline. It holds only YAML, schemas, prompts and its Velocity guard, and it references only `Tevrin.Engine.Domain`. See the [Impulse coaching pack](impulse-coaching-pack.md) guide. To start runs, schedule them or call them from another system, see [Triggers and webhooks](triggers-and-webhooks.md).
 
 Since 0.9.0 a third pack, `careers` (`Tevrin.Pack.Careers`), runs the `job-application` and `job-digest` pipelines. It holds YAML, schemas, prompts, and its guards and handlers as pure code, and it references only `Tevrin.Engine.Domain`. It needed the engine additions above: declared outcomes, `with_outcomes`, guards before validator agents, reject comments as feedback and stored handler output. See the [Job applications pack](job-applications-pack.md) guide.
 

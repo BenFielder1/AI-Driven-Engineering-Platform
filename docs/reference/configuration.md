@@ -123,3 +123,29 @@ Platform tokens (Vercel, Netlify, Cloudflare, Render, Railway, Supabase), databa
 ## Railway
 
 Every Railway variable per service and environment is in [`deploy/railway/variables.md`](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/blob/main/deploy/railway/variables.md). Literals and references live in [`.railway/railway.ts`](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/blob/main/.railway/railway.ts). See [Railway](../operations/railway.md).
+
+## Auth host, consumer host and apps (1.0.0)
+
+The auth host (`TEVRIN_HOST=auth`) and the consumer host (`TEVRIN_HOST=consumer`) run from the same image as `api`. In Kubernetes the values are in `deploy/k8s/overlays/local/` (the certificates in `auth-secrets.env`, git-ignored). On Railway they are operator-set variables on the named service, listed in [`deploy/railway/variables.md`](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/blob/main/deploy/railway/variables.md). In the dev loop the hosts use ephemeral keys and `appsettings.Development.json`.
+
+| Key (env var form) | Purpose | Default | Where | Secret |
+| --- | --- | --- | --- | --- |
+| `TEVRIN_HOST` | Which host the image starts: `api`, `auth` or `consumer` | `api` | Literal on each service | no |
+| `Auth:Issuer` | The issuer URL of the auth host, trailing slash included. The `iss` of every token. Required on `auth` and `consumer-api` | none | `auth`, `consumer-api` (operator-set); Kubernetes overlay | no |
+| `Auth:ConsumerAudience` | The consumer API's URL, trailing slash included. The `aud` of every token. Required on both | none | `auth`, `consumer-api` (operator-set); Kubernetes overlay | no |
+| `Auth:SigningCertificates:0:Pfx`, `:Password` | Base64 PFX and its password. Signs access tokens | none (Production refuses to start without them) | `auth` only (operator-set); `auth-secrets.env` locally | yes |
+| `Auth:EncryptionCertificates:0:Pfx`, `:Password` | OpenIddict's encryption credential | none (as above) | `auth` only | yes |
+| `Auth:SigningCertificates:1:…`, `Auth:EncryptionCertificates:1:…` | The rotation slot. See [Auth certificates](../operations/auth-certificates.md) | none | `auth` only | yes |
+| `Auth:MetadataAddress` | Where `consumer-api` reads the discovery document and keys | the issuer's public https URL | `consumer-api`; Kubernetes overlay (`http://auth:8081/…`). Unset on Railway | no |
+| `Auth:AllowLoopbackHttp`, `Auth:AllowHttpMetadata` | Allow a plain-http issuer or metadata address. Docker Desktop only | `false` | Kubernetes local overlay. Never on Railway | no |
+| `Auth:RateLimits:TokenPerIpPerMinute`, `TokenPerClientPerMinute` | Token requests per IP, and per client and IP | `30`, `30` | `auth` | no |
+| `Auth:RateLimits:RegisterPerIpPerHour`, `RegisterPerTokenPerHour` | Registrations per IP, and per initial access token | `10`, `10` | `auth` | no |
+| `Auth:RateLimits:MarketplaceSearchPerMinute` | Marketplace searches per user | `120` | `api` | no |
+| `Auth:RateLimits:VerifyEmailPerMinute`, `VerifyEmailConfirmPerMinute` | Verification requests per user, and confirmations per IP | `3`, `10` | `api` | no |
+| `Auth:EmailVerification:MaxPerDay` | Verification emails per account per 24 hours | `5` | `api` | no |
+| `Consumer:Limits:RequestsPerMinute` | Requests per app per minute across `/v1` | `120` | `consumer-api` | no |
+| `Consumer:Limits:ActiveRunsPerApp`, `RunStartsPerAppPerDay`, `WorkspacesPerAppPerPack` | An app's run and workspace quotas | `10`, `1000`, `10000` | `consumer-api` | no |
+| `App:AuthBaseUrl`, `App:ConsumerBaseUrl` | The public URLs the Apps page shows in snippets, no trailing slash | `http://localhost:8081`, `http://localhost:8082` | `api` (operator-set) | no |
+| `Tools:Http:AllowPrivateNetworks`, `Tools:Http:DeniedHosts` | User-pack tool and app webhook address rules (see above) | `false`, empty | `api`, `consumer-api` | no |
+| `AUTH_ENABLED`, `CONSUMER_ENABLED` | GitHub environment variables: deploy the `auth` or `consumer-api` service. Not app settings | unset (skipped) | GitHub `preview` and `production` environments | no |
+| `SMOKE_CONSUMER_CLIENT_ID`, `SMOKE_CONSUMER_CLIENT_SECRET`, `SMOKE_CONSUMER_SLUG` | Optional: run the consumer quick start on each deploy | unset | GitHub `preview` environment (the first two are secrets) | yes (the secret) |

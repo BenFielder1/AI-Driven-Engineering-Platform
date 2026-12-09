@@ -6,6 +6,7 @@
 #   (no args)  all generated artefacts (same as: contract client)
 #   contract   backend/openapi/api.json        regenerate: dotnet build backend/src/Tevrin.Api
 #              backend/openapi/consumer-api.json  regenerate: dotnet build backend/src/Tevrin.ConsumerApi (FR-496)
+#              docs/reference/consumer-api.md      regenerated here by scripts/gen-consumer-api-docs.mjs (FR-504, needs node)
 #   client     frontend/src/api/generated/     regenerate: npm --prefix frontend run gen:api
 #   all        both of the above
 #   <path>     any other repo-relative path, checked as-is
@@ -24,6 +25,13 @@ add_target() {
       paths+=("backend/openapi/api.json" "backend/openapi/consumer-api.json")
       hints+=("contract: run 'dotnet build backend/src/Tevrin.Api' and commit backend/openapi/api.json")
       hints+=("contract: run 'dotnet build backend/src/Tevrin.ConsumerApi' and commit backend/openapi/consumer-api.json (FR-496)")
+      add_target consumer-docs
+      ;;
+    consumer-docs)
+      # FR-504: the reference is generated from consumer-api.json, so unlike the targets above it is regenerated here.
+      node scripts/gen-consumer-api-docs.mjs >/dev/null
+      paths+=("docs/reference/consumer-api.md")
+      hints+=("consumer-docs: run 'node scripts/gen-consumer-api-docs.mjs' and commit docs/reference/consumer-api.md (FR-504)")
       ;;
     client)
       paths+=("frontend/src/api/generated")
@@ -34,7 +42,7 @@ add_target() {
       add_target client
       ;;
     -h | --help)
-      sed -n '2,13p' "${BASH_SOURCE[0]}"
+      sed -n '2,14p' "${BASH_SOURCE[0]}"
       exit 0
       ;;
     *)

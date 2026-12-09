@@ -10,6 +10,8 @@ The market research desk pack (`markets`) runs on the [pipeline engine](pipeline
 
 **Decisions are paper records. Nothing is traded, and nothing here is financial advice.** There is no order, position or account code anywhere in Tevrin. The pack registers no tools and no external handlers, no stage lists `tools:`, and the Alpaca adapter only reads market data.
 
+**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](integrate-a-workflow.md).
+
 ## The pipeline
 
 **Rules and compiled code.** In 1.0.0 two items became [rules](rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Markets/Rules/`. `market-research` is now version 2 and names them directly.
@@ -42,7 +44,7 @@ After the run completes, two follow-ups run outside the main flow:
 
 ### Project artifacts (set these up first)
 
-Both are project-scope JSON, need an Owner's approval, and are pinned when a run starts: a run keeps the versions it started with. Add a version of each on the Pipeline tab's **Project artifacts** section, then lock it.
+Both are project-scope JSON, need an Owner's approval, and are pinned when a run starts: a run keeps the versions it started with. Add a version of each on the engine project's **Project artifacts** page, then lock it.
 
 | Artifact | Shape | Defaults |
 | --- | --- | --- |
@@ -159,7 +161,7 @@ A vetoed run gets no post-mortem, so nothing is spent on it and no feedback is w
 
 ### From the UI
 
-1. Add and lock the `desk_profile` and `portfolio` versions (Project artifacts, on the Pipeline tab).
+1. Add and lock the `desk_profile` and `portfolio` versions (the engine project's **Project artifacts** page).
 2. Select **Start run**, pick `market-research`, and an approval mode.
 3. Fill in the `research_request` form (the symbol, the sector, and paste each news item's text), or choose **Upload a JSON file**.
 4. Select **Start run**.

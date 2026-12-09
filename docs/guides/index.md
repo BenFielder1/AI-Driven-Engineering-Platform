@@ -28,3 +28,6 @@ Task-based guides for connecting Tevrin to the services it works with. Start wit
 | [Forecasting desk pack](forecasting-desk-pack.md) | Forecast binary Polymarket markets with three isolated forecasters, score them on resolution and track calibration (read-only; it never bets) |
 | [Rules and formulas](rules-and-formulas.md) | Write a check, a computation and a data source rule for a pack, and test it on the Rules page |
 | [Market research desk pack](market-research-desk-pack.md) | Research a US stock or ETF with a bull and bear debate, risk limits and a risk veto, then grade the paper decision and learn from a post-mortem (nothing is traded) |
+| [Build a pack](build-a-pack.md) | Create an engine project, build a pack (agents, artefact templates, tools, flows, the canvas), then run and review it |
+| [Publish and share a pack](publish-and-share.md) | Publish versions, edit the listing, invite people, and block or withdraw |
+| [Integrate a workflow](integrate-a-workflow.md) | Register an app, get a token, start runs, receive signed webhooks, decide gates and read artefacts, with code in four languages |

@@ -8,6 +8,8 @@ nav_order: 12
 
 The Impulse coaching pack (`coach`) is the second pack on the [pipeline engine](pipelines-and-packs.md). It turns an athlete's session log into a reviewed training plan and a message from the coach. It adds no engine code: everything here is a definition, schemas, prompts and one guard.
 
+**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](integrate-a-workflow.md).
+
 ## The pipeline
 
 The pipeline is `impulse-coach`. The engine controls it, and it has four stages.
@@ -90,14 +92,14 @@ Set `"volumeUnit": "minutes"` to count `durationMin` instead of `distanceKm`. A 
 
 ### From the UI
 
-Open the project's Pipeline tab and select **Start run**. The button shows for Contributors and up, and a Viewer doesn't see it.
+Open the engine project's **Runs** page and select **Start run**. The button shows for Contributors and up, and a Viewer doesn't see it.
 
 1. Pick the pipeline, here `impulse-coach`, and an approval mode if the definition offers a choice.
 2. Fill in each input the pipeline declares. The editor is built from the input's schema. `session_log` has no flat form, so it opens as a JSON editor that lists the schema errors inline. You can also choose **Upload a JSON file**.
 3. Leave an input blank to add it later. The run then waits on input.
 4. Select **Start run**. A valid submit lands on the new run.
 
-For a run that is waiting on input, select **Submit input** on the Pipeline tab, pick the input, and enter it in the same editor. The run continues once the input passes its schema.
+For a run that is waiting on input, select **Submit input** on the **Runs** page, pick the input, and enter it in the same editor. The run continues once the input passes its schema.
 
 ### From the API
 
