@@ -403,6 +403,7 @@ describe('Admin users (FR-3)', () => {
     expect(within(t).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       'Name',
       'Email',
+      'Email verified',
       'System role',
       'GitHub',
       'Joined',

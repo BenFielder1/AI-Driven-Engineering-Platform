@@ -23,6 +23,29 @@ export const adminDb = {
   userCreatedAt: {} as Record<string, string>,
   /** Every admin list request URL, in order (for asserting the filters sent). */
   requests: [] as URL[],
+  /** FR-484: the official packs' listings on this instance. */
+  officialPacks: defaultOfficialPacks(),
+}
+
+/** FR-484: the five official listings, published by Tevrin at the product version. */
+export function defaultOfficialPacks(): Schemas['OfficialPackListingDto'][] {
+  return (
+    [
+      ['coach', 'Coach'],
+      ['careers', 'Careers'],
+      ['studio', 'Content studio'],
+      ['forecasting', 'Forecasting desk'],
+      ['markets', 'Market research desk'],
+    ] as const
+  ).map(([slug, title], i) => ({
+    packId: `00000000-0000-7000-9000-00000000000${String(i + 1)}`,
+    slug,
+    title,
+    visibility: 'public',
+    status: 'listed',
+    publisher: 'Tevrin',
+    version: '1.0.0',
+  }))
 }
 
 export function resetAdminDb() {
@@ -32,6 +55,7 @@ export function resetAdminDb() {
   adminDb.activeExecutionProjects = []
   adminDb.userCreatedAt = {}
   adminDb.requests = []
+  adminDb.officialPacks = defaultOfficialPacks()
 }
 
 let clock = Date.parse('2026-09-10T10:00:00Z')
@@ -276,13 +300,14 @@ export const adminHandlers = [
     const search = (p.q.get('search') ?? '').trim().toLowerCase()
     const items: Schemas['AdminUserDto'][] = authDb.users
       .filter((u) => !search || u.email.toLowerCase().includes(search) || u.name.toLowerCase().includes(search))
-      .map(({ id, email, name, systemRole, avatarUrl, githubLinked }) => ({
+      .map(({ id, email, name, systemRole, avatarUrl, githubLinked, emailVerified }) => ({
         id,
         email,
         name,
         systemRole,
         avatarUrl,
         githubLinked,
+        emailVerified: emailVerified === true,
         createdAt: userCreatedAt(id),
       }))
       .sort(newestFirst)
@@ -307,5 +332,35 @@ export const adminHandlers = [
     user.systemRole = body.systemRole
     const { id, email, name, systemRole, avatarUrl, githubLinked } = user
     return HttpResponse.json<Schemas['UserDto']>({ id, email, name, systemRole, avatarUrl, githubLinked })
+  }),
+
+  // FR-483: an admin marks a user's email verified.
+  http.post('*/api/admin/users/:id/verify-email', ({ request, params }) => {
+    const denied = adminOnly() ?? antiforgeryFailure(request)
+    if (denied) {
+      return denied
+    }
+    const user = authDb.users.find((u) => u.id === params.id)
+    if (!user) {
+      return problem(404, 'NOT_FOUND', 'The user was not found.')
+    }
+    user.emailVerified = true
+    const { id, email, name, systemRole, avatarUrl, githubLinked } = user
+    return HttpResponse.json<Schemas['UserDto']>({ id, email, name, systemRole, avatarUrl, githubLinked, emailVerified: true })
+  }),
+
+  // FR-484: the official packs' listings, and unlisting or listing one on this instance.
+  http.get('*/api/admin/official-packs', () => adminOnly() ?? HttpResponse.json(adminDb.officialPacks)),
+  http.post('*/api/admin/official-packs/:slug/:action', ({ request, params }) => {
+    const denied = adminOnly() ?? antiforgeryFailure(request)
+    if (denied) {
+      return denied
+    }
+    const pack = adminDb.officialPacks.find((p) => p.slug === params.slug)
+    if (!pack || (params.action !== 'list' && params.action !== 'unlist')) {
+      return problem(404, 'NOT_FOUND', 'The official pack was not found.')
+    }
+    pack.status = params.action === 'list' ? 'listed' : 'unlisted'
+    return HttpResponse.json<Schemas['OfficialPackListingDto']>(pack)
   }),
 ]

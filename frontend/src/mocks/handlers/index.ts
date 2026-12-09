@@ -15,6 +15,7 @@ import { releaseHandlers } from './release'
 import { healthHandlers } from './health'
 import { lifecycleHandlers } from './lifecycle'
 import { llmHandlers } from './llm'
+import { marketplaceHandlers } from './marketplace'
 import { migrationHandlers } from './migrations'
 import { outcomeHandlers } from './outcomes'
 import { notificationHandlers } from './notifications'
@@ -47,6 +48,8 @@ export const handlers = [
   // 1.0.0 FR-455, FR-457: a user pack's secrets and the tool test.
   ...userPackToolHandlers,
   ...userPackRuleHandlers,
+  // 1.0.0 FR-479–FR-485: publishing a user pack, its listing and invites, and the marketplace.
+  ...marketplaceHandlers,
   // 1.0.0 FR-472–FR-475: developer apps, their credentials and initial access tokens.
   ...appHandlers,
   ...connectionHandlers,

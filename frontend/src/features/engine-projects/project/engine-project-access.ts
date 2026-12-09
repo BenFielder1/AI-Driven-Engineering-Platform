@@ -29,6 +29,8 @@ export const engineRoutes = {
   flow: '/engine/$id/flows/$key',
   pipelines: '/engine/$id/pipelines',
   pipeline: '/engine/$id/pipelines/$key',
+  // FR-479–FR-482, FR-522: versions, the listing, invites and who provides each secret.
+  publish: '/engine/$id/publish',
 } as const
 
 /** An engine project bound to an official pack (FR-451): it has a Pack page and no builder pages. */

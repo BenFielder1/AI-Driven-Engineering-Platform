@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, type Schemas } from '../../api/client'
-import { toApiError } from '../../lib/errors'
+import { isApiError, toApiError } from '../../lib/errors'
 
 export type User = Schemas['UserDto']
 
@@ -126,4 +126,47 @@ export function githubSignInHref(returnUrl: string): string {
 
 export function githubLinkHref(returnUrl = '/account'): string {
   return `/api/auth/github/link?returnUrl=${encodeURIComponent(returnUrl)}`
+}
+
+/**
+ * FR-483: asks for a verification link for the signed-in account's email (202). 409 CONFLICT when it is already verified
+ * or this server can't send email; 429 RATE_LIMITED past the daily cap. The `me` and `providers` queries are refreshed
+ * after a 409, as one of them is out of date.
+ */
+export function useRequestEmailVerification() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { error, response } = await api.POST('/api/auth/verify-email')
+      if (!response.ok) {
+        throw toApiError(error, response)
+      }
+    },
+    onError: async (error) => {
+      if (isApiError(error, 'CONFLICT')) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: authKeys.me() }),
+          queryClient.invalidateQueries({ queryKey: authKeys.providers() }),
+        ])
+      }
+    },
+  })
+}
+
+/**
+ * FR-483, D-1.0.0-61: confirms a verification link's token (anonymous; 204). The token goes only into this request's
+ * body: the mutation keeps no cache entry (`gcTime: 0`). 404 for an unknown token, 410 LINK_USED or LINK_EXPIRED.
+ */
+export function useConfirmEmailVerification() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (token: string) => {
+      const { error, response } = await api.POST('/api/auth/verify-email/confirm', { body: { token } })
+      if (!response.ok) {
+        throw toApiError(error, response)
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.me() }),
+  })
 }

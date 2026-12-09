@@ -111,9 +111,10 @@ export const errorMessages = {
   PR_CLOSED: "The {pr} was closed without merging. Reopen it on {host}, then retry.",
   MERGE_TIMEOUT:
     "The {pr} wasn't merged within 14 days, so Tevrin stopped waiting. Merge it on {host} or fix what blocks it, then retry the release.",
-  // Approval links
-  LINK_EXPIRED: "This approval link has expired.",
-  LINK_USED: "This approval link has already been used.",
+  // One-use links: approval links (FR-48) and, from 1.0.0, email verification links (FR-483). Each page words them in
+  // its own context (`approvalLink`, `verifyEmailLink`).
+  LINK_EXPIRED: "This link has expired.",
+  LINK_USED: "This link has already been used.",
   // Engine run control and triggers (FR-330–FR-337, §6). SOURCE_ARTIFACT_MISSING's `{artifact}` is the artifact's title.
   RUN_CONTROLLED_BY_HOST: "This pipeline is run from its own pages, not from here.",
   RUN_ALREADY_ACTIVE: "This project already has a run in progress for this pipeline.",

@@ -6,12 +6,13 @@ import { githubLinkHref, useAuthProviders, useCurrentUser } from '../auth/auth-a
 import { NotificationPreferencesSection } from '../notifications/notification-preferences-section'
 import { ApiTokensSection } from './api-tokens-section'
 import { CommitCreditPreference } from './commit-credit-preference'
+import { EmailVerificationSection } from './email-verification-section'
 import { panelClass } from '../../components/shared/panel-class'
 import { cn } from '../../lib/utils'
 
 const roleLabel = { admin: 'Admin', user: 'User' } as const
 
-/** /account: profile and system role (FR-3), linked GitHub (FR-2), commit credit (FR-177), notification preferences (§2, FR-47), API tokens (FR-4). */
+/** /account: profile and system role (FR-3), email verification (FR-483), linked GitHub (FR-2), commit credit (FR-177), notification preferences (§2, FR-47), API tokens (FR-4). */
 export function AccountPage({ githubError }: { githubError?: { reason?: string } }) {
   const user = useCurrentUser()
   const providers = useAuthProviders()
@@ -46,6 +47,8 @@ export function AccountPage({ githubError }: { githubError?: { reason?: string }
           </dl>
         </div>
       </section>
+
+      <EmailVerificationSection user={user} />
 
       <section aria-labelledby="github-title" className={cn(panelClass, 'p-5')}>
         <h2 id="github-title" className="mb-2 text-lg">

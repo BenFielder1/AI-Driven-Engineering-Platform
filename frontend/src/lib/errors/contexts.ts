@@ -1,6 +1,7 @@
 import { withGitHost } from "../git-host";
 import { errorMessages, type ErrorCode } from "./codes";
 import { integrationContextMessages } from "./context-copy-integrations";
+import { marketplaceContextMessages } from "./context-copy-marketplace";
 import { projectContextMessages } from "./context-copy-projects";
 
 /**
@@ -10,6 +11,7 @@ import { projectContextMessages } from "./context-copy-projects";
 export const contextualErrorMessages = {
   ...projectContextMessages,
   ...integrationContextMessages,
+  ...marketplaceContextMessages,
 } as const satisfies Record<string, Partial<Record<ErrorCode, string>>>;
 
 export type ErrorContext = keyof typeof contextualErrorMessages;

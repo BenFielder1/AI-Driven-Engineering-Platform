@@ -69,6 +69,13 @@ export const appPaths = [
   '/engine/$id/pipelines',
   '/engine/$id/pipelines/$key',
   '/engine/$id/settings',
+  // 1.0.0 FR-479–FR-482: a user pack's Publish page.
+  '/engine/$id/publish',
+  // 1.0.0 FR-485: the marketplace and a listing's page.
+  '/marketplace',
+  '/marketplace/$slug',
+  // 1.0.0 FR-483, D-1.0.0-61: the email verification link (`#token=…`), signed in or not.
+  '/verify-email',
   '/engine/$id/settings/$section',
   // 1.0.0 FR-476: developer apps, registering one, and an app's page.
   '/apps',

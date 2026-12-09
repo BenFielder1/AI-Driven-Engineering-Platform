@@ -38,6 +38,7 @@ describe('FR-453: agents', ROUTE_TESTS, () => {
       'Rules',
       'Flows',
       'Pipelines',
+      'Publish',
     ])
     expect(document.title).toBe('Agents · Triage desk · Tevrin')
   })
