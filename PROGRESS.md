@@ -77,25 +77,25 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-486 | Request access | 3.5 | backend + data | M102 | done | fed33adf … af88a51d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785) |
 | FR-487 | Remove, block and unblock | 3.5 | backend | M102 | done | fed33adf … af88a51d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785) |
 | FR-488 | Publisher's view | 3.5 | backend + frontend | M102 | done | fed33adf … af88a51d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785) |
-| FR-489 | The consumer host | 3.6 | backend | M103 | todo | |
-| FR-490 | Authorisation | 3.6 | backend | M103 | todo | |
-| FR-491 | Discover | 3.6 | backend | M103 | todo | |
-| FR-492 | Start a run | 3.6 | backend + data | M103 | todo | |
-| FR-493 | Read runs | 3.6 | backend | M103 | todo | |
-| FR-494 | Act on runs | 3.6 | backend | M103 | todo | |
-| FR-495 | Errors and limits | 3.6 | backend | M103 | todo | |
-| FR-496 | Contract | 3.6 | backend + CI | M103 | todo | |
-| FR-497 | LLM binding for app runs | 3.6 | backend + frontend + data | M103 | todo | |
-| FR-498 | App webhooks | 3.6 | backend + frontend + data | M104 | todo | |
-| FR-499 | Live updates across hosts | 3.6 | backend | M103 | todo | |
-| FR-500 | App runs in Tevrin | 3.6 | frontend + backend | M104 | todo | |
-| FR-501 | Run and deploy the consumer host | 3.6 | deploy + CI | M103 | todo | |
-| FR-502 | Host boundaries | 3.6 | backend | M103 | todo | |
-| FR-503 | Integration guide | 3.7 | docs | M105 | todo | |
-| FR-504 | API and auth reference | 3.7 | docs + CI | M105 | todo | |
-| FR-505 | Builder and marketplace guides | 3.7 | docs | M105 | todo | |
-| FR-506 | Architecture and operations | 3.7 | docs + deploy | M105 | todo | |
-| FR-507 | Sample app | 3.7 | docs | M105 | todo | |
+| FR-489 | The consumer host | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-490 | Authorisation | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-491 | Discover | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-492 | Start a run | 3.6 | backend + data | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-493 | Read runs | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-494 | Act on runs | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-495 | Errors and limits | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-496 | Contract | 3.6 | backend + CI | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-497 | LLM binding for app runs | 3.6 | backend + frontend + data | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-498 | App webhooks | 3.6 | backend + frontend + data | M104 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-499 | Live updates across hosts | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-500 | App runs in Tevrin | 3.6 | frontend + backend | M104 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-501 | Run and deploy the consumer host | 3.6 | deploy + CI | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-502 | Host boundaries | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-503 | Integration guide | 3.7 | docs | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-504 | API and auth reference | 3.7 | docs + CI | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-505 | Builder and marketplace guides | 3.7 | docs | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-506 | Architecture and operations | 3.7 | docs + deploy | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-507 | Sample app | 3.7 | docs | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
 | FR-508 | Release 1.0.0 | 3.7 | docs + deploy | M106 | todo | |
 | FR-509 | Inputs from the engine | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
 | FR-510 | Formula language | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
@@ -112,7 +112,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-521 | Safety of rules | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
 | FR-522 | Who provides a secret | 3.9 | backend + frontend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
 | FR-523 | A consumer's values | 3.9 | backend + frontend + data | M102 | done | fed33adf … af88a51d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785) |
-| FR-524 | Using the right value | 3.9 | backend | M103 | todo | |
+| FR-524 | Using the right value | 3.9 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
 
 ## Phases
 **PR 1: Foundations** (`build/tevrin-1.0.0-foundations`)
@@ -185,13 +185,16 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M102 Access — FR-486–FR-488, FR-523 — fed33adf … af88a51d; CI green on a40fc0db: [run 48335742785](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785)
   - [x] a. Backend: grants, scope permissions, block and unblock, revocation, the publisher's view, consumer secret values (reviewed: 0 Critical, 2 Major — a grant could race a withdraw; a listing made private kept access — and 4 Minor, all fixed; re-review 3 Minor, fixed or recorded in D-1.0.0-62)
   - [x] b. Pages: Use in an app, the app's Access page with secret values, Apps with access (reviewed: 0 Critical, 0 Major, 3 Minor, fixed). CI fixes: a timestamp compared past PostgreSQL's microseconds; the Projects integration tests got their own shard
-- [ ] M103 Consumer host — FR-489–FR-497, FR-499, FR-501, FR-502, FR-524
+- [x] M103 Consumer host — FR-489–FR-497, FR-499, FR-501, FR-502, FR-524 — CI green on b98effe0: [run 48395682203](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203) (every job passed; the frontend job's post-step cache save was cancelled)
   - [x] a. The host: token validation, the §4.111 decision, discover, `consumer-api.json`, host boundaries — 06137f19 + 7d86ad3a (reviewed: 1 Critical — every valid token got 401 — and 4 Minor, all fixed); CI green on a40fc0db
   - [x] c. Deploy: Kubernetes, Railway behind `CONSUMER_ENABLED`, deploy order and smoke, a CI image smoke — 1af014eb + 17333db5 (reviewed: 0 Critical, 2 Major — a broken line continuation in smoke.sh; a failed domain listing passed — and 2 Minor, fixed or recorded in D-1.0.0-63)
-  - [ ] b. Runs: start, read, act, workspaces, idempotency, quotas, the LLM binding, secrets, the live relay — 65eb2718 (in review)
-  - [ ] d. Pages: the app's LLM binding
-- [ ] M104 App runs and webhooks — FR-498, FR-500
-- [ ] M105 Docs — FR-503–FR-507
+  - [x] b. Runs: start, read, act, workspaces, idempotency, quotas, the LLM binding, secrets, the live relay — 65eb2718 + cb2fbd61 + 77bc2519 (reviewed: 1 Critical — app owners could read a publisher's prompts through `api` — 2 Major — a second run for one idempotency key; a turned-off provider accepted — and 9 Minor, all fixed; re-review 3 Minor, fixed in M104a). CI fixes: the live listener's connection per test host exhausted PostgreSQL (off in test hosts); consumer statuses are derived (`waiting_on_gate`), found by the FR-503 test (e6954268)
+  - [x] d. Pages: the app's LLM binding — fdfc87a5 + 75dd8bbc (reviewed: 0 Critical, 0 Major, 4 Minor, fixed; D-1.0.0-68)
+- [x] M104 App runs and webhooks — FR-498, FR-500 — CI green on b98effe0
+  - [x] a. Webhooks backend: signed deliveries, retries, SSRF per attempt, test and rotate; gate handler and payload hidden from non-publishers, including `gateUpdated` — 3a7a2f95 + 41710cb4 + 85139b61 + 90c032e2 (reviewed: 0 Critical, 1 Major — sends blocked the shared sweeper — fixed; re-review 1 Major — a retrying ping blocked tests for hours — fixed; D-1.0.0-64)
+  - [x] b. App runs pages: runs with filters and paging, workspaces, a run's detail with hidden pack content, cancel, gate decisions — 62b55797 + 4c7e18af (reviewed: 0 Critical, 1 Major — a slow paging test — and 4 Minor, fixed)
+  - [x] c. Webhooks page — 4183b303 + 4e476c17 (reviewed: 0 Critical, 0 Major, 4 Minor, fixed)
+- [x] M105 Docs — FR-503–FR-507 — 34978e8b, the guide flow as an integration test and the snippet check (e6954268, b98effe0), the audit's gaps (fcdae5e0: FR-489 and FR-499 tests, D-1.0.0-69). Audit: 27 Done, 5 Partial, 0 Missing, the Partials closed or recorded in D-1.0.0-69
 - [ ] Build PR 6 to `main`
 
 **Release:** M106 (SPEC §12), on Ben's confirmation.
@@ -291,6 +294,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - Consumer API, after PR 6 merges (`deploy/railway/README.md` step 10): `TEVRIN_CONSUMER_ENABLED=true railway config apply` per environment, set `Auth__Issuer`/`Auth__ConsumerAudience` on `consumer-api`, add `api.tevrin.benfielder.com`/`api.tevrin.dev` and their CNAMEs, then set `CONSUMER_ENABLED=true` (and optionally the `SMOKE_CONSUMER_*` quick-start settings on preview).
 - Register an app at `/apps/new` on preview, request a token with the snippet on its page, and register a second app through `/connect/register` with an initial access token (the E2E spec for this is a follow-up).
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.
+- After PR 6 on preview: publish a user pack, list it publicly, request access from a second account's app, set the LLM binding and a consumer secret, start a run with `examples/consumer-app` (`node run.mjs` with its env vars; it should exit 0 after approving the gate), watch it on `/apps/{id}/runs/{runId}` update live, and add a webhook (`/apps/{id}/webhooks`) pointing at a request bin: send a test, then check a `gate.pending` delivery verifies with the guide's snippet.
+- Docker Desktop redeploy and smoke test after PR 6 (migrations M101Publishing, M101Invites, M101InviteNotices, M102Access, M103AppRuns, M103AppRunCounter, M104AppWebhooks; `consumer-api` on http://localhost:8082, `deploy/scripts/smoke-consumer.sh http://localhost:8082`).
 - Docker Desktop redeploy and smoke test after PR 1 (no behaviour change expected; `web` footer shows 1.0.0).
 - After PR 2 on preview: an SDLC project with coach or careers runs shows the moved-runs notice and its runs appear under the new engine project (§4.102); create an engine project from each official pack; start a run, decide a gate from `/gates` and from the run page; check the run graph in a real browser (fan-out lanes aligned, dark theme, Graph/List toggle, keyboard on the list); `/engine` pages send `X-Robots-Tag: noindex`.
 - Docker Desktop redeploy and smoke test after PR 2 (the M86 migration and the start-up move run on the local database).
