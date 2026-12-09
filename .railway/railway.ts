@@ -141,7 +141,14 @@ const operatorSetAuthVariables = [
 // which it also needs, are in the auth list above). Leave both unset on Railway: the discovery document then comes from
 // the issuer's public https URL, and the rate limit is §4.113's 120. Auth__AllowHttpMetadata and Auth__AllowLoopbackHttp
 // are deliberately NOT listed (Docker Desktop only), so a stray value is planned for deletion instead of being kept.
-const operatorSetConsumerVariables = ['Auth__MetadataAddress', 'Consumer__Limits__RequestsPerMinute']
+const operatorSetConsumerVariables = [
+  'Auth__MetadataAddress',
+  'Consumer__Limits__RequestsPerMinute',
+  // FR-495, §4.113: the app quotas (defaults 10 active runs, 1,000 starts a UTC day, 10,000 workspaces per pack).
+  'Consumer__Limits__ActiveRunsPerApp',
+  'Consumer__Limits__RunStartsPerAppPerDay',
+  'Consumer__Limits__WorkspacesPerAppPerPack',
+]
 
 export default defineRailway(() => {
   // Railway Postgres 18 (SPEC §3.5, D-V3-13). Railway always provisions a database from its template default
@@ -275,6 +282,10 @@ export default defineRailway(() => {
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: 'true',
       ForwardedHeaders__ForwardLimit: '1',
       Telemetry__ConsoleExporter: 'false',
+      // FR-157, FR-497: the same providers as api. App runs bound to a provider turned off here are refused
+      // (PROVIDER_NOT_CONFIGURED), so these mirror api's literals above.
+      Llm__Providers__Ollama__Enabled: 'false',
+      Llm__Providers__Fake__Enabled: 'false',
       // D-1.0.0-17: the same database as api, over the private network.
       ConnectionStrings__Tevrin:
         'Host=${{postgres.PGHOST}};Port=${{postgres.PGPORT}};Database=${{postgres.PGDATABASE}};' +
