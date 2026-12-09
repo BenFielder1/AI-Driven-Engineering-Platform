@@ -130,12 +130,13 @@ public sealed partial class NotificationSweeper(
             .DeliverDueAsync(null, _options.SweepBatchSize, cancellationToken);
     }
 
-    /// <summary>FR-498, §4.114: one retry pass over due app webhook deliveries; returns how many were attempted.</summary>
-    public async Task<int> RetryDueAppWebhookDeliveriesAsync(CancellationToken cancellationToken)
+    /// <summary>FR-498, §4.114, D-1.0.0-64: queues due app webhook retries as jobs (never sends here, so a slow receiver
+    /// can't hold up the other sweeps); returns how many were queued.</summary>
+    public async Task<int> QueueDueAppWebhookDeliveriesAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<Tevrin.Platform.Apps.AppWebhookDispatcher>()
-            .DeliverDueAsync(_options.SweepBatchSize, cancellationToken);
+            .QueueDueAsync(_options.SweepBatchSize, cancellationToken);
     }
 
     /// <summary>FR-498, §4.114: deletes app webhook deliveries past their 30 days; returns how many.</summary>
@@ -219,7 +220,7 @@ public sealed partial class NotificationSweeper(
             try
             {
                 await RetryDueDeliveriesAsync(stoppingToken);
-                await RetryDueAppWebhookDeliveriesAsync(stoppingToken);
+                await QueueDueAppWebhookDeliveriesAsync(stoppingToken);
                 await QueueDueScheduleFiresAsync(stoppingToken);
                 var now = time.GetUtcNow();
                 if (lastDeliveryPrune is null || now - lastDeliveryPrune >= WebhookDeliveryPruneInterval)

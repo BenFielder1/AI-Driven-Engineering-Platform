@@ -126,6 +126,13 @@ public static class AppWebhookRules
     /// <summary>A claimed attempt is due again after this if its sender died (longer than any attempt can take).</summary>
     public static readonly TimeSpan ClaimLease = TimeSpan.FromMinutes(2);
 
+    /// <summary>D-1.0.0-64: an attempt handed to the job queue isn't queued again for this long (a lost job is re-queued
+    /// after it; a duplicate job finds the attempt already made and does nothing).</summary>
+    public static readonly TimeSpan QueueLease = TimeSpan.FromMinutes(10);
+
+    /// <summary>D-1.0.0-64: one attempt in flight per webhook; a job that finds another one sending retries after this.</summary>
+    public static readonly TimeSpan BusyRetry = TimeSpan.FromSeconds(15);
+
     /// <summary>§4.114: deliveries are kept 30 days.</summary>
     public static readonly TimeSpan Retention = TimeSpan.FromDays(30);
 

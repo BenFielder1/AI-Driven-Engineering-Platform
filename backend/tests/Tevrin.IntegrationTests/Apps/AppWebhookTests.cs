@@ -16,6 +16,7 @@ using Tevrin.Engine.Domain.Triggers;
 using Tevrin.Engine.Runtime.Tools;
 using Tevrin.Engine.Runtime.Triggers;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.IntegrationTests.ConsumerApi;
 using Tevrin.IntegrationTests.Support;
 using Tevrin.Platform.Apps;
@@ -56,11 +57,24 @@ public sealed class AppWebhookTests(TevrinApiFactory api)
         return await ProjectApi.ReadAsync<AppWebhookWithSecretDto>(response, HttpStatusCode.Created);
     }
 
-    private static async Task DeliverAsync(WebApplicationFactory<Program> app, Guid deliveryId)
+    /// <summary>Runs the delivery's job for attempt <paramref name="attempt"/> + 1, as the job worker would.</summary>
+    private static async Task<AppWebhookAttemptOutcome> AttemptAsync(WebApplicationFactory<Program> app, Guid deliveryId, int attempt = 0)
     {
         await using var scope = app.Services.CreateAsyncScope();
-        Assert.True(await scope.ServiceProvider.GetRequiredService<AppWebhookDispatcher>().DeliverAsync(deliveryId, Ct));
+        return await scope.ServiceProvider.GetRequiredService<AppWebhookDispatcher>().DeliverAsync(deliveryId, attempt, Ct);
     }
+
+    private static async Task DeliverAsync(WebApplicationFactory<Program> app, Guid deliveryId) =>
+        Assert.Equal(AppWebhookAttemptOutcome.Attempted, await AttemptAsync(app, deliveryId));
+
+    private static async Task<int> QueueDueAsync(WebApplicationFactory<Program> app)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AppWebhookDispatcher>().QueueDueAsync(50, Ct);
+    }
+
+    private static Task<HttpResponseMessage> PingAsync(ApiSession owner, string path) =>
+        owner.Client.PostAsync(new Uri($"{path}/test", UriKind.Relative), null, Ct);
 
     private static Task<List<AppWebhookDelivery>> DeliveriesAsync(WebApplicationFactory<Program> app, Guid webhookId) =>
         ProjectApi.WithDbAsync(app, db => db.AppWebhookDeliveries.AsNoTracking().Where(d => d.WebhookId == webhookId).OrderBy(d => d.Id).ToListAsync(Ct));
@@ -172,10 +186,8 @@ public sealed class AppWebhookTests(TevrinApiFactory api)
         var failing = await ProjectApi.ReadAsync<AppWebhookDeliveryDto>(await owner.Client.PostAsync(new Uri($"{path}/test", UriKind.Relative), null, Ct), HttpStatusCode.Accepted);
         var before = DateTimeOffset.UtcNow;
         await DeliverAsync(app, failing.Id);
-        await using (var scope = app.Services.CreateAsyncScope())
-        {
-            Assert.False(await scope.ServiceProvider.GetRequiredService<AppWebhookDispatcher>().DeliverAsync(failing.Id, Ct));
-        }
+        Assert.Equal(AppWebhookAttemptOutcome.Skipped, await AttemptAsync(app, failing.Id)); // a duplicate job of attempt 1
+        Assert.Equal(0, await QueueDueAsync(app)); // not due again for a minute
 
         var retry = (await DeliveriesAsync(app, hook.Webhook.Id)).Single(d => d.Id == failing.Id);
         Assert.Equal(AppWebhookDeliveryStatus.Pending, retry.Status);
@@ -246,5 +258,80 @@ public sealed class AppWebhookTests(TevrinApiFactory api)
             Assert.False(root.TryGetProperty("gate", out _));
             Assert.Equal(AppWebhookDeliveryStatus.Delivered, (await DeliveriesAsync(app, hook.Webhook.Id)).Single(d => d.Id == completed.Id).Status);
         }
+    }
+
+    [Fact]
+    public async Task FR498_D64_a_second_pending_ping_is_429_and_a_paused_webhook_takes_none()
+    {
+        var receiver = new ScriptedToolTransport();
+        await using var app = WithReceiver(receiver);
+        using var owner = await ApiSession.RegisterAsync(app);
+        var created = await CreateAppAsync(owner);
+        var hook = await CreateHookAsync(owner, created.App.Id, CompletedOnly);
+        var path = $"{Hooks(created.App.Id)}/{hook.Webhook.Id}";
+
+        var first = await ProjectApi.ReadAsync<AppWebhookDeliveryDto>(await PingAsync(owner, path), HttpStatusCode.Accepted);
+        await Problems.AssertAsync(await PingAsync(owner, path), HttpStatusCode.TooManyRequests, ErrorCodes.RateLimited);
+        Assert.Single(await DeliveriesAsync(app, hook.Webhook.Id));
+
+        // Once the ping is no longer pending, another may be sent.
+        await DeliverAsync(app, first.Id);
+        await ProjectApi.ReadAsync<AppWebhookDeliveryDto>(await PingAsync(owner, path), HttpStatusCode.Accepted);
+
+        var other = await CreateHookAsync(owner, created.App.Id, CompletedOnly, "https://hooks.acme.test/other");
+        var otherPath = $"{Hooks(created.App.Id)}/{other.Webhook.Id}";
+        await ProjectApi.ReadAsync<AppWebhookDto>(await owner.Client.PatchAsJsonAsync(otherPath, new { paused = true }, Ct));
+        await Problems.AssertAsync(await PingAsync(owner, otherPath), HttpStatusCode.Conflict, ErrorCodes.Conflict);
+        Assert.Empty(await DeliveriesAsync(app, other.Webhook.Id));
+    }
+
+    [Fact]
+    public async Task FR498_D64_the_sweeper_queues_due_retries_as_jobs_without_sending_and_one_attempt_per_webhook_is_in_flight()
+    {
+        var receiver = new ScriptedToolTransport { Status = 500 };
+        await using var app = WithReceiver(receiver);
+        using var owner = await ApiSession.RegisterAsync(app);
+        var created = await CreateAppAsync(owner);
+        var hook = await CreateHookAsync(owner, created.App.Id, CompletedOnly);
+        var path = $"{Hooks(created.App.Id)}/{hook.Webhook.Id}";
+        var ping = await ProjectApi.ReadAsync<AppWebhookDeliveryDto>(await PingAsync(owner, path), HttpStatusCode.Accepted);
+
+        // The first attempt is queued as a job already: the sweeper doesn't queue it again.
+        Assert.Equal(0, await QueueDueAsync(app));
+        await DeliverAsync(app, ping.Id);
+        Assert.Single(receiver.Sent);
+
+        // The retry falls due: the sweeper only queues a job for attempt 2 and sends nothing itself.
+        await ProjectApi.WithDbAsync(app, db => db.AppWebhookDeliveries.Where(d => d.Id == ping.Id)
+            .ExecuteUpdateAsync(x => x.SetProperty(d => d.NextAttemptAt, DateTimeOffset.UtcNow.AddSeconds(-1)), Ct));
+        var queuedAt = DateTimeOffset.UtcNow;
+        Assert.Equal(1, await QueueDueAsync(app));
+        Assert.Single(receiver.Sent);
+        Assert.Equal(0, await QueueDueAsync(app));
+        var leased = (await DeliveriesAsync(app, hook.Webhook.Id)).Single();
+        Assert.True(leased.NextAttemptAt > queuedAt.AddMinutes(9));
+        var jobs = await ProjectApi.WithDbAsync(app, db => db.Jobs.AsNoTracking()
+            .Where(j => j.Type == PlatformJobTypes.AppWebhookDelivery).Select(j => j.Payload).ToListAsync(Ct));
+        Assert.Contains(new AppWebhookDeliveryJob(ping.Id, 1), jobs.Select(TevrinJson.Deserialize<AppWebhookDeliveryJob>));
+
+        // While another attempt of the same webhook is in flight (its lock held), the job is told to come back later.
+        var (kind, key) = AppWebhookDispatcher.LockKey(hook.Webhook.Id);
+        await using (var holder = new Npgsql.NpgsqlConnection(api.ConnectionString))
+        {
+            await holder.OpenAsync(Ct);
+            await using (var take = new Npgsql.NpgsqlCommand("SELECT pg_advisory_lock(@kind, @key)", holder))
+            {
+                take.Parameters.AddWithValue("kind", kind);
+                take.Parameters.AddWithValue("key", key);
+                await take.ExecuteNonQueryAsync(Ct);
+            }
+
+            Assert.Equal(AppWebhookAttemptOutcome.Busy, await AttemptAsync(app, ping.Id, attempt: 1));
+            Assert.Single(receiver.Sent);
+        }
+
+        Assert.Equal(AppWebhookAttemptOutcome.Attempted, await AttemptAsync(app, ping.Id, attempt: 1));
+        Assert.Equal(2, receiver.Sent.Count);
+        Assert.Equal(AppWebhookAttemptOutcome.Skipped, await AttemptAsync(app, ping.Id, attempt: 1));
     }
 }

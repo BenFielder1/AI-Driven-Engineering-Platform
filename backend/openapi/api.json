@@ -14345,7 +14345,7 @@
         "tags": [
           "Apps"
         ],
-        "summary": "FR-498: queue a signed ping delivery ({ id, type: \"ping\", createdAt, app }) to check the URL and signature, even when paused; 202 with the delivery (owner).",
+        "summary": "FR-498, D-1.0.0-64: queue a signed ping delivery ({ id, type: \"ping\", createdAt, app }) to check the URL and signature; 202 with the delivery (owner). 429 RATE_LIMITED while a ping is pending; 409 CONFLICT while the webhook is paused.",
         "operationId": "TestAppWebhook",
         "parameters": [
           {
@@ -14394,6 +14394,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AppWebhookDeliveryDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }

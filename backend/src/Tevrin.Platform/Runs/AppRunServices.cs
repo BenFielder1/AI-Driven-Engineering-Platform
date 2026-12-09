@@ -35,7 +35,7 @@ public static class AppRunServices
 
     /// <summary>FR-498: the owner's webhook management, the sender, its job handlers (first attempts and the paused
     /// notice), for the API host only (it holds the Data Protection keys and the job worker). The host's sweep calls
-    /// <see cref="AppWebhookDispatcher.DeliverDueAsync"/> and <see cref="AppWebhookDispatcher.PruneAsync"/>.</summary>
+    /// <see cref="AppWebhookDispatcher.QueueDueAsync"/> and <see cref="AppWebhookDispatcher.PruneAsync"/>.</summary>
     public static IServiceCollection AddTevrinAppWebhooks(this IServiceCollection services)
     {
         services.TryAddScoped<AppWebhooks>();

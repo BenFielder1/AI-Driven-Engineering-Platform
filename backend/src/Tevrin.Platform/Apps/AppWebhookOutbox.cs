@@ -3,16 +3,15 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
-using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Platform.Domain.Apps;
 using Tevrin.Platform.Packs;
 
 namespace Tevrin.Platform.Apps;
 
-/// <summary>FR-498: the job that sends one app webhook delivery (its first attempt; the sweep sends the retries).</summary>
-public sealed record AppWebhookDeliveryJob(Guid DeliveryId);
+/// <summary>FR-498: the job that makes attempt <see cref="Attempt"/> + 1 of an app webhook delivery (0: its first; the
+/// sweeper queues the retries).</summary>
+public sealed record AppWebhookDeliveryJob(Guid DeliveryId, int Attempt = 0);
 
 /// <summary>
 /// FR-498, §4.114 (1.0.0, M104) outbox: whoever changes a run or gate in an app's workspace (the API's job worker, an
@@ -104,17 +103,10 @@ public sealed class AppWebhookOutboxInterceptor(TimeProvider time) : SaveChanges
                     RunStatus = o.RunStatus ?? state?.Status,
                     Stage = o.GateId is null ? null : state?.Stage,
                     Status = AppWebhookDeliveryStatus.Pending,
-                    NextAttemptAt = now,
+                    NextAttemptAt = now + AppWebhookRules.QueueLease, // queued below; the sweeper re-queues it only if the job is lost
                     CreatedAt = now,
                 }).Entity;
-                db.Jobs.Add(new Job
-                {
-                    Type = PlatformJobTypes.AppWebhookDelivery,
-                    Payload = TevrinJson.Serialize(new AppWebhookDeliveryJob(delivery.Id)),
-                    Status = JobStatus.Queued,
-                    RunAfter = now,
-                    CreatedAt = now,
-                });
+                db.Jobs.Add(AppWebhookDispatcher.Job(delivery.Id, 0, now));
             }
         }
     }

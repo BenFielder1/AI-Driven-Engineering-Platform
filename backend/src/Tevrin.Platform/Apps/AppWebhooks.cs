@@ -8,10 +8,8 @@ using Tevrin.Engine.Runtime.Security;
 using Tevrin.Engine.Runtime.Tools;
 using Tevrin.Engine.Runtime.Triggers;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Infrastructure.Security;
 using Tevrin.Platform.Domain.Apps;
-using Tevrin.Platform.Packs;
 
 namespace Tevrin.Platform.Apps;
 
@@ -176,13 +174,30 @@ public sealed class AppWebhooks(TevrinDbContext db, ISecretProtectors protectors
         return new AppWebhookDeliveryPage(items, rows.Count > size ? items[^1].Id.ToString() : null);
     }
 
-    /// <summary>FR-498: queues a <c>ping</c> delivery (the app's id and client id, no run) to check the URL and signature,
-    /// paused or not; <c>null</c> for another app's webhook.</summary>
-    public async Task<AppWebhookDelivery?> TestAsync(Guid appId, Guid webhookId, CancellationToken cancellationToken)
+    /// <summary>
+    /// FR-498, D-1.0.0-64: queues a signed <c>ping</c> delivery. At most one ping is pending per webhook (429
+    /// <c>RATE_LIMITED</c>), and a paused webhook takes none (409 <c>CONFLICT</c>: resume it first); <c>NOT_FOUND</c> for
+    /// another app's webhook.
+    /// </summary>
+    public async Task<Result<AppWebhookDelivery>> TestAsync(Guid appId, Guid webhookId, CancellationToken cancellationToken)
     {
-        if (!await db.AppWebhooks.AsNoTracking().AnyAsync(h => h.Id == webhookId && h.AppId == appId, cancellationToken))
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LockAppAsync(appId, cancellationToken);
+        var hook = await db.AppWebhooks.AsNoTracking().Where(h => h.Id == webhookId && h.AppId == appId).Select(h => new { h.Paused }).FirstOrDefaultAsync(cancellationToken);
+        if (hook is null)
         {
-            return null;
+            return Result.Failure<AppWebhookDelivery>(NotFound());
+        }
+
+        if (hook.Paused)
+        {
+            return Result.Failure<AppWebhookDelivery>(new DomainError(ErrorCodes.Conflict, "The webhook is paused. Resume it to send a test delivery."));
+        }
+
+        if (await db.AppWebhookDeliveries.AnyAsync(
+            d => d.WebhookId == webhookId && d.EventType == AppWebhookEvents.Ping && d.Status == AppWebhookDeliveryStatus.Pending, cancellationToken))
+        {
+            return Result.Failure<AppWebhookDelivery>(new DomainError(ErrorCodes.RateLimited, "A test delivery is already on its way. Wait for it to finish."));
         }
 
         var now = time.GetUtcNow();
@@ -191,18 +206,13 @@ public sealed class AppWebhooks(TevrinDbContext db, ISecretProtectors protectors
             WebhookId = webhookId,
             EventType = AppWebhookEvents.Ping,
             Status = AppWebhookDeliveryStatus.Pending,
-            NextAttemptAt = now,
+            NextAttemptAt = now + AppWebhookRules.QueueLease,
             CreatedAt = now,
         }).Entity;
-        db.Jobs.Add(new Engine.Domain.Entities.Job
-        {
-            Type = PlatformJobTypes.AppWebhookDelivery,
-            Payload = TevrinJson.Serialize(new AppWebhookDeliveryJob(delivery.Id)),
-            RunAfter = now,
-            CreatedAt = now,
-        });
+        db.Jobs.Add(AppWebhookDispatcher.Job(delivery.Id, 0, now));
         await db.SaveChangesAsync(cancellationToken);
-        return delivery;
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success(delivery);
     }
 
     private ISecretProtector Protector => protectors.ForPurpose(SecretPurposes.AppWebhookSecret);

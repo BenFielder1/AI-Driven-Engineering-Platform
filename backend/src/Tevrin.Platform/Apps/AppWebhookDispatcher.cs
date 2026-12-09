@@ -21,9 +21,10 @@ using Tevrin.Platform.Runs;
 namespace Tevrin.Platform.Apps;
 
 /// <summary>
-/// FR-498, §4.114 (1.0.0, M104): sends app webhook deliveries from <c>api</c>. A delivery is claimed with a conditional
-/// update (attempts + 1, next attempt pushed past <see cref="AppWebhookRules.ClaimLease"/>) before sending, so the job and
-/// the retry sweep (or two pods) never send it at once. Each attempt rebuilds the body from ids (§4.114), signs it afresh
+/// FR-498, §4.114 (1.0.0, M104): sends app webhook deliveries from <c>api</c>, only in jobs (D-1.0.0-64: the sweeper
+/// queues retries and never sends). An attempt is claimed with a conditional update on its attempt count (attempts + 1,
+/// next attempt pushed past <see cref="AppWebhookRules.ClaimLease"/>), so duplicate jobs (or two pods) never send it twice,
+/// and one attempt per webhook is in flight at a time. Each attempt rebuilds the body from ids (§4.114), signs it afresh
 /// with every secret still valid, and goes through §4.107's address rules at send time: the host is resolved once, every
 /// address must be public (unless <c>Tools:Http:AllowPrivateNetworks</c>), the connection goes to a checked address on port
 /// 443, and a redirect is not followed. A 2xx within 10 s is delivered; anything else is retried on §4.114's schedule, then
@@ -40,33 +41,92 @@ public sealed partial class AppWebhookDispatcher(
     TimeProvider time,
     ILogger<AppWebhookDispatcher> logger)
 {
-    /// <summary>Attempts the delivery when it is due; whether an attempt was made.</summary>
-    public async Task<bool> DeliverAsync(Guid deliveryId, CancellationToken cancellationToken)
+    /// <summary>
+    /// The job's attempt: makes attempt <paramref name="attempt"/> + 1 of the delivery when it is still pending at
+    /// <paramref name="attempt"/> attempts (a duplicate or stale job finds it moved on and does nothing). At most one attempt
+    /// per webhook is in flight (a session advisory lock on the webhook): <see cref="AppWebhookAttemptOutcome.Busy"/> when
+    /// another is sending, so the job retries later instead of holding a worker slot.
+    /// </summary>
+    public async Task<AppWebhookAttemptOutcome> DeliverAsync(Guid deliveryId, int attempt, CancellationToken cancellationToken)
     {
-        var delivery = await db.AppWebhookDeliveries.AsNoTracking().FirstOrDefaultAsync(d => d.Id == deliveryId, cancellationToken);
-        return delivery is not null && await AttemptAsync(delivery, cancellationToken);
+        var delivery = await db.AppWebhookDeliveries.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == deliveryId && d.Status == AppWebhookDeliveryStatus.Pending && d.Attempts == attempt, cancellationToken);
+        if (delivery is null)
+        {
+            return AppWebhookAttemptOutcome.Skipped;
+        }
+
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            var (kind, key) = LockKey(delivery.WebhookId);
+            if (!await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({kind}, {key}) AS \"Value\"").SingleAsync(cancellationToken))
+            {
+                return AppWebhookAttemptOutcome.Busy;
+            }
+
+            try
+            {
+                return await AttemptAsync(delivery, cancellationToken) ? AppWebhookAttemptOutcome.Attempted : AppWebhookAttemptOutcome.Skipped;
+            }
+            finally
+            {
+                await db.Database.SqlQuery<bool>($"SELECT pg_advisory_unlock({kind}, {key}) AS \"Value\"").SingleAsync(CancellationToken.None);
+            }
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
     }
 
-    /// <summary>The retry pass: attempts up to <paramref name="max"/> due deliveries, oldest due first; how many were attempted.</summary>
-    public async Task<int> DeliverDueAsync(int max, CancellationToken cancellationToken)
+    /// <summary>
+    /// The sweeper's retry pass (D-1.0.0-64: it never sends): hands up to <paramref name="max"/> due deliveries, oldest due
+    /// first, to the job queue, each leased for <see cref="AppWebhookRules.QueueLease"/> so the next pass doesn't queue it
+    /// again; how many were queued.
+    /// </summary>
+    public async Task<int> QueueDueAsync(int max, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var due = await db.AppWebhookDeliveries.AsNoTracking()
             .Where(d => d.Status == AppWebhookDeliveryStatus.Pending && d.NextAttemptAt != null && d.NextAttemptAt <= now)
             .OrderBy(d => d.NextAttemptAt)
+            .Select(d => new { d.Id, d.Attempts })
             .Take(max)
             .ToListAsync(cancellationToken);
-        var attempted = 0;
-        foreach (var delivery in due)
+        var queued = 0;
+        var leaseEnd = now + AppWebhookRules.QueueLease;
+        foreach (var d in due)
         {
-            if (await AttemptAsync(delivery, cancellationToken))
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var leased = await db.AppWebhookDeliveries
+                .Where(x => x.Id == d.Id && x.Status == AppWebhookDeliveryStatus.Pending && x.Attempts == d.Attempts && x.NextAttemptAt != null && x.NextAttemptAt <= now)
+                .ExecuteUpdateAsync(x => x.SetProperty(y => y.NextAttemptAt, leaseEnd), cancellationToken);
+            if (leased == 0)
             {
-                attempted++;
+                continue;
             }
+
+            db.Jobs.Add(Job(d.Id, d.Attempts, now));
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            queued++;
         }
 
-        return attempted;
+        return queued;
     }
+
+    /// <summary>The job that makes attempt <paramref name="attempts"/> + 1 of a delivery.</summary>
+    public static Engine.Domain.Entities.Job Job(Guid deliveryId, int attempts, DateTimeOffset now) => new()
+    {
+        Type = PlatformJobTypes.AppWebhookDelivery,
+        Payload = TevrinJson.Serialize(new AppWebhookDeliveryJob(deliveryId, attempts)),
+        RunAfter = now,
+        CreatedAt = now,
+    };
+
+    /// <summary>The advisory lock key of a webhook: a fixed class id and a hash of its id (a collision only serialises two webhooks).</summary>
+    public static (int Kind, int Key) LockKey(Guid webhookId) => (0x7E_B4_00, webhookId.GetHashCode());
 
     /// <summary>§4.114: deletes deliveries older than 30 days; how many.</summary>
     public Task<int> PruneAsync(CancellationToken cancellationToken)
@@ -82,11 +142,11 @@ public sealed partial class AppWebhookDispatcher(
         var claimedAt = time.GetUtcNow();
         var leaseEnd = claimedAt + AppWebhookRules.ClaimLease;
         var claimed = await db.AppWebhookDeliveries
-            .Where(d => d.Id == delivery.Id && d.Status == AppWebhookDeliveryStatus.Pending && d.NextAttemptAt != null && d.NextAttemptAt <= claimedAt)
+            .Where(d => d.Id == delivery.Id && d.Status == AppWebhookDeliveryStatus.Pending && d.Attempts == delivery.Attempts)
             .ExecuteUpdateAsync(s => s.SetProperty(d => d.Attempts, d => d.Attempts + 1).SetProperty(d => d.NextAttemptAt, leaseEnd), cancellationToken);
         if (claimed == 0)
         {
-            return false; // not due, already sent, or another sender has it
+            return false; // already made by another job
         }
 
         var attempts = delivery.Attempts + 1;
@@ -290,13 +350,31 @@ public sealed partial class AppWebhookDispatcher(
 /// <summary>FR-498: the <see cref="PlatformJobTypes.AppWebhookPausedNotice"/> payload.</summary>
 public sealed record AppWebhookPausedNoticeJob(Guid WebhookId);
 
-/// <summary>FR-498: runs a delivery's first attempt (a delivery already sent or claimed is left alone).</summary>
-public sealed class AppWebhookDeliveryJobHandler(AppWebhookDispatcher dispatcher) : IJobHandler
+/// <summary>What <see cref="AppWebhookDispatcher.DeliverAsync"/> did.</summary>
+public enum AppWebhookAttemptOutcome
+{
+    /// <summary>The attempt was made (and recorded).</summary>
+    Attempted,
+
+    /// <summary>The delivery had moved on (sent, failed, or this attempt already made): nothing to do.</summary>
+    Skipped,
+
+    /// <summary>Another attempt of the same webhook is in flight; try again shortly.</summary>
+    Busy,
+}
+
+/// <summary>FR-498: makes one attempt of a delivery (its first, or a retry the sweeper queued); deferred while another
+/// attempt of the same webhook is in flight.</summary>
+public sealed class AppWebhookDeliveryJobHandler(AppWebhookDispatcher dispatcher, TimeProvider time) : IJobHandler
 {
     public async Task HandleAsync(JobExecution job, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
-        await dispatcher.DeliverAsync(TevrinJson.Deserialize<AppWebhookDeliveryJob>(job.Payload).DeliveryId, cancellationToken);
+        var payload = TevrinJson.Deserialize<AppWebhookDeliveryJob>(job.Payload);
+        if (await dispatcher.DeliverAsync(payload.DeliveryId, payload.Attempt, cancellationToken) == AppWebhookAttemptOutcome.Busy)
+        {
+            throw new JobDeferredException("Another delivery of this webhook is being sent.", time.GetUtcNow() + AppWebhookRules.BusyRetry);
+        }
     }
 }
 

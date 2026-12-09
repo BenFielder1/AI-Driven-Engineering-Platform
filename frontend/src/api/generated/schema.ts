@@ -2334,7 +2334,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FR-498: queue a signed ping delivery ({ id, type: "ping", createdAt, app }) to check the URL and signature, even when paused; 202 with the delivery (owner). */
+        /** FR-498, D-1.0.0-64: queue a signed ping delivery ({ id, type: "ping", createdAt, app }) to check the URL and signature; 202 with the delivery (owner). 429 RATE_LIMITED while a ping is pending; 409 CONFLICT while the webhook is paused. */
         post: operations["TestAppWebhook"];
         delete?: never;
         options?: never;
@@ -22459,6 +22459,24 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

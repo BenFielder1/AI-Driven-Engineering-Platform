@@ -86,8 +86,11 @@ public static class AppWebhookEndpoints
 
         group.MapPost("/{webhookId:guid}/test", TestAppWebhook)
             .WithName("TestAppWebhook")
-            .WithSummary("FR-498: queue a signed ping delivery ({ id, type: \"ping\", createdAt, app }) to check the URL and signature, even when paused; 202 with the delivery (owner).")
-            .Produces<AppWebhookDeliveryDto>(StatusCodes.Status202Accepted);
+            .WithSummary("FR-498, D-1.0.0-64: queue a signed ping delivery ({ id, type: \"ping\", createdAt, app }) to check the URL and signature; 202 with the delivery (owner). "
+                + "429 RATE_LIMITED while a ping is pending; 409 CONFLICT while the webhook is paused.")
+            .Produces<AppWebhookDeliveryDto>(StatusCodes.Status202Accepted)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         var session = group.MapGroup("")
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
@@ -236,9 +239,10 @@ public static class AppWebhookEndpoints
             return AppNotFound();
         }
 
-        return await webhooks.TestAsync(appId, webhookId, cancellationToken) is { } delivery
-            ? TypedResults.Accepted($"{DeveloperAppEndpoints.Route}/{appId}/webhooks/{webhookId}/deliveries", ToDto(delivery))
-            : WebhookNotFound();
+        var queued = await webhooks.TestAsync(appId, webhookId, cancellationToken);
+        return queued.IsSuccess
+            ? TypedResults.Accepted($"{DeveloperAppEndpoints.Route}/{appId}/webhooks/{webhookId}/deliveries", ToDto(queued.Value))
+            : ApiProblems.FromError(queued.Error!);
     }
 
     private static ValidationProblem Invalid(string field, string message) =>
