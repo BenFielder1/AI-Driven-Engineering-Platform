@@ -3,6 +3,10 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Jobs;
+using Tevrin.Engine.Domain.Pipelines;
+using Tevrin.Engine.Runtime.Runs;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Platform.Domain.Apps;
 using Tevrin.Platform.Packs;
@@ -20,6 +24,8 @@ public sealed record AppWebhookDeliveryJob(Guid DeliveryId, int Attempt = 0);
 /// <c>api</c> runs. Nothing is recorded for a save that fails or rolls back, and a retried save doesn't record a second.
 /// Only saves that add a run or gate, or change a run's or gate's status, read anything: the app of the projects involved
 /// (one indexed query), then that app's webhooks. Synchronous saves record nothing (none changes runs or gates).
+/// A delivery's <c>run.status</c> is the run's derived status (§4.57, <see cref="RunViewRules.DeriveStatus"/>) as this save
+/// leaves it, so a <c>gate.pending</c> delivery reads <c>waiting_on_gate</c>.
 /// </summary>
 public sealed class AppWebhookOutboxInterceptor(TimeProvider time) : SaveChangesInterceptor
 {
@@ -35,7 +41,7 @@ public sealed class AppWebhookOutboxInterceptor(TimeProvider time) : SaveChanges
         return result;
     }
 
-    private sealed record Occurred(Guid ProjectId, Guid RunId, Guid? GateId, string Type, string? RunStatus);
+    private sealed record Occurred(Guid ProjectId, Guid RunId, Guid? GateId, string Type);
 
     private async Task RecordAsync(TevrinDbContext db, CancellationToken cancellationToken)
     {
@@ -72,8 +78,8 @@ public sealed class AppWebhookOutboxInterceptor(TimeProvider time) : SaveChanges
             return;
         }
 
-        // A gate event names the stage the run was at; a gate's run is usually in this save too, else it is read.
-        var runs = await RunStatesAsync(db, [.. occurred.Where(o => o.GateId is not null).Select(o => o.RunId)], cancellationToken);
+        // Each event's run status as this save leaves it, and a gate event's stage; the run is usually in this save, else read.
+        var runs = await RunStatesAsync(db, [.. occurred.Select(o => o.RunId).Distinct()], cancellationToken);
         var recorded = db.ChangeTracker.Entries<AppWebhookDelivery>()
             .Where(e => e.State == EntityState.Added)
             .Select(e => (e.Entity.WebhookId, e.Entity.EventType, e.Entity.RunId, e.Entity.GateId))
@@ -100,7 +106,7 @@ public sealed class AppWebhookOutboxInterceptor(TimeProvider time) : SaveChanges
                     EventType = o.Type,
                     RunId = o.RunId,
                     GateId = o.GateId,
-                    RunStatus = o.RunStatus ?? state?.Status,
+                    RunStatus = state?.Status,
                     Stage = o.GateId is null ? null : state?.Stage,
                     Status = AppWebhookDeliveryStatus.Pending,
                     NextAttemptAt = now + AppWebhookRules.QueueLease, // queued below; the sweeper re-queues it only if the job is lost
@@ -133,7 +139,7 @@ public sealed class AppWebhookOutboxInterceptor(TimeProvider time) : SaveChanges
             var run = entry.Entity;
             if (AppWebhookEvents.ForRun(added, added ? null : status.OriginalValue, run.Status, run.Outcome) is { } type)
             {
-                occurred.Add(new Occurred(run.ProjectId, run.Id, null, type, run.Status.ToWire()));
+                occurred.Add(new Occurred(run.ProjectId, run.Id, null, type));
             }
         }
 
@@ -149,7 +155,7 @@ public sealed class AppWebhookOutboxInterceptor(TimeProvider time) : SaveChanges
             if ((added || status.IsModified)
                 && AppWebhookEvents.ForGate(added, added ? null : status.OriginalValue, entry.Entity.Status) is { } type)
             {
-                occurred.Add(new Occurred(entry.Entity.ProjectId, runId, entry.Entity.Id, type, null));
+                occurred.Add(new Occurred(entry.Entity.ProjectId, runId, entry.Entity.Id, type));
             }
         }
 
@@ -158,31 +164,78 @@ public sealed class AppWebhookOutboxInterceptor(TimeProvider time) : SaveChanges
 
     private sealed record RunState(string Status, string Stage);
 
+    private sealed record StoredRun(Guid ProjectId, GenericRunStatus Status, string Stage);
+
+    /// <summary>
+    /// §4.57: each run's derived status and stage as this save leaves them: its status (tracked, else stored), whether it
+    /// has a pending gate and a queued or running <c>stage.run</c> job, from this save's tracked gates and jobs and the
+    /// stored ones it doesn't touch (one query each).
+    /// </summary>
     private static async Task<Dictionary<Guid, RunState>> RunStatesAsync(TevrinDbContext db, List<Guid> runIds, CancellationToken cancellationToken)
     {
-        var states = new Dictionary<Guid, RunState>();
-        if (runIds.Count == 0)
-        {
-            return states;
-        }
-
+        var stored = new Dictionary<Guid, StoredRun>();
         foreach (var entry in db.ChangeTracker.Entries<PipelineRun>().Where(e => runIds.Contains(e.Entity.Id)))
         {
-            states[entry.Entity.Id] = new RunState(entry.Entity.Status.ToWire(), entry.Entity.CurrentStage);
+            stored[entry.Entity.Id] = new StoredRun(entry.Entity.ProjectId, entry.Entity.Status, entry.Entity.CurrentStage);
         }
 
-        var missing = runIds.Where(id => !states.ContainsKey(id)).Distinct().ToList();
+        var missing = runIds.Where(id => !stored.ContainsKey(id)).ToList();
         if (missing.Count > 0)
         {
             foreach (var r in await db.PipelineRuns.AsNoTracking()
                 .Where(r => missing.Contains(r.Id))
-                .Select(r => new { r.Id, r.Status, r.CurrentStage })
+                .Select(r => new { r.Id, r.ProjectId, r.Status, r.CurrentStage })
                 .ToListAsync(cancellationToken))
             {
-                states[r.Id] = new RunState(r.Status.ToWire(), r.CurrentStage);
+                stored[r.Id] = new StoredRun(r.ProjectId, r.Status, r.CurrentStage);
             }
         }
 
-        return states;
+        var pendingGates = await PendingGateRunsAsync(db, runIds, cancellationToken);
+        var activeJobs = await ActiveJobRunsAsync(db, [.. stored.Values.Select(r => (Guid?)r.ProjectId).Distinct()], cancellationToken);
+        return stored.ToDictionary(
+            r => r.Key,
+            r => new RunState(RunViewRules.DeriveStatus(r.Value.Status, pendingGates.Contains(r.Key), activeJobs.Contains(r.Key)).ToWire(), r.Value.Stage));
     }
+
+    private static async Task<HashSet<Guid>> PendingGateRunsAsync(TevrinDbContext db, List<Guid> runIds, CancellationToken cancellationToken)
+    {
+        var tracked = db.ChangeTracker.Entries<ApprovalGate>()
+            .Where(e => e.Entity.PipelineRunId is { } runId && runIds.Contains(runId))
+            .ToList();
+        var pending = tracked
+            .Where(e => e.State != EntityState.Deleted && e.Entity.Status == GateStatus.Pending)
+            .Select(e => e.Entity.PipelineRunId!.Value)
+            .ToHashSet();
+        var trackedIds = tracked.Select(e => e.Entity.Id).ToList();
+        List<Guid?> runs = [.. runIds.Select(id => (Guid?)id)];
+        foreach (var runId in await db.ApprovalGates.AsNoTracking()
+            .Where(g => runs.Contains(g.PipelineRunId) && g.Status == GateStatus.Pending && !trackedIds.Contains(g.Id))
+            .Select(g => g.PipelineRunId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken))
+        {
+            pending.Add(runId);
+        }
+
+        return pending;
+    }
+
+    private static async Task<HashSet<Guid>> ActiveJobRunsAsync(TevrinDbContext db, List<Guid?> projectIds, CancellationToken cancellationToken)
+    {
+        var tracked = db.ChangeTracker.Entries<Job>().Where(e => e.Entity.Type == EngineJobTypes.StageRun).ToList();
+        var payloads = tracked
+            .Where(e => e.State != EntityState.Deleted && IsActive(e.Entity.Status))
+            .Select(e => e.Entity.Payload)
+            .ToList();
+        var trackedIds = tracked.Select(e => e.Entity.Id).ToList();
+        payloads.AddRange(await db.Jobs.AsNoTracking()
+            .Where(j => projectIds.Contains(j.ProjectId) && j.Type == EngineJobTypes.StageRun
+                && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running) && !trackedIds.Contains(j.Id))
+            .Select(j => j.Payload)
+            .ToListAsync(cancellationToken));
+        return [.. payloads.Select(StageRunPayload.Parse).OfType<StageRunPayload>().Select(p => p.RunId)];
+    }
+
+    private static bool IsActive(JobStatus status) => status is JobStatus.Queued or JobStatus.Running;
 }

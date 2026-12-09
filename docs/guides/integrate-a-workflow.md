@@ -176,8 +176,10 @@ Expected: 201 with a `Location: /v1/runs/{runId}` header and the run:
 
 ```json
 { "id": "…", "workflow": "acme-triage", "pipeline": "acme-triage.triage", "version": "1.2.0", "subject": "tenant-17",
-  "status": "active", "currentStage": "…", "approvalMode": "advisory", "startedAt": "…", "completedAt": null }
+  "status": "running", "currentStage": "…", "approvalMode": "advisory", "startedAt": "…", "completedAt": null }
 ```
+
+`status` is derived from the run's work: `running` while a stage's job is queued or running, `waiting_on_gate` while a gate is pending, `waiting_on_input` while it needs an input, `active` between steps, then `completed`, `failed` or `cancelled`.
 
 | Field | Notes |
 | --- | --- |
@@ -199,7 +201,7 @@ Send `Idempotency-Key` (1 to 128 visible ASCII characters) so a retry after a ti
 | Active runs | 10 per app | 429 `QUOTA_EXCEEDED`, `reason` `activeRuns` |
 | Run starts | 1,000 per app per UTC day | 429 `QUOTA_EXCEEDED`, `reason` `dailyRuns` |
 | Workspaces | 10,000 per app per workflow | 429 `QUOTA_EXCEEDED`, `reason` `workspaces` |
-| Request body | 1 MB | 400 `VALIDATION` |
+| Request body | 1 MB | 413 with `errorCode` `VALIDATION` |
 
 ## Follow a run
 
@@ -400,7 +402,7 @@ Errors are problem details with an `errorCode`. Branch on `errorCode`, not on th
 | 403 | `INSUFFICIENT_SCOPE` | The token lacks `pack:<slug>` | Request a token with that scope. The `WWW-Authenticate` header names it |
 | 403 | `ACCESS_REVOKED` | The app's access ended: removed, blocked, the pack withdrawn, or the owner lost sight of the listing | Don't retry. Request access again in Tevrin, if the listing allows it |
 | 404 | `NOT_FOUND` | An unknown workflow, a workflow the app never had access to, a run in another app's workspace, or a missing version, gate or artefact | Check the id. The API gives the same answer for "unknown" and "not yours" |
-| 400 | `VALIDATION` | A malformed field: a bad subject, cursor, limit or body, or a body over 1 MB | Fix the field named in the error |
+| 400 | `VALIDATION` | A malformed field: a bad subject, cursor, limit or body. A body over 1 MB is 413 with this code | Fix the field named in the error |
 | 400 | `INPUT_INVALID` | An input fails its JSON Schema | Fix the input against the schema from the workflow description |
 | 400 | `INVALID_DECISION` | The reject or approve is not allowed for this gate | Read the `detail` and decide again |
 | 400 | `VARIANT_CHOICE_INVALID` | `choice` isn't one of the gate's variants | Send a listed variant |

@@ -27,6 +27,17 @@ public sealed record StageView(
     DateTimeOffset? ExitedAt,
     long? DurationMs);
 
+/// <summary>§4.57: when a run's derived status is a given one (<see cref="RunViewRules.ConditionFor"/>): its stored status
+/// is one of <see cref="Stored"/>, and it has a pending gate and an active job as stated (<c>null</c>: either).</summary>
+public sealed record DerivedStatusCondition(IReadOnlyList<GenericRunStatus> Stored, bool? HasPendingGate, bool? HasActiveJob)
+{
+    /// <summary>Whether a run with these facts matches (the in-memory form of the query filter).</summary>
+    public bool Matches(GenericRunStatus stored, bool hasPendingGate, bool hasActiveJob) =>
+        Stored.Contains(stored)
+        && (HasPendingGate is not { } gate || gate == hasPendingGate)
+        && (HasActiveJob is not { } job || job == hasActiveJob);
+}
+
 /// <summary>FR-300, §4.57: pure rules for the generic run views.</summary>
 public static class RunViewRules
 {
@@ -44,6 +55,28 @@ public static class RunViewRules
         }
 
         return hasPendingGate ? GenericRunStatus.WaitingOnGate : hasActiveJob ? GenericRunStatus.Running : GenericRunStatus.Active;
+    }
+
+    /// <summary>
+    /// §4.57, FR-493: the stored statuses and facts under which <see cref="DeriveStatus"/> gives <paramref name="wanted"/>,
+    /// so a list can filter by a derived status in its query: a run matches when its stored status is one of
+    /// <see cref="DerivedStatusCondition.Stored"/> and it has a pending gate and an active job as the condition says
+    /// (<c>null</c>: either).
+    /// </summary>
+    public static DerivedStatusCondition ConditionFor(GenericRunStatus wanted)
+    {
+        if (PipelineRunRules.IsFinal(wanted) || wanted == GenericRunStatus.WaitingOnInput)
+        {
+            return new DerivedStatusCondition([wanted], null, null);
+        }
+
+        GenericRunStatus[] live = [.. Enum.GetValues<GenericRunStatus>().Where(s => !PipelineRunRules.IsFinal(s) && s != GenericRunStatus.WaitingOnInput)];
+        return wanted switch
+        {
+            GenericRunStatus.WaitingOnGate => new DerivedStatusCondition(live, true, null),
+            GenericRunStatus.Running => new DerivedStatusCondition(live, false, true),
+            _ => new DerivedStatusCondition(live, false, false),
+        };
     }
 
     /// <summary>

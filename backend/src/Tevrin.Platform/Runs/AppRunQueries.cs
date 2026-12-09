@@ -1,6 +1,10 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Domain.Entities;
+using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Domain.Pipelines;
+using Tevrin.Engine.Runtime.Runs;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Platform.Domain.Runs;
 
@@ -10,6 +14,9 @@ namespace Tevrin.Platform.Runs;
 /// FR-490, FR-493, FR-500 (1.0.0, M103): reading an app's runs and workspaces. Every read is scoped to the app's
 /// workspaces, so a run of another app (or of no app) is never found: the consumer API's run routes answer 404 for it.
 /// Lists are newest first with a cursor: the last run id of the page (run ids are UUIDv7, ordered by their start).
+/// A run's status is the engine's derived one (§4.57, <see cref="RunViewRules.DeriveStatus"/>): <c>waiting_on_gate</c> with
+/// a pending gate, <c>running</c> with a queued or running <c>stage.run</c> job naming it (app runs are engine-controlled
+/// pack runs), and a status filter matches the derived status (<see cref="RunViewRules.ConditionFor"/>).
 /// </summary>
 public sealed class AppRunQueries(TevrinDbContext db)
 {
@@ -28,8 +35,15 @@ public sealed class AppRunQueries(TevrinDbContext db)
         .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>The run when it is in one of the app's workspaces.</summary>
-    public async Task<AppRunView?> FindAsync(Guid appId, Guid runId, CancellationToken cancellationToken) =>
-        (await Query(appId).Where(r => r.Id == runId).ToListAsync(cancellationToken)).Select(ToView).FirstOrDefault();
+    public async Task<AppRunView?> FindAsync(Guid appId, Guid runId, CancellationToken cancellationToken)
+    {
+        if ((await Query(appId).Where(r => r.Id == runId).ToListAsync(cancellationToken)).FirstOrDefault() is not { } row)
+        {
+            return null;
+        }
+
+        return ToView(row, await ActiveRunIdsAsync(appId, runId, cancellationToken));
+    }
 
     /// <summary>FR-493, FR-500: a page of the app's runs matching <paramref name="filter"/>, newest first.</summary>
     public async Task<AppRunPage> ListAsync(Guid appId, AppRunFilter filter, Guid? after, int size, CancellationToken cancellationToken)
@@ -46,9 +60,25 @@ public sealed class AppRunQueries(TevrinDbContext db)
             query = query.Where(r => r.Subject == subject);
         }
 
+        HashSet<Guid>? activeRuns = null;
         if (filter.Status is { } status)
         {
-            query = query.Where(r => r.Status == status);
+            // §4.57: the filter is on the derived status, in SQL: the stored statuses, the pending-gate subquery, and the
+            // runs with an active stage.run job (read once, before the page).
+            var condition = RunViewRules.ConditionFor(status);
+            var stored = condition.Stored.ToList();
+            query = query.Where(r => stored.Contains(r.Status));
+            if (condition.HasPendingGate is { } gate)
+            {
+                query = query.Where(r => r.PendingGate == gate);
+            }
+
+            if (condition.HasActiveJob is { } job)
+            {
+                activeRuns = await ActiveRunIdsAsync(appId, null, cancellationToken);
+                var ids = activeRuns.ToList();
+                query = job ? query.Where(r => ids.Contains(r.Id)) : query.Where(r => !ids.Contains(r.Id));
+            }
         }
 
         if (filter.Pipeline is { } pipeline)
@@ -77,7 +107,8 @@ public sealed class AppRunQueries(TevrinDbContext db)
         }
 
         var rows = await query.OrderByDescending(r => r.Id).Take(size + 1).ToListAsync(cancellationToken);
-        var items = rows.Take(size).Select(ToView).ToList();
+        activeRuns ??= rows.Count == 0 ? [] : await ActiveRunIdsAsync(appId, null, cancellationToken);
+        var items = rows.Take(size).Select(r => ToView(r, activeRuns)).ToList();
         return new AppRunPage(items, rows.Count > size ? items[^1].Id.ToString() : null);
     }
 
@@ -114,6 +145,25 @@ public sealed class AppRunQueries(TevrinDbContext db)
                 db.PipelineRuns.Count(r => r.ProjectId == w.ProjectId), w.CreatedAt))
             .ToListAsync(cancellationToken);
 
+    /// <summary>
+    /// §4.57: the app's runs with a queued or running <c>stage.run</c> job, as the engine counts an engine-controlled run's
+    /// activity (one query over the app's workspaces; narrowed to <paramref name="runId"/>'s jobs in SQL when given).
+    /// </summary>
+    private async Task<HashSet<Guid>> ActiveRunIdsAsync(Guid appId, Guid? runId, CancellationToken cancellationToken)
+    {
+        var jobs = db.Jobs.AsNoTracking().Where(j => j.Type == EngineJobTypes.StageRun
+            && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running)
+            && db.AppWorkspaces.Any(w => w.AppId == appId && w.ProjectId == j.ProjectId));
+        if (runId is { } id)
+        {
+            var mine = JsonSerializer.Serialize(new { runId = id });
+            jobs = jobs.Where(j => EF.Functions.JsonContains(j.Payload, mine));
+        }
+
+        var payloads = await jobs.Select(j => j.Payload).ToListAsync(cancellationToken);
+        return [.. payloads.Select(StageRunPayload.Parse).OfType<StageRunPayload>().Select(p => p.RunId)];
+    }
+
     private IQueryable<RunRow> Query(Guid appId) =>
         from r in db.PipelineRuns.AsNoTracking()
         join w in db.AppWorkspaces.AsNoTracking() on r.ProjectId equals w.ProjectId
@@ -134,6 +184,7 @@ public sealed class AppRunQueries(TevrinDbContext db)
             Version = v == null ? null : v.Version,
             Subject = w.Subject,
             Status = r.Status,
+            PendingGate = db.ApprovalGates.Any(g => g.PipelineRunId == r.Id && g.Status == GateStatus.Pending),
             PackStatus = r.PackStatus,
             CurrentStage = r.CurrentStage,
             Checkpoint = r.Checkpoint,
@@ -142,9 +193,9 @@ public sealed class AppRunQueries(TevrinDbContext db)
             CompletedAt = r.CompletedAt,
         };
 
-    private static AppRunView ToView(RunRow r) => new(
+    private static AppRunView ToView(RunRow r, HashSet<Guid> activeRuns) => new(
         r.Id, r.AppId, r.WorkspaceId, r.ProjectId, r.Slug, AppRunRules.PublicPipelineId(r.Slug, r.Official, r.PipelineKey), r.Version,
-        r.Subject, r.Status, r.PackStatus, r.CurrentStage, r.Checkpoint, r.ApprovalMode, r.StartedAt, r.CompletedAt);
+        r.Subject, RunViewRules.DeriveStatus(r.Status, r.PendingGate, activeRuns.Contains(r.Id)), r.PackStatus, r.CurrentStage, r.Checkpoint, r.ApprovalMode, r.StartedAt, r.CompletedAt);
 
     private sealed class RunRow
     {
@@ -168,7 +219,10 @@ public sealed class AppRunQueries(TevrinDbContext db)
 
         public string Subject { get; init; } = string.Empty;
 
+        /// <summary>The stored status; the view's is derived from it (§4.57).</summary>
         public GenericRunStatus Status { get; init; }
+
+        public bool PendingGate { get; init; }
 
         public string PackStatus { get; init; } = string.Empty;
 
