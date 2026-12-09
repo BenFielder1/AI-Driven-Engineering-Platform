@@ -2,7 +2,7 @@ import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 
 import { ApiError, detailValue } from "./api-error";
 import type { ErrorCode } from "./codes";
-import { contextualErrorMessages, messageFor, retryAfterContexts, type ErrorContext } from "./contexts";
+import { contextualErrorMessages, messageFor, rateLimitWaitContexts, retryAfterContexts, type ErrorContext } from "./contexts";
 import { composedTrackerCodes, connectionScopeMessage, trackerCopy, type TrackerCopyCode } from "./integrations";
 import { deploymentGroupInvalidMessage, withPlanDetail, withPlatform } from "./platform";
 import { rollbackBlockedMessage, stackIncompatibleMessage, stackProfileIncompleteMessage } from "./resources";
@@ -45,6 +45,11 @@ export function errorMessage(error: unknown, context?: ErrorContext): string {
   if (error instanceof ApiError) {
     if (error.errorCode === "RATE_LIMITED" && error.retryAfterSeconds) {
       const s = error.retryAfterSeconds;
+      // A context's own copy wins; those in `rateLimitWaitContexts` also name the Retry-After wait.
+      const override = context ? (contextualErrorMessages[context] as Partial<Record<ErrorCode, string>>).RATE_LIMITED : undefined;
+      if (override) {
+        return context && rateLimitWaitContexts.has(context) ? `${override} You can try again in ${waitCopy(s)}.` : override;
+      }
       return `Too many attempts. Try again in ${String(s)} second${s === 1 ? "" : "s"}.`;
     }
     if (error.errorCode === "GITHUB_RATE_LIMITED" && error.retryAfterSeconds) {

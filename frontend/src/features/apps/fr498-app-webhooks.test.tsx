@@ -1,11 +1,14 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { messageFor } from '../../lib/errors'
 import { seedAppWebhook, seedAppWebhookDelivery } from '../../mocks/handlers/app-webhooks'
 import { appsDb, seedApp } from '../../mocks/handlers/apps'
 import { seedUser, signInAs } from '../../mocks/handlers/auth'
+import { problem } from '../../mocks/handlers/problem'
+import { server } from '../../mocks/server'
 import { axeViolations } from '../../test/axe'
 import { renderRoute } from '../../test/render'
 import { webhookUrlProblem } from './webhook-model'
@@ -33,21 +36,25 @@ describe('FR-498: an app’s webhooks', () => {
     expect(webhookUrlProblem('https://example.com:443/h?a=1')).toBeNull()
   })
 
-  it('FR498_create: checks the form before sending, adds the webhook and shows its signing secret once with focus on it', async () => {
+  it('FR498_create_checks: an http URL and no events are refused before sending', async () => {
     const app = ownerWithApp()
     await renderRoute(`/apps/${app.id}/webhooks`)
     const user = userEvent.setup()
     const form = await screen.findByRole('form', { name: 'Add a webhook' })
     expect(await screen.findByText(/No webhooks yet/)).toBeInTheDocument()
-
-    await user.type(within(form).getByLabelText('URL'), 'http://example.com/hook')
+    fireEvent.change(within(form).getByLabelText('URL'), { target: { value: 'http://example.com/hook' } })
     await user.click(within(form).getByRole('button', { name: 'Add webhook' }))
     expect(within(form).getByLabelText('URL')).toHaveAccessibleDescription(/Use an https:\/\/ URL\./)
     expect(screen.getByText('Choose at least one event.')).toBeInTheDocument()
     expect(appsDb.webhooks).toHaveLength(0)
+  })
 
-    await user.clear(within(form).getByLabelText('URL'))
-    await user.type(within(form).getByLabelText('URL'), 'https://hooks.acme.test/tevrin')
+  it('FR498_create: adds the webhook and shows its signing secret once with focus on it', async () => {
+    const app = ownerWithApp()
+    await renderRoute(`/apps/${app.id}/webhooks`)
+    const user = userEvent.setup()
+    const form = await screen.findByRole('form', { name: 'Add a webhook' })
+    fireEvent.change(within(form).getByLabelText('URL'), { target: { value: 'https://hooks.acme.test/tevrin' } })
     await user.click(within(form).getByRole('checkbox', { name: /run\.completed/ }))
     await user.click(within(form).getByRole('checkbox', { name: /gate\.pending/ }))
     await user.click(within(form).getByRole('button', { name: 'Add webhook' }))
@@ -68,7 +75,6 @@ describe('FR-498: an app’s webhooks', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 2, name: 'Webhooks' })).toHaveFocus()
     })
-    expect(await axeViolations(screen.getByRole('region', { name: 'Webhooks' }))).toEqual([])
   })
 
   it('FR498_limit: at 5 webhooks the form gives way to the limit, and a 409 LIMIT_EXCEEDED from a race shows its copy', async () => {
@@ -125,7 +131,9 @@ describe('FR-498: an app’s webhooks', () => {
     seedAppWebhook(app.id, { url: 'https://hooks.acme.test/gone' })
     await renderRoute(`/apps/${app.id}/webhooks`)
     const user = userEvent.setup()
-    await user.click(within(await hookRegion('https://hooks.acme.test/gone')).getByRole('button', { name: /^Delete/ }))
+    const row = await hookRegion('https://hooks.acme.test/gone')
+    expect(await axeViolations(row)).toEqual([])
+    await user.click(within(row).getByRole('button', { name: /^Delete/ }))
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('https://hooks.acme.test/gone')
     await user.click(within(dialog).getByRole('button', { name: 'Delete webhook' }))
@@ -170,7 +178,10 @@ describe('FR-498: an app’s webhooks', () => {
     expect(within(deliveries).getByText('Pending')).toBeInTheDocument()
 
     await user.click(within(row).getByRole('button', { name: /^Send test/ }))
-    expect(await within(row).findByRole('alert')).toHaveTextContent(messageFor('RATE_LIMITED', 'appWebhookTest'))
+    // The context's copy wins over the generic Retry-After copy, and names the wait.
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      `${messageFor('RATE_LIMITED', 'appWebhookTest')} You can try again in 45 seconds.`,
+    )
 
     const paused = await hookRegion('https://hooks.acme.test/p')
     expect(within(paused).getByText('20 failed deliveries in a row')).toBeInTheDocument()
@@ -208,19 +219,36 @@ describe('FR-498: an app’s webhooks', () => {
     expect(appsDb.deliveryQueries.at(-1)?.cursor).toBeTruthy()
   })
 
-  it('FR498_not_owner: an admin reading another user’s app sees no webhooks, and the overview has no link; the owner’s has one', async () => {
+  it('FR498_not_owner: an admin reading another user’s app gets no Webhooks link or list, and no webhook request is made; the owner gets the link', async () => {
+    let webhookCalls = 0
+    server.use(
+      http.get('*/api/apps/:appId/webhooks', () => {
+        webhookCalls += 1
+        return problem(404, 'NOT_FOUND', 'The app was not found.')
+      }),
+    )
     const other = seedUser({ name: 'Grace' })
     signInAs({ systemRole: 'admin', name: 'Ada' })
     const app = seedApp({ name: 'Grace bot', ownerId: other.id })
     seedAppWebhook(app.id, { url: 'https://hooks.acme.test/secret' })
-    const first = await renderRoute(`/apps/${app.id}/webhooks`)
+    const overview = await renderRoute(`/apps/${app.id}`)
+    expect(await screen.findByRole('region', { name: 'Credentials and endpoints' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByText(/^Loading\b/)).not.toBeInTheDocument()
+    })
+    expect(screen.queryByRole('link', { name: 'Manage webhooks' })).not.toBeInTheDocument()
+    overview.unmount()
+
+    const page = await renderRoute(`/apps/${app.id}/webhooks`)
     expect(await screen.findByText("Only the app's owner manages its webhooks")).toBeInTheDocument()
     expect(screen.queryByText('https://hooks.acme.test/secret')).not.toBeInTheDocument()
-    first.unmount()
+    expect(webhookCalls).toBe(0)
+    page.unmount()
 
     const mine = ownerWithApp()
     await renderRoute(`/apps/${mine.id}`)
     const section = await screen.findByRole('region', { name: 'Webhooks' })
     expect(within(section).getByRole('link', { name: 'Manage webhooks' })).toHaveAttribute('href', `/apps/${mine.id}/webhooks`)
   })
+
 })

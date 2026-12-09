@@ -119,7 +119,7 @@ export const marketplaceContextMessages = {
   },
   /** POST /api/apps/{appId}/webhooks/{id}/test (FR-498, D-1.0.0-64). */
   appWebhookTest: {
-    RATE_LIMITED: "A test delivery from the last minute is still on its way. Wait a minute, then send another.",
+    RATE_LIMITED: "A test delivery from the last minute is still on its way. Send another once it has had a minute.",
     CONFLICT: "This webhook is paused, so it can't be tested. Resume it first.",
     NOT_FOUND: "This webhook no longer exists. The list now shows the current webhooks.",
   },

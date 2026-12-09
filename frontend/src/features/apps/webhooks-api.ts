@@ -88,7 +88,12 @@ export function useTestAppWebhook(appId: string) {
   return useMutation({
     mutationFn: async (webhookId: string) =>
       unwrap(await api.POST('/api/apps/{appId}/webhooks/{webhookId}/test', { params: { path: { appId, webhookId } } })),
-    onSuccess: (_delivery, webhookId) => queryClient.invalidateQueries({ queryKey: appWebhookKeys.deliveries(appId, webhookId) }),
+    // A 409 (paused elsewhere) or 404 (deleted) means the list is stale too.
+    onSettled: (_delivery, _error, webhookId) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: appWebhookKeys.list(appId), exact: true }),
+        queryClient.invalidateQueries({ queryKey: appWebhookKeys.deliveries(appId, webhookId) }),
+      ]),
   })
 }
 

@@ -192,7 +192,7 @@ export const appWebhookHandlers = [
     const recent = appsDb.webhookDeliveries.some(
       (d) => d.webhookId === hook.id && d.eventType === 'ping' && d.status === 'pending' && Date.now() - Date.parse(d.createdAt) < 60_000,
     )
-    if (recent) return problem(429, 'RATE_LIMITED', 'A test delivery is already on its way. Try again in a minute.')
+    if (recent) return problem(429, 'RATE_LIMITED', 'A test delivery is already on its way. Try again in a minute.', { headers: { 'Retry-After': '45' } })
     const ping = seedAppWebhookDelivery(hook, {
       eventType: 'ping', runId: null, status: 'pending', attempts: 0, lastStatusCode: null, deliveredAt: null, createdAt: new Date().toISOString(),
     })

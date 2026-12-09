@@ -31,6 +31,9 @@ export const retryAfterContexts: ReadonlySet<ErrorContext> = new Set<ErrorContex
   "detectStackBitbucket",
 ]);
 
+/** Contexts whose RATE_LIMITED copy is followed by the Retry-After wait when the API sends one (FR-498 test pings). */
+export const rateLimitWaitContexts: ReadonlySet<ErrorContext> = new Set<ErrorContext>(["appWebhookTest"]);
+
 /** Copy for a code, preferring the context's override. */
 export function messageFor(code: ErrorCode, context?: ErrorContext): string {
   const overrides: Partial<Record<ErrorCode, string>> | undefined = context
