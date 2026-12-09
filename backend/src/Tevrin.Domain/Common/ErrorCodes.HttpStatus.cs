@@ -92,6 +92,7 @@ public static partial class ErrorCodes
         [ProjectKindMismatch] = 409,
         [LimitExceeded] = 409,
         [AppDisabled] = 403,
+        [InsufficientScope] = 403,
         [PackSlugTaken] = 409,
         [PackInvalid] = 409,
         [PackVersionUnavailable] = 409,

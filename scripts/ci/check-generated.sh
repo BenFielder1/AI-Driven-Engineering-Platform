@@ -5,6 +5,7 @@
 # Usage: scripts/ci/check-generated.sh [target|path]...
 #   (no args)  all generated artefacts (same as: contract client)
 #   contract   backend/openapi/api.json        regenerate: dotnet build backend/src/Tevrin.Api
+#              backend/openapi/consumer-api.json  regenerate: dotnet build backend/src/Tevrin.ConsumerApi (FR-496)
 #   client     frontend/src/api/generated/     regenerate: npm --prefix frontend run gen:api
 #   all        both of the above
 #   <path>     any other repo-relative path, checked as-is
@@ -20,8 +21,9 @@ hints=()
 add_target() {
   case "$1" in
     contract)
-      paths+=("backend/openapi/api.json")
+      paths+=("backend/openapi/api.json" "backend/openapi/consumer-api.json")
       hints+=("contract: run 'dotnet build backend/src/Tevrin.Api' and commit backend/openapi/api.json")
+      hints+=("contract: run 'dotnet build backend/src/Tevrin.ConsumerApi' and commit backend/openapi/consumer-api.json (FR-496)")
       ;;
     client)
       paths+=("frontend/src/api/generated")
@@ -32,7 +34,7 @@ add_target() {
       add_target client
       ;;
     -h | --help)
-      sed -n '2,12p' "${BASH_SOURCE[0]}"
+      sed -n '2,13p' "${BASH_SOURCE[0]}"
       exit 0
       ;;
     *)

@@ -54,6 +54,7 @@ backend/
   src/Tevrin.Engine.Domain/   pure engine: definition model, validator, hash, `PipelineStateMachine`, cascade, gate and artifact rules
   src/Tevrin.Engine.Runtime/  YAML loader, pipeline registry, job queue, LLM providers, artifact store, gates, notifications, run log, `AgentStageRunner`
   src/Tevrin.Engine.Api/      generic endpoints (definitions, pipeline runs, timeline, replay, gate inbox) and hub events
+  src/Tevrin.ConsumerApi/     consumer API host (1.0.0): `/v1/*` for developer apps, access tokens validated locally (OpenIddict Validation), the §4.111 filter; contract `openapi/consumer-api.json`; `TEVRIN_HOST=consumer`, dev port 5082
   src/Tevrin.Hosting/         shared host setup: JSON console logging with the redacted request scope, OpenTelemetry, ProblemDetails with errorCode, forwarded headers, health endpoints, options validation, security headers; references no Tevrin project
   src/Tevrin.Platform.Domain/ pure platform rules (§4.103–§4.115): developer apps, initial access tokens, RFC 7591 registration profile, pack scopes; references `Tevrin.Engine.Domain` only (architecture test `PlatformDependencyTests`)
   src/Tevrin.Platform/        platform services shared by the API and auth hosts (`DeveloperAppStore`, `AddTevrinDeveloperApps()`); references `Tevrin.Platform.Domain`, `Tevrin.Engine.Runtime`, `Tevrin.Infrastructure`

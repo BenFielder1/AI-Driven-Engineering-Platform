@@ -25,8 +25,9 @@ public sealed partial class Fr434ErrorCodeTableTests
         // FR-466 PACK_INVALID; FR-462 IMPORT_INVALID; FR-456 TOOL_CALL_BLOCKED and TOOL_RESPONSE_TOO_LARGE; FR-455 SECRET_REQUIRED;
         // FR-510/FR-521 (PR 4) FORMULA_EVAL and FORMULA_LIMIT; FR-516 FETCH_NOT_FOUND and FETCH_UNAVAILABLE; FR-479/FR-481
         // (PR 6) VERSION_INVALID and VERSION_NOT_GREATER (moved from the host table) and PACK_VERSION_UNAVAILABLE; FR-486/FR-487
-        // (M102) PACK_NOT_LISTED, ACCESS_BLOCKED and ACCESS_REVOKED.
-        Assert.Equal(52, engine.Count);
+        // (M102) PACK_NOT_LISTED, ACCESS_BLOCKED and ACCESS_REVOKED; FR-490 (M103) APP_DISABLED (moved from the host table) and
+        // INSUFFICIENT_SCOPE, which the pure §4.111 decision returns.
+        Assert.Equal(54, engine.Count);
         Assert.All(engine, e => Assert.Equal(e.Value, host.GetValueOrDefault(e.Key)));
     }
 

@@ -408,7 +408,10 @@ public static partial class ErrorCodes
     public const string LimitExceeded = EngineErrorCodes.LimitExceeded;
 
     /// <summary>FR-473, §4.111, §6 (403): the developer app is disabled or deleted (the consumer API's check 2).</summary>
-    public const string AppDisabled = "APP_DISABLED";
+    public const string AppDisabled = EngineErrorCodes.AppDisabled;
+
+    /// <summary>FR-490, §4.111, §6 (403): the access token lacks the workflow's scope (the consumer API's check 5).</summary>
+    public const string InsufficientScope = EngineErrorCodes.InsufficientScope;
 
     /// <summary>FR-479, §4.103, §6 (409): the pack slug is in use or reserved.</summary>
     public const string PackSlugTaken = EngineErrorCodes.PackSlugTaken;

@@ -1,0 +1,652 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Tevrin consumer API",
+    "description": "Start and follow Tevrin workflows from your own software. Authenticate with an access token from the client credentials grant at the token URL, requesting each workflow's scope pack:<slug>.",
+    "version": "v1"
+  },
+  "paths": {
+    "/health/live": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Liveness: the process is up. No dependency checks.",
+        "operationId": "GetHealthLive",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness: the database is reachable, all EF Core migrations are applied and the official packs loaded.",
+        "operationId": "GetHealthReady",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows": {
+      "get": {
+        "tags": [
+          "Workflows"
+        ],
+        "summary": "FR-491: the workflows this app has active access to (an active grant, the pack not withdrawn, the listing still visible to the app's owner), in title order.",
+        "operationId": "ListWorkflows",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/workflows/{slug}": {
+      "get": {
+        "tags": [
+          "Workflows"
+        ],
+        "summary": "FR-491: one version of a workflow (the latest published, or ?version=): per pipeline its id, triggers, approval modes, inputs with their JSON Schemas, gates and outputs; and the secrets this app may or must provide, with their hosts and whether it has set them (never a value). 404 NOT_FOUND for a workflow the app has never had access to, or a version that isn't published.",
+        "operationId": "GetWorkflow",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthCheckEntry": {
+        "required": [
+          "name",
+          "status",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthState"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "HealthResponse": {
+        "required": [
+          "status",
+          "checks"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HealthState"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HealthCheckEntry"
+            }
+          }
+        }
+      },
+      "HealthState": {
+        "enum": [
+          "Healthy",
+          "Degraded",
+          "Unhealthy"
+        ]
+      },
+      "JsonElement": { },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "description": "Stable UPPER_SNAKE error code (UNAUTHENTICATED, APP_DISABLED, INSUFFICIENT_SCOPE, ACCESS_REVOKED, NOT_FOUND, RATE_LIMITED, …)."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "Trace id for correlating the error with server logs."
+          }
+        }
+      },
+      "WorkflowDto": {
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "official",
+          "scope",
+          "version",
+          "latestVersion",
+          "versions",
+          "pipelines",
+          "secrets"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "official": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowPipelineDto"
+            }
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowSecretDto"
+            }
+          }
+        },
+        "description": "FR-491: one version of a workflow. `version` is the one described (the latest unless `?version=` chose\nanother), `versions` the available ones, highest first. Each pipeline lists what a run needs; `secrets` are the\nones this app may (`either`) or must (`consumer`) provide, with the hosts each is sent to and whether this app\nhas set a value confirmed for them. No value is ever returned."
+      },
+      "WorkflowGateDto": {
+        "required": [
+          "stage",
+          "stageTitle",
+          "type",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "stageTitle": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-491: a gate a run pauses at: the stage it is on, its type and description."
+      },
+      "WorkflowInputDto": {
+        "required": [
+          "key",
+          "title",
+          "format",
+          "schema"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "schema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "FR-491: an input artefact a run may be given: its key, title, format (`json` or `markdown`) and, for a\n    `json` one, its JSON Schema (`null` when it has none)."
+      },
+      "WorkflowListDto": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowSummaryDto"
+            }
+          }
+        },
+        "description": "FR-491: the workflows the app has active access to."
+      },
+      "WorkflowOutputDto": {
+        "required": [
+          "key",
+          "title",
+          "format"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          }
+        },
+        "description": "FR-491: an artefact the pipeline produces."
+      },
+      "WorkflowPipelineDto": {
+        "required": [
+          "id",
+          "key",
+          "title",
+          "triggers",
+          "approvalModes",
+          "defaultApprovalMode",
+          "inputs",
+          "gates",
+          "outputs"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "approvalModes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultApprovalMode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowInputDto"
+            }
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowGateDto"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowOutputDto"
+            }
+          }
+        },
+        "description": "FR-491: a pipeline of the version. `id` is what a run names (`&lt;slug&gt;.&lt;key&gt;` for a published user pack,\nD-1.0.0-60; the pipeline id for an official pack). `triggers`: `manual`, `schedule`, `webhook`.\n`approvalModes`: `strict`, `advisory`, `autonomous`."
+      },
+      "WorkflowSecretDto": {
+        "required": [
+          "name",
+          "description",
+          "providedBy",
+          "hosts",
+          "set",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providedBy": {
+            "type": "string"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "set": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "description": "FR-491, FR-523: a secret this app may or must provide. `providedBy`: `either` or `consumer`.\n    `state`: `not_set`, `set` or `needs_confirming` (a value is stored but this version sends it to a\n    host the owner hasn't confirmed); `set` is `state == \"set\"`."
+      },
+      "WorkflowSummaryDto": {
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "official",
+          "scope",
+          "latestVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "official": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-491: a workflow the app may use: its slug, title, listing summary, whether it is an official pack, its scope\n    (`pack:&lt;slug&gt;`, to request in the token) and its latest published version."
+      }
+    },
+    "securitySchemes": {
+      "oauth2": {
+        "type": "oauth2",
+        "description": "OAuth 2 client credentials (RFC 6749 §4.4) from the Tevrin auth server. Request the scope pack:<slug> of each workflow the app has access to. Send the access token as Authorization: Bearer <token>.",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "https://auth.tevrin.dev/connect/token",
+            "scopes": { }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Health"
+    },
+    {
+      "name": "Workflows"
+    }
+  ]
+}

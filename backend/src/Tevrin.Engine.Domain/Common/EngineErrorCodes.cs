@@ -103,6 +103,12 @@ public static class EngineErrorCodes
     /// revoked, or the pack withdrawn).</summary>
     public const string AccessRevoked = "ACCESS_REVOKED";
 
+    /// <summary>FR-473, §4.111, §6 (403, 1.0.0): the developer app is disabled or deleted (the consumer API's check 2).</summary>
+    public const string AppDisabled = "APP_DISABLED";
+
+    /// <summary>FR-490, §4.111, §6 (403, 1.0.0): the access token lacks the workflow's scope <c>pack:&lt;slug&gt;</c>.</summary>
+    public const string InsufficientScope = "INSUFFICIENT_SCOPE";
+
     /// <summary>FR-466, FR-479, §6 (409, 1.0.0): the pack has validation errors, so it can't run or be published; the
     /// details list the diagnostics.</summary>
     public const string PackInvalid = "PACK_INVALID";

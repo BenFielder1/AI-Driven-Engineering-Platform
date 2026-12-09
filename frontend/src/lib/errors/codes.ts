@@ -147,6 +147,8 @@ export const errorMessages = {
   PACK_NOT_LISTED: "This workflow isn't accepting new apps.",
   ACCESS_BLOCKED: "The publisher has blocked this app.",
   ACCESS_REVOKED: "This app no longer has access to the workflow.",
+  // 1.0.0 §6, FR-490, §4.111 (403, consumer API only): the access token lacks the workflow's scope pack:<slug>.
+  INSUFFICIENT_SCOPE: "The access token doesn't include this workflow's scope.",
   // §6 "(API only)": returned to webhook callers (FR-337, §4.72), never shown in the app. The copy is for completeness.
   WEBHOOK_SIGNATURE_INVALID: "The webhook signature is missing, invalid or stale.",
   WEBHOOK_REPLAY: "This webhook delivery was already received.",

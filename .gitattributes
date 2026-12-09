@@ -4,6 +4,7 @@
 *.{png,jpg,jpeg,gif,ico,webp,woff,woff2,pfx,snk} binary
 # Generated files: collapse in diffs
 backend/openapi/api.json linguist-generated=true
+backend/openapi/consumer-api.json linguist-generated=true
 frontend/src/api/generated/** linguist-generated=true
 backend/src/Tevrin.Infrastructure/Migrations/*.Designer.cs linguist-generated=true
 backend/src/Tevrin.Infrastructure/Migrations/TevrinDbContextModelSnapshot.cs linguist-generated=true
