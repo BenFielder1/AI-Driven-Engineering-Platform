@@ -159,6 +159,11 @@ describe('FR-483, FR-484: admin actions', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Mark raj@acme.test verified' })).not.toBeInTheDocument()
     })
+    // The button is gone: focus is on its cell, which now says Verified.
+    await waitFor(() => {
+      expect(document.activeElement).toHaveTextContent('Verified')
+    })
+    expect(document.activeElement).not.toBe(document.body)
     expect(authDb.users.find((u) => u.email === 'raj@acme.test')?.emailVerified).toBe(true)
   })
 

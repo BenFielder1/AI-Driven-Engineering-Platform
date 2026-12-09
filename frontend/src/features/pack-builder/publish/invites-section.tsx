@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Alert } from '../../../components/ui/alert'
@@ -8,6 +8,7 @@ import { ErrorState } from '../../../components/ui/states'
 import { TextAreaField } from '../../../components/ui/textarea-field'
 import { Section } from '../../../engine/pages/run-states'
 import { errorMessage, isApiError } from '../../../lib/errors'
+import { keyedElement, neighbourOf } from '../../../lib/focus-target'
 import { formatDateTime, formatNumber } from '../../../lib/format'
 import { Loading } from '../builder-common'
 import { useAddInvites, usePackInvites, useRemoveInvite } from './publish-api'
@@ -87,6 +88,9 @@ export function InvitesSection({ projectId, isPublic }: { projectId: string; isP
   const invites = usePackInvites(projectId, true)
   const remove = useRemoveInvite(projectId)
   const [confirming, setConfirming] = useState<string | null>(null)
+  const container = useRef<HTMLDivElement>(null)
+  /** Focus after a removal: the next (or previous) address's Remove button, else the invite box. */
+  const fallback = useRef<HTMLElement | null>(null)
 
   let body
   if (invites.isPending) {
@@ -96,7 +100,7 @@ export function InvitesSection({ projectId, isPublic }: { projectId: string; isP
   } else {
     const count = invites.data.length
     body = (
-      <div className="flex flex-col gap-4">
+      <div ref={container} className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
           An invited person sees the private listing once their account&apos;s email is verified. Only Owners of this project see
           these addresses. When this server can send email, each new address gets one notice with the listing&apos;s link.
@@ -123,6 +127,7 @@ export function InvitesSection({ projectId, isPublic }: { projectId: string; isP
                 <Button
                   variant="ghost"
                   aria-label={`Remove ${invite.email}`}
+                  data-focus-key={`remove:${invite.email}`}
                   onClick={() => {
                     setConfirming(invite.email)
                   }}
@@ -143,6 +148,7 @@ export function InvitesSection({ projectId, isPublic }: { projectId: string; isP
       {body}
       <ConfirmDialog
         open={confirming !== null}
+        fallbackFocusRef={fallback}
         title={confirming ? `Remove ${confirming}?` : ''}
         confirmLabel="Remove"
         pendingLabel="Removing…"
@@ -156,8 +162,12 @@ export function InvitesSection({ projectId, isPublic }: { projectId: string; isP
             return
           }
           const email = confirming
+          const emails = invites.data?.map((i) => i.email) ?? []
+          const next = neighbourOf(emails, emails.indexOf(email))
           remove.mutate(email, {
             onSuccess: () => {
+              // The last address leaves the list with it, so then the invite box takes focus.
+              fallback.current = keyedElement(container.current, next === null ? null : `remove:${next}`) ?? document.getElementById('invite-emails')
               setConfirming(null)
               toast.success(`${email} removed.`)
             },

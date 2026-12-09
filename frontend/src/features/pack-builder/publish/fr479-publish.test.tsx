@@ -148,6 +148,10 @@ describe('FR-481: withdraw', () => {
     expect(dialog).toHaveTextContent('New runs of this version are refused.')
     await user.click(within(dialog).getByRole('button', { name: 'Withdraw version' }))
     expect(await region('Versions').findByText('Withdrawn')).toBeInTheDocument()
+    // Its Withdraw button has gone: focus stays on the version's row.
+    await waitFor(() => {
+      expect(region('Versions').getByText('Withdrawn').closest('li')).toHaveFocus()
+    })
   })
 
   it('FR481_withdraw_restore: withdrawing the pack (confirmed) shows Withdrawn; restoring brings it back unlisted', async () => {
@@ -263,6 +267,17 @@ describe('FR-482: the invite list', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
     await waitFor(() => {
       expect(within(invites).getByText('1 of 200 addresses invited')).toBeInTheDocument()
+    })
+    // The removed row's button is gone: focus moves to the neighbouring address's Remove button, not to <body>.
+    await waitFor(() => {
+      expect(within(invites).getByRole('button', { name: 'Remove ana@acme.test' })).toHaveFocus()
+    })
+
+    // Removing the last address leaves no list: focus goes to the invite box.
+    await user.click(within(invites).getByRole('button', { name: 'Remove ana@acme.test' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => {
+      expect(within(invites).getByLabelText('Email addresses')).toHaveFocus()
     })
   })
 

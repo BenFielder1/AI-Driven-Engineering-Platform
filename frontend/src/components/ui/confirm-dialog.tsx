@@ -15,6 +15,8 @@ interface ConfirmDialogProps {
   confirmDisabled?: boolean
   /** Element to focus on open instead of Cancel (e.g. a confirmation input). */
   initialFocusRef?: RefObject<HTMLElement | null>
+  /** Element to focus on close when the opener has left the page (e.g. its row was removed). */
+  fallbackFocusRef?: RefObject<HTMLElement | null>
   onConfirm: () => void
   onCancel: () => void
 }
@@ -33,6 +35,7 @@ export function ConfirmDialog({
   destructive = false,
   confirmDisabled = false,
   initialFocusRef,
+  fallbackFocusRef,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -44,6 +47,7 @@ export function ConfirmDialog({
       title={title}
       description={children}
       initialFocusRef={initialFocusRef ?? cancelRef}
+      fallbackFocusRef={fallbackFocusRef}
       busy={pending}
       onClose={onCancel}
       className="sm:max-w-md"

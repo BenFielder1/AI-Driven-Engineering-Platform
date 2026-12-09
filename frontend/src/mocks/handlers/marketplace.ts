@@ -30,12 +30,39 @@ export const marketDb = {
   requests: [] as URL[],
   /** Publishing state by user pack id. */
   publishing: new Map<string, Publishing>(),
+  /**
+   * §4.108 for private listings, by pack id: the invited addresses. A private listing with an entry is seen only by an
+   * admin or an account whose verified email is invited (trimmed, case-insensitive); one without is seeded as visible.
+   */
+  invites: new Map<string, string[]>(),
+}
+
+/** §4.108, as far as the mocks model it: whether the signed-in user may see `listing` (else browse omits it, detail 404s). */
+function maySee(listing: ListingDetail): boolean {
+  const invited = marketDb.invites.get(listing.listing.packId)
+  if (listing.listing.visibility === 'public' || invited === undefined) {
+    return true
+  }
+  const user = currentUser()
+  if (!user) {
+    return false
+  }
+  const email = user.email.trim().toLowerCase()
+  return user.systemRole === 'admin' || (user.emailVerified === true && invited.some((e) => e.trim().toLowerCase() === email))
 }
 
 export function resetMarketDb() {
   marketDb.listings = []
   marketDb.requests = []
   marketDb.publishing = new Map()
+  marketDb.invites = new Map()
+}
+
+/** Seeds a private listing with its invite list, so §4.108 decides who sees it. */
+export function seedPrivateListing(invited: string[], overrides: Partial<Schemas['MarketplaceListingDto']> = {}): ListingDetail {
+  const listing = seedListing({ visibility: 'private', seenAs: 'invited', ...overrides })
+  marketDb.invites.set(listing.listing.packId, invited)
+  return listing
 }
 
 /** Seeds a visible listing (public, listed, user-published unless overridden). */
@@ -167,7 +194,7 @@ export const marketplaceHandlers = [
     const page = Number(q.get('page') ?? '1')
     const limit = Number(q.get('limit') ?? '20')
     const items = marketDb.listings
-      .filter((l) => l.status === 'listed')
+      .filter((l) => l.status === 'listed' && maySee(l))
       .map((l) => l.listing)
       .filter((l) => !search || [l.title, l.summary, ...l.tags].some((t) => t.toLowerCase().includes(search)))
       .filter((l) => !filter || (filter === 'official' ? l.official : filter === 'public' ? l.visibility === 'public' : l.seenAs === 'invited'))
@@ -181,14 +208,14 @@ export const marketplaceHandlers = [
   }),
   // FR-480, FR-485: a listing's page (404 when the caller may not see it).
   http.get('*/api/marketplace/:slug', ({ params }) => {
-    const found = marketDb.listings.find((l) => l.listing.slug === params.slug)
-    return found ? HttpResponse.json(found) : problem(404, 'NOT_FOUND', 'The listing was not found.')
+    const found = marketDb.listings.find((l) => l.listing.slug === params.slug && maySee(l))
+    return found ? HttpResponse.json<ListingDetail>(found) : problem(404, 'NOT_FOUND', 'The listing was not found.')
   }),
 
   // FR-479: versions.
   http.get('*/api/engine-projects/:id/pack/versions', ({ request, params }) => {
     const r = packAccess(params.id, request, false)
-    return r instanceof Response ? r : HttpResponse.json(stateOf(r.pack).versions)
+    return r instanceof Response ? r : HttpResponse.json<Schemas['PackVersionDto'][]>(stateOf(r.pack).versions)
   }),
   http.post('*/api/engine-projects/:id/pack/versions', async ({ request, params }) => {
     const r = ownerPack(params.id, request)
@@ -245,7 +272,7 @@ export const marketplaceHandlers = [
       latestVersion: version,
       detail: derivedDetail(r.pack, r.pack.slug),
     }
-    return HttpResponse.json(published, { status: 201 })
+    return HttpResponse.json<Schemas['PackVersionDto']>(published, { status: 201 })
   }),
   http.post('*/api/engine-projects/:id/pack/versions/:version/withdraw', ({ request, params }) => {
     const r = ownerPack(params.id, request)
@@ -260,7 +287,7 @@ export const marketplaceHandlers = [
       return problem(409, 'CONFLICT', 'The version is already withdrawn.')
     }
     found.state = 'withdrawn'
-    return HttpResponse.json(found)
+    return HttpResponse.json<Schemas['PackVersionDto']>(found)
   }),
 
   // FR-481: withdraw and restore the pack.
@@ -283,13 +310,13 @@ export const marketplaceHandlers = [
       version: state.listing.version + 1,
       updatedAt: now(),
     }
-    return HttpResponse.json(state.listing)
+    return HttpResponse.json<Schemas['PackListingDto']>(state.listing)
   }),
 
   // FR-480: the listing.
   http.get('*/api/engine-projects/:id/pack/listing', ({ request, params }) => {
     const r = packAccess(params.id, request, false)
-    return r instanceof Response ? r : HttpResponse.json({ ...stateOf(r.pack).listing, slug: r.pack.slug })
+    return r instanceof Response ? r : HttpResponse.json<Schemas['PackListingDto']>({ ...stateOf(r.pack).listing, slug: r.pack.slug })
   }),
   http.put('*/api/engine-projects/:id/pack/listing', async ({ request, params }) => {
     const r = ownerPack(params.id, request)
@@ -328,7 +355,7 @@ export const marketplaceHandlers = [
       version: state.listing.version + 1,
       updatedAt: now(),
     }
-    return HttpResponse.json({ ...state.listing, slug: r.pack.slug })
+    return HttpResponse.json<Schemas['PackListingDto']>({ ...state.listing, slug: r.pack.slug })
   }),
 
   // FR-482: the invite list (Owners only).
@@ -337,7 +364,7 @@ export const marketplaceHandlers = [
     if (r instanceof Response) {
       return r
     }
-    return isOwner(r.a.level) ? HttpResponse.json(stateOf(r.pack).invites) : problem(403, 'FORBIDDEN', 'Only project Owners see the invite list.')
+    return isOwner(r.a.level) ? HttpResponse.json<Schemas['PackInviteDto'][]>(stateOf(r.pack).invites) : problem(403, 'FORBIDDEN', 'Only project Owners see the invite list.')
   }),
   http.post('*/api/engine-projects/:id/pack/invites', async ({ request, params }) => {
     const r = ownerPack(params.id, request)
@@ -359,7 +386,7 @@ export const marketplaceHandlers = [
       ...state.invites,
       ...added.map((email) => ({ email, addedAt: now(), addedBy: user?.id ?? null, addedByName: user?.name ?? null })),
     ]
-    return HttpResponse.json(state.invites)
+    return HttpResponse.json<Schemas['PackInviteDto'][]>(state.invites)
   }),
   http.delete('*/api/engine-projects/:id/pack/invites/:email', ({ request, params }) => {
     const r = ownerPack(params.id, request)

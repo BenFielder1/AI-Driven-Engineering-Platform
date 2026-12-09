@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Badge } from '../../../components/ui/badge'
@@ -8,6 +8,7 @@ import { ErrorState } from '../../../components/ui/states'
 import { MarkdownView } from '../../../engine/markdown/markdown-view'
 import { Section } from '../../../engine/pages/run-states'
 import { errorMessage } from '../../../lib/errors'
+import { keyedElement } from '../../../lib/focus-target'
 import { formatDateTime } from '../../../lib/format'
 import { Loading } from '../builder-common'
 import { usePackVersions, useWithdrawVersion, type PackVersion } from './publish-api'
@@ -15,7 +16,8 @@ import { PublishForm } from './publish-form'
 
 function VersionItem({ version, owner, onWithdraw }: { version: PackVersion; owner: boolean; onWithdraw: () => void }) {
   return (
-    <li className="flex flex-col gap-2 p-3">
+    // Focusable (not tabbable) so focus can land here once its Withdraw button has gone.
+    <li tabIndex={-1} data-focus-key={`version:${version.version}`} className="flex flex-col gap-2 p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{version.version}</span>
         {version.state === 'withdrawn' ? <Badge tone="warning">Withdrawn</Badge> : <Badge tone="success">Published</Badge>}
@@ -55,6 +57,9 @@ export function VersionsSection({ projectId, packTitle, slug, owner }: { project
   const versions = usePackVersions(projectId)
   const withdraw = useWithdrawVersion(projectId)
   const [confirming, setConfirming] = useState<string | null>(null)
+  const container = useRef<HTMLDivElement>(null)
+  /** After a withdrawal the button is gone (the version isn't published any more): focus goes to its row. */
+  const fallback = useRef<HTMLElement | null>(null)
 
   let body
   if (versions.isPending) {
@@ -63,7 +68,7 @@ export function VersionsSection({ projectId, packTitle, slug, owner }: { project
     body = <ErrorState error={versions.error} onRetry={() => void versions.refetch()} title="The versions couldn't load" />
   } else {
     body = (
-      <div className="flex flex-col gap-4">
+      <div ref={container} className="flex flex-col gap-4">
         {versions.data.length === 0 ? (
           <p className="text-sm text-muted-foreground">Not published yet. {owner ? 'Publish the first version below.' : 'Only project Owners publish.'}</p>
         ) : (
@@ -90,6 +95,7 @@ export function VersionsSection({ projectId, packTitle, slug, owner }: { project
       {body}
       <ConfirmDialog
         open={confirming !== null}
+        fallbackFocusRef={fallback}
         title={confirming ? `Withdraw version ${confirming}?` : ''}
         confirmLabel="Withdraw version"
         pendingLabel="Withdrawing…"
@@ -105,6 +111,7 @@ export function VersionsSection({ projectId, packTitle, slug, owner }: { project
           const version = confirming
           withdraw.mutate(version, {
             onSuccess: () => {
+              fallback.current = keyedElement(container.current, `version:${version}`)
               setConfirming(null)
               toast.success(`Version ${version} withdrawn.`)
             },

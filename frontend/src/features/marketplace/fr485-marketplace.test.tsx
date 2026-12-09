@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
-import { signInAs } from '../../mocks/handlers/auth'
-import { marketDb, seedListing } from '../../mocks/handlers/marketplace'
+import { authDb, signInAs } from '../../mocks/handlers/auth'
+import { marketDb, seedListing, seedPrivateListing } from '../../mocks/handlers/marketplace'
 import { axeViolations } from '../../test/axe'
 import { renderRoute } from '../../test/render'
 import { parseMarketplaceSearch } from './marketplace-model'
@@ -95,6 +95,34 @@ describe('FR-485: /marketplace', () => {
     expect(await screen.findByRole('heading', { name: 'No workflows match' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(await results()).toBeInTheDocument()
+  })
+
+  it('FR485_private_hidden: an uninvited user doesn’t see a private listing in browse, and its page is not found (§4.108)', async () => {
+    seedListing({ slug: 'acme-triage', title: 'Acme triage' })
+    seedPrivateListing(['ana@acme.test'], { slug: 'acme-private', title: 'Acme private' })
+    signInAs({ systemRole: 'user', email: 'eve@other.test', emailVerified: true })
+    await renderRoute('/marketplace')
+    const list = await results()
+    expect(within(list).getByRole('link', { name: 'Acme triage' })).toBeInTheDocument()
+    expect(within(list).queryByText('Acme private')).not.toBeInTheDocument()
+    expect(summary()).toHaveTextContent('Showing 1–1 of 1 workflow')
+
+    cleanup()
+    await renderRoute('/marketplace/acme-private')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Workflow not found' })).toBeInTheDocument()
+  })
+
+  it('FR485_private_invited: an invited account with a verified email sees the private listing; unverified, it doesn’t', async () => {
+    seedPrivateListing(['Ana@Acme.test'], { slug: 'acme-private', title: 'Acme private' })
+    signInAs({ systemRole: 'user', email: 'ana@acme.test', emailVerified: false })
+    await renderRoute('/marketplace/acme-private')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Workflow not found' })).toBeInTheDocument()
+
+    cleanup()
+    const ana = authDb.users.find((u) => u.email === 'ana@acme.test')
+    if (ana) ana.emailVerified = true
+    await renderRoute('/marketplace/acme-private')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Acme private' })).toBeInTheDocument()
   })
 
   it('FR485_unlisted_not_browsed: an unlisted listing isn’t in browse', async () => {
