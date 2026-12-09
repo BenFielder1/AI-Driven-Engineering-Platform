@@ -1,6 +1,5 @@
 import { EmptyState } from '../../components/shared/empty-state'
 import { PageHeader } from '../../components/shared/page-header'
-import { panelClass } from '../../components/shared/panel-class'
 import { SkeletonPage } from '../../components/shared/skeletons'
 import { Alert } from '../../components/ui/alert'
 import { Badge } from '../../components/ui/badge'
@@ -11,10 +10,10 @@ import { isApiError } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
 import { Link } from '../../lib/navigation'
 import { useDocumentTitle } from '../../lib/use-document-title'
-import { cn } from '../../lib/utils'
 import { ListingDetailView } from './listing-detail'
 import { useMarketplaceListing, type MarketplaceListingDetail } from './marketplace-api'
 import { seenAsLabels } from './marketplace-model'
+import { UseInAppPanel } from './use-in-app-panel'
 
 function ListingNotFound() {
   useDocumentTitle('Workflow not found')
@@ -71,38 +70,6 @@ function VersionsSection({ listing }: { listing: MarketplaceListingDetail }) {
           ))}
         </ol>
       )}
-    </section>
-  )
-}
-
-/**
- * FR-485's "Use in an app" panel. Requesting access (FR-486) and the filled-in token and start-run requests arrive with
- * M102; until the API has them, the panel says so and shows the scope an app will ask for.
- */
-function UseInAppPanel({ listing }: { listing: MarketplaceListingDetail }) {
-  return (
-    <section aria-labelledby="listing-use" className={cn(panelClass, 'flex flex-col gap-2 p-4')}>
-      <h2 id="listing-use" className="text-lg">
-        Use in an app
-      </h2>
-      {listing.status === 'unlisted' ? (
-        <p className="text-sm">This workflow isn&apos;t accepting new apps.</p>
-      ) : (
-        <p className="text-sm">
-          Requesting access for one of your apps isn&apos;t available yet. It arrives in a later Tevrin update, with the
-          token and start-run requests filled in for the app you pick.
-        </p>
-      )}
-      {listing.detail && (
-        <p className="text-sm text-muted-foreground">
-          Apps ask for the scope <code className="font-mono text-foreground">{listing.detail.scope}</code>.
-        </p>
-      )}
-      <div>
-        <Link to="/apps" className={buttonClasses('secondary')}>
-          Your apps
-        </Link>
-      </div>
     </section>
   )
 }

@@ -232,6 +232,11 @@ describe('FR-445: engine project navigation', () => {
     expect(hasPage('/apps/$appId')).toBe(true)
   })
 
+  it('FR486_breadcrumbs: Apps › App › Access', () => {
+    expect(crumbsFor('/apps/a1/access', user)).toEqual([{ label: 'Apps', href: '/apps' }, { label: 'App', href: '/apps/a1' }, { label: 'Access' }])
+    expect(hasPage('/apps/$appId/access')).toBe(true)
+  })
+
   it('FR485_breadcrumbs: Marketplace › Workflow', () => {
     expect(crumbsFor('/marketplace', user)).toEqual([{ label: 'Marketplace' }])
     expect(crumbsFor('/marketplace/acme-triage', user)).toEqual([{ label: 'Marketplace', href: '/marketplace' }, { label: 'Workflow' }])

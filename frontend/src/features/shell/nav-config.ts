@@ -456,6 +456,9 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
   } else if (found?.item.key === 'marketplace' && /^\/marketplace\/[^/]+/.test(pathname)) {
     // FR-485: Marketplace › Workflow.
     crumbs.push({ label: 'Marketplace', href: '/marketplace' }, { label: 'Workflow' })
+  } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+\/access$/.test(pathname)) {
+    // FR-486, FR-523: Apps › App › Access.
+    crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App', href: pathname.replace(/\/access$/, '') }, { label: 'Access' })
   } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+/.test(pathname)) {
     // FR-476: Apps › App.
     crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App' })

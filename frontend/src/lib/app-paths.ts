@@ -81,6 +81,8 @@ export const appPaths = [
   '/apps',
   '/apps/new',
   '/apps/$appId',
+  // 1.0.0 FR-486, FR-487, FR-523: an app's workflow access and its secret values.
+  '/apps/$appId/access',
   '/account',
   '/account/connections',
   '/connections',

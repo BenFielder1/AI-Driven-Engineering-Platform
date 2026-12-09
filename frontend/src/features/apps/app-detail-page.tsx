@@ -23,7 +23,7 @@ import { appKeys, useApp, useDeleteApp, useRotateAppSecret, useSetAppStatus, typ
 import { CopyField, ShownOnce } from './copy-field'
 import { InitialAccessTokenPanel } from './initial-access-token-panel'
 
-function AppNotFound() {
+export function AppNotFound() {
   useDocumentTitle('App not found')
   return (
     <EmptyState
@@ -74,7 +74,7 @@ function ConnectSection({ app }: { app: DeveloperAppDetail }) {
         hint={
           <>
             Set <code className="font-mono">{SECRET_ENV_VAR}</code> to the client secret first. To call a workflow, add{' '}
-            <code className="font-mono">--data &apos;scope=scp:pack:&lt;workflow&gt;&apos;</code> once the app has access to
+            <code className="font-mono">--data &apos;scope=pack:&lt;workflow&gt;&apos;</code> once the app has access to
             it.
           </>
         }
@@ -220,6 +220,23 @@ export function AppDetailPage({ appId }: { appId: string }) {
         )}
 
         <ConnectSection app={current} />
+        <section aria-labelledby="app-workflows-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+          <h2 id="app-workflows-title" className="text-lg">
+            Workflows
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Request access from a workflow&apos;s page in the marketplace. The Access page lists what the app can use and
+            the values its workflows need from you.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/apps/$appId/access" params={{ appId }} className={buttonClasses('secondary')}>
+              Access and secrets
+            </Link>
+            <Link to="/marketplace" className={buttonClasses('ghost')}>
+              Browse the marketplace
+            </Link>
+          </div>
+        </section>
         <AppDetailsForm app={current} />
         <InitialAccessTokenPanel />
 

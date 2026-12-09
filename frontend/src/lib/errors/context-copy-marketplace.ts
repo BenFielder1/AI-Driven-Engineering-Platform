@@ -52,6 +52,32 @@ export const marketplaceContextMessages = {
   adminVerifyEmail: {
     NOT_FOUND: "That user no longer exists.",
   },
+  /**
+   * POST /api/apps/{appId}/access (FR-486, PROGRESS M102a: 404 hidden, 403 ACCESS_BLOCKED, 409 PACK_NOT_LISTED, 409
+   * LIMIT_EXCEEDED, in that order).
+   */
+  requestAppAccess: {
+    NOT_FOUND: "This workflow isn't available to you any more, so your app can't request it.",
+    ACCESS_BLOCKED: "The publisher has blocked this app, so it can't request this workflow.",
+    PACK_NOT_LISTED: "This workflow isn't accepting new apps right now.",
+    LIMIT_EXCEEDED: "This app already uses 50 workflows, the most it can. Remove one on its Access page first.",
+  },
+  /** DELETE /api/apps/{appId}/access/{slug} (FR-487): CONFLICT is a blocked or revoked grant. */
+  removeAppAccess: {
+    CONFLICT: "This access has already ended, so there's nothing to remove. Reload the page to see its state.",
+    NOT_FOUND: "This app has no access to that workflow any more.",
+  },
+  /** POST …/pack/access/{appId}/block | unblock (FR-487, §4.109): CONFLICT is a forbidden transition. */
+  packAccessBlock: {
+    CONFLICT: "That can't be done in the app's current state. Reload the page to see the latest.",
+    NOT_FOUND: "That app no longer has a grant for this pack.",
+    FORBIDDEN: "Only project Owners block and unblock apps.",
+  },
+  /** PUT / DELETE /api/apps/{appId}/access/{slug}/secrets/{name} (FR-523): browser session only. */
+  appPackSecret: {
+    FORBIDDEN: "Secret values can only be changed from a signed-in browser session.",
+    NOT_FOUND: "The workflow's latest version no longer has this secret. Reload the page.",
+  },
   /** POST /api/admin/official-packs/{slug}/unlist | list (FR-484). */
   officialPackListing: {
     NOT_FOUND: "That official pack isn't on this instance.",

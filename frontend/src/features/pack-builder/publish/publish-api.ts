@@ -12,12 +12,15 @@ export type PackListing = Schemas['PackListingDto']
 export type PackInvite = Schemas['PackInviteDto']
 export type PublishRequest = Schemas['PublishPackVersionRequest']
 export type UpdateListingRequest = Schemas['UpdatePackListingRequest']
+/** FR-488: an app with a grant, as the pack's Owners see it (no client id, run id, input, subject or secret value). */
+export type PackAccessApp = Schemas['PackAccessAppDto']
 
 export const publishKeys = {
   all: (projectId: string) => [...packKeys.all(projectId), 'publish'] as const,
   versions: (projectId: string) => [...publishKeys.all(projectId), 'versions'] as const,
   listing: (projectId: string) => [...publishKeys.all(projectId), 'listing'] as const,
   invites: (projectId: string) => [...publishKeys.all(projectId), 'invites'] as const,
+  access: (projectId: string) => [...publishKeys.all(projectId), 'access'] as const,
 }
 
 const path = (id: string) => ({ params: { path: { id } } })
@@ -131,5 +134,33 @@ export function useRemoveInvite(projectId: string) {
       }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: publishKeys.invites(projectId) }),
+  })
+}
+
+/** FR-488: the apps with a grant for the pack in any state, with 30-day run counts per version. Owners only. */
+export function usePackAccessApps(projectId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: publishKeys.access(projectId),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/engine-projects/{id}/pack/access', { ...path(projectId), signal })),
+    enabled,
+  })
+}
+
+/**
+ * FR-487, §4.109: block an app (its active grant ends and its requests are refused) or unblock it (the grant becomes
+ * removed: the app must request access again). Owner.
+ */
+export function useSetAppBlocked(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ appId, action }: { appId: string; action: 'block' | 'unblock' }) =>
+      unwrap(
+        action === 'block'
+          ? await api.POST('/api/engine-projects/{id}/pack/access/{appId}/block', { params: { path: { id: projectId, appId } } })
+          : await api.POST('/api/engine-projects/{id}/pack/access/{appId}/unblock', { params: { path: { id: projectId, appId } } }),
+      ),
+    onSuccess: (changed) => {
+      queryClient.setQueryData<PackAccessApp[]>(publishKeys.access(projectId), (apps) => apps?.map((a) => (a.appId === changed.appId ? changed : a)))
+    },
   })
 }

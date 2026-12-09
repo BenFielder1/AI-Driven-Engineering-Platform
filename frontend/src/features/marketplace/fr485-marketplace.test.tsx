@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
+import { seedApp } from '../../mocks/handlers/apps'
 import { authDb, signInAs } from '../../mocks/handlers/auth'
 import { marketDb, seedListing, seedPrivateListing } from '../../mocks/handlers/marketplace'
 import { axeViolations } from '../../test/axe'
@@ -182,20 +183,22 @@ describe('FR-480, FR-485: /marketplace/{slug}', () => {
     expect(items[1]).toHaveTextContent('Withdrawn')
   })
 
-  it('FR485_use_in_app_placeholder: the Use in an app panel says access arrives later and names the scope', async () => {
+  it('FR485_use_in_app_no_apps: with no apps, the Use in an app panel offers to register one', async () => {
     seedListing()
     await openListing()
     const panel = await screen.findByRole('region', { name: 'Use in an app' })
-    expect(panel).toHaveTextContent('isn’t available yet'.replace('’', "'"))
-    expect(panel).toHaveTextContent('Apps ask for the scope pack:acme-triage.')
-    expect(within(panel).getByRole('link', { name: 'Your apps' })).toHaveAttribute('href', '/apps')
+    expect(await within(panel).findByRole('link', { name: 'Register an app' })).toHaveAttribute('href', '/apps/new')
   })
 
-  it('FR480_unlisted: a listing reached by direct link while unlisted says so', async () => {
+  it('FR480_unlisted: a listing reached by direct link while unlisted says so, and takes no new apps', async () => {
     seedListing({}, { status: 'unlisted' })
-    await openListing()
+    signInAs({ systemRole: 'user' })
+    seedApp({ name: 'Acme bot' })
+    await renderRoute('/marketplace/acme-triage')
     expect(await screen.findByText('Unlisted')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Use in an app' })).toHaveTextContent("This workflow isn't accepting new apps.")
+    const panel = screen.getByRole('region', { name: 'Use in an app' })
+    expect(await within(panel).findByText("This workflow isn't accepting new apps.")).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Request access' })).not.toBeInTheDocument()
   })
 
   it('FR485_not_found: a listing the user may not see (404) shows the not-found state', async () => {

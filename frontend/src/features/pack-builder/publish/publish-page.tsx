@@ -17,6 +17,7 @@ import { ListingDetailView } from '../../marketplace/listing-detail'
 import { Loading } from '../builder-common'
 import { SecretProviderEditor } from '../tools/secret-provider-editor'
 import { usePackSecrets } from '../tools/tools-api'
+import { AccessSection } from './access-section'
 import { InvitesSection } from './invites-section'
 import { ListingEditor } from './listing-editor'
 import { usePackListing, useSetPackWithdrawn, type PackListing } from './publish-api'
@@ -137,8 +138,8 @@ function PackStateSection({ projectId, listing, title }: { projectId: string; li
 }
 
 /**
- * /engine/:id/publish (FR-479–FR-482, FR-522, SPEC §7): a user pack's versions and the publish form, its listing, the
- * invite list, who provides each secret, withdraw or restore, and a preview of what the listing shows. Everyone in the
+ * /engine/:id/publish (FR-479–FR-482, FR-487, FR-488, FR-522, SPEC §7): a user pack's versions and the publish form, its
+ * listing, the invite list, the apps with access (Owners: block, unblock), who provides each secret, withdraw or restore, and a preview of what the listing shows. Everyone in the
  * project reads it; only Owners act (SPEC §2). States: not published yet, listed, unlisted, withdrawn.
  */
 export function PublishPage() {
@@ -196,6 +197,7 @@ export function PublishPage() {
           }}
         />
         {owner && <InvitesSection projectId={project.id} isPublic={data.visibility === 'public'} />}
+        {owner && data.slug !== null && <AccessSection projectId={project.id} />}
         <PublishSecrets projectId={project.id} owner={owner} />
         {owner && data.slug !== null && <PackStateSection projectId={project.id} listing={data} title={title} />}
         {data.detail && (

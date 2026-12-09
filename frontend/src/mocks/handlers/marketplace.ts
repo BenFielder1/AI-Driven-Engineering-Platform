@@ -38,7 +38,7 @@ export const marketDb = {
 }
 
 /** §4.108, as far as the mocks model it: whether the signed-in user may see `listing` (else browse omits it, detail 404s). */
-function maySee(listing: ListingDetail): boolean {
+export function maySee(listing: ListingDetail): boolean {
   const invited = marketDb.invites.get(listing.listing.packId)
   if (listing.listing.visibility === 'public' || invited === undefined) {
     return true
