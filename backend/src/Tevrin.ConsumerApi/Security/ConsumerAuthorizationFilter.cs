@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Net.Http.Headers;
 using Tevrin.ConsumerApi.Errors;
 using Tevrin.Platform.Access;
@@ -44,7 +45,7 @@ public sealed partial class ConsumerAuthorizationFilter(
         var http = context.HttpContext;
         var cancellationToken = http.RequestAborted;
 
-        var token = TokenState(http);
+        var token = await ReadTokenStateAsync(http);
         var clientId = token == ConsumerTokenState.Valid ? ConsumerCallers.ClientId(http.User) : null;
         var app = clientId is null ? null : await apps.FindByClientIdAsync(clientId, cancellationToken);
         var facts = new ConsumerRequestFacts(token == ConsumerTokenState.Valid && clientId is null ? ConsumerTokenState.Invalid : token, app?.State ?? ConsumerAppState.Missing);
@@ -63,9 +64,10 @@ public sealed partial class ConsumerAuthorizationFilter(
             {
                 var status = await access.GetAsync(app.Id, slug, cancellationToken);
                 packId = status.PackId;
+                // The stored slug, not the route's: packs.slug is citext, and the scope is pack:<stored slug>.
                 facts = facts with
                 {
-                    Slug = slug,
+                    Slug = status.Slug ?? slug,
                     TokenScopes = ConsumerCallers.Scopes(http.User),
                     Grant = status.Status.State,
                     PackWithdrawn = status.Status.PackWithdrawn,
@@ -95,14 +97,17 @@ public sealed partial class ConsumerAuthorizationFilter(
         }
     }
 
-    /// <summary>§4.111 check 1: no <c>Authorization: Bearer</c> header is <see cref="ConsumerTokenState.Missing"/>; one that
-    /// OpenIddict Validation didn't accept (bad signature, expired, another issuer or audience, a PAT) is
-    /// <see cref="ConsumerTokenState.Invalid"/>.</summary>
-    private static ConsumerTokenState TokenState(HttpContext http)
+    /// <summary>§4.111 check 1: a token OpenIddict Validation's scheme accepts is <see cref="ConsumerTokenState.Valid"/>
+    /// (asked of the scheme itself: the identity's <c>AuthenticationType</c> is the token handler's, not the scheme name);
+    /// no <c>Authorization: Bearer</c> header is <see cref="ConsumerTokenState.Missing"/>; one it didn't accept (bad
+    /// signature, expired, another issuer or audience, a PAT) is <see cref="ConsumerTokenState.Invalid"/>.</summary>
+    public static async Task<ConsumerTokenState> ReadTokenStateAsync(HttpContext http)
     {
-        if (http.User.Identity is { IsAuthenticated: true, AuthenticationType: not null } identity
-            && string.Equals(identity.AuthenticationType, ConsumerTokenValidation.Scheme, StringComparison.Ordinal))
+        ArgumentNullException.ThrowIfNull(http);
+        var result = await http.AuthenticateAsync(ConsumerTokenValidation.Scheme);
+        if (result.Succeeded && result.Principal.Identity is { IsAuthenticated: true })
         {
+            http.User = result.Principal;
             return ConsumerTokenState.Valid;
         }
 

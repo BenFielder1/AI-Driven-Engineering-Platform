@@ -53,8 +53,11 @@ public partial class ConsumerApiDependencyTests
         Assert.Empty(offending);
     }
 
+    /// <summary>Scope: the types the consumer API's own IL references. <c>AddAuthentication()</c> still registers Data
+    /// Protection's services; that the host never resolves them is checked at run time by
+    /// <c>ConsumerApiHostTests.FR489_FR502_the_host_never_resolves_data_protection</c> (a recording provider).</summary>
     [Fact]
-    public void FR489_FR502_consumer_api_uses_no_data_protection_no_cookies_and_no_secret_protector()
+    public void FR489_FR502_consumer_api_code_references_no_data_protection_cookie_or_secret_protector_type()
     {
         var offending = AllTypeReferences()
             .Where(t => t.Namespace.StartsWith("Microsoft.AspNetCore.DataProtection", StringComparison.Ordinal)
@@ -65,6 +68,15 @@ public partial class ConsumerApiDependencyTests
             .ToList();
 
         Assert.Empty(offending);
+    }
+
+    [Fact]
+    public void FR502_the_v1_route_pattern_sees_a_group_without_the_leading_slash()
+    {
+        Assert.Matches(ConsumerRoute(), "app.MapGroup(\"v1\")");
+        Assert.Matches(ConsumerRoute(), "group.MapGet(\"v1/workflows\", h)");
+        Assert.Matches(ConsumerRoute(), "app.MapGroup(\"/v1\")");
+        Assert.DoesNotMatch(ConsumerRoute(), "document.Info.Version = \"v1\";");
     }
 
     [Fact]
@@ -89,8 +101,9 @@ public partial class ConsumerApiDependencyTests
         Assert.Empty(offending);
     }
 
-    /// <summary>A route literal of the consumer API: <c>"/v1"</c> or <c>"/v1/…"</c>.</summary>
-    [System.Text.RegularExpressions.GeneratedRegex(@"""/v1(/|"")")]
+    /// <summary>A route of the consumer API: any <c>"/v1"</c> or <c>"/v1/…"</c> literal, or a <c>Map…("v1…")</c> call
+    /// without the leading slash (<c>MapGroup("v1")</c>). A bare <c>"v1"</c> elsewhere (a document version) isn't a route.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"""/v1(/|"")|Map\w*\(\s*@?""v1(/|"")")]
     private static partial System.Text.RegularExpressions.Regex ConsumerRoute();
 
     /// <summary>A route literal of the auth host or the API: <c>"/connect/…"</c>, <c>"/.well-known/…"</c>, <c>"/api…"</c>.</summary>

@@ -280,6 +280,48 @@ public sealed class ConsumerApiHostTests(TevrinApiFactory api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FR489_FR490_a_valid_token_gets_through_the_filter_to_the_handler()
+    {
+        var (_, slug, owner, _, _, token) = await GrantedAsync();
+        using (owner)
+        {
+            using var list = await GetAsync("/v1/workflows", token);
+            using var detail = await GetAsync($"/v1/workflows/{slug}", token);
+
+            Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (list.StatusCode, detail.StatusCode));
+            Assert.Empty(list.Headers.WwwAuthenticate);
+        }
+    }
+
+    [Fact]
+    public async Task FR490_the_slug_is_matched_without_case_and_the_scope_checked_against_the_stored_slug()
+    {
+        var (_, slug, owner, _, _, token) = await GrantedAsync();
+        using (owner)
+        {
+            var detail = await ProjectApi.ReadAsync<WorkflowDto>(await GetAsync($"/v1/workflows/{slug.ToUpperInvariant()}", token));
+
+            Assert.Equal(slug, detail.Slug);
+        }
+    }
+
+    [Fact]
+    public async Task FR489_FR502_the_host_never_resolves_data_protection()
+    {
+        var (_, slug, owner, _, _, token) = await GrantedAsync();
+        using (owner)
+        {
+            await GetAsync("/v1/workflows", null);
+            await GetAsync("/v1/workflows", "not-a-jwt");
+            await GetAsync("/v1/workflows", token);
+            await GetAsync($"/v1/workflows/{slug}", token);
+            await GetAsync("/health/ready", null);
+
+            Assert.Equal(0, _consumer.DataProtection.Requests);
+        }
+    }
+
+    [Fact]
     public async Task FR489_the_health_endpoints_answer_without_a_token()
     {
         using var live = await _client.GetAsync(new Uri("/health/live", UriKind.Relative), Ct);

@@ -1,8 +1,10 @@
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -32,6 +34,10 @@ public sealed class TevrinConsumerApiFactory(string connectionString, IEnumerabl
 
     public LogSink Logs { get; } = new();
 
+    /// <summary>FR-502: stands in for Data Protection in every consumer API test; anything that resolves and uses it is
+    /// recorded (and fails), so the host's request path provably never needs it.</summary>
+    public RecordingDataProtection DataProtection { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -43,6 +49,11 @@ public sealed class TevrinConsumerApiFactory(string connectionString, IEnumerabl
         {
             logging.ClearProviders();
             logging.Services.AddSingleton<ILoggerProvider>(_ => new CapturingLoggerProvider(Logs));
+        });
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IDataProtectionProvider>();
+            services.AddSingleton<IDataProtectionProvider>(DataProtection);
         });
         builder.ConfigureTestServices(services => services.Configure<OpenIddictValidationOptions>(options =>
         {
@@ -82,5 +93,19 @@ public sealed class TevrinConsumerApiFactory(string connectionString, IEnumerabl
                 ["jti"] = Guid.NewGuid().ToString("N"),
             },
         });
+    }
+}
+
+/// <summary>FR-502: a Data Protection provider that records every protector asked of it and refuses to protect anything.</summary>
+public sealed class RecordingDataProtection : IDataProtectionProvider
+{
+    private int _requests;
+
+    public int Requests => _requests;
+
+    public IDataProtector CreateProtector(string purpose)
+    {
+        Interlocked.Increment(ref _requests);
+        throw new InvalidOperationException($"FR-502: the consumer API asked for a data protector ({purpose}).");
     }
 }

@@ -22,9 +22,10 @@ public sealed record AppAccessStatus(AccessState? State, bool PackWithdrawn, boo
     public bool IsActive => Decision == ConsumerAccessDecision.Allowed;
 }
 
-/// <summary>An app's access to the pack a consumer API route names by slug: the pack's id (<c>null</c> when no pack has
-/// that slug) and the status.</summary>
-public sealed record AppPackAccessStatus(Guid? PackId, AppAccessStatus Status);
+/// <summary>An app's access to the pack a consumer API route names by slug: the pack's id and its stored slug (both
+/// <c>null</c> when no pack has that slug) and the status. <c>packs.slug</c> is citext, so a route may name the pack in
+/// another case; the stored <see cref="Slug"/> is the canonical one the scope check uses (<c>pack:&lt;slug&gt;</c>).</summary>
+public sealed record AppPackAccessStatus(Guid? PackId, AppAccessStatus Status, string? Slug = null);
 
 /// <summary>
 /// FR-487, FR-490, §4.108, §4.111 (1.0.0): whether an app's access to a pack is in force right now, read from the database
@@ -71,6 +72,7 @@ public sealed class AppAccessReader(TevrinDbContext db) : IAppAccessReader
             select new
             {
                 PackId = p.Id,
+                p.Slug,
                 Grant = db.AppPackAccess.Where(a => a.AppId == d.Id && a.PackId == p.Id).Select(a => (AppPackAccessState?)a.State).FirstOrDefault(),
                 HasListing = l != null,
                 Visibility = l == null ? PackListingVisibility.Private : l.Visibility,
@@ -92,13 +94,13 @@ public sealed class AppAccessReader(TevrinDbContext db) : IAppAccessReader
         // No grant, or no listing (as before M103: both are check 4's 404).
         if (row.Grant is not { } grant || !row.HasListing)
         {
-            return new AppPackAccessStatus(row.PackId, AppAccessStatus.None);
+            return new AppPackAccessStatus(row.PackId, AppAccessStatus.None, row.Slug);
         }
 
         var withdrawn = row.Status == PackListingStatus.Withdrawn;
         if (!row.HasOwner)
         {
-            return new AppPackAccessStatus(row.PackId, new AppAccessStatus(grant.ToRules(), withdrawn, false));
+            return new AppPackAccessStatus(row.PackId, new AppAccessStatus(grant.ToRules(), withdrawn, false), row.Slug);
         }
 
         // §4.108, decided by the one pure function. The invite is read only when it could change the answer, with the same
@@ -116,6 +118,6 @@ public sealed class AppAccessReader(TevrinDbContext db) : IAppAccessReader
             sight = ListingVisibilityRules.See(facts, viewer, [address]);
         }
 
-        return new AppPackAccessStatus(row.PackId, new AppAccessStatus(grant.ToRules(), withdrawn, sight != ListingSight.Hidden));
+        return new AppPackAccessStatus(row.PackId, new AppAccessStatus(grant.ToRules(), withdrawn, sight != ListingSight.Hidden), row.Slug);
     }
 }
