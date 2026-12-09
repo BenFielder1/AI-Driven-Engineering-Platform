@@ -12072,6 +12072,273 @@
         }
       }
     },
+    "/api/engine-projects/{id}/pack/access": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-488: the apps with a grant for the pack in any state (Owner), most recently changed first: app name, owner display name, granted date, state, and run counts for the last 30 days per version. No run content, inputs, subjects or secret values.",
+        "operationId": "ListPackAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackAccessAppDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/access/{appId}/block": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-487, §4.109: block an app (Owner or admin): an active grant ends at once (its token requests for the scope get invalid_scope, the consumer API ACCESS_REVOKED) and its requests get 403 ACCESS_BLOCKED. Blocking a blocked app is a no-op. 404 NOT_FOUND when the app has no grant for the pack; 409 CONFLICT for a revoked grant.",
+        "operationId": "BlockPackAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackAccessAppDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/access/{appId}/unblock": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-487, §4.109: unblock an app (Owner or admin): its grant becomes removed, so the app must request access again. 404 NOT_FOUND when the app has no grant for the pack; 409 CONFLICT when it isn't blocked.",
+        "operationId": "UnblockPackAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackAccessAppDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/marketplace": {
       "get": {
         "tags": [
@@ -12744,6 +13011,474 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/access": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-486, FR-500: the app's grants in every state, most recently changed first (owner).",
+        "operationId": "ListAppAccess",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppGrantDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-486, §4.108: grant the app a workflow's scope at once (owner): 201 for a new grant, 200 when it is already active (a no-op). 404 NOT_FOUND when the app's owner may not see the listing; 403 ACCESS_BLOCKED when the publisher blocked the app; 409 PACK_NOT_LISTED when the listing is unlisted; 409 LIMIT_EXCEEDED (reason grants) past 50 active grants.",
+        "operationId": "RequestAppAccess",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAppAccessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppGrantDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppGrantDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/access/{slug}": {
+      "delete": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-487: remove the app's grant (owner); the client loses the scope at once (its next token request for it gets invalid_scope) and the app may request it again. Its secret values are kept. Removing a removed grant is a no-op; 409 CONFLICT for a blocked or revoked one.",
+        "operationId": "RemoveAppAccess",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/access/{slug}/secrets": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-523: the workflow's secrets the app may provide (either or consumer), with their description, the hosts the latest version sends each to and the app's value's state (not_set, set with its last 4 characters, needs_confirming). Never a value. Owner, browser session only.",
+        "operationId": "ListAppPackSecrets",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppPackSecretDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/access/{slug}/secrets/{name}": {
+      "put": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-523: give or replace the app's value and confirm the hosts listed now (confirmHosts must equal the secret's hosts); with no value, confirm the hosts for the stored one. The value is stored encrypted and never returned. 400 VALIDATION for a publisher secret, a missing or bad value, or other hosts. Owner, browser session only.",
+        "operationId": "SetAppPackSecret",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAppPackSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppPackSecretDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-523: remove the app's value (a no-op when none is stored). 400 VALIDATION for a publisher secret. Owner, browser session only.",
+        "operationId": "RemoveAppPackSecret",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -24674,6 +25409,114 @@
         },
         "description": "A personal API token as listed (never includes the token or its hash)."
       },
+      "AppGrantDto": {
+        "required": [
+          "packId",
+          "slug",
+          "title",
+          "official",
+          "scope",
+          "state",
+          "grantedAt",
+          "changedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "official": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AppPackAccessState"
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "FR-486, FR-500: one of an app's grants: the workflow (pack), the scope to request and the grant's state\n    (`active`, `removed`, `blocked` or `revoked`)."
+      },
+      "AppPackAccessState": {
+        "enum": [
+          "active",
+          "removed",
+          "blocked",
+          "revoked"
+        ],
+        "description": "FR-486, FR-487, §4.109 (1.0.0): the state of an app's grant for a pack (wire values `active`,\n            `removed`, `blocked`, `revoked`). The transitions are `AppAccessRules` (Tevrin.Platform.Domain)."
+      },
+      "AppPackSecretDto": {
+        "required": [
+          "name",
+          "description",
+          "providedBy",
+          "hosts",
+          "state",
+          "last4",
+          "confirmedHosts",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providedBy": {
+            "$ref": "#/components/schemas/PackSecretProvider"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConsumerSecretState"
+          },
+          "last4": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-523: one of a granted workflow's secrets that an app may provide (`either` or `consumer`), with its\ndescription, the hosts the latest version sends it to, and the app's value's state (`not_set`, `set` or\n`needs_confirming`), last 4 characters and confirmed hosts. Never the value."
+      },
       "ApprovalArtifactSummaryDto": {
         "required": [
           "type",
@@ -26523,6 +27366,14 @@
           }
         },
         "description": "FR-483: `POST /api/auth/verify-email/confirm`: the token from the verification email's link."
+      },
+      "ConsumerSecretState": {
+        "enum": [
+          "not_set",
+          "set",
+          "needs_confirming"
+        ],
+        "description": "FR-523: what an app's owner sees for one of a workflow's secrets (wire values `not_set`, `set`,\n            `needs_confirming`)."
       },
       "CreateAgentFeedbackRequest": {
         "type": "object",
@@ -29560,7 +30411,7 @@
             "format": "int32"
           }
         },
-        "description": "FR-472, FR-476: a developer app as listed. Never carries the client secret. `workflowCount` counts the app's\nactive access grants (FR-486, M102; 0 until then). `lastUsedAt` is when it last got a token (5-minute\nresolution). `version` is the concurrency token to send with a PATCH."
+        "description": "FR-472, FR-476: a developer app as listed. Never carries the client secret. `workflowCount` counts the app's\nactive access grants (FR-486). `lastUsedAt` is when it last got a token (5-minute\nresolution). `version` is the concurrency token to send with a PATCH."
       },
       "DeveloperAppEndpointsDto": {
         "required": [
@@ -33251,6 +34102,68 @@
           }
         },
         "description": "FR-353: what an outcome score is about: `{ agentRunId }` or `{ artifactKey, version, variant? }`."
+      },
+      "PackAccessAppDto": {
+        "required": [
+          "appId",
+          "appName",
+          "ownerName",
+          "state",
+          "grantedAt",
+          "changedAt",
+          "runsLast30Days"
+        ],
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "appName": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AppPackAccessState"
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "runsLast30Days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackAccessRunCountDto"
+            }
+          }
+        },
+        "description": "FR-488: an app with a grant for the pack, as the pack's Owners see it on the Publish page: the app's name, its owner's\ndisplay name (`null` once deleted), the grant's state and dates, and run counts for the last 30 days per version.\nNo client id, run id, input, subject or secret value."
+      },
+      "PackAccessRunCountDto": {
+        "required": [
+          "version",
+          "runs"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-488: an app's runs of the pack in the last 30 days, for one published (or withdrawn) version."
       },
       "PackAgentDto": {
         "required": [
@@ -39646,6 +40559,21 @@
         },
         "description": "The optimisation plan a review cycle produced (FR-40): its artifact id, version and status."
       },
+      "RequestAppAccessRequest": {
+        "required": [
+          "packSlug"
+        ],
+        "type": "object",
+        "properties": {
+          "packSlug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-486: the workflow to request, by its slug (an official pack's slug is its pack id, e.g. `coach`)."
+      },
       "ReviewCategory": {
         "enum": [
           "feature_coverage",
@@ -40250,6 +41178,31 @@
           }
         },
         "description": "An artifact version a run used as input (FR-23)."
+      },
+      "SetAppPackSecretRequest": {
+        "required": [
+          "value",
+          "confirmHosts"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmHosts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-523: give or replace the app's value (`value`, optional when one is stored) and confirm the hosts\n    listed now (`confirmHosts`: exactly the secret's `hosts`)."
       },
       "SetPackSecretRequest": {
         "required": [

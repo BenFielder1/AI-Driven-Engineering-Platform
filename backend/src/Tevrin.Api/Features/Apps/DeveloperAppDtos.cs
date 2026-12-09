@@ -6,7 +6,7 @@ namespace Tevrin.Api.Features.Apps;
 
 /// <summary>
 /// FR-472, FR-476: a developer app as listed. Never carries the client secret. <c>workflowCount</c> counts the app's
-/// active access grants (FR-486, M102; 0 until then). <c>lastUsedAt</c> is when it last got a token (5-minute
+/// active access grants (FR-486). <c>lastUsedAt</c> is when it last got a token (5-minute
 /// resolution). <c>version</c> is the concurrency token to send with a PATCH.
 /// </summary>
 public sealed record DeveloperAppDto(

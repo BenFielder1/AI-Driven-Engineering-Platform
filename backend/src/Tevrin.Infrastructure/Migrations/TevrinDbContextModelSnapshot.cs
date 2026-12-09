@@ -501,6 +501,94 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("api_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppPackAccess", b =>
+                {
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("changed_by");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("state");
+
+                    b.HasKey("AppId", "PackId")
+                        .HasName("pk_app_pack_access");
+
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_app_pack_access_pack_id");
+
+                    b.ToTable("app_pack_access", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_app_pack_access_state", "state IN ('active', 'removed', 'blocked', 'revoked')");
+                        });
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppPackSecret", b =>
+                {
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("ConfirmedHosts")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("confirmed_hosts")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("Last4")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("last4");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("ValueEncrypted")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("value_encrypted");
+
+                    b.HasKey("AppId", "PackId", "Name")
+                        .HasName("pk_app_pack_secrets");
+
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_app_pack_secrets_pack_id");
+
+                    b.ToTable("app_pack_secrets", (string)null);
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.BuildCheck", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5356,6 +5444,40 @@ namespace Tevrin.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_api_tokens_users_user_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppPackAccess", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.DeveloperApp", null)
+                        .WithMany()
+                        .HasForeignKey("AppId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_pack_access_developer_apps_app_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_pack_access_packs_pack_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppPackSecret", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.DeveloperApp", null)
+                        .WithMany()
+                        .HasForeignKey("AppId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_pack_secrets_developer_apps_app_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_pack_secrets_packs_pack_id");
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.BuildCheck", b =>

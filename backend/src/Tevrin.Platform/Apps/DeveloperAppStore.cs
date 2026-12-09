@@ -146,8 +146,8 @@ public sealed class DeveloperAppStore(TevrinDbContext db, IOpenIddictApplication
 
     /// <summary>
     /// FR-472: deletes the app and its client, with the client's authorizations and tokens (OpenIddict's store), in one
-    /// transaction; afterwards the client id gets <c>invalid_client</c>. Access grants and workspaces arrive with M102/M103
-    /// and will go with the app (cascade).
+    /// transaction; afterwards the client id gets <c>invalid_client</c>. Its access grants and secret values (M102) go with it (cascade); its workspaces arrive with M103
+    /// and go with the app too.
     /// </summary>
     public async Task DeleteAsync(DeveloperApp app, string actor, CancellationToken cancellationToken)
     {

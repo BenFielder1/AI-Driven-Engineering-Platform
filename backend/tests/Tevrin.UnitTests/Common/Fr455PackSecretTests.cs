@@ -52,6 +52,20 @@ public sealed class Fr455PackSecretTests
     }
 
     [Fact]
+    public void FR523_an_apps_secret_value_has_its_own_purpose_and_the_publishers_protector_cant_read_it()
+    {
+        const string value = "consumer-0123456789";
+        var protectors = Protectors();
+        var cipher = protectors.ForPurpose(SecretPurposes.AppPackSecret).Protect(value);
+
+        Assert.True(protectors.ForPurpose(SecretPurposes.AppPackSecret).TryUnprotect(cipher, out var plain));
+        Assert.Equal(value, plain);
+        Assert.False(protectors.ForPurpose(SecretPurposes.PackSecret).TryUnprotect(cipher, out _));
+        Assert.False(protectors.ForPurpose(SecretPurposes.AppPackSecret).TryUnprotect(protectors.ForPurpose(SecretPurposes.PackSecret).Protect(value), out _));
+        Assert.Single(typeof(SecretPurposes).GetFields(), f => f.IsLiteral && (string)f.GetRawConstantValue()! == SecretPurposes.AppPackSecret);
+    }
+
+    [Fact]
     public void FR455_only_the_last_4_characters_of_a_value_are_kept_to_show() =>
         Assert.Equal("cdef", LlmCredential.Last4Of("sk-live-0123456789abcdef"));
 

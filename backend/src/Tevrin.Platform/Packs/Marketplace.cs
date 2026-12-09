@@ -47,7 +47,7 @@ public sealed record MarketplaceDetail(
 
 /// <summary>
 /// FR-485, §4.108 (1.0.0, M101): the marketplace. Who may see what is decided by one pure function,
-/// <see cref="ListingVisibilityRules.See"/>, for browsing and the listing page alike (and for access requests, M102).
+/// <see cref="ListingVisibilityRules.See"/>, for browsing and the listing page alike (and, through the same rule, for access requests).
 /// Browsing states the same rule, the search and the filters (<see cref="MarketplaceSearch"/>'s) in SQL so it pages and
 /// counts there. A listing the viewer may not see is 404.
 /// </summary>

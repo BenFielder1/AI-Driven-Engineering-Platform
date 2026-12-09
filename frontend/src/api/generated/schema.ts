@@ -1941,6 +1941,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/engine-projects/{id}/pack/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-488: the apps with a grant for the pack in any state (Owner), most recently changed first: app name, owner display name, granted date, state, and run counts for the last 30 days per version. No run content, inputs, subjects or secret values. */
+        get: operations["ListPackAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/access/{appId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-487, §4.109: block an app (Owner or admin): an active grant ends at once (its token requests for the scope get invalid_scope, the consumer API ACCESS_REVOKED) and its requests get 403 ACCESS_BLOCKED. Blocking a blocked app is a no-op. 404 NOT_FOUND when the app has no grant for the pack; 409 CONFLICT for a revoked grant. */
+        post: operations["BlockPackAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/access/{appId}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-487, §4.109: unblock an app (Owner or admin): its grant becomes removed, so the app must request access again. 404 NOT_FOUND when the app has no grant for the pack; 409 CONFLICT when it isn't blocked. */
+        post: operations["UnblockPackAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marketplace": {
         parameters: {
             query?: never;
@@ -2075,6 +2126,76 @@ export interface paths {
         /** FR-475: an initial access token (tevrin_iat_…) for one RFC 7591 registration within 1 hour, returned once; only its hash is stored. 409 LIMIT_EXCEEDED (reason initialAccessTokens) with 5 unused, unexpired ones. Browser session only. */
         post: operations["CreateInitialAccessToken"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-486, FR-500: the app's grants in every state, most recently changed first (owner). */
+        get: operations["ListAppAccess"];
+        put?: never;
+        /** FR-486, §4.108: grant the app a workflow's scope at once (owner): 201 for a new grant, 200 when it is already active (a no-op). 404 NOT_FOUND when the app's owner may not see the listing; 403 ACCESS_BLOCKED when the publisher blocked the app; 409 PACK_NOT_LISTED when the listing is unlisted; 409 LIMIT_EXCEEDED (reason grants) past 50 active grants. */
+        post: operations["RequestAppAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/access/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** FR-487: remove the app's grant (owner); the client loses the scope at once (its next token request for it gets invalid_scope) and the app may request it again. Its secret values are kept. Removing a removed grant is a no-op; 409 CONFLICT for a blocked or revoked one. */
+        delete: operations["RemoveAppAccess"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/access/{slug}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-523: the workflow's secrets the app may provide (either or consumer), with their description, the hosts the latest version sends each to and the app's value's state (not_set, set with its last 4 characters, needs_confirming). Never a value. Owner, browser session only. */
+        get: operations["ListAppPackSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/access/{slug}/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** FR-523: give or replace the app's value and confirm the hosts listed now (confirmHosts must equal the secret's hosts); with no value, confirm the hosts for the stored one. The value is stored encrypted and never returned. 400 VALIDATION for a publisher secret, a missing or bad value, or other hosts. Owner, browser session only. */
+        put: operations["SetAppPackSecret"];
+        post?: never;
+        /** FR-523: remove the app's value (a no-op when none is stored). 400 VALIDATION for a publisher secret. Owner, browser session only. */
+        delete: operations["RemoveAppPackSecret"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4439,6 +4560,45 @@ export interface components {
             /** Format: date-time */
             revokedAt: null | string;
         };
+        /**
+         * @description FR-486, FR-500: one of an app's grants: the workflow (pack), the scope to request and the grant's state
+         *         (`active`, `removed`, `blocked` or `revoked`).
+         */
+        AppGrantDto: {
+            /** Format: uuid */
+            packId: string;
+            slug: string;
+            title: string;
+            official: boolean;
+            scope: string;
+            state: components["schemas"]["AppPackAccessState"];
+            /** Format: date-time */
+            grantedAt: string;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        /**
+         * @description FR-486, FR-487, §4.109 (1.0.0): the state of an app's grant for a pack (wire values `active`,
+         *                 `removed`, `blocked`, `revoked`). The transitions are `AppAccessRules` (Tevrin.Platform.Domain).
+         * @enum {unknown}
+         */
+        AppPackAccessState: "active" | "removed" | "blocked" | "revoked";
+        /**
+         * @description FR-523: one of a granted workflow's secrets that an app may provide (`either` or `consumer`), with its
+         *     description, the hosts the latest version sends it to, and the app's value's state (`not_set`, `set` or
+         *     `needs_confirming`), last 4 characters and confirmed hosts. Never the value.
+         */
+        AppPackSecretDto: {
+            name: string;
+            description: null | string;
+            providedBy: components["schemas"]["PackSecretProvider"];
+            hosts: string[];
+            state: components["schemas"]["ConsumerSecretState"];
+            last4: null | string;
+            confirmedHosts: string[];
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
         /** @description The artifact a gate approves (spec and plan gates); `title` is its first heading, when it has one. */
         ApprovalArtifactSummaryDto: {
             type: components["schemas"]["ArtifactType"];
@@ -5126,6 +5286,12 @@ export interface components {
         ConfirmEmailVerificationRequest: {
             token: null | string;
         };
+        /**
+         * @description FR-523: what an app's owner sees for one of a workflow's secrets (wire values `not_set`, `set`,
+         *                 `needs_confirming`).
+         * @enum {unknown}
+         */
+        ConsumerSecretState: "not_set" | "set" | "needs_confirming";
         /** @description FR-351: a human feedback entry for an agent. */
         CreateAgentFeedbackRequest: {
             /** @description The feedback, 1–2,000 characters. */
@@ -6127,7 +6293,7 @@ export interface components {
         };
         /**
          * @description FR-472, FR-476: a developer app as listed. Never carries the client secret. `workflowCount` counts the app's
-         *     active access grants (FR-486, M102; 0 until then). `lastUsedAt` is when it last got a token (5-minute
+         *     active access grants (FR-486). `lastUsedAt` is when it last got a token (5-minute
          *     resolution). `version` is the concurrency token to send with a PATCH.
          */
         DeveloperAppDto: {
@@ -7488,6 +7654,29 @@ export interface components {
             version?: null | number;
             /** @description The variant label (FR-349) of the artifact version; the plain version when omitted. */
             variant?: null | string;
+        };
+        /**
+         * @description FR-488: an app with a grant for the pack, as the pack's Owners see it on the Publish page: the app's name, its owner's
+         *     display name (`null` once deleted), the grant's state and dates, and run counts for the last 30 days per version.
+         *     No client id, run id, input, subject or secret value.
+         */
+        PackAccessAppDto: {
+            /** Format: uuid */
+            appId: string;
+            appName: string;
+            ownerName: null | string;
+            state: components["schemas"]["AppPackAccessState"];
+            /** Format: date-time */
+            grantedAt: string;
+            /** Format: date-time */
+            changedAt: string;
+            runsLast30Days: components["schemas"]["PackAccessRunCountDto"][];
+        };
+        /** @description FR-488: an app's runs of the pack in the last 30 days, for one published (or withdrawn) version. */
+        PackAccessRunCountDto: {
+            version: string;
+            /** Format: int32 */
+            runs: number;
         };
         /**
          * @description FR-453: an agent. `promptVersion` goes up by one whenever the prompt text changes. `usedBy` is what uses it,
@@ -9668,6 +9857,10 @@ export interface components {
             version: number;
             status: components["schemas"]["ArtifactStatus"];
         };
+        /** @description FR-486: the workflow to request, by its slug (an official pack's slug is its pack id, e.g. `coach`). */
+        RequestAppAccessRequest: {
+            packSlug: null | string;
+        };
         /**
          * @description Compliance categories (§4.7).
          * @enum {unknown}
@@ -9863,6 +10056,14 @@ export interface components {
             type: components["schemas"]["ArtifactType"];
             /** Format: int32 */
             version: number;
+        };
+        /**
+         * @description FR-523: give or replace the app's value (`value`, optional when one is stored) and confirm the hosts
+         *         listed now (`confirmHosts`: exactly the secret's `hosts`).
+         */
+        SetAppPackSecretRequest: {
+            value: null | string;
+            confirmHosts: null | string[];
         };
         /**
          * @description FR-455: set (or replace) a secret's value (1–4,000 characters, no control characters); the description is
@@ -20263,6 +20464,209 @@ export interface operations {
             };
         };
     };
+    ListPackAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackAccessAppDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BlockPackAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackAccessAppDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UnblockPackAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackAccessAppDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     BrowseMarketplace: {
         parameters: {
             query?: {
@@ -20779,6 +21183,346 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAppAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppGrantDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestAppAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestAppAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppGrantDto"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppGrantDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveAppAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAppPackSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppPackSecretDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetAppPackSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                slug: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAppPackSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppPackSecretDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveAppPackSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                slug: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -419,6 +419,15 @@ public static partial class ErrorCodes
     /// <summary>FR-481, §6 (409, 1.0.0): the pack or version a run asks for is withdrawn or doesn't exist.</summary>
     public const string PackVersionUnavailable = EngineErrorCodes.PackVersionUnavailable;
 
+    /// <summary>FR-486, §6 (409, 1.0.0): the listing is unlisted, so new access isn't given.</summary>
+    public const string PackNotListed = EngineErrorCodes.PackNotListed;
+
+    /// <summary>FR-486, §4.109, §6 (403, 1.0.0): the publisher blocked this app.</summary>
+    public const string AccessBlocked = EngineErrorCodes.AccessBlocked;
+
+    /// <summary>FR-487, §4.111, §6 (403, 1.0.0): the app's access to the workflow has ended.</summary>
+    public const string AccessRevoked = EngineErrorCodes.AccessRevoked;
+
     /// <summary>FR-462, §4.103, §6 (400): a pack upload failed one or more checks; <c>problems[]</c> lists them.</summary>
     public const string ImportInvalid = EngineErrorCodes.ImportInvalid;
 

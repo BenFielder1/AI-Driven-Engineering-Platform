@@ -67,13 +67,13 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-476 | Apps pages | 3.4 | frontend | M100 | done | 1b6396d … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
 | FR-477 | Auth host hardening | 3.4 | backend | M99 | done | c05eaa9 … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
 | FR-478 | Run and deploy the auth host | 3.4 | deploy + CI | M99 | done | c05eaa9 … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
-| FR-479 | Publish a version | 3.5 | backend + data | M101 | todo | |
-| FR-480 | Listing | 3.5 | backend + frontend + data | M101 | todo | |
-| FR-481 | Withdraw | 3.5 | backend | M101 | todo | |
-| FR-482 | Private invite list | 3.5 | backend + frontend + data | M101 | todo | |
-| FR-483 | Verified email | 3.5 | backend + frontend | M101 | todo | |
-| FR-484 | Official packs in the marketplace | 3.5 | backend | M101 | todo | |
-| FR-485 | Marketplace pages | 3.5 | frontend | M101 | todo | |
+| FR-479 | Publish a version | 3.5 | backend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-480 | Listing | 3.5 | backend + frontend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-481 | Withdraw | 3.5 | backend | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-482 | Private invite list | 3.5 | backend + frontend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-483 | Verified email | 3.5 | backend + frontend | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-484 | Official packs in the marketplace | 3.5 | backend | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-485 | Marketplace pages | 3.5 | frontend | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
 | FR-486 | Request access | 3.5 | backend + data | M102 | todo | |
 | FR-487 | Remove, block and unblock | 3.5 | backend | M102 | todo | |
 | FR-488 | Publisher's view | 3.5 | backend + frontend | M102 | todo | |
@@ -110,7 +110,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-519 | Old runs keep working | 3.8 | backend | M96 | done | db3269b + M97, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47668948491) |
 | FR-520 | Catalogue endpoint and docs | 3.8 | backend + frontend + docs | M94 | done | 0f37b06 … 8417d1d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47671257687) |
 | FR-521 | Safety of rules | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
-| FR-522 | Who provides a secret | 3.9 | backend + frontend + data | M101 | todo | |
+| FR-522 | Who provides a secret | 3.9 | backend + frontend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
 | FR-523 | A consumer's values | 3.9 | backend + frontend + data | M102 | todo | |
 | FR-524 | Using the right value | 3.9 | backend | M103 | todo | |
 
@@ -177,11 +177,11 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 **PR 6: Marketplace and consumer API** (`build/tevrin-1.0.0-marketplace`)
 
-- [ ] M101 Publishing — FR-479–FR-485, FR-522
+- [x] M101 Publishing — FR-479–FR-485, FR-522 — c41400f8 … 499bbbc2 (+ 1b6e47f3, frontend Minors); CI green on 499bbbc2: [run 48298120514](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514)
   - [x] 0. `Tevrin.Platform` and `Tevrin.Platform.Domain` (SPEC §9.2); the developer-app rules and store move there (no behaviour change) — c41400f8, reviewed (no findings), CI green: [run 48006869146](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48006869146)
-  - [ ] a. Backend: versions, listings, withdraw, official listings, who provides a secret
-  - [ ] b. Backend: invites, verified email, listing visibility (§4.108), marketplace browse
-  - [ ] c. Pages: marketplace, the Publish page, the Account email state, secret settings
+  - [x] a. Backend: versions, listings, withdraw, official listings, who provides a secret (reviewed: 0 Critical, 2 Major — a hash-prefix test, a never-published pack couldn't be deleted — and 4 Minor, all fixed)
+  - [x] b. Backend: invites, verified email, listing visibility (§4.108), marketplace browse (reviewed: 0 Critical, 1 Major — the verification token reached web logs; now in the URL fragment — and 5 Minor, all fixed)
+  - [x] c. Pages: marketplace, the Publish page, the Account email state, secret settings (reviewed: 0 Critical, 0 Major, 3 Minor, fixed in 1b6e47f3). CI fixes on the way: every publish returned 500 (an EF projection filtered after projecting), jsonb test queries, and the `rest` integration shard outgrew 22 minutes (Releases, GitLab and Bitbucket now a shard)
 - [ ] M102 Access — FR-486–FR-488, FR-523
 - [ ] M103 Consumer host — FR-489–FR-497, FR-499, FR-501, FR-502, FR-524
 - [ ] M104 App runs and webhooks — FR-498, FR-500
@@ -270,6 +270,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-08 — M101a: a published snapshot keeps its pipeline ids as keys (compiled with `slug: null`), so the publish hash equals the draft hash and the unchanged-content `CONFLICT` works; `<slug>.<key>` is derived for the listing and in M103 (SPEC §4.105 row 3 to update). The snapshot gets `secrets: [{name, description, providedBy}]` only when the pack has secrets, so existing hashes don't change. A used secret with no value blocks publishing unless it is `consumer`. A new version must be greater than every published and withdrawn version; the unchanged check compares with the latest published one. A slug whose `pack:<slug>` scope exists is `PACK_SLUG_TAKEN`. The first publish creates the listing private and listed; PUT works before the first publish; PUT `status: withdrawn` is 400; withdraw before the first publish is 409; restore sets the listing to unlisted. Deleting an engine project with a listed or unlisted listing is 409 `CONFLICT`. Official packs: an idempotent start-up sync (advisory lock) inserts each official pack's row, public listed listing and `pack:<id>` scope; their version is the product version, read at request time (no `pack_versions` rows); admins unlist through `GET /api/admin/official-packs` and `POST …/{slug}/unlist|list`. Withdraw calls an `IPackAccessRevocation` seam that M102 fills; M103 checks versions with `PackVersionResolver` at run start — Claude — SPEC updated: not yet (M105 docs sync)
 
 - 2026-12-08 — M101b: invite and verification emails go out from background jobs (`email_verification`, `pack_invite_notice`); the verification token is made inside the job, so the plain token is never stored; its link is the web page `/verify-email#token=` (D-1.0.0-61). `POST …/pack/invites` takes `{emails: []}` and returns the list; addresses are stored trimmed as typed; a notice goes only to new addresses, and only once the pack has a slug. `POST /api/auth/verify-email` is 202, or 409 `CONFLICT` when already verified or SMTP isn't configured (`AuthProvidersDto.emailVerification` tells the UI); confirm is anonymous, 204, 404 for an unknown token, 410 `LINK_USED`/`LINK_EXPIRED` (approval links keep `LINK_USED` → 409). Admins verify through `POST /api/admin/users/{id}/verify-email` (browser session). Invite audit events have no project, so Viewers don't see invited addresses. A user pack with no published version is hidden from the marketplace; official packs' detail lists no hosts (they reach market data through host adapters). Browse narrows candidates in SQL and decides visibility with the one §4.108 function in memory. New settings: `Auth:RateLimits:MarketplaceSearchPerMinute` (120), `VerifyEmailPerMinute` (3), `VerifyEmailConfirmPerMinute` (10, per IP) — Claude — SPEC updated: not yet (M105 docs sync)
+
+- 2026-12-09 — M102a: an access request checks, in order: not visible → 404, blocked → 403 `ACCESS_BLOCKED`, already active → 200 (even when unlisted), unlisted → 409 `PACK_NOT_LISTED`, over 50 → 409 `LIMIT_EXCEEDED`. Repeated remove and block are no-ops; a forbidden §4.109 transition is 409 `CONFLICT`; unblock leaves the grant `removed`. The publisher's view lists grants in every state; run counts are zero until M103 makes app runs. A consumer secret can be set while the grant is in any state; its hosts come from the latest published version and `confirmHosts` must equal them exactly. Values use the Data Protection purpose `Tevrin.Secrets.AppPackSecret`. Access audit events have no project. Withdraw revokes every active grant; removing an invite revokes only apps whose owner no longer sees the listing; restore leaves grants revoked. The consumer API (M103) checks visibility on every request through `IAppAccessReader` — Claude — SPEC updated: not yet (M105)
 
 ## Manual checks (Ben)
 

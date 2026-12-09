@@ -76,6 +76,12 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
     /// <summary>FR-475 (1.0.0): initial access tokens for dynamic client registration (hashes only).</summary>
     public DbSet<InitialAccessToken> InitialAccessTokens => Set<InitialAccessToken>();
 
+    /// <summary>FR-486, FR-487 (1.0.0, M102): apps' grants for packs (§4.109).</summary>
+    public DbSet<AppPackAccess> AppPackAccess => Set<AppPackAccess>();
+
+    /// <summary>FR-523 (1.0.0, M102): apps' own values for packs' secrets (encrypted, never returned).</summary>
+    public DbSet<AppPackSecret> AppPackSecrets => Set<AppPackSecret>();
+
     public DbSet<ProjectGitSettings> ProjectGitSettings => Set<ProjectGitSettings>();
 
     public DbSet<ProjectLlmSettings> ProjectLlmSettings => Set<ProjectLlmSettings>();
@@ -176,6 +182,7 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
         MapEnum<Engine.Domain.Packs.UserPackArtifactFormat>(configurationBuilder);
         MapEnum<PackSecretProvider>(configurationBuilder);
         MapEnum<DeveloperAppStatus>(configurationBuilder);
+        MapEnum<AppPackAccessState>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackFlowKind>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackPipelineMode>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackRuleType>(configurationBuilder);

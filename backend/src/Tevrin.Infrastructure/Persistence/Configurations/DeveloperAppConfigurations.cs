@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Tevrin.Domain.Entities;
+using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Infrastructure.Persistence.Identity;
 
 namespace Tevrin.Infrastructure.Persistence.Configurations;
@@ -46,5 +47,48 @@ internal sealed class InitialAccessTokenConfiguration : IEntityTypeConfiguration
         builder.HasIndex(t => t.TokenHash).IsUnique();
         builder.HasIndex(t => new { t.UserId, t.ExpiresAt });
         builder.HasOne<AppUser>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>
+/// FR-486, FR-487, §4.109, §5 <c>app_pack_access</c> (1.0.0, M102): one row per (app, pack). The app's deletion takes its
+/// grants (and its client) with it; deleting a pack (only with its engine project, once withdrawn or never listed) takes
+/// its grants too, so no grant outlives the pack.
+/// </summary>
+internal sealed class AppPackAccessConfiguration : IEntityTypeConfiguration<AppPackAccess>
+{
+    public void Configure(EntityTypeBuilder<AppPackAccess> builder)
+    {
+        builder.ToTable("app_pack_access", t => t.HasCheckConstraint("ck_app_pack_access_state", "state IN ('active', 'removed', 'blocked', 'revoked')"));
+        builder.HasKey(a => new { a.AppId, a.PackId });
+        builder.Property(a => a.State).IsRequired();
+        builder.Property(a => a.ChangedBy).HasMaxLength(200).IsRequired();
+
+        builder.HasOne<DeveloperApp>().WithMany().HasForeignKey(a => a.AppId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(a => a.PackId).OnDelete(DeleteBehavior.Cascade);
+
+        // FR-488: the publisher's list of the apps with access to a pack.
+        builder.HasIndex(a => a.PackId);
+    }
+}
+
+/// <summary>
+/// FR-523, §5 <c>app_pack_secrets</c> (1.0.0, M102): one value per (app, pack, secret name), encrypted. Deleting the app
+/// deletes its values; removing access doesn't (so requesting it again keeps them); deleting the pack deletes them.
+/// </summary>
+internal sealed class AppPackSecretConfiguration : IEntityTypeConfiguration<AppPackSecret>
+{
+    public void Configure(EntityTypeBuilder<AppPackSecret> builder)
+    {
+        builder.ToTable("app_pack_secrets");
+        builder.HasKey(s => new { s.AppId, s.PackId, s.Name });
+        builder.Property(s => s.Name).HasMaxLength(PackComponentLimits.SecretNameMaxLength).IsRequired();
+        builder.Property(s => s.ValueEncrypted).HasColumnType("text").IsRequired();
+        builder.Property(s => s.Last4).HasMaxLength(4).IsRequired();
+        builder.Property(s => s.ConfirmedHosts).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired();
+
+        builder.HasOne<DeveloperApp>().WithMany().HasForeignKey(s => s.AppId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(s => s.PackId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(s => s.PackId);
     }
 }

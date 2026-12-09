@@ -19,7 +19,7 @@ public sealed record PackInviteView(string Email, DateTimeOffset AddedAt, Guid? 
 /// FR-482, §4.108 (1.0.0, M101): a pack's private invite list, managed by its Owners (the endpoints check the role). Up to
 /// 200 addresses (<see cref="PackInviteRules"/>). Adding or removing one takes effect at once: browsing and the listing
 /// read the list on each request, and removing one revokes the access of that account's apps
-/// (<see cref="IPackAccessRevocation"/>, M102) in the same transaction. When SMTP is configured, each newly invited
+/// (<see cref="IPackAccessRevocation"/>) in the same transaction. When SMTP is configured, each newly invited
 /// address gets one notice with the listing link, sent by a background job, so a failed send never fails the request.
 /// Each change locks the pack row and commits with its audit event.
 /// </summary>
@@ -139,7 +139,7 @@ public sealed class PackInvites(
         db.PackInvites.Remove(invite);
         if (pack.Slug is not null)
         {
-            await revocation.RevokeUninvitedAsync(pack.Id, ScopeRequestRules.PackScope(pack.Slug), invite.Email, cancellationToken);
+            await revocation.RevokeUninvitedAsync(pack.Id, ScopeRequestRules.PackScope(pack.Slug), invite.Email, actor.Actor, cancellationToken);
         }
 
         var now = time.GetUtcNow();

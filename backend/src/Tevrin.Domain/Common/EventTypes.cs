@@ -488,6 +488,17 @@ public static class EventTypes
     /// <c>admin</c>. No project. Uncategorised: a security record.</summary>
     public const string EmailVerified = "EMAIL_VERIFIED";
 
+    /// <summary>FR-486, FR-487, §4.109 (1.0.0): an app's grant for a pack changed: <c>{appId, clientId, packId, slug, change,
+    /// reason?}</c> with <c>change</c> <c>granted</c>, <c>removed</c>, <c>blocked</c>, <c>unblocked</c> or <c>revoked</c>
+    /// (<c>reason</c> <c>withdrawn</c> or <c>uninvited</c>). No project, so the publisher's members don't see consumers'
+    /// apps in their feed. Uncategorised: a security record.</summary>
+    public const string AppAccessChanged = "APP_ACCESS_CHANGED";
+
+    /// <summary>FR-523 (1.0.0): an app's owner set, confirmed or removed the app's value for a pack secret: <c>{appId,
+    /// packId, slug, name, change, confirmedHosts?}</c> with <c>change</c> <c>value_set</c>, <c>hosts_confirmed</c> or
+    /// <c>removed</c>. Never the value. No project. Uncategorised: a security record.</summary>
+    public const string AppPackSecretChanged = "APP_PACK_SECRET_CHANGED";
+
     private static readonly Dictionary<EventCategory, IReadOnlyList<string>> ByCategory = new()
     {
         [EventCategory.Transition] = [PhaseChanged],

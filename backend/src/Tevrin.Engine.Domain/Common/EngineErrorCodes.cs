@@ -93,6 +93,16 @@ public static class EngineErrorCodes
     /// <summary>FR-481, §6 (409, 1.0.0): the pack or the version a run asks for is withdrawn or doesn't exist.</summary>
     public const string PackVersionUnavailable = "PACK_VERSION_UNAVAILABLE";
 
+    /// <summary>FR-486, §4.108, §6 (409, 1.0.0): the listing is unlisted, so new access isn't given.</summary>
+    public const string PackNotListed = "PACK_NOT_LISTED";
+
+    /// <summary>FR-486, FR-487, §4.109, §6 (403, 1.0.0): the pack's publisher blocked this app.</summary>
+    public const string AccessBlocked = "ACCESS_BLOCKED";
+
+    /// <summary>FR-481, FR-487, §4.109, §4.111, §6 (403, 1.0.0): the app's access to the pack has ended (removed, blocked,
+    /// revoked, or the pack withdrawn).</summary>
+    public const string AccessRevoked = "ACCESS_REVOKED";
+
     /// <summary>FR-466, FR-479, §6 (409, 1.0.0): the pack has validation errors, so it can't run or be published; the
     /// details list the diagnostics.</summary>
     public const string PackInvalid = "PACK_INVALID";

@@ -142,6 +142,11 @@ export const errorMessages = {
   SECRET_REQUIRED: "This workflow needs your own credentials. Add them under Apps → Access.",
   // FR-473, §4.111 (403): the app is disabled or deleted (the consumer API's answer; shown on the app pages too).
   APP_DISABLED: "This app is disabled.",
+  // 1.0.0 §6, FR-486, FR-487, §4.109: access requests and grants. ACCESS_REVOKED is the consumer API's answer once a grant
+  // ends (removed, blocked, revoked or the pack withdrawn); it is shown on the app pages too.
+  PACK_NOT_LISTED: "This workflow isn't accepting new apps.",
+  ACCESS_BLOCKED: "The publisher has blocked this app.",
+  ACCESS_REVOKED: "This app no longer has access to the workflow.",
   // §6 "(API only)": returned to webhook callers (FR-337, §4.72), never shown in the app. The copy is for completeness.
   WEBHOOK_SIGNATURE_INVALID: "The webhook signature is missing, invalid or stale.",
   WEBHOOK_REPLAY: "This webhook delivery was already received.",

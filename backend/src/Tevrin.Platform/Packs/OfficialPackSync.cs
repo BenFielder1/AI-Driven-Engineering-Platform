@@ -102,14 +102,14 @@ public sealed partial class OfficialPackSyncService(IServiceScopeFactory scopes,
 /// <summary>FR-479–FR-481, FR-484 (1.0.0): the publishing services of the API host.</summary>
 public static class PackPublishingServices
 {
-    /// <summary>Publishing, listings, the run-start version check, the access-revocation seam (M102 replaces it) and the
+    /// <summary>Publishing, listings, the run-start version check, the access revocation (M102) and the
     /// official pack sync. Needs OpenIddict's core managers (<c>AddTevrinDeveloperApps</c>).</summary>
     public static IServiceCollection AddTevrinPackPublishing(this IServiceCollection services)
     {
         services.AddScoped<PackPublisher>();
         services.AddScoped<PackListings>();
         services.AddScoped<PackVersionResolver>();
-        services.AddScoped<IPackAccessRevocation, NoPackAccessRevocation>();
+        services.AddScoped<IPackAccessRevocation, Access.PackAccessRevocation>();
         services.AddHostedService<OfficialPackSyncService>();
         return services;
     }

@@ -214,7 +214,7 @@ public sealed partial class PackPublisher(
 
     /// <summary>
     /// FR-481: withdraws the whole pack: its listing becomes <c>withdrawn</c> (hidden; new runs refused with
-    /// <c>PACK_VERSION_UNAVAILABLE</c>) and every app's access is revoked (<see cref="IPackAccessRevocation"/>, M102). 409
+    /// <c>PACK_VERSION_UNAVAILABLE</c>) and every app's active access is revoked (<see cref="IPackAccessRevocation"/>). 409
     /// <c>CONFLICT</c> before the first publish or when already withdrawn.
     /// </summary>
     public Task<Result<PackListingView>> WithdrawAsync(Guid projectId, PackActor actor, CancellationToken cancellationToken) =>
@@ -251,7 +251,7 @@ public sealed partial class PackPublisher(
         listing.UpdatedAt = now;
         if (withdraw)
         {
-            await revocation.RevokeAllAsync(pack.Id, ScopeRequestRules.PackScope(pack.Slug!), cancellationToken);
+            await revocation.RevokeAllAsync(pack.Id, ScopeRequestRules.PackScope(pack.Slug!), actor.Actor, cancellationToken);
         }
 
         db.AddEvent(EventTypes.PackWithdrawn, projectId, new { packId = pack.Id, slug = pack.Slug, change = withdraw ? "withdrawn" : "restored" }, actor.Actor, now);

@@ -52,6 +52,7 @@ using Tevrin.Infrastructure.Configuration;
 using Tevrin.Infrastructure.MarketData.Alpaca;
 using Tevrin.Infrastructure.MarketData.Polymarket;
 using Tevrin.Packs.Hosting;
+using Tevrin.Platform.Access;
 using Tevrin.Platform.Packs;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -115,6 +116,7 @@ builder.Services.AddSingleton<Tevrin.Api.Features.Packs.DataSourceTestLimiter>()
 builder.Services.AddDeveloperApps(); // FR-472–FR-475: developer apps, their OpenIddict clients and initial access tokens
 builder.Services.AddTevrinPackPublishing(); // FR-479–FR-481, FR-484: publishing, listings and the official pack sync
 builder.Services.AddTevrinMarketplace(); // FR-482, FR-483, FR-485: invites, email verification, the marketplace
+builder.Services.AddTevrinAppAccess(); // FR-486–FR-488, FR-523: access grants, blocking, the publisher's view, apps' secret values
 // FR-456 (M91): HTTP tool settings (Tools:Http: DeniedHosts, AllowPrivateNetworks; true in Development).
 builder.Services.Configure<Tevrin.Engine.Runtime.Tools.HttpToolOptions>(builder.Configuration.GetSection(Tevrin.Engine.Runtime.Tools.HttpToolOptions.SectionName));
 
@@ -251,6 +253,7 @@ app.MapUserPackEndpoints(); // FR-452–FR-459
 app.MapPackEndpoints(); // FR-441, FR-451
 app.MapMarketplaceEndpoints(); // FR-485
 app.MapDeveloperAppEndpoints(); // FR-472–FR-475
+app.MapAppAccessEndpoints(); // FR-486, FR-487, FR-523
 app.MapRuleCatalogueEndpoints(); // FR-520
 app.MapProjectMemberEndpoints();
 app.MapProjectSettingsEndpoints();
