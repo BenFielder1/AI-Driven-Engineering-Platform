@@ -357,8 +357,9 @@ jobs:
           db_pw="$(openssl rand -hex 16)"; echo "::add-mask::$db_pw"
           conn="Host=db;Port=5432;Database=tevrin;Username=tevrin;Password=$db_pw"
           docker run -d --name db --network tevrin-ci -e POSTGRES_DB=tevrin -e POSTGRES_USER=tevrin -e POSTGRES_PASSWORD="$db_pw" postgres:18
-          for _ in $(seq 1 60); do docker exec db pg_isready -U tevrin -d tevrin >/dev/null 2>&1 && break; sleep 1; done
-          docker exec db pg_isready -U tevrin -d tevrin
+          # Over TCP: on first start the image runs a temporary server on the Unix socket only, then restarts it.
+          for _ in $(seq 1 60); do docker exec db pg_isready -h 127.0.0.1 -U tevrin -d tevrin >/dev/null 2>&1 && break; sleep 1; done
+          docker exec db pg_isready -h 127.0.0.1 -U tevrin -d tevrin
           docker run --rm --network tevrin-ci tevrin-api:ci /app/efbundle --connection "$conn" > /dev/null
 
           common=(--network tevrin-ci --read-only --tmpfs "/tmp:exec,size=64m" -e TEVRIN_HOST=auth
@@ -407,8 +408,9 @@ jobs:
           db_pw="$(openssl rand -hex 16)"; echo "::add-mask::$db_pw"
           conn="Host=db-consumer;Port=5432;Database=tevrin;Username=tevrin;Password=$db_pw"
           docker run -d --name db-consumer --network tevrin-ci-consumer -e POSTGRES_DB=tevrin -e POSTGRES_USER=tevrin -e POSTGRES_PASSWORD="$db_pw" postgres:18
-          for _ in $(seq 1 60); do docker exec db-consumer pg_isready -U tevrin -d tevrin >/dev/null 2>&1 && break; sleep 1; done
-          docker exec db-consumer pg_isready -U tevrin -d tevrin
+          # Over TCP: on first start the image runs a temporary server on the Unix socket only, then restarts it.
+          for _ in $(seq 1 60); do docker exec db-consumer pg_isready -h 127.0.0.1 -U tevrin -d tevrin >/dev/null 2>&1 && break; sleep 1; done
+          docker exec db-consumer pg_isready -h 127.0.0.1 -U tevrin -d tevrin
           docker run --rm --network tevrin-ci-consumer tevrin-api:ci /app/efbundle --connection "$conn" > /dev/null
 
           common=(--network tevrin-ci-consumer --read-only --tmpfs "/tmp:exec,size=64m" -e TEVRIN_HOST=consumer
