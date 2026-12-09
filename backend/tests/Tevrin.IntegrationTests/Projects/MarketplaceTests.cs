@@ -75,9 +75,12 @@ public sealed class MarketplaceTests(TevrinApiFactory factory)
         Assert.Equal(["raj@acme.test"], after.Select(i => i.Email));
         await Problems.AssertAsync(await owner.DeleteAsync($"{Invites(fixture)}/{Uri.EscapeDataString("ana@acme.test")}", Ct), HttpStatusCode.NotFound, ErrorCodes.NotFound);
 
-        var events = await ProjectApi.WithDbAsync(factory, db => db.Events.AsNoTracking()
-            .Where(e => (e.Type == EventTypes.PackInviteAdded || e.Type == EventTypes.PackInviteRemoved) && e.Payload.Contains(fixture.Project.Id.ToString()))
-            .ToListAsync(Ct));
+        // The payload is jsonb: filter it in memory (a LIKE on jsonb doesn't exist in PostgreSQL).
+        var events = (await ProjectApi.WithDbAsync(factory, db => db.Events.AsNoTracking()
+                .Where(e => e.Type == EventTypes.PackInviteAdded || e.Type == EventTypes.PackInviteRemoved)
+                .ToListAsync(Ct)))
+            .Where(e => e.Payload.Contains(fixture.Project.Id.ToString(), StringComparison.OrdinalIgnoreCase))
+            .ToList();
         Assert.Equal((1, 1), (events.Count(e => e.Type == EventTypes.PackInviteAdded), events.Count(e => e.Type == EventTypes.PackInviteRemoved)));
         Assert.All(events, e => Assert.Null(e.ProjectId));
     }
@@ -298,8 +301,10 @@ public sealed class MarketplaceTests(TevrinApiFactory factory)
         await Problems.AssertAsync(
             await anonymous.Client.PostAsJsonAsync("/api/auth/verify-email/confirm", new { token = new string('a', 43) }, Ct), HttpStatusCode.NotFound, ErrorCodes.NotFound);
         await Problems.AssertAsync(await user.Client.PostAsync(new Uri("/api/auth/verify-email", UriKind.Relative), null, Ct), HttpStatusCode.Conflict, ErrorCodes.Conflict);
-        Assert.Equal(1, await ProjectApi.WithDbAsync(app.Factory, db => db.Events.AsNoTracking()
-            .CountAsync(e => e.Type == EventTypes.EmailVerified && e.Payload.Contains(user.User.Id.ToString()), Ct)));
+        // The payload is jsonb: filter it in memory (a LIKE on jsonb doesn't exist in PostgreSQL).
+        var verified = await ProjectApi.WithDbAsync(app.Factory, db => db.Events.AsNoTracking()
+            .Where(e => e.Type == EventTypes.EmailVerified).Select(e => e.Payload).ToListAsync(Ct));
+        Assert.Single(verified, payload => payload.Contains(user.User.Id.ToString(), StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

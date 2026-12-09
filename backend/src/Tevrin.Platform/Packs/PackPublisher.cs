@@ -45,7 +45,7 @@ public sealed partial class PackPublisher(
         }
 
         var packId = pack.Value.Id;
-        var rows = await VersionsQuery(packId).ToListAsync(cancellationToken);
+        var rows = await VersionsQuery(db, packId).ToListAsync(cancellationToken);
         return Result.Success<IReadOnlyList<PublishedPackVersion>>([.. rows.OrderByDescending(v => PackVersionNumber.Parse(v.Version).Value)]);
     }
 
@@ -173,7 +173,7 @@ public sealed partial class PackPublisher(
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return Result.Success(await VersionsQuery(pack.Id).FirstAsync(v => v.Id == version.Id, cancellationToken));
+        return Result.Success(await VersionsQuery(db, pack.Id, version.Id).FirstAsync(cancellationToken));
     }
 
     /// <summary>FR-481: withdraws published version <paramref name="versionText"/>: 404 <c>NOT_FOUND</c> when the pack
@@ -209,7 +209,7 @@ public sealed partial class PackPublisher(
         db.AddEvent(EventTypes.PackVersionWithdrawn, projectId, new { packId = pack.Id, slug = pack.Slug, version = row.Version }, actor.Actor, time.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return Result.Success(await VersionsQuery(pack.Id).FirstAsync(v => v.Id == row.Id, cancellationToken));
+        return Result.Success(await VersionsQuery(db, pack.Id, row.Id).FirstAsync(cancellationToken));
     }
 
     /// <summary>
@@ -303,10 +303,18 @@ public sealed partial class PackPublisher(
         return error with { Details = [.. error.Details, .. extra] };
     }
 
-    private IQueryable<PublishedPackVersion> VersionsQuery(Guid packId) =>
-        from v in db.PackVersions.AsNoTracking()
-        where v.PackId == packId && v.State != PackVersionState.Draft
-        join u in db.Users.AsNoTracking() on v.PublishedBy equals (Guid?)u.Id into users
-        from u in users.DefaultIfEmpty()
-        select new PublishedPackVersion(v.Id, v.Version!, v.State, v.ContentHash, v.Notes, v.PublishedBy, u == null ? null : u.Name, v.PublishedAt);
+    /// <summary>
+    /// The pack's published and withdrawn versions (only <paramref name="versionId"/> when given) with the publisher's name.
+    /// Every filter is applied before the projection: EF can't translate a member of a record built by its constructor, so
+    /// filtering the projected rows (<c>.FirstAsync(v =&gt; v.Id == id)</c>) throws at run time.
+    /// </summary>
+    public static IQueryable<PublishedPackVersion> VersionsQuery(TevrinDbContext db, Guid packId, Guid? versionId = null)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return from v in db.PackVersions.AsNoTracking()
+               where v.PackId == packId && v.State != PackVersionState.Draft && (versionId == null || v.Id == versionId)
+               join u in db.Users.AsNoTracking() on v.PublishedBy equals (Guid?)u.Id into users
+               from u in users.DefaultIfEmpty()
+               select new PublishedPackVersion(v.Id, v.Version!, v.State, v.ContentHash, v.Notes, v.PublishedBy, u == null ? null : u.Name, v.PublishedAt);
+    }
 }

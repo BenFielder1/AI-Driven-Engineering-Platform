@@ -67,8 +67,9 @@ internal static class EmailJobOutcome
 
 /// <summary>
 /// FR-483: creates a verification link for the account and emails it. The token exists only here and in the email (only
-/// its hash is stored, so it never sits in the job's payload); a retried job makes a new link, and every earlier unused
-/// link of the account expires, so only the newest one works. Nothing happens when the account is gone or already
+/// its hash is stored, so it never sits in the job's payload); a retried job makes a new link. Once the email is sent its
+/// link is stored and every earlier unused link of the account expires, so only the newest one works; a failed send
+/// stores nothing and counts toward no cap. Nothing happens when the account is gone or already
 /// verified, SMTP isn't configured, or the account reached its daily cap (<see cref="EmailVerificationOptions"/>).
 /// The token travels in the link's fragment (<c>/verify-email#token=…</c>), which browsers never send to a server, so it
 /// can't reach a request log, a Referer or a sign-in redirect.
@@ -84,6 +85,9 @@ public sealed partial class EmailVerificationJobHandler(
     /// <summary>The web page that confirms a link: it reads the token from <c>location.hash</c> and posts it to
     /// <c>/api/auth/verify-email/confirm</c>.</summary>
     public const string ConfirmPath = "/verify-email";
+
+    /// <summary>The per-account advisory lock's key prefix (hashed with the user id).</summary>
+    private const string LockPrefix = "tevrin:email-verification:";
 
     public async Task HandleAsync(JobExecution job, CancellationToken cancellationToken)
     {
@@ -101,6 +105,11 @@ public sealed partial class EmailVerificationJobHandler(
             return;
         }
 
+        // One job per account at a time (a per-user advisory lock held to the end), so two jobs can't both pass the cap and
+        // send. The link is stored, and the earlier ones expired, only after the email is sent: a failed send counts
+        // toward no cap and leaves the earlier link working.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({LockPrefix + user.Id.ToString("N")}, 0))", cancellationToken);
         var now = time.GetUtcNow();
         if (await EmailVerificationOptions.SentTodayAsync(db, user.Id, now, cancellationToken) >= options.Value.MaxPerDay)
         {
@@ -108,20 +117,7 @@ public sealed partial class EmailVerificationJobHandler(
             return;
         }
 
-        await db.EmailVerificationLinks
-            .Where(l => l.UserId == user.Id && l.UsedAt == null && l.ExpiresAt > now)
-            .ExecuteUpdateAsync(u => u.SetProperty(l => l.ExpiresAt, now), cancellationToken);
         var token = EmailVerificationRules.Format(RandomNumberGenerator.GetBytes(EmailVerificationRules.SecretBytes));
-        db.EmailVerificationLinks.Add(new EmailVerificationLink
-        {
-            UserId = user.Id,
-            Email = user.Email,
-            TokenHash = EmailVerificationRules.Hash(token),
-            ExpiresAt = EmailVerificationRules.ExpiresAt(now),
-            CreatedAt = now,
-        });
-        await db.SaveChangesAsync(cancellationToken);
-
         var link = app.Value.Absolute($"{ConfirmPath}#token={token}");
         var body = $"""
             Hello {user.Name},
@@ -133,7 +129,26 @@ public sealed partial class EmailVerificationJobHandler(
             If you didn't ask for this, you can ignore this email.
             """;
         var (result, error) = await email.SendAsync(new EmailMessage(user.Email, "Verify your email address for Tevrin", body), cancellationToken);
-        EmailJobOutcome.Throw(result, error);
+        if (result != EmailSendResult.Sent)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            EmailJobOutcome.Throw(result, error);
+            return;
+        }
+
+        await db.EmailVerificationLinks
+            .Where(l => l.UserId == user.Id && l.UsedAt == null && l.ExpiresAt > now)
+            .ExecuteUpdateAsync(u => u.SetProperty(l => l.ExpiresAt, now), cancellationToken);
+        db.EmailVerificationLinks.Add(new EmailVerificationLink
+        {
+            UserId = user.Id,
+            Email = user.Email,
+            TokenHash = EmailVerificationRules.Hash(token),
+            ExpiresAt = EmailVerificationRules.ExpiresAt(now),
+            CreatedAt = now,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "FR-483: no verification email for user {UserId}: SMTP isn't configured")]

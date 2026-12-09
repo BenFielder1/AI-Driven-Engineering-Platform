@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Tevrin.Domain.Common;
-using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Notifications;
@@ -70,37 +68,40 @@ public sealed class PackInvites(
 
         if (added.Count > 0)
         {
+            // Each address is inserted on its own with ON CONFLICT DO NOTHING, so one the database's citext comparison
+            // already holds (it can differ from ours for a few non-ASCII letters) is skipped and the rest are still added.
             var now = time.GetUtcNow();
+            var inserted = new List<string>(added.Count);
             foreach (var address in added)
             {
-                db.PackInvites.Add(new PackInvite { PackId = pack.Id, Email = address, AddedBy = actor.UserId, AddedAt = now });
+                if (await db.Database.ExecuteSqlAsync(
+                        $"INSERT INTO pack_invites (pack_id, email, added_by, added_at) VALUES ({pack.Id}, {address}, {actor.UserId}, {now}) ON CONFLICT DO NOTHING",
+                        cancellationToken) == 1)
+                {
+                    inserted.Add(address);
+                }
             }
 
             // The listing link needs the slug, set at the first publish: before it there is nothing to link to. One notice
             // per (pack, address) ever, so removing and adding an address again doesn't email it twice.
             if (email.IsConfigured && pack.Slug is not null)
             {
-                var normalized = added.Select(ListingVisibilityRules.NormalizeEmail).ToList();
-                var noticed = await db.PackInviteNotices.Where(n => n.PackId == pack.Id && normalized.Contains(n.Email)).Select(n => n.Email).ToListAsync(cancellationToken);
-                foreach (var address in added.Where(a => !noticed.Contains(ListingVisibilityRules.NormalizeEmail(a), ListingVisibilityRules.EmailComparer)))
+                foreach (var address in inserted)
                 {
-                    db.PackInviteNotices.Add(new PackInviteNotice { PackId = pack.Id, Email = ListingVisibilityRules.NormalizeEmail(address), QueuedAt = now });
-                    await jobs.EnqueueAsync(PlatformJobTypes.PackInviteNotice, new PackInviteNoticeJob(pack.Id, address), null, cancellationToken, now);
+                    var normalized = ListingVisibilityRules.NormalizeEmail(address);
+                    if (await db.Database.ExecuteSqlAsync(
+                            $"INSERT INTO pack_invite_notices (pack_id, email, queued_at) VALUES ({pack.Id}, {normalized}, {now}) ON CONFLICT DO NOTHING",
+                            cancellationToken) == 1)
+                    {
+                        await jobs.EnqueueAsync(PlatformJobTypes.PackInviteNotice, new PackInviteNoticeJob(pack.Id, address), null, cancellationToken, now);
+                    }
                 }
             }
 
-            db.AddEvent(EventTypes.PackInviteAdded, null, new { projectId, packId = pack.Id, slug = pack.Slug, emails = added }, actor.Actor, now);
-            try
+            if (inserted.Count > 0)
             {
+                db.AddEvent(EventTypes.PackInviteAdded, null, new { projectId, packId = pack.Id, slug = pack.Slug, emails = inserted }, actor.Actor, now);
                 await db.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-            {
-                // An address the database's citext comparison already holds (it can differ from ours for a few non-ASCII
-                // letters): nothing is added, as for any address already invited.
-                await transaction.RollbackAsync(cancellationToken);
-                db.ChangeTracker.Clear();
-                return Result.Success(await ViewAsync(pack.Id, cancellationToken));
             }
         }
 

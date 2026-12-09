@@ -48,15 +48,16 @@ public sealed record MarketplaceDetail(
 /// <summary>
 /// FR-485, §4.108 (1.0.0, M101): the marketplace. Who may see what is decided by one pure function,
 /// <see cref="ListingVisibilityRules.See"/>, for browsing and the listing page alike (and for access requests, M102).
-/// Browsing states the same rule, the search and the filters (<see cref="MarketplaceSearch"/>) in SQL so it pages there;
-/// the pure rules then check the returned page. A listing the viewer may not see is 404.
+/// Browsing states the same rule, the search and the filters (<see cref="MarketplaceSearch"/>'s) in SQL so it pages and
+/// counts there. A listing the viewer may not see is 404.
 /// </summary>
 public sealed class Marketplace(TevrinDbContext db, PipelineRegistryHost registry)
 {
     /// <summary>
     /// FR-485: the listed listings the viewer may see, searched, filtered and paged, in title order then slug. Visibility
-    /// (§4.108), the search, the tag, the filter, the order, the count and the page are all SQL; the pure rules then check
-    /// the page and can only drop a row, never add one.
+    /// (§4.108), the search, the tag, the filter, the order, the count and the page are all SQL (invites are citext, holding
+    /// addresses normalised as <see cref="ListingVisibilityRules.NormalizeEmail"/> does), so <c>total</c> counts exactly the
+    /// rows paged; the pure rule only says what each row is seen as.
     /// </summary>
     public async Task<MarketplacePage> BrowseAsync(MarketplaceViewer viewer, MarketplaceQuery query, CancellationToken cancellationToken)
     {
@@ -107,7 +108,8 @@ public sealed class Marketplace(TevrinDbContext db, PipelineRegistryHost registr
             ? []
             : await rows.OrderBy(r => r.Title).ThenBy(r => r.Slug).Skip((int)skip).Take(query.Limit).ToListAsync(cancellationToken);
 
-        // The final check: §4.108 against the stored invites, and the search rule, on the page only.
+        // What the viewer sees each row as (§4.108, against the stored invites). SQL already applied the rule, the search and
+        // the filters, so no row is dropped here: the page and `total` agree.
         var ids = page.Select(r => r.Id).ToList();
         var invites = address is null
             ? []
@@ -120,12 +122,6 @@ public sealed class Marketplace(TevrinDbContext db, PipelineRegistryHost registr
             var sight = ListingVisibilityRules.See(
                 facts, new ListingViewer(isAdmin, r.Member, me.Email, me.Verified), [.. invites.Where(i => i.PackId == r.Id).Select(i => i.Email)]);
             var official = r.Kind == PackKind.Official;
-            if (!ListingVisibilityRules.InBrowse(facts, sight)
-                || !MarketplaceSearch.Matches(new MarketplaceEntry(official, r.Visibility == PackListingVisibility.Public, r.Title, r.Summary, r.Tags), query.Search, query.Filter, query.Tag))
-            {
-                continue;
-            }
-
             var version = latest.GetValueOrDefault(r.Id);
             items.Add(new MarketplaceItem(
                 r.Id,
