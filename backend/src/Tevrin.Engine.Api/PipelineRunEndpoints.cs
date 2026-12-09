@@ -231,7 +231,15 @@ public static partial class PipelineRunEndpoints
         Guid runId, IRunAccessPolicy access, PipelineRunReader reader, IEngineProblems problems, CancellationToken cancellationToken)
     {
         var (run, problem) = await VisibleRunAsync(runId, access, reader, problems, cancellationToken);
-        return run is null ? problem! : TypedResults.Ok(await reader.GatesAsync(run, cancellationToken));
+        if (run is null)
+        {
+            return problem!;
+        }
+
+        // FR-500, §8: in an app workspace running a pack the caller didn't publish, gates lose the pack's content.
+        var gates = await reader.GatesAsync(run, cancellationToken);
+        return TypedResults.Ok<IReadOnlyList<PipelineGateDto>>(
+            await access.CanReadPackContentAsync(run.ProjectId, cancellationToken) ? gates : [.. gates.Select(PackContentRedaction.Gate)]);
     }
 
     /// <summary>The run when it exists and the caller can view its project; else the 404 (or 401) problem.</summary>

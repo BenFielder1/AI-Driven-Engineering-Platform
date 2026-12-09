@@ -140,3 +140,47 @@ internal sealed class IdempotencyKeyConfiguration : IEntityTypeConfiguration<Ide
         builder.HasOne<Engine.Domain.Entities.PipelineRun>().WithMany().HasForeignKey(k => k.RunId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+/// <summary>
+/// FR-498, §5 <c>app_webhooks</c> (1.0.0, M104): an app's webhooks (at most 5, checked under the app's row lock), deleted
+/// with the app. <c>events</c> is a jsonb array of event types.
+/// </summary>
+internal sealed class AppWebhookConfiguration : IEntityTypeConfiguration<AppWebhook>
+{
+    public void Configure(EntityTypeBuilder<AppWebhook> builder)
+    {
+        builder.ToTable("app_webhooks");
+        builder.HasKey(h => h.Id);
+        builder.Property(h => h.Id).ValueGeneratedNever();
+        builder.Property(h => h.Url).HasMaxLength(2000).IsRequired();
+        builder.Property(h => h.SecretEncrypted).HasColumnType("text").IsRequired();
+        builder.Property(h => h.PreviousSecretEncrypted).HasColumnType("text");
+        builder.Property(h => h.Events).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired();
+        builder.HasIndex(h => h.AppId);
+
+        builder.HasOne<DeveloperApp>().WithMany().HasForeignKey(h => h.AppId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>
+/// FR-498, §5 <c>app_webhook_deliveries</c> (1.0.0, M104): deleted with their webhook, and by the sweep after 30 days. The
+/// retry pass reads pending rows by <c>next_attempt_at</c>; the Webhooks page lists a webhook's newest first.
+/// </summary>
+internal sealed class AppWebhookDeliveryConfiguration : IEntityTypeConfiguration<AppWebhookDelivery>
+{
+    public void Configure(EntityTypeBuilder<AppWebhookDelivery> builder)
+    {
+        builder.ToTable("app_webhook_deliveries", t => t.HasCheckConstraint("ck_app_webhook_deliveries_status", "status IN ('pending', 'delivered', 'failed')"));
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Id).ValueGeneratedNever();
+        builder.Property(d => d.EventType).HasMaxLength(32).IsRequired();
+        builder.Property(d => d.RunStatus).HasMaxLength(32);
+        builder.Property(d => d.Stage).HasMaxLength(64);
+        builder.Property(d => d.LastError).HasMaxLength(500);
+        builder.HasIndex(d => new { d.WebhookId, d.Id });
+        builder.HasIndex(d => new { d.Status, d.NextAttemptAt });
+        builder.HasIndex(d => d.CreatedAt);
+
+        builder.HasOne<AppWebhook>().WithMany().HasForeignKey(d => d.WebhookId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

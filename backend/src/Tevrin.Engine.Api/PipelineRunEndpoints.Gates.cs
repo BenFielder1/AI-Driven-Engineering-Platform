@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Common;
@@ -115,7 +116,8 @@ public static partial class PipelineRunEndpoints
         }
 
         var dtos = await reader.ToGateDtosAsync([decided.Value], cancellationToken);
-        return TypedResults.Ok(dtos[0]);
+        var access = httpContext.RequestServices.GetRequiredService<IRunAccessPolicy>();
+        return TypedResults.Ok(await access.CanReadPackContentAsync(run.ProjectId, cancellationToken) ? dtos[0] : PackContentRedaction.Gate(dtos[0]));
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "DEFINITION_UNAVAILABLE: run {RunId} is pinned to definition {DefinitionHash}, which this build can't run (gate {GateId})")]

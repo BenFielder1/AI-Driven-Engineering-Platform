@@ -31,6 +31,8 @@ public sealed class TevrinAuthFactory(string connectionString) : WebApplicationF
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting($"ConnectionStrings:{DependencyInjection.ConnectionStringName}", connectionString);
+        // FR-499: each host's relay listener holds a database connection; off unless a test opts in.
+        builder.UseSetting("Live:Relay:Enabled", "false");
         builder.UseSetting("Auth:Issuer", Issuer);
         builder.UseSetting("Auth:ConsumerAudience", Audience);
         builder.UseSetting("Auth:RateLimits:TokenPerIpPerMinute", "100000");

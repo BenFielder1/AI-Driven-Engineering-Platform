@@ -1,8 +1,8 @@
-using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Tevrin.Engine.Domain.Entities;
-using Tevrin.Infrastructure;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Platform.Domain.Live;
 
@@ -12,9 +12,10 @@ namespace Tevrin.Platform.Live;
 /// FR-499 (1.0.0, M103): the project event publisher of a host without SignalR (the consumer API). After a transaction with
 /// project events commits, it sends <c>NOTIFY tevrin_live</c> with their ids only (<see cref="LiveRelayMessages"/>, each
 /// payload under 1 KB); <c>api</c> listens and relays them to its SignalR groups. Never throws: a lost notification only
-/// delays a live view until its next refresh.
+/// delays a live view until its next refresh. It borrows a connection from the host's own pool (a fresh
+/// <see cref="TevrinDbContext"/>), so notifying never opens an extra pool or an unpooled connection.
 /// </summary>
-public sealed partial class PostgresLiveNotifier(IConfiguration configuration, ILogger<PostgresLiveNotifier> logger) : IProjectEventPublisher
+public sealed partial class PostgresLiveNotifier(IServiceScopeFactory scopes, ILogger<PostgresLiveNotifier> logger) : IProjectEventPublisher
 {
     public async Task PublishAsync(IReadOnlyList<AuditEvent> events, CancellationToken cancellationToken)
     {
@@ -31,8 +32,10 @@ public sealed partial class PostgresLiveNotifier(IConfiguration configuration, I
 
         try
         {
-            await using var connection = new NpgsqlConnection(configuration.GetConnectionString(DependencyInjection.ConnectionStringName));
-            await connection.OpenAsync(cancellationToken);
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
+            await db.Database.OpenConnectionAsync(cancellationToken);
+            var connection = (NpgsqlConnection)db.Database.GetDbConnection();
             foreach (var payload in payloads)
             {
                 await using var command = new NpgsqlCommand("SELECT pg_notify(@channel, @payload)", connection);

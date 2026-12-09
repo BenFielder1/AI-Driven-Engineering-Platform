@@ -13,10 +13,15 @@ namespace Tevrin.Api.Features.Live;
 /// dedicated connection, reads those events by id and hands them to its <see cref="IProjectEventPublisher"/> (SignalR), as
 /// if it had written them, so the owner's open pages update. The connection (unpooled, with keepalive, pinged after 30 s
 /// without a notification) is re-opened after any failure (1 s, doubling up to 30 s), so the relay never stops the host; events committed while it was down are only seen on the next refresh. No broker (§10 D1).
+/// <c>Live:Relay:Enabled=false</c> turns it off (the integration test hosts, which would each hold a connection); the
+/// connection is closed when the host stops.
 /// </summary>
 public sealed partial class LiveRelayListener(
     IConfiguration configuration, IServiceScopeFactory scopes, IProjectEventPublisher publisher, ILogger<LiveRelayListener> logger) : BackgroundService
 {
+    /// <summary>The setting that turns the relay off (default on).</summary>
+    public const string EnabledKey = "Live:Relay:Enabled";
+
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
 
     /// <summary>How long the listener waits for a notification before it pings its connection (also the TCP keepalive).</summary>
@@ -27,6 +32,12 @@ public sealed partial class LiveRelayListener(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!configuration.GetValue(EnabledKey, true))
+        {
+            LogDisabled(logger);
+            return;
+        }
+
         var connectionString = configuration.GetConnectionString(DependencyInjection.ConnectionStringName);
         if (string.IsNullOrWhiteSpace(connectionString))
         {
@@ -140,6 +151,9 @@ public sealed partial class LiveRelayListener(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Live relay: events of project {ProjectId} couldn't be relayed.")]
     private static partial void LogRelayFailed(ILogger logger, Guid projectId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Live relay: turned off (Live:Relay:Enabled=false); not listening.")]
+    private static partial void LogDisabled(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Live relay: no database connection string; not listening.")]
     private static partial void LogNoDatabase(ILogger logger);

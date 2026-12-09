@@ -55,6 +55,18 @@ public static partial class PackContentRedaction
         };
     }
 
+    /// <summary>
+    /// FR-500, FR-360, §8: a gate without its pack's content: an <c>external_action</c> gate loses the handler and the
+    /// request body it would send (the pack's request shape), and every gate keeps the rest. A <c>tool_approval</c> gate keeps
+    /// its tool, tier, reason and redacted <c>arguments</c>: FR-359 and FR-364 make them what the Owner decides on, and they
+    /// are the run's data the model chose, not the tool's definition (its URL and headers are never on the gate).
+    /// </summary>
+    public static PipelineGateDto Gate(PipelineGateDto gate)
+    {
+        ArgumentNullException.ThrowIfNull(gate);
+        return gate.Payload is null ? gate : gate with { Payload = gate.Payload with { Handler = null, Payload = null } };
+    }
+
     public static PipelineMapItemPageDto MapItems(PipelineMapItemPageDto page)
     {
         ArgumentNullException.ThrowIfNull(page);

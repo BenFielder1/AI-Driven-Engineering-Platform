@@ -61,6 +61,10 @@ public static class SecretPurposes
     /// <summary>FR-523 (1.0.0): an app's own values for packs' secrets (<c>app_pack_secrets.value_encrypted</c>), its own
     /// purpose, so a publisher's value and a consumer's are never readable with each other's protector.</summary>
     public const string AppPackSecret = "Tevrin.Secrets.AppPackSecret";
+
+    /// <summary>FR-498 (1.0.0): app webhooks' signing secrets (<c>app_webhooks.secret_encrypted</c>,
+    /// <c>previous_secret_encrypted</c>), their own purpose.</summary>
+    public const string AppWebhookSecret = "Tevrin.Secrets.AppWebhookSecret";
 }
 
 /// <summary>§8: a <see cref="ISecretProtector"/> per secret kind (purpose), e.g. <see cref="SecretPurposes.GitHubUserToken"/>.</summary>

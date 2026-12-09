@@ -30,6 +30,10 @@ public sealed class ConsumerRunVisibilityTests(TevrinApiFactory api) : IAsyncLif
 
     private static readonly string[] IdOnly = ["id"];
 
+    private static readonly string[] ToolHosts = [ToolHost];
+
+    private static readonly string[] LookupTool = ["lookup"];
+
     private TevrinConsumerApiFactory _consumer = null!;
     private HttpClient _client = null!;
 
@@ -107,7 +111,7 @@ public sealed class ConsumerRunVisibilityTests(TevrinApiFactory api) : IAsyncLif
             Model = "fake-model",
             PromptVersion = "writer@1",
             Input = $"SYSTEM: {Prompt}",
-            Output = "A note.",
+            Output = """{"text":"A note."}""", // jsonb: the runners' {"text": …} envelope
             Status = AgentRunStatus.Failed,
             Error = $"HTTP_TOOL_FAILED: GET https://{ToolHost}/customers/1 answered 500",
             CreatedAt = DateTimeOffset.UtcNow,
@@ -133,6 +137,9 @@ public sealed class ConsumerRunVisibilityTests(TevrinApiFactory api) : IAsyncLif
             HttpStatusCode.Created);
         await ProjectApi.ReadAsync<PackSecretDto>(await fixture.Owner.Client.PatchAsJsonAsync(
             $"{path}/secrets/CRM_TOKEN", new { description = "Your CRM token", providedBy = "consumer" }, Ct));
+        var writer = await ProjectApi.ReadAsync<PackAgentDto>(await fixture.Contributor.Client.GetAsync($"{path}/agents/writer", Ct));
+        await ProjectApi.ReadAsync<PackAgentDto>(await fixture.Contributor.Client.PutAsJsonAsync(
+            $"{path}/agents/writer", new { title = writer.Title, description = writer.Description, prompt = writer.Prompt, tools = LookupTool, version = writer.Version }, Ct));
         Assert.Equal(HttpStatusCode.NoContent, (await fixture.Contributor.Client.DeleteAsync($"{path}/pipelines/notes", Ct)).StatusCode);
         var yaml = UserPackApi.Yaml.Replace("agent: { key: writer, prompt: writer }", "agent: { key: writer, prompt: writer, tools: [lookup] }", StringComparison.Ordinal);
         await ProjectApi.ReadAsync<UserPackPipelineDto>(
@@ -150,10 +157,18 @@ public sealed class ConsumerRunVisibilityTests(TevrinApiFactory api) : IAsyncLif
     [Fact]
     public async Task FR500_S8_an_app_owner_who_didnt_publish_the_pack_never_reads_its_prompts_or_tool_details()
     {
-        var g = await GrantedAsync();
+        // The writer has a tool on ToolHost (with a consumer secret the app provides), so a leak of the tool's details into
+        // the definition or graph would fail the assertions below.
+        var g = await GrantedAsync(build: WithConsumerSecretToolAsync);
         using (g.Fixture)
         using (g.Owner)
         {
+            using (var secret = await g.Owner.Client.PutAsJsonAsync(
+                $"/api/apps/{g.AppId}/access/{g.Slug}/secrets/CRM_TOKEN", new { value = "crm-token-1234", confirmHosts = ToolHosts }, Ct))
+            {
+                Assert.Equal(HttpStatusCode.OK, secret.StatusCode);
+            }
+
             var run = await StartAsync(g);
             await SeedAgentRunAsync(run.Id);
             var engineRun = await ProjectApi.ReadAsync<PipelineRunDto>(await g.Owner.Client.GetAsync($"/api/pipeline-runs/{run.Id}", Ct));
@@ -192,6 +207,48 @@ public sealed class ConsumerRunVisibilityTests(TevrinApiFactory api) : IAsyncLif
 
             using var admin = await ApiSession.AdminAsync(api);
             Assert.Contains(Prompt, await TextAsync(admin.Client, $"/api/pipeline-runs/{run.Id}/replay"), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task FR500_FR360_an_external_action_gate_hides_its_handler_and_request_body_from_an_owner_who_didnt_publish_the_pack()
+    {
+        const string RequestBody = """{"crmTicket":"acme-secret-shape"}""";
+        var g = await GrantedAsync();
+        using (g.Fixture)
+        using (g.Owner)
+        {
+            var run = await StartAsync(g);
+            Guid gateId;
+            await using (var scope = api.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
+                var stored = await db.PipelineRuns.AsNoTracking().SingleAsync(r => r.Id == run.Id, Ct);
+                var gate = db.ApprovalGates.Add(new ApprovalGate
+                {
+                    ProjectId = stored.ProjectId,
+                    PipelineRunId = stored.Id,
+                    Type = EngineGates.ExternalAction,
+                    Status = GateStatus.Pending,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    Payload = ExternalActionRules.GatePayload("crm.submit", "draft", Guid.NewGuid(), Guid.NewGuid(), RequestBody),
+                }).Entity;
+                await db.SaveChangesAsync(Ct);
+                gateId = gate.Id;
+            }
+
+            var gates = await TextAsync(g.Owner.Client, $"/api/pipeline-runs/{run.Id}/gates");
+            var inbox = await TextAsync(g.Owner.Client, "/api/pipeline-gates");
+            foreach (var shown in new[] { gates, inbox })
+            {
+                Assert.Contains(gateId.ToString(), shown, StringComparison.Ordinal);
+                Assert.DoesNotContain("crm.submit", shown, StringComparison.Ordinal);
+                Assert.DoesNotContain("acme-secret-shape", shown, StringComparison.Ordinal);
+            }
+
+            // The pack's own team still sees what the gate would send (FR-360).
+            using var admin = await ApiSession.AdminAsync(api);
+            Assert.Contains("crm.submit", await TextAsync(admin.Client, $"/api/pipeline-runs/{run.Id}/gates"), StringComparison.Ordinal);
         }
     }
 

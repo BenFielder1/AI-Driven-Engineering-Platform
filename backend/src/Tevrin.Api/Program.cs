@@ -120,6 +120,7 @@ builder.Services.AddTevrinPackPublishing(); // FR-479–FR-481, FR-484: publishi
 builder.Services.AddTevrinMarketplace(); // FR-482, FR-483, FR-485: invites, email verification, the marketplace
 builder.Services.AddTevrinAppAccess(); // FR-486–FR-488, FR-523: access grants, blocking, the publisher's view, apps' secret values
 builder.Services.AddTevrinAppRuns(); // FR-497, FR-500: app runs, workspaces, the LLM binding, the idempotency sweep
+builder.Services.AddTevrinAppWebhooks(); // FR-498: app webhooks, their deliveries and the paused notice
 // FR-456 (M91): HTTP tool settings (Tools:Http: DeniedHosts, AllowPrivateNetworks; true in Development).
 builder.Services.Configure<Tevrin.Engine.Runtime.Tools.HttpToolOptions>(builder.Configuration.GetSection(Tevrin.Engine.Runtime.Tools.HttpToolOptions.SectionName));
 
@@ -258,6 +259,7 @@ app.MapMarketplaceEndpoints(); // FR-485
 app.MapDeveloperAppEndpoints(); // FR-472–FR-475
 app.MapAppAccessEndpoints(); // FR-486, FR-487, FR-523
 app.MapAppRunEndpoints(); // FR-497, FR-500
+app.MapAppWebhookEndpoints(); // FR-498
 app.MapRuleCatalogueEndpoints(); // FR-520
 app.MapProjectMemberEndpoints();
 app.MapProjectSettingsEndpoints();

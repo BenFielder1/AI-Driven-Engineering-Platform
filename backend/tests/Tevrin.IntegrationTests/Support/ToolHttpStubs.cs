@@ -28,6 +28,7 @@ public sealed class NoNetworkToolTransport : IHttpToolTransport
 public sealed class ScriptedToolTransport : IHttpToolTransport
 {
     private readonly List<(string Method, Uri Uri, Dictionary<string, string> Headers)> _sent = [];
+    private readonly List<byte[]> _bodies = [];
     private readonly Lock _gate = new();
 
     public int Status { get; set; } = 200;
@@ -45,14 +46,28 @@ public sealed class ScriptedToolTransport : IHttpToolTransport
         }
     }
 
-    public Task<HttpToolResponse> SendAsync(HttpRequestMessage request, IReadOnlyList<IPAddress> addresses, int maxResponseBytes, CancellationToken cancellationToken)
+    /// <summary>The request bodies, in the order sent (empty for a request without one), e.g. an app webhook's signed JSON.</summary>
+    public IReadOnlyList<byte[]> Bodies
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _bodies];
+            }
+        }
+    }
+
+    public async Task<HttpToolResponse> SendAsync(HttpRequestMessage request, IReadOnlyList<IPAddress> addresses, int maxResponseBytes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var body = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(cancellationToken);
         lock (_gate)
         {
             _sent.Add((request.Method.Method, request.RequestUri!, request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value), StringComparer.OrdinalIgnoreCase)));
+            _bodies.Add(body);
         }
 
-        return Task.FromResult(new HttpToolResponse(Status, "application/json", Encoding.UTF8.GetBytes(Body), TooLarge: false));
+        return new HttpToolResponse(Status, "application/json", Encoding.UTF8.GetBytes(Body), TooLarge: false);
     }
 }

@@ -86,6 +86,11 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
 
     public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
 
+    /// <summary>FR-498 (1.0.0, M104): apps' webhooks and their deliveries.</summary>
+    public DbSet<AppWebhook> AppWebhooks => Set<AppWebhook>();
+
+    public DbSet<AppWebhookDelivery> AppWebhookDeliveries => Set<AppWebhookDelivery>();
+
     public DbSet<ProjectGitSettings> ProjectGitSettings => Set<ProjectGitSettings>();
 
     public DbSet<ProjectLlmSettings> ProjectLlmSettings => Set<ProjectLlmSettings>();
@@ -187,6 +192,7 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
         MapEnum<PackSecretProvider>(configurationBuilder);
         MapEnum<DeveloperAppStatus>(configurationBuilder);
         MapEnum<AppPackAccessState>(configurationBuilder);
+        MapEnum<AppWebhookDeliveryStatus>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackFlowKind>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackPipelineMode>(configurationBuilder);
         MapEnum<Engine.Domain.Packs.UserPackRuleType>(configurationBuilder);

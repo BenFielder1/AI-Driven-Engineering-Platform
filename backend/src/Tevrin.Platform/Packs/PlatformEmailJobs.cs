@@ -20,6 +20,12 @@ public static class PlatformJobTypes
 
     /// <summary>FR-482: tell a newly invited address about a private pack, with the listing link.</summary>
     public const string PackInviteNotice = "pack_invite_notice";
+
+    /// <summary>FR-498: send one app webhook delivery (its first attempt).</summary>
+    public const string AppWebhookDelivery = "app_webhook_delivery";
+
+    /// <summary>FR-498, §4.114: tell an app's owner that one of its webhooks was paused after 20 failed deliveries.</summary>
+    public const string AppWebhookPausedNotice = "app_webhook_paused_notice";
 }
 
 /// <summary>

@@ -25,6 +25,23 @@ public static class AppRunServices
         services.TryAddScoped<AppRunMaintenance>();
         services.TryAddScoped<AppLlmBindings>();
         services.TryAddSingleton<AppLlmProviders>();
+
+        // FR-498: run and gate events in app workspaces record their webhook deliveries in the same transaction, whichever
+        // host writes them (api or the consumer API); api sends them.
+        services.TryAddSingleton<AppWebhookOutboxInterceptor>();
+        services.ConfigureDbContext<TevrinDbContext>((sp, options) => options.AddInterceptors(sp.GetRequiredService<AppWebhookOutboxInterceptor>()));
+        return services;
+    }
+
+    /// <summary>FR-498: the owner's webhook management, the sender, its job handlers (first attempts and the paused
+    /// notice), for the API host only (it holds the Data Protection keys and the job worker). The host's sweep calls
+    /// <see cref="AppWebhookDispatcher.DeliverDueAsync"/> and <see cref="AppWebhookDispatcher.PruneAsync"/>.</summary>
+    public static IServiceCollection AddTevrinAppWebhooks(this IServiceCollection services)
+    {
+        services.TryAddScoped<AppWebhooks>();
+        services.TryAddScoped<AppWebhookDispatcher>();
+        services.AddJobHandler<AppWebhookDeliveryJobHandler>(PlatformJobTypes.AppWebhookDelivery);
+        services.AddJobHandler<AppWebhookPausedNoticeJobHandler>(PlatformJobTypes.AppWebhookPausedNotice);
         return services;
     }
 

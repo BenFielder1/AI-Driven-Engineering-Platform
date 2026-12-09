@@ -49,6 +49,14 @@ public sealed class PipelineGateInbox(
         var page = ordered.Take(limit).ToList();
         var gates = await runs.ToGateDtosAsync([.. page.Select(x => x.Gate)], cancellationToken);
 
+        // FR-500, §8: a gate in an app workspace whose pack the caller didn't publish loses the pack's content.
+        var gateProjects = gates.Select(g => g.ProjectId).Distinct().ToList();
+        HashSet<Guid> readable = gateProjects.Count == 0
+            ? []
+            : (await (await access.WithReadablePackContentAsync(visible.Where(id => gateProjects.Contains(id)), cancellationToken))
+                .ToListAsync(cancellationToken)).ToHashSet();
+        gates = [.. gates.Select(g => readable.Contains(g.ProjectId) ? g : PackContentRedaction.Gate(g))];
+
         var runIds = gates.Select(g => g.RunId).Distinct().ToList();
         var pipelines = await db.PipelineRuns.AsNoTracking()
             .Where(r => runIds.Contains(r.Id))

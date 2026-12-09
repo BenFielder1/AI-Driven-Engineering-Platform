@@ -499,6 +499,12 @@ public static class EventTypes
     /// <c>removed</c>. Never the value. No project. Uncategorised: a security record.</summary>
     public const string AppPackSecretChanged = "APP_PACK_SECRET_CHANGED";
 
+    /// <summary>FR-498 (1.0.0, M104): an app webhook was created, changed, deleted, rotated or paused after 20 failed
+    /// deliveries: <c>{appId, webhookId, change, host?, events?}</c> with <c>change</c> <c>created</c>, <c>updated</c>,
+    /// <c>deleted</c>, <c>secret_rotated</c> or <c>paused</c>. Never a secret or the URL's path. No project. Uncategorised: a
+    /// security record.</summary>
+    public const string AppWebhookChanged = "APP_WEBHOOK_CHANGED";
+
     /// <summary>FR-492 (1.0.0, M103): a developer app started a run in one of its workspaces: <c>{runId, pipelineId,
     /// version, subject, appId, clientId}</c>, actor <c>app:&lt;clientId&gt;</c>. A gate an app decides is
     /// <c>GATE_APPROVED</c>/<c>GATE_REJECTED</c> with <c>{gateId, type, comment, decidedBy, runId}</c> and the same actor.</summary>
