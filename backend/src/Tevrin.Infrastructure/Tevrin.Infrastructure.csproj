@@ -27,6 +27,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <!-- FR-471, D-1.0.0-17: the OpenIddict entities live in TevrinDbContext (one model and one migration bundle for all hosts). -->
     <PackageReference Include="OpenIddict.EntityFrameworkCore" />
+    <!-- GHSA-jhxf-6qff-p2jg: overrides the 10.0.2 that Microsoft.IdentityModel.Tokens brings in (Directory.Packages.props). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
   <ItemGroup>
