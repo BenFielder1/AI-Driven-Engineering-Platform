@@ -7,6 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <ProjectReference Include="..\Tevrin.Platform.Domain\Tevrin.Platform.Domain.csproj" />
     <ProjectReference Include="..\Tevrin.Engine.Runtime\Tevrin.Engine.Runtime.csproj" />
     <ProjectReference Include="..\Tevrin.Infrastructure\Tevrin.Infrastructure.csproj" />
