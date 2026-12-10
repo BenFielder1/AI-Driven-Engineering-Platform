@@ -195,7 +195,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] b. App runs pages: runs with filters and paging, workspaces, a run's detail with hidden pack content, cancel, gate decisions — 62b55797 + 4c7e18af (reviewed: 0 Critical, 1 Major — a slow paging test — and 4 Minor, fixed)
   - [x] c. Webhooks page — 4183b303 + 4e476c17 (reviewed: 0 Critical, 0 Major, 4 Minor, fixed)
 - [x] M105 Docs — FR-503–FR-507 — 34978e8b, the guide flow as an integration test and the snippet check (e6954268, b98effe0), the audit's gaps (fcdae5e0: FR-489 and FR-499 tests, D-1.0.0-69). Audit: 27 Done, 5 Partial, 0 Missing, the Partials closed or recorded in D-1.0.0-69
-- [ ] Build PR 6 to `main`
+- [x] Build PR 6 to `main` — head fcdae5e0 green: [run 48417731730](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48417731730)
 
 **Release:** M106 (SPEC §12), on Ben's confirmation.
 
