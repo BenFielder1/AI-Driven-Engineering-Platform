@@ -1,8 +1,8 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22, merged in #78), then `build/tevrin-1.0.0-marketplace` (PR 6: M101–M105, from `main` e5cbf74, which includes the Next.js 16.5.0 security upgrade, #80) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22, merged in #78), then `build/tevrin-1.0.0-marketplace` (PR 6: M101–M105, from `main` e5cbf74, which includes the Next.js 16.5.0 security upgrade, #80), then `build/tevrin-1.0.0-build-projects` (PR 7: M106–M107, from `main` 3f35edd, which includes the .NET 10.0.16 advisory fix, #82) · Started: 2026-12-03 · Base: 4d94556
 
-1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
+1.0.0 ships as nine build PRs and a release PR (SPEC §12; PR 7–9 added 2026-12-10, D-1.0.0-70). Each PR has its own branch from `main` after the previous one merges.
 
 **Gate:** GitHub Actions CI on the pushed head commit, after a static `stack-reviewer` pass (CLAUDE.md "Commit gate").
 Agents never run the full gate, Docker, Testcontainers or E2E locally.
@@ -96,7 +96,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-505 | Builder and marketplace guides | 3.7 | docs | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
 | FR-506 | Architecture and operations | 3.7 | docs + deploy | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
 | FR-507 | Sample app | 3.7 | docs | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
-| FR-508 | Release 1.0.0 | 3.7 | docs + deploy | M106 | todo | |
+| FR-508 | Release 1.0.0 | 3.7 | docs + deploy | M113 | todo | |
 | FR-509 | Inputs from the engine | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
 | FR-510 | Formula language | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
 | FR-511 | Function catalogue | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
@@ -113,6 +113,32 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-522 | Who provides a secret | 3.9 | backend + frontend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
 | FR-523 | A consumer's values | 3.9 | backend + frontend + data | M102 | done | fed33adf … af88a51d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785) |
 | FR-524 | Using the right value | 3.9 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-525 | Markdown run inputs in the UI | 3.10 | frontend | M106 | todo | |
+| FR-526 | Markdown inputs end to end | 3.10 | backend + docs | M106 | todo | |
+| FR-527 | Build projects: names | 3.10 | frontend + backend | M107 | todo | |
+| FR-528 | Build projects: routes | 3.10 | frontend + backend | M107 | todo | |
+| FR-529 | Engine first | 3.10 | frontend | M107 | todo | |
+| FR-530 | Authorization code flow on auth | 3.11 | backend | M108 | todo | |
+| FR-531 | The tevrin-web client | 3.11 | backend + deploy | M108 | todo | |
+| FR-532 | Sign-in pages on auth | 3.11 | backend | M108 | todo | |
+| FR-533 | Accounts on auth | 3.11 | backend | M108 | todo | |
+| FR-534 | The auth host's key ring | 3.11 | backend + data | M108 | todo | |
+| FR-535 | api as the OIDC client | 3.11 | backend | M109 | todo | |
+| FR-536 | Sign out | 3.11 | backend + frontend | M109 | todo | |
+| FR-537 | Git-host sign-in through the IdP | 3.11 | backend | M109 | todo | |
+| FR-538 | Retire the old sign-in | 3.11 | backend + frontend | M109 | todo | |
+| FR-539 | Tests for sign-in | 3.11 | backend + frontend + CI | M110 | todo | |
+| FR-540 | Run and deploy | 3.11 | deploy + CI | M110 | todo | |
+| FR-541 | Names: Tevrin Engine and Tevrin Build | 3.12 | frontend | M111 | todo | |
+| FR-542 | Home page | 3.12 | frontend | M111 | todo | |
+| FR-543 | Product pages | 3.12 | frontend | M111 | todo | |
+| FR-544 | How it works | 3.12 | frontend | M111 | todo | |
+| FR-545 | No repository links or self-hosting | 3.12 | frontend | M111 | todo | |
+| FR-546 | Navigation and metadata | 3.12 | frontend | M111 | todo | |
+| FR-547 | Security, Integrations and FAQ content | 3.12 | frontend | M111 | todo | |
+| FR-548 | Official pack guides in docs/packs | 3.13 | docs + CI | M112 | todo | |
+| FR-549 | Docs brought up to date | 3.13 | docs | M112 | todo | |
+| FR-550 | Docs freshness check | 3.13 | docs + CI | M112 | todo | |
 
 ## Phases
 **PR 1: Foundations** (`build/tevrin-1.0.0-foundations`)
@@ -197,10 +223,22 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M105 Docs — FR-503–FR-507 — 34978e8b, the guide flow as an integration test and the snippet check (e6954268, b98effe0), the audit's gaps (fcdae5e0: FR-489 and FR-499 tests, D-1.0.0-69). Audit: 27 Done, 5 Partial, 0 Missing, the Partials closed or recorded in D-1.0.0-69
 - [x] Build PR 6 to `main` — head fcdae5e0 green: [run 48417731730](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48417731730)
 
-**Release:** M106 (SPEC §12), on Ben's confirmation.
+- [ ] Build PR 7 (Markdown inputs and Build projects), branch `build/tevrin-1.0.0-build-projects` from `main` 3f35edd
+  - [ ] M106 Markdown run inputs — FR-525, FR-526
+  - [ ] M107 Build projects — FR-527–FR-529
+- [ ] Build PR 8 (web sign-in), branch `build/tevrin-1.0.0-web-sign-in` from `main` after PR 7 merges; before it merges, Ben confirms `auth` is live on preview
+  - [ ] M108 Authorization on `auth` — FR-530–FR-534
+  - [ ] M109 `api` as the client — FR-535–FR-538
+  - [ ] M110 Tests and deploy — FR-539, FR-540
+- [ ] Build PR 9 (marketing and docs), branch `build/tevrin-1.0.0-site` from `main` after PR 8 merges
+  - [ ] M111 Marketing site — FR-541–FR-547
+  - [ ] M112 Docs — FR-548–FR-550
+
+**Release:** M113 (SPEC §12), on Ben's confirmation, after PR 9.
 
 ## Decisions
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
+- 2026-12-10 — Ben's additions (Markdown input fix, Build projects, web sign-in through the IdP, the marketing site, the docs) are SPEC §3.10–§3.13, §4.123–§4.125 and D-1.0.0-70 to D-1.0.0-83, planned as PR 7–PR 9 — Ben and Claude — SPEC updated: yes
 
 - 2026-12-03 — M83: the start-up backfills removed are `LlmCredentialLast4Backfill` (added 0.2.0, fills 0.1.0 data) and `PipelineRunBackfillService` (added 0.7.0, fills 0.6.1 data). The lazy run creation for a project with no runs stays: the SDLC dual write and three tests use it. `openapi/api.json` has no diff (its `info.version` is the fixed `v1`), so FR-439 says "unchanged". The empty test folders from before the rename were already gone; the spec no longer names them, so the FR-329 names check passes — Claude — SPEC updated: yes (FR-435, FR-439, §9.4, D-1.0.0-48)
 - 2026-12-03 — M83: the file-size ratchet compares the allowlist with `origin/main` (paths can't be added, counts can't rise); it starts doing so once the allowlist is on `main` — Claude — SPEC updated: no
