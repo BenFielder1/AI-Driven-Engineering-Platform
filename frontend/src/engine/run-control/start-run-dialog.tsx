@@ -132,6 +132,7 @@ export function StartRunDialog({ projectId, pipelines, onClose, onStarted, fallb
                   idPrefix={`start-run-${artifact.key}`}
                   title={artifact.title}
                   schema={asSchema(artifact.schema)}
+                  format={artifact.format}
                   required={false}
                 />
               ))

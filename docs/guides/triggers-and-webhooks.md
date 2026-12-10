@@ -47,6 +47,16 @@ curl -X POST "$TEVRIN/api/projects/$PID/pipeline-runs" \
 
 When a stage needs an input that isn't there yet (`requires: [{ input: <key> }]`), the run is `waiting_on_input`. Submit the input and the run continues. A body that fails the schema gives 400 `INPUT_INVALID` with the failing paths.
 
+**Markdown inputs.** An input whose artifact is Markdown (`format: markdown`) is sent as a JSON string. Use `\n` for line breaks. Version 1 is the text exactly as sent. Any other JSON value, such as an object or an array, gives 400 `INPUT_INVALID`.
+
+```bash
+curl -X POST "$TEVRIN/api/projects/$PID/pipeline-runs" \
+  -H 'Content-Type: application/json' \
+  -d '{ "pipelineId": "incident", "inputs": { "incident_notes": "# Incident notes\n\n## What happened\n\nThe export failed." } }'
+```
+
+To submit it later, the body is the string itself, for example `"# Incident notes\n\n## What happened\n..."`. A webhook trigger's body is still JSON.
+
 A run moves one stage at a time. It stops at a gate (`waiting_on_gate`), at a missing input, or when a stage fails. A failed stage leaves the run active, so you can retry it.
 
 ### From the UI
@@ -55,7 +65,7 @@ Open the engine project's **Runs** page.
 
 1. Select **Start run** (Contributor and up; a Viewer doesn't see it).
 2. Pick the pipeline and, if the definition offers a choice, the approval mode.
-3. Fill in each input. The editor comes from the input's schema: a form for flat objects, otherwise a JSON editor with schema errors shown inline. You can also upload a JSON file.
+3. Fill in each input. A Markdown input gets a text editor, and you can upload a `.md`, `.markdown` or `.txt` file. A JSON input's editor comes from its schema: a form for flat objects, otherwise a JSON editor with schema errors shown inline. You can also upload a JSON file.
 4. Select **Start run**. A valid submit opens the new run.
 
 A run that waits on input shows **Submit input**, with the same editor. Cancel, roll back and retry are on the run for the roles in the table above.

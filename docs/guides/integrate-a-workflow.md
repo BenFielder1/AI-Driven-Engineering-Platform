@@ -189,6 +189,16 @@ Expected: 201 with a `Location: /v1/runs/{runId}` header and the run:
 | `subject` | Your own label for whose run this is. See [Subjects](#subjects) |
 | `version` | A published version. Default: the newest |
 
+### Markdown inputs
+
+In the description, a Markdown input has `"format": "markdown"` and no schema. Send it as a JSON string, with `\n` for line breaks. The artefact's version 1 is the text exactly as sent. An object or an array gives 400 `INPUT_INVALID`.
+
+```json
+{ "pipeline": "acme-ops.incident", "inputs": { "incident_notes": "# Incident notes\n\n## What happened\n\nThe export failed." } }
+```
+
+To submit it while the run is `waiting_on_input`, send `POST /v1/runs/{runId}/inputs/incident_notes` (200 with the run) with `{ "value": "# Incident notes\n\n## What happened\n..." }`.
+
 ### Idempotency
 
 Send `Idempotency-Key` (1 to 128 visible ASCII characters) so a retry after a timeout doesn't start a second run. For 24 hours, the same app, key and body returns the first run with **200** and `Idempotency-Replayed: true`. The same key with a different body is 409 `IDEMPOTENCY_CONFLICT`. Bodies are compared byte for byte, so build the body the same way each time. Without the header, every call starts a run.

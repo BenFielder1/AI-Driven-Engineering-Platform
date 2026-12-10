@@ -102,6 +102,7 @@ export function SubmitInputDialog({ run, inputs, artifacts, onClose, onSubmitted
             idPrefix={`submit-input-${artifact.key}`}
             title={artifact.title}
             schema={asSchema(artifact.schema)}
+            format={artifact.format}
             required
           />
         )}

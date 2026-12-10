@@ -110,6 +110,20 @@ export const intakeDefinition: Definition = {
   triggers: [{ kind: 'manual', input: null }],
 }
 
+/** FR-525: a user pack pipeline whose one input, `incident_notes`, is a Markdown template (no schema form, no JSON). */
+export const incidentDefinition: Definition = {
+  ...intakeDefinition,
+  pipelineId: 'incident-review',
+  title: 'Incident review',
+  hash: 'a1a2a3a4a5a6a7a8a9aaabacadaeaf00112233445566778899aabbccddeeff00',
+  packId: 'user.ops',
+  stages: intakeDefinition.stages.map((stage) => ({ ...stage, inputs: ['incident_notes'] })),
+  artifacts: [
+    { key: 'incident_notes', title: 'Incident notes', format: 'markdown', scope: 'run', input: true, schema: null },
+    { key: 'triage', title: 'Triage', format: 'json', scope: 'run' },
+  ],
+}
+
 export const runControlDb = {
   /** Definitions served by `runControlDefinitionHandlers` (with the 0.7.0 ones), and the ones runs start from. */
   definitions: [coachRunControlDefinition, intakeDefinition] as Definition[],
@@ -207,7 +221,8 @@ function storeInput(stored: StoredRun, key: string, content: unknown) {
     hash: `sha256:${nextId()}`,
     createdAt: new Date().toISOString(),
   }
-  versions.push({ summary, content: JSON.stringify(content, null, 2), intact: true })
+  // A Markdown input arrives as a JSON string and is stored as its text (FR-525).
+  versions.push({ summary, content: typeof content === 'string' ? content : JSON.stringify(content, null, 2), intact: true })
   stored.artifacts.set(key, versions)
   return summary
 }

@@ -224,7 +224,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] Build PR 6 to `main` — head fcdae5e0 green: [run 48417731730](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48417731730)
 
 - [ ] Build PR 7 (Markdown inputs and Build projects), branch `build/tevrin-1.0.0-build-projects` from `main` 3f35edd
-  - [ ] M106 Markdown run inputs — FR-525, FR-526
+  - [x] M106 Markdown run inputs — FR-525, FR-526 — the shared Markdown editor in the Start run and Submit input dialogs (and Add version); integration tests through `api` and `consumer-api`; guide notes (reviewed: 0 Critical, 0 Major, 3 Minor — consumer array case and the guide's submit endpoint fixed, the unused skeleton support kept per D-1.0.0-84)
   - [ ] M107 Build projects — FR-527–FR-529
 - [ ] Build PR 8 (web sign-in), branch `build/tevrin-1.0.0-web-sign-in` from `main` after PR 7 merges; before it merges, Ben confirms `auth` is live on preview
   - [ ] M108 Authorization on `auth` — FR-530–FR-534
