@@ -36,6 +36,21 @@ export const pipelinesDb = {
   projectArtifacts: new Map<string, Schemas['PipelineArtifactVersionDto'][]>(),
   /** FR-353, FR-374: outcome scores of every run, oldest first. */
   outcomes: [] as Schemas['OutcomeScoreDto'][],
+  /**
+   * FR-500, §8: projects whose pack content the caller may not read (an app workspace running someone else's pack): the
+   * timeline and replay answer as PackContentRedaction does.
+   */
+  packContentHidden: new Set<string>(),
+}
+
+/** PackContentRedaction (FR-500): an agent run loses its input and output, and an error keeps only its leading code. */
+export function redactPackContent(item: Item): Item {
+  const code = (error: string | null | undefined, fallback: string) =>
+    error == null ? null : (/^([A-Z][A-Z0-9_]{1,63})(?::[\s\S]*)?$/.exec(error)?.[1] ?? fallback)
+  if (item.kind === 'agent_run') {
+    return { ...item, input: null, inputTruncated: null, output: null, outputTruncated: null, error: code(item.error, 'AGENT_FAILED') }
+  }
+  return item.kind === 'stage_entered' ? { ...item, error: code(item.error, 'STAGE_FAILED') } : item
 }
 
 export const projectArtifactKey = (projectId: string, key: string) => `${projectId}:${key}`
@@ -46,6 +61,7 @@ export function resetPipelinesDb() {
   pipelinesDb.unavailableRuns = new Set()
   pipelinesDb.projectArtifacts = new Map()
   pipelinesDb.outcomes = []
+  pipelinesDb.packContentHidden = new Set()
 }
 
 let clock = Date.parse('2026-11-01T09:00:00Z')

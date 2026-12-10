@@ -21,7 +21,8 @@ namespace Tevrin.Engine.Runtime.Packs;
 /// behaviour, and the import lays the canvas out again, FR-459). A canvas pipeline that doesn't compile has no definition,
 /// so its document is exported as written, as <c>pipelines/&lt;key&gt;.canvas.json</c> (with its title in the manifest),
 /// and imports back in <c>canvas</c> mode: the user's work is kept. Rules (M94) are <c>rules/&lt;key&gt;.rule.yaml</c> with
-/// their examples, written by <see cref="RuleFiles"/>.
+/// their examples, written by <see cref="RuleFiles"/>. The manifest's <c>secrets:</c> (FR-522, M101) declares each secret's
+/// <c>description</c> and <c>provided_by</c>; values are never exported.
 /// </summary>
 public static class PackExport
 {
@@ -105,6 +106,22 @@ public static class PackExport
             {
                 yaml.Append("  ").Append(PackYaml.Key(p.Key)).Append(":\n")
                     .Append("    title: ").Append(PackYaml.Quote(p.Title)).Append('\n');
+            }
+        }
+
+        // FR-522 (M101): each declared secret's description and provider (never its value), so the import has the same hash.
+        if (content.Secrets.Count > 0)
+        {
+            yaml.Append("secrets:\n");
+            foreach (var secret in content.Secrets.OrderBy(s => s.Name, StringComparer.Ordinal))
+            {
+                yaml.Append("  ").Append(PackYaml.Key(secret.Name)).Append(":\n");
+                if (secret.Description is not null)
+                {
+                    yaml.Append("    description: ").Append(PackYaml.Quote(secret.Description)).Append('\n');
+                }
+
+                yaml.Append("    provided_by: ").Append(secret.ProvidedBy.ToWire()).Append('\n');
             }
         }
 

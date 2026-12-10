@@ -50,14 +50,15 @@ export function shellQuote(value: string): string {
 }
 
 /**
- * FR-476: a ready-to-run client credentials token request. The secret is read from `$TEVRIN_CLIENT_SECRET`, so the
- * snippet never contains it.
+ * FR-476, FR-485: a ready-to-run client credentials token request, for `scope` (e.g. `pack:acme-triage`, §4.110) when
+ * given. The secret is read from `$TEVRIN_CLIENT_SECRET`, so the snippet never contains it.
  */
-export function tokenRequestSnippet(tokenEndpoint: string, clientId: string): string {
+export function tokenRequestSnippet(tokenEndpoint: string, clientId: string, scope?: string): string {
+  const grant = `  --data 'grant_type=client_credentials'`
   return [
     `curl -X POST ${shellQuote(tokenEndpoint)} \\`,
     `  --user "${clientId.replaceAll(/["$`\\]/g, '\\$&')}:$${SECRET_ENV_VAR}" \\`,
-    `  --data 'grant_type=client_credentials'`,
+    ...(scope === undefined ? [grant] : [`${grant} \\`, `  --data-urlencode ${shellQuote(`scope=${scope}`)}`]),
   ].join('\n')
 }
 

@@ -1,4 +1,4 @@
-using Tevrin.Auth.Server;
+using Tevrin.Platform.Domain.Access;
 
 namespace Tevrin.UnitTests.Auth;
 

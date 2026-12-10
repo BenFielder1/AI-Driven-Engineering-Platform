@@ -6,6 +6,7 @@ using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Rules;
 using Tevrin.Engine.Runtime.Rules;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Platform.Packs;
 
 namespace Tevrin.Api.Features.Packs;
 

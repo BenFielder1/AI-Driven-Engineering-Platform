@@ -291,7 +291,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), and the GitLab instances offering \"Continue with GitLab\" (FR-131).",
+        "summary": "Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering \"Continue with GitLab\" (FR-131), and whether verification emails can be sent (emailVerification, FR-483).",
         "operationId": "GetAuthProviders",
         "responses": {
           "200": {
@@ -410,6 +410,104 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/verify-email": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "FR-483: email a verification link (valid 24 hours, single use) to the signed-in account's address. 202 when queued; 409 CONFLICT when the email is already verified or SMTP isn't configured (GET /api/auth/providers says which: emailVerification); 429 RATE_LIMITED per minute and past the daily cap (Auth:EmailVerification:MaxPerDay, default 5). The link's token is in its fragment (/verify-email#token=…).",
+        "operationId": "RequestEmailVerification",
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/verify-email/confirm": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "FR-483: confirm a verification link's token (anonymous: the token is the credential); the account's email becomes verified. 404 NOT_FOUND for an unknown token; 410 LINK_USED once used; 410 LINK_EXPIRED after 24 hours or when the account's email changed. Rate limited per IP.",
+        "operationId": "ConfirmEmailVerification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEmailVerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5316,6 +5414,68 @@
         }
       }
     },
+    "/api/admin/users/{id}/verify-email": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "FR-483: mark a user's email verified (browser session only), so it can match a private pack's invite. Repeating it is a no-op. 404 NOT_FOUND for an unknown user.",
+        "operationId": "VerifyUserEmail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/events": {
       "get": {
         "tags": [
@@ -5975,6 +6135,192 @@
         }
       }
     },
+    "/api/admin/official-packs": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "FR-484: the official packs' listings on this instance (visibility, status), published by Tevrin at the product version. Admins only.",
+        "operationId": "ListOfficialPackListings",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OfficialPackListingDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/official-packs/{slug}/unlist": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "FR-484: unlist an official pack on this instance (hidden from browsing and new access requests; existing access keeps working). Repeating it is a no-op. 404 NOT_FOUND for a slug that isn't an official pack. Admins only.",
+        "operationId": "UnlistOfficialPack",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficialPackListingDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/official-packs/{slug}/list": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "FR-484: list an unlisted official pack again. Repeating it is a no-op. 404 NOT_FOUND for a slug that isn't an official pack. Admins only.",
+        "operationId": "ListOfficialPack",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficialPackListingDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects": {
       "get": {
         "tags": [
@@ -6495,7 +6841,7 @@
         "tags": [
           "Projects"
         ],
-        "summary": "Delete a project and everything it owns (Owner).",
+        "summary": "Delete a project and everything it owns (Owner). §4.101: 409 CONFLICT for an engine project whose pack has a listed or unlisted listing (withdraw it first).",
         "operationId": "DeleteProject",
         "parameters": [
           {
@@ -6534,6 +6880,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10458,7 +10814,7 @@
         "tags": [
           "User packs"
         ],
-        "summary": "FR-455, FR-522, §4.122: describe a secret, say who provides it (only publisher until FR-522) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session).",
+        "summary": "FR-455, FR-522, §4.122: describe a secret, say who provides it (publisher, either or consumer; part of the snapshot, so it takes effect in the next published version) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session). 409 CONFLICT when a data source's base names the secret and it isn't publisher.",
         "operationId": "UpdatePackSecret",
         "parameters": [
           {
@@ -10843,6 +11199,1289 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/versions": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-479: the pack's published and withdrawn versions, highest first; drafts aren't listed (Viewer+).",
+        "operationId": "ListPackVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackVersionDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-479: publish the current draft as version x.y.z with release notes (Owner). The first publish sets the slug (never changed after) and creates the scope pack:<slug> and the listing (private, listed). 400 VERSION_INVALID (not x.y.z), VALIDATION (notes, slug format, slug missing on the first publish or changed later); 409 PACK_SLUG_TAKEN (reserved or in use), VERSION_NOT_GREATER, PACK_INVALID (a pipeline or rule has problems, no pipeline, or a used secret has no value and isn't consumer-provided), CONFLICT (nothing changed since the latest published version).",
+        "operationId": "PublishPackVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishPackVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackVersionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/versions/{version}/withdraw": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-481: withdraw one published version (Owner or admin): new runs of it are refused with PACK_VERSION_UNAVAILABLE; active runs finish. 404 NOT_FOUND for a version never published; 409 CONFLICT when already withdrawn.",
+        "operationId": "WithdrawPackVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackVersionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/withdraw": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-481: withdraw the pack (Owner or admin): the listing becomes withdrawn (hidden), new runs are refused with PACK_VERSION_UNAVAILABLE and every app's access stops; active runs finish. 409 CONFLICT before the first publish or when already withdrawn.",
+        "operationId": "WithdrawPack",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/restore": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-481: undo a withdrawal (Owner): the listing becomes unlisted (list it again with PUT …/pack/listing); apps must request access again. 409 CONFLICT when the pack isn't withdrawn.",
+        "operationId": "RestorePack",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/listing": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-480: the pack's listing and what the latest published version shows: pipelines, inputs' schemas, gates, the scope, the hosts its tools and data sources call, and its secrets with who provides them (Viewer+).",
+        "operationId": "GetPackListing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-480: edit the listing (Owner): visibility, status (listed or unlisted), summary (≤ 160), description (≤ 10,000), up to 5 tags. 400 VALIDATION listing every problem; 409 CONFLICT when withdrawn or the version is stale.",
+        "operationId": "UpdatePackListing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePackListingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/invites": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-482: the pack's invited email addresses, oldest first (Owner). Only verified account emails match one (§4.108).",
+        "operationId": "ListPackInvites",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackInviteDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-482: invite email addresses (Owner); those already invited are skipped, and the whole list is returned. Takes effect at once. When SMTP is configured and the pack is published, a new address gets one notice with the listing link, once per pack ever (sent in the background; a failed send never fails this request). 400 VALIDATION listing every bad address; 409 LIMIT_EXCEEDED past 200 addresses; 429 RATE_LIMITED past the per-user rate.",
+        "operationId": "AddPackInvites",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPackInvitesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackInviteDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/invites/{email}": {
+      "delete": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-482: remove an invited address (Owner), compared case-insensitively. Takes effect at once: that account's apps lose access to the pack (ACCESS_REVOKED). 404 NOT_FOUND when it isn't invited.",
+        "operationId": "RemovePackInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/access": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-488: the apps with a grant for the pack in any state (Owner), most recently changed first: app name, owner display name, granted date, state, and run counts for the last 30 days per version. No run content, inputs, subjects or secret values.",
+        "operationId": "ListPackAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackAccessAppDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/access/{appId}/block": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-487, §4.109: block an app (Owner or admin): an active grant ends at once (its token requests for the scope get invalid_scope, the consumer API ACCESS_REVOKED) and its requests get 403 ACCESS_BLOCKED. Blocking a blocked app is a no-op. 404 NOT_FOUND when the app has no grant for the pack; 409 CONFLICT for a revoked grant.",
+        "operationId": "BlockPackAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackAccessAppDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/access/{appId}/unblock": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-487, §4.109: unblock an app (Owner or admin): its grant becomes removed, so the app must request access again. 404 NOT_FOUND when the app has no grant for the pack; 409 CONFLICT when it isn't blocked.",
+        "operationId": "UnblockPackAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackAccessAppDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/marketplace": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "FR-485: the listed packs the caller may see (§4.108), in title order. search matches the title, summary and tags (case-insensitive); filter is official, public (public user packs) or private_invited (private packs the caller may see); tag matches one tag exactly. Paged (page from 1, limit up to 100). Rate limited per user.",
+        "operationId": "BrowseMarketplace",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "official",
+                "public",
+                "private_invited"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "maxLength": 30,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfMarketplaceListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/marketplace/{slug}": {
+      "get": {
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "FR-480, FR-485: a pack's listing page: the listing, its description, what the latest version shows (pipelines with their inputs' schemas and gates, the scope, the hosts it calls, its secrets) and the versions with notes. An unlisted pack is shown by direct link. 404 NOT_FOUND when the caller may not see it (§4.108), or it is withdrawn.",
+        "operationId": "GetMarketplaceListing",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceListingDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11372,6 +13011,1480 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/access": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-486, FR-500: the app's grants in every state, most recently changed first (owner).",
+        "operationId": "ListAppAccess",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppGrantDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-486, §4.108: grant the app a workflow's scope at once (owner): 201 for a new grant, 200 when it is already active (a no-op). 404 NOT_FOUND when the app's owner may not see the listing; 403 ACCESS_BLOCKED when the publisher blocked the app; 409 PACK_NOT_LISTED when the listing is unlisted; 409 LIMIT_EXCEEDED (reason grants) past 50 active grants.",
+        "operationId": "RequestAppAccess",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAppAccessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppGrantDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppGrantDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/access/{slug}": {
+      "delete": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-487: remove the app's grant (owner); the client loses the scope at once (its next token request for it gets invalid_scope) and the app may request it again. Its secret values are kept. Removing a removed grant is a no-op; 409 CONFLICT for a blocked or revoked one.",
+        "operationId": "RemoveAppAccess",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/access/{slug}/secrets": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-523: the workflow's secrets the app may provide (either or consumer), with their description, the hosts the latest version sends each to and the app's value's state (not_set, set with its last 4 characters, needs_confirming). Never a value. Owner, browser session only.",
+        "operationId": "ListAppPackSecrets",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppPackSecretDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/access/{slug}/secrets/{name}": {
+      "put": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-523: give or replace the app's value and confirm the hosts listed now (confirmHosts must equal the secret's hosts); with no value, confirm the hosts for the stored one. The value is stored encrypted and never returned. 400 VALIDATION for a publisher secret, a missing or bad value, or other hosts. Owner, browser session only.",
+        "operationId": "SetAppPackSecret",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAppPackSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppPackSecretDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-523: remove the app's value (a no-op when none is stored). 400 VALIDATION for a publisher secret. Owner, browser session only.",
+        "operationId": "RemoveAppPackSecret",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/llm": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-497, §4.115: the app's LLM binding and whether app runs can start with it (owner).",
+        "operationId": "GetAppLlmBinding",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppLlmBindingDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-497: set the app's provider, model and (Anthropic, OpenAI) one of your own connections for that provider; app runs use only it, never the publisher's or a system key. All three null clears the binding (200; app runs then stop with PROVIDER_NOT_CONFIGURED). 400 VALIDATION; 400 LLM_PROVIDER_UNAVAILABLE for a provider this server turned off (FR-157); 403 CREDENTIAL_NOT_OWNER for someone else's connection; 409 CONFLICT for a concurrent edit (owner).",
+        "operationId": "SetAppLlmBinding",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAppLlmBindingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppLlmBindingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/runs": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-500: the app's runs across its workflows, newest first; filters workflow (slug), version, subject, status (wire value), from and to (startedAt); cursor paging (limit 1–200, default 50) (owner).",
+        "operationId": "ListAppRuns",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workflow",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppRunListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/workspaces": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-500, §4.112: the app's workspaces (one per workflow and subject), newest first, with their run counts (owner).",
+        "operationId": "ListAppWorkspaces",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppWorkspaceDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/workspaces/{workspaceId}": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-500: one of the app's workspaces (owner).",
+        "operationId": "GetAppWorkspace",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppWorkspaceDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-500, §4.112: delete a workspace with its project and all its runs (owner). The app's next run for that subject starts a new one.",
+        "operationId": "DeleteAppWorkspace",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/webhooks": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-498: the app's webhooks, oldest first (owner). Never a secret.",
+        "operationId": "ListAppWebhooks",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppWebhookDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-498, §4.114: add a webhook with an https URL (port 443, a public host, §4.107) and its events; 201 with its signing secret, shown only now. 400 VALIDATION; 409 LIMIT_EXCEEDED (reason webhooks) past 5 per app. Owner, browser session only.",
+        "operationId": "CreateAppWebhook",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppWebhookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppWebhookWithSecretDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/webhooks/{webhookId}": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-498: one of the app's webhooks (owner).",
+        "operationId": "GetAppWebhook",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppWebhookDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-498: change the URL or events, or pause or resume (resuming clears the failure streak) (owner). 400 VALIDATION.",
+        "operationId": "UpdateAppWebhook",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAppWebhookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppWebhookDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-498: delete the webhook and its deliveries (owner).",
+        "operationId": "DeleteAppWebhook",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/webhooks/{webhookId}/deliveries": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-498, §4.114: the webhook's deliveries of the last 30 days, newest first, with their status (pending, delivered, failed), attempts and last HTTP status; cursor paging (limit 1–200, default 50) (owner).",
+        "operationId": "ListAppWebhookDeliveries",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppWebhookDeliveryListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/webhooks/{webhookId}/test": {
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-498, D-1.0.0-64: queue a signed ping delivery ({ id, type: \"ping\", createdAt, app }) to check the URL and signature; 202 with the delivery (owner). 429 RATE_LIMITED within a minute of the last ping (an older pending ping is superseded); 409 CONFLICT while the webhook is paused.",
+        "operationId": "TestAppWebhook",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppWebhookDeliveryDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{appId}/webhooks/{webhookId}/rotate": {
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "FR-498: a new signing secret, shown only now; the previous one also signs (a second v1) for 24 hours. Owner, browser session only.",
+        "operationId": "RotateAppWebhookSecret",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppWebhookWithSecretDto"
                 }
               }
             }
@@ -19179,7 +22292,7 @@
         "tags": [
           "Pipelines"
         ],
-        "summary": "FR-298: the pipeline's agent runs grouped by agent key and prompt version, over projectId (project viewer) or every project the caller can see. 404 NOT_FOUND for an unknown pipeline or project.",
+        "summary": "FR-298: the pipeline's agent runs grouped by agent key and prompt version, over projectId (project viewer) or every project the caller can see. FR-500: only projects whose pack content the caller may read (not an app workspace running someone else's pack). 404 NOT_FOUND for an unknown pipeline or project, or one whose pack content is hidden.",
         "operationId": "GetPipelinePromptStats",
         "parameters": [
           {
@@ -19348,7 +22461,7 @@
         "tags": [
           "Pipeline runs"
         ],
-        "summary": "FR-300: the run's transitions, stage entries, agent runs, gate events and artifact versions in time order, cursor-paged (limit 1-200, default 50). 400 VALIDATION for a bad cursor or limit.",
+        "summary": "FR-300: the run's transitions, stage entries, agent runs, gate events and artifact versions in time order, cursor-paged (limit 1-200, default 50). FR-500: errors only as their code where the caller may not read the run's pack content. 400 VALIDATION for a bad cursor or limit.",
         "operationId": "GetPipelineRunTimeline",
         "parameters": [
           {
@@ -19425,7 +22538,7 @@
         "tags": [
           "Pipeline runs"
         ],
-        "summary": "FR-303: the run's timeline with each agent run's input and output. Read-only. 400 VALIDATION for a bad cursor or limit.",
+        "summary": "FR-303: the run's timeline with each agent run's input and output. FR-500: without them (and errors only as their code) where the caller may not read the run's pack content (an app workspace running someone else's pack). Read-only. 400 VALIDATION for a bad cursor or limit.",
         "operationId": "GetPipelineRunReplay",
         "parameters": [
           {
@@ -21924,6 +25037,24 @@
         },
         "description": "Adds an existing user by email (FR-8)."
       },
+      "AddPackInvitesRequest": {
+        "required": [
+          "emails"
+        ],
+        "type": "object",
+        "properties": {
+          "emails": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-482: addresses to invite (1–200 per request); those already invited are skipped."
+      },
       "AdminAgentRunDto": {
         "required": [
           "id",
@@ -22496,6 +25627,10 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "description": "FR-483: the account's email is verified."
           }
         },
         "description": "A user as shown on the admin users page."
@@ -23280,6 +26415,486 @@
         },
         "description": "A personal API token as listed (never includes the token or its hash)."
       },
+      "AppGrantDto": {
+        "required": [
+          "packId",
+          "slug",
+          "title",
+          "official",
+          "scope",
+          "state",
+          "grantedAt",
+          "changedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "official": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AppPackAccessState"
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "FR-486, FR-500: one of an app's grants: the workflow (pack), the scope to request and the grant's state\n    (`active`, `removed`, `blocked` or `revoked`)."
+      },
+      "AppLlmBindingDto": {
+        "required": [
+          "provider",
+          "model",
+          "credentialId",
+          "credentialLabel",
+          "credentialLast4",
+          "usable",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LlmProvider"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credentialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "credentialLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credentialLast4": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usable": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-497: an app's LLM binding: provider, model and the owner's connection (its label and last 4 characters,\n    never its key); `usable` is whether app runs can start with it, `problem` why not."
+      },
+      "AppPackAccessState": {
+        "enum": [
+          "active",
+          "removed",
+          "blocked",
+          "revoked"
+        ],
+        "description": "FR-486, FR-487, §4.109 (1.0.0): the state of an app's grant for a pack (wire values `active`,\n            `removed`, `blocked`, `revoked`). The transitions are `AppAccessRules` (Tevrin.Platform.Domain)."
+      },
+      "AppPackSecretDto": {
+        "required": [
+          "name",
+          "description",
+          "providedBy",
+          "hosts",
+          "state",
+          "last4",
+          "confirmedHosts",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providedBy": {
+            "$ref": "#/components/schemas/PackSecretProvider"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConsumerSecretState"
+          },
+          "last4": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-523: one of a granted workflow's secrets that an app may provide (`either` or `consumer`), with its\ndescription, the hosts the latest version sends it to, and the app's value's state (`not_set`, `set` or\n`needs_confirming`), last 4 characters and confirmed hosts. Never the value."
+      },
+      "AppRunDto": {
+        "required": [
+          "id",
+          "workspaceId",
+          "projectId",
+          "workflow",
+          "pipeline",
+          "version",
+          "subject",
+          "status",
+          "packStatus",
+          "currentStage",
+          "checkpoint",
+          "approvalMode",
+          "startedAt",
+          "completedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "pipeline": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GenericRunStatus"
+          },
+          "packStatus": {
+            "type": "string"
+          },
+          "currentStage": {
+            "type": "string"
+          },
+          "checkpoint": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approvalMode": {
+            "$ref": "#/components/schemas/ApprovalMode"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-500: one of the app's runs: the workflow (slug), its public pipeline id, the pinned version, the subject and\n    the workspace (project) it runs in."
+      },
+      "AppRunListDto": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppRunDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-500: a page of the app's runs, newest first."
+      },
+      "AppWebhookDeliveryDto": {
+        "required": [
+          "id",
+          "eventType",
+          "runId",
+          "gateId",
+          "status",
+          "attempts",
+          "nextAttemptAt",
+          "lastStatusCode",
+          "lastError",
+          "createdAt",
+          "deliveredAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "runId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "gateId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AppWebhookDeliveryStatus"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nextAttemptAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastStatusCode": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deliveredAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-498, §4.114: one delivery: the event (or `ping` for a test), its run and gate, where it stands, its\n    attempts, the next one's time, and the last HTTP status and error."
+      },
+      "AppWebhookDeliveryListDto": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppWebhookDeliveryDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-498: a page of a webhook's deliveries, newest first."
+      },
+      "AppWebhookDeliveryStatus": {
+        "enum": [
+          "pending",
+          "delivered",
+          "failed"
+        ],
+        "description": "FR-498, §4.114 (1.0.0, M104): where one delivery of an app webhook stands."
+      },
+      "AppWebhookDto": {
+        "required": [
+          "id",
+          "url",
+          "events",
+          "paused",
+          "failureStreak",
+          "createdAt",
+          "previousSecretExpiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "failureStreak": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previousSecretExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-498: one of an app's webhooks: its URL, the §4.114 events it receives, whether it is paused, its failed\n    deliveries in a row, and when a rotated secret stops signing (`null` outside a rotation). Never a secret."
+      },
+      "AppWebhookWithSecretDto": {
+        "required": [
+          "webhook",
+          "secret"
+        ],
+        "type": "object",
+        "properties": {
+          "webhook": {
+            "$ref": "#/components/schemas/AppWebhookDto"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "description": "FR-498: a webhook with its signing secret (`whsec_…`), shown only in this response (create and rotate)."
+      },
+      "AppWorkspaceDto": {
+        "required": [
+          "id",
+          "packId",
+          "workflow",
+          "subject",
+          "projectId",
+          "projectName",
+          "runs",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "FR-500, §4.112: one of the app's workspaces (the project for a workflow and subject), with its run count."
+      },
       "ApprovalArtifactSummaryDto": {
         "required": [
           "type",
@@ -23733,6 +27348,10 @@
           },
           "bitbucket": {
             "type": "boolean"
+          },
+          "emailVerification": {
+            "type": "boolean",
+            "description": "FR-483: SMTP is configured, so an account can ask for a verification link\n    (`POST /api/auth/verify-email`); when false the Account page offers the other ways (a Git host sign-in, or an\n    admin)."
           }
         },
         "description": "Which sign-in providers are available (the frontend hides \"Continue with GitHub\" when `github` is false).\n`githubMode` (D-V2-7) says how GitHub sign-in works: `app` (the Tevrin GitHub App's user authorization flow\nwith PKCE), `oauth` (the 0.1.0 OAuth App, only while no App is registered) or `none`; `github` is\n`githubMode != none`. `gitlab` (FR-131) lists the enabled GitLab instances with an OAuth application: one\n\"Continue with GitLab\" button each (`GET /api/auth/gitlab/start` with `instanceId` and `mode=signin`).\n`bitbucket` (FR-134) is true when a Bitbucket OAuth consumer is configured: \"Continue with Bitbucket\"\n(`GET /api/auth/bitbucket/start?mode=signin`) and OAuth connect are offered."
@@ -25111,6 +28730,29 @@
         },
         "description": "Confirms the decision of a one-click approval link; `comment` is optional (feedback on reject)."
       },
+      "ConfirmEmailVerificationRequest": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-483: `POST /api/auth/verify-email/confirm`: the token from the verification email's link."
+      },
+      "ConsumerSecretState": {
+        "enum": [
+          "not_set",
+          "set",
+          "needs_confirming"
+        ],
+        "description": "FR-523: what an app's owner sees for one of a workflow's secrets (wire values `not_set`, `set`,\n            `needs_confirming`)."
+      },
       "CreateAgentFeedbackRequest": {
         "type": "object",
         "properties": {
@@ -25143,6 +28785,31 @@
             "format": "date-time"
           }
         }
+      },
+      "CreateAppWebhookRequest": {
+        "required": [
+          "url",
+          "events"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "events": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-498: a new webhook: an `https://` URL (port 443, a public host, §4.107) and one or more of\n    `run.started`, `run.completed`, `run.failed`, `run.cancelled`, `run.vetoed`,\n    `gate.pending`, `gate.decided`, `input.required`."
       },
       "CreateArtifactDraftRequest": {
         "required": [
@@ -28147,7 +31814,7 @@
             "format": "int32"
           }
         },
-        "description": "FR-472, FR-476: a developer app as listed. Never carries the client secret. `workflowCount` counts the app's\nactive access grants (FR-486, M102; 0 until then). `lastUsedAt` is when it last got a token (5-minute\nresolution). `version` is the concurrency token to send with a PATCH."
+        "description": "FR-472, FR-476: a developer app as listed. Never carries the client secret. `workflowCount` counts the app's\nactive access grants (FR-486). `lastUsedAt` is when it last got a token (5-minute\nresolution). `version` is the concurrency token to send with a PATCH."
       },
       "DeveloperAppEndpointsDto": {
         "required": [
@@ -30592,6 +34259,16 @@
         },
         "description": "FR-144: link an existing platform resource (from `GET /api/me/connections/platforms/:id/resources`)."
       },
+      "ListingSight": {
+        "enum": [
+          "hidden",
+          "public",
+          "member",
+          "invited",
+          "admin"
+        ],
+        "description": "§4.108: why a viewer may see a listing, or ListingSight.Hidden (404 everywhere)."
+      },
       "LiveTargetDto": {
         "required": [
           "component",
@@ -30984,6 +34661,133 @@
           "failed"
         ],
         "description": "FR-355: where one map item execution is."
+      },
+      "MarketplaceListingDetailDto": {
+        "required": [
+          "listing",
+          "description",
+          "status",
+          "detail",
+          "versions"
+        ],
+        "type": "object",
+        "properties": {
+          "listing": {
+            "$ref": "#/components/schemas/MarketplaceListingDto"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PackListingStatus"
+          },
+          "detail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PackListingDetailDto"
+              }
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceVersionDto"
+            }
+          }
+        },
+        "description": "FR-480, FR-485: a listing's page: the listing, its Markdown description and status (`listed`, or `unlisted`\nwhen reached by direct link), what the latest version shows (`detail`: the scope, pipelines with their inputs'\nschemas and gates, the hosts it calls and its secrets; `null` when it doesn't load) and its versions, highest\nfirst."
+      },
+      "MarketplaceListingDto": {
+        "required": [
+          "packId",
+          "slug",
+          "title",
+          "summary",
+          "tags",
+          "official",
+          "visibility",
+          "publisher",
+          "latestVersion",
+          "seenAs"
+        ],
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "official": {
+            "type": "boolean"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/PackListingVisibility"
+          },
+          "publisher": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latestVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seenAs": {
+            "$ref": "#/components/schemas/ListingSight"
+          }
+        },
+        "description": "FR-485: a listing in the marketplace. `publisher` is \"Tevrin\" for an official pack, else the display name of who\npublished the latest version (`null` once that account is deleted). `seenAs` is why the caller may see it\n(§4.108): `public`, `member` (of the pack's engine project), `invited` (their verified email) or\n`admin`."
+      },
+      "MarketplaceVersionDto": {
+        "required": [
+          "version",
+          "state",
+          "notes",
+          "publishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PackVersionState"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-479, FR-485: a published (or withdrawn) version on the listing page, with its release notes (Markdown)."
       },
       "MemberDto": {
         "required": [
@@ -31523,6 +35327,43 @@
         ],
         "description": "The kind of an in-app notification (FR-47, FR-15). The project channel events (`NotificationEvent`) plus\n`gate_reminder`, the 24-hour reminder of a pending gate, and the personal `connection_invalid` (FR-92; also the\nFR-165 warning that a Jira or Linear token expires within 14 days).\nWire values are snake_case."
       },
+      "OfficialPackListingDto": {
+        "required": [
+          "packId",
+          "slug",
+          "title",
+          "visibility",
+          "status",
+          "publisher",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/PackListingVisibility"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PackListingStatus"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "description": "FR-484: an official pack's listing on this instance, published by Tevrin at the product version."
+      },
       "OutcomeScoreDto": {
         "required": [
           "id",
@@ -31664,6 +35505,68 @@
           }
         },
         "description": "FR-353: what an outcome score is about: `{ agentRunId }` or `{ artifactKey, version, variant? }`."
+      },
+      "PackAccessAppDto": {
+        "required": [
+          "appId",
+          "appName",
+          "ownerName",
+          "state",
+          "grantedAt",
+          "changedAt",
+          "runsLast30Days"
+        ],
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "appName": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AppPackAccessState"
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "runsLast30Days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackAccessRunCountDto"
+            }
+          }
+        },
+        "description": "FR-488: an app with a grant for the pack, as the pack's Owners see it on the Publish page: the app's name, its owner's\ndisplay name (`null` once deleted), the grant's state and dates, and run counts for the last 30 days per version.\nNo client id, run id, input, subject or secret value."
+      },
+      "PackAccessRunCountDto": {
+        "required": [
+          "version",
+          "runs"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-488: an app's runs of the pack in the last 30 days, for one published (or withdrawn) version."
       },
       "PackAgentDto": {
         "required": [
@@ -31940,12 +35843,299 @@
         },
         "description": "FR-462: what an import added and replaced, and the pack after it."
       },
+      "PackInviteDto": {
+        "required": [
+          "email",
+          "addedAt",
+          "addedBy",
+          "addedByName"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "addedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "addedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-482: an invited address, as the pack's Owners see it: when it was added and by whom (display name;\n    `null` once that account is deleted)."
+      },
       "PackKind": {
         "enum": [
           "user",
           "official"
         ],
         "description": "§5 (1.0.0): where a pack comes from."
+      },
+      "PackListingDetailDto": {
+        "required": [
+          "scope",
+          "pipelines",
+          "hosts",
+          "sendsDataTo",
+          "secrets"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackListingPipelineDto"
+            }
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sendsDataTo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackListingSecretDto"
+            }
+          }
+        },
+        "description": "FR-480: what the listing shows from the latest published version, never written by the publisher: the scope,\n    the pipelines with their inputs' schemas and gates, the hosts its tools and data sources call (`sendsDataTo` is\n    the disclosure line, e.g. \"Sends data to: api.acme.test\"; `null` when it calls none) and its secrets."
+      },
+      "PackListingDto": {
+        "required": [
+          "packId",
+          "slug",
+          "exists",
+          "visibility",
+          "status",
+          "summary",
+          "description",
+          "tags",
+          "updatedAt",
+          "version",
+          "latestVersion",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/PackListingVisibility"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PackListingStatus"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          },
+          "latestVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PackListingDetailDto"
+              }
+            ]
+          }
+        },
+        "description": "FR-480, FR-481: a pack's listing. `exists` is false before the first publish or edit (the fields are the defaults\na first publish stores: private, listed). `latestVersion` and `detail` come from the latest published version\nthat isn't withdrawn (`null` when there is none). `version` is the listing's concurrency token."
+      },
+      "PackListingGateDto": {
+        "required": [
+          "stage",
+          "stageTitle",
+          "type",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "stageTitle": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-480: a gate of a published pipeline, on stage `stage`."
+      },
+      "PackListingInputDto": {
+        "required": [
+          "key",
+          "title",
+          "format",
+          "schema"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "$ref": "#/components/schemas/ArtifactFormat"
+          },
+          "schema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "FR-480: an input of a published pipeline; `schema` is its JSON Schema for a `json` input."
+      },
+      "PackListingPipelineDto": {
+        "required": [
+          "id",
+          "key",
+          "title",
+          "inputs",
+          "gates"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackListingInputDto"
+            }
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackListingGateDto"
+            }
+          }
+        },
+        "description": "FR-480: a published pipeline; `id` is its marketplace id, `&lt;slug&gt;.&lt;key&gt;`."
+      },
+      "PackListingSecretDto": {
+        "required": [
+          "name",
+          "description",
+          "providedBy",
+          "hosts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providedBy": {
+            "$ref": "#/components/schemas/PackSecretProvider"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-480, FR-522: a secret of the published version: who provides it and the hosts it is sent to (never a value)."
+      },
+      "PackListingStatus": {
+        "enum": [
+          "listed",
+          "unlisted",
+          "withdrawn"
+        ],
+        "description": "FR-480, FR-481 (1.0.0): a listing's state (wire values `listed`, `unlisted`, `withdrawn`)."
+      },
+      "PackListingVisibility": {
+        "enum": [
+          "public",
+          "private"
+        ],
+        "description": "FR-480, §4.108 (1.0.0): who may see a listing (wire values `public`, `private`)."
       },
       "PackPipelineDto": {
         "required": [
@@ -32325,6 +36515,69 @@
         },
         "description": "FR-457: a test call's outcome. A response has its `status` and the first 4,000 characters of its body\n(`truncated` when longer), redacted; a call that failed without being blocked has an `errorCode`\n(`TIMEOUT`, `UNREACHABLE`, `TOOL_RESPONSE_TOO_LARGE`) and a `message`."
       },
+      "PackVersionDto": {
+        "required": [
+          "id",
+          "version",
+          "state",
+          "contentHash",
+          "notes",
+          "publishedBy",
+          "publishedByName",
+          "publishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PackVersionState"
+          },
+          "contentHash": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "publishedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-479: a published or withdrawn version (immutable except its state). `publishedByName` is the\n    publisher's display name (`null` once the account is deleted)."
+      },
+      "PackVersionState": {
+        "enum": [
+          "draft",
+          "published",
+          "withdrawn"
+        ],
+        "description": "§4.104: a pack version's state (wire values `draft`, `published`, `withdrawn`)."
+      },
       "PagedResultOfAdminAgentRunDto": {
         "required": [
           "items",
@@ -32458,6 +36711,36 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DeadLetterDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "One page of results. int PagedResult&lt;T&gt;.Page is 1-based."
+      },
+      "PagedResultOfMarketplaceListingDto": {
+        "required": [
+          "items",
+          "page",
+          "limit",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceListingDto"
             }
           },
           "page": {
@@ -33269,6 +37552,20 @@
               "string"
             ],
             "description": "0.9.0 (§7, FR-405): the copy the gate shows its reviewer, from the `gate.description` of the stage that\n            declares the gate type in the run's pinned definition; `null` when it gives none (or no stage declares it)."
+          },
+          "decidedByActor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-494 (1.0.0): who decided when it wasn't a user: `app:&lt;clientId&gt;` for a developer app's\n            decision through the consumer API; `null` otherwise."
+          },
+          "decidedByLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-494: the label the app gave with its decision (`decidedBy`); `null` otherwise."
           }
         },
         "description": "FR-301: a gate of a run. `stageId` is the stage that declares the gate type (when one does);\n`artifactKey`/`artifactVersion` name the gated artifact. Decided gates carry `decidedAt`,\n`decidedByUserId`, `comment` and an escalation's `decision`."
@@ -36479,6 +40776,35 @@
         },
         "description": "FR-298: one (agent key, prompt version) group of a pipeline's agent runs; FR-353: `outcomes`, the mean outcome score and scored-target count per metric."
       },
+      "PublishPackVersionRequest": {
+        "required": [
+          "version",
+          "notes",
+          "slug"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-479: publish the current draft as `version` (`x.y.z`, greater than every published version) with\n    optional release notes (Markdown, at most 10,000 characters). `slug` is required on the first publish (§4.103) and\n    may be omitted or repeated after it; a different one is 400 `VALIDATION`."
+      },
       "PullRequestCommitDto": {
         "required": [
           "sha",
@@ -37650,6 +41976,21 @@
         },
         "description": "The optimisation plan a review cycle produced (FR-40): its artifact id, version and status."
       },
+      "RequestAppAccessRequest": {
+        "required": [
+          "packSlug"
+        ],
+        "type": "object",
+        "properties": {
+          "packSlug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-486: the workflow to request, by its slug (an official pack's slug is its pack id, e.g. `coach`)."
+      },
       "ReviewCategory": {
         "enum": [
           "feature_coverage",
@@ -38254,6 +42595,65 @@
           }
         },
         "description": "An artifact version a run used as input (FR-23)."
+      },
+      "SetAppLlmBindingRequest": {
+        "required": [
+          "provider",
+          "model",
+          "credentialId"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LlmProvider"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credentialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "FR-497: set the binding. Anthropic and OpenAI need one of your connections for that provider\n    (`credentialId`); Ollama and Fake take none."
+      },
+      "SetAppPackSecretRequest": {
+        "required": [
+          "value",
+          "confirmHosts"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmHosts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-523: give or replace the app's value (`value`, optional when one is stored) and confirm the hosts\n    listed now (`confirmHosts`: exactly the secret's `hosts`)."
       },
       "SetPackSecretRequest": {
         "required": [
@@ -40901,6 +45301,38 @@
         },
         "description": "The number of the caller's unread notifications (the bell badge)."
       },
+      "UpdateAppWebhookRequest": {
+        "required": [
+          "url",
+          "events",
+          "paused"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "events": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "paused": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "FR-498: change a webhook; fields left out are kept. `paused: false` resumes it and clears its streak."
+      },
       "UpdateBitbucketConsumerRequest": {
         "required": [
           "clientId"
@@ -41331,6 +45763,68 @@
         },
         "description": "FR-458: replace a flow's fields; the key is the route's."
       },
+      "UpdatePackListingRequest": {
+        "required": [
+          "visibility",
+          "status",
+          "summary",
+          "description",
+          "tags",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "visibility": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PackListingVisibility"
+              }
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PackListingStatus"
+              }
+            ]
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          }
+        },
+        "description": "FR-480: an Owner's listing edit. `visibility` and `status` (`listed` or `unlisted`;\n    `withdrawn` is reached by withdrawing the pack) are required; `summary` at most 160 characters, one line;\n    `description` Markdown, at most 10,000; at most 5 `tags` (1–30 lower-case letters, digits and hyphens).\n    `version`, when sent, must be current (409 `CONFLICT`)."
+      },
       "UpdatePackPipelineRequest": {
         "required": [
           "title",
@@ -41443,7 +45937,7 @@
             "description": "§4.122: when given, the hosts the value may be sent to (replacing the confirmed ones); optional."
           }
         },
-        "description": "FR-455, FR-522, §4.122: describe a secret, say who provides it (only `publisher` until FR-522) and, when\n    `confirmedHosts` is given, replace the hosts its value may be sent to (at most 20)."
+        "description": "FR-455, FR-522, §4.122: describe a secret, say who provides it (`publisher`, `either` or\n    `consumer`; a data source's `base` secret must be `publisher`) and, when\n    `confirmedHosts` is given, replace the hosts its value may be sent to (at most 20)."
       },
       "UpdatePackToolRequest": {
         "required": [
@@ -41717,6 +46211,10 @@
           "commitCreditOptOut": {
             "type": "boolean",
             "description": "FR-177: the user turned off \"Credit me on commits made by Tevrin\"."
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "description": "FR-483: the account's email is verified (signed in through GitHub, GitLab or Bitbucket, confirmed a link,\n    or marked by an admin). Only verified emails match a private pack's invite (§4.108)."
           }
         },
         "description": "The signed-in user (or a user, for admins)."
@@ -42080,6 +46578,9 @@
     },
     {
       "name": "Pipeline triggers"
+    },
+    {
+      "name": "Marketplace"
     },
     {
       "name": "Apps"

@@ -17,6 +17,11 @@
     <ProjectReference Include="../../src/Tevrin.Api/Tevrin.Api.csproj" />
     <!-- FR-468–FR-471, FR-477 (1.0.0): the auth host's pure rules and its architecture (no host or database). -->
     <ProjectReference Include="../../src/Tevrin.Auth/Tevrin.Auth.csproj" />
+    <!-- FR-489, FR-490, FR-496, FR-502 (1.0.0): the consumer API host's pure rules and its architecture. -->
+    <ProjectReference Include="../../src/Tevrin.ConsumerApi/Tevrin.ConsumerApi.csproj" />
+    <!-- SPEC §9.2 (1.0.0): the platform's pure rules and services, and their architecture. -->
+    <ProjectReference Include="../../src/Tevrin.Platform.Domain/Tevrin.Platform.Domain.csproj" />
+    <ProjectReference Include="../../src/Tevrin.Platform/Tevrin.Platform.csproj" />
   </ItemGroup>
 
   <ItemGroup>

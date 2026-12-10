@@ -38,13 +38,4 @@ public static class OpenIddictModel
             .ReplaceDefaultEntities<Guid>();
         return core;
     }
-
-    /// <summary>FR-472 (1.0.0): OpenIddict's core managers only (no server), and <see cref="Apps.DeveloperAppStore"/>,
-    /// for the API host, which creates, rotates and deletes the clients of developer apps.</summary>
-    public static IServiceCollection AddTevrinDeveloperApps(this IServiceCollection services)
-    {
-        services.AddOpenIddict().AddCore(core => core.UseTevrinStore());
-        services.AddScoped<Apps.DeveloperAppStore>();
-        return services;
-    }
 }

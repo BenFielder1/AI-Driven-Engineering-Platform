@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- FR-489 (1.0.0): the consumer API host. Serves /v1/* to developer apps with OAuth access tokens from the auth host,
+       validated locally (OpenIddict Validation, keys from the auth host's JWKS). Started by the backend image with
+       TEVRIN_HOST=consumer (FR-501). Runs no job worker.
+       FR-502: references no Tevrin.Api, uses only the Persistence and Security namespaces of Tevrin.Infrastructure, and no
+       Data Protection (architecture test ConsumerApiDependencyTests). -->
+  <PropertyGroup>
+    <RootNamespace>Tevrin.ConsumerApi</RootNamespace>
+    <UserSecretsId>tevrin-consumer-api-8b2e4c17-5d93-4f0a-a6e1-9c7d3b5f2e84</UserSecretsId>
+    <!-- FR-496: build-time OpenAPI generation (Microsoft.Extensions.ApiDescription.Server) → backend/openapi/consumer-api.json -->
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../../openapi</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name consumer-api</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- SPEC §9.2: CON → HOSTING & PLAT & PACKS & EAPI. Tevrin.Infrastructure (Persistence, Security) comes through Platform. -->
+    <ProjectReference Include="..\Tevrin.Hosting\Tevrin.Hosting.csproj" />
+    <ProjectReference Include="..\Tevrin.Platform\Tevrin.Platform.csproj" />
+    <ProjectReference Include="..\Tevrin.Packs.Hosting\Tevrin.Packs.Hosting.csproj" />
+    <ProjectReference Include="..\Tevrin.Engine.Api\Tevrin.Engine.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="OpenIddict.Validation.AspNetCore" />
+    <PackageReference Include="OpenIddict.Validation.SystemNetHttp" />
+    <PackageReference Include="Npgsql.OpenTelemetry" />
+  </ItemGroup>
+
+</Project>

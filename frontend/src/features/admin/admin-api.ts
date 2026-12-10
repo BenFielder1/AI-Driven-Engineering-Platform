@@ -90,3 +90,45 @@ export function useChangeSystemRole() {
     },
   })
 }
+
+/** FR-483: an admin marks a user's email verified (browser session). */
+export function useVerifyUserEmail() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.POST('/api/admin/users/{id}/verify-email', { params: { path: { id } } })),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: adminKeys.users() })
+      await queryClient.invalidateQueries({ queryKey: authKeys.me() })
+    },
+  })
+}
+
+export type OfficialPackListing = Schemas['OfficialPackListingDto']
+
+const officialPacksKey = () => [...adminKeys.all, 'official-packs'] as const
+
+/** FR-484: the official packs' listings on this instance. */
+export function useOfficialPackListings() {
+  return useQuery({
+    queryKey: officialPacksKey(),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/admin/official-packs', { signal })),
+  })
+}
+
+/** FR-484: unlist an official pack on this instance (e.g. markets with no Alpaca keys), or list it again. */
+export function useSetOfficialPackListed() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ slug, listed }: { slug: string; listed: boolean }) =>
+      unwrap(
+        listed
+          ? await api.POST('/api/admin/official-packs/{slug}/list', { params: { path: { slug } } })
+          : await api.POST('/api/admin/official-packs/{slug}/unlist', { params: { path: { slug } } }),
+      ),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: officialPacksKey() }),
+        queryClient.invalidateQueries({ queryKey: ['marketplace'] }),
+      ]),
+  })
+}

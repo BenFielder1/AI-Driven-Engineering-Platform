@@ -88,10 +88,11 @@ public static partial class ProjectEndpoints
 
         group.MapDelete("/{id:guid}", DeleteProject)
             .WithName("DeleteProject")
-            .WithSummary("Delete a project and everything it owns (Owner).")
+            .WithSummary("Delete a project and everything it owns (Owner). §4.101: 409 CONFLICT for an engine project whose pack has a listed or unlisted listing (withdraw it first).")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapGet("/{id:guid}/state", GetProjectState)
             .WithName("GetProjectState")
@@ -344,6 +345,15 @@ public static partial class ProjectEndpoints
         if (project is null)
         {
             return ApiProblems.NotFound("The project was not found.");
+        }
+
+        // §4.101, FR-481 (M101): an engine project whose published pack (slug set) has a listed or unlisted listing is
+        // refused: withdraw it first, so apps using the pack aren't cut off by a delete. A listing edited before the first
+        // publish doesn't count (an unpublished pack can't be withdrawn).
+        if (await db.PackListings.AsNoTracking().AnyAsync(
+                l => l.Status != PackListingStatus.Withdrawn && db.Packs.Any(p => p.Id == l.PackId && p.ProjectId == id && p.Slug != null), cancellationToken))
+        {
+            return ApiProblems.Of(ErrorCodes.Conflict, "This project's pack is published. Withdraw it before deleting the project.");
         }
 
         // Everything the project owns goes with it (FK cascades); the audit record outlives it with no project_id.

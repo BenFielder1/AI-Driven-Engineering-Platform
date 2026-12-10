@@ -21,3 +21,5 @@ How to run Tevrin yourself and keep it healthy.
 | [Pipeline definitions](pipeline-definitions.md) | Definition pinning, the readiness check and the run backfill |
 | [Market data](market-data.md) | Alpaca keys for the market research desk, and the Polymarket base URL |
 | [Auth certificates](auth-certificates.md) | The auth host's signing and encryption certificates: create, set on Railway, rotate |
+| [Auth host](auth-host.md) | The auth host that issues tokens to apps: settings, turning it on, health and limits |
+| [Consumer host](consumer-host.md) | The `/v1` API host for apps: settings, turning it on, the smoke test and troubleshooting |

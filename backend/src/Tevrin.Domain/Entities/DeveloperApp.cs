@@ -1,3 +1,5 @@
+using Tevrin.Engine.Domain.Entities;
+
 namespace Tevrin.Domain.Entities;
 
 /// <summary>FR-473 (1.0.0): whether a developer app may get tokens.</summary>
@@ -37,6 +39,23 @@ public sealed class DeveloperApp
     /// <summary>FR-476: when the app last got an access token (written by the auth host, at most every
     /// <c>DeveloperAppRules.LastUsedResolution</c>); <c>null</c> until then.</summary>
     public DateTimeOffset? LastUsedAt { get; set; }
+
+    /// <summary>FR-497, §4.115 (1.0.0, M103): the LLM binding of the app's runs: the provider; <c>null</c> until set.</summary>
+    public LlmProvider? LlmProvider { get; set; }
+
+    /// <summary>FR-497: the binding's model.</summary>
+    public string? LlmModel { get; set; }
+
+    /// <summary>FR-497: one of the owner's LLM connections, for a provider that needs a key; the publisher's are never
+    /// used (§4.115). Cleared when the connection is deleted.</summary>
+    public Guid? LlmCredentialId { get; set; }
+
+    /// <summary>§4.113 (1.0.0, M103): the start of the UTC day <see cref="RunStartsThatDay"/> counts; <c>null</c> before the
+    /// app's first run. Deleting workspaces (and their runs) never lowers the count, so the daily quota holds all day.</summary>
+    public DateTimeOffset? RunStartsDay { get; set; }
+
+    /// <summary>§4.113: the app's run starts on <see cref="RunStartsDay"/>, raised under the app's row lock with each start.</summary>
+    public int RunStartsThatDay { get; set; }
 
     /// <summary>
     /// Optimistic concurrency token of the owner's edits (PATCH, disable, enable): raised by one on each, and checked

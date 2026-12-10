@@ -40,11 +40,11 @@ public static partial class PipelineRunEndpoints
             .WithSummary("FR-300: the run's stages in definition order with state, iterations (entries) and timings.")
             .Produces<IReadOnlyList<PipelineStageDto>>();
         runs.MapGet("/timeline", GetTimeline).WithName("GetPipelineRunTimeline")
-            .WithSummary("FR-300: the run's transitions, stage entries, agent runs, gate events and artifact versions in time order, cursor-paged (limit 1-200, default 50). 400 VALIDATION for a bad cursor or limit.")
+            .WithSummary("FR-300: the run's transitions, stage entries, agent runs, gate events and artifact versions in time order, cursor-paged (limit 1-200, default 50). FR-500: errors only as their code where the caller may not read the run's pack content. 400 VALIDATION for a bad cursor or limit.")
             .Produces<PipelineTimelinePageDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest);
         runs.MapGet("/replay", GetReplay).WithName("GetPipelineRunReplay")
-            .WithSummary("FR-303: the run's timeline with each agent run's input and output. Read-only. 400 VALIDATION for a bad cursor or limit.")
+            .WithSummary("FR-303: the run's timeline with each agent run's input and output. FR-500: without them (and errors only as their code) where the caller may not read the run's pack content (an app workspace running someone else's pack). Read-only. 400 VALIDATION for a bad cursor or limit.")
             .Produces<PipelineTimelinePageDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest);
         runs.MapGet("/stage-executions/{executionId:guid}/items", ListMapItems).WithName("ListPipelineRunMapItems")
@@ -136,7 +136,9 @@ public static partial class PipelineRunEndpoints
             return problems.FromError(invalid);
         }
 
-        return TypedResults.Ok(await timeline.PageAsync(run.Id, after, size, replay, cancellationToken));
+        // FR-500, §8: someone else's pack's prompts, agent text and error detail stay hidden (e.g. an app owner's workspace).
+        var page = await timeline.PageAsync(run.Id, after, size, replay, cancellationToken);
+        return TypedResults.Ok(await access.CanReadPackContentAsync(run.ProjectId, cancellationToken) ? page : PackContentRedaction.Page(page));
     }
 
     private static async Task<Results<Ok<PipelineMapItemPageDto>, ProblemHttpResult>> ListMapItems(
@@ -177,9 +179,12 @@ public static partial class PipelineRunEndpoints
             after = index;
         }
 
-        return await reader.MapItemsAsync(run, executionId, wanted, after, size, cancellationToken) is { } page
-            ? TypedResults.Ok(page)
-            : problems.FromError(new DomainError(EngineErrorCodes.NotFound, "The map stage execution was not found in this run."));
+        if (await reader.MapItemsAsync(run, executionId, wanted, after, size, cancellationToken) is not { } page)
+        {
+            return problems.FromError(new DomainError(EngineErrorCodes.NotFound, "The map stage execution was not found in this run."));
+        }
+
+        return TypedResults.Ok(await access.CanReadPackContentAsync(run.ProjectId, cancellationToken) ? page : PackContentRedaction.MapItems(page));
     }
 
     private static async Task<Results<Ok<IReadOnlyList<PipelineArtifactDto>>, ProblemHttpResult>> ListArtifacts(
@@ -226,7 +231,15 @@ public static partial class PipelineRunEndpoints
         Guid runId, IRunAccessPolicy access, PipelineRunReader reader, IEngineProblems problems, CancellationToken cancellationToken)
     {
         var (run, problem) = await VisibleRunAsync(runId, access, reader, problems, cancellationToken);
-        return run is null ? problem! : TypedResults.Ok(await reader.GatesAsync(run, cancellationToken));
+        if (run is null)
+        {
+            return problem!;
+        }
+
+        // FR-500, §8: in an app workspace running a pack the caller didn't publish, gates lose the pack's content.
+        var gates = await reader.GatesAsync(run, cancellationToken);
+        return TypedResults.Ok<IReadOnlyList<PipelineGateDto>>(
+            await access.CanReadPackContentAsync(run.ProjectId, cancellationToken) ? gates : [.. gates.Select(PackContentRedaction.Gate)]);
     }
 
     /// <summary>The run when it exists and the caller can view its project; else the 404 (or 401) problem.</summary>

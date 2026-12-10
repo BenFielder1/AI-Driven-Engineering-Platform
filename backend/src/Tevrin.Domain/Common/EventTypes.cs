@@ -461,12 +461,61 @@ public static class EventTypes
     /// the token or its hash. Uncategorised: a security record.</summary>
     public const string AppInitialAccessTokenCreated = "APP_INITIAL_ACCESS_TOKEN_CREATED";
 
+    /// <summary>FR-479 (1.0.0): an Owner published a pack version: <c>{packId, slug, version, contentHash, firstPublish}</c>.
+    /// Uncategorised: a publishing record.</summary>
+    public const string PackVersionPublished = "PACK_VERSION_PUBLISHED";
+
+    /// <summary>FR-481 (1.0.0): an Owner or admin withdrew a pack version: <c>{packId, slug, version}</c>. Uncategorised.</summary>
+    public const string PackVersionWithdrawn = "PACK_VERSION_WITHDRAWN";
+
+    /// <summary>FR-481 (1.0.0): an Owner or admin withdrew the whole pack, or its Owner restored it: <c>{packId, slug,
+    /// change}</c> with <c>change</c> <c>withdrawn</c> or <c>restored</c>. Uncategorised.</summary>
+    public const string PackWithdrawn = "PACK_WITHDRAWN";
+
+    /// <summary>FR-480, FR-484 (1.0.0): a listing changed: <c>{packId, slug, visibility, status, tags}</c> (an Owner's
+    /// edit, an admin's unlist or list of an official pack, or a pack's restore). Uncategorised.</summary>
+    public const string PackListingChanged = "PACK_LISTING_CHANGED";
+
+    /// <summary>FR-482 (1.0.0): an Owner invited addresses to a pack: <c>{projectId, packId, slug, emails}</c> (only the
+    /// new ones). No project, so the project's members don't see the addresses (only Owners do). Uncategorised.</summary>
+    public const string PackInviteAdded = "PACK_INVITE_ADDED";
+
+    /// <summary>FR-482 (1.0.0): an Owner removed an invited address: <c>{projectId, packId, slug, email}</c>. No project.
+    /// Uncategorised.</summary>
+    public const string PackInviteRemoved = "PACK_INVITE_REMOVED";
+
+    /// <summary>FR-483 (1.0.0): an account's email was verified: <c>{userId, method}</c> with <c>method</c> <c>link</c> or
+    /// <c>admin</c>. No project. Uncategorised: a security record.</summary>
+    public const string EmailVerified = "EMAIL_VERIFIED";
+
+    /// <summary>FR-486, FR-487, §4.109 (1.0.0): an app's grant for a pack changed: <c>{appId, clientId, packId, slug, change,
+    /// reason?}</c> with <c>change</c> <c>granted</c>, <c>removed</c>, <c>blocked</c>, <c>unblocked</c> or <c>revoked</c>
+    /// (<c>reason</c> <c>withdrawn</c> or <c>uninvited</c>). No project, so the publisher's members don't see consumers'
+    /// apps in their feed. Uncategorised: a security record.</summary>
+    public const string AppAccessChanged = "APP_ACCESS_CHANGED";
+
+    /// <summary>FR-523 (1.0.0): an app's owner set, confirmed or removed the app's value for a pack secret: <c>{appId,
+    /// packId, slug, name, change, confirmedHosts?}</c> with <c>change</c> <c>value_set</c>, <c>hosts_confirmed</c> or
+    /// <c>removed</c>. Never the value. No project. Uncategorised: a security record.</summary>
+    public const string AppPackSecretChanged = "APP_PACK_SECRET_CHANGED";
+
+    /// <summary>FR-498 (1.0.0, M104): an app webhook was created, changed, deleted, rotated or paused after 20 failed
+    /// deliveries: <c>{appId, webhookId, change, host?, events?}</c> with <c>change</c> <c>created</c>, <c>updated</c>,
+    /// <c>deleted</c>, <c>secret_rotated</c> or <c>paused</c>. Never a secret or the URL's path. No project. Uncategorised: a
+    /// security record.</summary>
+    public const string AppWebhookChanged = "APP_WEBHOOK_CHANGED";
+
+    /// <summary>FR-492 (1.0.0, M103): a developer app started a run in one of its workspaces: <c>{runId, pipelineId,
+    /// version, subject, appId, clientId}</c>, actor <c>app:&lt;clientId&gt;</c>. A gate an app decides is
+    /// <c>GATE_APPROVED</c>/<c>GATE_REJECTED</c> with <c>{gateId, type, comment, decidedBy, runId}</c> and the same actor.</summary>
+    public const string AppRunStarted = "APP_RUN_STARTED";
+
     private static readonly Dictionary<EventCategory, IReadOnlyList<string>> ByCategory = new()
     {
         [EventCategory.Transition] = [PhaseChanged],
         [EventCategory.Gate] = [GateCreated, GateApproved, GateRejected, GateCancelled, GateOverdue],
         [EventCategory.Artifact] = [ArtifactCreated, ArtifactApproved, ArtifactRejected, ArtifactSuperseded, ArtifactInvalidated, ArtifactCorrupted, ArtifactRestored, CodebaseSummaryCreated, TrackerImportCompleted, TrackerImportFailed, SourceItemsRemoved, StackProfileCreated, StackProfileApproved, StackProfileRejected],
-        [EventCategory.Run] = [RunStarted, RunCompleted, RunFailed, BudgetExceeded, ConnectionInvalid, ConnectionExpiring],
+        [EventCategory.Run] = [RunStarted, RunCompleted, RunFailed, BudgetExceeded, ConnectionInvalid, ConnectionExpiring, AppRunStarted],
         [EventCategory.Step] = [StepStarted, StepCompleted, StepRejected, StepBlocked, StepUnblocked, ExecutionStarted, ExecutionPaused, ExecutionResumed, ExecutionCompleted, GitPushFailed, PullRequestOpened, PullRequestFailed, PullRequestForgotten, BuildCheckStarted, BuildCheckCompleted, BuildFixPlanned],
         [EventCategory.Review] = [ReviewStarted, ReviewCompleted, ReviewFailed],
         [EventCategory.Release] = [ReleaseStarted, ReleaseCompleted, ReleaseFailed, ReleaseAwaitingMerge, ReleaseMergedExternally, VersionStarted, DeploymentCreated, DeploymentUpdated, DeploymentFailed, DeploymentPreviewReady, PreviewRolloutCompleted, DatabaseReset, MigrationRunStarted, MigrationRunCompleted, MigrationRunFailed, MergedHeadMismatch, DeploymentTargetConfigured, DeploymentTargetFailed, DeploymentGroupConfigured, DeploymentGroupFailed, DatabaseProvisioned, DatabaseProvisioningFailed, DatabaseExpiring],

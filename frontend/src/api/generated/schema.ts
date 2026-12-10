@@ -114,7 +114,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), and the GitLab instances offering "Continue with GitLab" (FR-131). */
+        /** Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering "Continue with GitLab" (FR-131), and whether verification emails can be sent (emailVerification, FR-483). */
         get: operations["GetAuthProviders"];
         put?: never;
         post?: never;
@@ -186,6 +186,40 @@ export interface paths {
         get: operations["GitHubCallback"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-483: email a verification link (valid 24 hours, single use) to the signed-in account's address. 202 when queued; 409 CONFLICT when the email is already verified or SMTP isn't configured (GET /api/auth/providers says which: emailVerification); 429 RATE_LIMITED per minute and past the daily cap (Auth:EmailVerification:MaxPerDay, default 5). The link's token is in its fragment (/verify-email#token=…). */
+        post: operations["RequestEmailVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/verify-email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-483: confirm a verification link's token (anonymous: the token is the credential); the account's email becomes verified. 404 NOT_FOUND for an unknown token; 410 LINK_USED once used; 410 LINK_EXPIRED after 24 hours or when the account's email changed. Rate limited per IP. */
+        post: operations["ConfirmEmailVerification"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1029,6 +1063,23 @@ export interface paths {
         patch: operations["ChangeUserSystemRole"];
         trace?: never;
     };
+    "/api/admin/users/{id}/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-483: mark a user's email verified (browser session only), so it can match a private pack's invite. Repeating it is a no-op. 404 NOT_FOUND for an unknown user. */
+        post: operations["VerifyUserEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/events": {
         parameters: {
             query?: never;
@@ -1165,6 +1216,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/official-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-484: the official packs' listings on this instance (visibility, status), published by Tevrin at the product version. Admins only. */
+        get: operations["ListOfficialPackListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/official-packs/{slug}/unlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-484: unlist an official pack on this instance (hidden from browsing and new access requests; existing access keeps working). Repeating it is a no-op. 404 NOT_FOUND for a slug that isn't an official pack. Admins only. */
+        post: operations["UnlistOfficialPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/official-packs/{slug}/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-484: list an unlisted official pack again. Repeating it is a no-op. 404 NOT_FOUND for a slug that isn't an official pack. Admins only. */
+        post: operations["ListOfficialPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -1211,7 +1313,7 @@ export interface paths {
         get: operations["GetProject"];
         put?: never;
         post?: never;
-        /** Delete a project and everything it owns (Owner). */
+        /** Delete a project and everything it owns (Owner). §4.101: 409 CONFLICT for an engine project whose pack has a listed or unlisted listing (withdraw it first). */
         delete: operations["DeleteProject"];
         options?: never;
         head?: never;
@@ -1679,7 +1781,7 @@ export interface paths {
         delete: operations["DeletePackSecret"];
         options?: never;
         head?: never;
-        /** FR-455, FR-522, §4.122: describe a secret, say who provides it (only publisher until FR-522) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session). */
+        /** FR-455, FR-522, §4.122: describe a secret, say who provides it (publisher, either or consumer; part of the snapshot, so it takes effect in the next published version) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session). 409 CONFLICT when a data source's base names the secret and it isn't publisher. */
         patch: operations["UpdatePackSecret"];
         trace?: never;
     };
@@ -1711,6 +1813,213 @@ export interface paths {
         put?: never;
         /** FR-514: runs the rule (or the unsaved definition in the body) on sample inputs or a saved example (Contributor+): findings, the computed output (null for a check), each formula's value or error with its position, and whether a bound stopped it. Definition problems come back as diagnostics. FR-515, FR-516: a computation returns its output; a data source sends its requests for real (a saved example uses its responses). 400 VALIDATION (inputs not an object, an unknown example); 400 TOOL_CALL_BLOCKED (a data source's address isn't allowed); 409 SECRET_REQUIRED (a secret with no value, or not confirmed for the host); 404 when the rule isn't saved and no definition is sent; 429 RATE_LIMITED (a real data source test also counts against the tool tester's rate, and is audited as PACK_RULE_TESTED). */
         post: operations["TestPackRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-479: the pack's published and withdrawn versions, highest first; drafts aren't listed (Viewer+). */
+        get: operations["ListPackVersions"];
+        put?: never;
+        /** FR-479: publish the current draft as version x.y.z with release notes (Owner). The first publish sets the slug (never changed after) and creates the scope pack:<slug> and the listing (private, listed). 400 VERSION_INVALID (not x.y.z), VALIDATION (notes, slug format, slug missing on the first publish or changed later); 409 PACK_SLUG_TAKEN (reserved or in use), VERSION_NOT_GREATER, PACK_INVALID (a pipeline or rule has problems, no pipeline, or a used secret has no value and isn't consumer-provided), CONFLICT (nothing changed since the latest published version). */
+        post: operations["PublishPackVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/versions/{version}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-481: withdraw one published version (Owner or admin): new runs of it are refused with PACK_VERSION_UNAVAILABLE; active runs finish. 404 NOT_FOUND for a version never published; 409 CONFLICT when already withdrawn. */
+        post: operations["WithdrawPackVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-481: withdraw the pack (Owner or admin): the listing becomes withdrawn (hidden), new runs are refused with PACK_VERSION_UNAVAILABLE and every app's access stops; active runs finish. 409 CONFLICT before the first publish or when already withdrawn. */
+        post: operations["WithdrawPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-481: undo a withdrawal (Owner): the listing becomes unlisted (list it again with PUT …/pack/listing); apps must request access again. 409 CONFLICT when the pack isn't withdrawn. */
+        post: operations["RestorePack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/listing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-480: the pack's listing and what the latest published version shows: pipelines, inputs' schemas, gates, the scope, the hosts its tools and data sources call, and its secrets with who provides them (Viewer+). */
+        get: operations["GetPackListing"];
+        /** FR-480: edit the listing (Owner): visibility, status (listed or unlisted), summary (≤ 160), description (≤ 10,000), up to 5 tags. 400 VALIDATION listing every problem; 409 CONFLICT when withdrawn or the version is stale. */
+        put: operations["UpdatePackListing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-482: the pack's invited email addresses, oldest first (Owner). Only verified account emails match one (§4.108). */
+        get: operations["ListPackInvites"];
+        put?: never;
+        /** FR-482: invite email addresses (Owner); those already invited are skipped, and the whole list is returned. Takes effect at once. When SMTP is configured and the pack is published, a new address gets one notice with the listing link, once per pack ever (sent in the background; a failed send never fails this request). 400 VALIDATION listing every bad address; 409 LIMIT_EXCEEDED past 200 addresses; 429 RATE_LIMITED past the per-user rate. */
+        post: operations["AddPackInvites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/invites/{email}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** FR-482: remove an invited address (Owner), compared case-insensitively. Takes effect at once: that account's apps lose access to the pack (ACCESS_REVOKED). 404 NOT_FOUND when it isn't invited. */
+        delete: operations["RemovePackInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-488: the apps with a grant for the pack in any state (Owner), most recently changed first: app name, owner display name, granted date, state, and run counts for the last 30 days per version. No run content, inputs, subjects or secret values. */
+        get: operations["ListPackAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/access/{appId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-487, §4.109: block an app (Owner or admin): an active grant ends at once (its token requests for the scope get invalid_scope, the consumer API ACCESS_REVOKED) and its requests get 403 ACCESS_BLOCKED. Blocking a blocked app is a no-op. 404 NOT_FOUND when the app has no grant for the pack; 409 CONFLICT for a revoked grant. */
+        post: operations["BlockPackAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/access/{appId}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-487, §4.109: unblock an app (Owner or admin): its grant becomes removed, so the app must request access again. 404 NOT_FOUND when the app has no grant for the pack; 409 CONFLICT when it isn't blocked. */
+        post: operations["UnblockPackAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-485: the listed packs the caller may see (§4.108), in title order. search matches the title, summary and tags (case-insensitive); filter is official, public (public user packs) or private_invited (private packs the caller may see); tag matches one tag exactly. Paged (page from 1, limit up to 100). Rate limited per user. */
+        get: operations["BrowseMarketplace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-480, FR-485: a pack's listing page: the listing, its description, what the latest version shows (pipelines with their inputs' schemas and gates, the scope, the hosts it calls, its secrets) and the versions with notes. An unlisted pack is shown by direct link. 404 NOT_FOUND when the caller may not see it (§4.108), or it is withdrawn. */
+        get: operations["GetMarketplaceListing"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1816,6 +2125,234 @@ export interface paths {
         put?: never;
         /** FR-475: an initial access token (tevrin_iat_…) for one RFC 7591 registration within 1 hour, returned once; only its hash is stored. 409 LIMIT_EXCEEDED (reason initialAccessTokens) with 5 unused, unexpired ones. Browser session only. */
         post: operations["CreateInitialAccessToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-486, FR-500: the app's grants in every state, most recently changed first (owner). */
+        get: operations["ListAppAccess"];
+        put?: never;
+        /** FR-486, §4.108: grant the app a workflow's scope at once (owner): 201 for a new grant, 200 when it is already active (a no-op). 404 NOT_FOUND when the app's owner may not see the listing; 403 ACCESS_BLOCKED when the publisher blocked the app; 409 PACK_NOT_LISTED when the listing is unlisted; 409 LIMIT_EXCEEDED (reason grants) past 50 active grants. */
+        post: operations["RequestAppAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/access/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** FR-487: remove the app's grant (owner); the client loses the scope at once (its next token request for it gets invalid_scope) and the app may request it again. Its secret values are kept. Removing a removed grant is a no-op; 409 CONFLICT for a blocked or revoked one. */
+        delete: operations["RemoveAppAccess"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/access/{slug}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-523: the workflow's secrets the app may provide (either or consumer), with their description, the hosts the latest version sends each to and the app's value's state (not_set, set with its last 4 characters, needs_confirming). Never a value. Owner, browser session only. */
+        get: operations["ListAppPackSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/access/{slug}/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** FR-523: give or replace the app's value and confirm the hosts listed now (confirmHosts must equal the secret's hosts); with no value, confirm the hosts for the stored one. The value is stored encrypted and never returned. 400 VALIDATION for a publisher secret, a missing or bad value, or other hosts. Owner, browser session only. */
+        put: operations["SetAppPackSecret"];
+        post?: never;
+        /** FR-523: remove the app's value (a no-op when none is stored). 400 VALIDATION for a publisher secret. Owner, browser session only. */
+        delete: operations["RemoveAppPackSecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/llm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-497, §4.115: the app's LLM binding and whether app runs can start with it (owner). */
+        get: operations["GetAppLlmBinding"];
+        /** FR-497: set the app's provider, model and (Anthropic, OpenAI) one of your own connections for that provider; app runs use only it, never the publisher's or a system key. All three null clears the binding (200; app runs then stop with PROVIDER_NOT_CONFIGURED). 400 VALIDATION; 400 LLM_PROVIDER_UNAVAILABLE for a provider this server turned off (FR-157); 403 CREDENTIAL_NOT_OWNER for someone else's connection; 409 CONFLICT for a concurrent edit (owner). */
+        put: operations["SetAppLlmBinding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-500: the app's runs across its workflows, newest first; filters workflow (slug), version, subject, status (wire value), from and to (startedAt); cursor paging (limit 1–200, default 50) (owner). */
+        get: operations["ListAppRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-500, §4.112: the app's workspaces (one per workflow and subject), newest first, with their run counts (owner). */
+        get: operations["ListAppWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/workspaces/{workspaceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-500: one of the app's workspaces (owner). */
+        get: operations["GetAppWorkspace"];
+        put?: never;
+        post?: never;
+        /** FR-500, §4.112: delete a workspace with its project and all its runs (owner). The app's next run for that subject starts a new one. */
+        delete: operations["DeleteAppWorkspace"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-498: the app's webhooks, oldest first (owner). Never a secret. */
+        get: operations["ListAppWebhooks"];
+        put?: never;
+        /** FR-498, §4.114: add a webhook with an https URL (port 443, a public host, §4.107) and its events; 201 with its signing secret, shown only now. 400 VALIDATION; 409 LIMIT_EXCEEDED (reason webhooks) past 5 per app. Owner, browser session only. */
+        post: operations["CreateAppWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/webhooks/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-498: one of the app's webhooks (owner). */
+        get: operations["GetAppWebhook"];
+        put?: never;
+        post?: never;
+        /** FR-498: delete the webhook and its deliveries (owner). */
+        delete: operations["DeleteAppWebhook"];
+        options?: never;
+        head?: never;
+        /** FR-498: change the URL or events, or pause or resume (resuming clears the failure streak) (owner). 400 VALIDATION. */
+        patch: operations["UpdateAppWebhook"];
+        trace?: never;
+    };
+    "/api/apps/{appId}/webhooks/{webhookId}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-498, §4.114: the webhook's deliveries of the last 30 days, newest first, with their status (pending, delivered, failed), attempts and last HTTP status; cursor paging (limit 1–200, default 50) (owner). */
+        get: operations["ListAppWebhookDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/webhooks/{webhookId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-498, D-1.0.0-64: queue a signed ping delivery ({ id, type: "ping", createdAt, app }) to check the URL and signature; 202 with the delivery (owner). 429 RATE_LIMITED within a minute of the last ping (an older pending ping is superseded); 409 CONFLICT while the webhook is paused. */
+        post: operations["TestAppWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{appId}/webhooks/{webhookId}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-498: a new signing secret, shown only now; the previous one also signs (a second v1) for 24 hours. Owner, browser session only. */
+        post: operations["RotateAppWebhookSecret"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3236,7 +3773,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-298: the pipeline's agent runs grouped by agent key and prompt version, over projectId (project viewer) or every project the caller can see. 404 NOT_FOUND for an unknown pipeline or project. */
+        /** FR-298: the pipeline's agent runs grouped by agent key and prompt version, over projectId (project viewer) or every project the caller can see. FR-500: only projects whose pack content the caller may read (not an app workspace running someone else's pack). 404 NOT_FOUND for an unknown pipeline or project, or one whose pack content is hidden. */
         get: operations["GetPipelinePromptStats"];
         put?: never;
         post?: never;
@@ -3287,7 +3824,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-300: the run's transitions, stage entries, agent runs, gate events and artifact versions in time order, cursor-paged (limit 1-200, default 50). 400 VALIDATION for a bad cursor or limit. */
+        /** FR-300: the run's transitions, stage entries, agent runs, gate events and artifact versions in time order, cursor-paged (limit 1-200, default 50). FR-500: errors only as their code where the caller may not read the run's pack content. 400 VALIDATION for a bad cursor or limit. */
         get: operations["GetPipelineRunTimeline"];
         put?: never;
         post?: never;
@@ -3304,7 +3841,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-303: the run's timeline with each agent run's input and output. Read-only. 400 VALIDATION for a bad cursor or limit. */
+        /** FR-303: the run's timeline with each agent run's input and output. FR-500: without them (and errors only as their code) where the caller may not read the run's pack content (an app workspace running someone else's pack). Read-only. 400 VALIDATION for a bad cursor or limit. */
         get: operations["GetPipelineRunReplay"];
         put?: never;
         post?: never;
@@ -3747,6 +4284,10 @@ export interface components {
             email: string;
             role: components["schemas"]["ProjectRole"];
         };
+        /** @description FR-482: addresses to invite (1–200 per request); those already invited are skipped. */
+        AddPackInvitesRequest: {
+            emails: null | string[];
+        };
         /**
          * @description One agent run in the cross-project admin run log (FR-23, FR-51): the project, agent, phase, step, provider, model,
          *     prompt template version, status, provider attempts, token counts, estimated cost in USD, duration and error. Input
@@ -3944,6 +4485,8 @@ export interface components {
             githubLinked: boolean;
             /** Format: date-time */
             createdAt: string;
+            /** @description FR-483: the account's email is verified. */
+            emailVerified?: boolean;
         };
         /** @description "Advance to next phase" (FR-12). `reason` is recorded on the state transition. */
         AdvancePhaseRequest: {
@@ -4175,6 +4718,163 @@ export interface components {
             /** Format: date-time */
             revokedAt: null | string;
         };
+        /**
+         * @description FR-486, FR-500: one of an app's grants: the workflow (pack), the scope to request and the grant's state
+         *         (`active`, `removed`, `blocked` or `revoked`).
+         */
+        AppGrantDto: {
+            /** Format: uuid */
+            packId: string;
+            slug: string;
+            title: string;
+            official: boolean;
+            scope: string;
+            state: components["schemas"]["AppPackAccessState"];
+            /** Format: date-time */
+            grantedAt: string;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        /**
+         * @description FR-497: an app's LLM binding: provider, model and the owner's connection (its label and last 4 characters,
+         *         never its key); `usable` is whether app runs can start with it, `problem` why not.
+         */
+        AppLlmBindingDto: {
+            provider: null | components["schemas"]["LlmProvider"];
+            model: null | string;
+            /** Format: uuid */
+            credentialId: null | string;
+            credentialLabel: null | string;
+            credentialLast4: null | string;
+            usable: boolean;
+            problem: null | string;
+        };
+        /**
+         * @description FR-486, FR-487, §4.109 (1.0.0): the state of an app's grant for a pack (wire values `active`,
+         *                 `removed`, `blocked`, `revoked`). The transitions are `AppAccessRules` (Tevrin.Platform.Domain).
+         * @enum {unknown}
+         */
+        AppPackAccessState: "active" | "removed" | "blocked" | "revoked";
+        /**
+         * @description FR-523: one of a granted workflow's secrets that an app may provide (`either` or `consumer`), with its
+         *     description, the hosts the latest version sends it to, and the app's value's state (`not_set`, `set` or
+         *     `needs_confirming`), last 4 characters and confirmed hosts. Never the value.
+         */
+        AppPackSecretDto: {
+            name: string;
+            description: null | string;
+            providedBy: components["schemas"]["PackSecretProvider"];
+            hosts: string[];
+            state: components["schemas"]["ConsumerSecretState"];
+            last4: null | string;
+            confirmedHosts: string[];
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
+        /**
+         * @description FR-500: one of the app's runs: the workflow (slug), its public pipeline id, the pinned version, the subject and
+         *         the workspace (project) it runs in.
+         */
+        AppRunDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            projectId: string;
+            workflow: string;
+            pipeline: string;
+            version: null | string;
+            subject: string;
+            status: components["schemas"]["GenericRunStatus"];
+            packStatus: string;
+            currentStage: string;
+            /** Format: int32 */
+            checkpoint: number;
+            approvalMode: components["schemas"]["ApprovalMode"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            completedAt: null | string;
+        };
+        /** @description FR-500: a page of the app's runs, newest first. */
+        AppRunListDto: {
+            items: components["schemas"]["AppRunDto"][];
+            nextCursor: null | string;
+        };
+        /**
+         * @description FR-498, §4.114: one delivery: the event (or `ping` for a test), its run and gate, where it stands, its
+         *         attempts, the next one's time, and the last HTTP status and error.
+         */
+        AppWebhookDeliveryDto: {
+            /** Format: uuid */
+            id: string;
+            eventType: string;
+            /** Format: uuid */
+            runId: null | string;
+            /** Format: uuid */
+            gateId: null | string;
+            status: components["schemas"]["AppWebhookDeliveryStatus"];
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            nextAttemptAt: null | string;
+            /** Format: int32 */
+            lastStatusCode: null | number;
+            lastError: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            deliveredAt: null | string;
+        };
+        /** @description FR-498: a page of a webhook's deliveries, newest first. */
+        AppWebhookDeliveryListDto: {
+            items: components["schemas"]["AppWebhookDeliveryDto"][];
+            nextCursor: null | string;
+        };
+        /**
+         * @description FR-498, §4.114 (1.0.0, M104): where one delivery of an app webhook stands.
+         * @enum {unknown}
+         */
+        AppWebhookDeliveryStatus: "pending" | "delivered" | "failed";
+        /**
+         * @description FR-498: one of an app's webhooks: its URL, the §4.114 events it receives, whether it is paused, its failed
+         *         deliveries in a row, and when a rotated secret stops signing (`null` outside a rotation). Never a secret.
+         */
+        AppWebhookDto: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            events: string[];
+            paused: boolean;
+            /** Format: int32 */
+            failureStreak: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            previousSecretExpiresAt: null | string;
+        };
+        /** @description FR-498: a webhook with its signing secret (`whsec_…`), shown only in this response (create and rotate). */
+        AppWebhookWithSecretDto: {
+            webhook: components["schemas"]["AppWebhookDto"];
+            secret: string;
+        };
+        /** @description FR-500, §4.112: one of the app's workspaces (the project for a workflow and subject), with its run count. */
+        AppWorkspaceDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            packId: string;
+            workflow: string;
+            subject: string;
+            /** Format: uuid */
+            projectId: string;
+            projectName: string;
+            /** Format: int32 */
+            runs: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
         /** @description The artifact a gate approves (spec and plan gates); `title` is its first heading, when it has one. */
         ApprovalArtifactSummaryDto: {
             type: components["schemas"]["ArtifactType"];
@@ -4350,6 +5050,12 @@ export interface components {
             githubMode: components["schemas"]["GitHubSignInMode"];
             gitlab: components["schemas"]["GitLabInstanceSummaryDto"][];
             bitbucket: boolean;
+            /**
+             * @description FR-483: SMTP is configured, so an account can ask for a verification link
+             *         (`POST /api/auth/verify-email`); when false the Account page offers the other ways (a Git host sign-in, or an
+             *         admin).
+             */
+            emailVerification?: boolean;
         };
         /**
          * @description A Bitbucket connection of the caller (FR-134); never a token or the API token's email. `externalUserId` is the
@@ -4852,6 +5558,16 @@ export interface components {
         ConfirmApprovalLinkRequest: {
             comment?: null | string;
         };
+        /** @description FR-483: `POST /api/auth/verify-email/confirm`: the token from the verification email's link. */
+        ConfirmEmailVerificationRequest: {
+            token: null | string;
+        };
+        /**
+         * @description FR-523: what an app's owner sees for one of a workflow's secrets (wire values `not_set`, `set`,
+         *                 `needs_confirming`).
+         * @enum {unknown}
+         */
+        ConsumerSecretState: "not_set" | "set" | "needs_confirming";
         /** @description FR-351: a human feedback entry for an agent. */
         CreateAgentFeedbackRequest: {
             /** @description The feedback, 1–2,000 characters. */
@@ -4864,6 +5580,15 @@ export interface components {
              * @description Optional expiry; must be in the future.
              */
             expiresAt?: null | string;
+        };
+        /**
+         * @description FR-498: a new webhook: an `https://` URL (port 443, a public host, §4.107) and one or more of
+         *         `run.started`, `run.completed`, `run.failed`, `run.cancelled`, `run.vetoed`,
+         *         `gate.pending`, `gate.decided`, `input.required`.
+         */
+        CreateAppWebhookRequest: {
+            url: null | string;
+            events: null | string[];
         };
         /** @description A new draft version of an artifact type from edited Markdown (FR-18). */
         CreateArtifactDraftRequest: {
@@ -5853,7 +6578,7 @@ export interface components {
         };
         /**
          * @description FR-472, FR-476: a developer app as listed. Never carries the client secret. `workflowCount` counts the app's
-         *     active access grants (FR-486, M102; 0 until then). `lastUsedAt` is when it last got a token (5-minute
+         *     active access grants (FR-486). `lastUsedAt` is when it last got a token (5-minute
          *     resolution). `version` is the concurrency token to send with a PATCH.
          */
         DeveloperAppDto: {
@@ -6734,6 +7459,11 @@ export interface components {
             resourceId: string;
         };
         /**
+         * @description §4.108: why a viewer may see a listing, or ListingSight.Hidden (404 everywhere).
+         * @enum {unknown}
+         */
+        ListingSight: "hidden" | "public" | "member" | "invited" | "admin";
+        /**
          * @description FR-149: where a released version is live: the component, the host (`provider` and its `providerName`, e.g.
          *     "Netlify") and the production `url` — for "Released 0.1.0 · live on Netlify and Render".
          */
@@ -6889,6 +7619,46 @@ export interface components {
          * @enum {unknown}
          */
         MapItemStatus: "open" | "completed" | "failed";
+        /**
+         * @description FR-480, FR-485: a listing's page: the listing, its Markdown description and status (`listed`, or `unlisted`
+         *     when reached by direct link), what the latest version shows (`detail`: the scope, pipelines with their inputs'
+         *     schemas and gates, the hosts it calls and its secrets; `null` when it doesn't load) and its versions, highest
+         *     first.
+         */
+        MarketplaceListingDetailDto: {
+            listing: components["schemas"]["MarketplaceListingDto"];
+            description: string;
+            status: components["schemas"]["PackListingStatus"];
+            detail: null | components["schemas"]["PackListingDetailDto"];
+            versions: components["schemas"]["MarketplaceVersionDto"][];
+        };
+        /**
+         * @description FR-485: a listing in the marketplace. `publisher` is "Tevrin" for an official pack, else the display name of who
+         *     published the latest version (`null` once that account is deleted). `seenAs` is why the caller may see it
+         *     (§4.108): `public`, `member` (of the pack's engine project), `invited` (their verified email) or
+         *     `admin`.
+         */
+        MarketplaceListingDto: {
+            /** Format: uuid */
+            packId: string;
+            slug: string;
+            title: string;
+            summary: string;
+            tags: string[];
+            official: boolean;
+            visibility: components["schemas"]["PackListingVisibility"];
+            publisher: null | string;
+            latestVersion: null | string;
+            seenAs: components["schemas"]["ListingSight"];
+        };
+        /** @description FR-479, FR-485: a published (or withdrawn) version on the listing page, with its release notes (Markdown). */
+        MarketplaceVersionDto: {
+            version: string;
+            state: components["schemas"]["PackVersionState"];
+            notes: null | string;
+            /** Format: date-time */
+            publishedAt: null | string;
+        };
         /** @description A project member (FR-8). */
         MemberDto: {
             /** Format: uuid */
@@ -7096,6 +7866,17 @@ export interface components {
          * @enum {unknown}
          */
         NotificationType: "gate_required" | "gate_overdue" | "gate_reminder" | "artifact_ready" | "step_blocked" | "run_failed" | "budget_exceeded" | "review_completed" | "release_completed" | "release_failed" | "rollback" | "release_awaiting_merge" | "deployment_failed" | "preview_ready" | "connection_invalid" | "llm_binding_cleared" | "git_binding_cleared" | "database_provisioning_failed" | "database_expiring" | "migration_failed" | "deployment_target_attention" | "stack_profile_ready" | "tracker_import_failed";
+        /** @description FR-484: an official pack's listing on this instance, published by Tevrin at the product version. */
+        OfficialPackListingDto: {
+            /** Format: uuid */
+            packId: string;
+            slug: string;
+            title: string;
+            visibility: components["schemas"]["PackListingVisibility"];
+            status: components["schemas"]["PackListingStatus"];
+            publisher: string;
+            version: string;
+        };
         /**
          * @description FR-353: a stored outcome score. `score` is the value for `number`, the Brier score for `probability_brier`.
          *                 FR-374: `declared` when it records a declared metric, and `supersededAt` once a later record replaced it.
@@ -7158,6 +7939,29 @@ export interface components {
             version?: null | number;
             /** @description The variant label (FR-349) of the artifact version; the plain version when omitted. */
             variant?: null | string;
+        };
+        /**
+         * @description FR-488: an app with a grant for the pack, as the pack's Owners see it on the Publish page: the app's name, its owner's
+         *     display name (`null` once deleted), the grant's state and dates, and run counts for the last 30 days per version.
+         *     No client id, run id, input, subject or secret value.
+         */
+        PackAccessAppDto: {
+            /** Format: uuid */
+            appId: string;
+            appName: string;
+            ownerName: null | string;
+            state: components["schemas"]["AppPackAccessState"];
+            /** Format: date-time */
+            grantedAt: string;
+            /** Format: date-time */
+            changedAt: string;
+            runsLast30Days: components["schemas"]["PackAccessRunCountDto"][];
+        };
+        /** @description FR-488: an app's runs of the pack in the last 30 days, for one published (or withdrawn) version. */
+        PackAccessRunCountDto: {
+            version: string;
+            /** Format: int32 */
+            runs: number;
         };
         /**
          * @description FR-453: an agent. `promptVersion` goes up by one whenever the prompt text changes. `usedBy` is what uses it,
@@ -7249,10 +8053,95 @@ export interface components {
             pack: components["schemas"]["UserPackDto"];
         };
         /**
+         * @description FR-482: an invited address, as the pack's Owners see it: when it was added and by whom (display name;
+         *         `null` once that account is deleted).
+         */
+        PackInviteDto: {
+            email: string;
+            /** Format: date-time */
+            addedAt: string;
+            /** Format: uuid */
+            addedBy: null | string;
+            addedByName: null | string;
+        };
+        /**
          * @description §5 (1.0.0): where a pack comes from.
          * @enum {unknown}
          */
         PackKind: "user" | "official";
+        /**
+         * @description FR-480: what the listing shows from the latest published version, never written by the publisher: the scope,
+         *         the pipelines with their inputs' schemas and gates, the hosts its tools and data sources call (`sendsDataTo` is
+         *         the disclosure line, e.g. "Sends data to: api.acme.test"; `null` when it calls none) and its secrets.
+         */
+        PackListingDetailDto: {
+            scope: string;
+            pipelines: components["schemas"]["PackListingPipelineDto"][];
+            hosts: string[];
+            sendsDataTo: null | string;
+            secrets: components["schemas"]["PackListingSecretDto"][];
+        };
+        /**
+         * @description FR-480, FR-481: a pack's listing. `exists` is false before the first publish or edit (the fields are the defaults
+         *     a first publish stores: private, listed). `latestVersion` and `detail` come from the latest published version
+         *     that isn't withdrawn (`null` when there is none). `version` is the listing's concurrency token.
+         */
+        PackListingDto: {
+            /** Format: uuid */
+            packId: string;
+            slug: null | string;
+            exists: boolean;
+            visibility: components["schemas"]["PackListingVisibility"];
+            status: components["schemas"]["PackListingStatus"];
+            summary: string;
+            description: string;
+            tags: string[];
+            /** Format: date-time */
+            updatedAt: null | string;
+            /** Format: uint32 */
+            version: number;
+            latestVersion: null | string;
+            detail: null | components["schemas"]["PackListingDetailDto"];
+        };
+        /** @description FR-480: a gate of a published pipeline, on stage `stage`. */
+        PackListingGateDto: {
+            stage: string;
+            stageTitle: string;
+            type: string;
+            description: null | string;
+        };
+        /** @description FR-480: an input of a published pipeline; `schema` is its JSON Schema for a `json` input. */
+        PackListingInputDto: {
+            key: string;
+            title: string;
+            format: components["schemas"]["ArtifactFormat"];
+            schema: null | components["schemas"]["JsonElement"];
+        };
+        /** @description FR-480: a published pipeline; `id` is its marketplace id, `&lt;slug&gt;.&lt;key&gt;`. */
+        PackListingPipelineDto: {
+            id: string;
+            key: string;
+            title: string;
+            inputs: components["schemas"]["PackListingInputDto"][];
+            gates: components["schemas"]["PackListingGateDto"][];
+        };
+        /** @description FR-480, FR-522: a secret of the published version: who provides it and the hosts it is sent to (never a value). */
+        PackListingSecretDto: {
+            name: string;
+            description: null | string;
+            providedBy: components["schemas"]["PackSecretProvider"];
+            hosts: string[];
+        };
+        /**
+         * @description FR-480, FR-481 (1.0.0): a listing's state (wire values `listed`, `unlisted`, `withdrawn`).
+         * @enum {unknown}
+         */
+        PackListingStatus: "listed" | "unlisted" | "withdrawn";
+        /**
+         * @description FR-480, §4.108 (1.0.0): who may see a listing (wire values `public`, `private`).
+         * @enum {unknown}
+         */
+        PackListingVisibility: "public" | "private";
         /** @description FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it. */
         PackPipelineDto: {
             id: string;
@@ -7377,6 +8266,28 @@ export interface components {
             message: null | string;
             request: components["schemas"]["PackToolCallDto"];
         };
+        /**
+         * @description FR-479: a published or withdrawn version (immutable except its state). `publishedByName` is the
+         *         publisher's display name (`null` once the account is deleted).
+         */
+        PackVersionDto: {
+            /** Format: uuid */
+            id: string;
+            version: string;
+            state: components["schemas"]["PackVersionState"];
+            contentHash: string;
+            notes: null | string;
+            /** Format: uuid */
+            publishedBy: null | string;
+            publishedByName: null | string;
+            /** Format: date-time */
+            publishedAt: null | string;
+        };
+        /**
+         * @description §4.104: a pack version's state (wire values `draft`, `published`, `withdrawn`).
+         * @enum {unknown}
+         */
+        PackVersionState: "draft" | "published" | "withdrawn";
         /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
         PagedResultOfAdminAgentRunDto: {
             items: components["schemas"]["AdminAgentRunDto"][];
@@ -7420,6 +8331,16 @@ export interface components {
         /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
         PagedResultOfDeadLetterDto: {
             items: components["schemas"]["DeadLetterDto"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+            /** Format: int32 */
+            total: number;
+        };
+        /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
+        PagedResultOfMarketplaceListingDto: {
+            items: components["schemas"]["MarketplaceListingDto"][];
             /** Format: int32 */
             page: number;
             /** Format: int32 */
@@ -7674,6 +8595,13 @@ export interface components {
              *                 declares the gate type in the run's pinned definition; `null` when it gives none (or no stage declares it).
              */
             description?: null | string;
+            /**
+             * @description FR-494 (1.0.0): who decided when it wasn't a user: `app:&lt;clientId&gt;` for a developer app's
+             *                 decision through the consumer API; `null` otherwise.
+             */
+            decidedByActor?: null | string;
+            /** @description FR-494: the label the app gave with its decision (`decidedBy`); `null` otherwise. */
+            decidedByLabel?: null | string;
         };
         /**
          * @description FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller
@@ -8814,6 +9742,16 @@ export interface components {
             failureRate: number;
             outcomes: components["schemas"]["PromptOutcomeDto"][];
         };
+        /**
+         * @description FR-479: publish the current draft as `version` (`x.y.z`, greater than every published version) with
+         *         optional release notes (Markdown, at most 10,000 characters). `slug` is required on the first publish (§4.103) and
+         *         may be omitted or repeated after it; a different one is 400 `VALIDATION`.
+         */
+        PublishPackVersionRequest: {
+            version: null | string;
+            notes: null | string;
+            slug: null | string;
+        };
         /** @description A commit on the project branch that isn't on the default branch; `url` links it on GitHub (`null` for Local). */
         PullRequestCommitDto: {
             sha: string;
@@ -9211,6 +10149,10 @@ export interface components {
             version: number;
             status: components["schemas"]["ArtifactStatus"];
         };
+        /** @description FR-486: the workflow to request, by its slug (an official pack's slug is its pack id, e.g. `coach`). */
+        RequestAppAccessRequest: {
+            packSlug: null | string;
+        };
         /**
          * @description Compliance categories (§4.7).
          * @enum {unknown}
@@ -9406,6 +10348,24 @@ export interface components {
             type: components["schemas"]["ArtifactType"];
             /** Format: int32 */
             version: number;
+        };
+        /**
+         * @description FR-497: set the binding. Anthropic and OpenAI need one of your connections for that provider
+         *         (`credentialId`); Ollama and Fake take none.
+         */
+        SetAppLlmBindingRequest: {
+            provider: null | components["schemas"]["LlmProvider"];
+            model: null | string;
+            /** Format: uuid */
+            credentialId: null | string;
+        };
+        /**
+         * @description FR-523: give or replace the app's value (`value`, optional when one is stored) and confirm the hosts
+         *         listed now (`confirmHosts`: exactly the secret's `hosts`).
+         */
+        SetAppPackSecretRequest: {
+            value: null | string;
+            confirmHosts: null | string[];
         };
         /**
          * @description FR-455: set (or replace) a secret's value (1–4,000 characters, no control characters); the description is
@@ -10172,6 +11132,12 @@ export interface components {
             /** Format: int32 */
             unreadCount: number;
         };
+        /** @description FR-498: change a webhook; fields left out are kept. `paused: false` resumes it and clears its streak. */
+        UpdateAppWebhookRequest: {
+            url: null | string;
+            events: null | string[];
+            paused: null | boolean;
+        };
         /**
          * @description Save the Bitbucket OAuth consumer (FR-133): its key (`clientId`) and secret. An omitted `clientSecret` keeps the
          *     stored one (so the key can be corrected without re-entering the secret).
@@ -10299,6 +11265,21 @@ export interface components {
             /** Format: uint32 */
             version: number;
         };
+        /**
+         * @description FR-480: an Owner's listing edit. `visibility` and `status` (`listed` or `unlisted`;
+         *         `withdrawn` is reached by withdrawing the pack) are required; `summary` at most 160 characters, one line;
+         *         `description` Markdown, at most 10,000; at most 5 `tags` (1–30 lower-case letters, digits and hyphens).
+         *         `version`, when sent, must be current (409 `CONFLICT`).
+         */
+        UpdatePackListingRequest: {
+            visibility: null | components["schemas"]["PackListingVisibility"];
+            status: null | components["schemas"]["PackListingStatus"];
+            summary: null | string;
+            description: null | string;
+            tags: null | string[];
+            /** Format: uint32 */
+            version: null | number;
+        };
         /** @description FR-459: replace a pipeline's fields; the key is the route's. */
         UpdatePackPipelineRequest: {
             title: null | string;
@@ -10318,7 +11299,8 @@ export interface components {
             version: number;
         };
         /**
-         * @description FR-455, FR-522, §4.122: describe a secret, say who provides it (only `publisher` until FR-522) and, when
+         * @description FR-455, FR-522, §4.122: describe a secret, say who provides it (`publisher`, `either` or
+         *         `consumer`; a data source's `base` secret must be `publisher`) and, when
          *         `confirmedHosts` is given, replace the hosts its value may be sent to (at most 20).
          */
         UpdatePackSecretRequest: {
@@ -10401,6 +11383,11 @@ export interface components {
             githubLinked: boolean;
             /** @description FR-177: the user turned off "Credit me on commits made by Tevrin". */
             commitCreditOptOut?: boolean;
+            /**
+             * @description FR-483: the account's email is verified (signed in through GitHub, GitLab or Bitbucket, confirmed a link,
+             *         or marked by an admin). Only verified emails match a private pack's invite (§4.108).
+             */
+            emailVerified?: boolean;
         };
         /**
          * @description FR-454: an artefact template's format. UserPackArtifactFormat.Text is new in 1.0.0 (the engine's own artefacts are
@@ -10904,6 +11891,100 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestEmailVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ConfirmEmailVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmEmailVerificationRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14777,6 +15858,55 @@ export interface operations {
             };
         };
     };
+    VerifyUserEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListAdminEvents: {
         parameters: {
             query?: {
@@ -15183,6 +16313,160 @@ export interface operations {
             };
         };
     };
+    ListOfficialPackListings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialPackListingDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UnlistOfficialPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialPackListingDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListOfficialPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialPackListingDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListProjects: {
         parameters: {
             query?: {
@@ -15444,6 +16728,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18797,6 +20090,984 @@ export interface operations {
             };
         };
     };
+    ListPackVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackVersionDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PublishPackVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishPackVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackVersionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    WithdrawPackVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackVersionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    WithdrawPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackListingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RestorePack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackListingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPackListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackListingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdatePackListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePackListingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackListingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPackInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackInviteDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddPackInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPackInvitesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackInviteDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemovePackInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                email: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPackAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackAccessAppDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BlockPackAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackAccessAppDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UnblockPackAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackAccessAppDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BrowseMarketplace: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                search?: string;
+                filter?: "official" | "public" | "private_invited";
+                tag?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfMarketplaceListingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMarketplaceListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceListingDetailDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListDeveloperApps: {
         parameters: {
             query?: never;
@@ -19220,6 +21491,1042 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAppAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppGrantDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestAppAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestAppAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppGrantDto"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppGrantDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveAppAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAppPackSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppPackSecretDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetAppPackSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                slug: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAppPackSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppPackSecretDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveAppPackSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                slug: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAppLlmBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLlmBindingDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetAppLlmBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAppLlmBindingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppLlmBindingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAppRuns: {
+        parameters: {
+            query?: {
+                workflow?: string;
+                version?: string;
+                subject?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppRunListDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAppWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWorkspaceDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAppWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWorkspaceDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteAppWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAppWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWebhookDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateAppWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAppWebhookRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWebhookWithSecretDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAppWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWebhookDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteAppWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateAppWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAppWebhookRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWebhookDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAppWebhookDeliveries: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                appId: string;
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWebhookDeliveryListDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    TestAppWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWebhookDeliveryDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RotateAppWebhookSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppWebhookWithSecretDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

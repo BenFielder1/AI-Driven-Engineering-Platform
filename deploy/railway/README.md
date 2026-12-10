@@ -10,6 +10,10 @@ One Railway project, `tevrin` (named `aide` before 0.8.0, FR-327; see [the renam
 - **`auth`** (1.0.0, FR-478, once turned on: step 8): the auth host (`Tevrin.Auth`, OpenIddict), the same image as
   `api` with `TEVRIN_HOST=auth`, public on **`https://auth.tevrin.dev`** (`production`) and
   **`https://auth.tevrin.benfielder.com`** (`preview`), no volume, no pre-deploy command, healthcheck `/health/ready`
+- **`consumer-api`** (1.0.0, FR-501, once turned on: step 10): the consumer API (`Tevrin.ConsumerApi`, `/v1/*` for
+  developer apps), the same image as `api` with `TEVRIN_HOST=consumer`, public on **`https://api.tevrin.dev`**
+  (`production`) and **`https://api.tevrin.benfielder.com`** (`preview`), no volume, no pre-deploy command, healthcheck
+  `/health/ready`. Not to be confused with `api`, which stays private
 - **`postgres`:** Railway Postgres 18 (`postgres-ssl:18`, SPEC D-V3-13; local and CI run 18 too, D-V5-1)
 
 The browser only talks to `web`, which proxies `/api` and the SignalR WebSockets to
@@ -19,7 +23,7 @@ The browser only talks to `web`, which proxies `/api` and the SignalR WebSockets
 | --- | --- |
 | Infrastructure as Code | [`.railway/railway.ts`](../../.railway/railway.ts) (`railway config plan` / `apply`) |
 | Every variable | [`variables.md`](variables.md) |
-| Smoke test | [`deploy/scripts/smoke-remote.sh`](../scripts/smoke-remote.sh) `<web-url>`; auth: [`smoke-auth.sh`](../scripts/smoke-auth.sh) `<auth-url> <issuer>` |
+| Smoke test | [`deploy/scripts/smoke-remote.sh`](../scripts/smoke-remote.sh) `<web-url>`; auth: [`smoke-auth.sh`](../scripts/smoke-auth.sh) `<auth-url> <issuer>`; consumer API: [`smoke-consumer.sh`](../scripts/smoke-consumer.sh) `<consumer-url>` |
 | Auth certificates | [`docs/operations/auth-certificates.md`](../../docs/operations/auth-certificates.md) (create, set, rotate) |
 | Deploys | `.github/workflows/deploy.yml`: `preview` after green CI on `main`; `production` when a GitHub release `x.y.z` is published (FR-231) or by manual dispatch, with approval either way (FR-110) |
 
@@ -266,7 +270,7 @@ environment skip `auth` (a warning in the job summary) and the drift check doesn
    `auth.tevrin.benfielder.com` (preview) or `auth.tevrin.dev` (production). Add the `CNAME` Railway shows at the DNS
    provider (`auth` under `tevrin.benfielder.com` / `tevrin.dev`) and wait until Railway shows it verified. Don't
    generate a `*.up.railway.app` domain for `auth`. The consumer API's `api.tevrin.benfielder.com` / `api.tevrin.dev`
-   records follow in PR 6, on its own service (never on `api`, which stays private).
+   records go on its own service, `consumer-api` (step 10), never on `api`, which stays private.
 5. **Turn it on.** GitHub → Settings → Environments → `preview` → Variables: `AUTH_ENABLED` = `true`. Then run
    Deploy (Actions → Deploy → Run workflow, `preview`). It deploys `api`, then `auth`, then `web`, checks `auth` has a
    public domain and `api` none, and runs `smoke-auth.sh` (discovery `issuer` = `Auth__Issuer`).
@@ -281,6 +285,8 @@ deploy, so also remove the service by hand in Railway if it should go (never wit
 | production | `auth` | `auth.tevrin.dev` | `CNAME auth` → the target Railway shows (added 2026-12-06, active) |
 | preview | `web` | `tevrin.benfielder.com` | the record Railway shows (to add, step 9) |
 | preview | `auth` | `auth.tevrin.benfielder.com` | `CNAME auth.tevrin` → the target Railway shows (added 2026-12-06, active) |
+| production | `consumer-api` | `api.tevrin.dev` | `CNAME api` → the target Railway shows (to add, step 10) |
+| preview | `consumer-api` | `api.tevrin.benfielder.com` | `CNAME api.tevrin` → the target Railway shows (to add, step 10) |
 
 ### 9. Move the preview web domain (D-1.0.0-55)
 
@@ -298,6 +304,61 @@ Preview `web` moves from `aide.benfielder.com` to `tevrin.benfielder.com`, so pr
    Bitbucket OAuth apps for preview, if any: their callback URLs too (step 7a).
 5. Run Deploy for `preview` (or `deploy/scripts/smoke-remote.sh https://tevrin.benfielder.com`). When the smoke test
    passes on the new domain, remove `aide.benfielder.com` from `web` and its DNS record.
+
+### 10. Turn on the consumer API (1.0.0 FR-501; SPEC Q8)
+
+The same pattern as auth (step 8). `railway.ts` declares `consumer-api` only when `TEVRIN_CONSUMER_ENABLED=true`, and the
+deploy workflow passes the GitHub environment variable `CONSUMER_ENABLED` to it. Until it is `true` in a GitHub
+environment, deploys there skip `consumer-api` (a warning in the job summary) and the drift check doesn't expect it.
+Turn auth on first: without it no app can get a token. `preview` first; production only on Ben's explicit request.
+
+1. **Plan (Q8).** One more always-on container per environment (see [Costs](#costs-and-limits-to-watch)).
+2. **Create the service.** Review, then apply (it must show only `+ Create service consumer-api` and no destroys). Keep
+   `TEVRIN_AUTH_ENABLED=true` set too once auth exists, or the plan deletes `auth`:
+
+   ```bash
+   TEVRIN_AUTH_ENABLED=true TEVRIN_CONSUMER_ENABLED=true railway config plan --environment preview
+   TEVRIN_AUTH_ENABLED=true TEVRIN_CONSUMER_ENABLED=true railway config apply --environment preview
+   ```
+
+   On Windows, from PowerShell (`$env:TEVRIN_CONSUMER_ENABLED='true'`, and `$env:TEVRIN_AUTH_ENABLED='true'`). As with
+   auth, nothing is built or started by the apply; a deployment Railway might show fails at start-up without the
+   variables below, which is harmless.
+3. **Variables on `consumer-api`** (operator-set,
+   [variables.md](variables.md#consumer-api-tevrinconsumerapi-public-100-fr-501)), with `--skip-deploys`. The issuer
+   and the audience are exactly auth's (trailing slashes included): tokens whose `iss` or `aud` differ are refused.
+
+   ```bash
+   railway variable set Auth__Issuer=https://auth.tevrin.benfielder.com/ Auth__ConsumerAudience=https://api.tevrin.benfielder.com/ \
+     --service consumer-api --environment preview --skip-deploys
+   ```
+
+   Production: `https://auth.tevrin.dev/` and `https://api.tevrin.dev/`. In Production the host exits 1 at start-up,
+   naming the setting, when either is missing or `http`. Leave `Auth__MetadataAddress` unset: the discovery document
+   and keys then come from the issuer's public https URL. (A private-network address such as
+   `http://auth.railway.internal:8080/...` doesn't work on Railway: auth accepts only https requests, and
+   `Auth__AllowHttpMetadata` is Docker Desktop only.) Never set `Auth__AllowLoopbackHttp` or `Auth__AllowHttpMetadata`
+   on Railway. **Reminder:** `App__ConsumerBaseUrl` on `api` (step 8, item 3: `https://api.tevrin.benfielder.com`,
+   `https://api.tevrin.dev`, no trailing slash) is what the Apps page snippets show; set it now if it isn't.
+4. **Domain and DNS (§9.5).** `consumer-api` → Settings → Networking → **Custom Domain**, target port 8080:
+   `api.tevrin.benfielder.com` (preview) or `api.tevrin.dev` (production). Add the `CNAME` Railway shows (`api.tevrin`
+   under `benfielder.com` / `api` under `tevrin.dev`) and wait until it is verified. No `*.up.railway.app` domain.
+5. **Turn it on.** GitHub → Settings → Environments → `preview` → Variables: `CONSUMER_ENABLED` = `true`, and
+   `RAILWAY_CONSUMER_URL` = `https://api.tevrin.benfielder.com` (production: `https://api.tevrin.dev`; unset, the
+   workflow uses those same §9.5 URLs). Run Deploy for `preview`. It deploys `api`, `auth`, `web`, then `consumer-api`,
+   checks `consumer-api` has a public domain, and runs `smoke-consumer.sh` (health, and `GET /v1/workflows` without a
+   token is 401 with `WWW-Authenticate: Bearer`).
+6. **Quick start (optional, preview only).** To also run §3.7's quick start on every preview deploy (token → discover
+   → start a run → read it), register a smoke app on preview (Apps page) owned by an account with an LLM key, give it
+   access to a small seeded pack, and set in the `preview` GitHub environment: secrets `SMOKE_CONSUMER_CLIENT_ID` and
+   `SMOKE_CONSUMER_CLIENT_SECRET`, variable `SMOKE_CONSUMER_SLUG` (optional: `SMOKE_CONSUMER_PIPELINE`,
+   `SMOKE_CONSUMER_INPUTS` as a JSON object). Each deploy then starts one real run with the owner's keys. Unset, only the
+   basic checks run. Locally: the same `SMOKE_CONSUMER_*` variables plus `SMOKE_CONSUMER_AUTH_URL` (header of
+   `smoke-consumer.sh`).
+7. **Record it.** Mark the domain active in the DNS table (step 8).
+
+To pause it, set `CONSUMER_ENABLED` to `false`: the next drift check then plans deleting `consumer-api` and stops the
+deploy, so also remove the service by hand if it should go.
 
 ### 7a. GitLab against the Railway URL (FR-130)
 
@@ -339,6 +400,13 @@ With `AUTH_ENABLED=true` (step 8), also (FR-478): the drift check expects `auth`
 `deploy/scripts/smoke-auth.sh` fetches `https://auth.<domain>/.well-known/openid-configuration` and requires `issuer`
 to be exactly `https://auth.tevrin.benfielder.com/` (preview) or `https://auth.tevrin.dev/` (production), plus
 `/health/*` and the JWKS. Without it, the job summary warns that `auth` was skipped.
+
+With `CONSUMER_ENABLED=true` (step 10), also (FR-501): the drift check expects `consumer-api`; it deploys last, after
+`web` (`/health/ready`, 10 minutes); `railway domain list --service consumer-api` must show at least one domain; and
+`deploy/scripts/smoke-consumer.sh` checks `RAILWAY_CONSUMER_URL` (default `https://api.tevrin.benfielder.com` /
+`https://api.tevrin.dev`): `/health/*`, and `GET /v1/workflows` without a token is 401 with `WWW-Authenticate: Bearer`.
+On preview, with the `SMOKE_CONSUMER_*` settings, it also runs §3.7's quick start (step 10, item 6). Without
+`CONSUMER_ENABLED`, the job summary warns that `consumer-api` was skipped.
 
 `railway up --ci` itself only streams the build log and exits once the image is built, so step 2's wait is what
 catches a failed migration or healthcheck. When a deployment fails, the previous deployment of that service keeps
@@ -408,7 +476,8 @@ Each rollback is a deployment, so run `deploy/scripts/smoke-remote.sh` afterward
 | Downtime on deploy | A service with a volume can't overlap deployments, so each `api` deploy has a short gap. SignalR clients reconnect. `web` deploys have no gap |
 | Replicas | `api` must stay at 1 (volume, and the 0.1.0 job leases assume one worker). `web` can scale later |
 | Image retention | Rollback without a rebuild only within 72 h (Hobby) or 120 h (Pro) |
-| `auth` (1.0.0) | One more always-on container per environment once turned on (step 8): a small .NET host, roughly 0.15–0.3 GB RAM, no volume. The consumer API (PR 6) adds a similar one. Decide the plan first (SPEC Q8) |
+| `auth` (1.0.0) | One more always-on container per environment once turned on (step 8): a small .NET host, roughly 0.15–0.3 GB RAM, no volume. Decide the plan first (SPEC Q8) |
+| `consumer-api` (1.0.0) | Another, once turned on (step 10): a similar .NET host with the official packs loaded, no volume. The optional preview quick-start smoke starts one real run per deploy (the smoke app owner's LLM keys) |
 | Region | Choose one region for all three services (latency: §8 p95 < 500 ms for the project list) |
 
 ## Troubleshooting
@@ -425,6 +494,8 @@ Each rollback is a deployment, so run `deploy/scripts/smoke-remote.sh` afterward
 | `railway config apply` fails: `Apply finished with status failed; failed changes: change ×N` | One rejected change fails the whole batch. Run `railway config apply --json --yes` and read `applyResult.diagnostics`. Seen: "Max size of 500 MB on current plan" for the `api-data` volume on the Free plan. `sizeMB` must fit the plan: 5000 needs Hobby |
 | GitLab instance refused ("private network") or `api` won't start after setting `GitLab__Instances__*` | Railway refuses GitLab hosts on private addresses (`GitLab__AllowPrivateNetworks=false`, SPEC §8). Use a publicly reachable host. A start-up validation error names the bad `GitLab:Instances:<n>` key: fix or unset it |
 | Plan warns `variables.ignore pattern "<name>" matches no variable` | Expected and harmless: that operator-set variable isn't set in this environment yet |
+| `consumer-api` deploy fails; its log says "The consumer API won't start: Auth:Issuer …" | `Auth__Issuer` or `Auth__ConsumerAudience` is missing on `consumer-api`, or is `http` (step 10). The log names the setting, never its value |
+| Quick-start smoke: token 200 but `/v1/workflows` 401 | `Auth__Issuer` / `Auth__ConsumerAudience` on `consumer-api` differ from auth's (a missing trailing slash counts), or the discovery document is unreachable from `consumer-api` (leave `Auth__MetadataAddress` unset) |
 | Plan wants to delete a variable (CI: "Railway config drift") | It exists in Railway but not in `railway.ts`. Add its name to `operatorSetApiVariables` (`variables.ignore`) in `railway.ts`, then plan again. Never apply a plan that deletes secrets, and don't pass `--confirm-destructive` |
 | Deploy fails "api is publicly reachable" | `api` has a service domain, custom domain or TCP proxy. Remove it in `api` → Settings → Networking |
 | Deploy fails waiting for `api` (`FAILED`) | Usually the pre-deploy migration: `railway logs <deployment-id> --service api --environment <env> --deployment` |

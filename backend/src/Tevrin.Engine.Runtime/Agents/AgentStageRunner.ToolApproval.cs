@@ -162,7 +162,7 @@ public sealed partial class AgentStageRunner
             await extension.OnRunStartedAsync(attempt, cancellationToken);
             if (!attempt.Llm!.IsConfigured)
             {
-                throw new JobFailedException($"No API key is configured for {attempt.Llm.Provider.ToWire()}.", transient: false, EngineErrorCodes.ProviderNotConfigured);
+                throw new JobFailedException(attempt.Llm.NotConfiguredMessage, transient: false, EngineErrorCodes.ProviderNotConfigured);
             }
 
             options = await extension.CallOptionsAsync(attempt, cancellationToken);

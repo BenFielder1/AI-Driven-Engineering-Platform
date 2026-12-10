@@ -24,7 +24,21 @@ public sealed record StartPipelineRun(
     ApprovalMode? ApprovalMode,
     ApprovalMode ProjectApprovalMode,
     IReadOnlyDictionary<string, JsonElement>? Inputs,
-    Guid? UserId);
+    Guid? UserId)
+{
+    /// <summary>FR-492 (1.0.0): a run of a published user pack version (an app's run): the stored version it pins and that
+    /// version, loaded. <see cref="PipelineId"/> is then a key of the version (its snapshot id, D-1.0.0-60), and the
+    /// project's own user pack isn't consulted. The host has checked the pack against the project.</summary>
+    public PinnedPackVersion? Pinned { get; init; }
+
+    /// <summary>FR-492: runs inside the start's transaction, after the open-run check and before the save, with the new
+    /// (added, unsaved) run: the host adds rows that must commit with it, or refuses the start (the transaction rolls
+    /// back and nothing is saved).</summary>
+    public Func<PipelineRun, CancellationToken, Task<DomainError?>>? BeforeSave { get; init; }
+}
+
+/// <summary>FR-492: a published user pack version a run pins (its <c>pack_versions</c> id and the loaded version).</summary>
+public sealed record PinnedPackVersion(Guid VersionId, UserPackVersion Version);
 
 /// <summary>
 /// FR-331, D-0.8.0-18: starts engine-controlled runs, for the start endpoint and (from step c) schedule and webhook
@@ -56,7 +70,17 @@ public sealed class PipelineRunStarter(
         ArgumentNullException.ThrowIfNull(request);
         LoadedPipelineDefinition loaded;
         UserPackDraftRun? draft = null;
-        if (registry.TryGet(request.PipelineId, out var registered) && registered.Definition is not null)
+        if (request.Pinned is { } pinned)
+        {
+            // FR-492: an app's run of a published version; its pipeline id is a key of that version only.
+            if (!pinned.Version.Pipelines.TryGetValue(request.PipelineId, out var published) || published.Definition is null)
+            {
+                return Result.Failure<PipelineRun>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{request.PipelineId}' was not found."));
+            }
+
+            loaded = published;
+        }
+        else if (registry.TryGet(request.PipelineId, out var registered) && registered.Definition is not null)
         {
             loaded = registered;
 
@@ -142,8 +166,10 @@ public sealed class PipelineRunStarter(
 
         await StoredDefinitions.StoreForEngineAsync(db, loaded, now, cancellationToken);
 
-        // FR-463, FR-464: a draft run pins its snapshot, stored as a draft version when its hash isn't yet.
-        Guid? packVersionId = draft is null ? null : await userPacks!.StoreDraftAsync(draft, now, cancellationToken);
+        // FR-463, FR-464: a draft run pins its snapshot, stored as a draft version when its hash isn't yet; FR-492: an app's
+        // run pins the published version it was given.
+        Guid? packVersionId = request.Pinned?.VersionId
+            ?? (draft is null ? null : await userPacks!.StoreDraftAsync(draft, now, cancellationToken));
         var state = PipelineStateMachine.Start(definition, definition.Start[0]);
         var run = new PipelineRun
         {
@@ -169,6 +195,11 @@ public sealed class PipelineRunStarter(
 
         var execution = await StageExecutionWriter.EnterAsync(db, run.Id, state.Stage, state.Checkpoint, PipelineTransitionKinds.Start, now, cancellationToken);
         EngineRunMoves.QueueDriver(jobs, run, execution.Id, now);
+        if (request.BeforeSave is { } beforeSave && await beforeSave(run, cancellationToken) is { } refused)
+        {
+            return Result.Failure<PipelineRun>(refused);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Result.Success(run);

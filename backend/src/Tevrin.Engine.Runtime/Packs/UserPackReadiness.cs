@@ -28,7 +28,7 @@ public sealed record UnconfirmedSecretHosts(string Name, IReadOnlyList<string> H
 /// hosts a secret with a value would be sent to that aren't confirmed (§4.122; a call there is refused).</item>
 /// <item><see cref="CanRun"/>: at least one pipeline compiles (FR-466: a draft run's snapshot holds the valid pipelines)
 /// and no rule has a problem; <see cref="CanPublish"/>: every pipeline compiles, every rule agrees with its examples and no
-/// secret is missing.</item>
+/// secret is missing (FR-522: a consumer-provided secret may have no publisher value).</item>
 /// </list>
 /// </summary>
 public sealed record UserPackReadiness(
@@ -77,6 +77,9 @@ public sealed record UserPackReadiness(
             .Where(u => u.Hosts.Count > 0)
             .ToList();
 
-        return new UserPackReadiness(pipelines, unused, missing, unconfirmed, compiled.CanRun, compiled.CanPublish(missing.Count)) { Rules = rules };
+        // FR-522 (M101): a consumer-provided secret needs no publisher value to publish (consumers bring their own).
+        var consumerProvided = content.Secrets.Where(s => s.ProvidedBy == UserPackSecretProvider.Consumer).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        var blocking = missing.Count(n => !consumerProvided.Contains(n));
+        return new UserPackReadiness(pipelines, unused, missing, unconfirmed, compiled.CanRun, compiled.CanPublish(blocking)) { Rules = rules };
     }
 }

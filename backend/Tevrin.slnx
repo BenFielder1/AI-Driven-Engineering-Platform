@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Tevrin.Api/Tevrin.Api.csproj" />
     <Project Path="src/Tevrin.Auth/Tevrin.Auth.csproj" />
+    <Project Path="src/Tevrin.ConsumerApi/Tevrin.ConsumerApi.csproj" />
     <Project Path="src/Tevrin.Domain/Tevrin.Domain.csproj" />
     <Project Path="src/Tevrin.Hosting/Tevrin.Hosting.csproj" />
     <Project Path="src/Tevrin.Infrastructure/Tevrin.Infrastructure.csproj" />
@@ -15,6 +16,8 @@
     <Project Path="src/Tevrin.Pack.Sdlc/Tevrin.Pack.Sdlc.csproj" />
     <Project Path="src/Tevrin.Pack.Studio/Tevrin.Pack.Studio.csproj" />
     <Project Path="src/Tevrin.Packs.Hosting/Tevrin.Packs.Hosting.csproj" />
+    <Project Path="src/Tevrin.Platform/Tevrin.Platform.csproj" />
+    <Project Path="src/Tevrin.Platform.Domain/Tevrin.Platform.Domain.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tevrin.IntegrationTests/Tevrin.IntegrationTests.csproj" />

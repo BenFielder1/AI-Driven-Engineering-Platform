@@ -12,7 +12,8 @@ namespace Tevrin.Engine.Domain.Packs;
 /// components were added in doesn't change the hash. Stored JSON (schemas, flow configs, rule definitions) is written
 /// canonically too, so its formatting and key order don't either. A pipeline is its compiled definition's canonical JSON
 /// (<see cref="DefinitionHash.CanonicalJson"/>), so canvas positions aren't in it; nor are the pack title, the listing,
-/// rule examples or any secret value (a tool carries only the secret <em>names</em> its headers reference).
+/// rule examples or any secret value (a tool carries only the secret <em>names</em> its headers reference). FR-522 (M101):
+/// a pack with secrets adds <c>"secrets": [{ name, description, providedBy }]</c>, sorted by name.
 /// </summary>
 public sealed record PackSnapshot(string Json, string ContentHash)
 {
@@ -39,6 +40,14 @@ public sealed record PackSnapshot(string Json, string ContentHash)
             ["flows"] = Sorted(content.Flows.Select(f => (f.Key, Flow(f)))),
             ["pipelines"] = Sorted(content.Pipelines.Select(p => (p.Key, Pipeline(p, definitions)))),
         };
+
+        // FR-522 (M101): the secrets' names, descriptions and providers, so a published version fixes who provides each.
+        // Written only when the pack has secrets, so the snapshot (and hash) of a pack without any is unchanged.
+        if (content.Secrets.Count > 0)
+        {
+            root["secrets"] = Sorted(content.Secrets.Select(s => (s.Name, Secret(s))));
+        }
+
         var json = Write(root);
         return new PackSnapshot(json, Artifacts.ContentHash.Compute(json));
     }
@@ -108,6 +117,13 @@ public sealed record PackSnapshot(string Json, string ContentHash)
             ["tier"] = t.Tier.ToWire(),
         };
     }
+
+    private static Obj Secret(UserPackSecret s) => new()
+    {
+        ["name"] = s.Name,
+        ["description"] = s.Description,
+        ["providedBy"] = s.ProvidedBy.ToWire(),
+    };
 
     private static Obj Rule(UserPackRule r) => new()
     {

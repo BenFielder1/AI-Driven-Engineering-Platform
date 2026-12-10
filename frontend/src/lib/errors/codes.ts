@@ -111,9 +111,10 @@ export const errorMessages = {
   PR_CLOSED: "The {pr} was closed without merging. Reopen it on {host}, then retry.",
   MERGE_TIMEOUT:
     "The {pr} wasn't merged within 14 days, so Tevrin stopped waiting. Merge it on {host} or fix what blocks it, then retry the release.",
-  // Approval links
-  LINK_EXPIRED: "This approval link has expired.",
-  LINK_USED: "This approval link has already been used.",
+  // One-use links: approval links (FR-48) and, from 1.0.0, email verification links (FR-483). Each page words them in
+  // its own context (`approvalLink`, `verifyEmailLink`).
+  LINK_EXPIRED: "This link has expired.",
+  LINK_USED: "This link has already been used.",
   // Engine run control and triggers (FR-330–FR-337, §6). SOURCE_ARTIFACT_MISSING's `{artifact}` is the artifact's title.
   RUN_CONTROLLED_BY_HOST: "This pipeline is run from its own pages, not from here.",
   RUN_ALREADY_ACTIVE: "This project already has a run in progress for this pipeline.",
@@ -130,6 +131,7 @@ export const errorMessages = {
   LIMIT_EXCEEDED: "You've reached this pack's limit. Remove something first.",
   PACK_SLUG_TAKEN: "That name is taken. Choose another.",
   PACK_INVALID: "Fix the pipeline's errors first.",
+  PACK_VERSION_UNAVAILABLE: "That version isn't available.",
   // FR-462: the upload's problems[] follow this line in the UI.
   IMPORT_INVALID: "The file couldn't be imported.",
   // FR-456, FR-457, §4.107: a blocked tool call (400 on a tool test; a stage error at run time) and a tool result.
@@ -138,8 +140,19 @@ export const errorMessages = {
   // FR-455, FR-524, §4.122 (409): a secret has no value, or isn't confirmed for the host it would be sent to. The §6 line
   // is the app workspace's; the pack builder words it for Owners in its own context (errors/packs.ts).
   SECRET_REQUIRED: "This workflow needs your own credentials. Add them under Apps → Access.",
+  // 1.0.0 §6, FR-492, §4.113: an app's run start reused an idempotency key with another body (409), or reached a run or
+  // workspace quota (429; the problem's reason names it: activeRuns, dailyRuns or workspaces).
+  IDEMPOTENCY_CONFLICT: "This idempotency key was used for a different request.",
+  QUOTA_EXCEEDED: "The app has reached its {quota} limit. Try again later.",
   // FR-473, §4.111 (403): the app is disabled or deleted (the consumer API's answer; shown on the app pages too).
   APP_DISABLED: "This app is disabled.",
+  // 1.0.0 §6, FR-486, FR-487, §4.109: access requests and grants. ACCESS_REVOKED is the consumer API's answer once a grant
+  // ends (removed, blocked, revoked or the pack withdrawn); it is shown on the app pages too.
+  PACK_NOT_LISTED: "This workflow isn't accepting new apps.",
+  ACCESS_BLOCKED: "The publisher has blocked this app.",
+  ACCESS_REVOKED: "This app no longer has access to the workflow.",
+  // 1.0.0 §6, FR-490, §4.111 (403, consumer API only): the access token lacks the workflow's scope pack:<slug>.
+  INSUFFICIENT_SCOPE: "The access token doesn't include this workflow's scope.",
   // §6 "(API only)": returned to webhook callers (FR-337, §4.72), never shown in the app. The copy is for completeness.
   WEBHOOK_SIGNATURE_INVALID: "The webhook signature is missing, invalid or stale.",
   WEBHOOK_REPLAY: "This webhook delivery was already received.",

@@ -92,11 +92,19 @@ public static partial class ErrorCodes
         [ProjectKindMismatch] = 409,
         [LimitExceeded] = 409,
         [AppDisabled] = 403,
+        [InsufficientScope] = 403,
         [PackSlugTaken] = 409,
         [PackInvalid] = 409,
+        [PackVersionUnavailable] = 409,
+        [PackNotListed] = 409,
+        [AccessBlocked] = 403,
+        [AccessRevoked] = 403,
         [ImportInvalid] = 400,
         [ToolCallBlocked] = 400,
         [SecretRequired] = 409,
+        [IdempotencyConflict] = 409,
+        [QuotaExceeded] = 429,
+        [ProviderNotConfigured] = 409, // FR-497: an app run's start without a usable LLM binding (a job failure elsewhere)
     };
 
     /// <summary>Every code that an endpoint can return, with its HTTP status (SPEC §6).</summary>

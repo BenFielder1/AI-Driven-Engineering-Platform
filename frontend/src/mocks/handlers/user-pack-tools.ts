@@ -62,6 +62,17 @@ function secretDto(pack: StoredUserPack, s: MockSecret, owner: boolean): Schemas
   return { ...s, last4: owner ? s.last4 : null, usedBy: use.tools, unconfirmedHosts: use.hosts.filter((h) => !s.confirmedHosts.includes(h)) }
 }
 
+/** FR-522: the data sources (fetch rules) whose `base` is `secret("name")`, sorted. */
+function baseSecretUsers(pack: StoredUserPack, name: string): string[] {
+  return pack.rules
+    .filter((rule) => {
+      const base = rule.type === 'fetch' && typeof rule.definition === 'object' && rule.definition !== null ? (rule.definition as { base?: unknown }).base : undefined
+      return typeof base === 'string' && base.trim() === `secret("${name}")`
+    })
+    .map((rule) => rule.key)
+    .sort()
+}
+
 const unsaved = (name: string): MockSecret => ({ name, description: null, providedBy: 'publisher', hasValue: false, last4: null, updatedAt: null, confirmedHosts: [] })
 
 function secretList(pack: StoredUserPack, owner: boolean): Schemas['PackSecretDto'][] {
@@ -147,8 +158,12 @@ export const userPackToolHandlers = [
       return r
     }
     const body = (await record(request)) as Schemas['UpdatePackSecretRequest']
+    // FR-522: a data source's base secret (`base: secret("NAME")`) must stay the publisher's.
     if (body.providedBy && body.providedBy !== 'publisher') {
-      return validation({ providedBy: ['Only the publisher provides secret values for now.'] })
+      const bases = baseSecretUsers(r.pack, String(params.name))
+      if (bases.length > 0) {
+        return problem(409, 'CONFLICT', `'${String(params.name)}' is the base URL of ${bases.join(', ')}, so only the publisher can provide it.`, { details: bases })
+      }
     }
     const hosts = body.confirmedHosts
     if (hosts && (hosts.length > 20 || hosts.some((h) => !/^[a-z0-9.-]+$/i.test(h)))) {
@@ -160,6 +175,9 @@ export const userPackToolHandlers = [
     }
     if (hosts) {
       row.confirmedHosts = [...new Set(hosts.map((h) => h.toLowerCase()))].sort()
+    }
+    if (body.providedBy) {
+      row.providedBy = body.providedBy
     }
     return HttpResponse.json(secretDto(r.pack, row, true))
   }),

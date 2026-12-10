@@ -4,6 +4,7 @@ using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Runtime.Packs;
+using Tevrin.Platform.Packs;
 
 namespace Tevrin.Api.Features.Packs;
 
@@ -136,6 +137,20 @@ internal sealed partial class UserPackEditor
             (row.Title, row.Kind, row.Config) = (flow.Title, flow.Kind, flow.Config);
         }
 
+        // FR-522 (M101): secret declarations (name, description, provider); a new one has no value, an existing one keeps its own.
+        var secretRows = await db.PackSecrets.Where(r => r.PackId == packId).ToDictionaryAsync(r => r.Name, StringComparer.Ordinal, cancellationToken);
+        foreach (var secret in merged.Secrets)
+        {
+            var provider = ToStored(secret.ProvidedBy);
+            if (secretRows.TryGetValue(secret.Name, out var existing) && existing.Description == secret.Description && existing.ProvidedBy == provider)
+            {
+                continue;
+            }
+
+            var row = existing ?? db.PackSecrets.Add(new PackSecret { PackId = packId, Name = secret.Name }).Entity;
+            (row.Description, row.ProvidedBy, row.UpdatedAt) = (secret.Description, provider, time.GetUtcNow());
+        }
+
         var pipelineRows = await db.PackPipelines.Where(p => p.PackId == packId && keys.Contains(p.Key)).ToDictionaryAsync(p => p.Key, StringComparer.Ordinal, cancellationToken);
         foreach (var key in KeysOf(touched, PackComponentKind.Pipeline))
         {
@@ -144,6 +159,13 @@ internal sealed partial class UserPackEditor
             (row.Title, row.Mode, row.Yaml, row.Canvas) = (pipeline.Title, pipeline.Mode, pipeline.Yaml, pipeline.Canvas);
         }
     }
+
+    private static PackSecretProvider ToStored(UserPackSecretProvider provider) => provider switch
+    {
+        UserPackSecretProvider.Either => PackSecretProvider.Either,
+        UserPackSecretProvider.Consumer => PackSecretProvider.Consumer,
+        _ => PackSecretProvider.Publisher,
+    };
 
     private static IEnumerable<string> KeysOf(IEnumerable<PackComponentRef> components, PackComponentKind kind) =>
         components.Where(c => c.Kind == kind).Select(c => c.Key);

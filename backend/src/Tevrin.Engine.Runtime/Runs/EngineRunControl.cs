@@ -19,6 +19,12 @@ public sealed record EngineGateDecision(Guid? UserId, string? Comment)
 {
     /// <summary>FR-349: the chosen variant (<c>v1…vn</c>) when approving a <c>variant_select</c> gate; ignored by other gates.</summary>
     public string? Choice { get; init; }
+
+    /// <summary>FR-494 (1.0.0): the decider when it isn't a user (<c>app:&lt;clientId&gt;</c>), recorded on the gate.</summary>
+    public string? Actor { get; init; }
+
+    /// <summary>FR-494: the app's <c>decidedBy</c> label, recorded on the gate.</summary>
+    public string? Label { get; init; }
 }
 
 /// <summary>
@@ -414,6 +420,8 @@ public sealed class EngineRunControl(
         gate.Status = status;
         gate.ReviewerId = decision.UserId;
         gate.Comment = decision.Comment;
+        gate.DecidedByActor = decision.Actor;
+        gate.DecidedByLabel = decision.Label;
         gate.DecidedAt = now;
     }
 

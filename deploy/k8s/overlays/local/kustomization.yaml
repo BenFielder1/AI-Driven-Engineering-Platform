@@ -20,6 +20,8 @@ patches:
   - path: app-config-local.yaml
   # FR-478: the auth host's public issuer and audience (localhost:8081 / :8082).
   - path: auth-config-local.yaml
+  # FR-501: the consumer API's token settings (issuer and audience as above, JWKS from the auth Service).
+  - path: consumer-config-local.yaml
 
 images:
   - name: tevrin-api

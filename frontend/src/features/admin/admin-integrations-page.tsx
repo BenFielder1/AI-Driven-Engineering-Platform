@@ -7,6 +7,7 @@ import { useAdminLlmPolicy } from '../connections/connections-api'
 import { llmProviderLabels } from '../projects/labels'
 import { AdminBitbucketPanel } from './admin-bitbucket-panel'
 import { GitHubAppPanel } from './admin-github-app-panel'
+import { AdminOfficialPacksPanel } from './admin-official-packs-panel'
 import { AdminGitLabPanel } from './admin-gitlab-panel'
 import { AdminStackCatalogPanel } from './admin-stack-catalog-panel'
 
@@ -76,6 +77,7 @@ export function AdminIntegrationsPage({ callback }: { callback?: 'configured' | 
       <AdminBitbucketPanel />
       <LlmSystemKeysPanel />
       <AdminStackCatalogPanel />
+      <AdminOfficialPacksPanel />
     </section>
   )
 }

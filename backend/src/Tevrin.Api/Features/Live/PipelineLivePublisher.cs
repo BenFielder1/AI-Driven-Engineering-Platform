@@ -5,6 +5,7 @@ using Tevrin.Domain.Common;
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Runtime.Persistence;
+using Tevrin.Infrastructure.Persistence;
 
 namespace Tevrin.Api.Features.Live;
 
@@ -13,6 +14,9 @@ namespace Tevrin.Api.Features.Live;
 /// <c>gateUpdated</c> (the gate DTO); a run-changing event sends <c>pipelineRunUpdated</c> (the project's current run);
 /// a transition sends <c>stageUpdated</c> for each stage of that run. The DTOs are read in a fresh scope after commit; a
 /// failure is logged and never fails the write. Nothing is read for a project nobody is viewing. Existing <c>projectEvent</c> messages are unchanged.
+/// FR-500, FR-360, §8: the group is everyone viewing the project, so a gate of an app's workspace goes out without its
+/// pack's content (<see cref="PackContentRedaction.Gate"/>: no external handler or request body); clients that may read
+/// it refetch the run's gates through the REST routes, which apply the per-user policy.
 /// </summary>
 public sealed partial class PipelineLivePublisher(
     IServiceScopeFactory scopes,
@@ -32,7 +36,7 @@ public sealed partial class PipelineLivePublisher(
 
     private static readonly HashSet<string> RunEvents = new(StringComparer.Ordinal)
     {
-        EventTypes.RunStarted, EventTypes.RunCompleted, EventTypes.RunFailed, EventTypes.ReviewStarted, EventTypes.ReviewCompleted,
+        EventTypes.RunStarted, EventTypes.AppRunStarted, EventTypes.RunCompleted, EventTypes.RunFailed, EventTypes.ReviewStarted, EventTypes.ReviewCompleted,
         EventTypes.ReviewFailed, EventTypes.ReleaseStarted, EventTypes.ReleaseFailed, EventTypes.ReleaseAwaitingMerge,
         EventTypes.ExecutionStarted, EventTypes.ExecutionCompleted, EventTypes.ArtifactCreated, EventTypes.ArtifactApproved,
     };
@@ -78,9 +82,11 @@ public sealed partial class PipelineLivePublisher(
             var gates = await db.ApprovalGates.AsNoTracking()
                 .Where(g => gateIds.Contains(g.Id) && g.ProjectId == projectId && g.PipelineRunId != null)
                 .ToListAsync(cancellationToken);
+            var appWorkspace = gates.Count > 0 && await scope.ServiceProvider.GetRequiredService<TevrinDbContext>().AppWorkspaces
+                .AsNoTracking().AnyAsync(w => w.ProjectId == projectId, cancellationToken);
             foreach (var gate in await reader.ToGateDtosAsync(gates, cancellationToken))
             {
-                await group.SendAsync(ProjectsHub.GateUpdatedMethod, gate, cancellationToken);
+                await group.SendAsync(ProjectsHub.GateUpdatedMethod, ForGroup(gate, appWorkspace), cancellationToken);
             }
         }
 
@@ -98,6 +104,9 @@ public sealed partial class PipelineLivePublisher(
             }
         }
     }
+
+    /// <summary>The gate as the project's whole group may see it: without its pack's content in an app's workspace.</summary>
+    public static PipelineGateDto ForGroup(PipelineGateDto gate, bool appWorkspace) => appWorkspace ? PackContentRedaction.Gate(gate) : gate;
 
     private static Guid? GateIdOf(string payload)
     {

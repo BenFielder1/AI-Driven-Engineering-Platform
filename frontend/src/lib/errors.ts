@@ -27,6 +27,7 @@ export {
   limitExceededMessage,
   ruleDiagnosticMessage,
   ruleTestErrorMessage,
+  secretProviderErrorMessage,
   toolTestErrorMessage,
   toolTestOutcomeMessage,
 } from "./errors/packs";

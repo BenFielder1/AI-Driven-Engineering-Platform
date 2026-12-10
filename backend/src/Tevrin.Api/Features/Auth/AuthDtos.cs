@@ -48,12 +48,17 @@ public sealed record UserDto(
     /// <summary>FR-177: the user turned off "Credit me on commits made by Tevrin".</summary>
     public bool CommitCreditOptOut { get; init; }
 
+    /// <summary>FR-483: the account's email is verified (signed in through GitHub, GitLab or Bitbucket, confirmed a link,
+    /// or marked by an admin). Only verified emails match a private pack's invite (§4.108).</summary>
+    public bool EmailVerified { get; init; }
+
     public static UserDto From(AppUser user)
     {
         ArgumentNullException.ThrowIfNull(user);
         return new UserDto(user.Id, user.Email ?? string.Empty, user.Name, user.SystemRole, user.AvatarUrl, user.GithubId is not null)
         {
             CommitCreditOptOut = user.CommitCreditOptOut,
+            EmailVerified = user.EmailConfirmed,
         };
     }
 }
@@ -74,4 +79,10 @@ public sealed record UpdateCurrentUserRequest
 /// <c>bitbucket</c> (FR-134) is true when a Bitbucket OAuth consumer is configured: "Continue with Bitbucket"
 /// (<c>GET /api/auth/bitbucket/start?mode=signin</c>) and OAuth connect are offered.
 /// </summary>
-public sealed record AuthProvidersDto(bool Github, GitHubSignInMode GithubMode, IReadOnlyList<GitLab.GitLabInstanceSummaryDto> Gitlab, bool Bitbucket);
+public sealed record AuthProvidersDto(bool Github, GitHubSignInMode GithubMode, IReadOnlyList<GitLab.GitLabInstanceSummaryDto> Gitlab, bool Bitbucket)
+{
+    /// <summary>FR-483: SMTP is configured, so an account can ask for a verification link
+    /// (<c>POST /api/auth/verify-email</c>); when false the Account page offers the other ways (a Git host sign-in, or an
+    /// admin).</summary>
+    public bool EmailVerification { get; init; }
+}

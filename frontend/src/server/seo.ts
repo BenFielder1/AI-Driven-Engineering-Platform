@@ -13,6 +13,10 @@ export const APP_ROUTE_PREFIXES = [
   '/engine',
   // 1.0.0 FR-476: developer apps.
   '/apps',
+  // 1.0.0 FR-485: the marketplace.
+  '/marketplace',
+  // 1.0.0 FR-483: the email verification link page (not indexed).
+  '/verify-email',
   '/account',
   '/connections',
   '/notifications',

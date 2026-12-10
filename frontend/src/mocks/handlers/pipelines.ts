@@ -4,7 +4,7 @@ import type { Schemas } from '../../api/client'
 import { lineDiff } from './artifacts'
 import { currentUser, unauthenticated } from './auth'
 import { pipelineDefinitions } from './pipeline-definitions'
-import { pipelinesDb, type StoredPipelineRun } from './pipeline-store'
+import { pipelinesDb, redactPackContent, type StoredPipelineRun } from './pipeline-store'
 import { problem } from './problem'
 import { access } from './projects'
 
@@ -27,6 +27,9 @@ function runAccess(runId: unknown): StoredPipelineRun | Response {
   const a = access(stored.run.projectId)
   return a instanceof Response ? notFound() : stored
 }
+
+/** FR-500: the run's pack content as the caller may read it (redacted in an app workspace running someone else's pack). */
+const hide = (r: StoredPipelineRun, item: Item): Item => (pipelinesDb.packContentHidden.has(r.run.projectId) ? redactPackContent(item) : item)
 
 /** Timeline items without the replay-only fields (GET /timeline). */
 function withoutReplay(item: Item): Item {
@@ -113,7 +116,7 @@ export const pipelineHandlers = [
   }),
   http.get('*/api/pipeline-runs/:runId/timeline', ({ request, params }) => {
     const r = runAccess(params.runId)
-    return r instanceof Response ? r : page(request, r.timeline, withoutReplay)
+    return r instanceof Response ? r : page(request, r.timeline, (item) => hide(r, withoutReplay(item)))
   }),
   // FR-303: the timeline with agent input and output, capped.
   http.get('*/api/pipeline-runs/:runId/replay', ({ request, params }) => {
@@ -123,11 +126,11 @@ export const pipelineHandlers = [
     }
     return page(request, r.timeline, (item) => {
       if (item.kind !== 'agent_run') {
-        return withoutReplay(item)
+        return hide(r, withoutReplay(item))
       }
       const [input, inputCut] = cap(item.input)
       const [output, outputCut] = cap(item.output)
-      return { ...item, input, inputTruncated: inputCut || item.inputTruncated === true, output, outputTruncated: outputCut || item.outputTruncated === true }
+      return hide(r, { ...item, input, inputTruncated: inputCut || item.inputTruncated === true, output, outputTruncated: outputCut || item.outputTruncated === true })
     })
   }),
   // FR-301: artifacts by key, versions newest first; a version; a diff; the gates.

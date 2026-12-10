@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Auth.Server;
 using Tevrin.Domain.Common;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Platform.Domain.Access;
 
 namespace Tevrin.IntegrationTests.AuthServer;
 

@@ -30,6 +30,44 @@ public class RunViewRulesTests
         Assert.Equal(expected, RunViewRules.DeriveStatus(stored, pendingGate, activeJob));
 
     [Fact]
+    public void FR493_a_status_filter_matches_exactly_the_runs_whose_derived_status_it_names()
+    {
+        bool[] facts = [false, true];
+        foreach (var wanted in Enum.GetValues<GenericRunStatus>())
+        {
+            var condition = RunViewRules.ConditionFor(wanted);
+            foreach (var stored in Enum.GetValues<GenericRunStatus>())
+            {
+                foreach (var gate in facts)
+                {
+                    foreach (var job in facts)
+                    {
+                        Assert.True(
+                            RunViewRules.DeriveStatus(stored, gate, job) == wanted == condition.Matches(stored, gate, job),
+                            $"wanted {wanted}, stored {stored}, pending gate {gate}, active job {job}");
+                    }
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(GenericRunStatus.WaitingOnGate, true, null)]
+    [InlineData(GenericRunStatus.Running, false, true)]
+    [InlineData(GenericRunStatus.Active, false, false)]
+    [InlineData(GenericRunStatus.Completed, null, null)]
+    [InlineData(GenericRunStatus.WaitingOnInput, null, null)]
+    public void FR493_a_status_filter_needs_gates_and_jobs_only_for_the_derived_statuses(GenericRunStatus wanted, bool? gate, bool? job)
+    {
+        var condition = RunViewRules.ConditionFor(wanted);
+        Assert.Equal((gate, job), (condition.HasPendingGate, condition.HasActiveJob));
+        if (gate is null)
+        {
+            Assert.Equal([wanted], condition.Stored);
+        }
+    }
+
+    [Fact]
     public void FR300_the_current_stage_is_active_entered_stages_completed_and_later_ones_pending()
     {
         StageEntry[] executions =

@@ -1,6 +1,5 @@
-using Tevrin.Domain.Apps;
 using Tevrin.Domain.Common;
-using Tevrin.Domain.Entities;
+using Tevrin.Platform.Domain.Apps;
 
 namespace Tevrin.UnitTests.Apps;
 
@@ -96,11 +95,11 @@ public class DeveloperAppRulesTests
     }
 
     [Theory]
-    [InlineData(DeveloperAppStatus.Disabled, true)]
-    [InlineData(DeveloperAppStatus.Active, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
     [InlineData(null, false)]
-    public void FR473_a_disabled_app_is_refused_at_the_token_endpoint(DeveloperAppStatus? status, bool refused) =>
-        Assert.Equal(refused, DeveloperAppRules.IsRefusedAtTokenEndpoint(status));
+    public void FR473_a_disabled_app_is_refused_at_the_token_endpoint(bool? isDisabled, bool refused) =>
+        Assert.Equal(refused, DeveloperAppRules.IsRefusedAtTokenEndpoint(isDisabled));
 
     [Fact]
     public void FR476_last_use_is_written_at_most_every_five_minutes()

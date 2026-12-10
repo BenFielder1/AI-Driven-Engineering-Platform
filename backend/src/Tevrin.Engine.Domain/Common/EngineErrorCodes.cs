@@ -82,6 +82,44 @@ public static class EngineErrorCodes
     /// <summary>FR-479, §4.103, §6 (409, 1.0.0): the pack slug is in use or reserved.</summary>
     public const string PackSlugTaken = "PACK_SLUG_TAKEN";
 
+    /// <summary>FR-61, FR-479, §6 (400): a version isn't <c>MAJOR.MINOR.PATCH</c> (a pack version also takes no pre-release
+    /// or build tag, §4.104). Declared here from 1.0.0 because the platform's pack rules return it too.</summary>
+    public const string VersionInvalid = "VERSION_INVALID";
+
+    /// <summary>FR-61, FR-479, §6 (409): the version isn't greater than the released one (a pack: than every version it
+    /// has published, §4.104).</summary>
+    public const string VersionNotGreater = "VERSION_NOT_GREATER";
+
+    /// <summary>FR-481, §6 (409, 1.0.0): the pack or the version a run asks for is withdrawn or doesn't exist.</summary>
+    public const string PackVersionUnavailable = "PACK_VERSION_UNAVAILABLE";
+
+    /// <summary>FR-486, §4.108, §6 (409, 1.0.0): the listing is unlisted, so new access isn't given.</summary>
+    public const string PackNotListed = "PACK_NOT_LISTED";
+
+    /// <summary>FR-486, FR-487, §4.109, §6 (403, 1.0.0): the pack's publisher blocked this app.</summary>
+    public const string AccessBlocked = "ACCESS_BLOCKED";
+
+    /// <summary>FR-481, FR-487, §4.109, §4.111, §6 (403, 1.0.0): the app's access to the pack has ended (removed, blocked,
+    /// revoked, or the pack withdrawn).</summary>
+    public const string AccessRevoked = "ACCESS_REVOKED";
+
+    /// <summary>FR-473, §4.111, §6 (403, 1.0.0): the developer app is disabled or deleted (the consumer API's check 2).</summary>
+    public const string AppDisabled = "APP_DISABLED";
+
+    /// <summary>FR-490, §4.111, §6 (403, 1.0.0): the access token lacks the workflow's scope <c>pack:&lt;slug&gt;</c>.</summary>
+    public const string InsufficientScope = "INSUFFICIENT_SCOPE";
+
+    /// <summary>FR-492, §4.113, §6 (409, 1.0.0): the <c>Idempotency-Key</c> was used by this app in the last 24 hours with a
+    /// different request body.</summary>
+    public const string IdempotencyConflict = "IDEMPOTENCY_CONFLICT";
+
+    /// <summary>FR-492, §4.112, §4.113, §6 (429, 1.0.0): an app's run or workspace quota was reached; the detail names it.</summary>
+    public const string QuotaExceeded = "QUOTA_EXCEEDED";
+
+    /// <summary>FR-79, FR-497, §6 (403): a binding names someone else's connection (declared here from 1.0.0 because the
+    /// platform's app LLM binding rules return it too).</summary>
+    public const string CredentialNotOwner = "CREDENTIAL_NOT_OWNER";
+
     /// <summary>FR-466, FR-479, §6 (409, 1.0.0): the pack has validation errors, so it can't run or be published; the
     /// details list the diagnostics.</summary>
     public const string PackInvalid = "PACK_INVALID";

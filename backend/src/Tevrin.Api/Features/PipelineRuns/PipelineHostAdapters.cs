@@ -4,6 +4,7 @@ using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Api.Features.Gates;
 using Tevrin.Domain.Access;
+using Tevrin.Domain.Entities;
 using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
@@ -45,6 +46,33 @@ internal sealed class ProjectRunAccessPolicy(IProjectAccess access, TevrinDbCont
             .Where(p => ids.Contains(p.Id))
             .Select(p => new { p.Id, p.Name, p.Kind })
             .ToDictionaryAsync(p => p.Id, p => new InboxProject(p.Name, p.Kind), cancellationToken);
+    }
+
+    /// <summary>
+    /// FR-500, §8 (1.0.0, M103): an app workspace (kind <c>app</c>) runs a pack its owner may not have written. Its
+    /// pack content is readable only by an Admin, or when the pack is official, or by a member of the pack's authoring
+    /// engine project (its publisher and their team). Every other project's is readable to whoever can view it.
+    /// </summary>
+    public async Task<bool> CanReadPackContentAsync(Guid projectId, CancellationToken cancellationToken)
+    {
+        var ids = db.Projects.Where(p => p.Id == projectId).Select(p => p.Id);
+        return await (await WithReadablePackContentAsync(ids, cancellationToken)).AnyAsync(cancellationToken);
+    }
+
+    public async Task<IQueryable<Guid>> WithReadablePackContentAsync(IQueryable<Guid> projectIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(projectIds);
+        var userId = currentUser.UserId;
+        if (userId is { } id && await roles.GetAsync(id, cancellationToken) == SystemRole.Admin)
+        {
+            return projectIds;
+        }
+
+        var readableWorkspaces = db.AppWorkspaces
+            .Where(w => db.Packs.Any(p => p.Id == w.PackId
+                && (p.Kind == PackKind.Official || (userId != null && db.ProjectMembers.Any(m => m.ProjectId == p.ProjectId && m.UserId == userId)))))
+            .Select(w => w.ProjectId);
+        return projectIds.Where(pid => !db.Projects.Any(p => p.Id == pid && p.Kind == ProjectKind.App) || readableWorkspaces.Contains(pid));
     }
 }
 
@@ -204,8 +232,8 @@ public static class PipelineApiHosting
         services.AddScoped<IRunControlAccess, ProjectRunControlAccess>();
         services.AddScoped<Tevrin.Engine.Runtime.Triggers.IProjectApprovalModes, ProjectApprovalModes>();
         services.AddScoped<IProjectPackBindings, ProjectPackBindings>(); // FR-443: the kind rule on run starts and triggers
-        services.AddScoped<Engine.Runtime.Packs.IUserPackStore, Packs.UserPackStore>(); // FR-463, FR-464: the database pack source
-        services.AddScoped<Engine.Runtime.Tools.IPackSecretSource, Packs.PackSecretSource>(); // FR-456: a run's pack secrets
+        services.AddScoped<Engine.Runtime.Packs.IUserPackStore, Tevrin.Platform.Packs.UserPackStore>(); // FR-463, FR-464: the database pack source
+        services.AddScoped<Engine.Runtime.Tools.IPackSecretSource, Tevrin.Platform.Runs.RunSecretValues>(); // FR-456, FR-524: a run's pack secrets (§4.122 in app workspaces)
         services.AddEngineRunDriver(); // FR-331–FR-335: the run driver (stage.run) and run control
         services.AddScoped<IPipelineTransitionSource, StateTransitionSource>();
         services.AddSingleton<IEngineProblems, EngineProblems>();

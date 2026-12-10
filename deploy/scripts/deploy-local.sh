@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the images, apply the local overlay, run migrations, roll out and smoke-test.
 # Target: Docker Desktop Kubernetes (context docker-desktop) only. App: http://localhost:8080, auth host (FR-478):
-# http://localhost:8081 (same image as api, TEVRIN_HOST=auth).
+# http://localhost:8081 (same image as api, TEVRIN_HOST=auth), consumer API (FR-501): http://localhost:8082
+# (TEVRIN_HOST=consumer). Both run the api image, so the tevrin-api tag pinned below pins them too.
 # Idempotent: safe to re-run. Never deletes data (PVCs, namespace).
 # Stops before changing anything if the database volume still holds PostgreSQL 17 data (FR-164; see README.md).
 #
@@ -22,7 +23,7 @@ E2E=0
 for arg in "$@"; do
   case "$arg" in
     --e2e) E2E=1 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) die "Unknown argument: $arg (see --help)" ;;
   esac
 done
@@ -229,12 +230,13 @@ EOF
 # Images currently deployed, to decide whether a restart is needed (same tag = rebuilt image, no spec change).
 PREV_API_IMAGE="$($K -n "$NS" get deploy api -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
 PREV_AUTH_IMAGE="$($K -n "$NS" get deploy auth -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
+PREV_CONSUMER_IMAGE="$($K -n "$NS" get deploy consumer-api -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
 PREV_WEB_IMAGE="$($K -n "$NS" get deploy web -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
 
 # ---------------------------------------------------------------------------
-# Two passes, split by the label tevrin.deploy/stage=app (api, auth and web Deployments/Services):
+# Two passes, split by the label tevrin.deploy/stage=app (api, auth, consumer-api and web Deployments/Services):
 #   1. everything else (namespace, config, secret, PVCs, db, db-migrate Job) -> wait for migrations
-#   2. api, auth and web, only after the Job succeeded. A failed migration leaves the running ones untouched.
+#   2. api, auth, consumer-api and web, only after the Job succeeded. A failed migration leaves the running ones untouched.
 RENDERED="$GENERATED_DIR/rendered.yaml"
 kubectl kustomize "$GENERATED_DIR" > "$RENDERED"
 [[ -s "$RENDERED" ]] || die "Rendered manifests are empty."
@@ -266,13 +268,15 @@ done
 $K -n "$NS" logs job/db-migrate -c migrate --tail=20 || true
 
 # ---------------------------------------------------------------------------
-step "Applying api, auth and web (pass 2) and rolling out"
+step "Applying api, auth, consumer-api and web (pass 2) and rolling out"
 $K apply -f "$RENDERED" -l 'tevrin.deploy/stage=app'
 [[ "$PREV_API_IMAGE" == "$API_IMAGE" ]] && { info "api tag unchanged; restarting to pick up the rebuilt image"; $K -n "$NS" rollout restart deploy/api; }
 # auth runs the api image (FR-478).
 [[ "$PREV_AUTH_IMAGE" == "$API_IMAGE" ]] && { info "auth tag unchanged; restarting to pick up the rebuilt image"; $K -n "$NS" rollout restart deploy/auth; }
+# consumer-api runs the api image too (FR-501).
+[[ "$PREV_CONSUMER_IMAGE" == "$API_IMAGE" ]] && { info "consumer-api tag unchanged; restarting to pick up the rebuilt image"; $K -n "$NS" rollout restart deploy/consumer-api; }
 [[ "$PREV_WEB_IMAGE" == "$WEB_IMAGE" ]] && { info "web tag unchanged; restarting to pick up the rebuilt image"; $K -n "$NS" rollout restart deploy/web; }
-for d in api auth web; do
+for d in api auth consumer-api web; do
   if ! $K -n "$NS" rollout status "deploy/$d" --timeout="${TIMEOUT}s"; then
     echo "--- deploy/$d logs ---" >&2
     $K -n "$NS" logs "deploy/$d" --tail=100 >&2 || true
@@ -302,7 +306,7 @@ if [[ $E2E -eq 1 ]]; then
   fi
 fi
 
-step "Deployed $TAG ($MODE mode) -> http://localhost:$APP_PORT (auth: http://localhost:$AUTH_PORT)"
+step "Deployed $TAG ($MODE mode) -> http://localhost:$APP_PORT (auth: http://localhost:$AUTH_PORT, consumer API: http://localhost:$CONSUMER_PORT)"
 if [[ $E2E -eq 1 ]]; then
   info "E2E mode: Fake deployments + Fake trackers + Fake LLM default, Local import root /data/import (existing-app). Run without --e2e to switch back."
 fi

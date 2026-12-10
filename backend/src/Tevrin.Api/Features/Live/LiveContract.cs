@@ -3,8 +3,8 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.OpenApi;
-using Tevrin.Api.Json;
 using Tevrin.Infrastructure.Persistence;
+using Tevrin.Platform.Json;
 
 namespace Tevrin.Api.Features.Live;
 
@@ -35,6 +35,9 @@ public static class LiveEndpoints
         // Committed project events (from any writer) are pushed to the project's group.
         services.RemoveAll<IProjectEventPublisher>();
         services.AddSingleton<IProjectEventPublisher, SignalRProjectEventPublisher>();
+
+        // FR-499: events another host (the consumer API) committed arrive by NOTIFY tevrin_live and are pushed the same way.
+        services.AddHostedService<LiveRelayListener>();
         return services;
     }
 

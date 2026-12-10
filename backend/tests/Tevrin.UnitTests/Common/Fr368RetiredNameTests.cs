@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Tevrin.Api.Auth;
-using Tevrin.Api.Json;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Deployments;
@@ -14,6 +13,7 @@ using Tevrin.Infrastructure.Databases;
 using Tevrin.Infrastructure.Deployments;
 using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Pack.Sdlc;
+using Tevrin.Platform.Json;
 
 namespace Tevrin.UnitTests.Common;
 

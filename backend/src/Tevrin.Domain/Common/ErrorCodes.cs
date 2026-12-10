@@ -68,10 +68,10 @@ public static partial class ErrorCodes
     // Release versions (§4.10, FR-60–FR-66)
 
     /// <summary>FR-61: not <c>MAJOR.MINOR.PATCH[-prerelease]</c>.</summary>
-    public const string VersionInvalid = "VERSION_INVALID";
+    public const string VersionInvalid = EngineErrorCodes.VersionInvalid;
 
     /// <summary>FR-61: not strictly greater than the released version (or the version already exists).</summary>
-    public const string VersionNotGreater = "VERSION_NOT_GREATER";
+    public const string VersionNotGreater = EngineErrorCodes.VersionNotGreater;
 
     /// <summary>FR-61: a version is already in development.</summary>
     public const string VersionInProgress = "VERSION_IN_PROGRESS";
@@ -92,7 +92,7 @@ public static partial class ErrorCodes
     public const string CredentialInvalid = "CREDENTIAL_INVALID";
 
     /// <summary>FR-79: an Owner tried to bind a connection that belongs to another user.</summary>
-    public const string CredentialNotOwner = "CREDENTIAL_NOT_OWNER";
+    public const string CredentialNotOwner = EngineErrorCodes.CredentialNotOwner;
 
     // GitHub App and connections (FR-80–FR-86, §4.14)
 
@@ -408,13 +408,34 @@ public static partial class ErrorCodes
     public const string LimitExceeded = EngineErrorCodes.LimitExceeded;
 
     /// <summary>FR-473, §4.111, §6 (403): the developer app is disabled or deleted (the consumer API's check 2).</summary>
-    public const string AppDisabled = "APP_DISABLED";
+    public const string AppDisabled = EngineErrorCodes.AppDisabled;
+
+    /// <summary>FR-490, §4.111, §6 (403): the access token lacks the workflow's scope (the consumer API's check 5).</summary>
+    public const string InsufficientScope = EngineErrorCodes.InsufficientScope;
 
     /// <summary>FR-479, §4.103, §6 (409): the pack slug is in use or reserved.</summary>
     public const string PackSlugTaken = EngineErrorCodes.PackSlugTaken;
 
     /// <summary>FR-466, FR-479, §6 (409): the pack has validation errors, so it can't run or be published.</summary>
     public const string PackInvalid = EngineErrorCodes.PackInvalid;
+
+    /// <summary>FR-481, §6 (409, 1.0.0): the pack or version a run asks for is withdrawn or doesn't exist.</summary>
+    public const string PackVersionUnavailable = EngineErrorCodes.PackVersionUnavailable;
+
+    /// <summary>FR-486, §6 (409, 1.0.0): the listing is unlisted, so new access isn't given.</summary>
+    public const string PackNotListed = EngineErrorCodes.PackNotListed;
+
+    /// <summary>FR-486, §4.109, §6 (403, 1.0.0): the publisher blocked this app.</summary>
+    public const string AccessBlocked = EngineErrorCodes.AccessBlocked;
+
+    /// <summary>FR-487, §4.111, §6 (403, 1.0.0): the app's access to the workflow has ended.</summary>
+    public const string AccessRevoked = EngineErrorCodes.AccessRevoked;
+
+    /// <summary>FR-492, §4.113, §6 (409, 1.0.0): the idempotency key was used with a different request body.</summary>
+    public const string IdempotencyConflict = EngineErrorCodes.IdempotencyConflict;
+
+    /// <summary>FR-492, §4.112, §4.113, §6 (429, 1.0.0): an app's run or workspace quota was reached.</summary>
+    public const string QuotaExceeded = EngineErrorCodes.QuotaExceeded;
 
     /// <summary>FR-462, §4.103, §6 (400): a pack upload failed one or more checks; <c>problems[]</c> lists them.</summary>
     public const string ImportInvalid = EngineErrorCodes.ImportInvalid;

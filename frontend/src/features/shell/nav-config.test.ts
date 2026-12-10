@@ -31,8 +31,8 @@ function hasPage(to: string): boolean {
 }
 
 describe('FR-53: workspace navigation', () => {
-  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav / FR476_nav: Home, Projects, Engine projects, Apps, Notifications, Gates and Connections for everyone; Admin with its six pages for admins only', () => {
-    const workspace = ['Home', 'Projects', 'Engine projects', 'Apps', 'Notifications', 'Gates', 'Connections']
+  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav / FR476_nav / FR485_nav: Home, Projects, Engine projects, Marketplace, Apps, Notifications, Gates and Connections for everyone; Admin with its six pages for admins only', () => {
+    const workspace = ['Home', 'Projects', 'Engine projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Connections']
     expect(labels(workspaceSections(user))).toEqual([{ label: 'Workspace', items: workspace }])
     expect(labels(workspaceSections(admin))).toEqual([
       { label: 'Workspace', items: workspace },
@@ -129,7 +129,7 @@ describe('FR-53: breadcrumbs come from nav-config', () => {
 describe('FR-53: the command palette lists the same pages', () => {
   it('FR53_palette / FR-209 / FR-307: workspace pages (with Gates) plus Account (Home and New project are actions); admin pages for admins only', () => {
     const forUser = paletteEntries(user).map((e) => e.label)
-    expect(forUser).toEqual(['Projects', 'Engine projects', 'Apps', 'Notifications', 'Gates', 'Connections', 'New engine project', 'New app', 'Account'])
+    expect(forUser).toEqual(['Projects', 'Engine projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Connections', 'New engine project', 'New app', 'Account'])
     expect(paletteEntries(admin).map((e) => e.href)).toContain('/admin/integrations')
   })
 
@@ -232,6 +232,44 @@ describe('FR-445: engine project navigation', () => {
     expect(hasPage('/apps/$appId')).toBe(true)
   })
 
+  it('FR486_breadcrumbs: Apps › App › Access', () => {
+    expect(crumbsFor('/apps/a1/access', user)).toEqual([{ label: 'Apps', href: '/apps' }, { label: 'App', href: '/apps/a1' }, { label: 'Access' }])
+    expect(hasPage('/apps/$appId/access')).toBe(true)
+  })
+
+  it('FR497_breadcrumbs: Apps › App › Settings', () => {
+    expect(crumbsFor('/apps/a1/settings', user)).toEqual([{ label: 'Apps', href: '/apps' }, { label: 'App', href: '/apps/a1' }, { label: 'Settings' }])
+    expect(hasPage('/apps/$appId/settings')).toBe(true)
+  })
+
+  it('FR500_breadcrumbs: Apps › App › Runs, and Apps › App › Runs › Run', () => {
+    expect(crumbsFor('/apps/a1/runs', user)).toEqual([{ label: 'Apps', href: '/apps' }, { label: 'App', href: '/apps/a1' }, { label: 'Runs' }])
+    expect(crumbsFor('/apps/a1/runs/r1', user)).toEqual([
+      { label: 'Apps', href: '/apps' },
+      { label: 'App', href: '/apps/a1' },
+      { label: 'Runs', href: '/apps/a1/runs' },
+      { label: 'Run' },
+    ])
+    expect(hasPage('/apps/$appId/runs')).toBe(true)
+    expect(hasPage('/apps/$appId/runs/$runId')).toBe(true)
+  })
+
+  it('FR498_breadcrumbs: Apps › App › Webhooks', () => {
+    expect(crumbsFor('/apps/a1/webhooks', user)).toEqual([{ label: 'Apps', href: '/apps' }, { label: 'App', href: '/apps/a1' }, { label: 'Webhooks' }])
+    expect(hasPage('/apps/$appId/webhooks')).toBe(true)
+  })
+
+  it('FR485_breadcrumbs: Marketplace › Workflow', () => {
+    expect(crumbsFor('/marketplace', user)).toEqual([{ label: 'Marketplace' }])
+    expect(crumbsFor('/marketplace/acme-triage', user)).toEqual([{ label: 'Marketplace', href: '/marketplace' }, { label: 'Workflow' }])
+    expect(hasPage('/marketplace/$slug')).toBe(true)
+    expect(crumbsFor('/engine/e1/publish', user, { projectName: 'Triage desk' })).toEqual([
+      { label: 'Engine projects', href: '/engine' },
+      { label: 'Triage desk', href: '/engine/e1' },
+      { label: 'Publish' },
+    ])
+  })
+
   it('FR445_palette: inside an engine project its pages come first, then the workspace', () => {
     const entries = paletteEntries(user, undefined, { id: 'e1', name: 'Coach' })
     expect(entries[0]).toMatchObject({ label: 'Overview', group: 'Coach · Engine project', href: '/engine/e1' })
@@ -250,6 +288,7 @@ describe('FR-445: engine project navigation', () => {
       ['Rules', '/engine/e1/rules'],
       ['Flows', '/engine/e1/flows'],
       ['Pipelines', '/engine/e1/pipelines'],
+      ['Publish', '/engine/e1/publish'],
     ])
     expect(findNavItem('/engine/e1/agents/writer', user)?.item.label).toBe('Agents')
     expect(findNavItem('/engine/e1/tools/crm-lookup', user)?.item.label).toBe('Tools')

@@ -102,7 +102,7 @@ function invalidate(queryClient: QueryClient, queryKey: readonly unknown[]) {
 
 /**
  * FR-302 live messages: `pipelineRunUpdated`, `stageUpdated` and `gateUpdated` each carry the DTO, which goes straight
- * into the cache; then the run's timeline, replay and artifacts refetch (a change of stage, gate or run always adds
+ * into the cache (a `gateUpdated` also refetches the run's gates, FR-500); then the run's timeline, replay and artifacts refetch (a change of stage, gate or run always adds
  * timeline entries, and may add artifact versions). FR-363: `stageBranchUpdated` refetches the timeline the lanes read
  * (and the replay and artifacts, as a branch's stage may have written one); `mapProgress` patches the stage's map
  * progress (never back to fewer ended items: a stale message is ignored) and refetches that map's item list, and once every item has ended, the artifacts and timeline. The host's hub
@@ -134,6 +134,9 @@ export async function applyPipelineLiveEvent(queryClient: QueryClient, event: Pi
     invalidate(queryClient, engineKeys.timeline(runId)),
     invalidate(queryClient, engineKeys.replay(runId)),
     invalidate(queryClient, engineKeys.artifacts(runId)),
+    // FR-500, §8: in an app's workspace the message leaves out the gate's pack content (an external handler and its
+    // request body); the gates route returns it to those who may read it.
+    ...(event.type === 'gateUpdated' ? [invalidate(queryClient, engineKeys.gates(runId))] : []),
   ])
 }
 

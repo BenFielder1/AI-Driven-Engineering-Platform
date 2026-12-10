@@ -475,6 +475,8 @@ public sealed class PipelineRunReader(
             return PipelineDtoMapper.ToGateDto(g, runId, definition, artifact?.Type, artifact?.Version) with
             {
                 Payload = PipelineGatePayloads.Read(g.Type, g.Payload, ArtifactOf),
+                DecidedByActor = g.DecidedByActor,
+                DecidedByLabel = g.DecidedByLabel,
             };
         })];
     }

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/button'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { TextField } from '../../components/ui/text-field'
 import { errorMessage } from '../../lib/errors'
+import { keyedElement } from '../../lib/focus-target'
 import { canChangeSystemRoles } from '../../lib/permissions'
 import { useDocumentTitle } from '../../lib/use-document-title'
 import { useCurrentUser } from '../auth/auth-api'
@@ -17,6 +18,7 @@ import {
   ADMIN_PAGE_SIZE,
   useAdminUsers,
   useChangeSystemRole,
+  useVerifyUserEmail,
   type AdminUser,
   type AdminUsersQuery,
   type SystemRole,
@@ -37,7 +39,21 @@ function usersQuery(s: AdminUsersSearch): AdminUsersQuery {
 
 const otherRole = (role: SystemRole): SystemRole => (role === 'admin' ? 'user' : 'admin')
 
-function UserRow({ user, isMe, canChange, onChangeRole }: { user: AdminUser; isMe: boolean; canChange: boolean; onChangeRole: () => void }) {
+function UserRow({
+  user,
+  isMe,
+  canChange,
+  onChangeRole,
+  onVerifyEmail,
+  verifying,
+}: {
+  user: AdminUser
+  isMe: boolean
+  canChange: boolean
+  onChangeRole: () => void
+  onVerifyEmail: () => void
+  verifying: boolean
+}) {
   const target = otherRole(user.systemRole)
   return (
     <tr className="border-b border-border/40 transition-colors last:border-b-0 hover:bg-muted/40">
@@ -46,6 +62,17 @@ function UserRow({ user, isMe, canChange, onChangeRole }: { user: AdminUser; isM
         {isMe && <span className="ml-1 text-xs font-normal text-muted-foreground">(you)</span>}
       </th>
       <td className={`${bodyCell} break-all`}>{user.email}</td>
+      <td className={bodyCell}>
+        {/* Focusable (not tabbable): focus lands here once "Mark verified" has gone. */}
+        <div tabIndex={-1} data-focus-key={`verified:${user.id}`} className="flex flex-col items-start gap-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Badge tone={user.emailVerified ? 'success' : 'neutral'}>{user.emailVerified ? 'Verified' : 'Not verified'}</Badge>
+          {!user.emailVerified && (
+            <Button variant="ghost" pending={verifying} pendingLabel="Marking…" onClick={onVerifyEmail} aria-label={`Mark ${user.email} verified`}>
+              Mark verified
+            </Button>
+          )}
+        </div>
+      </td>
       <td className={bodyCell}>
         <Badge tone={user.systemRole === 'admin' ? 'info' : 'neutral'}>{systemRoleLabels[user.systemRole]}</Badge>
       </td>
@@ -79,6 +106,8 @@ export function AdminUsersPage({
   const me = useCurrentUser()
   const users = useAdminUsers(usersQuery(search))
   const change = useChangeSystemRole()
+  const verifyEmail = useVerifyUserEmail()
+  const section = useRef<HTMLElement>(null)
   const [confirming, setConfirming] = useState<AdminUser | null>(null)
   const [outcome, setOutcome] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const { register, handleSubmit, reset, formState } = useForm<FilterValues>({
@@ -121,7 +150,7 @@ export function AdminUsersPage({
   const demotingMyself = confirming !== null && confirming.id === me?.id && target === 'user'
 
   return (
-    <section aria-labelledby="admin-users-title">
+    <section ref={section} aria-labelledby="admin-users-title">
       <h2 id="admin-users-title" className="mb-4 text-xl">
         Users
       </h2>
@@ -137,7 +166,7 @@ export function AdminUsersPage({
       </FilterForm>
       <div role={outcome?.tone === 'error' ? 'alert' : 'status'} aria-live={outcome?.tone === 'error' ? 'assertive' : 'polite'}>
         {outcome && (
-          <Alert tone={outcome.tone} title={outcome.tone === 'success' ? 'Role changed' : 'The role wasn’t changed'} className="mb-4">
+          <Alert tone={outcome.tone} title={outcome.tone === 'success' ? 'Done' : 'That didn’t work'} className="mb-4">
             <p>{outcome.text}</p>
           </Alert>
         )}
@@ -158,7 +187,7 @@ export function AdminUsersPage({
         {(items) => (
           <AdminTable
             caption="Users, newest first, with their system role."
-            headers={['Name', 'Email', 'System role', 'GitHub', 'Joined', 'Action']}
+            headers={['Name', 'Email', 'Email verified', 'System role', 'GitHub', 'Joined', 'Action']}
           >
             {items.map((u) => (
               <UserRow
@@ -169,6 +198,20 @@ export function AdminUsersPage({
                 onChangeRole={() => {
                   setOutcome(null)
                   setConfirming(u)
+                }}
+                verifying={verifyEmail.isPending && verifyEmail.variables === u.id}
+                onVerifyEmail={() => {
+                  setOutcome(null)
+                  verifyEmail.mutate(u.id, {
+                    onSuccess: () => {
+                      setOutcome({ tone: 'success', text: `${u.email} is now verified.` })
+                      // The button is gone with the change; keep focus on its cell, which now says Verified.
+                      keyedElement(section.current, `verified:${u.id}`)?.focus()
+                    },
+                    onError: (error) => {
+                      setOutcome({ tone: 'error', text: errorMessage(error, 'adminVerifyEmail') })
+                    },
+                  })
                 }}
               />
             ))}

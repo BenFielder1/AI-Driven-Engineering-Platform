@@ -20,7 +20,11 @@ public sealed record AdminUserDto(
     SystemRole SystemRole,
     string? AvatarUrl,
     bool GithubLinked,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    /// <summary>FR-483: the account's email is verified.</summary>
+    public bool EmailVerified { get; init; }
+}
 
 public sealed record ChangeSystemRoleRequest
 {
@@ -53,7 +57,20 @@ public static partial class AdminUserEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        group.MapPost("/{id:guid}/verify-email", VerifyEmail)
+            .WithName("VerifyUserEmail")
+            .WithSummary("FR-483: mark a user's email verified (browser session only), so it can match a private pack's invite. Repeating it is a no-op. 404 NOT_FOUND for an unknown user.")
+            .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         return app;
+    }
+
+    private static async Task<Results<Ok<UserDto>, ProblemHttpResult>> VerifyEmail(
+        Guid id, ICurrentUser currentUser, Platform.Accounts.EmailVerification verification, CancellationToken cancellationToken)
+    {
+        var result = await verification.MarkVerifiedAsync(id, currentUser.Actor, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(UserDto.From(result.Value)) : ApiProblems.FromError(result.Error!);
     }
 
     private static async Task<Ok<PagedResult<AdminUserDto>>> ListUsers(
@@ -76,7 +93,7 @@ public static partial class AdminUserEndpoints
             .ThenByDescending(u => u.Id)
             .Skip((page - 1) * limit)
             .Take(limit)
-            .Select(u => new AdminUserDto(u.Id, u.Email!, u.Name, u.SystemRole, u.AvatarUrl, u.GithubId != null, u.CreatedAt))
+            .Select(u => new AdminUserDto(u.Id, u.Email!, u.Name, u.SystemRole, u.AvatarUrl, u.GithubId != null, u.CreatedAt) { EmailVerified = u.EmailConfirmed })
             .ToListAsync(cancellationToken);
         return TypedResults.Ok(new PagedResult<AdminUserDto>(items, page, limit, total));
     }

@@ -51,7 +51,7 @@ A run moves one stage at a time. It stops at a gate (`waiting_on_gate`), at a mi
 
 ### From the UI
 
-Open the project's **Pipeline** tab.
+Open the engine project's **Runs** page.
 
 1. Select **Start run** (Contributor and up; a Viewer doesn't see it).
 2. Pick the pipeline and, if the definition offers a choice, the approval mode.
@@ -88,7 +88,7 @@ Manage schedules at `/api/projects/{id}/pipeline-schedules`. `GET` lists them, `
 
 An invalid cron or timezone gives 400 `SCHEDULE_INVALID`. A pipeline that doesn't declare a schedule trigger gives 409 `TRIGGER_NOT_SUPPORTED`.
 
-In the UI, an Owner opens **Triggers** on the Pipeline tab, selects **Add schedule**, and sees the **Next fire times** in the schedule's timezone before saving.
+In the UI, an Owner opens the engine project's **Triggers** page, selects **Add schedule**, and sees the **Next fire times** in the schedule's timezone before saving.
 
 ## Webhooks
 
@@ -106,7 +106,7 @@ curl -X POST "$TEVRIN/api/projects/$PID/pipeline-webhooks" \
 
 Reloading the page or listing webhooks never shows the secret again. To replace it, rotate it: `POST /api/projects/{id}/pipeline-webhooks/{webhookId}/rotate` returns a new secret. The old secret stays valid for 24 hours so the sender can switch over. `DELETE .../{webhookId}` removes the webhook.
 
-In the UI, an Owner opens **Triggers** on the Pipeline tab and selects **Create webhook**. The new secret shows once, with **Copy secret** and a signing example. **Rotate secret** asks for confirmation first.
+In the UI, an Owner opens the engine project's **Triggers** page and selects **Create webhook**. The new secret shows once, with **Copy secret** and a signing example. **Rotate secret** asks for confirmation first.
 
 ### Call it
 

@@ -176,7 +176,7 @@ public sealed partial class AgentStageRunner
 
         if (!attempt.Llm!.IsConfigured)
         {
-            throw new JobFailedException($"No API key is configured for {attempt.Llm.Provider.ToWire()}.", transient: false, EngineErrorCodes.ProviderNotConfigured);
+            throw new JobFailedException(attempt.Llm.NotConfiguredMessage, transient: false, EngineErrorCodes.ProviderNotConfigured);
         }
 
         var user = AgentStagePrompt.UserMessage(template, prompt, request.AppendFeedback ? request.Feedback : null);
@@ -332,7 +332,7 @@ public sealed partial class AgentStageRunner
             Agent = agent.Key,
             Stage = stage.Id,
             Provider = resolved.Provider,
-            Model = agent.Model ?? resolved.Model,
+            Model = resolved.ModelFor(agent.Model), // §4.115: an app run's binding decides which agent models apply
             CredentialId = resolved.CredentialId,
             PromptVersion = promptVersion,
             UserFeedback = feedback,

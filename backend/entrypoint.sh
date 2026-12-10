@@ -4,7 +4,7 @@
 # One image serves every backend host; TEVRIN_HOST picks which one starts (FR-478):
 #   api (or unset)  /app/Tevrin.Api.dll                         private API + job workers, the only host with /data
 #   auth            /app/hosts/auth/Tevrin.Auth.dll             OpenIddict auth server (public, stateless, no volume)
-#   consumer        /app/hosts/consumer/Tevrin.ConsumerApi.dll  consumer API (1.0.0 PR 6; refused while not in the image)
+#   consumer        /app/hosts/consumer/Tevrin.ConsumerApi.dll  consumer API for developer apps (public, stateless, no volume)
 # Any other value stops the container with one error line. Each host runs from its own publish folder (its own
 # appsettings.json and deps), so the working directory is that folder: the content root is the current directory.
 #

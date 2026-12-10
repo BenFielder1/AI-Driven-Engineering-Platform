@@ -1,9 +1,10 @@
 import { Badge } from '../../../components/ui/badge'
-import { engineRoutes } from '../../engine-projects/project/engine-project-access'
+import { engineRoutes, useEngineProject } from '../../engine-projects/project/engine-project-access'
 import { Loading } from '../builder-common'
 import { ComponentList } from '../component-list'
 import { ComponentEditorPage, type EditorProps } from '../editor-kit'
 import { packFileTypes } from '../import-dialog'
+import { SecretsPanel } from '../tools/secrets-panel'
 import { RuleEditor, ruleTypeLabels } from './rule-editor'
 import { useRuleCatalogue } from './rules-api'
 
@@ -27,8 +28,12 @@ function RuleEditorWithCatalogue(props: EditorProps<'rules'>) {
   return <RuleEditor {...props} catalogue={catalogue.data} onRetryCatalogue={catalogue.isError ? () => void catalogue.refetch() : undefined} />
 }
 
-/** /engine/:id/rules (FR-513): the pack's rules with their type, problems and users; New (`?new=1`) and Upload. */
+/**
+ * /engine/:id/rules (FR-513): the pack's rules with their type, problems and users; New (`?new=1`) and Upload. Then the
+ * pack's secrets (data sources read them too), where an Owner says who provides each (FR-522).
+ */
 export function RulesPage() {
+  const { project, access } = useEngineProject()
   return (
     <ComponentList
       kind="rules"
@@ -48,7 +53,9 @@ export function RulesPage() {
         </>
       )}
       renderCreate={() => <RuleEditorWithCatalogue item={undefined} editable onReload={() => Promise.resolve()} reloading={false} />}
-    />
+    >
+      <SecretsPanel projectId={project.id} access={access} />
+    </ComponentList>
   )
 }
 

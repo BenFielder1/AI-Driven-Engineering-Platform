@@ -2,6 +2,8 @@ import { http, HttpResponse } from 'msw'
 
 import type { Schemas } from '../../api/client'
 import { antiforgeryFailure, currentUser, nextId, unauthenticated } from './auth'
+import type { StoredAppRun, StoredAppWorkspace } from './app-runs'
+import type { StoredAppWebhook, StoredAppWebhookDelivery } from './app-webhooks'
 import { problem } from './problem'
 
 type DeveloperAppDto = Schemas['DeveloperAppDto']
@@ -9,9 +11,11 @@ type DeveloperAppDetailDto = Schemas['DeveloperAppDetailDto']
 type DeveloperAppEndpointsDto = Schemas['DeveloperAppEndpointsDto']
 
 /** A stored mock app: the list DTO plus its owner and current secret (never returned except once). */
-interface StoredApp extends DeveloperAppDto {
+export interface StoredApp extends DeveloperAppDto {
   ownerId: string
   secret: string
+  /** FR-497: the app's LLM binding as stored (all null: none). */
+  llm: Schemas['SetAppLlmBindingRequest']
 }
 
 /** §9.5: the dev-loop endpoints (`App:AuthBaseUrl`, `App:ConsumerBaseUrl`). */
@@ -28,10 +32,35 @@ export const appsDb = {
   initialAccessTokens: new Map<string, number>(),
   /** Requests are authenticated with a PAT, so browser-session routes answer 403 FORBIDDEN (FR-473, FR-475). */
   viaPat: false,
+  /** Every PUT /api/apps/{appId}/llm body (FR-497), to assert what was sent. */
+  llmBodies: [] as Schemas['SetAppLlmBindingRequest'][],
+  /** FR-500, §4.112: the apps' workspaces and runs (src/mocks/handlers/app-runs.ts). */
+  workspaces: [] as StoredAppWorkspace[],
+  appRuns: [] as StoredAppRun[],
+  /** Every workspace id deleted through DELETE /api/apps/{appId}/workspaces/{id}. */
+  deletedWorkspaces: [] as string[],
+  /** The query of every GET /api/apps/{appId}/runs (FR-500), to assert the filters sent. */
+  runQueries: [] as Record<string, string>[],
+  /** Test knob: the page size GET /api/apps/{appId}/runs uses instead of the requested `limit` (paging tests). */
+  runPageSize: null as number | null,
+  /** FR-498: the apps' webhooks and their deliveries (src/mocks/handlers/app-webhooks.ts). */
+  webhooks: [] as StoredAppWebhook[],
+  webhookDeliveries: [] as StoredAppWebhookDelivery[],
+  /** The query of every GET …/webhooks/{id}/deliveries, to assert the paging sent. */
+  deliveryQueries: [] as Record<string, string>[],
 }
 
 export function resetAppsDb() {
   appsDb.apps = []
+  appsDb.llmBodies = []
+  appsDb.workspaces = []
+  appsDb.appRuns = []
+  appsDb.deletedWorkspaces = []
+  appsDb.runQueries = []
+  appsDb.runPageSize = null
+  appsDb.webhooks = []
+  appsDb.webhookDeliveries = []
+  appsDb.deliveryQueries = []
   appsDb.initialAccessTokens = new Map()
   appsDb.viaPat = false
 }
@@ -58,6 +87,7 @@ export function seedApp(overrides: Partial<StoredApp> = {}): DeveloperAppDto {
     version: 1,
     ownerId: currentUser()?.id ?? 'nobody',
     secret: newSecret(),
+    llm: { provider: null, model: null, credentialId: null },
     ...overrides,
   }
   appsDb.apps.push(app)
@@ -89,7 +119,7 @@ const toDetail = (app: StoredApp): DeveloperAppDetailDto => ({ ...toDto(app), en
 
 /** The signed-in user's app (or any app for an admin when `adminMay`: read, disable, enable), else a 404 (another
  * user's app looks the same as none, §2). */
-function ownApp(id: unknown, adminMay = false): StoredApp | Response {
+export function ownApp(id: unknown, adminMay = false): StoredApp | Response {
   const user = currentUser()
   const app = appsDb.apps.find((a) => a.id === id && (a.ownerId === user?.id || (adminMay && user?.systemRole === 'admin')))
   return app ?? problem(404, 'NOT_FOUND', 'The app was not found.')

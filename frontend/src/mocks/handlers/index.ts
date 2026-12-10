@@ -1,5 +1,9 @@
 import { adminHandlers } from './admin'
 import { analysisHandlers } from './analysis'
+import { appAccessHandlers } from './app-access'
+import { appLlmHandlers } from './app-llm'
+import { appRunHandlers } from './app-runs'
+import { appWebhookHandlers } from './app-webhooks'
 import { appHandlers } from './apps'
 import { artifactHandlers } from './artifacts'
 import { authHandlers } from './auth'
@@ -15,6 +19,7 @@ import { releaseHandlers } from './release'
 import { healthHandlers } from './health'
 import { lifecycleHandlers } from './lifecycle'
 import { llmHandlers } from './llm'
+import { marketplaceHandlers } from './marketplace'
 import { migrationHandlers } from './migrations'
 import { outcomeHandlers } from './outcomes'
 import { notificationHandlers } from './notifications'
@@ -47,6 +52,16 @@ export const handlers = [
   // 1.0.0 FR-455, FR-457: a user pack's secrets and the tool test.
   ...userPackToolHandlers,
   ...userPackRuleHandlers,
+  // 1.0.0 FR-486–FR-488, FR-523: app access, the publisher's view, block and unblock, an app's secret values.
+  ...appAccessHandlers,
+  // 1.0.0 FR-497: an app's LLM binding.
+  ...appLlmHandlers,
+  // 1.0.0 FR-500: an app's runs and workspaces.
+  ...appRunHandlers,
+  // 1.0.0 FR-498: an app's webhooks and their deliveries.
+  ...appWebhookHandlers,
+  // 1.0.0 FR-479–FR-485: publishing a user pack, its listing and invites, and the marketplace.
+  ...marketplaceHandlers,
   // 1.0.0 FR-472–FR-475: developer apps, their credentials and initial access tokens.
   ...appHandlers,
   ...connectionHandlers,

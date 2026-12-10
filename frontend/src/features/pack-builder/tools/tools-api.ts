@@ -58,6 +58,25 @@ export function useConfirmSecretHosts(projectId: string) {
   })
 }
 
+/**
+ * FR-522: a secret's description and who provides its value (`publisher`, `either` or `consumer`; Owner). A data
+ * source's `base` secret must stay the publisher's: 409 CONFLICT naming the data sources. Both are in the snapshot, so
+ * a change takes effect in the next published version.
+ */
+export function useUpdateSecretProvider(projectId: string) {
+  const refresh = useRefreshSecrets(projectId)
+  return useMutation({
+    mutationFn: async ({ name, description, providedBy }: { name: string; description: string; providedBy: Schemas['PackSecretProvider'] }) =>
+      unwrap(
+        await api.PATCH('/api/engine-projects/{id}/pack/secrets/{name}', {
+          params: { path: { id: projectId, name } },
+          body: { description, providedBy },
+        }),
+      ),
+    onSuccess: refresh,
+  })
+}
+
 /** FR-455: remove a secret and its value (Owner). Tools that name it keep the name, with no value. */
 export function useDeletePackSecret(projectId: string) {
   const refresh = useRefreshSecrets(projectId)

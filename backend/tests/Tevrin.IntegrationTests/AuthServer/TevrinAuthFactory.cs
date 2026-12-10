@@ -7,9 +7,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OpenIddict.Abstractions;
 using Tevrin.Auth.Configuration;
-using Tevrin.Auth.Server;
 using Tevrin.Infrastructure;
 using Tevrin.IntegrationTests.Support;
+using Tevrin.Platform.Domain.Access;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace Tevrin.IntegrationTests.AuthServer;
@@ -31,6 +31,8 @@ public sealed class TevrinAuthFactory(string connectionString) : WebApplicationF
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting($"ConnectionStrings:{DependencyInjection.ConnectionStringName}", connectionString);
+        // FR-499: each host's relay listener holds a database connection; off unless a test opts in.
+        builder.UseSetting("Live:Relay:Enabled", "false");
         builder.UseSetting("Auth:Issuer", Issuer);
         builder.UseSetting("Auth:ConsumerAudience", Audience);
         builder.UseSetting("Auth:RateLimits:TokenPerIpPerMinute", "100000");

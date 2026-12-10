@@ -1,0 +1,17 @@
+# FR-489, FR-501, §9.5: the consumer API's token settings on Docker Desktop. Issuer and audience are exactly the auth
+# host's (auth-config-local.yaml): tokens are issued by http://localhost:8081/ for http://localhost:8082/.
+# Inside the cluster localhost is the pod itself, so the discovery document and the JWKS are fetched from the auth
+# Service over the namespace network instead (Auth__MetadataAddress; the JWKS request is sent to the same origin).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: consumer-config
+data:
+  Auth__Issuer: "http://localhost:8081/"
+  Auth__ConsumerAudience: "http://localhost:8082/"
+  Auth__MetadataAddress: "http://auth:8081/.well-known/openid-configuration"
+  # Local only, as on auth: the cluster runs in Production but serves plain HTTP on loopback, so the consumer API must be
+  # told to accept a loopback http issuer and audience, and an http metadata address on the cluster network (both
+  # default false). Never set on Railway or in CI (https issuers).
+  Auth__AllowLoopbackHttp: "true"
+  Auth__AllowHttpMetadata: "true"

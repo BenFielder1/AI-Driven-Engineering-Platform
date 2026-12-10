@@ -34,6 +34,7 @@ import {
   Settings,
   ShieldAlert,
   SquareArrowOutUpRight,
+  Store,
   Sun,
   User,
   Users,
@@ -93,6 +94,8 @@ const WORKSPACE: NavSection = {
     { key: 'projects', label: 'Projects', to: '/projects', icon: FolderKanban, keywords: ['list', 'sdlc', 'software'] },
     // 1.0.0 FR-445: engine projects run a pack (official in PR 2). Apps joins it in PR 5 (FR-476); Marketplace goes before Apps.
     { key: 'engine-projects', label: 'Engine projects', to: '/engine', icon: Boxes, keywords: ['engine', 'pack', 'pipelines', 'runs', 'coach'] },
+    // 1.0.0 FR-485: the marketplace of published workflows.
+    { key: 'marketplace', label: 'Marketplace', to: '/marketplace', icon: Store, keywords: ['workflows', 'packs', 'browse', 'publish', 'listing'] },
     // 1.0.0 FR-476: developer apps (OAuth clients for the consumer API).
     { key: 'apps', label: 'Apps', to: '/apps', icon: KeyRound, keywords: ['developer', 'oauth', 'client', 'credentials', 'api', 'secret'] },
     { key: 'notifications', label: 'Notifications', to: '/notifications', icon: Bell, badge: 'unread', keywords: ['inbox', 'unread'] },
@@ -280,6 +283,8 @@ const PACK_BUILDER: NavSection = {
     { key: 'pack-rules', label: 'Rules', to: '/engine/$id/rules', icon: ListChecks, keywords: ['checks', 'formulas', 'validation', 'examples', 'tester'] },
     { key: 'pack-flows', label: 'Flows', to: '/engine/$id/flows', icon: Users, keywords: ['conversation', 'debate', 'ensemble', 'map', 'variants'] },
     { key: 'pack-pipelines', label: 'Pipelines', to: '/engine/$id/pipelines', icon: ListTree, keywords: ['yaml', 'definition', 'stages'] },
+    // FR-479–FR-482: versions, the listing and the invite list.
+    { key: 'pack-publish', label: 'Publish', to: '/engine/$id/publish', icon: Rocket, keywords: ['version', 'listing', 'marketplace', 'invite', 'withdraw'] },
   ],
 }
 
@@ -448,6 +453,20 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
     crumbs.push({ label: 'Engine projects', href: '/engine' }, { label: found.item.label })
   } else if (found?.item.key === 'new-app') {
     crumbs.push({ label: 'Apps', href: '/apps' }, { label: found.item.label })
+  } else if (found?.item.key === 'marketplace' && /^\/marketplace\/[^/]+/.test(pathname)) {
+    // FR-485: Marketplace › Workflow.
+    crumbs.push({ label: 'Marketplace', href: '/marketplace' }, { label: 'Workflow' })
+  } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+\/runs\/[^/]+$/.test(pathname)) {
+    // FR-500: Apps › App › Runs › Run.
+    const runs = pathname.replace(/\/[^/]+$/, '')
+    crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App', href: runs.replace(/\/runs$/, '') }, { label: 'Runs', href: runs }, { label: 'Run' })
+  } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+\/runs$/.test(pathname)) {
+    // FR-500: Apps › App › Runs.
+    crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App', href: pathname.replace(/\/runs$/, '') }, { label: 'Runs' })
+  } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+\/(access|settings|webhooks)$/.test(pathname)) {
+    // FR-486, FR-523: Apps › App › Access; FR-497: Apps › App › Settings; FR-498: Apps › App › Webhooks.
+    const page = pathname.endsWith('/settings') ? 'Settings' : pathname.endsWith('/webhooks') ? 'Webhooks' : 'Access'
+    crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App', href: pathname.replace(/\/(access|settings|webhooks)$/, '') }, { label: page })
   } else if (found?.item.key === 'apps' && /^\/apps\/[^/]+/.test(pathname)) {
     // FR-476: Apps › App.
     crumbs.push({ label: 'Apps', href: '/apps' }, { label: 'App' })

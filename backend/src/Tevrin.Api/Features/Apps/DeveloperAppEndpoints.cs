@@ -5,11 +5,11 @@ using Npgsql;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Domain.Access;
-using Tevrin.Domain.Apps;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Infrastructure.Persistence.Apps;
+using Tevrin.Platform.Apps;
+using Tevrin.Platform.Domain.Apps;
 
 namespace Tevrin.Api.Features.Apps;
 
@@ -104,7 +104,12 @@ public static partial class DeveloperAppEndpoints
             .OrderByDescending(a => a.CreatedAt)
             .ThenByDescending(a => a.Id)
             .ToListAsync(cancellationToken);
-        return TypedResults.Ok(apps.Select(ToDto).ToList());
+        var counts = await db.AppPackAccess.AsNoTracking()
+            .Where(g => g.State == AppPackAccessState.Active && db.DeveloperApps.Any(a => a.Id == g.AppId && a.OwnerUserId == userId))
+            .GroupBy(g => g.AppId)
+            .Select(g => new { AppId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.AppId, g => g.Count, cancellationToken);
+        return TypedResults.Ok(apps.Select(a => ToDto(a, counts.GetValueOrDefault(a.Id))).ToList());
     }
 
     private static async Task<Results<Created<CreatedDeveloperAppDto>, ValidationProblem, ProblemHttpResult>> CreateDeveloperApp(
@@ -130,7 +135,7 @@ public static partial class DeveloperAppEndpoints
         var app = created.Value!.App;
         var logger = loggers.CreateLogger(typeof(DeveloperAppEndpoints));
         LogCreated(logger, app.Id);
-        return TypedResults.Created($"{Route}/{app.Id}", new CreatedDeveloperAppDto(ToDetail(app, urls.Value), created.Value.ClientSecret));
+        return TypedResults.Created($"{Route}/{app.Id}", new CreatedDeveloperAppDto(ToDetail(app, urls.Value, workflows: 0), created.Value.ClientSecret));
     }
 
     private static async Task<Results<Ok<DeveloperAppDetailDto>, ProblemHttpResult>> GetDeveloperApp(
@@ -142,7 +147,7 @@ public static partial class DeveloperAppEndpoints
         CancellationToken cancellationToken)
     {
         var app = await FindAsync(appId, currentUser, db, roles, adminMay: true, cancellationToken);
-        return app is null ? NotFound() : TypedResults.Ok(ToDetail(app, urls.Value));
+        return app is null ? NotFound() : TypedResults.Ok(ToDetail(app, urls.Value, await WorkflowCountAsync(db, app.Id, cancellationToken)));
     }
 
     private static async Task<Results<Ok<DeveloperAppDetailDto>, ValidationProblem, ProblemHttpResult>> UpdateDeveloperApp(
@@ -177,7 +182,7 @@ public static partial class DeveloperAppEndpoints
         app.Name = fields.Value.Name;
         app.Description = fields.Value.Description;
         app.WebsiteUrl = fields.Value.WebsiteUrl;
-        return await SaveAsync(db, cancellationToken) is { } conflict ? conflict : TypedResults.Ok(ToDetail(app, urls.Value));
+        return await SaveAsync(db, cancellationToken) is { } conflict ? conflict : TypedResults.Ok(ToDetail(app, urls.Value, await WorkflowCountAsync(db, app.Id, cancellationToken)));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteDeveloperApp(
@@ -216,7 +221,12 @@ public static partial class DeveloperAppEndpoints
             return NotFound();
         }
 
-        var secret = await store.RotateSecretAsync(app, currentUser.Actor, cancellationToken);
+        // A concurrent delete: 404, as if it had already gone.
+        if (await store.RotateSecretAsync(app, currentUser.Actor, cancellationToken) is not { } secret)
+        {
+            return NotFound();
+        }
+
         var logger = loggers.CreateLogger(typeof(DeveloperAppEndpoints));
         LogRotated(logger, appId);
         return TypedResults.Ok(new DeveloperAppSecretDto(app.ClientId, secret));
@@ -256,7 +266,7 @@ public static partial class DeveloperAppEndpoints
             return ApiProblems.Of(ErrorCodes.Conflict, "The app was changed at the same time. Try again.");
         }
 
-        return TypedResults.Ok(ToDetail(app, urls));
+        return TypedResults.Ok(ToDetail(app, urls, await WorkflowCountAsync(db, app.Id, cancellationToken)));
     }
 
     private static async Task<Results<Created<CreatedInitialAccessTokenDto>, ProblemHttpResult>> CreateInitialAccessToken(
@@ -311,14 +321,15 @@ public static partial class DeveloperAppEndpoints
 
     private static ProblemHttpResult NotFound() => ApiProblems.NotFound("The app was not found.");
 
-    /// <summary>FR-486 grants arrive in M102; until then no app has a workflow.</summary>
-    private const int NoWorkflows = 0;
+    /// <summary>FR-476, FR-486: how many workflows the app has active access to.</summary>
+    private static Task<int> WorkflowCountAsync(TevrinDbContext db, Guid appId, CancellationToken cancellationToken) =>
+        db.AppPackAccess.CountAsync(g => g.AppId == appId && g.State == AppPackAccessState.Active, cancellationToken);
 
-    private static DeveloperAppDto ToDto(DeveloperApp a) =>
-        new(a.Id, a.Name, a.Description, a.WebsiteUrl, a.ClientId, a.Status, NoWorkflows, a.CreatedAt, a.LastUsedAt, a.Version);
+    private static DeveloperAppDto ToDto(DeveloperApp a, int workflows) =>
+        new(a.Id, a.Name, a.Description, a.WebsiteUrl, a.ClientId, a.Status, workflows, a.CreatedAt, a.LastUsedAt, a.Version);
 
-    private static DeveloperAppDetailDto ToDetail(DeveloperApp a, DeveloperAppUrlOptions urls) =>
-        new(a.Id, a.Name, a.Description, a.WebsiteUrl, a.ClientId, a.Status, NoWorkflows, a.CreatedAt, a.LastUsedAt, a.Version, urls.Endpoints());
+    private static DeveloperAppDetailDto ToDetail(DeveloperApp a, DeveloperAppUrlOptions urls, int workflows) =>
+        new(a.Id, a.Name, a.Description, a.WebsiteUrl, a.ClientId, a.Status, workflows, a.CreatedAt, a.LastUsedAt, a.Version, urls.Endpoints());
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Developer app {AppId} created")]
     private static partial void LogCreated(ILogger logger, Guid appId);

@@ -106,7 +106,9 @@ public sealed partial class GateTimerService(TevrinDbContext db, JobEnqueuer job
 /// deliveries (FR-49), every <see cref="NotificationOptions.GateSweepInterval"/> it runs the gate timers (FR-15), and every
 /// <see cref="NotificationOptions.DatabaseExpirySweepInterval"/> it queues the database expiry sweep job (FR-155), and every
 /// <see cref="NotificationOptions.ConnectionExpirySweepInterval"/> it warns of Jira and Linear tokens about to expire (FR-165).
-/// Every pass it also queues due pipeline schedule fires (FR-336), and hourly it deletes expired webhook deliveries (FR-337).
+/// Every pass it also queues due pipeline schedule fires (FR-336) and retries due app webhook deliveries (FR-498), hourly it
+/// deletes expired webhook deliveries (FR-337, and FR-498's after 30 days),
+/// and daily app idempotency keys past their 24 hours (FR-492).
 /// Tests turn the loop off (<c>Notifications:SweepEnabled=false</c>) and call the steps directly.
 /// </summary>
 public sealed partial class NotificationSweeper(
@@ -128,6 +130,22 @@ public sealed partial class NotificationSweeper(
             .DeliverDueAsync(null, _options.SweepBatchSize, cancellationToken);
     }
 
+    /// <summary>FR-498, §4.114, D-1.0.0-64: queues due app webhook retries as jobs (never sends here, so a slow receiver
+    /// can't hold up the other sweeps); returns how many were queued.</summary>
+    public async Task<int> QueueDueAppWebhookDeliveriesAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<Tevrin.Platform.Apps.AppWebhookDispatcher>()
+            .QueueDueAsync(_options.SweepBatchSize, cancellationToken);
+    }
+
+    /// <summary>FR-498, §4.114: deletes app webhook deliveries past their 30 days; returns how many.</summary>
+    public async Task<int> PruneAppWebhookDeliveriesAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<Tevrin.Platform.Apps.AppWebhookDispatcher>().PruneAsync(cancellationToken);
+    }
+
     /// <summary>One gate-timer pass; returns how many gates changed.</summary>
     public async Task<int> RunGateTimersAsync(CancellationToken cancellationToken)
     {
@@ -147,6 +165,16 @@ public sealed partial class NotificationSweeper(
     {
         await using var scope = scopes.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<PipelineWebhooks>().PruneDeliveriesAsync(cancellationToken);
+    }
+
+    /// <summary>How often expired idempotency keys are deleted (FR-492, §4.113: daily).</summary>
+    public static readonly TimeSpan IdempotencyKeyPruneInterval = TimeSpan.FromDays(1);
+
+    /// <summary>FR-492, §4.113: deletes app idempotency keys older than 24 hours; returns how many.</summary>
+    public async Task<int> PruneIdempotencyKeysAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<Tevrin.Platform.Runs.AppRunMaintenance>().PruneIdempotencyKeysAsync(cancellationToken);
     }
 
     /// <summary>FR-165: one tracker connection expiry pass; returns how many connections' owners were warned.</summary>
@@ -186,17 +214,26 @@ public sealed partial class NotificationSweeper(
         DateTimeOffset? lastDatabaseSweep = null;
         DateTimeOffset? lastConnectionSweep = null;
         DateTimeOffset? lastDeliveryPrune = null;
+        DateTimeOffset? lastKeyPrune = null;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
                 await RetryDueDeliveriesAsync(stoppingToken);
+                await QueueDueAppWebhookDeliveriesAsync(stoppingToken);
                 await QueueDueScheduleFiresAsync(stoppingToken);
                 var now = time.GetUtcNow();
                 if (lastDeliveryPrune is null || now - lastDeliveryPrune >= WebhookDeliveryPruneInterval)
                 {
                     await PruneWebhookDeliveriesAsync(stoppingToken);
+                    await PruneAppWebhookDeliveriesAsync(stoppingToken);
                     lastDeliveryPrune = now;
+                }
+
+                if (lastKeyPrune is null || now - lastKeyPrune >= IdempotencyKeyPruneInterval)
+                {
+                    await PruneIdempotencyKeysAsync(stoppingToken);
+                    lastKeyPrune = now;
                 }
 
                 if (lastGateSweep is null || now - lastGateSweep >= _options.GateSweepInterval)

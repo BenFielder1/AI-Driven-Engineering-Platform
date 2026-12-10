@@ -87,6 +87,19 @@ public static class ApiProblems
 
     public static ProblemHttpResult Of(string code, string title) => FromError(new DomainError(code, title));
 
+    /// <summary>
+    /// As <see cref="FromError(DomainError)"/> with the status <paramref name="statusCode"/> instead of the table's, for a
+    /// route whose spec row gives a code another status (FR-483: <c>LINK_USED → 410</c> on the verification link, where the
+    /// approval links keep 409).
+    /// </summary>
+    public static ProblemHttpResult FromError(DomainError error, int statusCode)
+    {
+        var problem = FromError(error);
+        problem.ProblemDetails.Status = statusCode;
+        problem.ProblemDetails.Type = null; // re-derived from the new status
+        return TypedResults.Problem(problem.ProblemDetails);
+    }
+
     /// <summary>501 for an endpoint whose contract is committed but whose behaviour isn't built yet.</summary>
     public static ProblemHttpResult NotImplemented(string title = "This endpoint is not implemented yet.") =>
         TypedResults.Problem(
@@ -203,7 +216,7 @@ public static class ApiProblems
     /// <summary>
     /// 400 <c>VALIDATION</c> from a domain validation error: its details read <c>"field: message"</c>, and an error that
     /// names one <see cref="DomainError.Field"/> (and has no details for it) lists its message under that field, as
-    /// <see cref="FromError"/> does.
+    /// <see cref="FromError(DomainError)"/> does.
     /// </summary>
     public static ValidationProblem Validation(DomainError error)
     {

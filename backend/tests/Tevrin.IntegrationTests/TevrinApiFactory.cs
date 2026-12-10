@@ -32,6 +32,9 @@ public sealed class TevrinApiFactory : WebApplicationFactory<Program>, IAsyncLif
     /// <summary>Requests go to https://localhost so Secure cookies round-trip like in a browser.</summary>
     public static readonly Uri BaseUri = new("https://localhost");
 
+    /// <summary>FR-499: run the live relay listener (LISTEN tevrin_live) in this host; off by default, as each holds a connection.</summary>
+    public bool LiveRelayEnabled { get; init; }
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder(PostgresImage).Build();
     private readonly string _keysPath = Path.Combine(Path.GetTempPath(), "tevrin-tests-keys", Guid.NewGuid().ToString("N"));
 
@@ -60,6 +63,8 @@ public sealed class TevrinApiFactory : WebApplicationFactory<Program>, IAsyncLif
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting($"ConnectionStrings:{DependencyInjection.ConnectionStringName}", ConnectionString);
+        // FR-499: each host's relay listener holds a database connection; off unless a test opts in.
+        builder.UseSetting("Live:Relay:Enabled", LiveRelayEnabled ? "true" : "false");
         builder.UseSetting(DataProtectionSetup.KeysPathKey, _keysPath);
         builder.UseSetting("Workspaces:Root", WorkspacesRoot);
         builder.UseSetting("GitHub:ApiBaseUrl", UnreachableGitHubApi);

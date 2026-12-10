@@ -202,6 +202,7 @@ internal static class ActivitySummary
             EventTypes.ReleaseAwaitingMerge => $"Release {Get("tag") ?? Get("version") ?? "?"} awaits a merge on {Domain.GitHosts.GitHostNames.Display(Get("provider"))}",
             EventTypes.ReleaseMergedExternally => $"Release {Get("tag") ?? Get("version") ?? "?"} merged on {Domain.GitHosts.GitHostNames.Display(Get("provider"))}",
             EventTypes.RunStarted => $"{Get("agent") ?? "Agent"} run started on {Get("model") ?? "?"}",
+            EventTypes.AppRunStarted => $"App run of {Get("pipelineId") ?? "?"} {Get("version") ?? ""} started for subject {Get("subject") ?? "?"}",
             EventTypes.RunCompleted => $"{Get("agent") ?? "Agent"} run completed ({Get("inputTokens") ?? "?"} in / {Get("outputTokens") ?? "?"} out tokens)",
             EventTypes.RunFailed => $"{Get("agent") ?? "Agent"} run failed: {Get("errorCode") ?? "error"}",
             EventTypes.BudgetExceeded => $"{Get("agent") ?? "Agent"} run refused: token budget used up",

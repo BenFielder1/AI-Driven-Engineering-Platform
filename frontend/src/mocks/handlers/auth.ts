@@ -24,7 +24,16 @@ export const authDb = {
   xsrfCounter: 0,
   /** XSRF values the "server" accepts (the latest issued one). */
   validXsrf: null as string | null,
+  /** FR-483: SMTP is configured, so an account can ask for a verification link (`AuthProvidersDto.emailVerification`). */
+  emailVerification: false,
+  /** FR-483: verification links sent today per user id (the cap is 5, then 429 RATE_LIMITED). */
+  verificationRequests: new Map<string, number>(),
+  /** FR-483, D-1.0.0-61: verification tokens a test hands out: who they verify and whether they're still usable. */
+  verificationTokens: new Map<string, { userId: string; state: 'valid' | 'used' | 'expired' }>(),
 }
+
+/** FR-483: links a day before POST /api/auth/verify-email answers 429. */
+export const VERIFICATION_LINKS_PER_DAY = 5
 
 let idCounter = 0
 export const nextId = () => {
@@ -41,12 +50,15 @@ export function resetAuthDb() {
   authDb.tokens = []
   authDb.xsrfCounter = 0
   authDb.validXsrf = null
+  authDb.emailVerification = false
+  authDb.verificationRequests = new Map()
+  authDb.verificationTokens = new Map()
   document.cookie = `${XSRF_COOKIE}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
 }
 
 function toDto(stored: StoredUser): User {
-  const { id, email, name, systemRole, avatarUrl, githubLinked, commitCreditOptOut } = stored
-  return { id, email, name, systemRole, avatarUrl, githubLinked, commitCreditOptOut }
+  const { id, email, name, systemRole, avatarUrl, githubLinked, commitCreditOptOut, emailVerified } = stored
+  return { id, email, name, systemRole, avatarUrl, githubLinked, commitCreditOptOut, emailVerified: emailVerified === true }
 }
 
 export function seedUser(overrides: Partial<StoredUser> = {}): User {
@@ -118,7 +130,50 @@ export const authHandlers = [
       githubMode: authDb.githubMode,
       gitlab: authDb.gitlabSignIn,
       bitbucket: authDb.bitbucketSignIn,
+      emailVerification: authDb.emailVerification,
     })),
+
+  // FR-483: ask for a verification link (202), as AuthEndpoints answers it.
+  http.post('*/api/auth/verify-email', ({ request }) => {
+    const rejected = antiforgeryFailure(request)
+    if (rejected) {
+      return rejected
+    }
+    const user = currentUser()
+    if (!user) {
+      return unauthenticated()
+    }
+    if (user.emailVerified === true || !authDb.emailVerification) {
+      return problem(409, 'CONFLICT', user.emailVerified === true ? 'The email is already verified.' : 'Email is not configured.')
+    }
+    const sent = authDb.verificationRequests.get(user.id) ?? 0
+    if (sent >= VERIFICATION_LINKS_PER_DAY) {
+      return problem(429, 'RATE_LIMITED', 'Too many verification links today.')
+    }
+    authDb.verificationRequests.set(user.id, sent + 1)
+    return new HttpResponse(null, { status: 202 })
+  }),
+
+  // FR-483, D-1.0.0-61: confirm a link's token (anonymous): 204, 404 unknown, 410 LINK_USED / LINK_EXPIRED.
+  http.post('*/api/auth/verify-email/confirm', async ({ request }) => {
+    const body = (await request.json()) as Schemas['ConfirmEmailVerificationRequest']
+    const link = body.token ? authDb.verificationTokens.get(body.token) : undefined
+    if (!link) {
+      return problem(404, 'NOT_FOUND', 'The verification link was not found.')
+    }
+    if (link.state === 'used') {
+      return problem(410, 'LINK_USED', 'The verification link was already used.')
+    }
+    if (link.state === 'expired') {
+      return problem(410, 'LINK_EXPIRED', 'The verification link has expired.')
+    }
+    link.state = 'used'
+    const user = authDb.users.find((u) => u.id === link.userId)
+    if (user) {
+      user.emailVerified = true
+    }
+    return new HttpResponse(null, { status: 204 })
+  }),
 
   http.get('*/api/auth/me', () => {
     const user = currentUser()

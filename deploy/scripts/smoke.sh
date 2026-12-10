@@ -10,12 +10,16 @@
 #   5. GET /api/health/ready  -> 200 (via the web server's /api proxy: DB reachable, migrations applied)
 #   6. the auth host on AUTH_URL (default http://localhost:8081): smoke-auth.sh (health, discovery issuer ==
 #      AUTH_ISSUER, default AUTH_URL + "/", as in overlays/local/auth-config-local.yaml; FR-478)
+#   7. the consumer API on CONSUMER_URL (default http://localhost:8082): smoke-consumer.sh (health, and /v1/workflows
+#      without a token is 401 with WWW-Authenticate: Bearer; FR-501). Its opt-in quick-start mode runs when
+#      SMOKE_CONSUMER_CLIENT_ID is set (see smoke-consumer.sh).
 # Each check retries for up to SMOKE_TIMEOUT seconds (default 60).
 set -euo pipefail
 BASE_URL="${BASE_URL:-http://localhost:${APP_PORT:-8080}}"
 TIMEOUT="${SMOKE_TIMEOUT:-60}"
 AUTH_URL="${AUTH_URL:-http://localhost:${AUTH_PORT:-8081}}"
 AUTH_ISSUER="${AUTH_ISSUER:-$AUTH_URL/}"
+CONSUMER_URL="${CONSUMER_URL:-http://localhost:${CONSUMER_PORT:-8082}}"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/tevrin-smoke.XXXXXX")"
 cleanup() { [[ -n "${WORK:-}" && -d "$WORK" && "$WORK" == *tevrin-smoke.* ]] && rm -rf -- "$WORK"; }
@@ -70,9 +74,11 @@ check "App route + FR-99 headers" "/login" '200' '' \
 check "Dynamic route" "/projects/00000000-0000-0000-0000-000000000000" '200' '<html' || fail=1
 check "API readiness (via proxy)" "/api/health/ready" '200' '"status"' || fail=1
 SMOKE_TIMEOUT="$TIMEOUT" bash "$(dirname "${BASH_SOURCE[0]}")/smoke-auth.sh" "$AUTH_URL" "$AUTH_ISSUER" || fail=1
+SMOKE_TIMEOUT="$TIMEOUT" SMOKE_CONSUMER_AUTH_URL="${SMOKE_CONSUMER_AUTH_URL:-$AUTH_URL}" \
+  bash "$(dirname "${BASH_SOURCE[0]}")/smoke-consumer.sh" "$CONSUMER_URL" || fail=1
 
 if [[ $fail -ne 0 ]]; then
-  echo "Smoke test FAILED. Try: kubectl --context docker-desktop -n tevrin get pods,svc; ... logs deploy/web; ... logs deploy/api; ... logs deploy/auth" >&2
+  echo "Smoke test FAILED. Try: kubectl --context docker-desktop -n tevrin get pods,svc; ... logs deploy/web; ... logs deploy/api; ... logs deploy/auth; ... logs deploy/consumer-api" >&2
   exit 1
 fi
 echo "Smoke test passed: $BASE_URL"

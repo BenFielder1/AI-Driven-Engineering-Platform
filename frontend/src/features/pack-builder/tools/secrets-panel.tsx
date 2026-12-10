@@ -11,6 +11,7 @@ import type { PipelineAccess } from '../../../engine/run-control/access'
 import { Section } from '../../../engine/pages/run-states'
 import { errorMessage, isApiError, limitExceededMessage } from '../../../lib/errors'
 import { Loading } from '../builder-common'
+import { SecretProviderEditor } from './secret-provider-editor'
 import { secretNameProblem } from './tool-model'
 import { useConfirmSecretHosts, useDeletePackSecret, usePackSecrets, useSetPackSecret, type PackSecret } from './tools-api'
 
@@ -224,6 +225,7 @@ function SecretRow({ projectId, secret, owner }: { projectId: string; secret: Pa
         {isMissing(secret) && ' Their calls fail until an Owner sets a value.'}
       </p>
       <SecretHosts projectId={projectId} secret={secret} owner={owner} />
+      <SecretProviderEditor projectId={projectId} secret={secret} owner={owner} />
       {owner && !editing && (
         <div className="flex flex-wrap gap-2">
           <Button
@@ -287,7 +289,7 @@ function SecretRow({ projectId, secret, owner }: { projectId: string; secret: Pa
 }
 
 /**
- * FR-455: the pack's secrets, on the Tools page. Everyone sees the names and whether each has a value, with a warning
+ * FR-455, FR-522: the pack's secrets, on the Tools and Rules pages, with who provides each. Everyone sees the names and whether each has a value, with a warning
  * for names a tool uses that have none. Values are never shown; only an Owner sets, replaces or removes them.
  */
 export function SecretsPanel({ projectId, access }: { projectId: string; access: PipelineAccess }) {

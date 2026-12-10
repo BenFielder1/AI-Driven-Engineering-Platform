@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22, opened as #78) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22, merged in #78), then `build/tevrin-1.0.0-marketplace` (PR 6: M101–M105, from `main` e5cbf74, which includes the Next.js 16.5.0 security upgrade, #80) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as six build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -67,35 +67,35 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-476 | Apps pages | 3.4 | frontend | M100 | done | 1b6396d … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
 | FR-477 | Auth host hardening | 3.4 | backend | M99 | done | c05eaa9 … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
 | FR-478 | Run and deploy the auth host | 3.4 | deploy + CI | M99 | done | c05eaa9 … bb847f4, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47698695022) |
-| FR-479 | Publish a version | 3.5 | backend + data | M101 | todo | |
-| FR-480 | Listing | 3.5 | backend + frontend + data | M101 | todo | |
-| FR-481 | Withdraw | 3.5 | backend | M101 | todo | |
-| FR-482 | Private invite list | 3.5 | backend + frontend + data | M101 | todo | |
-| FR-483 | Verified email | 3.5 | backend + frontend | M101 | todo | |
-| FR-484 | Official packs in the marketplace | 3.5 | backend | M101 | todo | |
-| FR-485 | Marketplace pages | 3.5 | frontend | M101 | todo | |
-| FR-486 | Request access | 3.5 | backend + data | M102 | todo | |
-| FR-487 | Remove, block and unblock | 3.5 | backend | M102 | todo | |
-| FR-488 | Publisher's view | 3.5 | backend + frontend | M102 | todo | |
-| FR-489 | The consumer host | 3.6 | backend | M103 | todo | |
-| FR-490 | Authorisation | 3.6 | backend | M103 | todo | |
-| FR-491 | Discover | 3.6 | backend | M103 | todo | |
-| FR-492 | Start a run | 3.6 | backend + data | M103 | todo | |
-| FR-493 | Read runs | 3.6 | backend | M103 | todo | |
-| FR-494 | Act on runs | 3.6 | backend | M103 | todo | |
-| FR-495 | Errors and limits | 3.6 | backend | M103 | todo | |
-| FR-496 | Contract | 3.6 | backend + CI | M103 | todo | |
-| FR-497 | LLM binding for app runs | 3.6 | backend + frontend + data | M103 | todo | |
-| FR-498 | App webhooks | 3.6 | backend + frontend + data | M104 | todo | |
-| FR-499 | Live updates across hosts | 3.6 | backend | M103 | todo | |
-| FR-500 | App runs in Tevrin | 3.6 | frontend + backend | M104 | todo | |
-| FR-501 | Run and deploy the consumer host | 3.6 | deploy + CI | M103 | todo | |
-| FR-502 | Host boundaries | 3.6 | backend | M103 | todo | |
-| FR-503 | Integration guide | 3.7 | docs | M105 | todo | |
-| FR-504 | API and auth reference | 3.7 | docs + CI | M105 | todo | |
-| FR-505 | Builder and marketplace guides | 3.7 | docs | M105 | todo | |
-| FR-506 | Architecture and operations | 3.7 | docs + deploy | M105 | todo | |
-| FR-507 | Sample app | 3.7 | docs | M105 | todo | |
+| FR-479 | Publish a version | 3.5 | backend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-480 | Listing | 3.5 | backend + frontend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-481 | Withdraw | 3.5 | backend | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-482 | Private invite list | 3.5 | backend + frontend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-483 | Verified email | 3.5 | backend + frontend | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-484 | Official packs in the marketplace | 3.5 | backend | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-485 | Marketplace pages | 3.5 | frontend | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-486 | Request access | 3.5 | backend + data | M102 | done | fed33adf … af88a51d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785) |
+| FR-487 | Remove, block and unblock | 3.5 | backend | M102 | done | fed33adf … af88a51d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785) |
+| FR-488 | Publisher's view | 3.5 | backend + frontend | M102 | done | fed33adf … af88a51d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785) |
+| FR-489 | The consumer host | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-490 | Authorisation | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-491 | Discover | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-492 | Start a run | 3.6 | backend + data | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-493 | Read runs | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-494 | Act on runs | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-495 | Errors and limits | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-496 | Contract | 3.6 | backend + CI | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-497 | LLM binding for app runs | 3.6 | backend + frontend + data | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-498 | App webhooks | 3.6 | backend + frontend + data | M104 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-499 | Live updates across hosts | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-500 | App runs in Tevrin | 3.6 | frontend + backend | M104 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-501 | Run and deploy the consumer host | 3.6 | deploy + CI | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-502 | Host boundaries | 3.6 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-503 | Integration guide | 3.7 | docs | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-504 | API and auth reference | 3.7 | docs + CI | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-505 | Builder and marketplace guides | 3.7 | docs | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-506 | Architecture and operations | 3.7 | docs + deploy | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
+| FR-507 | Sample app | 3.7 | docs | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
 | FR-508 | Release 1.0.0 | 3.7 | docs + deploy | M106 | todo | |
 | FR-509 | Inputs from the engine | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
 | FR-510 | Formula language | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
@@ -110,9 +110,9 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-519 | Old runs keep working | 3.8 | backend | M96 | done | db3269b + M97, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47668948491) |
 | FR-520 | Catalogue endpoint and docs | 3.8 | backend + frontend + docs | M94 | done | 0f37b06 … 8417d1d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47671257687) |
 | FR-521 | Safety of rules | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
-| FR-522 | Who provides a secret | 3.9 | backend + frontend + data | M101 | todo | |
-| FR-523 | A consumer's values | 3.9 | backend + frontend + data | M102 | todo | |
-| FR-524 | Using the right value | 3.9 | backend | M103 | todo | |
+| FR-522 | Who provides a secret | 3.9 | backend + frontend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
+| FR-523 | A consumer's values | 3.9 | backend + frontend + data | M102 | done | fed33adf … af88a51d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785) |
+| FR-524 | Using the right value | 3.9 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
 
 ## Phases
 **PR 1: Foundations** (`build/tevrin-1.0.0-foundations`)
@@ -175,7 +175,29 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
   - [x] b. Apps pages (reviewed: 0 Critical, 0 Major, 5 Minor, all fixed)
 - [x] Build PR 5 to `main`: #78 (opened 2026-12-06)
 
-**PR 6 and the release:** see SPEC §12 (M101–M106).
+**PR 6: Marketplace and consumer API** (`build/tevrin-1.0.0-marketplace`)
+
+- [x] M101 Publishing — FR-479–FR-485, FR-522 — c41400f8 … 499bbbc2 (+ 1b6e47f3, frontend Minors); CI green on 499bbbc2: [run 48298120514](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514)
+  - [x] 0. `Tevrin.Platform` and `Tevrin.Platform.Domain` (SPEC §9.2); the developer-app rules and store move there (no behaviour change) — c41400f8, reviewed (no findings), CI green: [run 48006869146](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48006869146)
+  - [x] a. Backend: versions, listings, withdraw, official listings, who provides a secret (reviewed: 0 Critical, 2 Major — a hash-prefix test, a never-published pack couldn't be deleted — and 4 Minor, all fixed)
+  - [x] b. Backend: invites, verified email, listing visibility (§4.108), marketplace browse (reviewed: 0 Critical, 1 Major — the verification token reached web logs; now in the URL fragment — and 5 Minor, all fixed)
+  - [x] c. Pages: marketplace, the Publish page, the Account email state, secret settings (reviewed: 0 Critical, 0 Major, 3 Minor, fixed in 1b6e47f3). CI fixes on the way: every publish returned 500 (an EF projection filtered after projecting), jsonb test queries, and the `rest` integration shard outgrew 22 minutes (Releases, GitLab and Bitbucket now a shard)
+- [x] M102 Access — FR-486–FR-488, FR-523 — fed33adf … af88a51d; CI green on a40fc0db: [run 48335742785](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785)
+  - [x] a. Backend: grants, scope permissions, block and unblock, revocation, the publisher's view, consumer secret values (reviewed: 0 Critical, 2 Major — a grant could race a withdraw; a listing made private kept access — and 4 Minor, all fixed; re-review 3 Minor, fixed or recorded in D-1.0.0-62)
+  - [x] b. Pages: Use in an app, the app's Access page with secret values, Apps with access (reviewed: 0 Critical, 0 Major, 3 Minor, fixed). CI fixes: a timestamp compared past PostgreSQL's microseconds; the Projects integration tests got their own shard
+- [x] M103 Consumer host — FR-489–FR-497, FR-499, FR-501, FR-502, FR-524 — CI green on b98effe0: [run 48395682203](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203) (every job passed; the frontend job's post-step cache save was cancelled)
+  - [x] a. The host: token validation, the §4.111 decision, discover, `consumer-api.json`, host boundaries — 06137f19 + 7d86ad3a (reviewed: 1 Critical — every valid token got 401 — and 4 Minor, all fixed); CI green on a40fc0db
+  - [x] c. Deploy: Kubernetes, Railway behind `CONSUMER_ENABLED`, deploy order and smoke, a CI image smoke — 1af014eb + 17333db5 (reviewed: 0 Critical, 2 Major — a broken line continuation in smoke.sh; a failed domain listing passed — and 2 Minor, fixed or recorded in D-1.0.0-63)
+  - [x] b. Runs: start, read, act, workspaces, idempotency, quotas, the LLM binding, secrets, the live relay — 65eb2718 + cb2fbd61 + 77bc2519 (reviewed: 1 Critical — app owners could read a publisher's prompts through `api` — 2 Major — a second run for one idempotency key; a turned-off provider accepted — and 9 Minor, all fixed; re-review 3 Minor, fixed in M104a). CI fixes: the live listener's connection per test host exhausted PostgreSQL (off in test hosts); consumer statuses are derived (`waiting_on_gate`), found by the FR-503 test (e6954268)
+  - [x] d. Pages: the app's LLM binding — fdfc87a5 + 75dd8bbc (reviewed: 0 Critical, 0 Major, 4 Minor, fixed; D-1.0.0-68)
+- [x] M104 App runs and webhooks — FR-498, FR-500 — CI green on b98effe0
+  - [x] a. Webhooks backend: signed deliveries, retries, SSRF per attempt, test and rotate; gate handler and payload hidden from non-publishers, including `gateUpdated` — 3a7a2f95 + 41710cb4 + 85139b61 + 90c032e2 (reviewed: 0 Critical, 1 Major — sends blocked the shared sweeper — fixed; re-review 1 Major — a retrying ping blocked tests for hours — fixed; D-1.0.0-64)
+  - [x] b. App runs pages: runs with filters and paging, workspaces, a run's detail with hidden pack content, cancel, gate decisions — 62b55797 + 4c7e18af (reviewed: 0 Critical, 1 Major — a slow paging test — and 4 Minor, fixed)
+  - [x] c. Webhooks page — 4183b303 + 4e476c17 (reviewed: 0 Critical, 0 Major, 4 Minor, fixed)
+- [x] M105 Docs — FR-503–FR-507 — 34978e8b, the guide flow as an integration test and the snippet check (e6954268, b98effe0), the audit's gaps (fcdae5e0: FR-489 and FR-499 tests, D-1.0.0-69). Audit: 27 Done, 5 Partial, 0 Missing, the Partials closed or recorded in D-1.0.0-69
+- [x] Build PR 6 to `main` — head fcdae5e0 green: [run 48417731730](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48417731730)
+
+**Release:** M106 (SPEC §12), on Ben's confirmation.
 
 ## Decisions
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
@@ -254,13 +276,26 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-06 — M99 CI fixes: discovery advertised `token_endpoint` and `jwks_uri` built from the request host; they (and `registration_endpoint`) are now built from `Auth:Issuer`, as FR-468 requires, while the endpoints still match on their paths. The token response now carries `scope` when scopes were requested (§4.110, §6) — Claude
 - 2026-12-06 — M100a: the developer-app rules (`DeveloperAppRules`, `InitialAccessTokenRules`, `ClientRegistrationRules`) live in `Tevrin.Domain/Apps` until `Tevrin.Platform.Domain` exists, and the writes shared by `api` and `auth` in `Tevrin.Infrastructure/Persistence/Apps/DeveloperAppStore.cs`. An app is linked to its OpenIddict client by `client_id` (no foreign key). The 5-token limit counts unused, unexpired initial access tokens. A registration past the 20-app limit or with a duplicate name gets 400 `invalid_client_metadata`. `developer_apps.last_used_at` (5-minute resolution) and `initial_access_tokens.created_at` are additions to §5. `workflowCount` is 0 until M102. Endpoint URLs are on the app detail and initial-access-token responses. `App:AuthBaseUrl` and `App:ConsumerBaseUrl` are new `api` settings — Claude
 
+- 2026-12-08 — M101a: a published snapshot keeps its pipeline ids as keys (compiled with `slug: null`), so the publish hash equals the draft hash and the unchanged-content `CONFLICT` works; `<slug>.<key>` is derived for the listing and in M103 (SPEC §4.105 row 3 to update). The snapshot gets `secrets: [{name, description, providedBy}]` only when the pack has secrets, so existing hashes don't change. A used secret with no value blocks publishing unless it is `consumer`. A new version must be greater than every published and withdrawn version; the unchanged check compares with the latest published one. A slug whose `pack:<slug>` scope exists is `PACK_SLUG_TAKEN`. The first publish creates the listing private and listed; PUT works before the first publish; PUT `status: withdrawn` is 400; withdraw before the first publish is 409; restore sets the listing to unlisted. Deleting an engine project with a listed or unlisted listing is 409 `CONFLICT`. Official packs: an idempotent start-up sync (advisory lock) inserts each official pack's row, public listed listing and `pack:<id>` scope; their version is the product version, read at request time (no `pack_versions` rows); admins unlist through `GET /api/admin/official-packs` and `POST …/{slug}/unlist|list`. Withdraw calls an `IPackAccessRevocation` seam that M102 fills; M103 checks versions with `PackVersionResolver` at run start — Claude — SPEC updated: D-1.0.0-60, D-1.0.0-65 (§4.105, §6)
+
+- 2026-12-08 — M101b: invite and verification emails go out from background jobs (`email_verification`, `pack_invite_notice`); the verification token is made inside the job, so the plain token is never stored; its link is the web page `/verify-email#token=` (D-1.0.0-61). `POST …/pack/invites` takes `{emails: []}` and returns the list; addresses are stored trimmed as typed; a notice goes only to new addresses, and only once the pack has a slug. `POST /api/auth/verify-email` is 202, or 409 `CONFLICT` when already verified or SMTP isn't configured (`AuthProvidersDto.emailVerification` tells the UI); confirm is anonymous, 204, 404 for an unknown token, 410 `LINK_USED`/`LINK_EXPIRED` (approval links keep `LINK_USED` → 409). Admins verify through `POST /api/admin/users/{id}/verify-email` (browser session). Invite audit events have no project, so Viewers don't see invited addresses. A user pack with no published version is hidden from the marketplace; official packs' detail lists no hosts (they reach market data through host adapters). Browse narrows candidates in SQL and decides visibility with the one §4.108 function in memory. New settings: `Auth:RateLimits:MarketplaceSearchPerMinute` (120), `VerifyEmailPerMinute` (3), `VerifyEmailConfirmPerMinute` (10, per IP) — Claude — SPEC updated: D-1.0.0-61, D-1.0.0-66 (§5, §6)
+
+- 2026-12-09 — M102a: an access request checks, in order: not visible → 404, blocked → 403 `ACCESS_BLOCKED`, already active → 200 (even when unlisted), unlisted → 409 `PACK_NOT_LISTED`, over 50 → 409 `LIMIT_EXCEEDED`. Repeated remove and block are no-ops; a forbidden §4.109 transition is 409 `CONFLICT`; unblock leaves the grant `removed`. The publisher's view lists grants in every state; run counts are zero until M103 makes app runs. A consumer secret can be set while the grant is in any state; its hosts come from the latest published version and `confirmHosts` must equal them exactly. Values use the Data Protection purpose `Tevrin.Secrets.AppPackSecret`. Access audit events have no project. Withdraw revokes every active grant; removing an invite revokes only apps whose owner no longer sees the listing; restore leaves grants revoked. Review fix: an app also loses access when its owner can no longer see the listing (a listing turned private), and `IAppAccessReader` checks visibility for the consumer API; consumer secret values are at least 8 characters and are managed only while the owner sees the listing. Withdrawing the last published version (not the pack) revokes no grants, but the consumer check refuses them because the listing is then hidden. Nothing can clear `EmailConfirmed` (no email change or account deletion), so the loses-verification path can't occur yet — Claude — SPEC updated: yes (D-1.0.0-62, §4.109, §6)
+
+- 2026-12-09 — M103a/c: the consumer host's §4.111 challenges: no token → bare `Bearer`; an invalid token and `APP_DISABLED` → `error="invalid_token"`; `INSUFFICIENT_SCOPE` and `ACCESS_REVOKED` → `error="insufficient_scope", scope="pack:<slug>"`. Unauthenticated `/v1` calls are rate-limited per IP; 413 maps to `VALIDATION`; an unknown or unpublished `?version=` is 404; discover reports each secret's `state` beside `set`; responses are `no-store`; ready means the database and the official definitions loaded. Settings: `Auth:MetadataAddress`, `Auth:AllowHttpMetadata`, `Consumer:Limits:RequestsPerMinute` (120). Deploy: D-1.0.0-63 — Claude — SPEC updated: D-1.0.0-63, D-1.0.0-67
+
+- 2026-12-09 — M103d: the app's name stays editable on the app overview rather than on `/apps/{appId}/settings` (§7 lists it on Settings); Settings holds the LLM binding. The LLM section and its link show only to the owner (admins can read the overview, `/llm` is owner-only) — Claude — SPEC updated: D-1.0.0-68 (§7)
+
 ## Manual checks (Ben)
 
 - PR 5, after the merge: set the GitHub environment variable `AUTH_ENABLED=true` on `preview`, run Deploy for `preview`, and check its job summary (auth deployed between api and web, the discovery `issuer` smoke test). Then the same for `production` when you choose.
 - Production `api`: `railway variable set App__AuthBaseUrl=https://auth.tevrin.dev App__ConsumerBaseUrl=https://api.tevrin.dev --service api --environment production --skip-deploys` (preview's were set to the production URLs by mistake; Claude corrected preview on 2026-12-06).
 - Preview `web` move to `tevrin.benfielder.com` (D-1.0.0-55, `deploy/railway/README.md` step 9): `App__PublicBaseUrl` and `RAILWAY_WEB_URL` on preview are still `https://aide.benfielder.com`.
+- Consumer API, after PR 6 merges (`deploy/railway/README.md` step 10): `TEVRIN_CONSUMER_ENABLED=true railway config apply` per environment, set `Auth__Issuer`/`Auth__ConsumerAudience` on `consumer-api`, add `api.tevrin.benfielder.com`/`api.tevrin.dev` and their CNAMEs, then set `CONSUMER_ENABLED=true` (and optionally the `SMOKE_CONSUMER_*` quick-start settings on preview).
 - Register an app at `/apps/new` on preview, request a token with the snippet on its page, and register a second app through `/connect/register` with an initial access token (the E2E spec for this is a follow-up).
 - The first preview deploy after PR 1 merges: check the reusable deploy workflow runs as before (drift check, api then web, smoke test); the first production release after it: check the approval prompt appears.
+- After PR 6 on preview: publish a user pack, list it publicly, request access from a second account's app, set the LLM binding and a consumer secret, start a run with `examples/consumer-app` (`node run.mjs` with its env vars; it should exit 0 after approving the gate), watch it on `/apps/{id}/runs/{runId}` update live, and add a webhook (`/apps/{id}/webhooks`) pointing at a request bin: send a test, then check a `gate.pending` delivery verifies with the guide's snippet.
+- Docker Desktop redeploy and smoke test after PR 6 (migrations M101Publishing, M101Invites, M101InviteNotices, M102Access, M103AppRuns, M103AppRunCounter, M104AppWebhooks; `consumer-api` on http://localhost:8082, `deploy/scripts/smoke-consumer.sh http://localhost:8082`).
 - Docker Desktop redeploy and smoke test after PR 1 (no behaviour change expected; `web` footer shows 1.0.0).
 - After PR 2 on preview: an SDLC project with coach or careers runs shows the moved-runs notice and its runs appear under the new engine project (§4.102); create an engine project from each official pack; start a run, decide a gate from `/gates` and from the run page; check the run graph in a real browser (fan-out lanes aligned, dark theme, Graph/List toggle, keyboard on the list); `/engine` pages send `X-Robots-Tag: noindex`.
 - Docker Desktop redeploy and smoke test after PR 2 (the M86 migration and the start-up move run on the local database).

@@ -45,6 +45,37 @@ public sealed class PackImportTests
     }
 
     [Fact]
+    public void FR522_4_104_secret_declarations_round_trip_through_an_export_with_the_same_hash_and_no_value()
+    {
+        var content = RoundTripContent with
+        {
+            Secrets = [new UserPackSecret("ACME_KEY", "Your \"Acme\" key", UserPackSecretProvider.Consumer), new UserPackSecret("BASE", null, UserPackSecretProvider.Publisher)],
+            SecretNames = ["ACME_KEY", "BASE"],
+        };
+        var original = UserPackCompiler.Compile(content, null, Official, TestContext.Current.CancellationToken);
+
+        var files = PackArchive.ReadZip("pack.zip", PackExport.Write("Triage pack", content));
+        var plan = PackImportPlanner.Plan(UserPackContent.Empty, PackImportReader.Read(files), TestContext.Current.CancellationToken);
+
+        Assert.Empty(plan.Problems);
+        Assert.Equal(content.Secrets, plan.Merged.Secrets);
+        var imported = UserPackCompiler.Compile(plan.Merged, null, Official, TestContext.Current.CancellationToken);
+        Assert.Equal(original.Snapshot!.ContentHash, imported.Snapshot!.ContentHash);
+        Assert.Contains("provided_by: consumer", PackExport.Files("Triage pack", content).Single(f => f.Path == "tevrin-pack.yaml").Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FR522_a_bad_secret_declaration_in_the_manifest_is_a_problem()
+    {
+        var files = PackArchive.ReadZip("pack.zip", PackExport.Write("Triage pack", RoundTripContent with
+        {
+            Secrets = [new UserPackSecret("OK", new string('d', 1_001), UserPackSecretProvider.Either)],
+        }));
+
+        Assert.Contains(PackImportReader.Read(files).Problems, p => p.Message.StartsWith("secrets.OK.description:", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void FR462_the_export_is_deterministic_sorted_and_has_the_FR_462_layout()
     {
         var first = PackExport.Write("Triage pack", Content);

@@ -114,3 +114,14 @@ export function ruleTestErrorMessage(error: unknown): string {
   }
   return errorMessage(error);
 }
+
+/**
+ * FR-522: the copy of a refused "who provides it" change. 409 CONFLICT lists in `details` the data sources whose base
+ * address is the secret (it must stay the publisher's); anything else is the code's usual copy in that context.
+ */
+export function secretProviderErrorMessage(error: unknown, name: string): string {
+  if (error instanceof ApiError && error.errorCode === "CONFLICT" && error.details.length > 0) {
+    return `${name} is the base address of ${error.details.join(", ")}, so only the publisher can provide it.`;
+  }
+  return errorMessage(error, "packSecretProvider");
+}

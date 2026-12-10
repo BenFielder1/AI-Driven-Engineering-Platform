@@ -19,11 +19,12 @@ import { useDocumentTitle } from '../../lib/use-document-title'
 import { cn } from '../../lib/utils'
 import { AppDetailsForm } from './app-details-form'
 import { appStatusLabels, appStatusTones, SECRET_ENV_VAR, tokenRequestSnippet } from './app-rules'
-import { appKeys, useApp, useDeleteApp, useRotateAppSecret, useSetAppStatus, type DeveloperAppDetail, type DeveloperAppSecret } from './apps-api'
+import { appKeys, useApp, useApps, useDeleteApp, useRotateAppSecret, useSetAppStatus, type DeveloperAppDetail, type DeveloperAppSecret } from './apps-api'
 import { CopyField, ShownOnce } from './copy-field'
+import { AppLlmStatus } from './app-llm-status'
 import { InitialAccessTokenPanel } from './initial-access-token-panel'
 
-function AppNotFound() {
+export function AppNotFound() {
   useDocumentTitle('App not found')
   return (
     <EmptyState
@@ -74,7 +75,7 @@ function ConnectSection({ app }: { app: DeveloperAppDetail }) {
         hint={
           <>
             Set <code className="font-mono">{SECRET_ENV_VAR}</code> to the client secret first. To call a workflow, add{' '}
-            <code className="font-mono">--data &apos;scope=scp:pack:&lt;workflow&gt;&apos;</code> once the app has access to
+            <code className="font-mono">--data &apos;scope=pack:&lt;workflow&gt;&apos;</code> once the app has access to
             it.
           </>
         }
@@ -113,6 +114,8 @@ const confirmCopy: Record<PendingAction, { title: string; label: string; pending
  */
 export function AppDetailPage({ appId }: { appId: string }) {
   const app = useApp(appId)
+  // FR-497, FR-500: the LLM binding and the runs are owner-only (an admin may read another user's app): GET /api/apps lists only the caller's own.
+  const ownsApp = useApps().data?.some((a) => a.id === appId) === true
   const rotate = useRotateAppSecret(appId)
   const setStatus = useSetAppStatus(appId)
   const remove = useDeleteApp(appId)
@@ -220,6 +223,56 @@ export function AppDetailPage({ appId }: { appId: string }) {
         )}
 
         <ConnectSection app={current} />
+        {ownsApp && <AppLlmStatus appId={appId} />}
+        {ownsApp && (
+          // FR-500: the runs and workspaces are the owner's (the API answers 404 to anyone else, an admin included).
+          <section aria-labelledby="app-runs-link-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+            <h2 id="app-runs-link-title" className="text-lg">
+              Runs
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              The runs your software started through the consumer API, and the workspace each subject&apos;s runs live in.
+            </p>
+            <div>
+              <Link to="/apps/$appId/runs" params={{ appId }} className={buttonClasses('secondary')}>
+                Runs and workspaces
+              </Link>
+            </div>
+          </section>
+        )}
+        {ownsApp && (
+          // FR-498: webhooks are the owner's too.
+          <section aria-labelledby="app-webhooks-link-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+            <h2 id="app-webhooks-link-title" className="text-lg">
+              Webhooks
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Signed calls to your software when its runs start, end or wait at a gate, so it needn&apos;t poll.
+            </p>
+            <div>
+              <Link to="/apps/$appId/webhooks" params={{ appId }} className={buttonClasses('secondary')}>
+                Manage webhooks
+              </Link>
+            </div>
+          </section>
+        )}
+        <section aria-labelledby="app-workflows-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+          <h2 id="app-workflows-title" className="text-lg">
+            Workflows
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Request access from a workflow&apos;s page in the marketplace. The Access page lists what the app can use and
+            the values its workflows need from you.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/apps/$appId/access" params={{ appId }} className={buttonClasses('secondary')}>
+              Access and secrets
+            </Link>
+            <Link to="/marketplace" className={buttonClasses('ghost')}>
+              Browse the marketplace
+            </Link>
+          </div>
+        </section>
         <AppDetailsForm app={current} />
         <InitialAccessTokenPanel />
 

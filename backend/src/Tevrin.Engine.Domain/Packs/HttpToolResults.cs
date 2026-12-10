@@ -19,6 +19,10 @@ public sealed record HttpToolCallDetail(string Method, string Url, IReadOnlyDict
     public int Attempts { get; init; }
 
     public string? ErrorCode { get; init; }
+
+    /// <summary>FR-524 (1.0.0, M103): whose value each secret the call sent was (<c>publisher</c> or <c>consumer</c>), by
+    /// name; never a value. <c>null</c> when the call sent no secret.</summary>
+    public IReadOnlyDictionary<string, string>? SecretSources { get; init; }
 }
 
 /// <summary>

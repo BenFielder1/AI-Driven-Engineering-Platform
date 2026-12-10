@@ -1,0 +1,3720 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Tevrin consumer API",
+    "description": "Start and follow Tevrin workflows from your own software. Authenticate with an access token from the client credentials grant at the token URL, requesting each workflow's scope pack:<slug>.",
+    "version": "v1"
+  },
+  "paths": {
+    "/health/live": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Liveness: the process is up. No dependency checks.",
+        "operationId": "GetHealthLive",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness: the database is reachable, all EF Core migrations are applied and the official packs loaded.",
+        "operationId": "GetHealthReady",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workflows": {
+      "get": {
+        "tags": [
+          "Workflows"
+        ],
+        "summary": "FR-491: the workflows this app has active access to (an active grant, the pack not withdrawn, the listing still visible to the app's owner), in title order.",
+        "operationId": "ListWorkflows",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/workflows/{slug}": {
+      "get": {
+        "tags": [
+          "Workflows"
+        ],
+        "summary": "FR-491: one version of a workflow (the latest published, or ?version=): per pipeline its id, triggers, approval modes, inputs with their JSON Schemas, gates and outputs; and the secrets this app may or must provide, with their hosts and whether it has set them (never a value). 404 NOT_FOUND for a workflow the app has never had access to, or a version that isn't published.",
+        "operationId": "GetWorkflow",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/workflows/{slug}/runs": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-492: start a run in the subject's workspace (created on its first run) on the latest published version, or ?version in the body. Idempotency-Key (1–128 visible ASCII): the same key and body within 24 hours return the first run with 200 and Idempotency-Replayed: true; another body is 409 IDEMPOTENCY_CONFLICT. 400 INPUT_INVALID or VALIDATION; 409 PROVIDER_NOT_CONFIGURED (the app has no usable LLM binding), SECRET_REQUIRED (secrets[] names what to provide), PACK_VERSION_UNAVAILABLE, RUN_ALREADY_ACTIVE; 429 QUOTA_EXCEEDED (reason: activeRuns, dailyRuns or workspaces) with Retry-After.",
+        "operationId": "StartRun",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerRunDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerRunDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-493: this app's runs of the workflow, newest first, filtered by subject, status and pipeline id; cursor paging (limit 1–200, default 50).",
+        "operationId": "ListRuns",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pipeline",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerRunListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-493: one of this app's runs. 404 NOT_FOUND for a run that isn't in one of the app's workspaces.",
+        "operationId": "GetRun",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerRunDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}/stages": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-493: the run's stages with their state and times.",
+        "operationId": "GetRunStages",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PipelineStageDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}/timeline": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-493: the run's timeline, oldest first, cursor paging. An agent run shows its status, timings and output artifact only: never its prompt, model, tokens or tool requests.",
+        "operationId": "GetRunTimeline",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineTimelinePageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}/artifacts": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-493: the run's artifacts with their versions.",
+        "operationId": "GetRunArtifacts",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PipelineArtifactDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}/artifacts/{key}/versions/{version}": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-493: one artifact version with its content.",
+        "operationId": "GetRunArtifactVersion",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineArtifactVersionDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}/gates": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-493, FR-494: the run's gates, pending and decided, with who decided (app:<clientId> and its label for an app's decision).",
+        "operationId": "GetRunGates",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConsumerGateDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}/gates/{gateId}/approve": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-494: approve a pending gate ({ comment?, choice?, decidedBy? }; choice is a variant_select gate's variant). The run continues. 409 GATE_NOT_PENDING, RUN_NOT_ACTIVE; 400 VARIANT_CHOICE_INVALID or VALIDATION.",
+        "operationId": "ApproveRunGate",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "gateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DecideGateRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerGateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}/gates/{gateId}/reject": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-494: reject a pending gate ({ comment?, decidedBy? }); the stage's on_reject applies, or the run fails. 409 GATE_NOT_PENDING, RUN_NOT_ACTIVE; 400 INVALID_DECISION or VALIDATION.",
+        "operationId": "RejectRunGate",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "gateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DecideGateRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerGateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}/inputs/{artifactKey}": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-494: give an input the run is waiting on ({ value }), checked against its JSON Schema. 400 INPUT_INVALID; 409 RUN_NOT_ACTIVE.",
+        "operationId": "SubmitRunInput",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "artifactKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitRunInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerRunDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}/cancel": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-494: cancel the run (its pending gates and queued work end). 409 RUN_NOT_ACTIVE for a finished run.",
+        "operationId": "CancelRun",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumerRunDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    },
+    "/v1/runs/{runId}/outcomes": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-493: the run's outcome scores, filtered by agentRunId or by artifactKey (and version, variant).",
+        "operationId": "ListRunOutcomes",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "agentRunId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "artifactKey",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OutcomeScoreDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "FR-494: record an outcome score for the run (a declared metric or a free-form one with its target). 409 OUTCOME_TARGET_MISSING.",
+        "operationId": "CreateRunOutcome",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOutcomeScoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "UNAUTHENTICATED: no access token, or one that is expired or not for this API.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "APP_DISABLED, INSUFFICIENT_SCOPE (the token lacks pack:<slug>) or ACCESS_REVOKED (the app's access ended).",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 6750: Bearer, with error=\"invalid_token\", or error=\"insufficient_scope\" and the scope needed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the app has never had access to the workflow (an unknown workflow looks the same), or the version or run isn't there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests for this app; retry after Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the app may call again.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutcomeScoreDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [ ]
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgentRunStatus": {
+        "enum": [
+          "queued",
+          "running",
+          "succeeded",
+          "failed",
+          "cancelled",
+          null
+        ]
+      },
+      "ApprovalMode": {
+        "enum": [
+          "strict",
+          "advisory",
+          "autonomous"
+        ],
+        "description": "Project approval mode (§4.2)."
+      },
+      "ArtifactStatus": {
+        "enum": [
+          "draft",
+          "locked",
+          "rejected",
+          "superseded",
+          "invalidated",
+          "corrupted",
+          null
+        ]
+      },
+      "ConsumerGateDto": {
+        "required": [
+          "id",
+          "runId",
+          "type",
+          "title",
+          "stageId",
+          "status",
+          "artifactKey",
+          "artifactVersion",
+          "createdAt",
+          "decidedAt",
+          "decidedBy",
+          "decidedByLabel",
+          "comment",
+          "overdue",
+          "payload"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "stageId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/GateStatus"
+          },
+          "artifactKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "artifactVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decidedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedByLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "payload": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PipelineGatePayloadDto"
+              }
+            ]
+          }
+        },
+        "description": "FR-493, FR-494: a gate of the run, the engine's without host-only fields (project, reviewer) and without the pack's\nrequest details: a tool call's arguments, an external handler's name and the external request body it would send\n(`payload.payload`). `decidedBy` is the actor (`app:&lt;clientId&gt;` when an app decided) and `decidedByLabel` the\napp's label; a gate a person decided in Tevrin has `decidedBy` `user`."
+      },
+      "ConsumerRunDto": {
+        "required": [
+          "id",
+          "workflow",
+          "pipeline",
+          "version",
+          "subject",
+          "status",
+          "packStatus",
+          "currentStage",
+          "checkpoint",
+          "approvalMode",
+          "startedAt",
+          "completedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "pipeline": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GenericRunStatus"
+          },
+          "packStatus": {
+            "type": "string"
+          },
+          "currentStage": {
+            "type": "string"
+          },
+          "checkpoint": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approvalMode": {
+            "$ref": "#/components/schemas/ApprovalMode"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-492, FR-493: a run of an app. `workflow` is the pack's slug, `pipeline` the public pipeline id,\n`version` the pack version the run pins (`null` for an official pack, which runs at the product version),\n`subject` its workspace's subject. `status` is the engine's (`active`, `running`,\n`waiting_on_gate`, `waiting_on_input`, `completed`, `failed`, `cancelled`)."
+      },
+      "ConsumerRunListDto": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsumerRunDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-493: a page of runs, newest first; pass `nextCursor` as `?cursor=` for the next."
+      },
+      "CreateOutcomeScoreRequest": {
+        "required": [
+          "metric",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "target": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Free-form only (required there): what the score is about.",
+                "$ref": "#/components/schemas/OutcomeTargetDto"
+              }
+            ]
+          },
+          "metric": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Free-form only (required there): `number` or `probability_brier`. A declared metric's kind comes\n            from its declaration.",
+                "$ref": "#/components/schemas/OutcomeScoreKind"
+              }
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The observed value; for `probability_brier` the outcome, 0 or 1.",
+            "format": "double"
+          },
+          "prediction": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Free-form only: the predicted probability in [0, 1] (`probability_brier` only). A declared metric's\n            prediction is read from its target's output.",
+            "format": "double"
+          },
+          "observedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the outcome was observed: required for the free-form body; the time of the request when a declared\n            metric leaves it out.",
+            "format": "date-time"
+          },
+          "source": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-form only (required there): who or what reported the outcome (e.g. a system name). A declared metric\n            is stored with `user:&lt;id&gt;`."
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-374: declared form only, an optional note about the outcome (at most 2,000 characters), stored and returned with the score."
+          }
+        },
+        "description": "FR-353, FR-374: an outcome score for a run, in one of two forms. The 0.8.0 free-form body\n`{ target, metric, kind, value, prediction?, observedAt, source }` stores a score as given (§4.74). The 0.9.0\ndeclared form `{ metric, value, observedAt?, note? }` (no `target`, `kind`, `prediction` or\n`source`) records a metric the run's definition declares (FR-373): the engine resolves the target and prediction\n(§4.83) and supersedes the run's earlier score for the metric. A body with any of the free-form-only fields is the\nfree-form body, so 0.8.0 clients are unchanged."
+      },
+      "DecideGateRequest": {
+        "required": [
+          "comment",
+          "choice",
+          "decidedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "choice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-494: approve or reject a gate. `choice` is the variant (`v1`…) of a `variant_select` gate;\n    `decidedBy` the app's own label for who decided (at most 200 characters), recorded with the actor\n    `app:&lt;clientId&gt;`."
+      },
+      "EscalationDecision": {
+        "enum": [
+          "continue",
+          "rollback",
+          "accept",
+          null
+        ]
+      },
+      "GateStatus": {
+        "enum": [
+          "pending",
+          "approved",
+          "rejected",
+          "cancelled",
+          null
+        ]
+      },
+      "GenericRunStatus": {
+        "enum": [
+          "active",
+          "running",
+          "waiting_on_gate",
+          "completed",
+          "failed",
+          "cancelled",
+          "waiting_on_input"
+        ],
+        "description": "§4.57: the generic run status. GenericRunStatus.Completed, GenericRunStatus.Failed and GenericRunStatus.Cancelled are final."
+      },
+      "HealthCheckEntry": {
+        "required": [
+          "name",
+          "status",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthState"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "HealthResponse": {
+        "required": [
+          "status",
+          "checks"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HealthState"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HealthCheckEntry"
+            }
+          }
+        }
+      },
+      "HealthState": {
+        "enum": [
+          "Healthy",
+          "Degraded",
+          "Unhealthy"
+        ]
+      },
+      "JsonElement": { },
+      "OutcomeScoreDto": {
+        "required": [
+          "id",
+          "pipelineRunId",
+          "target",
+          "metric",
+          "kind",
+          "value",
+          "prediction",
+          "score",
+          "observedAt",
+          "source",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pipelineRunId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "$ref": "#/components/schemas/OutcomeTargetDto"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OutcomeScoreKind"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          },
+          "prediction": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "declared": {
+            "type": "boolean",
+            "description": "FR-374: whether the score records a metric the run's definition declares (FR-373)."
+          },
+          "supersededAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-374, §4.83: when a later record of the same declared metric replaced this score; `null` while\n            current (always for free-form scores).",
+            "format": "date-time"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-374: the note recorded with a declared outcome, or `null`."
+          },
+          "branch": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-396 (0.9.0): the fan-out branch a declared score is about (the agent key, or `sample-&lt;n&gt;`);\n            `null` for every other target and for free-form scores."
+          }
+        },
+        "description": "FR-353: a stored outcome score. `score` is the value for `number`, the Brier score for `probability_brier`.\n            FR-374: `declared` when it records a declared metric, and `supersededAt` once a later record replaced it."
+      },
+      "OutcomeScoreKind": {
+        "enum": [
+          "number",
+          "probability_brier"
+        ],
+        "description": "FR-353, §4.74: how an outcome score is computed. Wire values: `number`, `probability_brier`."
+      },
+      "OutcomeTargetDto": {
+        "type": "object",
+        "properties": {
+          "agentRunId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An agent run of the run.",
+            "format": "uuid"
+          },
+          "artifactKey": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An artifact key of the run (with int? OutcomeTargetDto.Version)."
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The artifact version (with string? OutcomeTargetDto.ArtifactKey).",
+            "format": "int32"
+          },
+          "variant": {
+            "maxLength": 50,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The variant label (FR-349) of the artifact version; the plain version when omitted."
+          }
+        },
+        "description": "FR-353: what an outcome score is about: `{ agentRunId }` or `{ artifactKey, version, variant? }`."
+      },
+      "PipelineArtifactDto": {
+        "required": [
+          "key",
+          "title",
+          "versions"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineArtifactVersionSummaryDto"
+            }
+          }
+        },
+        "description": "FR-301: an artifact key of a run with its versions (newest first)."
+      },
+      "PipelineArtifactUserDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "FR-372: a user shown beside an artifact version: id and display name."
+      },
+      "PipelineArtifactVersionDto": {
+        "required": [
+          "id",
+          "key",
+          "title",
+          "version",
+          "parentVersion",
+          "status",
+          "hash",
+          "intact",
+          "content",
+          "agentRunId",
+          "createdAt",
+          "approvedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parentVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ArtifactStatus"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "intact": {
+            "type": "boolean"
+          },
+          "content": {
+            "type": "string"
+          },
+          "agentRunId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "createdBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "FR-372 (0.9.0): the person who added the version, on the project-artifact routes; `null` for a version\n            an agent, handler or the system created (or whose user was deleted).",
+                "$ref": "#/components/schemas/PipelineArtifactUserDto"
+              }
+            ]
+          }
+        },
+        "description": "FR-301: one artifact version with its content. `intact` is false when the content no longer matches its\n            hash (FR-20)."
+      },
+      "PipelineArtifactVersionSummaryDto": {
+        "required": [
+          "id",
+          "version",
+          "status",
+          "hash",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ArtifactStatus"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "variant": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-349, FR-354, FR-363: the variant label (`v1`…, a fan-out branch, `followup:&lt;duration&gt;`)."
+          },
+          "itemIndex": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "FR-355, FR-363: the map item index of an item's output.",
+            "format": "int32"
+          }
+        },
+        "description": "One artifact version in a run's artifact list."
+      },
+      "PipelineGatePayloadDto": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`variant_select`, `tool_call` or `external_handler`."
+          },
+          "stage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "variants": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PipelineGateVariantDto"
+            }
+          },
+          "choice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tool": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "arguments": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agentRunId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "handler": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "payload": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "            FR-364: what a gate asks the decider to approve, read from the gate's stored payload. One shape for every gate type,\n            told apart by `kind`, with the fields of that kind set and the rest `null`:\n            * variant_select (FR-349): stage, variants (label, artifact id, key and version; never the\n            content) and, once decided, choice.\n* tool_call (FR-359 tool_approval, FR-360 an external tool's external_action): tool,\n            tier, arguments (the redacted JSON the tool runs with), the agent's reason and its\n            agentRunId.\n* external_handler (FR-360 an external handler's external_action): handler, stage and\n            payload, the exact text that is sent once approved.\n            Internal bookkeeping (claims, send times, job and execution ids) is never shown."
+      },
+      "PipelineGateVariantDto": {
+        "required": [
+          "label",
+          "artifactId",
+          "artifactKey",
+          "artifactVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "artifactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "artifactKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "artifactVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "FR-349, FR-364: one variant a `variant_select` gate offers; `artifactKey`/`artifactVersion`\n            fetch its content from the run's artifact endpoints."
+      },
+      "PipelineMapProgressDto": {
+        "required": [
+          "executionId",
+          "total",
+          "completed",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "executionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-355, FR-363: a map execution's items: how many there are, have completed and have failed (the rest are\n            open). `executionId` pages them (`ListPipelineRunMapItems`)."
+      },
+      "PipelineStageDto": {
+        "required": [
+          "runId",
+          "id",
+          "title",
+          "state",
+          "iterations",
+          "enteredAt",
+          "exitedAt",
+          "durationMs"
+        ],
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StageState"
+          },
+          "iterations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enteredAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "exitedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "durationMs": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "map": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "FR-355, FR-363: a map stage's progress over its newest entry's items; `null` for other stages and\n            before the map has opened its items.",
+                "$ref": "#/components/schemas/PipelineMapProgressDto"
+              }
+            ]
+          },
+          "chosenVariant": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-349, FR-363: the variant (`v1`…) a variants stage promoted on its newest entry; `null` before\n            one was chosen and for other stages."
+          }
+        },
+        "description": "FR-300: a stage of a run (D-0.7.0-32: iterations count entries). `runId` identifies the run in live\n            `stageUpdated` messages."
+      },
+      "PipelineTimelineItemDto": {
+        "required": [
+          "id",
+          "at",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PipelineTimelineKind"
+          },
+          "fromStage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "toStage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transitionKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checkpoint": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stageId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iteration": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "exitedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "outcome": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agentKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agentRunStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRunStatus"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "promptVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputTokens": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "outputTokens": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "cost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "durationMs": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "latencyMs": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "On an `agent_run`, the agent run's error. SPEC §6 (0.9.0): on a `stage_entered`, the stage error\n            when its newest `stage.run` job failed, as `CODE: detail` (e.g. `MARKET_DATA_NOT_FOUND: …`),\n            secret-redacted and capped at 8,000 characters; `null` otherwise."
+          },
+          "feedback": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-393 (0.9.0): on an `agent_run`, the feedback the attempt was given (a backward move's\n            `Sent back by …` / `Vetoed at …` block, a gate rejection's comment, `validate` findings),\n            secret-redacted and at most 8,000 characters (`TimelineItems.MaxFeedbackLength`; a longer one is cut and ends in `…`); on the\n            timeline and the replay. `null` when there was none, and on every other kind."
+          },
+          "input": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Replay only: the rendered prompt and messages, redacted (D-0.7.0-16); `null` for runs before 0.7.0."
+          },
+          "inputTruncated": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Replay only: the stored input was capped (1 MB, D-0.7.0-16) or this response cut it at\n            int TimelineItems.MaxReplayTextLength characters."
+          },
+          "output": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Replay only: the agent's output text (at most int TimelineItems.MaxReplayTextLength characters)."
+          },
+          "outputTruncated": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Replay only: the output was cut at int TimelineItems.MaxReplayTextLength characters."
+          },
+          "gateId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "gateType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "gateStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GateStatus"
+              }
+            ]
+          },
+          "decision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EscalationDecision"
+              }
+            ]
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "artifactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "artifactKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "artifactVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "artifactStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ArtifactStatus"
+              }
+            ]
+          },
+          "contentHash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agentRunId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "branch": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-343, FR-345, FR-363: the parallel or fan-out branch a stage execution ran in (a parallel branch's\n            0-based index, a fan-out's agent key or `#n`, a variant's `vn`); `null` outside a branch."
+          },
+          "variant": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-345, FR-349, FR-354, FR-363: a stage execution's or artifact version's variant label (`v1`…,\n            a fan-out branch label, or a follow-up's `followup:&lt;duration&gt;`); `null` otherwise."
+          },
+          "itemIndex": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "FR-355, FR-363: the 0-based map item index of an item's stage execution, agent run or artifact version.",
+            "format": "int32"
+          },
+          "parentExecutionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-355, FR-363: a map item's stage execution points at its map stage's execution.",
+            "format": "uuid"
+          },
+          "followUp": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-354, FR-363: the follow-up label (`followup:&lt;duration&gt;`) of a stage execution run after the\n            run completed; `null` for the main flow."
+          },
+          "vetoFindings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "FR-344, FR-363: the veto findings (`&lt;check&gt;: &lt;reason&gt;`) of a stage execution a veto\n            stopped; `null` otherwise."
+          },
+          "outcomeNotes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "FR-395 (0.9.0): on a stage execution, the declared outcomes its handler returned that couldn't be recorded\n            (`OUTCOME_TARGET_MISSING: &lt;reason&gt;`); `null` when there are none."
+          },
+          "turnIndex": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "FR-356, FR-363: a conversation turn's 1-based index and its participant's role.",
+            "format": "int32"
+          },
+          "turnRole": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-356, FR-363: the role of the participant who spoke the turn."
+          }
+        },
+        "description": "            FR-300, FR-303: one timeline entry. Every entry has `id` (its source row), `at` and `kind`; the other\n            fields belong to kinds:\n            * transition: fromStage, toStage, transitionKind, checkpoint, reason.\n* stage_entered: stageId, iteration, checkpoint, exitedAt, outcome; FR-363:\n            branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings; 0.9.0:\n            error when the stage failed.\n* agent_run: stageId, agentKey, agentRunStatus, model, promptVersion,\n            tokens, cost, durationMs, latencyMs, error, FR-393: feedback; FR-363: itemIndex, turnIndex,\n            turnRole; in the replay also input, inputTruncated, output and outputTruncated.\n* gate_created / gate_decided: gateId, gateType, gateStatus, decision,\n            comment.\n* artifact_version: artifactId, artifactKey, artifactVersion, artifactStatus,\n            contentHash, agentRunId; FR-363: variant and itemIndex."
+      },
+      "PipelineTimelineKind": {
+        "enum": [
+          "transition",
+          "stage_entered",
+          "agent_run",
+          "gate_created",
+          "gate_decided",
+          "artifact_version"
+        ],
+        "description": "FR-300: the kinds of a run's timeline entries."
+      },
+      "PipelineTimelinePageDto": {
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PipelineTimelineItemDto"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A page of a run's timeline (FR-300) or replay (FR-303); `next` is the cursor of the following page, or `null`."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "description": "Stable UPPER_SNAKE error code (UNAUTHENTICATED, APP_DISABLED, INSUFFICIENT_SCOPE, ACCESS_REVOKED, NOT_FOUND, RATE_LIMITED, …)."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "Trace id for correlating the error with server logs."
+          }
+        }
+      },
+      "StageState": {
+        "enum": [
+          "pending",
+          "active",
+          "completed",
+          "skipped"
+        ],
+        "description": "FR-300: a stage's state in a run's stage list."
+      },
+      "StartRunRequest": {
+        "required": [
+          "pipeline",
+          "inputs",
+          "approvalMode",
+          "subject",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "pipeline": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputs": {
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "approvalMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ApprovalMode"
+              }
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-492: start a run. `pipeline` is a pipeline id from `GET /v1/workflows/{slug}`; `inputs` are the input\nartifacts by key (each checked against its JSON Schema); `approvalMode` one the pipeline offers; `subject` the\napp's own label for whose run it is (`^[A-Za-z0-9._:@-]{1,128}$`, default `default`, §4.112); `version` a\npublished version (default: the latest)."
+      },
+      "SubmitRunInputRequest": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        },
+        "description": "FR-494: the value of an input the run is waiting on, checked against the artifact's JSON Schema."
+      },
+      "WorkflowDto": {
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "official",
+          "scope",
+          "version",
+          "latestVersion",
+          "versions",
+          "pipelines",
+          "secrets"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "official": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowPipelineDto"
+            }
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowSecretDto"
+            }
+          }
+        },
+        "description": "FR-491: one version of a workflow. `version` is the one described (the latest unless `?version=` chose\nanother), `versions` the available ones, highest first. Each pipeline lists what a run needs; `secrets` are the\nones this app may (`either`) or must (`consumer`) provide, with the hosts each is sent to and whether this app\nhas set a value confirmed for them. No value is ever returned."
+      },
+      "WorkflowGateDto": {
+        "required": [
+          "stage",
+          "stageTitle",
+          "type",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "stageTitle": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-491: a gate a run pauses at: the stage it is on, its type and description."
+      },
+      "WorkflowInputDto": {
+        "required": [
+          "key",
+          "title",
+          "format",
+          "schema"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "schema": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "FR-491: an input artefact a run may be given: its key, title, format (`json` or `markdown`) and, for a\n    `json` one, its JSON Schema (`null` when it has none)."
+      },
+      "WorkflowListDto": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowSummaryDto"
+            }
+          }
+        },
+        "description": "FR-491: the workflows the app has active access to."
+      },
+      "WorkflowOutputDto": {
+        "required": [
+          "key",
+          "title",
+          "format"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          }
+        },
+        "description": "FR-491: an artefact the pipeline produces."
+      },
+      "WorkflowPipelineDto": {
+        "required": [
+          "id",
+          "key",
+          "title",
+          "triggers",
+          "approvalModes",
+          "defaultApprovalMode",
+          "inputs",
+          "gates",
+          "outputs"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "approvalModes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultApprovalMode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowInputDto"
+            }
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowGateDto"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowOutputDto"
+            }
+          }
+        },
+        "description": "FR-491: a pipeline of the version. `id` is what a run names (`&lt;slug&gt;.&lt;key&gt;` for a published user pack,\nD-1.0.0-60; the pipeline id for an official pack). `triggers`: `manual`, `schedule`, `webhook`.\n`approvalModes`: `strict`, `advisory`, `autonomous`."
+      },
+      "WorkflowSecretDto": {
+        "required": [
+          "name",
+          "description",
+          "providedBy",
+          "hosts",
+          "set",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providedBy": {
+            "type": "string"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "set": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "description": "FR-491, FR-523: a secret this app may or must provide. `providedBy`: `either` or `consumer`.\n    `state`: `not_set`, `set` or `needs_confirming` (a value is stored but this version sends it to a\n    host the owner hasn't confirmed); `set` is `state == \"set\"`."
+      },
+      "WorkflowSummaryDto": {
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "official",
+          "scope",
+          "latestVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "official": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-491: a workflow the app may use: its slug, title, listing summary, whether it is an official pack, its scope\n    (`pack:&lt;slug&gt;`, to request in the token) and its latest published version."
+      }
+    },
+    "securitySchemes": {
+      "oauth2": {
+        "type": "oauth2",
+        "description": "OAuth 2 client credentials (RFC 6749 §4.4) from the Tevrin auth server. Request the scope pack:<slug> of each workflow the app has access to. Send the access token as Authorization: Bearer <token>.",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "https://auth.tevrin.dev/connect/token",
+            "scopes": { }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Health"
+    },
+    {
+      "name": "Workflows"
+    },
+    {
+      "name": "Runs"
+    }
+  ]
+}

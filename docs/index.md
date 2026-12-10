@@ -16,6 +16,7 @@ Tevrin was called AIDE before version 0.6.0. 0.8.0 renamed the internal identifi
 | --- | --- |
 | Run it on your machine | [Getting started](getting-started/index.md) |
 | Connect GitHub, an LLM or a tracker | [Guides](guides/index.md) |
+| Build a workflow, publish it, or call one from your own software | [Build a pack](guides/build-a-pack.md), [Integrate a workflow](guides/integrate-a-workflow.md) |
 | Run it on Kubernetes or Railway | [Operations](operations/index.md) |
 | Look up a setting, API or error code | [Reference](reference/index.md) |
 | See what changed in each version | [History](history/index.md) |

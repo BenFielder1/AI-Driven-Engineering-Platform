@@ -170,6 +170,34 @@ public sealed class PackSnapshotTests
     }
 
     [Fact]
+    public void FR522_a_pack_without_secret_rows_keeps_its_hash_and_has_no_secrets_key() =>
+        Assert.DoesNotContain("\"secrets\"", Snapshot(Content with { Secrets = [] }).Json, StringComparison.Ordinal);
+
+    [Fact]
+    public void FR522_secrets_name_description_and_provider_are_in_the_snapshot_and_the_hash()
+    {
+        var secret = new UserPackSecret("ACME_KEY", "Your Acme key", UserPackSecretProvider.Consumer);
+        var withSecret = Content with { Secrets = [secret] };
+
+        Assert.Contains(
+            "\"secrets\":[{\"description\":\"Your Acme key\",\"name\":\"ACME_KEY\",\"providedBy\":\"consumer\"}]",
+            Snapshot(withSecret).Json,
+            StringComparison.Ordinal);
+        Assert.NotEqual(Hash(), Hash(withSecret));
+        Assert.NotEqual(Hash(withSecret), Hash(Content with { Secrets = [secret with { ProvidedBy = UserPackSecretProvider.Either }] }));
+        Assert.NotEqual(Hash(withSecret), Hash(Content with { Secrets = [secret with { Description = "Changed" }] }));
+    }
+
+    [Fact]
+    public void FR522_a_published_version_reads_its_secrets_back()
+    {
+        var secret = new UserPackSecret("ACME_KEY", null, UserPackSecretProvider.Either);
+        var snapshot = PackSnapshot.FromStored(Snapshot(Content with { Secrets = [secret] }).Json)!;
+
+        Assert.Equal([secret], Tevrin.Engine.Runtime.Packs.UserPackVersion.FromSnapshot(snapshot)!.Secrets);
+    }
+
+    [Fact]
     public void FR463_a_pipeline_without_a_compiled_definition_is_refused() =>
         Assert.Throws<ArgumentException>(() => PackSnapshot.From(Content, new Dictionary<string, PipelineDefinition>()));
 }

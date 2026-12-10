@@ -7,6 +7,9 @@
 # apply here, before any step runs and before that environment's secrets are exposed. Environment secrets can't be
 # passed by a caller: deploy.yml uses `secrets: inherit`, and GitHub resolves RAILWAY_TOKEN, RAILWAY_API_TOKEN,
 # SMOKE_EMAIL and SMOKE_PASSWORD (and the variables RAILWAY_WEB_URL and AUTH_ENABLED, FR-478) from the environment named below.
+# FR-501 adds the variables CONSUMER_ENABLED and RAILWAY_CONSUMER_URL, and the optional quick-start smoke settings
+# (secrets SMOKE_CONSUMER_CLIENT_ID and SMOKE_CONSUMER_CLIENT_SECRET, variables SMOKE_CONSUMER_SLUG,
+# SMOKE_CONSUMER_PIPELINE and SMOKE_CONSUMER_INPUTS).
 name: Deploy environment
 
 on:
@@ -43,7 +46,7 @@ jobs:
   deploy:
     name: Deploy to Railway
     runs-on: ubuntu-latest
-    timeout-minutes: 60  # two image builds + up to 25 min of deployment waits
+    timeout-minutes: 80  # up to four image builds (api, auth, web, consumer-api) + their deployment waits
     environment:
       name: ${{ inputs.environment }}
       url: ${{ vars.RAILWAY_WEB_URL }}
@@ -109,6 +112,44 @@ jobs:
           echo "auth is on for $DEPLOY_ENV; expected issuer $issuer"
           { echo "enabled=true"; echo "issuer=$issuer"; echo "url=${issuer%/}"; } >> "$GITHUB_OUTPUT"
 
+      # FR-501 deploy guard, as auth's: the consumer API (service consumer-api) deploys only when the GitHub environment's
+      # variable CONSUMER_ENABLED is `true` (Ben sets it after `TEVRIN_CONSUMER_ENABLED=true railway config apply` created
+      # the service: deploy/railway/README.md, "Turn on the consumer API"). Until then the job summary says it was skipped,
+      # and railway.ts doesn't declare it (TEVRIN_CONSUMER_ENABLED). Its URL is the variable RAILWAY_CONSUMER_URL, or the
+      # §9.5 domain for the environment when that is unset.
+      - name: Is the consumer API turned on (FR-501)
+        id: consumer
+        if: steps.configured.outputs.ok == 'true'
+        env:
+          CONSUMER_ENABLED: ${{ vars.CONSUMER_ENABLED }}
+          RAILWAY_CONSUMER_URL: ${{ vars.RAILWAY_CONSUMER_URL }}
+          AUTH_ENABLED: ${{ steps.auth.outputs.enabled }}
+        run: |
+          case "$DEPLOY_ENV" in
+            preview) url="https://api.tevrin.benfielder.com" ;;
+            production) url="https://api.tevrin.dev" ;;
+            *) echo "::error::no consumer API URL is defined for environment '$DEPLOY_ENV'"; exit 1 ;;
+          esac
+          if [ "$CONSUMER_ENABLED" != true ]; then
+            msg="consumer-api was not deployed to '$DEPLOY_ENV': the GitHub environment variable CONSUMER_ENABLED is not 'true'. Turn it on once the service, its variables and its domain are in place (deploy/railway/README.md, 'Turn on the consumer API')."
+            echo "::warning::$msg"
+            { echo "### consumer-api skipped (FR-501)"; echo "$msg"; } >> "$GITHUB_STEP_SUMMARY"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "$RAILWAY_CONSUMER_URL" ]; then
+            url="${RAILWAY_CONSUMER_URL%/}"
+            case "$url" in
+              https://*/*|https://*\?*) echo "::error::RAILWAY_CONSUMER_URL must be an https origin with no path, like https://api.tevrin.dev"; exit 1 ;;
+              https://?*) ;;
+              *) echo "::error::RAILWAY_CONSUMER_URL must be an https origin, like https://api.tevrin.dev"; exit 1 ;;
+            esac
+          fi
+          [ "$AUTH_ENABLED" = true ] \
+            || echo "::warning::CONSUMER_ENABLED is true but AUTH_ENABLED isn't: consumer-api deploys and answers 401 without a token, but no app can get a token until auth is on."
+          echo "consumer-api is on for $DEPLOY_ENV at $url"
+          { echo "enabled=true"; echo "url=$url"; } >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
         if: steps.configured.outputs.ok == 'true'
         with:
@@ -140,6 +181,8 @@ jobs:
           RAILWAY_PROJECT_ID: 2b44afd5-e80c-407f-838f-1f07a354b6e1
           # FR-478: railway.ts declares the auth service only when this is true (the AUTH_ENABLED guard above).
           TEVRIN_AUTH_ENABLED: ${{ steps.auth.outputs.enabled }}
+          # FR-501: likewise consumer-api (the CONSUMER_ENABLED guard above).
+          TEVRIN_CONSUMER_ENABLED: ${{ steps.consumer.outputs.enabled }}
         run: |
           if [ -z "$RAILWAY_API_TOKEN" ]; then
             msg="RAILWAY_API_TOKEN (Railway workspace token) is not set in the GitHub environment '$DEPLOY_ENV'. The drift check (railway config plan) needs it (deploy/railway/README.md, prerequisites)."
@@ -155,6 +198,11 @@ jobs:
                 msg="$msg AUTH_ENABLED is true: if the plan creates the auth service, it doesn't exist yet in '$DEPLOY_ENV'; create it with 'TEVRIN_AUTH_ENABLED=true railway config apply' (README, 'Turn on the auth service') or set AUTH_ENABLED back to false."
               else
                 msg="$msg AUTH_ENABLED is not true: if the plan deletes the auth service, set the GitHub environment variable AUTH_ENABLED to true instead (never apply a plan that deletes auth)."
+              fi
+              if [ "$TEVRIN_CONSUMER_ENABLED" = true ]; then
+                msg="$msg CONSUMER_ENABLED is true: if the plan creates the consumer-api service, it doesn't exist yet in '$DEPLOY_ENV'; create it with 'TEVRIN_CONSUMER_ENABLED=true railway config apply' (README, 'Turn on the consumer API') or set CONSUMER_ENABLED back to false."
+              else
+                msg="$msg CONSUMER_ENABLED is not true: if the plan deletes the consumer-api service, set the GitHub environment variable CONSUMER_ENABLED to true instead (never apply a plan that deletes consumer-api)."
               fi
               echo "::error::$msg"
               { echo "### Deploy stopped: Railway config drift"; echo "$msg Then re-run this workflow."; } >> "$GITHUB_STEP_SUMMARY"
@@ -173,11 +221,14 @@ jobs:
       # step 4).
       # FR-478: with AUTH_ENABLED, auth deploys after api (whose pre-deploy migration also creates the OpenIddict tables,
       # D-1.0.0-17) and before web: /health/ready, up to 10 min. auth has no pre-deploy command.
-      - name: Deploy api, then auth (when on), then web (wait for migrations and healthchecks)
+      # FR-501: with CONSUMER_ENABLED, consumer-api deploys last, after web: /health/ready, up to 10 min. No pre-deploy
+      # command either.
+      - name: Deploy api, then auth (when on), then web, then consumer-api (when on) (wait for migrations and healthchecks)
         if: steps.configured.outputs.ok == 'true'
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           AUTH_ENABLED: ${{ steps.auth.outputs.enabled }}
+          CONSUMER_ENABLED: ${{ steps.consumer.outputs.enabled }}
         run: |
           set -euo pipefail
           # Deployment nodes from `railway deployment list --json` (a bare array, or a wrapped list of nodes).
@@ -243,17 +294,23 @@ jobs:
             deploy_and_wait auth 600 "The /health/ready healthcheck never returned 200: in Production auth stops at start-up without its certificates (Auth__SigningCertificates__0__*, Auth__EncryptionCertificates__0__*: the log names the missing one) or Auth__Issuer, or the database is unreachable. The previous auth deployment keeps serving; api is already on the new release."
           fi
           deploy_and_wait web 600 "The /healthz healthcheck never passed or the container crashed. The previous web deployment keeps serving; api is already on the new release (check they are compatible, deploy/railway/README.md#rollback)."
+          if [ "$CONSUMER_ENABLED" = true ]; then
+            deploy_and_wait consumer-api 600 "The /health/ready healthcheck never returned 200: in Production consumer-api stops at start-up (exit 1, the log names the setting) without Auth__Issuer or Auth__ConsumerAudience, or with an http one; otherwise the database is unreachable. The previous consumer-api deployment keeps serving; api and web are already on the new release."
+          fi
 
       # FR-111 / SPEC §8: the API must not be reachable at a public URL. Read-only listings only (never plain
       # `railway domain`, which creates a domain): any service domain, custom domain or TCP proxy on api fails the deploy.
       # FR-478: with AUTH_ENABLED, auth must HAVE a public domain (it serves clients on the internet); the custom one,
       # the issuer's host, is expected among them (a warning if not: the auth smoke test then decides).
-      - name: api has no public domain or TCP proxy (FR-111); auth has one (FR-478)
+      # FR-501: with CONSUMER_ENABLED, consumer-api must have one too, the consumer URL's host expected among them.
+      - name: api has no public domain or TCP proxy (FR-111); auth and consumer-api have one (FR-478, FR-501)
         if: steps.configured.outputs.ok == 'true'
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           AUTH_ENABLED: ${{ steps.auth.outputs.enabled }}
           AUTH_URL: ${{ steps.auth.outputs.url }}
+          CONSUMER_ENABLED: ${{ steps.consumer.outputs.enabled }}
+          CONSUMER_URL: ${{ steps.consumer.outputs.url }}
         run: |
           set -euo pipefail
           public='[.. | objects | select((.domain? | type) == "string" and .deletedAt == null) | .domain]'
@@ -287,18 +344,25 @@ jobs:
             exit 1
           fi
           echo "PASS  api has no public domain and no TCP proxy"
-          [ "$AUTH_ENABLED" = true ] || exit 0
-          auth_domains="$(public_names "auth domains" railway domain list --service auth --environment "$DEPLOY_ENV" --json)"
-          if [ "$auth_domains" = "[]" ]; then
-            msg="auth has no public domain. Add the custom domain ${AUTH_URL#https://} (target port 8080) in Railway: auth -> Settings -> Networking, and its DNS record (deploy/railway/README.md, step 8)."
-            echo "::error::$msg"
-            { echo "### Deploy to \`$DEPLOY_ENV\` failed FR-478"; echo "$msg"; } >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          if ! jq -e --arg host "${AUTH_URL#https://}" 'index($host) != null' >/dev/null <<<"$auth_domains"; then
-            echo "::warning::auth's domains ($auth_domains) don't include ${AUTH_URL#https://}, the issuer's host; the auth smoke test will fail unless it is reachable there."
-          fi
-          echo "PASS  auth has a public domain: $auth_domains"
+          # needs_domain SERVICE URL FR STEP: SERVICE must have a public domain; URL's host is expected among them.
+          needs_domain() {
+            local service="$1" url="$2" fr="$3" where="$4" names msg
+            # Called after `||` below, where set -e is off: a failed listing must still fail the step.
+            names="$(public_names "$service domains" railway domain list --service "$service" --environment "$DEPLOY_ENV" --json)" || exit 1
+            [ -n "$names" ] || { echo "::error::couldn't list $service's domains"; exit 1; }
+            if [ "$names" = "[]" ]; then
+              msg="$service has no public domain. Add the custom domain ${url#https://} (target port 8080) in Railway: $service -> Settings -> Networking, and its DNS record (deploy/railway/README.md, $where)."
+              echo "::error::$msg"
+              { echo "### Deploy to \`$DEPLOY_ENV\` failed $fr"; echo "$msg"; } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            if ! jq -e --arg host "${url#https://}" 'index($host) != null' >/dev/null <<<"$names"; then
+              echo "::warning::$service's domains ($names) don't include ${url#https://}; its smoke test will fail unless it is reachable there."
+            fi
+            echo "PASS  $service has a public domain: $names"
+          }
+          if [ "$AUTH_ENABLED" = true ]; then needs_domain auth "$AUTH_URL" FR-478 "step 8"; fi
+          if [ "$CONSUMER_ENABLED" = true ]; then needs_domain consumer-api "$CONSUMER_URL" FR-501 "step 10"; fi
 
       - name: Smoke test (FR-111)
         if: steps.configured.outputs.ok == 'true'
@@ -346,6 +410,50 @@ jobs:
           echo "::error::auth smoke test failed. Steps are in the job summary."
           exit 1
 
+      # FR-501: health, and /v1/workflows without a token gives 401 with WWW-Authenticate: Bearer (smoke-consumer.sh).
+      # §3.7's quick start (token -> discover -> start a run -> read it) runs on top, on preview only and only when the
+      # app's credentials are set in the environment (SMOKE_CONSUMER_CLIENT_ID/_SECRET secrets, SMOKE_CONSUMER_SLUG
+      # variable; README "Turn on the consumer API"). It starts a real run with the app owner's LLM keys, so it is
+      # opt-in and never runs on production.
+      - name: Smoke test consumer-api (FR-501)
+        if: steps.configured.outputs.ok == 'true' && steps.consumer.outputs.enabled == 'true'
+        env:
+          CONSUMER_URL: ${{ steps.consumer.outputs.url }}
+          AUTH_ENABLED: ${{ steps.auth.outputs.enabled }}
+          AUTH_URL: ${{ steps.auth.outputs.url }}
+          CLIENT_ID: ${{ secrets.SMOKE_CONSUMER_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.SMOKE_CONSUMER_CLIENT_SECRET }}
+          SLUG: ${{ vars.SMOKE_CONSUMER_SLUG }}
+          PIPELINE: ${{ vars.SMOKE_CONSUMER_PIPELINE }}
+          INPUTS: ${{ vars.SMOKE_CONSUMER_INPUTS }}
+        run: |
+          quick=""
+          if [ "$DEPLOY_ENV" = preview ] && [ -n "$CLIENT_ID" ]; then
+            if [ "$AUTH_ENABLED" = true ] && [ -n "$CLIENT_SECRET" ] && [ -n "$SLUG" ]; then
+              quick=" with the quick start (pack $SLUG)"
+            else
+              echo "::warning::SMOKE_CONSUMER_CLIENT_ID is set, but the quick start also needs AUTH_ENABLED=true, the SMOKE_CONSUMER_CLIENT_SECRET secret and the SMOKE_CONSUMER_SLUG variable: running the basic checks only."
+              CLIENT_ID=""
+            fi
+          fi
+          if [ "$DEPLOY_ENV" != preview ]; then CLIENT_ID=""; fi
+          if SMOKE_CONSUMER_CLIENT_ID="$CLIENT_ID" SMOKE_CONSUMER_CLIENT_SECRET="$CLIENT_SECRET" SMOKE_CONSUMER_SLUG="$SLUG" \
+             SMOKE_CONSUMER_AUTH_URL="$AUTH_URL" SMOKE_CONSUMER_PIPELINE="$PIPELINE" SMOKE_CONSUMER_INPUTS="$INPUTS" \
+             bash deploy/scripts/smoke-consumer.sh "$CONSUMER_URL"; then
+            echo "consumer-api smoke test passed$quick ($CONSUMER_URL)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### consumer-api smoke test failed on \`$DEPLOY_ENV\` (\`$DEPLOY_SHA\`)
+          Expected \`$CONSUMER_URL/health/ready\` to be 200 and \`GET $CONSUMER_URL/v1/workflows\` without a token to be 401 with \`WWW-Authenticate: Bearer\`$quick.
+          - Unreachable: check the custom domain and its DNS record (deploy/railway/README.md, step 10), or \`RAILWAY_CONSUMER_URL\`.
+          - A quick-start step failed: check \`Auth__Issuer\` and \`Auth__ConsumerAudience\` on \`consumer-api\` equal auth's exactly, and that the smoke app still has access to the pack.
+          - To roll back: Railway → \`$DEPLOY_ENV\` → \`consumer-api\` → Deployments → previous successful deployment → **Rollback**.
+            To stop deploying it meanwhile, set the GitHub environment variable \`CONSUMER_ENABLED\` to \`false\`.
+          EOF
+          echo "::error::consumer-api smoke test failed. Steps are in the job summary."
+          exit 1
+
       # preview: not after a skipped or misconfigured check (as before). production: after any failure, including the
       # configuration check.
       - name: Deploy failure summary
@@ -356,5 +464,6 @@ jobs:
             echo "After each \`railway up\` the workflow waits for that deployment to reach SUCCESS. If a deployment failed (build, pre-deploy migration or healthcheck), the previous deployment of that service keeps serving (FR-109). If the wait timed out, the deployment may still go live later: check Railway before re-running."
             echo "If \`api\` went live but \`web\` failed, check they are compatible or roll \`api\` back (deploy/railway/README.md#rollback)."
             echo "If \`auth\` failed (AUTH_ENABLED on), \`web\` was not deployed: fix auth's variables, or set AUTH_ENABLED to false, and re-run."
-            echo "Logs: Railway dashboard, or \`railway logs --service <api|auth|web>\`."
+            echo "If \`consumer-api\` failed (CONSUMER_ENABLED on), the other services are already on the new release: fix its variables (Auth__Issuer, Auth__ConsumerAudience), or set CONSUMER_ENABLED to false, and re-run."
+            echo "Logs: Railway dashboard, or \`railway logs --service <api|auth|web|consumer-api>\`."
           } >> "$GITHUB_STEP_SUMMARY"

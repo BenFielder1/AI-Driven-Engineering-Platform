@@ -17,3 +17,5 @@ permalink: /reference/
 | [Repo layout](repo-layout.md) | What lives where |
 | [Retired CLI](retired-cli.md) | What the `tevrin` CLI did and how to rebuild it from its snapshot |
 | [Rules and formulas](rules.md) | The check kinds, formula functions and list macros a pack's rules use (generated from the engine's catalogue) |
+| [Consumer API](consumer-api.md) | Every `/v1` route, schema and error, generated from the committed contract |
+| [OAuth and registration](oauth.md) | The auth host's endpoints, the client credentials grant, token claims, scopes, the registration profile, limits and lifetimes |

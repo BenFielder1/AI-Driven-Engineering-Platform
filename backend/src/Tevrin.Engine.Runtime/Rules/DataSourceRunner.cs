@@ -156,7 +156,10 @@ public sealed partial class DataSourceRunner(
                 return SecretMissing(rule, secrets, Ended, $"Data source '{rule.Key}' request '{request.Name}': {refusal}");
             }
 
-            var call = new HttpToolCallDetail("GET", HttpToolResults.Redact(absolute.AbsoluteUri, secretValues), RecordedHeaders(request.Headers));
+            var call = new HttpToolCallDetail("GET", HttpToolResults.Redact(absolute.AbsoluteUri, secretValues), RecordedHeaders(request.Headers))
+            {
+                SecretSources = PackSecretSources.Of(names, values), // FR-524: whose values, never the values
+            };
             var (addresses, blockedReason, unreachable) = await HttpAddressCheck.CheckAsync(resolver, options.Value, time, host, url.LiteralAddress, cancellationToken);
             if (blockedReason is not null)
             {

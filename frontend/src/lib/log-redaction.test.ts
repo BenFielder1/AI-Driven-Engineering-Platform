@@ -62,3 +62,22 @@ describe('FR-100 approval-token redaction', () => {
     expect(redacted.match(/\[redacted\]/g)).toHaveLength(3)
   })
 })
+
+describe('FR-483 token query parameter redaction', () => {
+  it.each([
+    ['/verify-email?token=AbC-_123', '/verify-email?token=[redacted]'],
+    ['/verify-email?x=1&token=AbC&y=2', '/verify-email?x=1&token=[redacted]&y=2'],
+    ['https://tevrin.example/verify-email?TOKEN=AbC#top', 'https://tevrin.example/verify-email?TOKEN=[redacted]#top'],
+    ['/verify-email#token=AbC', '/verify-email#token=[redacted]'],
+    // Signed-out redirect: the link travels encoded, once or twice, in returnUrl.
+    ['/login?returnUrl=%2Fverify-email%3Ftoken%3DAbC', '/login?returnUrl=%2Fverify-email%3Ftoken%3D[redacted]'],
+    ['/login?returnUrl=%2Fverify-email%3Ftoken%3DAbC%26x%3D1', '/login?returnUrl=%2Fverify-email%3Ftoken%3D[redacted]%26x%3D1'],
+    ['/login?returnUrl=%252Fverify-email%253Ftoken%253DAbC', '/login?returnUrl=%252Fverify-email%253Ftoken%253D[redacted]'],
+    // Other parameters are left alone.
+    ['/x?my_token=AbC&tokens=1', '/x?my_token=AbC&tokens=1'],
+    ['/x?token=', '/x?token='],
+  ])('FR-483: %s is logged as %s', (input, expected) => {
+    expect(redactPath(input)).toBe(expected)
+    expect(redactReferer(input)).toBe(expected)
+  })
+})

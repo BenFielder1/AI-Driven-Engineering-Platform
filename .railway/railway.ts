@@ -22,6 +22,10 @@
  *   file. deploy-environment.yml sets it from the GitHub environment variable AUTH_ENABLED, so until Ben turns auth on
  *   for an environment (certificates set, plan chosen: SPEC Q2, Q8), CI's drift check doesn't expect a service that
  *   doesn't exist yet. Ben creates it with `TEVRIN_AUTH_ENABLED=true railway config apply` (deploy/railway/README.md).
+ * - The `consumer-api` service (FR-501) is gated the same way by TEVRIN_CONSUMER_ENABLED=true, set by
+ *   deploy-environment.yml from the GitHub environment variable CONSUMER_ENABLED, so merging it is safe before Ben
+ *   creates the service (`TEVRIN_CONSUMER_ENABLED=true railway config apply`, README "Turn on the consumer API"). Its
+ *   domains (api.tevrin.dev, api.tevrin.benfielder.com, §9.5) are added by hand, like auth's.
  */
 import { database, defineRailway, project, service, volume } from 'railway/iac'
 
@@ -29,6 +33,8 @@ import { database, defineRailway, project, service, volume } from 'railway/iac'
 // typed here (tsconfig `types: []`), so it is read through globalThis.
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
 const authEnabled = env.TEVRIN_AUTH_ENABLED === 'true'
+// FR-501: likewise the consumer API, once Ben turns it on in an environment.
+const consumerEnabled = env.TEVRIN_CONSUMER_ENABLED === 'true'
 
 // FR-107 / FR-112: variables set per environment in Railway, never in git (deploy/railway/variables.md). IaC ignores
 // these names, so setting or removing one in either environment needs no change here and never shows up as drift.
@@ -116,10 +122,11 @@ const operatorSetApiVariables = [
   'App__ConsumerBaseUrl',
 ]
 
-// FR-468, FR-469, §9.5: set per environment on `auth` only, never in git (deploy/railway/variables.md,
+// FR-468, FR-469, §9.5: set per environment on `auth`, never in git (deploy/railway/variables.md,
 // docs/operations/auth-certificates.md). Auth__Issuer and Auth__ConsumerAudience are the public URLs (they differ per
 // environment); the certificates are secrets. Index 1 is the rotation slot: during a rotation both certificates are
-// listed. `variables.ignore` is one list for the project, so these names sit next to the api ones.
+// listed. `variables.ignore` is one list for the project, so these names sit next to the api ones. FR-489: `consumer-api`
+// is set with the same two URL names (the same values as on auth), so they are listed once, here.
 const operatorSetAuthVariables = [
   'Auth__Issuer',
   'Auth__ConsumerAudience',
@@ -128,6 +135,19 @@ const operatorSetAuthVariables = [
       ['Pfx', 'Password'].map((field) => `Auth__${kind}Certificates__${String(index)}__${field}`),
     ),
   ),
+]
+
+// FR-489, FR-495, §9.5: optional, set per environment on `consumer-api` only (Auth__Issuer and Auth__ConsumerAudience,
+// which it also needs, are in the auth list above). Leave both unset on Railway: the discovery document then comes from
+// the issuer's public https URL, and the rate limit is §4.113's 120. Auth__AllowHttpMetadata and Auth__AllowLoopbackHttp
+// are deliberately NOT listed (Docker Desktop only), so a stray value is planned for deletion instead of being kept.
+const operatorSetConsumerVariables = [
+  'Auth__MetadataAddress',
+  'Consumer__Limits__RequestsPerMinute',
+  // FR-495, §4.113: the app quotas (defaults 10 active runs, 1,000 starts a UTC day, 10,000 workspaces per pack).
+  'Consumer__Limits__ActiveRunsPerApp',
+  'Consumer__Limits__RunStartsPerAppPerDay',
+  'Consumer__Limits__WorkspacesPerAppPerPack',
 ]
 
 export default defineRailway(() => {
@@ -241,9 +261,41 @@ export default defineRailway(() => {
     },
   })
 
+  // FR-501: the consumer API. The api image again, started as Tevrin.ConsumerApi by TEVRIN_HOST=consumer. Public and
+  // stateless: no volume (no Data Protection, FR-502), no job worker (runs execute on api), no pre-deploy command (api's
+  // migrates the shared database), readiness on /health/ready. It validates the auth host's tokens with Auth__Issuer and
+  // Auth__ConsumerAudience (operator-set). Its public domain (custom api.tevrin.dev / api.tevrin.benfielder.com, target
+  // port 8080) is added by hand (README, "Turn on the consumer API"). The service is `consumer-api`, never `api`: api
+  // stays private (FR-111).
+  const consumerApi = service('consumer-api', {
+    source: { type: 'github', rootDirectory: 'backend' },
+    build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile' },
+    healthcheck: '/health/ready',
+    replicas: 1,
+    env: {
+      TEVRIN_HOST: 'consumer',
+      ASPNETCORE_ENVIRONMENT: 'Production',
+      ASPNETCORE_HTTP_PORTS: '8080',
+      PORT: '8080',
+      // App -> Railway edge -> consumer-api: one trusted X-Forwarded-* hop (the per-client limits key on the client id,
+      // the request logs on the edge's client IP; absolute Location headers use https).
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: 'true',
+      ForwardedHeaders__ForwardLimit: '1',
+      Telemetry__ConsoleExporter: 'false',
+      // FR-157, FR-497: the same providers as api. App runs bound to a provider turned off here are refused
+      // (PROVIDER_NOT_CONFIGURED), so these mirror api's literals above.
+      Llm__Providers__Ollama__Enabled: 'false',
+      Llm__Providers__Fake__Enabled: 'false',
+      // D-1.0.0-17: the same database as api, over the private network.
+      ConnectionStrings__Tevrin:
+        'Host=${{postgres.PGHOST}};Port=${{postgres.PGPORT}};Database=${{postgres.PGDATABASE}};' +
+        'Username=${{postgres.PGUSER}};Password=${{postgres.PGPASSWORD}}',
+    },
+  })
+
   // `variables` isn't in the railway 3.16 types yet; project() passes unknown fields through to the CLI engine.
   return project('tevrin', {
-    resources: authEnabled ? [db, apiData, api, auth, web] : [db, apiData, api, web],
-    variables: { managed: true, ignore: [...operatorSetApiVariables, ...operatorSetAuthVariables] },
+    resources: [db, apiData, api, ...(authEnabled ? [auth] : []), web, ...(consumerEnabled ? [consumerApi] : [])],
+    variables: { managed: true, ignore: [...operatorSetApiVariables, ...operatorSetAuthVariables, ...operatorSetConsumerVariables] },
   } as Parameters<typeof project>[1])
 })

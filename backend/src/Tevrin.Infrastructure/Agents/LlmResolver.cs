@@ -21,6 +21,22 @@ internal sealed partial class LlmResolver(
 {
     public async Task<ResolvedLlm> ResolveAsync(Guid projectId, string agent, CancellationToken cancellationToken)
     {
+        if (await AppBindingAsync(projectId, cancellationToken) is { } app)
+        {
+            // §4.115 (1.0.0): an app workspace's run uses the app's binding only: its provider and model, the owner's
+            // connection named in it, never the project's settings, the server default or a system key. No binding: no key,
+            // so the run fails PROVIDER_NOT_CONFIGURED without calling a provider.
+            var provider = app.Settings?.Provider ?? LlmProvider.Anthropic;
+            var appKey = KeyFor(projectId, app.Settings, app.Bound, provider, allowSystemKeys: false);
+            return new ResolvedLlm(provider, app.Settings?.DefaultModel ?? string.Empty, app.Settings is null ? null : appKey.ApiKey, appKey.CredentialId)
+            {
+                OfferedModels = [.. catalog.Catalog(provider).Select(m => m.Id)],
+
+                // FR-157: a provider turned off after the app bound it stops the app's runs (PROVIDER_NOT_CONFIGURED).
+                Disabled = !catalog.IsEnabled(provider),
+            };
+        }
+
         var (settings, bound) = await LoadAsync(projectId, cancellationToken);
         LlmChoice choice;
         if (settings is not null && !string.IsNullOrWhiteSpace(settings.DefaultModel))
@@ -39,6 +55,11 @@ internal sealed partial class LlmResolver(
 
     public async Task<LlmKey> KeyAsync(Guid projectId, LlmProvider provider, CancellationToken cancellationToken)
     {
+        if (await AppBindingAsync(projectId, cancellationToken) is { } app)
+        {
+            return app.Settings is null ? LlmKey.None : KeyFor(projectId, app.Settings, app.Bound, provider, allowSystemKeys: false);
+        }
+
         var (settings, bound) = await LoadAsync(projectId, cancellationToken);
         return KeyFor(projectId, settings, bound, provider);
     }
@@ -57,11 +78,38 @@ internal sealed partial class LlmResolver(
         return (settings, bound);
     }
 
-    private LlmKey KeyFor(Guid projectId, ProjectLlmSettings? settings, LlmCredential? bound, LlmProvider provider)
+    /// <summary>
+    /// §4.115: when <paramref name="projectId"/> is an app workspace, its app's binding as project settings (no per-agent
+    /// models) and the bound connection, only when it is the app owner's; <c>null</c> for any other project.
+    /// </summary>
+    private async Task<(ProjectLlmSettings? Settings, LlmCredential? Bound)?> AppBindingAsync(Guid projectId, CancellationToken cancellationToken)
+    {
+        var app = await db.AppWorkspaces.AsNoTracking()
+            .Where(w => w.ProjectId == projectId)
+            .Join(db.DeveloperApps.AsNoTracking(), w => w.AppId, a => a.Id, (w, a) => new { a.OwnerUserId, a.LlmProvider, a.LlmModel, a.LlmCredentialId })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (app is null)
+        {
+            return null;
+        }
+
+        if (app.LlmProvider is not { } provider || string.IsNullOrWhiteSpace(app.LlmModel))
+        {
+            return (null, null);
+        }
+
+        var settings = new ProjectLlmSettings { ProjectId = projectId, Provider = provider, DefaultModel = app.LlmModel, CredentialId = app.LlmCredentialId };
+        var bound = app.LlmCredentialId is { } credentialId
+            ? await db.LlmCredentials.AsNoTracking().FirstOrDefaultAsync(c => c.Id == credentialId && c.UserId == app.OwnerUserId, cancellationToken)
+            : null;
+        return (settings, bound);
+    }
+
+    private LlmKey KeyFor(Guid projectId, ProjectLlmSettings? settings, LlmCredential? bound, LlmProvider provider, bool allowSystemKeys = true)
     {
         // A binding counts only for the provider the project is set to (bindings always match it, FR-79).
         var boundProvider = settings is not null && bound is not null && settings.Provider == bound.Provider ? bound.Provider : (LlmProvider?)null;
-        switch (LlmConnectionRules.ChooseKey(provider, boundProvider, catalog.AllowSystemKeys, catalog.HasSystemKey(provider)))
+        switch (LlmConnectionRules.ChooseKey(provider, boundProvider, allowSystemKeys && catalog.AllowSystemKeys, allowSystemKeys && catalog.HasSystemKey(provider)))
         {
             case LlmKeySource.Connection:
                 if (secrets.TryUnprotect(bound!.SecretEncrypted, out var key) && !string.IsNullOrWhiteSpace(key))

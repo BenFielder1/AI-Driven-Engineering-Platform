@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 
 import { resetAdminDb } from '../mocks/handlers/admin'
+import { resetAccessDb } from '../mocks/handlers/app-access'
 import { resetAppsDb } from '../mocks/handlers/apps'
 import { resetAuthDb } from '../mocks/handlers/auth'
 import { resetBitbucketDb } from '../mocks/handlers/bitbucket'
@@ -13,6 +14,7 @@ import { resetPlatformDb } from '../mocks/handlers/platform-connections'
 import { resetGitHubDb } from '../mocks/handlers/github'
 import { resetGitLabDb } from '../mocks/handlers/gitlab'
 import { resetLlmDb } from '../mocks/handlers/llm'
+import { resetMarketDb } from '../mocks/handlers/marketplace'
 import { resetNotificationsDb } from '../mocks/handlers/notifications'
 import { resetPipelineGraphs } from '../mocks/handlers/pipeline-graph'
 import { resetPipelinesDb } from '../mocks/handlers/pipeline-store'
@@ -89,6 +91,8 @@ afterEach(() => {
   resetPipelineGraphs()
   resetAdminDb()
   resetAppsDb()
+  resetAccessDb()
+  resetMarketDb()
   resetConnectionsDb()
   resetLlmDb()
   resetDeploymentDb()

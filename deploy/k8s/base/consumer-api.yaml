@@ -1,0 +1,104 @@
+# FR-501: the consumer API (Tevrin.ConsumerApi, FR-489). Same image as api, TEVRIN_HOST=consumer. Public on
+# localhost:8082 (Docker Desktop publishes LoadBalancer Services on localhost), stateless: no volume, no Data Protection
+# keys (FR-502), no job worker (runs execute on api). Shares the database with api (D-1.0.0-17); migrations come from the
+# db-migrate Job, never from here. It validates the auth host's access tokens (issuer, audience and metadata address:
+# the overlay's consumer-config patch).
+apiVersion: v1
+kind: Service
+metadata:
+  name: consumer-api
+  labels:
+    tevrin.deploy/stage: app
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: consumer-api
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consumer-api
+  labels:
+    tevrin.deploy/stage: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: consumer-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: consumer-api
+    spec:
+      # The consumer API needs no Kubernetes API access.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: consumer-api
+          image: tevrin-api
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          # Only what the consumer API needs: consumer-config (non-secret) and the connection string from app-secrets by
+          # name. Not envFrom app-secrets (the LLM, Git host and SMTP secrets stay on api) and not auth-secrets (the auth
+          # host's private keys: the consumer API only needs the public JWKS, fetched from auth).
+          envFrom:
+            - configMapRef:
+                name: consumer-config
+          env:
+            # FR-489: Production here, so the issuer and audience must be https, or loopback http with
+            # Auth__AllowLoopbackHttp (the overlay); without them the host exits 1 naming the setting.
+            - name: ASPNETCORE_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: ASPNETCORE_ENVIRONMENT }
+            - name: ConnectionStrings__Tevrin
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: ConnectionStrings__Tevrin }
+          startupProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 4
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+# Non-secret settings of the consumer API. The overlay sets the token settings (Auth__Issuer, Auth__ConsumerAudience,
+# Auth__MetadataAddress). Consumer__Limits__RequestsPerMinute keeps its default (120, §4.113).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: consumer-config
+data:
+  TEVRIN_HOST: consumer
+  ASPNETCORE_HTTP_PORTS: "8080"
+  Telemetry__ConsoleExporter: "false"

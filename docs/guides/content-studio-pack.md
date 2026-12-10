@@ -10,6 +10,8 @@ The content studio pack (`studio`) runs on the [pipeline engine](pipelines-and-p
 
 **Tevrin never publishes anything, and it never fetches anything. You publish each video yourself.** The pack has no YouTube upload, no web search and no URL fetching. It registers no tools and no external handlers, and no stage lists `tools:`. Research comes only from the source texts you paste into the brief.
 
+**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](integrate-a-workflow.md).
+
 ## The pipeline: `content-studio`
 
 **Rules and compiled code.** In 1.0.0 one item became a [rule](rules-and-formulas.md): `brief-limits`, a check in `backend/src/Tevrin.Pack.Studio/Rules/brief-limits.rule.yaml`. `content-studio` is now version 2 and names it directly. A run pinned to the 0.9.0 definition (version 1) uses the old `studio.brief-limits` name, which resolves through an alias to the rule, with the same findings. The other items (`repeat-topic`, `research-grounding`, `script-traceability`, `package-rules` and `render`) are still compiled guards and handlers, unchanged.
@@ -57,7 +59,7 @@ curl -X POST "$TEVRIN/api/projects/$PID/pipelines/content-studio/artifacts/chann
 curl -X POST "$TEVRIN/api/projects/$PID/pipelines/content-studio/artifacts/channel_profile/versions/1/lock"
 ```
 
-A Contributor adds versions and an Owner locks them, from the API or the **Project artifacts** section of the Pipeline tab. Add your credentials to each call, as in the [Triggers and webhooks](triggers-and-webhooks.md) guide.
+A Contributor adds versions and an Owner locks them, from the API or the **Project artifacts** page of the engine project. Add your credentials to each call, as in the [Triggers and webhooks](triggers-and-webhooks.md) guide.
 
 ### Input (you give this to a run)
 
@@ -227,7 +229,7 @@ You need a locked `channel_profile` first.
 
 ### From the UI
 
-1. Open the project's Pipeline tab and select **Start run**.
+1. Open the engine project's **Runs** page and select **Start run**.
 2. Pick `content-studio`, and an approval mode.
 3. Fill in the `content_brief` form (paste each source's text), or choose **Upload a JSON file**.
 4. Select **Start run**.

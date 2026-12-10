@@ -225,6 +225,81 @@ internal sealed class PackVersionConfiguration : IEntityTypeConfiguration<PackVe
     }
 }
 
+/// <summary>
+/// FR-480, §5 <c>pack_listings</c> (1.0.0, M101): one listing per pack, keyed by the pack and going with it. Visibility and
+/// status are checked strings; the summary is at most 160 characters and the description 10,000.
+/// </summary>
+internal sealed class PackListingConfiguration : IEntityTypeConfiguration<PackListing>
+{
+    public void Configure(EntityTypeBuilder<PackListing> builder)
+    {
+        builder.ToTable("pack_listings", t =>
+        {
+            t.HasCheckConstraint("ck_pack_listings_visibility", "visibility IN ('public', 'private')");
+            t.HasCheckConstraint("ck_pack_listings_status", "status IN ('listed', 'unlisted', 'withdrawn')");
+        });
+        builder.HasKey(l => l.PackId);
+        builder.Property(l => l.PackId).ValueGeneratedNever();
+        builder.Property(l => l.Visibility).IsRequired();
+        builder.Property(l => l.Status).IsRequired();
+        builder.Property(l => l.Summary).HasMaxLength(PackListing.SummaryMaxLength).IsRequired();
+        builder.Property(l => l.Description).HasMaxLength(PackListing.DescriptionMaxLength).IsRequired();
+        builder.Property(l => l.Tags).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired();
+        builder.Property(l => l.RowVersion).IsXminRowVersion();
+
+        builder.HasOne<PackRecord>().WithOne().HasForeignKey<PackListing>(l => l.PackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>
+/// FR-482, §5 <c>pack_invites</c> (1.0.0, M101): one row per (pack, address); the address is <c>citext</c>, so the pair is
+/// unique case-insensitively (§4.108). Deleting the pack deletes its invites; deleting the inviter keeps them.
+/// </summary>
+internal sealed class PackInviteConfiguration : IEntityTypeConfiguration<PackInvite>
+{
+    public void Configure(EntityTypeBuilder<PackInvite> builder)
+    {
+        builder.ToTable("pack_invites");
+        builder.HasKey(i => new { i.PackId, i.Email });
+        builder.Property(i => i.Email).HasColumnType("citext").HasMaxLength(PackInvite.EmailMaxLength).IsRequired();
+
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(i => i.PackId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(i => i.AddedBy).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(i => i.AddedBy);
+    }
+}
+
+/// <summary>FR-482 (1.0.0, M101): one notice per (pack, address) ever; deleting the pack deletes them.</summary>
+internal sealed class PackInviteNoticeConfiguration : IEntityTypeConfiguration<PackInviteNotice>
+{
+    public void Configure(EntityTypeBuilder<PackInviteNotice> builder)
+    {
+        builder.ToTable("pack_invite_notices");
+        builder.HasKey(n => new { n.PackId, n.Email });
+        builder.Property(n => n.Email).HasColumnType("citext").HasMaxLength(PackInvite.EmailMaxLength).IsRequired();
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(n => n.PackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>
+/// FR-483 (1.0.0, M101): email verification links. The token hash is unique; deleting the account deletes its links.
+/// </summary>
+internal sealed class EmailVerificationLinkConfiguration : IEntityTypeConfiguration<EmailVerificationLink>
+{
+    public void Configure(EntityTypeBuilder<EmailVerificationLink> builder)
+    {
+        builder.ToTable("email_verification_links");
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.Email).HasColumnType("citext").HasMaxLength(PackInvite.EmailMaxLength).IsRequired();
+        builder.Property(l => l.TokenHash).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.HasIndex(l => l.TokenHash).IsUnique();
+
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(l => l.UserId);
+    }
+}
+
 /// <summary>FR-444, §4.102, §5 <c>engine_project_moves</c>: one row per moved (SDLC project, official pack) pair.</summary>
 internal sealed class EngineProjectMoveConfiguration : IEntityTypeConfiguration<EngineProjectMove>
 {

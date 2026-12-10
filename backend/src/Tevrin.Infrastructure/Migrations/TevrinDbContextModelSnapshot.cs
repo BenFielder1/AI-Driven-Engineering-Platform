@@ -501,6 +501,279 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("api_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppPackAccess", b =>
+                {
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("changed_by");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("state");
+
+                    b.HasKey("AppId", "PackId")
+                        .HasName("pk_app_pack_access");
+
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_app_pack_access_pack_id");
+
+                    b.ToTable("app_pack_access", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_app_pack_access_state", "state IN ('active', 'removed', 'blocked', 'revoked')");
+                        });
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppPackSecret", b =>
+                {
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("ConfirmedHosts")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("confirmed_hosts")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("Last4")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("last4");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("ValueEncrypted")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("value_encrypted");
+
+                    b.HasKey("AppId", "PackId", "Name")
+                        .HasName("pk_app_pack_secrets");
+
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_app_pack_secrets_pack_id");
+
+                    b.ToTable("app_pack_secrets", (string)null);
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppWebhook", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Events")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("events")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<int>("FailureStreak")
+                        .HasColumnType("integer")
+                        .HasColumnName("failure_streak");
+
+                    b.Property<bool>("Paused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("paused");
+
+                    b.Property<string>("PreviousSecretEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("previous_secret_encrypted");
+
+                    b.Property<DateTimeOffset?>("PreviousSecretExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("previous_secret_expires_at");
+
+                    b.Property<string>("SecretEncrypted")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("secret_encrypted");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_app_webhooks");
+
+                    b.HasIndex("AppId")
+                        .HasDatabaseName("ix_app_webhooks_app_id");
+
+                    b.ToTable("app_webhooks", (string)null);
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppWebhookDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("event_type");
+
+                    b.Property<Guid?>("GateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gate_id");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<int?>("LastStatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_status_code");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<string>("RunStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("run_status");
+
+                    b.Property<string>("Stage")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stage");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("WebhookId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("webhook_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_app_webhook_deliveries");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_app_webhook_deliveries_created_at");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_app_webhook_deliveries_status_next_attempt_at");
+
+                    b.HasIndex("WebhookId", "Id")
+                        .HasDatabaseName("ix_app_webhook_deliveries_webhook_id_id");
+
+                    b.ToTable("app_webhook_deliveries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_app_webhook_deliveries_status", "status IN ('pending', 'delivered', 'failed')");
+                        });
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppWorkspace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("subject");
+
+                    b.HasKey("Id")
+                        .HasName("pk_app_workspaces");
+
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_app_workspaces_pack_id");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_app_workspaces_project_id");
+
+                    b.HasIndex("AppId", "PackId", "Subject")
+                        .IsUnique()
+                        .HasDatabaseName("ix_app_workspaces_app_id_pack_id_subject");
+
+                    b.ToTable("app_workspaces", (string)null);
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.BuildCheck", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1244,6 +1517,20 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_used_at");
 
+                    b.Property<Guid?>("LlmCredentialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("llm_credential_id");
+
+                    b.Property<string>("LlmModel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("llm_model");
+
+                    b.Property<string>("LlmProvider")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("llm_provider");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1253,6 +1540,14 @@ namespace Tevrin.Infrastructure.Migrations
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_user_id");
+
+                    b.Property<DateTimeOffset?>("RunStartsDay")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("run_starts_day");
+
+                    b.Property<int>("RunStartsThatDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("run_starts_that_day");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1277,11 +1572,62 @@ namespace Tevrin.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_developer_apps_client_id");
 
+                    b.HasIndex("LlmCredentialId")
+                        .HasDatabaseName("ix_developer_apps_llm_credential_id");
+
                     b.HasIndex("OwnerUserId", "Name")
                         .IsUnique()
                         .HasDatabaseName("ix_developer_apps_owner_user_id_name");
 
                     b.ToTable("developer_apps", (string)null);
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.EmailVerificationLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("citext")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("token_hash")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_verification_links");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_email_verification_links_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_email_verification_links_user_id");
+
+                    b.ToTable("email_verification_links", (string)null);
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.EngineProjectMove", b =>
@@ -1823,6 +2169,43 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("github_connections", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.IdempotencyKey", b =>
+                {
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("app_id");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.HasKey("AppId", "Key")
+                        .HasName("pk_idempotency_keys");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_idempotency_keys_created_at");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_idempotency_keys_run_id");
+
+                    b.ToTable("idempotency_keys", (string)null);
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.InitialAccessToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2198,6 +2581,113 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasDatabaseName("ix_pack_flows_pack_id_key");
 
                     b.ToTable("pack_flows", (string)null);
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackInvite", b =>
+                {
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("citext")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<Guid?>("AddedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by");
+
+                    b.HasKey("PackId", "Email")
+                        .HasName("pk_pack_invites");
+
+                    b.HasIndex("AddedBy")
+                        .HasDatabaseName("ix_pack_invites_added_by");
+
+                    b.ToTable("pack_invites", (string)null);
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackInviteNotice", b =>
+                {
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("citext")
+                        .HasColumnName("email");
+
+                    b.Property<DateTimeOffset>("QueuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("queued_at");
+
+                    b.HasKey("PackId", "Email")
+                        .HasName("pk_pack_invite_notices");
+
+                    b.ToTable("pack_invite_notices", (string)null);
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackListing", b =>
+                {
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("description");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Tags")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("tags")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("visibility");
+
+                    b.HasKey("PackId")
+                        .HasName("pk_pack_listings");
+
+                    b.ToTable("pack_listings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pack_listings_status", "status IN ('listed', 'unlisted', 'withdrawn')");
+
+                            t.HasCheckConstraint("ck_pack_listings_visibility", "visibility IN ('public', 'private')");
+                        });
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.PackPipeline", b =>
@@ -3943,6 +4433,16 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("decided_at");
 
+                    b.Property<string>("DecidedByActor")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("decided_by_actor");
+
+                    b.Property<string>("DecidedByLabel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("decided_by_label");
+
                     b.Property<string>("Decision")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
@@ -5203,6 +5703,84 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasConstraintName("fk_api_tokens_users_user_id");
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppPackAccess", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.DeveloperApp", null)
+                        .WithMany()
+                        .HasForeignKey("AppId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_pack_access_developer_apps_app_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_pack_access_packs_pack_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppPackSecret", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.DeveloperApp", null)
+                        .WithMany()
+                        .HasForeignKey("AppId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_pack_secrets_developer_apps_app_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_pack_secrets_packs_pack_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppWebhook", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.DeveloperApp", null)
+                        .WithMany()
+                        .HasForeignKey("AppId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_webhooks_developer_apps_app_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppWebhookDelivery", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.AppWebhook", null)
+                        .WithMany()
+                        .HasForeignKey("WebhookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_webhook_deliveries_app_webhooks_webhook_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.AppWorkspace", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.DeveloperApp", null)
+                        .WithMany()
+                        .HasForeignKey("AppId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_workspaces_developer_apps_app_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_workspaces_packs_pack_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_app_workspaces_projects_project_id");
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.BuildCheck", b =>
                 {
                     b.HasOne("Tevrin.Domain.Entities.Project", null)
@@ -5383,12 +5961,28 @@ namespace Tevrin.Infrastructure.Migrations
 
             modelBuilder.Entity("Tevrin.Domain.Entities.DeveloperApp", b =>
                 {
+                    b.HasOne("Tevrin.Domain.Entities.LlmCredential", null)
+                        .WithMany()
+                        .HasForeignKey("LlmCredentialId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_developer_apps_llm_credentials_llm_credential_id");
+
                     b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_developer_apps_users_owner_user_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.EmailVerificationLink", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_email_verification_links_users_user_id");
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.EngineProjectMove", b =>
@@ -5497,6 +6091,23 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasConstraintName("fk_github_connections_users_user_id");
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.IdempotencyKey", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.DeveloperApp", null)
+                        .WithMany()
+                        .HasForeignKey("AppId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_idempotency_keys_developer_apps_app_id");
+
+                    b.HasOne("Tevrin.Engine.Domain.Entities.PipelineRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_idempotency_keys_pipeline_runs_run_id");
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.InitialAccessToken", b =>
                 {
                     b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
@@ -5567,6 +6178,42 @@ namespace Tevrin.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_pack_flows_packs_pack_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackInvite", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AddedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_pack_invites_users_added_by");
+
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pack_invites_packs_pack_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackInviteNotice", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pack_invite_notices_packs_pack_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.PackListing", b =>
+                {
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Tevrin.Domain.Entities.PackListing", "PackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pack_listings_packs_pack_id");
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.PackPipeline", b =>

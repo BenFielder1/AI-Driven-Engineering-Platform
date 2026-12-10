@@ -31,12 +31,17 @@ of every API key are in the [README configuration reference](../../README.md#con
 | `Tools__Http__DeniedHosts__0` … | literal | unset | no | 1.0.0 FR-456: extra hosts user-pack HTTP tools may not call, one per index |
 | `Packs__Official__<packId>__Secrets__<NAME>` | **secret** (ignored in IaC) | unset | no | 1.0.0 FR-517: an official pack's data source secret. Keep unset: the desks fall back to the `MarketData__Polymarket__BaseUrl` and `MarketData__Alpaca__*` variables below, so no deployed variable changes. Never logged, recorded or returned |
 | `Auth__RateLimits__RuleTestPerMinute` | literal | unset (`60`) | no | 1.0.0 FR-514: pack rule tests per user per minute; keep unset unless the Rules page's tester needs a different rate |
+| `Auth__RateLimits__MarketplaceSearchPerMinute` | literal | unset (`120`) | no | 1.0.0 FR-485: marketplace searches per user per minute (`GET /api/marketplace`); keep unset |
+| `Auth__RateLimits__VerifyEmailPerMinute` | literal | unset (`3`) | no | 1.0.0 FR-483: verification emails asked for per user per minute (`POST /api/auth/verify-email`); keep unset |
+| `Auth__RateLimits__VerifyEmailConfirmPerMinute` | literal | unset (`10`) | no | 1.0.0 FR-483: verification link confirmations per client IP per minute (anonymous `POST /api/auth/verify-email/confirm`); keep unset |
+| `Auth__RateLimits__PackInvitePerMinute` | literal | unset (`30`) | no | 1.0.0 FR-482: invite-list additions per user per minute (`POST …/pack/invites`, which may email new addresses); keep unset |
+| `Auth__EmailVerification__MaxPerDay` | literal | unset (`5`) | no | 1.0.0 FR-483: verification emails per account in any 24 hours (1–100); past it `POST /api/auth/verify-email` is 429 `RATE_LIMITED`; keep unset |
 | `Seed__Enabled` | literal | `false` | yes | FR-108. No seed admin on Railway: register the first Admin yourself |
 | `Telemetry__ConsoleExporter` | literal | `false` | yes | JSON logs only |
 | `ConnectionStrings__Tevrin` | reference | `Host=${{postgres.PGHOST}};Port=${{postgres.PGPORT}};Database=${{postgres.PGDATABASE}};Username=${{postgres.PGUSER}};Password=${{postgres.PGPASSWORD}}` | yes | D-V3-9. Private network. Used by the app and by the pre-deploy migration bundle. Since 0.9.0 the app no longer reads the pre-0.8.0 name and refuses to start if only that name is set (FR-368); `railway config plan` shows a leftover one for removal |
 | `App__PublicBaseUrl` | operator-set (ignored in IaC) | `https://www.tevrin.dev` (production), `https://tevrin.benfielder.com` (preview; `https://aide.benfielder.com` until the D-1.0.0-55 move, README step 9) | yes | D-V6-27. The environment's custom domain, with no trailing slash. Links in emails and notifications, OAuth callbacks and the GitHub App manifest use it. Validated at start-up, so set it before the first deploy |
 | `App__AuthBaseUrl` | operator-set (ignored in IaC) | `https://auth.tevrin.dev` (production), `https://auth.tevrin.benfielder.com` (preview) | with auth | 1.0.0 §9.5. The auth host's public URL, no trailing slash; the UI shows it in snippets (token and registration endpoints). Validated at start-up as an absolute http(s) URL; unset = `http://localhost:8081`, which passes, so `api` starts before it is set (only the snippets are wrong). Set it when `auth` is turned on (README step 8) |
-| `App__ConsumerBaseUrl` | operator-set (ignored in IaC) | `https://api.tevrin.dev` (production), `https://api.tevrin.benfielder.com` (preview) | with auth | 1.0.0 §9.5. The consumer API's public URL (PR 6), no trailing slash; shown in snippets. Same validation and default rule (`http://localhost:8082`) |
+| `App__ConsumerBaseUrl` | operator-set (ignored in IaC) | `https://api.tevrin.dev` (production), `https://api.tevrin.benfielder.com` (preview) | with auth | 1.0.0 §9.5. The consumer API's public URL (the `consumer-api` service, FR-501), no trailing slash; shown in snippets. Same validation and default rule (`http://localhost:8082`). Set it at the latest when `consumer-api` is turned on (README step 10) |
 | `Llm__Providers__Ollama__Enabled` | literal | `false` | yes | FR-157. Ollama has no reachable endpoint on Railway (the default `host.docker.internal:11434` doesn't resolve, and Tevrin doesn't host an Ollama service), so it is turned off and hidden from every provider list |
 | `Llm__Providers__Fake__Enabled` | literal | `false` | yes | FR-157. The Fake LLM never serves real users. Projects still bound to Fake from before 0.4.0 fail their next run with `LLM_PROVIDER_UNAVAILABLE` |
 | `GitLab__AllowPrivateNetworks` | literal | `false` | yes | SPEC §8 SSRF guard. On Railway private addresses (10/8, 172.16/12, 192.168/16, fc00::/7, `*.railway.internal`) are Tevrin's own services, so GitLab hosts resolving there are refused. Backend default `true` (Docker Desktop, dev loop) |
@@ -109,6 +114,30 @@ Public domain: `auth.tevrin.dev` (production), `auth.tevrin.benfielder.com` (pre
 | `Auth__AllowLoopbackHttp` | — | **unset** (`false`) | — | Local Docker Desktop only (loopback http issuer). Never on Railway: the issuer is https |
 | `RAILWAY_RUN_UID` | — | **unset** | — | The entrypoint drops to `$APP_UID` (FR-106) |
 
+## `consumer-api` (Tevrin.ConsumerApi, public; 1.0.0 FR-501)
+
+Exists only once turned on per environment (`CONSUMER_ENABLED`, README "Turn on the consumer API", step 10). The same
+image as `api`; no volume (no Data Protection keys, FR-502), no job worker, no pre-deploy command, healthcheck
+`/health/ready`. Public domain: `api.tevrin.dev` (production), `api.tevrin.benfielder.com` (preview), target port 8080.
+
+| Variable | Source | Value | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `TEVRIN_HOST` | literal | `consumer` | yes | FR-501. `backend/entrypoint.sh` starts `Tevrin.ConsumerApi` from `/app/hosts/consumer` |
+| `ASPNETCORE_ENVIRONMENT` | literal | `Production` | yes | FR-489: the issuer and audience must be https, or the host exits 1 at start-up naming the setting |
+| `ASPNETCORE_HTTP_PORTS`, `PORT` | literal | `8080` | yes | As on `api` |
+| `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | literal | `true` | yes | The Railway edge terminates TLS; the host sees `https` through `X-Forwarded-Proto` |
+| `ForwardedHeaders__ForwardLimit` | literal | `1` | yes | App → Railway edge → consumer-api: one hop |
+| `Telemetry__ConsoleExporter` | literal | `false` | yes | JSON logs only |
+| `ConnectionStrings__Tevrin` | reference | same as `api` | yes | D-1.0.0-17: one database for every host |
+| `Auth__Issuer` | operator-set (ignored in IaC) | `https://auth.tevrin.dev/` (production), `https://auth.tevrin.benfielder.com/` (preview) | yes | FR-489. Exactly auth's `Auth__Issuer`, **trailing slash included**: tokens with another `iss` are refused. The same name as on `auth`, so it is listed once in `variables.ignore` (`operatorSetAuthVariables`) |
+| `Auth__ConsumerAudience` | operator-set (ignored in IaC) | `https://api.tevrin.dev/` (production), `https://api.tevrin.benfielder.com/` (preview) | yes | FR-489. Exactly auth's `Auth__ConsumerAudience`: the `aud` tokens must carry. Listed once, as above |
+| `Auth__MetadataAddress` | operator-set (ignored in IaC) | **unset** | no | FR-489. Where the discovery document (and, on the same origin, the JWKS) is fetched. Unset = `{Auth__Issuer}.well-known/openid-configuration` over public https: keep it unset on Railway. A private `http://auth.railway.internal:8080/…` address doesn't work there (auth accepts only https requests) |
+| `Consumer__Limits__RequestsPerMinute` | operator-set (ignored in IaC) | unset (`120`) | no | FR-495, §4.113: requests per client per minute across `/v1`; over it 429 `RATE_LIMITED`. 1 to 1,000,000, else the host doesn't start. Keep unset |
+| `Consumer__Limits__ActiveRunsPerApp`, `__RunStartsPerAppPerDay`, `__WorkspacesPerAppPerPack` | operator-set (ignored in IaC) | unset (`10`, `1000`, `10000`) | no | FR-495, §4.113: an app's run and workspace quotas; over one, 429 `QUOTA_EXCEEDED` with `reason` and `Retry-After`. Keep unset |
+| `Llm__Providers__Ollama__Enabled`, `Llm__Providers__Fake__Enabled` | literal | `false` | yes | FR-157, FR-497: the same as `api`. The consumer refuses a run bound to a provider turned off here (`PROVIDER_NOT_CONFIGURED`), so a change on `api` is made here too |
+| `Auth__AllowLoopbackHttp`, `Auth__AllowHttpMetadata` | — | **unset** (`false`) | — | Docker Desktop only (loopback http issuer, http metadata on the cluster network). Not in `variables.ignore`, so a value set on Railway shows as a planned deletion |
+| `RAILWAY_RUN_UID` | — | **unset** | — | The entrypoint drops to `$APP_UID` (FR-106) |
+
 ## `web` (Next.js custom server, public)
 
 | Variable | Source | Value | Required | Notes |
@@ -133,3 +162,7 @@ Railway manages these (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`,
 | `SMOKE_EMAIL`, `SMOKE_PASSWORD` | secret | both GitHub environments | The per-environment smoke account (README). Optional: without them only the read-only checks run |
 | `RAILWAY_WEB_URL` | variable | both GitHub environments | `https://<web domain>`. The smoke test base URL. Preview: `https://tevrin.benfielder.com` after the D-1.0.0-55 move (was `https://aide.benfielder.com`) |
 | `AUTH_ENABLED` | variable | both GitHub environments | FR-478 deploy guard. `true`: the deploy declares `auth` in the drift check (`TEVRIN_AUTH_ENABLED`), deploys it after `api`, requires it to have a public domain and smoke-tests its discovery issuer (`https://auth.tevrin.benfielder.com/` preview, `https://auth.tevrin.dev/` production, fixed in `deploy-environment.yml`). Unset or anything else: `auth` is skipped with a warning in the job summary. Set it only after `TEVRIN_AUTH_ENABLED=true railway config apply` created the service and its variables are set |
+| `CONSUMER_ENABLED` | variable | both GitHub environments | FR-501 deploy guard, as `AUTH_ENABLED`. `true`: the deploy declares `consumer-api` in the drift check (`TEVRIN_CONSUMER_ENABLED`), deploys it last (after `web`), requires it to have a public domain and smoke-tests it (`deploy/scripts/smoke-consumer.sh`). Unset or anything else: skipped with a warning in the job summary. Set it only after `TEVRIN_CONSUMER_ENABLED=true railway config apply` created the service and its variables are set (README step 10) |
+| `RAILWAY_CONSUMER_URL` | variable | both GitHub environments | FR-501. The consumer API's https origin for the smoke test: `https://api.tevrin.benfielder.com` (preview), `https://api.tevrin.dev` (production). Optional: unset = those same §9.5 URLs |
+| `SMOKE_CONSUMER_CLIENT_ID`, `SMOKE_CONSUMER_CLIENT_SECRET` | secret | `preview` only | Optional (FR-501). A smoke app's credentials: with `SMOKE_CONSUMER_SLUG` (and `AUTH_ENABLED`), each preview deploy runs §3.7's quick start (token, discover, start a run, read it). Starts one real run with the app owner's LLM keys. Never set in `production` (ignored there) |
+| `SMOKE_CONSUMER_SLUG` | variable | `preview` only | Optional. The seeded pack the smoke app has access to. `SMOKE_CONSUMER_PIPELINE` (default: its first pipeline) and `SMOKE_CONSUMER_INPUTS` (a JSON object) are optional variables too |

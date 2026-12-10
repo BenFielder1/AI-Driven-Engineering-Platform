@@ -1,7 +1,7 @@
 using Tevrin.Auth.Configuration;
 using Tevrin.Auth.Hardening;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Infrastructure.Persistence.Apps;
+using Tevrin.Platform.Apps;
 
 namespace Tevrin.Auth.Server;
 
