@@ -74,7 +74,7 @@ export function seedNotification(overrides: Partial<StoredNotification> = {}): S
     type: 'gate_required',
     title: 'Specification approval needs a decision',
     body: 'Inventory tracker is waiting for an Owner.',
-    link: '/projects',
+    link: '/build',
     readAt: null,
     createdAt: new Date(clock).toISOString(),
     ...overrides,

@@ -23,27 +23,27 @@ const fr92Cases: { type: Schemas['NotificationType']; label: string; title: stri
     type: 'release_awaiting_merge',
     label: 'Release awaiting a merge on the Git host',
     title: 'Release v1.2.0 is waiting for a merge',
-    link: `/projects/${PROJECT}/release`,
+    link: `/build/${PROJECT}/release`,
   },
   {
     type: 'deployment_failed',
     label: 'Deployment failed',
     title: 'Production deployment of 1.2.0 failed',
-    link: `/projects/${PROJECT}/release`,
+    link: `/build/${PROJECT}/release`,
   },
-  { type: 'preview_ready', label: 'Preview ready', title: 'Preview of 1.2.0 is ready', link: `/projects/${PROJECT}/review` },
+  { type: 'preview_ready', label: 'Preview ready', title: 'Preview of 1.2.0 is ready', link: `/build/${PROJECT}/review` },
   {
     type: 'llm_binding_cleared',
     label: 'LLM connection unbound',
     title: 'The LLM connection was unbound',
-    link: `/projects/${PROJECT}/settings/llm`,
+    link: `/build/${PROJECT}/settings/llm`,
   },
   // FR-136: a GitLab or Bitbucket project's Git binding was cleared; it opens Settings → Git to re-bind.
   {
     type: 'git_binding_cleared',
     label: 'Git connection unbound',
     title: 'Inventory tracker: GitLab connection unbound',
-    link: `/projects/${PROJECT}/settings/git`,
+    link: `/build/${PROJECT}/settings/git`,
   },
   { type: 'connection_invalid', label: 'Connection invalid', title: 'Your GitHub connection is invalid', link: '/connections' },
 ]
@@ -125,7 +125,7 @@ describe('FR-92: 0.2.0 notification types in the UI', () => {
       projectId: null,
       projectName: null,
     })
-    const { router } = await renderRoute('/projects')
+    const { router } = await renderRoute('/build')
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }))

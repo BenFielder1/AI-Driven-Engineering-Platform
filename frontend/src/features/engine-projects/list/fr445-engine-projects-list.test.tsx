@@ -24,10 +24,10 @@ function seedBoth() {
 const table = () => screen.findByRole('list', { name: 'Engine projects' })
 
 describe('FR-445: engine project lists', () => {
-  it('FR445_lists_by_kind: /projects lists only the SDLC project', async () => {
+  it('FR445_lists_by_kind / FR528_routes: /build lists only the SDLC (build) project', async () => {
     seedBoth()
-    await renderRoute('/projects')
-    const projects = await screen.findByRole('list', { name: 'Projects' })
+    await renderRoute('/build')
+    const projects = await screen.findByRole('list', { name: 'Build projects' })
     expect(within(projects).getByText('Inventory tracker')).toBeInTheDocument()
     expect(within(projects).queryByText('Morning runs')).not.toBeInTheDocument()
   })
@@ -123,8 +123,8 @@ describe('FR-445: Home shows both kinds', () => {
     const { sdlc, engine } = seedBoth()
     await renderRoute('/home')
 
-    const recent = await screen.findByRole('region', { name: 'Recent projects' })
-    expect(await within(recent).findByRole('link', { name: sdlc.name })).toHaveAttribute('href', `/projects/${sdlc.id}`)
+    const recent = await screen.findByRole('region', { name: 'Recent build projects' })
+    expect(await within(recent).findByRole('link', { name: sdlc.name })).toHaveAttribute('href', `/build/${sdlc.id}`)
     expect(within(recent).queryByText(engine.name)).not.toBeInTheDocument()
 
     const engines = await screen.findByRole('region', { name: 'Recent engine projects' })

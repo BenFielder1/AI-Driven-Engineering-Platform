@@ -82,12 +82,12 @@ function TerminalState({ code, view }: { code: Terminal; view?: ApprovalLinkView
       </Alert>
       <div className="mt-4 flex flex-wrap gap-2">
         {view && code !== 'FORBIDDEN' ? (
-          <Link to="/projects/$projectId" params={{ projectId: view.projectId }} className={buttonClasses('secondary')}>
+          <Link to="/build/$projectId" params={{ projectId: view.projectId }} className={buttonClasses('secondary')}>
             Open {view.projectName}
           </Link>
         ) : (
-          <Link to="/projects" className={buttonClasses('secondary')}>
-            Go to projects
+          <Link to="/build" className={buttonClasses('secondary')}>
+            Go to build projects
           </Link>
         )}
       </div>
@@ -101,7 +101,7 @@ function Summary({ view }: { view: ApprovalLinkView }) {
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
       <dt className="text-muted-foreground">Project</dt>
       <dd className="break-words">
-        <Link to="/projects/$projectId" params={{ projectId: view.projectId }} className="font-medium text-primary underline">
+        <Link to="/build/$projectId" params={{ projectId: view.projectId }} className="font-medium text-primary underline">
           {view.projectName}
         </Link>
       </dd>
@@ -203,7 +203,7 @@ function ConfirmForm({
         >
           {reject ? 'Confirm rejection' : 'Confirm approval'}
         </Button>
-        <Link to="/projects/$projectId" params={{ projectId: view.projectId }} className={buttonClasses('secondary')}>
+        <Link to="/build/$projectId" params={{ projectId: view.projectId }} className={buttonClasses('secondary')}>
           Cancel
         </Link>
       </div>
@@ -264,7 +264,7 @@ export function ApprovalPage({ token }: { token: string }) {
           </p>
         </Alert>
         <Link
-          to="/projects/$projectId"
+          to="/build/$projectId"
           params={{ projectId: link.data.projectId }}
           className={buttonClasses('primary', 'mt-4')}
         >

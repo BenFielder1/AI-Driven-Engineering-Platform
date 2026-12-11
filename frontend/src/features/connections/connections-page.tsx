@@ -80,7 +80,7 @@ function CredentialRow({
                 <span key={p.id}>
                   {i > 0 && ', '}
                   <Link
-                    to="/projects/$projectId/settings/$section"
+                    to="/build/$projectId/settings/$section"
                     params={{ projectId: p.id, section: 'llm' }}
                     className="text-foreground underline underline-offset-2"
                   >
@@ -305,7 +305,7 @@ function WizardReturnNotice() {
     <Alert tone="info" title="You were creating a project">
       <p>Add the connection you need, then go back: what you entered in the new-project wizard is kept.</p>
       <p className="mt-2">
-        <Link to="/projects/new" className="text-primary underline">
+        <Link to="/build/new" className="text-primary underline">
           Back to the new project
         </Link>
       </p>

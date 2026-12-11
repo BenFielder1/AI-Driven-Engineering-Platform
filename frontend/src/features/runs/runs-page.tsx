@@ -148,7 +148,7 @@ function RunsTable({ projectId, runs, onOpen }: { projectId: string; runs: Agent
 }
 
 /**
- * /projects/:id/runs (FR-23, SPEC §7): the project's agent runs, newest first, filterable by agent and paged; a row
+ * /build/:id/runs (FR-23, SPEC §7): the project's agent runs, newest first, filterable by agent and paged; a row
  * opens a detail drawer with every field, the input artifact versions and the output. Running runs show "Running…"
  * (nothing streams in 0.1.0); live `run` events refresh the list (FR-46).
  */

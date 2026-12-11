@@ -38,7 +38,7 @@ function seedWithDeployments(role: ProjectRole) {
 }
 
 async function openDeployments(project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/deployments`)
+  const utils = await renderRoute(`/build/${project.id}/deployments`)
   await screen.findByRole('heading', { level: 2, name: 'Deployments' })
   return { ...utils, user: userEvent.setup() }
 }
@@ -58,7 +58,7 @@ const fourRows = async () => {
   return [building, failed, live, old] as const
 }
 
-describe('/projects/:id/deployments (FR-91)', () => {
+describe('/build/:id/deployments (FR-91)', () => {
   it('FR91_list: target, version, short SHA, state (live pill while building), URL, time and who triggered it, newest first', async () => {
     const project = seedWithDeployments('owner')
     await openDeployments(project)
@@ -154,7 +154,7 @@ describe('/projects/:id/deployments (FR-91)', () => {
     const project = seedProjectAs('owner')
     await openDeployments(project)
     expect(screen.getByText("Deployment isn't set up")).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Set up deployment' })).toHaveAttribute('href', `/projects/${project.id}/settings/deployment`)
+    expect(screen.getByRole('link', { name: 'Set up deployment' })).toHaveAttribute('href', `/build/${project.id}/settings/deployment`)
   })
 
   it('FR91_activity: deployment events read with target, version, SHA and state', () => {
@@ -184,15 +184,15 @@ describe('/projects/:id/deployments (FR-91)', () => {
 describe('FR-54: the Deployments nav item', () => {
   it('FR91_nav_visibility: Deployments shows in the project nav only when deployment is set up', async () => {
     const plain = seedProjectAs('owner')
-    const first = await renderRoute(`/projects/${plain.id}`)
+    const first = await renderRoute(`/build/${plain.id}`)
     const nav = await screen.findByRole('navigation', { name: 'Project sections' })
     await within(nav).findByRole('link', { name: /Activity/ })
     expect(within(nav).queryByRole('link', { name: /Deployments/ })).not.toBeInTheDocument()
     first.unmount()
 
     seedDeploymentSettings(plain)
-    await renderRoute(`/projects/${plain.id}`)
+    await renderRoute(`/build/${plain.id}`)
     const nav2 = await screen.findByRole('navigation', { name: 'Project sections' })
-    expect(await within(nav2).findByRole('link', { name: /Deployments/ })).toHaveAttribute('href', `/projects/${plain.id}/deployments`)
+    expect(await within(nav2).findByRole('link', { name: /Deployments/ })).toHaveAttribute('href', `/build/${plain.id}/deployments`)
   })
 })

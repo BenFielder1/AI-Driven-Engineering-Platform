@@ -24,7 +24,7 @@ describe('FR-155 (M31): host-neutral copy and release settings', () => {
     const project = seedProjectAs('owner', (p) => {
       seedReviewPhase(p)
     })
-    await renderRoute(`/projects/${project.id}/review`)
+    await renderRoute(`/build/${project.id}/review`)
 
     const text = await screen.findByTestId('deployment-not-configured')
     expect(within(text).getByRole('link', { name: 'Set up deployment in Settings → Deployment' })).toBeInTheDocument()
@@ -64,7 +64,7 @@ describe('FR-155 (M31): host-neutral copy and release settings', () => {
       p.status = 'released'
       seedRelease(p, { tag: 'v0.1.0', githubReleaseUrl: 'https://bitbucket.org/acme/todo-app/src/v0.1.0' })
     })
-    await renderRoute(`/projects/${project.id}/release`)
+    await renderRoute(`/build/${project.id}/release`)
 
     expect(await screen.findByText(contextualErrorMessages.releaseNotes.NOT_FOUND)).toBeInTheDocument()
     expect(screen.getByText("The release notes couldn't load")).toBeInTheDocument()
@@ -76,7 +76,7 @@ describe('FR-155 (M31): host-neutral copy and release settings', () => {
       p.git = gitSettings({ provider: 'bitbucket' })
       seedAwaitingMerge(p)
     })
-    await renderRoute(`/projects/${project.id}/settings/danger`)
+    await renderRoute(`/build/${project.id}/settings/danger`)
 
     expect(await screen.findByText(rollbackAwaitingMergeMessage(gitHostTerms('bitbucket')))).toBeInTheDocument()
   })
@@ -87,7 +87,7 @@ describe('FR-155 (M31): host-neutral copy and release settings', () => {
     const project = seedProjectAs('owner', (p) => {
       seedAwaitingMerge(p)
     })
-    await renderRoute(`/projects/${project.id}/settings/danger`)
+    await renderRoute(`/build/${project.id}/settings/danger`)
 
     const reason = await screen.findByText(rollbackAwaitingMergeMessage(unknownGitHost))
     expect(reason).toHaveTextContent('on the Git host')

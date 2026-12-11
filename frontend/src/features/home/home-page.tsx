@@ -41,31 +41,31 @@ function RecentProjects() {
   const projects = useRecentProjects()
   return (
     <HomePanel
-      title="Recent projects"
+      title="Recent build projects"
       viewAll={
         projects.data && projects.data.total > 0 ? (
-          <Link to="/projects" className={viewAllClass} aria-label="View all projects">
+          <Link to="/build" className={viewAllClass} aria-label="View all build projects">
             View all
           </Link>
         ) : undefined
       }
     >
       {projects.isPending && <SkeletonTable rows={3} columns={3} />}
-      {projects.isError && <ErrorState error={projects.error} onRetry={() => void projects.refetch()} title="Your projects couldn't load" />}
+      {projects.isError && <ErrorState error={projects.error} onRetry={() => void projects.refetch()} title="Your build projects couldn't load" />}
       {projects.isSuccess && projects.data.items.length === 0 && (
         <EmptyState
           variant="no_data"
           bare
           headingLevel={3}
-          title="No projects yet"
-          description="A project takes an idea, or an existing repository, from refinement to release."
+          title="No build projects yet"
+          description="A build project takes an idea, or an existing repository, from refinement to release."
           action={
             <>
-              <Link to="/projects/new" className={buttonClasses('primary')}>
+              <Link to="/build/new" className={buttonClasses('primary')}>
                 <Plus aria-hidden className="size-4" />
-                Create project
+                Create build project
               </Link>
-              <Link to="/projects/new" search={{ source: 'import' }} className={buttonClasses('secondary')}>
+              <Link to="/build/new" search={{ source: 'import' }} className={buttonClasses('secondary')}>
                 <FolderGit2 aria-hidden className="size-4" />
                 Import a repository
               </Link>
@@ -74,11 +74,11 @@ function RecentProjects() {
         />
       )}
       {projects.isSuccess && projects.data.items.length > 0 && (
-        <ul aria-label="Recent projects" className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <ul aria-label="Recent build projects" className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {projects.data.items.map((p) => (
             <li key={p.id} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
               <Link
-                to="/projects/$projectId"
+                to="/build/$projectId"
                 params={{ projectId: p.id }}
                 search={{ release: undefined }}
                 className="font-medium break-words text-primary underline-offset-4 hover:underline"
@@ -195,8 +195,8 @@ function UnreadNotifications() {
 
 /**
  * /home (FR-207): the signed-in landing page. A greeting, the "Get set up" checklist (§4.30; dismissable, stored in
- * `tevrin.home.checklist-dismissed`; the pre-0.8.0 key is no longer read: FR-368), Recent projects (SDLC, up to 6, last
- * updated first), Recent engine projects (FR-445, up to 4) and Unread notifications (up to 5).
+ * `tevrin.home.checklist-dismissed`; the pre-0.8.0 key is no longer read: FR-368), Recent engine projects (FR-445, up
+ * to 4), then Recent build projects (SDLC, up to 6, last updated first; FR-527, FR-529) and Unread notifications (up to 5).
  * Each panel loads, fails and retries on its own.
  */
 export function HomePage({ user }: { user: User }) {
@@ -226,8 +226,9 @@ export function HomePage({ user }: { user: User }) {
         {!dismissed && <SetupChecklist user={user} />}
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[3fr_2fr]">
           <div className="flex min-w-0 flex-col gap-6">
-            <RecentProjects />
+            {/* FR-529 (D-1.0.0-78): engine projects first. */}
             <RecentEngineProjects />
+            <RecentProjects />
           </div>
           <UnreadNotifications />
         </div>

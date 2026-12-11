@@ -39,7 +39,7 @@ export function SearchButton({ mode, onClick }: { mode: SidebarMode; onClick: ()
   )
 }
 
-/** Navigation for the current mode: workspace, or project (switcher, Lifecycle, Project) inside /projects/:id. */
+/** Navigation for the current mode: workspace, or project (switcher, Lifecycle, Project) inside /build/:id. */
 export function ShellNavigation({
   nav,
   mode,

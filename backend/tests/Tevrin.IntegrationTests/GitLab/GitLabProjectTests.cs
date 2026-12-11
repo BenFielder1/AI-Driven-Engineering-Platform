@@ -248,7 +248,7 @@ public sealed class GitLabProjectTests(TevrinApiFactory factory)
         var body = GitLabHarness.Body(created);
         Assert.StartsWith("Draft: ", body.GetProperty("title").GetString(), StringComparison.Ordinal);
         Assert.Equal((branch, "main", false), (body.GetProperty("source_branch").GetString(), body.GetProperty("target_branch").GetString(), body.GetProperty("remove_source_branch").GetBoolean()));
-        Assert.Contains($"/projects/{id}", body.GetProperty("description").GetString(), StringComparison.Ordinal);
+        Assert.Contains($"/build/{id}", body.GetProperty("description").GetString(), StringComparison.Ordinal);
 
         // The Release page links it through the version's PR URL.
         var version = await ProjectApi.WithDbAsync(app, db => db.ReleaseVersions.AsNoTracking().SingleAsync(v => v.ProjectId == id, Ct));

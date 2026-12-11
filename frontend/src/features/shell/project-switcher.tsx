@@ -19,7 +19,7 @@ import type { SidebarMode } from './use-sidebar-preference'
 const SWITCHER_LIMIT = 20
 
 /**
- * FR-54: the project switcher at the top of project mode. Shows the project's name and its version badges (`badges`,
+ * FR-54, FR-527: the build project switcher at the top of project mode. Shows the project's name and its version badges (`badges`,
  * FR-62), and lists the user's projects when opened.
  */
 export function ProjectSwitcher({
@@ -40,13 +40,13 @@ export function ProjectSwitcher({
     ...projectsQueryOptions({ page: 1, limit: SWITCHER_LIMIT, sortBy: 'updated', sortOrder: 'desc' }),
     enabled: open,
   })
-  const name = projectName ?? 'Project'
+  const name = projectName ?? 'Build project'
 
   return (
     <div className="flex flex-col gap-1">
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger
-          aria-label={`Switch project. Current: ${name}`}
+          aria-label={`Switch build project. Current: ${name}`}
           className={cn(
             'flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-lg border border-border/60 bg-background px-2 text-left hover:bg-sidebar-accent/60',
             whenCollapsed.center[mode],
@@ -67,38 +67,38 @@ export function ProjectSwitcher({
           <ChevronsUpDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground', whenCollapsed.hidden[mode])} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-72">
-          <DropdownMenuLabel className="text-xs text-muted-foreground">Your projects</DropdownMenuLabel>
-          {projects.isPending && <p className="px-2 py-3 text-sm text-muted-foreground">Loading projects…</p>}
-          {projects.isError && <p className="px-2 py-3 text-sm text-destructive">Your projects couldn&apos;t load.</p>}
+          <DropdownMenuLabel className="text-xs text-muted-foreground">Your build projects</DropdownMenuLabel>
+          {projects.isPending && <p className="px-2 py-3 text-sm text-muted-foreground">Loading build projects…</p>}
+          {projects.isError && <p className="px-2 py-3 text-sm text-destructive">Your build projects couldn&apos;t load.</p>}
           {projects.isSuccess &&
             projects.data.items.map((p) => (
               <DropdownMenuItem key={p.id} asChild>
-                <Link to="/projects/$projectId" params={{ projectId: p.id }} search={{ release: undefined }} onClick={onNavigate}>
+                <Link to="/build/$projectId" params={{ projectId: p.id }} search={{ release: undefined }} onClick={onNavigate}>
                   <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                  {p.id === projectId ? <Check className="size-4" aria-label="Current project" /> : <span className="size-4" aria-hidden />}
+                  {p.id === projectId ? <Check className="size-4" aria-label="Current build project" /> : <span className="size-4" aria-hidden />}
                 </Link>
               </DropdownMenuItem>
             ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
-            <Link to="/projects" activeOptions={{ exact: true }} onClick={onNavigate}>
-              View all projects
+            <Link to="/build" activeOptions={{ exact: true }} onClick={onNavigate}>
+              View all build projects
             </Link>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Link
-        to="/projects"
+        to="/build"
         activeOptions={{ exact: true }}
         onClick={onNavigate}
-        title={mode === 'expanded' ? undefined : 'All projects'}
+        title={mode === 'expanded' ? undefined : 'All build projects'}
         className={cn(
           'flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground',
           whenCollapsed.center[mode],
         )}
       >
         <ArrowLeft aria-hidden className="size-4 shrink-0" />
-        <span className={whenCollapsed.srOnly[mode]}>All projects</span>
+        <span className={whenCollapsed.srOnly[mode]}>All build projects</span>
       </Link>
     </div>
   )

@@ -7,7 +7,7 @@ import { openOwnerSettings, openSettings, requestsTo, settingsSectionLinks } fro
 import { currentHref } from '../../../test/render'
 
 describe('Settings → Danger zone (FR-7)', () => {
-  it('FR-7: deleting needs the project name typed, then deletes and navigates to /projects', async () => {
+  it('FR-7: deleting needs the project name typed, then deletes and navigates to /build', async () => {
     const { user, router, project } = await openOwnerSettings('danger', { name: 'Inventory tracker' })
 
     await user.click(await screen.findByRole('button', { name: 'Delete project' }))
@@ -27,7 +27,7 @@ describe('Settings → Danger zone (FR-7)', () => {
     await user.click(confirm)
 
     await waitFor(() => {
-      expect(currentHref(router)).toBe('/projects')
+      expect(currentHref(router)).toBe('/build')
     })
     expect(requestsTo('DELETE', `/projects/${project.id}`)).toHaveLength(1)
     expect(projectsDb.projects).toHaveLength(0)
@@ -57,7 +57,7 @@ describe('Settings → Danger zone (FR-7)', () => {
     const { router } = await openSettings('danger', project)
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/projects/${project.id}/settings/general`)
+      expect(router.state.location.pathname).toBe(`/build/${project.id}/settings/general`)
     })
     expect(settingsSectionLinks().map((l) => l.textContent)).toEqual(['General', 'Members', 'Stack', 'LLM', 'Deployment'])
     expect(screen.getByRole('link', { name: 'General', current: 'page' })).toBeInTheDocument()

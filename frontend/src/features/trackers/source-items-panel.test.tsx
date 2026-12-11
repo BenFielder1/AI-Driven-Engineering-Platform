@@ -21,7 +21,7 @@ function seed(role: ProjectRole, setup?: (p: StoredProject) => void, phase: Stor
 }
 
 async function open(project: StoredProject) {
-  await renderRoute(`/projects/${project.id}/refinement`)
+  await renderRoute(`/build/${project.id}/refinement`)
   const panel = await screen.findByRole('region', { name: 'Source items' })
   await waitFor(() => {
     expect(within(panel).queryByText('Loading the source items…')).not.toBeInTheDocument()
@@ -241,7 +241,7 @@ describe('Specification → uncovered items (FR-172)', () => {
       })
       seedSourceImport(p.id, { items: [trackerItem('PROJ-1')] })
     })
-    await renderRoute(`/projects/${project.id}/specification`)
+    await renderRoute(`/build/${project.id}/specification`)
     const list = await screen.findByRole('list', { name: 'Imported items not cited by any requirement' })
     const link = await within(list).findByRole('link', { name: /PROJ-1/ })
     expect(link).toHaveAttribute('href', 'https://acme.atlassian.net/browse/PROJ-1')

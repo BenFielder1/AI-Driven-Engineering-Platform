@@ -20,7 +20,7 @@ function NotConfigured({ owner, projectId, what }: { owner: boolean; projectId: 
       Deployment isn&apos;t set up, so there is no {what}.{' '}
       {owner ? (
         <Link
-          to="/projects/$projectId/settings/$section"
+          to="/build/$projectId/settings/$section"
           params={{ projectId, section: 'deployment' }}
           className="font-medium text-primary underline underline-offset-2"
         >
@@ -179,7 +179,7 @@ export function ProductionDeploymentSection({ release }: { release: Release | nu
       {release.migrationRunId && !rollout?.steps.some((s) => s.migrationRunId === release.migrationRunId) && (
         <p className="text-sm">
           <Link
-            to="/projects/$projectId/migrations"
+            to="/build/$projectId/migrations"
             params={{ projectId: project.id }}
             className="font-medium text-primary underline underline-offset-2"
           >

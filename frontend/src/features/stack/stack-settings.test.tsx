@@ -142,7 +142,7 @@ describe('Start new version → Change stack (FR-117)', () => {
     signInAsOwner()
     const project = seedProject({ name: 'Shop', stack: { composition: sampleComposition() } })
     seedReleaseVersions(project, { released: '1.1.0', history: ['1.0.0'] })
-    await renderRoute(`/projects/${project.id}/release`)
+    await renderRoute(`/build/${project.id}/release`)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Start new version' }))
     const dialog = await screen.findByRole('dialog', { name: 'Start a new version' })
@@ -200,7 +200,7 @@ describe('Projects list → stack chips and pack filter (FR-117)', () => {
     signInAsOwner()
     seedProject({ name: 'Shop', stackPacks: ['fe-react-vite', 'be-aspnet'] })
     seedProject({ name: 'Blog', stackPacks: [] })
-    const { router } = await renderRoute('/projects')
+    const { router } = await renderRoute('/build')
     const user = userEvent.setup()
 
     const chips = await screen.findAllByRole('list', { name: 'Shop stack' })

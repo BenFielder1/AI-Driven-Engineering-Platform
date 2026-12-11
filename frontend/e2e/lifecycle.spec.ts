@@ -73,13 +73,13 @@ test('NFR-TEST, FR-5–FR-66: an idea becomes a tagged release, a new version st
   // A fresh owner. Registered through the API: the register page is covered by auth.spec.ts, and every UI register
   // adds a rate-limited (5/min per IP) form submission this journey doesn't need.
   const owner = await registerViaApi(page.context(), 'owner', 'Lifecycle Owner')
-  await page.goto('/projects')
-  await expect(page.getByRole('heading', { level: 1, name: 'Projects', exact: true })).toBeVisible()
+  await page.goto('/build')
+  await expect(page.getByRole('heading', { level: 1, name: 'Build projects', exact: true })).toBeVisible()
 
   // FR-5, FR-66, FR-73: the six-step wizard (start from scratch), Local Git, the default initial version 0.1.0, strict
   // approval mode.
-  await page.getByRole('link', { name: 'New project' }).first().click()
-  await expect(page.getByRole('heading', { level: 1, name: 'New project' })).toBeVisible()
+  await page.getByRole('link', { name: 'New build project' }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'New build project' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Step 1 of 8: Source' })).toBeVisible()
   await expect(page.getByRole('radio', { name: /^Start from scratch/ })).toBeChecked()
   await page.getByRole('button', { name: 'Next' }).click()
@@ -104,10 +104,10 @@ test('NFR-TEST, FR-5–FR-66: an idea becomes a tagged release, a new version st
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Configuration' }).getByText('Strict')).toBeVisible()
-  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('button', { name: 'Create build project' }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: projectName })).toBeVisible()
-  const projectId = /\/projects\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
+  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
   expect(projectId).not.toBe('')
   await expect(currentPhase(page)).toContainText('Refinement')
 
@@ -146,7 +146,7 @@ test('NFR-TEST, FR-5–FR-66: an idea becomes a tagged release, a new version st
 
     // FR-12: advancing to Planning creates a spec_approval gate instead.
     await openSection(page, 'Overview')
-    await watcher.goto(`/projects/${projectId}`)
+    await watcher.goto(`/build/${projectId}`)
     await expect(watcher.getByRole('heading', { level: 1, name: projectName })).toBeVisible()
     await expect(pendingGates(watcher).getByText('No gates are waiting for a decision')).toBeVisible()
     // The viewer sees no owner/writer controls (§2, §7).

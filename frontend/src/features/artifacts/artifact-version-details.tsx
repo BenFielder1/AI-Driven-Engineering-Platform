@@ -43,7 +43,7 @@ export function ArtifactVersionDetails({ projectId, artifact }: { projectId: str
       )}
       {runId && (
         <Meta term="Produced by">
-          <Link to="/projects/$projectId/runs" params={{ projectId }} search={{ run: runId }} className="text-primary underline">
+          <Link to="/build/$projectId/runs" params={{ projectId }} search={{ run: runId }} className="text-primary underline">
             Agent run
           </Link>
         </Meta>

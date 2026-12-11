@@ -129,7 +129,7 @@ function RunCard({ run, version }: { run: MigrationRun; version: string | undefi
 }
 
 /**
- * /projects/:id/migrations (FR-153, SPEC §7): the Supabase BaaS migration runs, newest first, with environment, commit,
+ * /build/:id/migrations (FR-153, SPEC §7): the Supabase BaaS migration runs, newest first, with environment, commit,
  * files and durations, status, error copy and the security advisor findings; an optional release-version filter.
  */
 export function MigrationsPage() {

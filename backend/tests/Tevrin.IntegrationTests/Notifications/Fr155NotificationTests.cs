@@ -84,7 +84,7 @@ public sealed class Fr155NotificationTests(TevrinApiFactory factory)
         Assert.Equal(ManagedDatabaseStatus.Expiring, await StatusAsync(app, database));
         Assert.Single(await LifecycleSeed.EventsAsync(app, id, EventTypes.DatabaseExpiring));
         var only = Assert.Single(await NotificationJobs.InAppAsync(app, id));
-        Assert.Equal((fixture.Owner.User!.Id, "database_expiring", $"/projects/{id}/settings/deployment"), (only.UserId, only.Type, only.Link));
+        Assert.Equal((fixture.Owner.User!.Id, "database_expiring", $"/build/{id}/settings/deployment"), (only.UserId, only.Type, only.Link));
         Assert.Contains(expiresAt.UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), only.Title, StringComparison.Ordinal);
     }
 
@@ -192,7 +192,7 @@ public sealed class Fr155NotificationTests(TevrinApiFactory factory)
         await NotificationJobs.RunQueuedAsync(app, id);
 
         var only = Assert.Single(await NotificationJobs.InAppAsync(app, id));
-        Assert.Equal((fixture.Owner.User!.Id, "migration_failed", $"/projects/{id}/migrations"), (only.UserId, only.Type, only.Link));
+        Assert.Equal((fixture.Owner.User!.Id, "migration_failed", $"/build/{id}/migrations"), (only.UserId, only.Type, only.Link));
     }
 
     [Fact]

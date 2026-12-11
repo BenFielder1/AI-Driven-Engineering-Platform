@@ -18,7 +18,7 @@ test('FR-188, FR-189: Railway for all three parts shows one group window; separa
   await registerViaApi(context, 'railway-groups', 'Railway Groups Owner')
   const name = `E2E Railway groups ${String(Date.now())}`
 
-  await page.goto('/projects/new')
+  await page.goto('/build/new')
   await expect(page.getByRole('heading', { name: 'Step 1 of 8: Source' })).toBeVisible()
   await next(page)
   await page.getByLabel('Project name').fill(name)
@@ -73,9 +73,9 @@ test('FR-188, FR-189: Railway for all three parts shows one group window; separa
   // The choice is stored on the composition (`deploy.separateParts`).
   await next(page)
   await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
-  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('button', { name: 'Create build project' }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-  const projectId = /\/projects\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
+  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
   expect(projectId).not.toBe('')
   const stack = await apiJson<{ composition: { deploy: { frontendHost: string | null; backendHost: string | null; databaseHost: string | null; separateParts?: string[] } } | null }>(
     context,

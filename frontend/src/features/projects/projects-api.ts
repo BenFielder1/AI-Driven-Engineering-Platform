@@ -24,7 +24,7 @@ export type ProjectKpis = Schemas['ProjectKpisDto']
 export type ProjectSortBy = NonNullable<ProjectListParams['sortBy']>
 export type SortOrder = NonNullable<ProjectListParams['sortOrder']>
 
-/** Rows per page on /projects. */
+/** Rows per page on /build. */
 export const PROJECTS_PAGE_SIZE = 20
 
 export const projectKeys = {
@@ -98,7 +98,7 @@ export function useProjects(params: ProjectListParams) {
   return useQuery(projectsQueryOptions(params))
 }
 
-/** §7.2: the /projects KPI row over the projects matching the list's filters. */
+/** §7.2: the /build KPI row over the projects matching the list's filters. */
 export function useProjectKpis(filters: ProjectKpiFilters) {
   return useQuery({
     queryKey: projectKeys.kpis(filters),

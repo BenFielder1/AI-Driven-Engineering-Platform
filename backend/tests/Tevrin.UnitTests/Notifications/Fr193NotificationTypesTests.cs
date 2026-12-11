@@ -90,8 +90,8 @@ public class Fr193NotificationTypesTests
     [Fact]
     public void FR193_Links_open_the_Analysis_and_Refinement_pages()
     {
-        Assert.Equal($"/projects/{Project}/analysis", NotificationRules.LinkPath(NotificationType.StackProfileReady, Project));
-        Assert.Equal($"/projects/{Project}/refinement", NotificationRules.LinkPath(NotificationType.TrackerImportFailed, Project));
+        Assert.Equal($"/build/{Project}/analysis", NotificationRules.LinkPath(NotificationType.StackProfileReady, Project));
+        Assert.Equal($"/build/{Project}/refinement", NotificationRules.LinkPath(NotificationType.TrackerImportFailed, Project));
     }
 
     [Fact]

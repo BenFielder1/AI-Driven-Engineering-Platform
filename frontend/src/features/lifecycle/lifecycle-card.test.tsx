@@ -43,7 +43,7 @@ describe('Overview → next action and stage stepper (FR-11, FR-12, FR-54)', () 
   it('FR54_stepper: other project sections show the same stepper, the viewed stage as the page, and Previous / Next stage', async () => {
     signInAs({ email: 'ada@example.com', systemRole: 'user' })
     const project = seedProject({ currentPhase: 'execution' })
-    const { router } = await renderRoute(`/projects/${project.id}/review`)
+    const { router } = await renderRoute(`/build/${project.id}/review`)
 
     const stepper = await screen.findByRole('navigation', { name: 'Lifecycle stages' }, { timeout: 5000 })
     expect(stepper.querySelector('[aria-current="step"]')).toHaveTextContent('Execution')
@@ -52,11 +52,11 @@ describe('Overview → next action and stage stepper (FR-11, FR-12, FR-54)', () 
     const user = userEvent.setup()
     await user.click(screen.getByRole('link', { name: 'Previous stage: Execution' }))
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/projects/${project.id}/execution`)
+      expect(router.state.location.pathname).toBe(`/build/${project.id}/execution`)
     })
     await user.click(await screen.findByRole('link', { name: 'Next stage: Review' }))
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/projects/${project.id}/review`)
+      expect(router.state.location.pathname).toBe(`/build/${project.id}/review`)
     })
   })
 

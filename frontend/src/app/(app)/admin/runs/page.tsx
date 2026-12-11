@@ -8,7 +8,7 @@ import { useAppRouter, useSearch, useSetSearch } from '../../../../lib/navigatio
 
 /**
  * Filters and paging replace the history entry; opening a run pushes one so Back closes the drawer (as on
- * /projects/:id/runs).
+ * /build/:id/runs).
  */
 export default function AdminRunsRoute() {
   const search = useSearch(adminRunsSearchSchema)

@@ -19,7 +19,7 @@ const createBody = () =>
 /** A Local import (a repository with code) up to the Stack step. */
 async function importToStack() {
   signInAs({ systemRole: 'user' })
-  await renderRoute('/projects/new')
+  await renderRoute('/build/new')
   const user = userEvent.setup()
   await stepHeading(/Step 1 of 8: Source/)
   await user.click(screen.getByRole('radio', { name: 'Import an existing repository' }))
@@ -63,7 +63,7 @@ describe('Wizard → Infer the stack (FR-178)', () => {
     await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument()
     expect(createBody()).toMatchObject({ source: 'import', stackSource: 'infer' })
     expect(createBody()).not.toHaveProperty('stack')
@@ -86,7 +86,7 @@ describe('Wizard → Infer the stack (FR-178)', () => {
     await stepHeading(/Step 6 of 8: Configuration/)
     await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     await stepHeading(/Step 5 of 8: Stack/)
     expect(await screen.findByText(errorMessages.STACK_INFER_NO_CODE)).toBeInTheDocument()
@@ -94,7 +94,7 @@ describe('Wizard → Infer the stack (FR-178)', () => {
 
   it('FR178_a_scratch_project_does_not_see_infer', async () => {
     signInAs({ systemRole: 'user' })
-    await renderRoute('/projects/new')
+    await renderRoute('/build/new')
     const user = userEvent.setup()
     await stepHeading(/Step 1 of 8: Source/)
     await next(user)

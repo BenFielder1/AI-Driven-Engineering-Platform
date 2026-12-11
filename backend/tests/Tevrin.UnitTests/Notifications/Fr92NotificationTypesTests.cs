@@ -77,13 +77,13 @@ public class Fr92NotificationTypesTests
     [Fact]
     public void FR92_Links_open_the_page_that_acts_on_the_notification()
     {
-        Assert.Equal($"/projects/{Project}/release", NotificationRules.LinkPath(NotificationType.ReleaseAwaitingMerge, Project));
-        Assert.Equal($"/projects/{Project}/release", NotificationRules.LinkPath(NotificationType.DeploymentFailed, Project, deploymentTarget: "production"));
-        Assert.Equal($"/projects/{Project}/review", NotificationRules.LinkPath(NotificationType.DeploymentFailed, Project, deploymentTarget: "preview"));
-        Assert.Equal($"/projects/{Project}/review", NotificationRules.LinkPath(NotificationType.PreviewReady, Project));
+        Assert.Equal($"/build/{Project}/release", NotificationRules.LinkPath(NotificationType.ReleaseAwaitingMerge, Project));
+        Assert.Equal($"/build/{Project}/release", NotificationRules.LinkPath(NotificationType.DeploymentFailed, Project, deploymentTarget: "production"));
+        Assert.Equal($"/build/{Project}/review", NotificationRules.LinkPath(NotificationType.DeploymentFailed, Project, deploymentTarget: "preview"));
+        Assert.Equal($"/build/{Project}/review", NotificationRules.LinkPath(NotificationType.PreviewReady, Project));
         Assert.Equal("/connections", NotificationRules.LinkPath(NotificationType.ConnectionInvalid, Project));
         Assert.Equal("/connections", NotificationRules.LinkPath(NotificationType.ConnectionInvalid, null));
-        Assert.Equal($"/projects/{Project}/settings/llm", NotificationRules.LinkPath(NotificationType.LlmBindingCleared, Project));
+        Assert.Equal($"/build/{Project}/settings/llm", NotificationRules.LinkPath(NotificationType.LlmBindingCleared, Project));
     }
 
     [Fact]

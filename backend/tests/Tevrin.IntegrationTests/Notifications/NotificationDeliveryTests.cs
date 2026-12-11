@@ -54,7 +54,7 @@ public sealed class NotificationDeliveryTests(TevrinApiFactory factory)
         using var body = JsonDocument.Parse(message.Body);
         var text = body.RootElement.GetProperty("text").GetString()!;
         Assert.Contains("specification approval", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains($"http://localhost:8080/projects/{id}", text, StringComparison.Ordinal);
+        Assert.Contains($"http://localhost:8080/build/{id}", text, StringComparison.Ordinal);
         Assert.Contains("|Approve>", text, StringComparison.Ordinal);
         Assert.Contains("/approvals/", text, StringComparison.Ordinal);
 
@@ -79,7 +79,7 @@ public sealed class NotificationDeliveryTests(TevrinApiFactory factory)
 
         var inApp = await NotificationJobs.InAppAsync(app, id);
         var only = Assert.Single(inApp);
-        Assert.Equal((fixture.Owner.User!.Id, "gate_required", $"/projects/{id}"), (only.UserId, only.Type, only.Link));
+        Assert.Equal((fixture.Owner.User!.Id, "gate_required", $"/build/{id}"), (only.UserId, only.Type, only.Link));
         Assert.DoesNotContain("approvals", only.Link, StringComparison.Ordinal);
     }
 
@@ -192,6 +192,27 @@ public sealed class NotificationDeliveryTests(TevrinApiFactory factory)
         Assert.Equal(2, deliveries.Single(d => d.Channel.StartsWith("email:", StringComparison.Ordinal)).Attempts);
         var sent = Test.Email.Sent.Single(m => m.To == email);
         Assert.Contains("Approve: http://localhost:8080/approvals/", sent.TextBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FR528_A_gate_notification_email_links_to_the_build_project_page()
+    {
+        var app = Test.Factory;
+        using var fixture = await ProjectApi.FixtureAsync(app);
+        var id = fixture.Project.Id;
+        var email = ApiSession.NewEmail("gates");
+        await NotificationScenario.ConfigureChannelsAsync(fixture.Owner.Client, id,
+            new { type = "email", target = email, events = NotificationScenario.Ev("gate_required") });
+
+        await NotificationScenario.PendingSpecGateAsync(app, fixture);
+        await NotificationJobs.RunQueuedAsync(app, id);
+
+        var sent = Assert.Single(Test.Email.Sent, m => m.To == email);
+        Assert.Contains($"Open in Tevrin: http://localhost:8080/build/{id}", sent.TextBody, StringComparison.Ordinal);
+        Assert.Contains("Approve: http://localhost:8080/approvals/", sent.TextBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("/projects/", sent.TextBody, StringComparison.Ordinal);
+        var inApp = Assert.Single(await NotificationJobs.InAppAsync(app, id));
+        Assert.Equal($"/build/{id}", inApp.Link);
     }
 
     [Fact]

@@ -226,7 +226,7 @@ public sealed class GitLabReleaseTests(TevrinApiFactory factory)
         var notes = release.GetProperty("description").GetString()!;
         Assert.StartsWith($"## {fixture.Project.Name} 0.1.0", notes, StringComparison.Ordinal);
         Assert.Contains("1. Step 1", notes, StringComparison.Ordinal);
-        Assert.Contains($"/projects/{id}/release", notes, StringComparison.Ordinal);
+        Assert.Contains($"/build/{id}/release", notes, StringComparison.Ordinal);
         Assert.Equal(gitlab.MergeSha, ReleaseFlowTests.BareSha(remote, $"refs/tags/{Tag}^{{commit}}"));
 
         var released = await LatestAsync(fixture.Viewer.Client, id);

@@ -27,7 +27,7 @@ describe('Notifications (FR-47)', () => {
     seedNotification({ title: 'Old and read', readAt: '2026-09-01T12:30:00Z' })
     seedNotification({ title: 'Release completed', type: 'release_completed', projectName: 'Inventory tracker' })
     seedNotification({ title: 'Plan approval needs a decision' })
-    await renderRoute('/projects')
+    await renderRoute('/build')
     const user = userEvent.setup()
 
     const bell = await screen.findByRole('button', { name: 'Notifications, 2 unread' })
@@ -52,7 +52,7 @@ describe('Notifications (FR-47)', () => {
 
   it('FR-47: with nothing unread the bell says 0 unread and the dropdown is empty', async () => {
     signInUser()
-    await renderRoute('/projects')
+    await renderRoute('/build')
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: 'Notifications, 0 unread' }))
@@ -61,14 +61,14 @@ describe('Notifications (FR-47)', () => {
 
   it('FR-47: opening a notification marks it read and goes to its link', async () => {
     signInUser()
-    const n = seedNotification({ title: 'Open the project list', link: '/projects' })
+    const n = seedNotification({ title: 'Open the project list', link: '/build' })
     const { router } = await renderRoute('/notifications')
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('link', { name: 'Open the project list' }))
 
     await waitFor(() => {
-      expect(currentHref(router)).toBe('/projects')
+      expect(currentHref(router)).toBe('/build')
     })
     expect(requestsTo('PATCH', `/api/me/notifications/${n.id}/read`)).toHaveLength(1)
     expect(await screen.findByRole('button', { name: 'Notifications, 0 unread' })).toBeInTheDocument()

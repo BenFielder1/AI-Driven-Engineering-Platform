@@ -27,7 +27,7 @@ const createBody = () =>
 async function toConfiguration(setup?: (userId: string) => void) {
   const me = signInAs({ systemRole: 'user' })
   setup?.(me.id)
-  const utils = await renderRoute('/projects/new')
+  const utils = await renderRoute('/build/new')
   const user = userEvent.setup()
   await stepHeading(/Step 1 of 8: Source/)
   await next(user)
@@ -54,7 +54,7 @@ async function createFromConfiguration(user: User) {
   await stepHeading(/Step 7 of 8: Deployment/)
   await next(user)
   await stepHeading(/Step 8 of 8: Review & create/)
-  await user.click(screen.getByRole('button', { name: 'Create project' }))
+  await user.click(screen.getByRole('button', { name: 'Create build project' }))
 }
 
 describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => {
@@ -116,7 +116,7 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
     expect(within(config).getByText('Connection').nextElementSibling).toHaveTextContent('Work key (••••a1b2)')
     expect(within(config).getByText('Default model').nextElementSibling).toHaveTextContent('Claude Opus 5.5 (claude-opus-5-5)')
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Inventory tracker' })).toBeInTheDocument()
     expect(createBody()?.llm).toEqual({ provider: 'anthropic', defaultModel: 'claude-opus-5-5', credentialId: newest })
     expect(projectsDb.projects[0]?.llm).toMatchObject({

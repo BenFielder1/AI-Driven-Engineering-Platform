@@ -32,7 +32,7 @@ function useAwaitingApproval(stage: 'specification' | 'planning', type: 'technic
 }
 
 /**
- * /projects/:id/specification (FR-55): the technical specification in full with the section outline and, for
+ * /build/:id/specification (FR-55): the technical specification in full with the section outline and, for
  * iterations, the "Changes in this version" filter; the spec approval gate and the Spec Generator's runs.
  */
 export function SpecificationPage({ version, onVersionChange }: ArtifactStageProps) {
@@ -62,7 +62,7 @@ export function SpecificationPage({ version, onVersionChange }: ArtifactStagePro
 }
 
 /**
- * /projects/:id/planning (FR-55, FR-76): the implementation plan in full with its step table (specialist, files,
+ * /build/:id/planning (FR-55, FR-76): the implementation plan in full with its step table (specialist, files,
  * dependencies, covered requirements), the dependency waves and coverage warnings; the plan gate and the Plan
  * Generator's runs.
  */

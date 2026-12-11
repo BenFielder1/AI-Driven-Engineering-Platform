@@ -188,7 +188,7 @@ test('§4.32: /login?returnUrl=https://evil.example lands on /home after sign-in
 })
 
 for (const [path, returnUrl] of [
-  ['/projects', '%2Fprojects'],
+  ['/build', '%2Fbuild'],
   ['/home', '%2Fhome'],
 ] as const) {
   test(`§4.32: ${path} signed out redirects to /login?returnUrl=${returnUrl}`, async ({ page }) => {
@@ -242,7 +242,7 @@ test('FR221_robots_and_sitemap: robots.txt and sitemap.xml return 200 with the m
   const robotsText = await robots.text()
   expect(robotsText).toContain('Allow: /product')
   expect(robotsText).toContain('Allow: /login')
-  expect(robotsText).toContain('Disallow: /projects')
+  expect(robotsText).toContain('Disallow: /build')
   expect(robotsText).toContain(`Sitemap: ${origin}/sitemap.xml`)
 
   const sitemap = await request.get('/sitemap.xml')
@@ -254,7 +254,7 @@ test('FR221_robots_and_sitemap: robots.txt and sitemap.xml return 200 with the m
 })
 
 test('FR221_noindex: app routes send X-Robots-Tag: noindex; marketing and auth routes do not', async ({ request }) => {
-  expect((await request.get('/projects', { maxRedirects: 0 })).headers()['x-robots-tag']).toBe('noindex')
+  expect((await request.get('/build', { maxRedirects: 0 })).headers()['x-robots-tag']).toBe('noindex')
   for (const path of ['/', '/product', '/login', '/register']) {
     expect((await request.get(path)).headers()['x-robots-tag'], path).toBeUndefined()
   }

@@ -25,7 +25,7 @@ export interface ChecklistItem {
   label: string
   description: string
   /** Where the item's action goes. */
-  href: '/connections' | '/projects/new'
+  href: '/connections' | '/build/new'
   actionLabel: string
   optional: boolean
   done: boolean
@@ -77,10 +77,10 @@ export function checklist(
     },
     {
       key: 'project',
-      label: 'Create or import a project',
+      label: 'Create or import a build project',
       description: 'Start from an idea or import an existing repository.',
-      href: '/projects/new',
-      actionLabel: 'New project',
+      href: '/build/new',
+      actionLabel: 'New build project',
       optional: false,
       done: projects.some((p) => p.myRole !== null),
     },

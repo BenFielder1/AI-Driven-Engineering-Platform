@@ -43,7 +43,7 @@ interface VersionDto {
 
 /** Wizard steps 1–4 for a Local import: Source=Import, Request, Repository (path + typed released tag), Version. */
 async function wizardToVersion(page: Page, name: string, request: string, releasedTag: string) {
-  await page.goto('/projects/new')
+  await page.goto('/build/new')
   await expect(page.getByRole('heading', { name: 'Step 1 of 8: Source' })).toBeVisible()
   await page.getByRole('radio', { name: 'Import an existing repository' }).check()
   await page.getByRole('button', { name: 'Next' }).click()
@@ -79,7 +79,7 @@ async function wizardToReview(page: Page) {
 
 /** FR-71 in the UI: the runs page row of `agentLabel` and its detail sheet with the Fake script's tool calls. */
 async function expectToolCallsOnRunsPage(page: Page, projectId: string, agentLabel: string) {
-  await page.goto(`/projects/${projectId}/runs`)
+  await page.goto(`/build/${projectId}/runs`)
   await expect(page.getByRole('heading', { level: 2, name: 'Agent runs' })).toBeVisible()
   await page.getByLabel('Agent', { exact: true }).selectOption({ label: agentLabel })
   const runButton = page.getByRole('button', { name: new RegExp(`^${agentLabel} run, started `) }).first()
@@ -105,7 +105,7 @@ test('FR-73: a released tag that is not in the repository shows the TAG_NOT_FOUN
   await wizardToVersion(page, name, 'Add CSV export', 'v9.9.9')
   await wizardToReview(page)
   const created = page.waitForResponse((r) => r.url().endsWith('/api/projects') && r.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('button', { name: 'Create build project' }).click()
   const response = await created
   expect(response.status()).toBe(400)
   expect(((await response.json()) as { errorCode: string }).errorCode).toBe('TAG_NOT_FOUND')
@@ -128,9 +128,9 @@ test('NFR-TEST2, FR-70–FR-73, §4.13: a Local repo is imported at v0.2.0 and 0
   await expect(page.getByLabel('Version to develop')).toHaveValue('0.3.0')
   await wizardToReview(page)
   await expect(page.getByRole('region', { name: 'Source' }).getByText('Import an existing repository')).toBeVisible()
-  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('button', { name: 'Create build project' }).click()
   await expect(page.getByRole('heading', { level: 1, name: projectName })).toBeVisible()
-  const projectId = /\/projects\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
+  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
   expect(projectId).not.toBe('')
   await expect(headerBadges(page, projectName)).toContainText('Released 0.2.0')
   await expect(headerBadges(page, projectName)).toContainText('In development 0.3.0')
@@ -149,7 +149,7 @@ test('NFR-TEST2, FR-70–FR-73, §4.13: a Local repo is imported at v0.2.0 and 0
   expect(versions.find((v) => v.version === '0.3.0')).toMatchObject({ status: 'in_development', baseTag: 'v0.2.0' })
 
   // FR-70, FR-182: the Repository Analyst's summary is locked (no gate) and shown on the Analysis page; Refinement links to it.
-  await page.goto(`/projects/${projectId}/analysis`)
+  await page.goto(`/build/${projectId}/analysis`)
   await expect(page.getByRole('heading', { level: 2, name: 'Analysis', exact: true })).toBeVisible()
   const summary = page.getByRole('region', { name: 'Codebase summary', exact: true })
   await expect(summary.getByText('Locked', { exact: true })).toBeVisible({ timeout: 2 * AGENT_TIMEOUT })
@@ -186,7 +186,7 @@ test('NFR-TEST2, FR-70–FR-73, §4.13: a Local repo is imported at v0.2.0 and 0
   await expectToolCallsOnRunsPage(page, projectId, 'Idea refinement')
 
   // §4.13: the cumulative iteration spec with tagged requirements and the "Changes in this version" filter.
-  await page.goto(`/projects/${projectId}/refinement`)
+  await page.goto(`/build/${projectId}/refinement`)
   await advanceFromHeader(page, 'Specification')
   await expect(currentPhase(page)).toContainText('Specification')
   await openStage(page, 'Specification')
@@ -245,9 +245,9 @@ test('FR-178, FR-181, FR-183, FR-184, FR-185, FR-188: infer the stack, reject an
   // FR-178: the Deployment step is skipped.
   await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Stack', exact: true })).toContainText('Infer from the repository')
-  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('button', { name: 'Create build project' }).click()
   await expect(page.getByRole('heading', { level: 1, name: projectName })).toBeVisible()
-  const projectId = /\/projects\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
+  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
   expect(projectId).not.toBe('')
   expect(await projectState(context, projectId)).toMatchObject({ phase: 'analysis' })
 

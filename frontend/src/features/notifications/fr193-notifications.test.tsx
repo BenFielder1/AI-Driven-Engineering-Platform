@@ -16,21 +16,21 @@ const cases: { name: string; type: Schemas['NotificationType']; label: string; t
     type: 'stack_profile_ready',
     label: 'Stack profile ready for review',
     title: 'Inventory tracker: stack profile v1 is ready for review',
-    link: `/projects/${PROJECT}/analysis`,
+    link: `/build/${PROJECT}/analysis`,
   },
   {
     name: 'stack_profile_ready for a failed run',
     type: 'stack_profile_ready',
     label: 'Stack profile ready for review',
     title: 'Inventory tracker: the Stack Analyst run failed',
-    link: `/projects/${PROJECT}/analysis`,
+    link: `/build/${PROJECT}/analysis`,
   },
   {
     name: 'tracker_import_failed',
     type: 'tracker_import_failed',
     label: 'Tracker import failed',
     title: 'Inventory tracker: import from Jira failed',
-    link: `/projects/${PROJECT}/refinement`,
+    link: `/build/${PROJECT}/refinement`,
   },
 ]
 

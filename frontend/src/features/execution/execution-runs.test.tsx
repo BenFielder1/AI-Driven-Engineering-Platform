@@ -9,7 +9,7 @@ import { projectEvent } from '../../test/fake-live'
 import { renderRoute } from '../../test/render'
 
 async function openExecution(project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/execution`)
+  const utils = await renderRoute(`/build/${project.id}/execution`)
   await screen.findByRole('heading', { level: 2, name: 'Execution' })
   await screen.findByRole('list', { name: 'Runs' })
   return { ...utils, user: userEvent.setup() }

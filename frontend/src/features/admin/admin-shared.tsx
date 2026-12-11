@@ -164,7 +164,7 @@ export function ProjectCell({ id, name }: { id: string | null; name: string | nu
     return <span className="text-muted-foreground">—</span>
   }
   return (
-    <Link to="/projects/$projectId" params={{ projectId: id }} className="text-primary underline underline-offset-4">
+    <Link to="/build/$projectId" params={{ projectId: id }} className="text-primary underline underline-offset-4">
       {name ?? 'Deleted project'}
     </Link>
   )

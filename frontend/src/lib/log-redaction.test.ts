@@ -9,7 +9,7 @@ describe('FR-100 approval-token redaction', () => {
     ['/api/approvals/abc123?x=1', '/api/approvals/[redacted]?x=1'],
     ['https://tevrin.example/approvals/abc123#top', 'https://tevrin.example/approvals/[redacted]#top'],
     ['/approvals/', '/approvals/'],
-    ['/projects/1', '/projects/1'],
+    ['/build/1', '/build/1'],
   ])('FR-100: SPEC §4 %s is logged as %s', (input, expected) => {
     expect(redactPath(input)).toBe(expected)
     expect(redactReferer(input)).toBe(expected)
@@ -19,7 +19,7 @@ describe('FR-100 approval-token redaction', () => {
     ['/api/approvals/abc123/decision', '/api/approvals/[redacted]/decision'],
     ['/APPROVALS/abc', '/APPROVALS/[redacted]'],
     ['/approvals/?x=1', '/approvals/?x=1'],
-    ['/projects/1/artifacts?type=approvals', '/projects/1/artifacts?type=approvals'],
+    ['/build/1/artifacts?type=approvals', '/build/1/artifacts?type=approvals'],
     // Signed-out visit: the guard sends the user to /login with the approval URL as returnUrl.
     ['/login?returnUrl=%2Fapprovals%2Fabc123', '/login?returnUrl=%2Fapprovals%2F[redacted]'],
     ['/login?returnUrl=%2fapprovals%2fabc123&x=1', '/login?returnUrl=%2fapprovals%2f[redacted]&x=1'],
@@ -39,7 +39,7 @@ describe('FR-100 approval-token redaction', () => {
     ['/login?returnUrl=%2Fapprovals%2Fabc%26x%3D1', '/login?returnUrl=%2Fapprovals%2F[redacted]%26x%3D1'],
     ['/login?returnUrl=%252Fapprovals%252Fa%2541bc%253Fx', '/login?returnUrl=%252Fapprovals%252F[redacted]%253Fx'],
     // Over-redaction is acceptable in logs: any `/approvals/<segment>` is treated as a token.
-    ['/projects/approvals/abc', '/projects/approvals/[redacted]'],
+    ['/build/approvals/abc', '/build/approvals/[redacted]'],
   ])('FR-100: path %s is logged as %s', (input, expected) => {
     expect(redactPath(input)).toBe(expected)
   })

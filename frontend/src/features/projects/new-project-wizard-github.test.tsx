@@ -23,7 +23,7 @@ async function openGitStep({ app = true, connect = true } = {}) {
   if (connect) {
     connectGitHub(me.id)
   }
-  await renderRoute('/projects/new')
+  await renderRoute('/build/new')
   const user = userEvent.setup()
   await screen.findByRole('heading', { level: 2, name: /Step 1 of 8: Source/ })
   await user.click(screen.getByRole('button', { name: 'Next' }))
@@ -70,7 +70,7 @@ describe('Wizard → Git repository with the GitHub App (FR-81, FR-86)', () => {
 
     expect(await screen.findByRole('link', { name: 'Connect GitHub' })).toHaveAttribute(
       'href',
-      '/api/me/connections/github/connect?returnUrl=%2Fprojects%2Fnew',
+      '/api/me/connections/github/connect?returnUrl=%2Fbuild%2Fnew',
     )
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(await screen.findAllByText('Pick a repository, or create one.')).not.toHaveLength(0)
@@ -100,7 +100,7 @@ describe('Wizard → Git repository with the GitHub App (FR-81, FR-86)', () => {
     await finish(user)
     const git = screen.getByRole('region', { name: 'Repository' })
     expect(within(git).getByText('acme/billing')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Todo app' })).toBeInTheDocument()
     expect(createBody()?.git).toEqual({
@@ -217,8 +217,8 @@ describe('Wizard → Git repository with the GitHub App (FR-81, FR-86)', () => {
     const { user } = await openGitStep()
     await user.click(within(await repoList()).getByRole('radio', { name: 'ada/todo-app' }))
     await finish(user)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
-    expect(await screen.findByText(/You need write access to this repository on GitHub to create a project on it/)).toBeInTheDocument()
+    expect(await screen.findByText(/You need write access to this repository on GitHub to create a build project on it/)).toBeInTheDocument()
   })
 })

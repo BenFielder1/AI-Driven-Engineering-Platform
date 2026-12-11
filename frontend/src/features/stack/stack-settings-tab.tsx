@@ -58,7 +58,7 @@ function PackVersions({ catalog, stack }: { catalog: StackCatalog | undefined; s
 }
 
 /**
- * /projects/:id/settings/stack (FR-117, SPEC §7.2): the composition pinned on the current release version per layer,
+ * /build/:id/settings/stack (FR-117, SPEC §7.2): the composition pinned on the current release version per layer,
  * with its pack and catalog versions. Owners change it with the same five sub-steps while it is unlocked; the locked
  * state says why. A stack-change warning shows when the version builds on existing code, and a migrated project's
  * legacy preset is named. Contributors and Viewers read it.

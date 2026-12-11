@@ -44,11 +44,11 @@ describe('Shell: Analysis in the nav and the lifecycle tracker (FR-182, §4.27)'
     const project = seedProjectAs('owner', (p) => {
       seedInference(p)
     })
-    await renderRoute(`/projects/${project.id}/analysis`)
+    await renderRoute(`/build/${project.id}/analysis`)
     await screen.findByRole('heading', { level: 2, name: 'Analysis' })
 
     const nav = screen.getByRole('navigation', { name: 'Project sections' })
-    expect(await within(nav).findByRole('link', { name: 'Analysis' })).toHaveAttribute('href', `/projects/${project.id}/analysis`)
+    expect(await within(nav).findByRole('link', { name: 'Analysis' })).toHaveAttribute('href', `/build/${project.id}/analysis`)
     const stepper = await screen.findByTestId('stage-stepper')
     await waitFor(() => {
       expect(within(stepper).getAllByRole('link')[0]).toHaveTextContent('Analysis')
@@ -64,7 +64,7 @@ describe('Shell: Analysis in the nav and the lifecycle tracker (FR-182, §4.27)'
         makeReleaseVersion({ version: '1.2.0', baseTag: 'v1.1.0', baseCommitSha: 'abc1234def5678' }),
       ]
     })
-    await renderRoute(`/projects/${project.id}/refinement`)
+    await renderRoute(`/build/${project.id}/refinement`)
     await screen.findByRole('heading', { level: 2, name: 'Refinement' })
 
     const nav = screen.getByRole('navigation', { name: 'Project sections' })
@@ -77,7 +77,7 @@ describe('Shell: Analysis in the nav and the lifecycle tracker (FR-182, §4.27)'
     const project = seedProjectAs('owner', (p) => {
       p.currentPhase = 'refinement'
     })
-    await renderRoute(`/projects/${project.id}/refinement`)
+    await renderRoute(`/build/${project.id}/refinement`)
     await screen.findByRole('heading', { level: 2, name: 'Refinement' })
     const nav = screen.getByRole('navigation', { name: 'Project sections' })
     await within(nav).findByRole('link', { name: 'Refinement' })
@@ -90,7 +90,7 @@ describe('Start new version → Infer (FR-186)', () => {
     signInAs({ email: 'ada@example.com', name: 'Ada Lovelace', systemRole: 'user' })
     const p = seedProject({ name: 'Shop', stack: { composition: sampleComposition() } })
     seedReleaseVersions(p, { released: '1.1.0', history: ['1.0.0'] })
-    await renderRoute(`/projects/${p.id}/release`)
+    await renderRoute(`/build/${p.id}/release`)
     await screen.findAllByRole('heading', { level: 2, name: 'Release' })
     const user = userEvent.setup()
 

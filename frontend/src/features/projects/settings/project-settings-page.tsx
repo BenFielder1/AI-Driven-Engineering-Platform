@@ -39,7 +39,7 @@ function SettingsNav({
           return (
             <li key={id} className="shrink-0">
               <Link
-                to="/projects/$projectId/settings/$section"
+                to="/build/$projectId/settings/$section"
                 params={{ projectId, section: id }}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
@@ -67,7 +67,7 @@ function SettingsNav({
 }
 
 /**
- * /projects/:id/settings/{section} (FR-7–FR-10). Owners (and Admins) see every section; other members see General
+ * /build/:id/settings/{section} (FR-7–FR-10). Owners (and Admins) see every section; other members see General
  * read-only, Members, Stack (FR-117), LLM (FR-79) and Deployment (FR-88) read-only, and any other section sends them to General. The settings GET is Owner-only, so it isn't
  * requested for anyone else.
  */
@@ -82,7 +82,7 @@ export function ProjectSettingsPage({ section }: { section: SettingsTab | undefi
   const visible: readonly SettingsTab[] = isOwner ? settingsTabs : ['general', 'members', 'stack', 'llm', 'deployment']
   if (!section || !visible.includes(section)) {
     return (
-      <Navigate to="/projects/$projectId/settings/$section" params={{ projectId: project.id, section: 'general' }} replace />
+      <Navigate to="/build/$projectId/settings/$section" params={{ projectId: project.id, section: 'general' }} replace />
     )
   }
 

@@ -49,7 +49,7 @@ function onHost(p: StoredProject, host: Host) {
 }
 
 async function openRelease(project: StoredProject) {
-  await renderRoute(`/projects/${project.id}/release`)
+  await renderRoute(`/build/${project.id}/release`)
   await screen.findByRole('region', { name: 'Merge readiness' })
 }
 
@@ -212,7 +212,7 @@ describe('Activity, rollback and notification copy name the Git host (FR-140)', 
       onHost(p, 'gitlab')
       seedAwaitingMerge(p, { pullRequestUrl: hosts.gitlab.prUrl })
     })
-    await renderRoute(`/projects/${project.id}/settings/danger`)
+    await renderRoute(`/build/${project.id}/settings/danger`)
     expect(await screen.findByText(rollbackAwaitingMergeMessage(gitHostTerms('gitlab')))).toBeInTheDocument()
   })
 

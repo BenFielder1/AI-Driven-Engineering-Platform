@@ -110,7 +110,7 @@ function OptimisationPlanNote({
       <p>
         This review drafted an optimisation plan. {next}{' '}
         <Link
-          to="/projects/$projectId/artifacts/$type"
+          to="/build/$projectId/artifacts/$type"
           params={{ projectId, type: 'optimization_plan' }}
           search={{ version: plan.version }}
           className="font-medium text-primary underline"
@@ -121,7 +121,7 @@ function OptimisationPlanNote({
           <>
             {' · '}
             <Link
-              to="/projects/$projectId/execution"
+              to="/build/$projectId/execution"
               params={{ projectId }}
               hash={`run-${report.executionRunId}`}
               className="font-medium text-primary underline"
@@ -341,7 +341,7 @@ function CycleDetail({
 }
 
 /**
- * /projects/:id/review (FR-38–FR-41, FR-55, FR-56): review status and "Run review" for writers, every review cycle
+ * /build/:id/review (FR-38–FR-41, FR-55, FR-56): review status and "Run review" for writers, every review cycle
  * (newest first) with the selected cycle's full report (`?cycle=N`, default the latest), the compliance trend (click a
  * point to select its cycle), the optimisation plan approved in place, the stage's escalation gates and the Code Review
  * runs. Live `review` events refresh it (FR-46).
@@ -501,7 +501,7 @@ export function ReviewPage({
               <Alert tone="error" title="The last review failed">
                 <p>
                   No report was recorded for it.{' '}
-                  <Link to="/projects/$projectId/runs" params={{ projectId: project.id }} className="font-medium text-primary underline">
+                  <Link to="/build/$projectId/runs" params={{ projectId: project.id }} className="font-medium text-primary underline">
                     See the agent runs
                   </Link>{' '}
                   for the reason{writer ? ', then run the review again.' : '.'}

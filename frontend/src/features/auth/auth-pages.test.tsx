@@ -21,7 +21,7 @@ function precedes(a: Element, b: Element): boolean {
 describe('FR-223 sign in', () => {
   it('FR223_login_layout: logo → /, h1, providers above the "or" divider and the email form, and the sign-up link', async () => {
     authDb.githubMode = 'oauth'
-    await renderRoute('/login?returnUrl=%2Fprojects%2Fnew')
+    await renderRoute('/login?returnUrl=%2Fbuild%2Fnew')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in to Tevrin' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Tevrin home' })).toHaveAttribute('href', '/')
@@ -32,7 +32,7 @@ describe('FR-223 sign in', () => {
     expect(precedes(github, divider)).toBe(true)
     expect(precedes(divider, email)).toBe(true)
     expect(screen.getByText(/Don.t have an account\?/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Create one' })).toHaveAttribute('href', '/register?returnUrl=%2Fprojects%2Fnew')
+    expect(screen.getByRole('link', { name: 'Create one' })).toHaveAttribute('href', '/register?returnUrl=%2Fbuild%2Fnew')
   })
 
   it('FR223_autocomplete: email and password allow password managers and paste (WCAG 3.3.8)', async () => {
@@ -95,10 +95,10 @@ describe('FR-223 sign up', () => {
     expect(screen.getByText(/Already have an account\?/)).toBeInTheDocument()
   })
 
-  it('FR223_register_return_url: /register?returnUrl=/projects/new lands on /projects/new after sign-up; Sign in keeps it', async () => {
+  it('FR223_register_return_url: /register?returnUrl=/build/new lands on /build/new after sign-up; Sign in keeps it', async () => {
     seedProject({ name: 'Inventory tracker' })
-    const { router } = await renderRoute('/register?returnUrl=%2Fprojects%2Fnew')
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?returnUrl=%2Fprojects%2Fnew')
+    const { router } = await renderRoute('/register?returnUrl=%2Fbuild%2Fnew')
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?returnUrl=%2Fbuild%2Fnew')
 
     const user = userEvent.setup()
     await user.type(screen.getByLabelText('Email'), 'a@x.com')
@@ -106,8 +106,8 @@ describe('FR-223 sign up', () => {
     await user.type(screen.getByLabelText(/^Password/), 'password1')
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-    await screen.findByRole('heading', { level: 1, name: /new project/i })
-    expect(currentHref(router)).toBe('/projects/new')
+    await screen.findByRole('heading', { level: 1, name: /new build project/i })
+    expect(currentHref(router)).toBe('/build/new')
   })
 
   it.each(THEMES.map((t) => [t]))('FR223_register_axe: /register has no axe violations (%s)', async (theme) => {

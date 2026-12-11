@@ -69,22 +69,22 @@ const targets: Target[] = [
     }),
   ),
   {
-    // FR-207: Home, the signed-in landing page (the checklist, Recent projects with the fixture's projects, unread
+    // FR-207: Home, the signed-in landing page (the checklist, Recent build projects with the fixture's projects, unread
     // notifications). SPEC §8: axe on /home in light and dark.
     name: 'home',
     path: () => '/home',
     signedIn: true,
-    ready: (p) => p.getByRole('list', { name: 'Recent projects' }),
+    ready: (p) => p.getByRole('list', { name: 'Recent build projects' }),
   },
   {
     name: 'projects list',
-    path: () => '/projects',
+    path: () => '/build',
     signedIn: true,
     ready: (p) => p.getByRole('link', { name: /E2E Accessibility/ }).first(),
   },
   {
     name: 'wizard (idea step, with errors)',
-    path: () => '/projects/new',
+    path: () => '/build/new',
     signedIn: true,
     ready: (p) => p.getByRole('heading', { name: 'Step 1 of 8: Source' }),
     prepare: async (p) => {
@@ -96,19 +96,19 @@ const targets: Target[] = [
   },
   {
     name: 'project overview',
-    path: () => `/projects/${fixture().projectId}`,
+    path: () => `/build/${fixture().projectId}`,
     signedIn: true,
     ready: (p) => p.getByRole('list', { name: 'Activity' }),
   },
   {
     name: 'artifact detail (plan steps)',
-    path: () => `/projects/${fixture().projectId}/artifacts/implementation_plan`,
+    path: () => `/build/${fixture().projectId}/artifacts/implementation_plan`,
     signedIn: true,
     ready: (p) => p.getByRole('region', { name: 'History' }),
   },
   {
     name: 'artifact diff',
-    path: () => `/projects/${fixture().diffProjectId}/artifacts/project_request`,
+    path: () => `/build/${fixture().diffProjectId}/artifacts/project_request`,
     signedIn: true,
     ready: (p) => p.getByRole('region', { name: 'History' }),
     prepare: async (p) => {
@@ -121,7 +121,7 @@ const targets: Target[] = [
   },
   {
     name: 'execution',
-    path: () => `/projects/${fixture().projectId}/execution`,
+    path: () => `/build/${fixture().projectId}/execution`,
     signedIn: true,
     ready: (p) => p.getByRole('list', { name: 'Execution steps' }),
   },
@@ -129,7 +129,7 @@ const targets: Target[] = [
     // FR-259 (SPEC 0.6.1 §3.8): the Build check panel. The fixture project has a Fake Vercel preview target, so the
     // check before each review ran (and passed); the released project's Execution page shows the newest one.
     name: 'execution build check panel',
-    path: () => `/projects/${fixture().projectId}/execution`,
+    path: () => `/build/${fixture().projectId}/execution`,
     signedIn: true,
     ready: (p) => p.getByRole('region', { name: 'Build check' }),
     prepare: async (p) => {
@@ -138,19 +138,19 @@ const targets: Target[] = [
   },
   {
     name: 'review',
-    path: () => `/projects/${fixture().projectId}/review`,
+    path: () => `/build/${fixture().projectId}/review`,
     signedIn: true,
     ready: (p) => p.getByRole('heading', { name: /^Latest report: cycle/ }),
   },
   {
     name: 'settings (general)',
-    path: () => `/projects/${fixture().projectId}/settings/general`,
+    path: () => `/build/${fixture().projectId}/settings/general`,
     signedIn: true,
     ready: (p) => p.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'General' }),
   },
   {
     name: 'settings (danger zone)',
-    path: () => `/projects/${fixture().projectId}/settings/danger`,
+    path: () => `/build/${fixture().projectId}/settings/danger`,
     signedIn: true,
     ready: (p) => p.getByRole('button', { name: 'Roll back…' }),
   },
@@ -168,7 +168,7 @@ const targets: Target[] = [
   },
   {
     name: 'agent runs',
-    path: () => `/projects/${fixture().projectId}/runs`,
+    path: () => `/build/${fixture().projectId}/runs`,
     signedIn: true,
     ready: (p) => p.getByRole('table', { name: /^Agent runs, newest first/ }),
   },
@@ -195,19 +195,19 @@ interface ShellState {
 const shellStates: ShellState[] = [
   {
     name: 'sidebar in project mode, header and stage stepper (1440 px)',
-    path: () => `/projects/${fixture().projectId}/review`,
+    path: () => `/build/${fixture().projectId}/review`,
     width: 1440,
     ready: (p) => p.getByRole('navigation', { name: 'Lifecycle stages' }),
   },
   {
     name: 'sidebar collapsed to icons at lg (1100 px)',
-    path: () => `/projects/${fixture().projectId}/artifacts`,
+    path: () => `/build/${fixture().projectId}/artifacts`,
     width: 1100,
     ready: (p) => p.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Expand sidebar' }),
   },
   {
     name: 'mobile drawer open (375 px)',
-    path: () => `/projects/${fixture().projectId}`,
+    path: () => `/build/${fixture().projectId}`,
     width: 375,
     ready: (p) => p.getByRole('button', { name: 'Open navigation' }),
     open: async (p) => {
@@ -217,9 +217,9 @@ const shellStates: ShellState[] = [
   },
   {
     name: 'command palette open',
-    path: () => '/projects',
+    path: () => '/build',
     width: 1440,
-    ready: (p) => p.getByRole('heading', { level: 1, name: 'Projects', exact: true }),
+    ready: (p) => p.getByRole('heading', { level: 1, name: 'Build projects', exact: true }),
     open: async (p) => {
       await p.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Search pages' }).click()
       return p.getByRole('dialog', { name: 'Command palette' })
@@ -227,9 +227,9 @@ const shellStates: ShellState[] = [
   },
   {
     name: 'user menu open',
-    path: () => '/projects',
+    path: () => '/build',
     width: 1440,
-    ready: (p) => p.getByRole('heading', { level: 1, name: 'Projects', exact: true }),
+    ready: (p) => p.getByRole('heading', { level: 1, name: 'Build projects', exact: true }),
     open: async (p) => {
       await p.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: /Account menu for/ }).click()
       return p.getByRole('menu')
@@ -280,7 +280,7 @@ test('FR54: the stage stepper is keyboard navigable and marks the current stage'
   const context = await browser.newContext({ storageState: fixture().storageState, viewport: { width: 1440, height: 900 } })
   try {
     const page = await context.newPage()
-    await page.goto(`/projects/${fixture().projectId}/review`)
+    await page.goto(`/build/${fixture().projectId}/review`)
     const stepper = page.getByRole('navigation', { name: 'Lifecycle stages' })
     await expect(stepper).toBeVisible({ timeout: 20_000 })
     await expect(stepper.locator('[aria-current="page"]')).toContainText('Review')
@@ -317,7 +317,7 @@ test('NFR-A11Y2, FR-53: sidebar items are reachable by Tab and the active item h
   const context = await browser.newContext({ storageState: fixture().storageState, viewport: { width: 1440, height: 900 } })
   try {
     const page = await context.newPage()
-    await page.goto(`/projects/${fixture().projectId}/artifacts`)
+    await page.goto(`/build/${fixture().projectId}/artifacts`)
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
     await expect(sidebar.getByRole('navigation', { name: 'Project sections' })).toBeVisible({ timeout: 20_000 })
     const current = sidebar.locator('a[aria-current="page"]')
@@ -343,7 +343,7 @@ test('FR-54: stepper ArrowLeft moves back, Home goes to the first stage and arro
   const context = await browser.newContext({ storageState: fixture().storageState, viewport: { width: 1440, height: 900 } })
   try {
     const page = await context.newPage()
-    await page.goto(`/projects/${fixture().projectId}/planning`)
+    await page.goto(`/build/${fixture().projectId}/planning`)
     const stepper = page.getByRole('navigation', { name: 'Lifecycle stages' })
     await expect(stepper.locator('[aria-current="page"]')).toContainText('Planning', { timeout: 20_000 })
     const links = stepper.getByRole('link')
@@ -398,7 +398,7 @@ test('S8_FR114: the Stack step works by keyboard, and a disabled option stays fo
   const context = await browser.newContext({ storageState: fixture().storageState })
   try {
     const page = await context.newPage()
-    await page.goto('/projects/new')
+    await page.goto('/build/new')
     await wizardTo(page, 5)
 
     // The kind of stack, then each layer, without the mouse.

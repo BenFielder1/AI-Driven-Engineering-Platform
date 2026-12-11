@@ -43,7 +43,7 @@ export function MovedRunsNotice({ projectId, movedTo }: { projectId: string; mov
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="moved-runs-title" className="text-sm font-semibold">
-              This project&apos;s other pipeline runs have moved
+              This build project&apos;s other pipeline runs have moved
             </h2>
             <p className="mt-1">
               Runs of packs other than the software lifecycle now live in their own engine projects, with the same members,

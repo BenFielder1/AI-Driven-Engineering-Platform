@@ -1,5 +1,6 @@
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Deployments;
+using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Pack.Sdlc;
 
@@ -197,7 +198,7 @@ public static class NotificationRules
     /// the artifact page of <c>artifact_ready</c>; <paramref name="deploymentTarget"/> picks the page that redeploys a failed
     /// deployment (production: Release; preview: Review), and of a failed host-mode migration, which has no run on the
     /// Migrations page (<paramref name="hasMigrationRun"/>). Personal and project-less notifications open
-    /// <c>/connections</c> or the projects list.
+    /// <c>/connections</c> or the build projects list. FR-528: project pages are under <c>/build</c> (<see cref="BuildProjectPaths"/>).
     /// </summary>
     public static string LinkPath(NotificationType type, Guid? projectId, string? artifactType = null, string? deploymentTarget = null, bool hasMigrationRun = false)
     {
@@ -208,26 +209,26 @@ public static class NotificationRules
 
         if (projectId is not { } id)
         {
-            return "/projects";
+            return BuildProjectPaths.List;
         }
 
         return type switch
         {
-            NotificationType.ArtifactReady when !string.IsNullOrEmpty(artifactType) => $"/projects/{id:D}/artifacts/{Uri.EscapeDataString(artifactType)}",
-            NotificationType.StepBlocked => $"/projects/{id:D}/execution",
-            NotificationType.RunFailed or NotificationType.BudgetExceeded => $"/projects/{id:D}/runs",
-            NotificationType.ReviewCompleted or NotificationType.PreviewReady => $"/projects/{id:D}/review",
-            NotificationType.DeploymentFailed when deploymentTarget == "preview" => $"/projects/{id:D}/review",
-            NotificationType.MigrationFailed when hasMigrationRun => $"/projects/{id:D}/migrations",
-            NotificationType.MigrationFailed when deploymentTarget == "preview" => $"/projects/{id:D}/review",
-            NotificationType.MigrationFailed => $"/projects/{id:D}/release",
-            NotificationType.DatabaseProvisioningFailed or NotificationType.DatabaseExpiring or NotificationType.DeploymentTargetAttention => $"/projects/{id:D}/settings/deployment",
-            NotificationType.ReleaseAwaitingMerge or NotificationType.DeploymentFailed => $"/projects/{id:D}/release",
-            NotificationType.LlmBindingCleared => $"/projects/{id:D}/settings/llm",
-            NotificationType.GitBindingCleared => $"/projects/{id:D}/settings/git",
-            NotificationType.StackProfileReady => $"/projects/{id:D}/analysis",
-            NotificationType.TrackerImportFailed => $"/projects/{id:D}/refinement",
-            _ => $"/projects/{id:D}",
+            NotificationType.ArtifactReady when !string.IsNullOrEmpty(artifactType) => BuildProjectPaths.Project(id, $"artifacts/{Uri.EscapeDataString(artifactType)}"),
+            NotificationType.StepBlocked => BuildProjectPaths.Project(id, "execution"),
+            NotificationType.RunFailed or NotificationType.BudgetExceeded => BuildProjectPaths.Project(id, "runs"),
+            NotificationType.ReviewCompleted or NotificationType.PreviewReady => BuildProjectPaths.Project(id, "review"),
+            NotificationType.DeploymentFailed when deploymentTarget == "preview" => BuildProjectPaths.Project(id, "review"),
+            NotificationType.MigrationFailed when hasMigrationRun => BuildProjectPaths.Project(id, "migrations"),
+            NotificationType.MigrationFailed when deploymentTarget == "preview" => BuildProjectPaths.Project(id, "review"),
+            NotificationType.MigrationFailed => BuildProjectPaths.Project(id, "release"),
+            NotificationType.DatabaseProvisioningFailed or NotificationType.DatabaseExpiring or NotificationType.DeploymentTargetAttention => BuildProjectPaths.Project(id, "settings/deployment"),
+            NotificationType.ReleaseAwaitingMerge or NotificationType.DeploymentFailed => BuildProjectPaths.Project(id, "release"),
+            NotificationType.LlmBindingCleared => BuildProjectPaths.Project(id, "settings/llm"),
+            NotificationType.GitBindingCleared => BuildProjectPaths.Project(id, "settings/git"),
+            NotificationType.StackProfileReady => BuildProjectPaths.Project(id, "analysis"),
+            NotificationType.TrackerImportFailed => BuildProjectPaths.Project(id, "refinement"),
+            _ => BuildProjectPaths.Project(id),
         };
     }
 

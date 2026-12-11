@@ -28,7 +28,7 @@ export function WizardSourceStep({ register, errors }: {
         {
           value: 'scratch',
           label: sourceLabels.scratch,
-          description: 'A new project: the agents build the first version from your idea.',
+          description: 'A new build project: the agents build the first version from your idea.',
         },
         {
           value: 'import',

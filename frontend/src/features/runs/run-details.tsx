@@ -92,7 +92,7 @@ function RunFields({ projectId, run }: { projectId: string; run: AgentRun }) {
             {run.inputArtifacts.map((a) => (
               <li key={`${a.type}-${String(a.version)}`}>
                 <Link
-                  to="/projects/$projectId/artifacts/$type"
+                  to="/build/$projectId/artifacts/$type"
                   params={{ projectId, type: a.type }}
                   search={{ version: a.version }}
                   className="text-primary underline"

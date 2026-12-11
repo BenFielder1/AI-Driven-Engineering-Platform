@@ -64,7 +64,7 @@ test('FR129_FR120_FR121_FR124: a composed project runs its specialist plan from 
   }
 
   // FR-117: Settings → Stack shows the composition, with no legacy preset note.
-  await page.goto(`/projects/${projectId}/settings/stack`)
+  await page.goto(`/build/${projectId}/settings/stack`)
   const current = page.getByRole('region', { name: 'Current stack' })
   for (const layer of [COMPOSITION.frontend, COMPOSITION.backend, COMPOSITION.data]) {
     await expect(current).toContainText(layer.name)
@@ -73,7 +73,7 @@ test('FR129_FR120_FR121_FR124: a composed project runs its specialist plan from 
 
   // FR-123: the spec has the composition's extra sections; approved in place on the Specification page.
   await driveToSpecDraft(context, projectId)
-  await page.goto(`/projects/${projectId}/specification`)
+  await page.goto(`/build/${projectId}/specification`)
   const spec = page.getByRole('region', { name: 'Technical specification', exact: true })
   for (const title of COMPOSITION_SECTIONS) {
     await expect(spec.getByRole('heading', { name: title, exact: true })).toBeVisible({ timeout: AGENT_TIMEOUT })
@@ -98,7 +98,7 @@ test('FR129_FR120_FR121_FR124: a composed project runs its specialist plan from 
   for (const key of agents) {
     expect(specialists).toContain(key)
   }
-  await page.goto(`/projects/${projectId}/planning`)
+  await page.goto(`/build/${projectId}/planning`)
   const steps = page.getByRole('table', { name: /^Plan steps with their specialist/ })
   await expect(steps).toBeVisible({ timeout: AGENT_TIMEOUT })
   const rows = steps.locator('tbody tr')
@@ -121,7 +121,7 @@ test('FR129_FR120_FR121_FR124: a composed project runs its specialist plan from 
   expect([...devSteps].sort((a, b) => a.number - b.number).map((s) => s.agentKey)).toEqual(agents)
   expect(devSteps.every((s) => !s.legacyAgentKey)).toBe(true)
 
-  await page.goto(`/projects/${projectId}/execution`)
+  await page.goto(`/build/${projectId}/execution`)
   await expect(page.getByRole('heading', { level: 2, name: 'Execution', exact: true })).toBeVisible()
   const devRun = page.getByRole('list', { name: 'Runs' }).getByRole('listitem', { name: /^Implementation plan v\d+/ }).first()
   await expect(devRun).toBeVisible({ timeout: AGENT_TIMEOUT })
@@ -141,7 +141,7 @@ test('FR129_FR120_FR121_FR124: a composed project runs its specialist plan from 
     expect(r.presetId).toBeNull()
     expect(r.legacyAgentKey ?? null).toBeNull()
   }
-  await page.goto(`/projects/${projectId}/runs`)
+  await page.goto(`/build/${projectId}/runs`)
   await page.getByLabel('Agent', { exact: true }).selectOption({ label: 'Code generator' })
   const runsTable = page.getByRole('table', { name: /^Agent runs, newest first/ })
   await expect(runsTable.getByRole('columnheader', { name: 'Preset' })).toHaveCount(0)
@@ -163,7 +163,7 @@ test('FR129_FR120_FR121_FR124: a composed project runs its specialist plan from 
   }
 
   // Release: approved on the Release page, tagged with the initial version.
-  await page.goto(`/projects/${projectId}`)
+  await page.goto(`/build/${projectId}`)
   await openStage(page, 'Release')
   await approveStageGate(page, 'Release approval')
   await expect
@@ -201,7 +201,7 @@ test('FR90_preview_build_failure: a failed preview build is a critical "Vercel p
     .not.toBeNull()
   expect((await projectState(context, projectId)).review.latestDecision).not.toBe('release_eligible')
 
-  await page.goto(`/projects/${projectId}/review`)
+  await page.goto(`/build/${projectId}/review`)
   await expect(page.locator('#review-preview-deployment').getByTestId('deployment-status').first()).toHaveText('Error')
   const reportPreview = page.getByTestId('report-preview')
   await expect(reportPreview.getByText('Vercel preview build failed')).toBeVisible()

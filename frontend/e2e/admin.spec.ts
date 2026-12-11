@@ -11,8 +11,8 @@ test('FR-51: a non-admin sees no Admin link, gets the forbidden page and 403 fro
   const me = (await (await api(context, 'GET', '/api/auth/me')).json()) as { systemRole: string }
   expect(me.systemRole).toBe('user')
 
-  await page.goto('/projects')
-  await expect(page.getByRole('heading', { level: 1, name: 'Projects', exact: true })).toBeVisible()
+  await page.goto('/build')
+  await expect(page.getByRole('heading', { level: 1, name: 'Build projects', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0)
 
   for (const path of ['/admin', '/admin/events', '/admin/runs', '/admin/dead-letters', '/admin/users']) {

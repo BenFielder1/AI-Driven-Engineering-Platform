@@ -17,7 +17,7 @@ const next = (user: User) => user.click(screen.getByRole('button', { name: 'Next
 async function toDeployment(repo: 'github' | 'local', seed?: (me: string) => void) {
   const me = signInAs({ email: 'ada@example.com', name: 'Ada Lovelace', systemRole: 'user' })
   seed?.(me.id)
-  await renderRoute('/projects/new')
+  await renderRoute('/build/new')
   const user = userEvent.setup()
   await stepHeading(/Step 1 of 8: Source/)
   await next(user)
@@ -52,7 +52,7 @@ describe('Wizard → Deployment step (FR-88)', () => {
     await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
     expect(within(screen.getByRole('region', { name: 'Deployment' })).getByText('Skipped')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Inventory Tracker' })
     expect(createBody()).not.toHaveProperty('deployment')
   })
@@ -77,7 +77,7 @@ describe('Wizard → Deployment step (FR-88)', () => {
     expect(await within(summary).findByText('Acme team (••••ab12)')).toBeInTheDocument()
     expect(summary).toHaveTextContent('New project inventory-tracker (root web)')
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Inventory Tracker' })
     expect(createBody()?.deployment).toEqual({
       provider: 'vercel',
@@ -98,11 +98,11 @@ describe('Wizard → Deployment step (FR-88)', () => {
     await user.type(screen.getByLabelText('Vercel project id or name'), 'prj_shop')
     await next(user)
     await stepHeading(/Step 8 of 8/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     expect(await stepHeading(/Step 7 of 8: Deployment/)).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /Connect the repository in Vercel/ })).toHaveAttribute('href', VERCEL_INSTALL_URL)
-    expect(screen.getByText(/We couldn't create the project/)).toBeInTheDocument()
+    expect(screen.getByText(/We couldn't create the build project/)).toBeInTheDocument()
     expect(projectsDb.projects).toHaveLength(0)
   })
 
@@ -123,7 +123,7 @@ describe('Wizard → Deployment step (FR-88)', () => {
     await user.selectOptions(await screen.findByLabelText('Vercel connection'), 'Personal (••••q1w2)')
     await next(user)
     await stepHeading(/Step 8 of 8/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     expect(await stepHeading(/Step 7 of 8: Deployment/)).toBeInTheDocument()
     expect((await screen.findAllByText('A Local project cannot deploy to Vercel.')).length).toBeGreaterThan(0)
     expect(projectsDb.projects).toHaveLength(0)

@@ -218,7 +218,7 @@ export function AdminRunsPage({
           <>
             <p className="mb-3 text-sm">
               <Link
-                to="/projects/$projectId/runs"
+                to="/build/$projectId/runs"
                 params={{ projectId: openRun.projectId }}
                 search={{ run: openRun.id }}
                 className="text-primary underline underline-offset-4"

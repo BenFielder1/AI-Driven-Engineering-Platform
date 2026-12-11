@@ -31,8 +31,8 @@ function hasPage(to: string): boolean {
 }
 
 describe('FR-53: workspace navigation', () => {
-  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav / FR476_nav / FR485_nav: Home, Projects, Engine projects, Marketplace, Apps, Notifications, Gates and Connections for everyone; Admin with its six pages for admins only', () => {
-    const workspace = ['Home', 'Projects', 'Engine projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Connections']
+  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav / FR476_nav / FR485_nav / FR529_nav_order: Home, Engine projects, Build projects, Marketplace, Apps, Notifications, Gates and Connections for everyone; Admin with its six pages for admins only', () => {
+    const workspace = ['Home', 'Engine projects', 'Build projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Connections']
     expect(labels(workspaceSections(user))).toEqual([{ label: 'Workspace', items: workspace }])
     expect(labels(workspaceSections(admin))).toEqual([
       { label: 'Workspace', items: workspace },
@@ -48,7 +48,7 @@ describe('FR-53: workspace navigation', () => {
   })
 
   it('FR53_nav_config: matches the current page (exact items only on their own path)', () => {
-    expect(matchesHref('/projects/abc/review', '/projects')).toBe(true)
+    expect(matchesHref('/build/abc/review', '/build')).toBe(true)
     expect(matchesHref('/admin/users', '/admin', true)).toBe(false)
     expect(matchesHref('/admin/', '/admin', true)).toBe(true)
     expect(findNavItem('/admin/users', admin)?.item.label).toBe('Users')
@@ -61,7 +61,7 @@ describe('FR-54: project navigation', () => {
   it('FR54_nav_config / FR447_no_pipeline_tab: Lifecycle has the six stages in order, Project has Overview, Artifacts, Agent runs, Activity and Settings (no Pipeline)', () => {
     expect(labels(projectSections())).toEqual([
       { label: 'Lifecycle', items: ['Refinement', 'Specification', 'Planning', 'Execution', 'Review', 'Release'] },
-      { label: 'Project', items: ['Overview', 'Artifacts', 'Agent runs', 'Activity', 'Settings'] },
+      { label: 'Build project', items: ['Overview', 'Artifacts', 'Agent runs', 'Activity', 'Settings'] },
     ])
   })
 
@@ -69,83 +69,84 @@ describe('FR-54: project navigation', () => {
     expect(projectSections({ deploymentsEnabled: false })[1]?.items.map((i) => i.label)).not.toContain('Deployments')
     const project = projectSections({ deploymentsEnabled: true })[1]
     expect(project?.items.map((i) => i.label)).toEqual(['Overview', 'Artifacts', 'Agent runs', 'Activity', 'Deployments', 'Settings'])
-    expect(hrefFor(project?.items[4] ?? { to: '/projects' }, { projectId: 'p1' })).toBe('/projects/p1/deployments')
+    expect(hrefFor(project?.items[4] ?? { to: '/build' }, { projectId: 'p1' })).toBe('/build/p1/deployments')
     expect(paletteEntries(user, { id: 'p1', name: 'P' }).map((e) => e.label)).not.toContain('Deployments')
     expect(paletteEntries(user, { id: 'p1', name: 'P', deploymentsEnabled: true }).map((e) => e.label)).toContain('Deployments')
   })
 
-  it('FR54_nav_config: stage items link to /projects/:id/<stage>', () => {
+  it('FR54_nav_config: stage items link to /build/:id/<stage>', () => {
     const lifecycle = projectSections()[0]
     expect(lifecycle?.items.map((i) => hrefFor(i, { projectId: 'p1' }))).toEqual([
-      '/projects/p1/refinement',
-      '/projects/p1/specification',
-      '/projects/p1/planning',
-      '/projects/p1/execution',
-      '/projects/p1/review',
-      '/projects/p1/release',
+      '/build/p1/refinement',
+      '/build/p1/specification',
+      '/build/p1/planning',
+      '/build/p1/execution',
+      '/build/p1/review',
+      '/build/p1/release',
     ])
   })
 
-  it('FR54_nav_config: project mode is any /projects/:id path, not /projects or /projects/new', () => {
-    expect(projectIdFromPath('/projects/p1/artifacts/technical_specification')).toBe('p1')
-    expect(projectIdFromPath('/projects')).toBeUndefined()
-    expect(projectIdFromPath('/projects/new')).toBeUndefined()
+  it('FR54_nav_config: project mode is any /build/:id path, not /build or /build/new', () => {
+    expect(projectIdFromPath('/build/p1/artifacts/technical_specification')).toBe('p1')
+    expect(projectIdFromPath('/build')).toBeUndefined()
+    expect(projectIdFromPath('/build/new')).toBeUndefined()
   })
 })
 
 describe('FR-53: breadcrumbs come from nav-config', () => {
   it('FR53_breadcrumbs: workspace and admin pages', () => {
-    expect(crumbsFor('/projects', user)).toEqual([{ label: 'Projects' }])
+    expect(crumbsFor('/build', user)).toEqual([{ label: 'Build projects' }])
     expect(crumbsFor('/home', user)).toEqual([{ label: 'Home' }])
-    expect(crumbsFor('/projects/new', user)).toEqual([{ label: 'Projects', href: '/projects' }, { label: 'New project' }])
+    expect(crumbsFor('/build/new', user)).toEqual([{ label: 'Build projects', href: '/build' }, { label: 'New build project' }])
     expect(crumbsFor('/connections', user)).toEqual([{ label: 'Connections' }])
     expect(crumbsFor('/admin', admin)).toEqual([{ label: 'Admin' }])
     expect(crumbsFor('/admin/dead-letters', admin)).toEqual([{ label: 'Admin', href: '/admin' }, { label: 'Dead letters' }])
   })
 
-  it('FR53_breadcrumbs: project pages show Projects › project › section (› artifact type)', () => {
+  it('FR53_breadcrumbs / FR527_breadcrumbs: build project pages show Build projects › project › section (› artifact type)', () => {
     const ctx = { projectName: 'Inventory tracker' }
-    expect(crumbsFor('/projects/p1', user, ctx)).toEqual([{ label: 'Projects', href: '/projects' }, { label: 'Inventory tracker' }])
-    expect(crumbsFor('/projects/p1/planning', user, ctx)).toEqual([
-      { label: 'Projects', href: '/projects' },
-      { label: 'Inventory tracker', href: '/projects/p1' },
+    expect(crumbsFor('/build/p1', user, ctx)).toEqual([{ label: 'Build projects', href: '/build' }, { label: 'Inventory tracker' }])
+    expect(crumbsFor('/build/p1/planning', user, ctx)).toEqual([
+      { label: 'Build projects', href: '/build' },
+      { label: 'Inventory tracker', href: '/build/p1' },
       { label: 'Planning' },
     ])
-    expect(crumbsFor('/projects/p1/artifacts/technical_specification', user, ctx)).toEqual([
-      { label: 'Projects', href: '/projects' },
-      { label: 'Inventory tracker', href: '/projects/p1' },
-      { label: 'Artifacts', href: '/projects/p1/artifacts' },
+    expect(crumbsFor('/build/p1/artifacts/technical_specification', user, ctx)).toEqual([
+      { label: 'Build projects', href: '/build' },
+      { label: 'Inventory tracker', href: '/build/p1' },
+      { label: 'Artifacts', href: '/build/p1/artifacts' },
       { label: 'Technical specification' },
     ])
-    expect(crumbsFor('/projects/p1/settings/git', user, ctx)).toEqual([
-      { label: 'Projects', href: '/projects' },
-      { label: 'Inventory tracker', href: '/projects/p1' },
-      { label: 'Settings', href: '/projects/p1/settings' },
+    expect(crumbsFor('/build/p1/settings/git', user, ctx)).toEqual([
+      { label: 'Build projects', href: '/build' },
+      { label: 'Inventory tracker', href: '/build/p1' },
+      { label: 'Settings', href: '/build/p1/settings' },
       { label: 'Git' },
     ])
   })
 })
 
 describe('FR-53: the command palette lists the same pages', () => {
-  it('FR53_palette / FR-209 / FR-307: workspace pages (with Gates) plus Account (Home and New project are actions); admin pages for admins only', () => {
+  it('FR53_palette / FR-209 / FR-307 / FR529_palette: workspace pages (with Gates) plus Account (Home, New engine project and New build project are actions); admin pages for admins only', () => {
     const forUser = paletteEntries(user).map((e) => e.label)
-    expect(forUser).toEqual(['Projects', 'Engine projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Connections', 'New engine project', 'New app', 'Account'])
+    expect(forUser).toEqual(['Engine projects', 'Build projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Connections', 'New app', 'Account'])
     expect(paletteEntries(admin).map((e) => e.href)).toContain('/admin/integrations')
   })
 
   it('FR53_palette: in a project, its pages come first with concrete hrefs', () => {
     const entries = paletteEntries(user, { id: 'p1', name: 'Inventory tracker' })
-    expect(entries[0]).toMatchObject({ label: 'Refinement', group: 'Inventory tracker · Lifecycle', href: '/projects/p1/refinement' })
-    expect(entries.find((e) => e.label === 'Settings')?.href).toBe('/projects/p1/settings')
+    expect(entries[0]).toMatchObject({ label: 'Refinement', group: 'Inventory tracker · Lifecycle', href: '/build/p1/refinement' })
+    expect(entries.find((e) => e.label === 'Settings')?.href).toBe('/build/p1/settings')
   })
 })
 
 describe('FR-209: command palette actions', () => {
-  it('FR209_palette_actions: Go to Home, New project, Import repository, Switch theme (Light/Dark/System), Open docs', () => {
+  it('FR209_palette_actions / FR529_palette: Go to Home, New engine project, New build project, Import repository, Switch theme (Light/Dark/System), Open docs', () => {
     const actions = paletteActions()
     expect(actions.map((a) => a.label)).toEqual([
       'Go to Home',
-      'New project',
+      'New engine project',
+      'New build project',
       'Import repository',
       'Switch theme: Light',
       'Switch theme: Dark',
@@ -154,14 +155,28 @@ describe('FR-209: command palette actions', () => {
     ])
     expect(actions.map((a) => a.run)).toEqual([
       { type: 'navigate', href: '/home' },
-      { type: 'navigate', href: '/projects/new' },
+      { type: 'navigate', href: '/engine/new' },
+      { type: 'navigate', href: '/build/new' },
       { type: 'navigate', href: IMPORT_REPOSITORY_HREF },
       { type: 'theme', theme: 'light' },
       { type: 'theme', theme: 'dark' },
       { type: 'theme', theme: 'system' },
       { type: 'external', href: DOCS_URL },
     ])
-    expect(IMPORT_REPOSITORY_HREF).toBe('/projects/new?source=import')
+    expect(IMPORT_REPOSITORY_HREF).toBe('/build/new?source=import')
+  })
+})
+
+describe('FR-527, FR-528: Build projects', () => {
+  it('FR527_names / FR528_routes: Build projects at /build, New build project at /build/new, project mode under /build/:id', () => {
+    expect(findNavItem('/build', user)?.item).toMatchObject({ label: 'Build projects', to: '/build' })
+    expect(findNavItem('/build/new', user)?.item).toMatchObject({ label: 'New build project', to: '/build/new' })
+    expect(projectIdFromPath('/build/p1/review')).toBe('p1')
+    expect(projectIdFromPath('/projects/p1/review')).toBeUndefined()
+    expect(hasPage('/build/$projectId/review')).toBe(true)
+    expect(hasPage('/projects/$projectId/review')).toBe(false)
+    const labels = [...workspaceSections(admin), ...projectSections()].flatMap((s) => [s.label, ...s.items.map((i) => i.label)])
+    expect(labels.filter((l) => /sdlc project/i.test(l))).toEqual([])
   })
 })
 

@@ -39,7 +39,7 @@ type EnvironmentFilter = DeploymentTarget | 'all'
 type ComponentFilter = DeploymentComponent | 'all'
 
 /**
- * /projects/:id/deployments (FR-90, FR-91, FR-150, FR-151, SPEC §7): every deployment with component, environment,
+ * /build/:id/deployments (FR-90, FR-91, FR-150, FR-151, SPEC §7): every deployment with component, environment,
  * provider, version, SHA, state (a live pill while queued or building), URL, time, who triggered it and a "Current"
  * badge; component and environment filters (sent to the API); rollback per provider capability (Owners, worded as the
  * platform words it; a production row that can't be rolled back to says why, as text) and Redeploy (previews:
@@ -100,7 +100,7 @@ export function DeploymentsPage() {
           action={
             owner ? (
               <Link
-                to="/projects/$projectId/settings/$section"
+                to="/build/$projectId/settings/$section"
                 params={{ projectId: project.id, section: 'deployment' }}
                 className={buttonClasses('primary')}
               >

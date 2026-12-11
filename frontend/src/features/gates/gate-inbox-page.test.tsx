@@ -68,7 +68,7 @@ describe('Gate inbox (FR-307)', () => {
     expect(within(spec).getByText('Software delivery')).toBeInTheDocument()
     expect(within(spec).getByRole('link', { name: 'Technical specification v2' })).toHaveAttribute(
       'href',
-      `/projects/${project.id}/artifacts/technical_specification?version=2`,
+      `/build/${project.id}/artifacts/technical_specification?version=2`,
     )
     expect(spec.querySelector('time')?.getAttribute('title')).toBeTruthy()
     expect(within(spec).queryByText('Overdue')).not.toBeInTheDocument()
@@ -88,7 +88,7 @@ describe('Gate inbox (FR-307)', () => {
     await openInbox()
 
     const escalation = await row('Escalation')
-    expect(await within(escalation).findByRole('link', { name: /^Open project/ })).toHaveAttribute('href', `/projects/${project.id}`)
+    expect(await within(escalation).findByRole('link', { name: /^Open project/ })).toHaveAttribute('href', `/build/${project.id}`)
     expect(within(escalation).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(within(escalation).queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument()
   })

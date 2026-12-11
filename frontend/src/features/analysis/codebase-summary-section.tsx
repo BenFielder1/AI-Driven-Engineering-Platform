@@ -62,7 +62,7 @@ export function CodebaseSummarySection({ state, inference }: { state: CodebaseSu
   }
   const runLink = state.runId ? (
     <Link
-      to="/projects/$projectId/runs"
+      to="/build/$projectId/runs"
       params={{ projectId: project.id }}
       search={{ run: state.runId }}
       className="text-sm text-primary underline"

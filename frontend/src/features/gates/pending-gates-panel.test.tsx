@@ -257,7 +257,7 @@ describe('Overview → Escalation decision (FR-14)', () => {
     })
     const gate = pendingGate('Escalation')
     expect(within(gate).getByText('Reason: An execution step was rejected 4 times and is blocked')).toBeInTheDocument()
-    expect(within(gate).getByRole('link', { name: 'Step 1' })).toHaveAttribute('href', `/projects/${project.id}/execution`)
+    expect(within(gate).getByRole('link', { name: 'Step 1' })).toHaveAttribute('href', `/build/${project.id}/execution`)
 
     await user.click(within(gate).getByRole('button', { name: 'Decide' }))
     const dialog = await screen.findByRole('dialog', { name: 'Decide the escalation' })

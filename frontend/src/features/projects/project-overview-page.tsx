@@ -123,7 +123,7 @@ function ProductionUrls({ urls }: { urls: ProjectState['productionUrls'] }) {
 type HistoryTab = 'activity' | 'gates'
 
 /**
- * /projects/:id overview (SPEC §7.2): the next-action card (FR-54; the stage stepper is in the project header), KPI
+ * /build/:id overview (SPEC §7.2): the next-action card (FR-54; the stage stepper is in the project header), KPI
  * tiles, pending gates with Owner decisions (FR-13–FR-15), the release (FR-42, FR-43), artifacts and review summaries,
  * the latest deployment (FR-90, FR-91), the token budget (FR-26), and the activity preview and gate history (FR-50).
  */
@@ -220,7 +220,7 @@ export function ProjectOverviewPage() {
               History
             </h2>
             <Link
-              to="/projects/$projectId/activity"
+              to="/build/$projectId/activity"
               params={{ projectId: project.id }}
               className="text-sm font-medium text-primary underline-offset-4 hover:underline"
             >
@@ -251,7 +251,7 @@ export function ProjectOverviewPage() {
             title="Artifacts"
             action={
               <Link
-                to="/projects/$projectId/artifacts"
+                to="/build/$projectId/artifacts"
                 params={{ projectId: project.id }}
                 className="text-sm font-medium text-primary underline-offset-4 hover:underline"
               >
@@ -278,7 +278,7 @@ export function ProjectOverviewPage() {
               title="Latest deployment"
               action={
                 <Link
-                  to="/projects/$projectId/deployments"
+                  to="/build/$projectId/deployments"
                   params={{ projectId: project.id }}
                   className="text-sm font-medium text-primary underline-offset-4 hover:underline"
                 >

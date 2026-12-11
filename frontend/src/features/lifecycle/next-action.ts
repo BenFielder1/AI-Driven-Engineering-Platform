@@ -55,25 +55,25 @@ const phaseArtifact: Partial<Record<Phase, { type: ArtifactType; label: string; 
     type: 'project_request',
     label: 'Approve request',
     noun: 'approve the project request',
-    to: '/projects/$projectId/refinement',
+    to: '/build/$projectId/refinement',
   },
   specification: {
     type: 'technical_specification',
     label: 'Approve spec',
     noun: 'approve the specification',
-    to: '/projects/$projectId/specification',
+    to: '/build/$projectId/specification',
   },
   planning: {
     type: 'implementation_plan',
     label: 'Approve plan',
     noun: 'approve the plan',
-    to: '/projects/$projectId/planning',
+    to: '/build/$projectId/planning',
   },
   review: {
     type: 'optimization_plan',
     label: 'Approve optimisation plan',
     noun: 'approve the optimisation plan',
-    to: '/projects/$projectId/review',
+    to: '/build/$projectId/review',
   },
 }
 
@@ -81,13 +81,13 @@ const phaseArtifact: Partial<Record<Phase, { type: ArtifactType; label: string; 
 function gatePage(type: GateType, phase: Phase): AppPath {
   switch (type) {
     case 'spec_approval':
-      return '/projects/$projectId/specification'
+      return '/build/$projectId/specification'
     case 'plan_approval':
-      return '/projects/$projectId/planning'
+      return '/build/$projectId/planning'
     case 'pre_release':
-      return '/projects/$projectId/release'
+      return '/build/$projectId/release'
     case 'escalation':
-      return phase === 'execution' ? '/projects/$projectId/execution' : phase === 'review' ? '/projects/$projectId/review' : '/projects/$projectId'
+      return phase === 'execution' ? '/build/$projectId/execution' : phase === 'review' ? '/build/$projectId/review' : '/build/$projectId'
   }
 }
 
@@ -98,7 +98,7 @@ const typeGate: Partial<Record<ArtifactType, GateType>> = {
 }
 
 
-/** The concrete href of an action, e.g. `/projects/42/artifacts/project_request#…` without the hash. */
+/** The concrete href of an action, e.g. `/build/42/artifacts/project_request#…` without the hash. */
 export function actionHref(action: Pick<NextAction, 'to' | 'params'>, projectId: string): string {
   return action.to.replace('$projectId', projectId).replace('$type', action.params?.type ?? '$type')
 }
@@ -133,7 +133,7 @@ export function nextAction(
         label: copy.label,
         description: `A gate is waiting: an Owner needs to ${copy.noun} before the project moves on.`,
         to: gatePage(gate.type, state.phase),
-        hash: gatePage(gate.type, state.phase) === '/projects/$projectId' ? 'pending-gates' : 'stage-gates',
+        hash: gatePage(gate.type, state.phase) === '/build/$projectId' ? 'pending-gates' : 'stage-gates',
         capability: 'decideGates',
       },
       can,
@@ -174,7 +174,7 @@ export function nextAction(
         // Same label as the Overview's advance button. Advancing may create a gate instead (approval mode).
         label: `Advance to ${phaseLabels[next]}`,
         description: `This stage is complete: move the project to ${phaseLabels[next]} (the approval mode may ask an Owner first).`,
-        to: '/projects/$projectId',
+        to: '/build/$projectId',
         capability: 'advancePhase',
       },
       can,
@@ -195,7 +195,7 @@ export function nextAction(
               key: 'refine',
               label: 'Refine the idea',
               description: 'Answer the clarifying questions so the request can be approved.',
-              to: '/projects/$projectId/refinement',
+              to: '/build/$projectId/refinement',
               capability: 'startAgents',
             },
             can,
@@ -213,7 +213,7 @@ export function nextAction(
             key: 'advance',
             label: 'Advance to Review',
             description: 'Every step is complete: move the project to Review (the approval mode may ask an Owner first).',
-            to: '/projects/$projectId',
+            to: '/build/$projectId',
             capability: 'advancePhase',
           },
           can,
@@ -227,7 +227,7 @@ export function nextAction(
             key: resume ? 'resume_execution' : 'start_execution',
             label: resume ? 'Resume execution' : 'Start execution',
             description: resume ? 'Execution is paused.' : 'Run the plan’s steps.',
-            to: '/projects/$projectId/execution',
+            to: '/build/$projectId/execution',
             capability: 'startExecution',
           },
           can,
@@ -244,7 +244,7 @@ export function nextAction(
             key: retry ? 'retry_review' : 'start_review',
             label: retry ? 'Retry review' : 'Run review',
             description: retry ? 'The last review failed.' : 'Score the code against the specification.',
-            to: '/projects/$projectId/review',
+            to: '/build/$projectId/review',
             capability: 'triggerReview',
           },
           can,
@@ -259,7 +259,7 @@ export function nextAction(
             key: 'retry_release',
             label: 'Retry release',
             description: 'The last release attempt failed.',
-            to: '/projects/$projectId/release',
+            to: '/build/$projectId/release',
             capability: 'requestRelease',
           },
           can,

@@ -33,7 +33,7 @@ async function openRepository({ importing = false, slugs = [] as string[] } = {}
   const me = signInAs({ name: 'Ada Lovelace', systemRole: 'user' })
   const connection = seedBitbucketConnection(me.id)
   const repos = slugs.map((slug) => seedBitbucketRepo(connection.id, { slug }))
-  await renderRoute('/projects/new')
+  await renderRoute('/build/new')
   const user = userEvent.setup()
   await stepHeading(/Step 1 of 8: Source/)
   if (importing) {
@@ -106,7 +106,7 @@ describe('Wizard → create on Bitbucket (FR-135, FR-136)', () => {
     expect(within(repository).getByText('acme/todo-app')).toBeInTheDocument()
     expect(within(repository).getByText('ada-bb (OAuth)')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Todo app' })
 
     const created = projectsDb.projects.find((p) => p.name === 'Todo app')
@@ -144,7 +144,7 @@ describe('Wizard → create on Bitbucket (FR-135, FR-136)', () => {
     await stepHeading(/Step 4 of 8: Version/)
     await versionToReview(user)
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     await stepHeading(/Step 3 of 8: Repository/)
     await waitFor(() => {
@@ -166,7 +166,7 @@ describe('Wizard → create on Bitbucket (FR-135, FR-136)', () => {
     await stepHeading(/Step 4 of 8: Version/)
     await versionToReview(user)
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     await stepHeading(/Step 3 of 8: Repository/)
     expect(
@@ -186,7 +186,7 @@ describe('Wizard → create on Bitbucket (FR-135, FR-136)', () => {
     await stepHeading(/Step 4 of 8: Version/)
     await versionToReview(user)
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     await stepHeading(/Step 3 of 8: Repository/)
     await waitFor(() => {
@@ -236,7 +236,7 @@ describe('Wizard → import from Bitbucket (FR-141)', () => {
     await stepHeading(/Step 6 of 8: Configuration/)
     await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Todo app' })
 
     expect(createBody()).toMatchObject({

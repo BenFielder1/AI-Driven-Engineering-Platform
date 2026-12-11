@@ -82,7 +82,7 @@ function RoundStatus({ projectId, round }: { projectId: string; round: Refinemen
       title="Latest round"
       actions={
         round.status !== 'queued' && (
-          <Link to="/projects/$projectId/runs" params={{ projectId }} search={{ run: round.runId }} className="text-sm text-primary underline">
+          <Link to="/build/$projectId/runs" params={{ projectId }} search={{ run: round.runId }} className="text-sm text-primary underline">
             View the agent run
           </Link>
         )
@@ -198,7 +198,7 @@ function RoundHistory({ projectId, rounds }: { projectId: string; rounds: Refine
                 <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                   {r.trigger && <span>{triggerLabels[r.trigger]}</span>}
                   {r.status !== 'queued' && (
-                    <Link to="/projects/$projectId/runs" params={{ projectId }} search={{ run: r.runId }} className="text-primary underline">
+                    <Link to="/build/$projectId/runs" params={{ projectId }} search={{ run: r.runId }} className="text-primary underline">
                       View the agent run<span className="sr-only"> for round {r.round}</span>
                     </Link>
                   )}
@@ -343,7 +343,7 @@ function CodebaseSummaryLink({ state }: { state: CodebaseSummaryStatus | undefin
     <StageSection id="codebase-summary" title="Codebase summary">
       <p className="text-sm text-muted-foreground">
         {summaryStateText[state.status]}{' '}
-        <Link to="/projects/$projectId/analysis" params={{ projectId: project.id }} className="text-primary underline">
+        <Link to="/build/$projectId/analysis" params={{ projectId: project.id }} className="text-primary underline">
           Open the codebase summary on the Analysis page
         </Link>
       </p>
@@ -352,7 +352,7 @@ function CodebaseSummaryLink({ state }: { state: CodebaseSummaryStatus | undefin
 }
 
 /**
- * /projects/:id/refinement (FR-27, FR-55): the version's request text, the project request in full (approve or reject
+ * /build/:id/refinement (FR-27, FR-55): the version's request text, the project request in full (approve or reject
  * a draft in place), the latest round and its clarifying questions with answer fields and "Run another round"
  * (writers, refinement phase only), a link to the Repository Analyst's summary on the Analysis page (FR-182) and the Idea Refinement runs. A past
  * release version (FR-62) shows its request and rounds read-only.

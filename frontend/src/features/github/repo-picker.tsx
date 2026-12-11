@@ -126,7 +126,7 @@ export function CreateRepoDialog({
   if (owners.isPending) {
     body = <LoadingState label="Loading where you can create repositories…" />
   } else if (owners.isError) {
-    body = <GitHubErrorAlert error={owners.error} title="We couldn't load the owners" context="githubRepos" returnUrl="/projects/new" />
+    body = <GitHubErrorAlert error={owners.error} title="We couldn't load the owners" context="githubRepos" returnUrl="/build/new" />
   } else {
     body = (
       <form
@@ -146,7 +146,7 @@ export function CreateRepoDialog({
             title="The repository wasn't created"
             context="createGitHubRepo"
             installTarget={failure.owner}
-            returnUrl="/projects/new"
+            returnUrl="/build/new"
           />
         )}
         {creatable.length === 0 && (
@@ -287,7 +287,7 @@ export function RepoPicker({
   if (repos.isPending) {
     list = <LoadingState label="Loading your repositories…" />
   } else if (repos.isError) {
-    list = <GitHubErrorAlert error={repos.error} title="We couldn't load your repositories" context="githubRepos" returnUrl="/projects/new" />
+    list = <GitHubErrorAlert error={repos.error} title="We couldn't load your repositories" context="githubRepos" returnUrl="/build/new" />
   } else if (items.length === 0) {
     list = (
       <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">

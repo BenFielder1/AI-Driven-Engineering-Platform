@@ -85,7 +85,7 @@ export async function createComposedProjectInWizard(
   idea: string,
   { hosts }: { hosts?: { frontend: string; backend: string; database: string } } = {},
 ): Promise<string> {
-  await page.goto('/projects/new')
+  await page.goto('/build/new')
   await expect(page.getByRole('heading', { name: 'Step 1 of 8: Source' })).toBeVisible()
   await next(page)
   await page.getByLabel('Project name').fill(name)
@@ -130,9 +130,9 @@ export async function createComposedProjectInWizard(
   for (const layer of [COMPOSITION.frontend, COMPOSITION.backend, COMPOSITION.data]) {
     await expect(stack).toContainText(layer.name)
   }
-  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('button', { name: 'Create build project' }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-  const projectId = /\/projects\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
+  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
   expect(projectId).not.toBe('')
   return projectId
 }

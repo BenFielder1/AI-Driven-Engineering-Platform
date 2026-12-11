@@ -23,18 +23,18 @@ async function composing(page: Page) {
  * is the 0.2.0 target (its fixture user now has Vercel, Netlify and Render connections).
  */
 export function stackTargets(fixture: () => A11yFixture): A11yTarget[] {
-  const stackProject = (path: string) => () => `/projects/${fixture().stackProjectId}${path}`
+  const stackProject = (path: string) => () => `/build/${fixture().stackProjectId}${path}`
   return [
     {
       name: 'wizard Stack step (Frontend layer)',
-      path: () => '/projects/new',
+      path: () => '/build/new',
       signedIn: true,
       ready: (p) => stepHeading(p, 1),
       prepare: composing,
     },
     {
       name: 'wizard Stack step (Data layer with the unavailable options and their reasons)',
-      path: () => '/projects/new',
+      path: () => '/build/new',
       signedIn: true,
       ready: (p) => stepHeading(p, 1),
       prepare: async (p) => {
@@ -48,7 +48,7 @@ export function stackTargets(fixture: () => A11yFixture): A11yTarget[] {
     },
     {
       name: 'wizard Stack step (Deployment layer and summary)',
-      path: () => '/projects/new',
+      path: () => '/build/new',
       signedIn: true,
       ready: (p) => stepHeading(p, 1),
       prepare: async (p) => {
@@ -63,7 +63,7 @@ export function stackTargets(fixture: () => A11yFixture): A11yTarget[] {
     },
     {
       name: 'wizard Deployment step of a composed stack (a host being set up, the others later)',
-      path: () => '/projects/new',
+      path: () => '/build/new',
       signedIn: true,
       ready: (p) => stepHeading(p, 1),
       prepare: async (p) => {
@@ -87,7 +87,7 @@ export function stackTargets(fixture: () => A11yFixture): A11yTarget[] {
     },
     {
       name: 'wizard AI model section (Advanced open)',
-      path: () => '/projects/new',
+      path: () => '/build/new',
       signedIn: true,
       ready: (p) => stepHeading(p, 1),
       prepare: async (p) => {

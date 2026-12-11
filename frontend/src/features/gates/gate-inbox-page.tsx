@@ -38,7 +38,7 @@ export function gateInboxLinks(): GateInboxLinks {
           {sr}
         </Link>
       ) : (
-        <Link to="/projects/$projectId" params={{ projectId: item.gate.projectId }} className={buttonClasses('secondary')}>
+        <Link to="/build/$projectId" params={{ projectId: item.gate.projectId }} className={buttonClasses('secondary')}>
           {label}
           {sr}
         </Link>
@@ -51,7 +51,7 @@ export function gateInboxLinks(): GateInboxLinks {
       }
       return (
         <Link
-          to="/projects/$projectId/artifacts/$type"
+          to="/build/$projectId/artifacts/$type"
           params={{ projectId: item.gate.projectId, type: key }}
           search={item.gate.artifactVersion === null ? {} : { version: item.gate.artifactVersion }}
           className="font-medium text-primary underline"
@@ -73,7 +73,7 @@ export function gateInboxLinks(): GateInboxLinks {
           {sr}
         </Link>
       ) : (
-        <Link to="/projects/$projectId" params={{ projectId: item.gate.projectId }} search={{ release: undefined }} className={className}>
+        <Link to="/build/$projectId" params={{ projectId: item.gate.projectId }} search={{ release: undefined }} className={className}>
           {label}
           {sr}
         </Link>

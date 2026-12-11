@@ -53,9 +53,9 @@ function ProjectKpiRow({ filters, filtered }: { filters: ProjectKpiFilters; filt
   }
   // The list itself reports load errors; the tiles just stay empty.
   const value = (n: number | undefined) => (n === undefined ? '—' : formatNumber(n))
-  const footer = filtered && kpis.data ? `Of ${formatNumber(kpis.data.total)} matching ${kpis.data.total === 1 ? 'project' : 'projects'}` : undefined
+  const footer = filtered && kpis.data ? `Of ${formatNumber(kpis.data.total)} matching ${kpis.data.total === 1 ? 'build project' : 'build projects'}` : undefined
   return (
-    <section aria-label="Project totals" className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section aria-label="Build project totals" className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <MetricCard label="Active" value={value(kpis.data?.active)} footer={footer} />
       <MetricCard label="In review" value={value(kpis.data?.inReview)} footer={footer} />
       <MetricCard label="Awaiting gates" value={value(kpis.data?.awaitingGates)} footer={footer} />
@@ -74,7 +74,7 @@ const columns: DataTableColumn<ProjectSummary>[] = [
     sortValue: (p) => p.name,
     cell: (p) => (
       <Link
-        to="/projects/$projectId"
+        to="/build/$projectId"
         params={{ projectId: p.id }}
         search={{ release: undefined }}
         className="font-medium break-words whitespace-normal text-primary underline-offset-4 hover:underline"
@@ -101,7 +101,7 @@ const columns: DataTableColumn<ProjectSummary>[] = [
 ]
 
 /**
- * /projects (FR-6, SPEC 7.2): the KPI row, then the caller's projects as a DataTable (stacked cards below md) with
+ * /build (FR-6, SPEC 7.2): the KPI row, then the caller's projects as a DataTable (stacked cards below md) with
  * search, filters, sort and paging kept in the URL.
  */
 export function ProjectsListPage({ search, onSearchChange }: ProjectsListPageProps) {
@@ -130,15 +130,15 @@ export function ProjectsListPage({ search, onSearchChange }: ProjectsListPagePro
   return (
     <>
       <PageHeader
-        title="Projects"
-        description="Every project you're a member of, from idea to release."
+        title="Build projects"
+        description="Every build project you're a member of, from idea to release."
         className="mb-6"
       />
       {/* FR-206: the page's primary action sits in the header's action slot. */}
       <HeaderAction>
-        <Link to="/projects/new" className={buttonClasses('primary')}>
+        <Link to="/build/new" className={buttonClasses('primary')}>
           <Plus className="size-4" aria-hidden />
-          <span className="max-sm:sr-only">New project</span>
+          <span className="max-sm:sr-only">New build project</span>
         </Link>
       </HeaderAction>
 
@@ -151,11 +151,11 @@ export function ProjectsListPage({ search, onSearchChange }: ProjectsListPagePro
       {projects.isSuccess && projects.data.total === 0 && !filtered && (
         <EmptyState
           variant="no_data"
-          title="No projects yet"
-          description="Turn an idea into released software: start with a project."
+          title="No build projects yet"
+          description="Turn an idea into released software: start with a build project."
           action={
-            <Link to="/projects/new" className={buttonClasses('primary')}>
-              New project
+            <Link to="/build/new" className={buttonClasses('primary')}>
+              New build project
             </Link>
           }
         />
@@ -163,7 +163,7 @@ export function ProjectsListPage({ search, onSearchChange }: ProjectsListPagePro
       {projects.isSuccess && projects.data.total === 0 && filtered && (
         <EmptyState
           variant="no_data"
-          title="No projects match your filters"
+          title="No build projects match your filters"
           action={
             <Button
               variant="secondary"
@@ -179,10 +179,10 @@ export function ProjectsListPage({ search, onSearchChange }: ProjectsListPagePro
       {projects.isSuccess && projects.data.total > 0 && (
         <>
           <p role="status" aria-live="polite" className="mb-3 text-sm text-muted-foreground">
-            {resultSummary(projects.data.page, projects.data.limit, projects.data.items.length, projects.data.total, 'project')}
+            {resultSummary(projects.data.page, projects.data.limit, projects.data.items.length, projects.data.total, 'build project')}
           </p>
           <DataTable
-            caption="Projects"
+            caption="Build projects"
             columns={columns}
             rows={projects.data.items}
             rowKey={(p) => p.id}
@@ -236,7 +236,7 @@ function ProjectFilters({ search, onChange }: { search: ProjectsSearch; onChange
   return (
     <form
       role="search"
-      aria-label="Filter projects"
+      aria-label="Filter build projects"
       onSubmit={(e) => {
         e.preventDefault()
         onChange({ search: text.trim() || undefined })

@@ -112,7 +112,7 @@ export function StageArtifact({
 
   const open = (
     <Link
-      to="/projects/$projectId/artifacts/$type"
+      to="/build/$projectId/artifacts/$type"
       params={{ projectId: project.id, type }}
       search={selected === null ? {} : { version: selected }}
       className="text-sm text-primary underline"

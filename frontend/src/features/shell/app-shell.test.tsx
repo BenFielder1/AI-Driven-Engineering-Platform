@@ -24,29 +24,31 @@ const openUserMenu = async (user: ReturnType<typeof userEvent.setup>) => {
 describe('FR-53: app shell', () => {
   it('FR53_shell: the sidebar shows the lockup, the search trigger and the workspace nav; the header shows breadcrumbs', async () => {
     signInAs({ systemRole: 'user', name: 'Bob' })
-    await renderRoute('/projects')
+    await renderRoute('/build')
 
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
     const aside = sidebar()
     // FR-196: the lockup reads "Tevrin" (the link's own label is renamed with the rest of the app copy, FR-197).
     expect(within(aside).getByRole('link', { name: /home$/ })).toHaveTextContent('Tevrin')
     expect(within(aside).getByRole('button', { name: 'Search pages' })).toHaveAttribute('aria-keyshortcuts', 'Meta+K Control+K')
     const nav = within(aside).getByRole('navigation', { name: 'Main' })
     expect(within(nav).getByRole('list', { name: 'Workspace' })).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Build projects' })).toHaveAttribute('aria-current', 'page')
     // FR-206: Home leads the Workspace items, and the logo goes Home (FR-207).
-    // FR-445: Engine projects follow Projects.
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Home', 'Projects', 'Engine projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Connections'])
+    // FR529_nav_order: Engine projects, then Build projects (FR-527).
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Home', 'Engine projects', 'Build projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Connections'])
+    // FR527_document_title: the tab reads "Build projects · Tevrin".
+    expect(document.title).toBe('Build projects · Tevrin')
     expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/home')
     expect(within(aside).getByRole('link', { name: 'Tevrin home' })).toHaveAttribute('href', '/home')
     // FR-206: the page's primary action sits in the header's slot.
-    expect(within(screen.getByTestId('app-header')).getByRole('link', { name: 'New project' })).toHaveAttribute('href', '/projects/new')
+    expect(within(screen.getByTestId('app-header')).getByRole('link', { name: 'New build project' })).toHaveAttribute('href', '/build/new')
     expect(within(nav).getByRole('link', { name: 'Notifications' })).not.toHaveAttribute('aria-current')
     expect(within(nav).getByRole('link', { name: 'Connections' })).toHaveAttribute('href', '/connections')
     expect(within(nav).queryByRole('list', { name: 'Admin' })).not.toBeInTheDocument()
 
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' })
-    expect(within(crumbs).getByText('Projects')).toHaveAttribute('aria-current', 'page')
+    expect(within(crumbs).getByText('Build projects')).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('button', { name: /^Notifications, \d+ unread$/ })).toBeInTheDocument()
   })
 
@@ -96,9 +98,9 @@ describe('FR-53: app shell', () => {
 
   it('FR53_palette: ⌘K opens the command palette, which lists nav-config pages and navigates', async () => {
     signInAs({ systemRole: 'admin' })
-    const { router } = await renderRoute('/projects')
+    const { router } = await renderRoute('/build')
     const user = userEvent.setup()
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
 
     await user.keyboard('{Control>}k{/Control}')
     const dialog = await screen.findByRole('dialog', { name: 'Command palette' })
@@ -115,14 +117,14 @@ describe('FR-53: app shell', () => {
 
   it('FR209_palette: actions go Home, open the import wizard and switch the theme; the same shortcut closes it and focus returns', async () => {
     signInAs()
-    const { router } = await renderRoute('/projects')
+    const { router } = await renderRoute('/build')
     const user = userEvent.setup()
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
     const trigger = within(sidebar()).getByRole('button', { name: 'Search pages' })
 
     await user.click(trigger)
     let dialog = await screen.findByRole('dialog', { name: 'Command palette' })
-    for (const name of ['Go to Home', 'New project', 'Import repository', 'Switch theme: Light', 'Switch theme: Dark', 'Switch theme: System']) {
+    for (const name of ['Go to Home', 'New engine project', 'New build project', 'Import repository', 'Switch theme: Light', 'Switch theme: Dark', 'Switch theme: System']) {
       expect(within(dialog).getByRole('option', { name })).toBeInTheDocument()
     }
     expect(within(dialog).getByRole('option', { name: /^Open docs/ })).toBeInTheDocument()
@@ -149,7 +151,7 @@ describe('FR-53: app shell', () => {
     dialog = await screen.findByRole('dialog', { name: 'Command palette' })
     await user.click(within(dialog).getByRole('option', { name: 'Import repository' }))
     await waitFor(() => {
-      expect(currentHref(router)).toBe('/projects/new?source=import')
+      expect(currentHref(router)).toBe('/build/new?source=import')
     })
     expect(await screen.findByRole('radio', { name: 'Import an existing repository' })).toBeChecked()
 
@@ -163,9 +165,9 @@ describe('FR-53: app shell', () => {
 
   it('FR53_sidebar_collapse: the collapse toggle pins the sidebar and the choice survives a reload', async () => {
     signInAs()
-    const first = await renderRoute('/projects')
+    const first = await renderRoute('/build')
     const user = userEvent.setup()
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
     expect(sidebar()).toHaveAttribute('data-sidebar-mode', 'auto')
 
     // Below xl (jsdom matches no media query) auto mode shows icons only, so the toggle expands.
@@ -177,8 +179,8 @@ describe('FR-53: app shell', () => {
     expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe('collapsed')
     first.unmount()
 
-    await renderRoute('/projects')
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await renderRoute('/build')
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
     expect(sidebar()).toHaveAttribute('data-sidebar-mode', 'collapsed')
     expect(within(sidebar()).getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
   })
@@ -186,9 +188,9 @@ describe('FR-53: app shell', () => {
   it('FR53_sidebar_collapse: unusable storage falls back to auto without breaking the shell', async () => {
     signInAs()
     localStorage.setItem(SIDEBAR_STORAGE_KEY, 'sideways')
-    await renderRoute('/projects')
+    await renderRoute('/build')
 
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
     expect(sidebar()).toHaveAttribute('data-sidebar-mode', 'auto')
   })
 
@@ -196,9 +198,9 @@ describe('FR-53: app shell', () => {
     window.innerWidth = 375
     window.dispatchEvent(new Event('resize'))
     signInAs()
-    const { router } = await renderRoute('/projects')
+    const { router } = await renderRoute('/build')
     const user = userEvent.setup()
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
 
     await user.click(screen.getByRole('button', { name: 'Open navigation' }))
     const drawer = await screen.findByTestId('mobile-drawer')
@@ -224,9 +226,9 @@ describe('FR-53: app shell', () => {
 
   it('FR53_drawer: any location change closes the drawer (Back, the user menu, links outside the nav)', async () => {
     signInAs()
-    const { router } = await renderRoute('/projects')
+    const { router } = await renderRoute('/build')
     const user = userEvent.setup()
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
 
     await user.click(screen.getByRole('button', { name: 'Open navigation' }))
     await screen.findByTestId('mobile-drawer')
@@ -240,7 +242,7 @@ describe('FR-53: app shell', () => {
     await screen.findByTestId('mobile-drawer')
     router.history.back()
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/projects')
+      expect(router.state.location.pathname).toBe('/build')
     })
     await waitFor(() => {
       expect(screen.queryByTestId('mobile-drawer')).not.toBeInTheDocument()
@@ -293,9 +295,9 @@ describe('FR-53: app shell', () => {
     const trigger = () => within(sidebar()).getByRole('button', { name: /Account menu for/ })
     try {
       signInAs({ name: 'Bob Builder' })
-      await renderRoute('/projects')
+      await renderRoute('/build')
       const user = userEvent.setup()
-      await screen.findByRole('heading', { level: 1, name: 'Projects' })
+      await screen.findByRole('heading', { level: 1, name: 'Build projects' })
 
       // Choosing Account closes the menu at once (no exit animation left over the page), so the next click opens it.
       const menu = await openUserMenu(user)
@@ -321,10 +323,10 @@ describe('FR-53: app shell', () => {
   it('NFR-A11Y: has a skip link to the main landmark, and the user menu closes with Escape back to its trigger', async () => {
     seedUser({ systemRole: 'admin', email: 'root@example.com' })
     signInAs({ systemRole: 'user', email: 'bob@example.com', name: 'Bob Builder' })
-    await renderRoute('/projects')
+    await renderRoute('/build')
     const user = userEvent.setup()
 
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main')
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main')
 
@@ -340,9 +342,9 @@ describe('FR-53: app shell', () => {
 
   it('NFR_A11Y_menus: an open user menu does not aria-hide the focusable page behind it (axe aria-hidden-focus)', async () => {
     signInAs({ systemRole: 'user', name: 'Bob Builder', email: 'bob@example.com' })
-    await renderRoute('/projects')
+    await renderRoute('/build')
     const user = userEvent.setup()
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
 
     const menu = await openUserMenu(user)
     expect(menu).toBeInTheDocument()
@@ -357,9 +359,9 @@ describe('FR-53: app shell', () => {
 
   it('FR53_theme / FR-204 / FR-206: the user menu holds the theme (System / Light / Dark), applied and persisted; no separate theme menu', async () => {
     signInAs()
-    await renderRoute('/projects')
+    await renderRoute('/build')
     const user = userEvent.setup()
-    await screen.findByRole('heading', { level: 1, name: 'Projects' })
+    await screen.findByRole('heading', { level: 1, name: 'Build projects' })
     // FR-206: the 0.3.0 theme menu button is gone from the sidebar.
     expect(within(sidebar()).queryByRole('button', { name: /^Theme/ })).not.toBeInTheDocument()
 
@@ -388,7 +390,7 @@ describe('FR-53: app shell', () => {
     server.use(
       http.get('*/api/health/ready', () => HttpResponse.json<Schemas['HealthResponse']>(unhealthyReady, { status: 503 })),
     )
-    await renderRoute('/projects')
+    await renderRoute('/build')
 
     await waitFor(() => {
       expect(screen.getByText(/API status:/)).toHaveTextContent('API status: Unhealthy')
@@ -401,7 +403,7 @@ describe('FR-54: project mode', () => {
     signInAs()
     const project = seedProject({ name: 'Inventory tracker', currentPhase: 'planning' })
     seedGate(project, { type: 'plan_approval', artifactType: 'implementation_plan', artifactVersion: 1 })
-    await renderRoute(`/projects/${project.id}`)
+    await renderRoute(`/build/${project.id}`)
 
     const nav = await screen.findByRole('navigation', { name: 'Project sections' })
     const lifecycle = within(nav).getByRole('list', { name: 'Lifecycle' })
@@ -420,19 +422,19 @@ describe('FR-54: project mode', () => {
     for (const later of ['Execution', 'Review', 'Release']) {
       expect(link(later)).toHaveAttribute('data-stage-state', 'upcoming')
       expect(link(later)).toHaveAccessibleDescription('Upcoming')
-      expect(link(later)).toHaveAttribute('href', `/projects/${project.id}/${later.toLowerCase()}`)
+      expect(link(later)).toHaveAttribute('href', `/build/${project.id}/${later.toLowerCase()}`)
     }
   })
 
-  it('FR54_project_mode: the switcher shows the project and lists my projects; Project section and "All projects" back to the workspace', async () => {
+  it('FR54_project_mode / FR527_names: the switcher shows the project and lists my build projects; Build project section and "All build projects" back to the workspace', async () => {
     signInAs()
     const project = seedProject({ name: 'Inventory tracker', currentPhase: 'refinement' })
     seedProject({ name: 'Billing service' })
-    const { router } = await renderRoute(`/projects/${project.id}/settings`)
+    const { router } = await renderRoute(`/build/${project.id}/settings`)
     const user = userEvent.setup()
 
     const nav = await screen.findByRole('navigation', { name: 'Project sections' })
-    const projectList = within(nav).getByRole('list', { name: 'Project' })
+    const projectList = within(nav).getByRole('list', { name: 'Build project' })
     expect(within(projectList).getAllByRole('link').map((l) => l.textContent)).toEqual([
       'Overview',
       'Artifacts',
@@ -444,7 +446,7 @@ describe('FR-54: project mode', () => {
     expect(within(projectList).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
 
-    const switcher = await within(sidebar()).findByRole('button', { name: 'Switch project. Current: Inventory tracker' })
+    const switcher = await within(sidebar()).findByRole('button', { name: 'Switch build project. Current: Inventory tracker' })
     await user.click(switcher)
     const menu = await screen.findByRole('menu')
     expect(await within(menu).findByRole('menuitem', { name: 'Billing service' })).toBeInTheDocument()
@@ -452,14 +454,14 @@ describe('FR-54: project mode', () => {
     await user.keyboard('{Escape}')
 
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' })
-    expect(within(crumbs).getByRole('link', { name: 'Inventory tracker' })).toHaveAttribute('href', `/projects/${project.id}`)
+    expect(within(crumbs).getByRole('link', { name: 'Inventory tracker' })).toHaveAttribute('href', `/build/${project.id}`)
     // /settings redirects to its General section (SPEC §7.2 settings sub-routes).
-    expect(within(crumbs).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', `/projects/${project.id}/settings`)
+    expect(within(crumbs).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', `/build/${project.id}/settings`)
     expect(within(crumbs).getByText('General')).toHaveAttribute('aria-current', 'page')
 
-    await user.click(within(sidebar()).getByRole('link', { name: 'All projects' }))
+    await user.click(within(sidebar()).getByRole('link', { name: 'All build projects' }))
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/projects')
+      expect(router.state.location.pathname).toBe('/build')
     })
     expect(await within(sidebar()).findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })
@@ -474,7 +476,7 @@ describe('FR-54: project mode', () => {
       ['release', 'Release'],
       ['activity', 'Activity'],
     ] as const) {
-      const { unmount } = await renderRoute(`/projects/${project.id}/${path}`)
+      const { unmount } = await renderRoute(`/build/${project.id}/${path}`)
       expect(await screen.findByRole('heading', { level: 2, name: heading })).toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument()
       unmount()

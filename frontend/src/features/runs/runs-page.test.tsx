@@ -25,9 +25,9 @@ function seedProjectAs(role: ProjectRole, setup?: (p: StoredProject) => void): S
   return project
 }
 
-/** /projects/:id/runs, waiting until the first page has loaded. */
+/** /build/:id/runs, waiting until the first page has loaded. */
 async function openRuns(project: StoredProject, query = '') {
-  const utils = await renderRoute(`/projects/${project.id}/runs${query}`)
+  const utils = await renderRoute(`/build/${project.id}/runs${query}`)
   // hidden: a deep-linked run opens the modal sheet, which hides the page behind it from assistive tech.
   await screen.findByRole('heading', { name: 'Agent runs', hidden: true })
   await waitFor(() => {
@@ -177,7 +177,7 @@ describe('Agent runs page (FR-23)', () => {
     expect(field('Duration')).toHaveTextContent('48.3 s')
     expect(within(drawer).getByRole('link', { name: 'Project request v2' })).toHaveAttribute(
       'href',
-      `/projects/${project.id}/artifacts/project_request?version=2`,
+      `/build/${project.id}/artifacts/project_request?version=2`,
     )
     const output = await within(drawer).findByLabelText('Run output')
     expect(output.tagName).toBe('PRE')
@@ -313,7 +313,7 @@ describe('Agent runs page (FR-23)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    expect(currentHref(router)).toBe(`/projects/${project.id}/runs`)
+    expect(currentHref(router)).toBe(`/build/${project.id}/runs`)
     expect(router.history.location.state.__TSR_index).toBe(index)
   })
 

@@ -28,7 +28,7 @@ const requests = (method: string, suffix: string) => projectsDb.requests.filter(
 async function toHostsStep(database = 'Render Postgres', seed?: (me: string) => void) {
   const me = signInAs({ email: 'ada@example.com', name: 'Ada Lovelace', systemRole: 'user' })
   seed?.(me.id)
-  await renderRoute('/projects/new')
+  await renderRoute('/build/new')
   const user = userEvent.setup()
   await stepHeading(/Step 1 of 8: Source/)
   await next(user)
@@ -104,7 +104,7 @@ describe('Wizard → Deployment step of a composed stack (§7, FR-115, FR-144, F
     await next(user)
     await stepHeading(/Step 8 of 8/)
     expect(within(screen.getByRole('region', { name: 'Deployment' })).getAllByText('Set up later')).toHaveLength(2)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Storefront' })
     expect(requests('PUT', '/targets/frontend')).toHaveLength(0)
     expect(requests('PUT', '/databases/production')).toHaveLength(0)
@@ -152,7 +152,7 @@ describe('Wizard → Deployment step of a composed stack (§7, FR-115, FR-144, F
     const summary = screen.getByRole('region', { name: 'Deployment' })
     expect(summary).toHaveTextContent('New site storefront-web')
     expect(summary).toHaveTextContent('New project storefront')
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Storefront' })
 
     expect(requests('PUT', '/targets/frontend')[0]?.body).toEqual({ provider: 'netlify', connectionId: expect.any(String) as string, create: { name: 'storefront-web' } })
@@ -174,17 +174,17 @@ describe('Wizard → Deployment step of a composed stack (§7, FR-115, FR-144, F
     await createWith(user, GROUP, 'Render', /Render key/)
     await next(user)
     await stepHeading(/Step 8 of 8/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     const failures = await screen.findByTestId('host-setup-failures')
     expect(within(failures).getByRole('listitem')).toHaveTextContent(/^Backend and database on Render: Render already has a project with that name\. Link it instead, or choose another name\.$/)
-    expect(screen.getByRole('alert')).toHaveTextContent(/The project is created/)
+    expect(screen.getByRole('alert')).toHaveTextContent(/The build project is created/)
     expect(requests('PUT', '/targets/frontend')).toHaveLength(1)
     expect(projectsDb.projects).toHaveLength(1)
     const projectId = projectsDb.projects[0]?.id ?? ''
-    expect(screen.getByRole('link', { name: 'Open Settings → Deployment' })).toHaveAttribute('href', `/projects/${projectId}/settings/deployment`)
-    expect(screen.getByRole('link', { name: 'Go to the project' })).toHaveAttribute('href', `/projects/${projectId}`)
-    expect(screen.queryByRole('button', { name: 'Create project' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open Settings → Deployment' })).toHaveAttribute('href', `/build/${projectId}/settings/deployment`)
+    expect(screen.getByRole('link', { name: 'Go to the project' })).toHaveAttribute('href', `/build/${projectId}`)
+    expect(screen.queryByRole('button', { name: 'Create build project' })).not.toBeInTheDocument()
   })
 
   it('S7_FR152_an_external_database_takes_a_connection_string_that_is_never_shown_or_kept_in_the_draft', async () => {
@@ -199,7 +199,7 @@ describe('Wizard → Deployment step of a composed stack (§7, FR-115, FR-144, F
     expect(screen.getByRole('region', { name: 'Deployment' })).toHaveTextContent('Connection string entered (not shown)')
     expect(document.body.innerHTML).not.toContain('s3cret-pw')
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Storefront' })
     await waitFor(() => {
       expect(requests('PUT', '/databases/production')[0]?.body).toEqual({

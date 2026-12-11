@@ -177,7 +177,7 @@ function ProgressSummary({
 }
 
 /**
- * /projects/:id/execution (SPEC §7; FR-31–FR-34, FR-37): progress summary, start/pause/resume for writers, and the
+ * /build/:id/execution (SPEC §7; FR-31–FR-34, FR-37): progress summary, start/pause/resume for writers, and the
  * current plan's steps with status, attempt, Guardian violations, commit and file manifest, and once every step
  * completed the pull request or branch comparison (FR-36), then the build check timeline before review (FR-259,
  * D-0.6.1-23). Live `step` events

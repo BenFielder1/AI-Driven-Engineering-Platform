@@ -245,7 +245,7 @@ export function SourceItemsPanel() {
           <p className="text-sm text-muted-foreground">
             Agents read snapshot v{currentSnapshot.version}, taken <RelativeTime iso={currentSnapshot.createdAt} />.{' '}
             <Link
-              to="/projects/$projectId/artifacts/$type"
+              to="/build/$projectId/artifacts/$type"
               params={{ projectId: project.id, type: 'source_items' }}
               search={{ version: currentSnapshot.version }}
               className="text-primary underline"

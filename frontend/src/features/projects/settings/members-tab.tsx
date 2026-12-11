@@ -165,7 +165,7 @@ export function MembersTab() {
     leave.mutate(user.id, {
       onSuccess: () => {
         setConfirmLeave(false)
-        void navigate({ to: '/projects' }).then(() => {
+        void navigate({ to: '/build' }).then(() => {
           queryClient.removeQueries({ queryKey: projectKeys.detail(project.id) })
         })
       },

@@ -10,23 +10,23 @@ import { renderRoute } from '../../test/render'
 import { MOVED_RUNS_DISMISSED_KEY } from './moved-runs-notice'
 
 describe('FR-447: the SDLC Pipeline tab is gone', () => {
-  it.each(['pipeline', 'pipeline/replay'])('FR447_not_found: /projects/{id}/%s renders the not-found page', async (rest) => {
+  it.each(['pipeline', 'pipeline/replay'])('FR447_not_found: /build/{id}/%s renders the not-found page', async (rest) => {
     signInAs({ systemRole: 'user' })
     const project = seedProject({ name: 'Inventory tracker' })
-    await renderRoute(`/projects/${project.id}/${rest}`)
+    await renderRoute(`/build/${project.id}/${rest}`)
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
   })
 
-  it('FR447_route_parity: no app path or page serves /projects/{id}/pipeline', () => {
+  it('FR447_route_parity: no app path or page serves /build/{id}/pipeline', () => {
     // Engine projects have a Pipelines builder page (FR-459); only SDLC project paths are checked here.
-    expect(appPaths.filter((p) => p.startsWith('/projects/') && p.includes('/pipeline'))).toEqual([])
+    expect(appPaths.filter((p) => p.startsWith('/build/') && p.includes('/pipeline'))).toEqual([])
     expect(pageFiles.filter((f) => f.includes('[projectId]') && f.includes('/pipeline/'))).toEqual([])
   })
 
   it('FR447_no_nav_item: the project sidebar has no Pipeline item', async () => {
     signInAs({ systemRole: 'user' })
     const project = seedProject({ name: 'Inventory tracker' })
-    await renderRoute(`/projects/${project.id}/activity`)
+    await renderRoute(`/build/${project.id}/activity`)
     const [nav] = await screen.findAllByRole('navigation', { name: 'Project sections' })
     if (!nav) {
       throw new Error('No project navigation')
@@ -50,11 +50,11 @@ describe('FR-447: moved runs notice', () => {
         { id: careers.id, name: careers.name, packId: 'careers' },
       ],
     })
-    await renderRoute(`/projects/${project.id}`)
+    await renderRoute(`/build/${project.id}`)
     const user = userEvent.setup()
 
     const notice = await screen.findByTestId('moved-runs-notice')
-    expect(within(notice).getByRole('heading', { name: "This project's other pipeline runs have moved" })).toBeInTheDocument()
+    expect(within(notice).getByRole('heading', { name: "This build project's other pipeline runs have moved" })).toBeInTheDocument()
     expect(within(notice).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       [coach.name, `/engine/${coach.id}`],
       [careers.name, `/engine/${careers.id}`],
@@ -70,7 +70,7 @@ describe('FR-447: moved runs notice', () => {
     const coach = seedEngineProject({ name: 'Impulse · Impulse coaching', packId: 'coach' })
     const project = seedProject({ name: 'Impulse', movedTo: [{ id: coach.id, name: coach.name, packId: 'coach' }] })
     localStorage.setItem(`${MOVED_RUNS_DISMISSED_KEY}.${project.id}`, '1')
-    await renderRoute(`/projects/${project.id}`)
+    await renderRoute(`/build/${project.id}`)
     await screen.findByRole('region', { name: 'Key figures' })
     expect(screen.queryByTestId('moved-runs-notice')).not.toBeInTheDocument()
   })
@@ -79,7 +79,7 @@ describe('FR-447: moved runs notice', () => {
     signInAs({ systemRole: 'user' })
     const project = seedProject({ name: 'Inventory tracker' })
     seedEngineProject({ name: 'Morning runs', packId: 'coach' })
-    await renderRoute(`/projects/${project.id}`)
+    await renderRoute(`/build/${project.id}`)
     await screen.findByRole('region', { name: 'Key figures' })
     expect(screen.queryByTestId('moved-runs-notice')).not.toBeInTheDocument()
   })

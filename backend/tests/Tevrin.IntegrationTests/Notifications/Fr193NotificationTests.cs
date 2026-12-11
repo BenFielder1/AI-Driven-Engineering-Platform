@@ -67,7 +67,7 @@ public sealed class Fr193NotificationTests(TevrinApiFactory factory)
         await NotificationJobs.RunQueuedAsync(app, id);
 
         var only = Assert.Single(await NotificationJobs.InAppAsync(app, id));
-        Assert.Equal((fixture.Owner.User!.Id, "stack_profile_ready", $"/projects/{id}/analysis"), (only.UserId, only.Type, only.Link));
+        Assert.Equal((fixture.Owner.User!.Id, "stack_profile_ready", $"/build/{id}/analysis"), (only.UserId, only.Type, only.Link));
         Assert.Contains("stack profile v1", only.Title, StringComparison.Ordinal);
         Assert.Single(Test.Http.To(subscribed));
         Assert.Empty(Test.Http.To(artifactReadyOnly));
@@ -87,7 +87,7 @@ public sealed class Fr193NotificationTests(TevrinApiFactory factory)
         await NotificationJobs.RunQueuedAsync(app, id);
 
         var only = Assert.Single(await NotificationJobs.InAppAsync(app, id));
-        Assert.Equal((fixture.Owner.User!.Id, "stack_profile_ready", $"/projects/{id}/analysis"), (only.UserId, only.Type, only.Link));
+        Assert.Equal((fixture.Owner.User!.Id, "stack_profile_ready", $"/build/{id}/analysis"), (only.UserId, only.Type, only.Link));
         Assert.Contains("Stack Analyst run failed", only.Title, StringComparison.Ordinal);
         Assert.Contains($"({ErrorCodes.StackProfileInvalid})", only.Body, StringComparison.Ordinal);
         Assert.Empty(Test.Http.To(runFailedOnly));
@@ -112,7 +112,7 @@ public sealed class Fr193NotificationTests(TevrinApiFactory factory)
 
         var inApp = await NotificationJobs.InAppAsync(app, id);
         Assert.Equal(Ids(fixture.Owner, fixture.Contributor), inApp.Select(n => n.UserId).Order());
-        Assert.All(inApp, n => Assert.Equal(("tracker_import_failed", $"/projects/{id}/refinement"), (n.Type, n.Link)));
+        Assert.All(inApp, n => Assert.Equal(("tracker_import_failed", $"/build/{id}/refinement"), (n.Type, n.Link)));
         Assert.Contains("import from Jira failed", inApp[0].Title, StringComparison.Ordinal);
     }
 

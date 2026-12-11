@@ -225,7 +225,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 - [ ] Build PR 7 (Markdown inputs and Build projects), branch `build/tevrin-1.0.0-build-projects` from `main` 3f35edd
   - [x] M106 Markdown run inputs — FR-525, FR-526 — the shared Markdown editor in the Start run and Submit input dialogs (and Add version); integration tests through `api` and `consumer-api`; guide notes (reviewed: 0 Critical, 0 Major, 3 Minor — consumer array case and the guide's submit endpoint fixed, the unused skeleton support kept per D-1.0.0-84)
-  - [ ] M107 Build projects — FR-527–FR-529
+  - [x] M107 Build projects — FR-527–FR-529 — app pages moved from `/projects` to `/build` with a 308 redirect in `server.ts` (`src/lib/build-paths.ts`, whole segments, query kept), "Build projects" labels across the sidebar, list, Home, wizard, switcher and palette, Engine projects listed first; backend links through `BuildProjectPaths` (notifications, emails, PR and release bodies); legacy `/projects` return URLs rewritten (reviewed: 0 Critical, 0 Major, 4 Minor — helper moved to `src/lib`, the 308 given `nosniff` and a referrer policy, and the web image now copies the helper; the `NotificationDto` doc example and the `/projects` paths in the guides are left for PR 9's docs refresh). 9 of the touched Vitest files timed out locally (mechanical path edits); CI runs them
 - [ ] Build PR 8 (web sign-in), branch `build/tevrin-1.0.0-web-sign-in` from `main` after PR 7 merges; before it merges, Ben confirms `auth` is live on preview
   - [ ] M108 Authorization on `auth` — FR-530–FR-534
   - [ ] M109 `api` as the client — FR-535–FR-538
@@ -326,6 +326,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 ## Manual checks (Ben)
 
+- After PR 7 on preview: start a run of a pack whose first input is Markdown (the incident notes pipeline) by typing and by uploading a `.md` file; the sidebar shows Engine projects then Build projects; an old `/projects/<id>/runs?x=1` link lands on `/build/<id>/runs?x=1`; a new gate notification email links to `/build/…`.
+- Docker Desktop redeploy and smoke test after PR 7 (no migration; the web image now copies `src/lib/build-paths.ts` for the `server.ts` redirect, so check `/projects` answers 308).
 - PR 5, after the merge: set the GitHub environment variable `AUTH_ENABLED=true` on `preview`, run Deploy for `preview`, and check its job summary (auth deployed between api and web, the discovery `issuer` smoke test). Then the same for `production` when you choose.
 - Production `api`: `railway variable set App__AuthBaseUrl=https://auth.tevrin.dev App__ConsumerBaseUrl=https://api.tevrin.dev --service api --environment production --skip-deploys` (preview's were set to the production URLs by mistake; Claude corrected preview on 2026-12-06).
 - Preview `web` move to `tevrin.benfielder.com` (D-1.0.0-55, `deploy/railway/README.md` step 9): `App__PublicBaseUrl` and `RAILWAY_WEB_URL` on preview are still `https://aide.benfielder.com`.
