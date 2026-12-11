@@ -113,11 +113,11 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-522 | Who provides a secret | 3.9 | backend + frontend + data | M101 | done | c41400f8 … 499bbbc2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48298120514) |
 | FR-523 | A consumer's values | 3.9 | backend + frontend + data | M102 | done | fed33adf … af88a51d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48335742785) |
 | FR-524 | Using the right value | 3.9 | backend | M103 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
-| FR-525 | Markdown run inputs in the UI | 3.10 | frontend | M106 | todo | |
-| FR-526 | Markdown inputs end to end | 3.10 | backend + docs | M106 | todo | |
-| FR-527 | Build projects: names | 3.10 | frontend + backend | M107 | todo | |
-| FR-528 | Build projects: routes | 3.10 | frontend + backend | M107 | todo | |
-| FR-529 | Engine first | 3.10 | frontend | M107 | todo | |
+| FR-525 | Markdown run inputs in the UI | 3.10 | frontend | M106 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48627713786) |
+| FR-526 | Markdown inputs end to end | 3.10 | backend + docs | M106 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48627713786) |
+| FR-527 | Build projects: names | 3.10 | frontend + backend | M107 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48852825373) |
+| FR-528 | Build projects: routes | 3.10 | frontend + backend | M107 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48852825373) |
+| FR-529 | Engine first | 3.10 | frontend | M107 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48852825373) |
 | FR-530 | Authorization code flow on auth | 3.11 | backend | M108 | todo | |
 | FR-531 | The tevrin-web client | 3.11 | backend + deploy | M108 | todo | |
 | FR-532 | Sign-in pages on auth | 3.11 | backend | M108 | todo | |
@@ -223,7 +223,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M105 Docs — FR-503–FR-507 — 34978e8b, the guide flow as an integration test and the snippet check (e6954268, b98effe0), the audit's gaps (fcdae5e0: FR-489 and FR-499 tests, D-1.0.0-69). Audit: 27 Done, 5 Partial, 0 Missing, the Partials closed or recorded in D-1.0.0-69
 - [x] Build PR 6 to `main` — head fcdae5e0 green: [run 48417731730](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48417731730)
 
-- [ ] Build PR 7 (Markdown inputs and Build projects), branch `build/tevrin-1.0.0-build-projects` from `main` 3f35edd
+- [x] Build PR 7 (Markdown inputs and Build projects), branch `build/tevrin-1.0.0-build-projects` from `main` 3f35edd; CI green on 934171cf, PR opened
   - [x] M106 Markdown run inputs — FR-525, FR-526 — the shared Markdown editor in the Start run and Submit input dialogs (and Add version); integration tests through `api` and `consumer-api`; guide notes (reviewed: 0 Critical, 0 Major, 3 Minor — consumer array case and the guide's submit endpoint fixed, the unused skeleton support kept per D-1.0.0-84)
   - [x] M107 Build projects — FR-527–FR-529 — app pages moved from `/projects` to `/build` with a 308 redirect in `server.ts` (`src/lib/build-paths.ts`, whole segments, query kept), "Build projects" labels across the sidebar, list, Home, wizard, switcher and palette, Engine projects listed first; backend links through `BuildProjectPaths` (notifications, emails, PR and release bodies); legacy `/projects` return URLs rewritten (reviewed: 0 Critical, 0 Major, 4 Minor — helper moved to `src/lib`, the 308 given `nosniff` and a referrer policy, and the web image now copies the helper; the `NotificationDto` doc example and the `/projects` paths in the guides are left for PR 9's docs refresh). 9 of the touched Vitest files timed out locally (mechanical path edits); CI runs them
 - [ ] Build PR 8 (web sign-in), branch `build/tevrin-1.0.0-web-sign-in` from `main` after PR 7 merges; before it merges, Ben confirms `auth` is live on preview
