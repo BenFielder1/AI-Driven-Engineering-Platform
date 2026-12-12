@@ -21,7 +21,7 @@ const stepHeading = (name: RegExp) => screen.findByRole('heading', { level: 2, n
 /** Opens the wizard and passes the Source step with "Start from scratch". */
 async function startWizard() {
   signInAs({ systemRole: 'user' })
-  const utils = await renderRoute('/projects/new')
+  const utils = await renderRoute('/build/new')
   const user = userEvent.setup()
   await stepHeading(/Step 1 of 8: Source/)
   expect(screen.getByRole('radio', { name: 'Start from scratch' })).toBeChecked()
@@ -51,7 +51,7 @@ async function localToConfiguration(user: User) {
 describe('New project wizard (FR-5, FR-73)', () => {
   it('FR73_source_step_first: the wizard starts with Source, scratch selected', async () => {
     signInAs({ systemRole: 'user' })
-    await renderRoute('/projects/new')
+    await renderRoute('/build/new')
     await stepHeading(/Step 1 of 8: Source/)
     const steps = screen.getByRole('list', { name: 'Wizard steps' })
     expect(within(steps).getAllByRole('listitem').map((li) => li.textContent.replace('Completed: ', ''))).toEqual([
@@ -173,7 +173,7 @@ describe('New project wizard (FR-5, FR-73)', () => {
     expect(within(screen.getByRole('region', { name: 'Repository' })).getByText('Credit people on commits').nextElementSibling).toHaveTextContent('On')
     expect(within(screen.getByRole('region', { name: 'Version' })).getByText('1.0.0')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Inventory tracker' })).toBeInTheDocument()
     const body = projectsDb.requests.find((r) => r.method === 'POST')?.body as Schemas['CreateProjectRequest']
     expect(body.initialVersion).toBe('1.0.0')
@@ -220,11 +220,11 @@ describe('New project wizard (FR-5, FR-73)', () => {
     expect(within(config).getByText('Strict')).toBeInTheDocument()
     expect(within(config).getByText('50,000 tokens')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Inventory tracker' })).toBeInTheDocument()
     const created = projectsDb.projects[0]
-    expect(router.state.location.pathname).toBe(`/projects/${created?.id ?? ''}`)
+    expect(router.state.location.pathname).toBe(`/build/${created?.id ?? ''}`)
     const body = projectsDb.requests.find((r) => r.method === 'POST')?.body as Schemas['CreateProjectRequest']
     expect(body).toEqual({
       name: 'Inventory tracker',
@@ -258,7 +258,7 @@ describe('New project wizard (FR-5, FR-73)', () => {
     await next(user)
     await stepHeading(/Step 7 of 8: Deployment/)
     await next(user)
-    await user.click(await screen.findByRole('button', { name: 'Create project' }))
+    await user.click(await screen.findByRole('button', { name: 'Create build project' }))
 
     expect(await stepHeading(/Step 2 of 8/)).toBeInTheDocument()
     expect(screen.getAllByText('A project with this name already exists.')).not.toHaveLength(0)

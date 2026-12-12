@@ -124,7 +124,7 @@ function StepRow({
       {projectId && step.migrationRunId && (
         <p className="text-sm">
           <Link
-            to="/projects/$projectId/migrations"
+            to="/build/$projectId/migrations"
             params={{ projectId }}
             className="font-medium text-primary underline underline-offset-2"
           >

@@ -69,7 +69,7 @@ export function TokenBudget({
           <p>{messageFor('BUDGET_EXCEEDED')}</p>
           {canRaise && (
             <Link
-              to="/projects/$projectId/settings/$section"
+              to="/build/$projectId/settings/$section"
               params={{ projectId, section: 'general' }}
               className="mt-1 inline-block font-medium text-primary underline"
             >

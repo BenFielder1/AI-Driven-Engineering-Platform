@@ -8,7 +8,7 @@ export type AgentRunDetail = Schemas['AgentRunDetailDto']
 export type AgentKind = Schemas['AgentKind']
 export type AgentRunStatus = Schemas['AgentRunStatus']
 
-/** Rows per page on /projects/:id/runs. */
+/** Rows per page on /build/:id/runs. */
 export const RUNS_PAGE_SIZE = 20
 
 /** Query keys, all under `projectKeys.runs(id)` so one live `run` event refreshes every runs view (FR-46). */

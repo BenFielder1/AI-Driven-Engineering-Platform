@@ -87,9 +87,9 @@ test('FR-98, FR-99: a project page runs live updates over a WebSocket through /a
   await expect(page.getByRole('heading', { level: 1, name: 'Ship software with AI agents, under human control.', exact: true })).toBeVisible()
   await registerViaApi(context, 'v3web')
   const project = await createProjectViaApi(context, `Web server ${String(Date.now())}`)
-  await page.goto('/projects')
-  await expect(page.getByRole('heading', { level: 1, name: 'Projects', exact: true })).toBeVisible()
-  await page.goto(`/projects/${project.id}`)
+  await page.goto('/build')
+  await expect(page.getByRole('heading', { level: 1, name: 'Build projects', exact: true })).toBeVisible()
+  await page.goto(`/build/${project.id}`)
 
   await expect(page.getByTestId('live-indicator')).toHaveAttribute('data-status', 'live', { timeout: 20_000 })
   await joinedOverSocket
@@ -128,6 +128,31 @@ test('FR-95: an unknown path renders the 0.2.0 not-found page with HTTP 404', as
   await expect(page.getByRole('heading', { level: 1, name: 'Page not found', exact: true })).toBeVisible()
 })
 
+test('FR528_redirect: /projects… answers 308 to /build… with the query kept; /projectsx and /api/projects are untouched (§4.124)', async ({ request }) => {
+  for (const [from, to] of [
+    ['/projects', '/build'],
+    ['/projects/new?source=import', '/build/new?source=import'],
+    ['/projects/abc/artifacts?tab=history', '/build/abc/artifacts?tab=history'],
+    ['/projects/0193b2/artifacts/spec?version=3', '/build/0193b2/artifacts/spec?version=3'],
+  ] as const) {
+    const res = await request.get(from, { maxRedirects: 0 })
+    expect(res.status(), from).toBe(308)
+    expect(res.headers().location, from).toBe(to)
+  }
+  expect((await request.get('/projectsx', { maxRedirects: 0 })).status()).toBe(404)
+  expect((await request.get('/api/projects', { maxRedirects: 0 })).status()).not.toBe(308)
+})
+
+test('FR528_redirect: a bookmarked /projects/{id} page opens the build project at /build/{id}', async ({ page, context }) => {
+  await registerViaApi(context, 'v1redirect')
+  const project = await createProjectViaApi(context, `Redirect ${String(Date.now())}`)
+
+  await page.goto(`/projects/${project.id}?from=bookmark`)
+
+  await expect(page).toHaveURL(new RegExp(`/build/${project.id}(\\?|$)`))
+  await expect(page.getByRole('heading', { level: 1, name: project.name })).toBeVisible()
+})
+
 test('FR-101: a smoke flow (sign in → home → a project) requests nothing from a third-party origin', async ({ browser, page }) => {
   // The user and project are set up in a separate context, so this page signs in through the form.
   const setup = await browser.newContext()
@@ -149,7 +174,7 @@ test('FR-101: a smoke flow (sign in → home → a project) requests nothing fro
   // FR-207: with no returnUrl, sign-in lands on Home.
   await expect(page.getByRole('heading', { level: 1, name: /^Welcome, / })).toBeVisible()
   await expect(page).toHaveURL(/\/home$/)
-  await page.goto(`/projects/${project.id}`)
+  await page.goto(`/build/${project.id}`)
   await expect(page.getByRole('heading', { level: 1, name: project.name })).toBeVisible()
   // Let the page's own requests (API calls, lazy chunks, hub negotiate) finish. WebSocket frames don't count as
   // requests here; FR-98's test covers the hub connection.

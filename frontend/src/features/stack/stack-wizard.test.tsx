@@ -26,7 +26,7 @@ const pick = async (user: User, name: string) => {
 /** Source (scratch) → idea → repository (`local` or a GitHub URL + token) → Version → the Stack step, composing. */
 async function wizardToStack({ repo = 'local' }: { repo?: 'local' | 'github_pat' } = {}) {
   signInAs({ email: 'ada@example.com', name: 'Ada Lovelace', systemRole: 'user' })
-  await renderRoute('/projects/new')
+  await renderRoute('/build/new')
   const user = userEvent.setup()
   await stepHeading(/Step 1 of 8: Source/)
   await next(user)
@@ -192,7 +192,7 @@ describe('Wizard → Stack sub-steps (FR-114, FR-115, FR-119)', () => {
     await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
     expect(screen.getByRole('region', { name: 'Stack' })).toHaveTextContent('EF Core + SQL Server')
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Storefront' })
 
     const body = bodiesOf('POST', '/api/projects')[0]
@@ -243,7 +243,7 @@ describe('Wizard → Stack sub-steps (FR-114, FR-115, FR-119)', () => {
     await next(user)
     await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Storefront' })
     const body = bodiesOf('POST', '/api/projects')[0] as { stack: Record<string, unknown> }
     // The server sets the VCS from the GitHub repository.
@@ -273,7 +273,7 @@ describe('Wizard → Stack sub-steps (FR-114, FR-115, FR-119)', () => {
     await next(user)
     await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     await stepHeading(/Step 5 of 8: Stack/)
     expect(
@@ -285,7 +285,7 @@ describe('Wizard → Stack sub-steps (FR-114, FR-115, FR-119)', () => {
 describe('Wizard → import detection (FR-118)', () => {
   async function importToStack() {
     signInAs({ systemRole: 'user' })
-    await renderRoute('/projects/new')
+    await renderRoute('/build/new')
     const user = userEvent.setup()
     await stepHeading(/Step 1 of 8: Source/)
     await user.click(screen.getByRole('radio', { name: 'Import an existing repository' }))
@@ -392,7 +392,7 @@ describe('Wizard → import detection (FR-118)', () => {
     await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
     expect(screen.getByRole('region', { name: 'Stack' })).toHaveTextContent('Infer from the repository')
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Shop' })
     expect(bodiesOf('POST', '/api/projects')[0]).not.toHaveProperty('stack')
     expect(bodiesOf('POST', '/api/projects')[0]).toMatchObject({ stackSource: 'infer' })

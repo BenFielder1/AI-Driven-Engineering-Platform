@@ -72,11 +72,11 @@ public sealed class Fr92NotificationTests(TevrinApiFactory factory)
         await NotificationJobs.RunQueuedAsync(app, id);
 
         var only = Assert.Single(await NotificationJobs.InAppAsync(app, id));
-        Assert.Equal((fixture.Owner.User!.Id, "release_awaiting_merge", $"/projects/{id}/release"), (only.UserId, only.Type, only.Link));
+        Assert.Equal((fixture.Owner.User!.Id, "release_awaiting_merge", $"/build/{id}/release"), (only.UserId, only.Type, only.Link));
         Assert.Contains("https://github.com/acme/todo/pull/7", only.Body, StringComparison.Ordinal);
         Assert.Contains("1 approving review is required.", only.Body, StringComparison.Ordinal);
         var message = Assert.Single(Test.Http.To(subscribed));
-        Assert.Contains($"http://localhost:8080/projects/{id}/release", message.Text, StringComparison.Ordinal);
+        Assert.Contains($"http://localhost:8080/build/{id}/release", message.Text, StringComparison.Ordinal);
         Assert.Empty(Test.Http.To(releaseFailedOnly));
     }
 
@@ -103,13 +103,13 @@ public sealed class Fr92NotificationTests(TevrinApiFactory factory)
         await NotificationJobs.RunQueuedAsync(app, id);
 
         var only = Assert.Single(await NotificationJobs.InAppAsync(app, id));
-        Assert.Equal((fixture.Owner.User!.Id, "deployment_failed", $"/projects/{id}/release"), (only.UserId, only.Type, only.Link));
+        Assert.Equal((fixture.Owner.User!.Id, "deployment_failed", $"/build/{id}/release"), (only.UserId, only.Type, only.Link));
         var email = Assert.Single(Test.Email.Sent, m => m.To == ops);
         Assert.StartsWith("[Tevrin] ", email.Subject, StringComparison.Ordinal); // FR-198
         Assert.Contains("1.2.0", email.Subject, StringComparison.Ordinal);
         Assert.Contains("(BUILD_FAILED)", email.TextBody, StringComparison.Ordinal);
         Assert.Contains("redeploy from the Release page", email.TextBody, StringComparison.Ordinal);
-        Assert.Contains($"Open in Tevrin: http://localhost:8080/projects/{id}/release", email.TextBody, StringComparison.Ordinal);
+        Assert.Contains($"Open in Tevrin: http://localhost:8080/build/{id}/release", email.TextBody, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class Fr92NotificationTests(TevrinApiFactory factory)
 
         var inApp = await NotificationJobs.InAppAsync(app, id);
         Assert.Equal(Ids(fixture.Owner, fixture.Contributor), inApp.Select(n => n.UserId).Order());
-        Assert.All(inApp, n => Assert.Equal(("preview_ready", $"/projects/{id}/review"), (n.Type, n.Link)));
+        Assert.All(inApp, n => Assert.Equal(("preview_ready", $"/build/{id}/review"), (n.Type, n.Link)));
         Assert.Contains("https://todo-abc.vercel.app", inApp[0].Body, StringComparison.Ordinal);
     }
 
@@ -151,7 +151,7 @@ public sealed class Fr92NotificationTests(TevrinApiFactory factory)
         await NotificationJobs.RunQueuedAsync(app, id);
 
         var only = Assert.Single(await NotificationJobs.InAppAsync(app, id));
-        Assert.Equal((fixture.Owner.User!.Id, "llm_binding_cleared", $"/projects/{id}/settings/llm"), (only.UserId, only.Type, only.Link));
+        Assert.Equal((fixture.Owner.User!.Id, "llm_binding_cleared", $"/build/{id}/settings/llm"), (only.UserId, only.Type, only.Link));
         Assert.Contains("left the project", only.Body, StringComparison.Ordinal);
     }
 
@@ -335,6 +335,6 @@ public sealed class Fr92NotificationTests(TevrinApiFactory factory)
         await NotificationJobs.RunQueuedAsync(app, id);
         var notified = (await NotificationJobs.InAppAsync(app, id)).Where(n => n.Type == "preview_ready").ToList();
         Assert.Equal(Ids(fixture.Owner, fixture.Contributor, fixture.Viewer), notified.Select(n => n.UserId).Order());
-        Assert.All(notified, n => Assert.Equal($"/projects/{id}/review", n.Link));
+        Assert.All(notified, n => Assert.Equal($"/build/{id}/review", n.Link));
     }
 }

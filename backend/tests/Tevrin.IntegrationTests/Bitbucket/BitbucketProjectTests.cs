@@ -183,7 +183,7 @@ public sealed class BitbucketProjectTests(TevrinApiFactory factory)
             (branch, "main", true, false),
             (body.GetProperty("source").GetProperty("branch").GetProperty("name").GetString(), body.GetProperty("destination").GetProperty("branch").GetProperty("name").GetString(),
                 body.GetProperty("draft").GetBoolean(), body.GetProperty("close_source_branch").GetBoolean()));
-        Assert.Contains($"/projects/{id}", body.GetProperty("description").GetString(), StringComparison.Ordinal);
+        Assert.Contains($"/build/{id}", body.GetProperty("description").GetString(), StringComparison.Ordinal);
         var version = await ProjectApi.WithDbAsync(app, db => db.ReleaseVersions.AsNoTracking().SingleAsync(v => v.ProjectId == id, Ct));
         Assert.Equal((3, "https://bitbucket.org/acme/widgets/pull-requests/3"), (version.PullRequestNumber, version.PullRequestUrl));
         Assert.DoesNotContain(factory.Logs.Entries, e => e.AllText.Contains(AnaToken, StringComparison.Ordinal) || e.AllText.Contains(basic, StringComparison.Ordinal));

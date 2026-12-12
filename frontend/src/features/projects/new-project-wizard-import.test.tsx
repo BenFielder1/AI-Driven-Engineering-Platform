@@ -45,7 +45,7 @@ async function openImport({ app = true } = {}) {
     configureGitHubApp()
     connectGitHub(me.id)
   }
-  await renderRoute('/projects/new')
+  await renderRoute('/build/new')
   const user = userEvent.setup()
   await stepHeading(/Step 1 of 8: Source/)
   await user.click(screen.getByRole('radio', { name: 'Import an existing repository' }))
@@ -121,7 +121,7 @@ describe('Wizard → Import an existing repository (FR-73)', () => {
     expect(within(screen.getByRole('region', { name: 'Source' })).getByText('Import an existing repository')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Request' })).getByText('Add CSV export')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument()
     expect(createBody()).toMatchObject({
@@ -175,7 +175,7 @@ describe('Wizard → Import an existing repository (FR-73)', () => {
 
     await toReview(user)
     expect(within(screen.getByRole('region', { name: 'Repository' })).getByText('Never released')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument()
     expect(createBody()?.import).toEqual({ releasedTag: null, developmentVersion: '0.1.0' })
@@ -192,7 +192,7 @@ describe('Wizard → Import an existing repository (FR-73)', () => {
     await next(user)
     await stepHeading(/Step 4 of 8/)
     await toReview(user)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     expect(await stepHeading(/Step 3 of 8: Repository/)).toBeInTheDocument()
     expect(screen.getAllByText(contextualErrorMessages.createProject.TAG_NOT_FOUND)).not.toHaveLength(0)
@@ -206,7 +206,7 @@ describe('Wizard → Import an existing repository (FR-73)', () => {
     await next(user)
     await stepHeading(/Step 4 of 8/)
     await toReview(user)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     expect(await stepHeading(/Step 4 of 8: Version/)).toBeInTheDocument()
     expect(screen.getAllByText(contextualErrorMessages.createProject.VERSION_NOT_GREATER)).not.toHaveLength(0)
@@ -229,7 +229,7 @@ describe('Wizard → Import an existing repository (FR-73)', () => {
     await stepHeading(/Step 4 of 8: Version/)
     expect(screen.getByLabelText('Version to develop')).toHaveValue('1.5.0')
     await toReview(user)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument()
     expect(createBody()?.git).toEqual({ mode: 'local', defaultBranch: 'main', localSourcePath: 'fixtures/shop' })
@@ -243,7 +243,7 @@ describe('Wizard → Import an existing repository (FR-73)', () => {
     await next(user)
     await stepHeading(/Step 4 of 8/)
     await toReview(user)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
 
     expect(await stepHeading(/Step 3 of 8: Repository/)).toBeInTheDocument()
     expect(screen.getAllByText(contextualErrorMessages.createProject.NOT_FOUND)).not.toHaveLength(0)
@@ -255,7 +255,7 @@ describe('Wizard → Import an existing repository (FR-73)', () => {
     configureGitHubApp()
     connectGitHub(me.id)
     seedShop()
-    await renderRoute('/projects/new')
+    await renderRoute('/build/new')
     const user = userEvent.setup()
     await stepHeading(/Step 1 of 8: Source/)
     await next(user)
@@ -278,14 +278,14 @@ describe('Wizard → Import an existing repository (FR-73)', () => {
 describe('FR-207 / FR-209: ?source=import', () => {
   it('FR207_import_link: ?source=import chooses Import on arrival and when the open wizard navigates to it', async () => {
     signInAs({ systemRole: 'user' })
-    const { router, unmount } = await renderRoute('/projects/new?source=import')
+    const { router, unmount } = await renderRoute('/build/new?source=import')
     expect(await screen.findByRole('radio', { name: 'Import an existing repository' })).toBeChecked()
     unmount()
 
-    await renderRoute('/projects/new')
+    await renderRoute('/build/new')
     await stepHeading(/Step 1 of 8: Source/)
     expect(screen.getByRole('radio', { name: 'Start from scratch' })).toBeChecked()
-    await router.navigate({ href: '/projects/new?source=import' })
+    await router.navigate({ href: '/build/new?source=import' })
     await waitFor(() => {
       expect(screen.getByRole('radio', { name: 'Import an existing repository' })).toBeChecked()
     })

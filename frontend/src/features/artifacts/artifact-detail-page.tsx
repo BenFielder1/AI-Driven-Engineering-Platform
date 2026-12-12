@@ -82,7 +82,7 @@ function HistoryTable({
             <tr key={a.id} className="border-b border-border last:border-b-0">
               <th scope="row" className="px-3 py-2 text-left font-medium">
                 <Link
-                  to="/projects/$projectId/artifacts/$type"
+                  to="/build/$projectId/artifacts/$type"
                   params={{ projectId, type }}
                   search={{ version: a.version }}
                   aria-current={a.version === selected ? 'true' : undefined}
@@ -245,7 +245,7 @@ export function EditLatest({
 }
 
 /**
- * /projects/:id/artifacts/:type (FR-16–FR-21, SPEC §7): rendered Markdown of the picked version, version picker,
+ * /build/:id/artifacts/:type (FR-16–FR-21, SPEC §7): rendered Markdown of the picked version, version picker,
  * history, side-by-side diff, edit as a new draft (writers) and approve/reject (Owners).
  */
 export function ArtifactDetailPage({
@@ -282,7 +282,7 @@ export function ArtifactDetailPage({
 
   const header = (
     <div className="mb-4 flex flex-col gap-1">
-      <Link to="/projects/$projectId/artifacts" params={{ projectId: project.id }} className="text-sm text-primary underline">
+      <Link to="/build/$projectId/artifacts" params={{ projectId: project.id }} className="text-sm text-primary underline">
         All artifacts
       </Link>
       <h2 ref={headingRef} tabIndex={-1} className="text-xl">

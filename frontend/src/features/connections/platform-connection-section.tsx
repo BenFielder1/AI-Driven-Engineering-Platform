@@ -128,7 +128,7 @@ function PlatformRow({
                 <span key={p.id}>
                   {i > 0 && ', '}
                   <Link
-                    to="/projects/$projectId/settings/$section"
+                    to="/build/$projectId/settings/$section"
                     params={{ projectId: p.id, section: 'deployment' }}
                     className="text-foreground underline underline-offset-2"
                   >

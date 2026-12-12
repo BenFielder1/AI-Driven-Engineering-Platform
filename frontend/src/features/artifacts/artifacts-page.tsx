@@ -58,7 +58,7 @@ function ArtifactCard({ projectId, type, latest }: { projectId: string; type: Ar
               By {authorName(latest.author)} · <RelativeTime iso={latest.createdAt} />
             </p>
             <Link
-              to="/projects/$projectId/artifacts/$type"
+              to="/build/$projectId/artifacts/$type"
               params={{ projectId, type }}
               className="mt-auto self-start text-sm font-medium text-primary underline"
             >
@@ -106,7 +106,7 @@ function ReleaseVersionFilter() {
 }
 
 /**
- * /projects/:id/artifacts (FR-21, FR-59): a card per type with its latest version, status and integrity, for the
+ * /build/:id/artifacts (FR-21, FR-59): a card per type with its latest version, status and integrity, for the
  * release version picked in the filter.
  */
 export function ArtifactsPage() {

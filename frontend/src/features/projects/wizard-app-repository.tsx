@@ -39,7 +39,7 @@ export function AppRepository({
     return <LoadingState label="Checking your GitHub connection…" />
   }
   if (connectionError) {
-    return <GitHubErrorAlert error={connectionError} title="We couldn't check your GitHub connection" returnUrl="/projects/new" />
+    return <GitHubErrorAlert error={connectionError} title="We couldn't check your GitHub connection" returnUrl="/build/new" />
   }
   if (!connected) {
     return (
@@ -49,7 +49,7 @@ export function AppRepository({
           first, or choose another option.
         </p>
         <p className="mt-2">
-          <a href={connectGitHubHref('/projects/new')} className={buttonClasses('primary')}>
+          <a href={connectGitHubHref('/build/new')} className={buttonClasses('primary')}>
             Connect GitHub
           </a>
         </p>

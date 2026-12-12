@@ -24,7 +24,7 @@ export function GateArtifactRef({ projectId, gate }: { projectId: string; gate: 
   return (
     <span>
       Artifact:{' '}
-      <Link to="/projects/$projectId/artifacts" params={{ projectId }} className="font-medium text-primary underline">
+      <Link to="/build/$projectId/artifacts" params={{ projectId }} className="font-medium text-primary underline">
         {label}
       </Link>
     </span>
@@ -39,7 +39,7 @@ export function GateStepRef({ projectId, gate }: { projectId: string; gate: Gate
   return (
     <span>
       Step:{' '}
-      <Link to="/projects/$projectId/execution" params={{ projectId }} className="font-medium text-primary underline">
+      <Link to="/build/$projectId/execution" params={{ projectId }} className="font-medium text-primary underline">
         Step {gate.stepNumber}
       </Link>
     </span>

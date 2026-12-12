@@ -32,7 +32,7 @@ function seedAnalysis(role: ProjectRole, init: Parameters<typeof seedInference>[
 }
 
 async function openAnalysis(project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/analysis`)
+  const utils = await renderRoute(`/build/${project.id}/analysis`)
   await screen.findByRole('heading', { level: 2, name: 'Analysis' })
   await waitFor(() => {
     expect(screen.queryByText('Loading the analysis…')).not.toBeInTheDocument()
@@ -393,7 +393,7 @@ describe('Edit, approve, reject (FR-183)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Continue to Refinement' }))
     await waitFor(() => {
-      expect(router.href).toBe(`/projects/${project.id}/refinement`)
+      expect(router.href).toBe(`/build/${project.id}/refinement`)
     })
     expect(project.currentPhase).toBe('refinement')
   })
@@ -436,7 +436,7 @@ describe('Past release versions (FR-182, FR-62)', () => {
       }
       p.releaseVersions.push(makeReleaseVersion({ version: '1.2.0', baseTag: 'v1.1.0' }))
     })
-    await renderRoute(`/projects/${project.id}/analysis?release=1.1.0`)
+    await renderRoute(`/build/${project.id}/analysis?release=1.1.0`)
     await screen.findByRole('heading', { level: 2, name: 'Analysis' })
 
     expect(await screen.findByRole('region', { name: 'Findings' })).toBeInTheDocument()

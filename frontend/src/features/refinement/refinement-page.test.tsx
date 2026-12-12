@@ -30,7 +30,7 @@ function seedInRefinement(role: ProjectRole, setup?: (p: StoredProject) => void)
 }
 
 async function openRefinement(project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/refinement`)
+  const utils = await renderRoute(`/build/${project.id}/refinement`)
   await screen.findByRole('heading', { level: 2, name: 'Refinement' })
   await waitFor(() => {
     expect(screen.queryByText('Loading refinement…')).not.toBeInTheDocument()
@@ -246,7 +246,7 @@ describe('Refinement page → codebase summary link (FR-70, FR-182)', () => {
     const section = await screen.findByRole('region', { name: 'Codebase summary' })
     expect(within(section).getByRole('link', { name: 'Open the codebase summary on the Analysis page' })).toHaveAttribute(
       'href',
-      `/projects/${project.id}/analysis`,
+      `/build/${project.id}/analysis`,
     )
     // The summary itself isn't embedded any more (FR-182 amends FR-70).
     expect(within(section).queryByRole('article')).not.toBeInTheDocument()

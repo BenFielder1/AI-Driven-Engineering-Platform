@@ -21,7 +21,7 @@ async function openPlanningWithGate(role: ProjectRole, section: string) {
   lockArtifact(project, 'project_request')
   lockArtifact(project, 'technical_specification')
   seedGate(project, { type: 'plan_approval', artifactType: 'implementation_plan', artifactVersion: 1 })
-  return { project, ...(await renderRoute(`/projects/${project.id}/${section}`)) }
+  return { project, ...(await renderRoute(`/build/${project.id}/${section}`)) }
 }
 
 const stepper = () => screen.findByRole('navigation', { name: 'Lifecycle stages' })
@@ -51,14 +51,14 @@ describe('FR-54: project header (stage stepper, next action)', () => {
     expect(planning).toHaveAccessibleName(/Planning\s*\(current stage, 1 awaiting action\)/)
     expect(within(planning).getByTestId('stepper-needs-action')).toHaveTextContent('1')
     // Later stages stay navigable.
-    expect(within(nav).getByRole('link', { name: /^Release/ })).toHaveAttribute('href', `/projects/${project.id}/release`)
+    expect(within(nav).getByRole('link', { name: /^Release/ })).toHaveAttribute('href', `/build/${project.id}/release`)
 
     const action = await screen.findByRole('link', { name: 'Approve plan' })
     // FR-55: the plan gate is decided in place on the Planning stage page.
-    expect(action).toHaveAttribute('href', `/projects/${project.id}/planning#stage-gates`)
+    expect(action).toHaveAttribute('href', `/build/${project.id}/planning#stage-gates`)
     await userEvent.setup().click(action)
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/projects/${project.id}/planning`)
+      expect(router.state.location.pathname).toBe(`/build/${project.id}/planning`)
     })
     expect(router.state.location.hash).toBe('#stage-gates')
   })
@@ -83,7 +83,7 @@ describe('FR-54: project header (stage stepper, next action)', () => {
     expect(await screen.findByRole('button', { name: 'Previous stage' })).toBeDisabled()
     expect(screen.getByRole('link', { name: 'Next stage: Specification' })).toHaveAttribute(
       'href',
-      `/projects/${project.id}/specification`,
+      `/build/${project.id}/specification`,
     )
   })
 

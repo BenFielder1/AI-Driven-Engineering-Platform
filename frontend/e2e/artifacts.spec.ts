@@ -13,7 +13,7 @@ test('FR-18, FR-21, FR-17: edit as a new draft, compare v1 with v2, then approve
   await apiJson(context, 'POST', `/api/projects/${project.id}/refinement/run`, { answers: [] })
   await waitForDraft(context, project.id, 'project_request')
 
-  await page.goto(`/projects/${project.id}/artifacts/project_request`)
+  await page.goto(`/build/${project.id}/artifacts/project_request`)
   await expect(page.getByRole('heading', { level: 2, name: 'Project request' })).toBeVisible()
   await expect(page.getByRole('table').getByRole('link', { name: 'v1' })).toBeVisible()
   await expect(page.getByText('There is only one version so far. Comparing needs at least two.')).toBeVisible()

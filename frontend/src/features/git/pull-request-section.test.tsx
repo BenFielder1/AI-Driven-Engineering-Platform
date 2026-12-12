@@ -35,7 +35,7 @@ function completedProject(
 }
 
 async function openExecution(project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/execution`);
+  const utils = await renderRoute(`/build/${project.id}/execution`);
   await screen.findByRole("heading", { level: 2, name: "Execution" });
   await waitFor(() => {
     expect(screen.queryByText("Loading execution…")).not.toBeInTheDocument();
@@ -450,7 +450,7 @@ describe("Overview → Lifecycle → Pull request (FR-36)", () => {
     ).toBeInTheDocument();
     expect(
       within(pr).getByRole("link", { name: "View the comparison" }),
-    ).toHaveAttribute("href", `/projects/${project.id}/execution#pull-request`);
+    ).toHaveAttribute("href", `/build/${project.id}/execution#pull-request`);
   });
 
   it("FR36_no_summary_until_a_pull_request_is_recorded", async () => {

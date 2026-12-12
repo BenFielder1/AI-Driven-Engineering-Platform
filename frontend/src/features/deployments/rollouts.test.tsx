@@ -47,7 +47,7 @@ function seedReview(role: ProjectRole, seed: (p: StoredProject) => void) {
 }
 
 async function openPreview(project: StoredProject) {
-  await renderRoute(`/projects/${project.id}/review`)
+  await renderRoute(`/build/${project.id}/review`)
   await screen.findByRole('heading', { level: 2, name: 'Review' })
   const panel = await screen.findByRole('region', { name: 'Preview deployment' })
   return { panel, user: userEvent.setup() }
@@ -81,7 +81,7 @@ describe('Review page → preview rollout panel (FR-147)', () => {
 
     const migrations = row(panel, 'migrations')
     expect(within(migrations).getByTestId('rollout-step-state')).toHaveTextContent('Succeeded')
-    expect(within(migrations).getByRole('link', { name: 'View the migration run' })).toHaveAttribute('href', `/projects/${project.id}/migrations`)
+    expect(within(migrations).getByRole('link', { name: 'View the migration run' })).toHaveAttribute('href', `/build/${project.id}/migrations`)
 
     const backend = row(panel, 'backend')
     expect(within(backend).getByTestId('rollout-step-host')).toHaveTextContent('Render')
@@ -291,7 +291,7 @@ function seedReleased(role: ProjectRole, release: (p: StoredProject) => Paramete
 }
 
 async function openProduction(project: StoredProject) {
-  await renderRoute(`/projects/${project.id}/release`)
+  await renderRoute(`/build/${project.id}/release`)
   await screen.findAllByRole('heading', { level: 2, name: 'Release' })
   return { panel: await screen.findByRole('region', { name: 'Production deployment' }), user: userEvent.setup() }
 }
@@ -374,7 +374,7 @@ describe('Release page → production rollout (FR-149)', () => {
     const { panel } = await openProduction(project)
     expect(await within(panel).findByTestId('migrations-applied-not-merged')).toHaveTextContent('migrations were applied')
     expect(panel).toHaveTextContent('Migrations applied, code not merged')
-    expect(within(panel).getByRole('link', { name: 'View the production migration run' })).toHaveAttribute('href', `/projects/${project.id}/migrations`)
+    expect(within(panel).getByRole('link', { name: 'View the production migration run' })).toHaveAttribute('href', `/build/${project.id}/migrations`)
   })
 })
 
@@ -391,7 +391,7 @@ describe('Rollback dialog → migration warning (FR-150)', () => {
       seedDeployment(p, { ...be, gitSha: sha('4'), releaseVersion: '1.1.0', olderThanLatestMigration: false })
       seedDeployment(p, { ...be, gitSha: sha('5'), releaseVersion: '1.2.0', olderThanLatestMigration: false })
     })
-    await renderRoute(`/projects/${project.id}/deployments`)
+    await renderRoute(`/build/${project.id}/deployments`)
     const user = userEvent.setup()
     const list = await screen.findByRole('list', { name: 'Deployments, newest first' })
 

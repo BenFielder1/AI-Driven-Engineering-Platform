@@ -11,20 +11,20 @@ describe('test router (FR-94 test harness)', () => {
   it('derives Next.js routes from src/app files (groups, dynamic and catch-all segments)', () => {
     const files = [
       '../app/page.tsx',
-      '../app/(app)/projects/page.tsx',
-      '../app/(app)/projects/new/page.tsx',
-      '../app/(app)/projects/[projectId]/page.tsx',
-      '../app/(app)/projects/[projectId]/settings/[section]/page.tsx',
+      '../app/(app)/build/page.tsx',
+      '../app/(app)/build/new/page.tsx',
+      '../app/(app)/build/[projectId]/page.tsx',
+      '../app/(app)/build/[projectId]/settings/[section]/page.tsx',
       '../app/(app)/docs/[...slug]/page.tsx',
     ]
     expect(routeFromFile(files[3] ?? '')).toMatchObject({
-      pattern: '/projects/[projectId]',
-      dirs: ['', '(app)', '(app)/projects', '(app)/projects/[projectId]'],
+      pattern: '/build/[projectId]',
+      dirs: ['', '(app)', '(app)/build', '(app)/build/[projectId]'],
     })
     expect(matchAppRoute('/', files)?.route.pattern).toBe('/')
-    expect(matchAppRoute('/projects/new', files)?.route.pattern).toBe('/projects/new')
-    expect(matchAppRoute('/projects/a%20b', files)?.params).toEqual({ projectId: 'a b' })
-    expect(matchAppRoute('/projects/p/settings/git', files)?.params).toEqual({ projectId: 'p', section: 'git' })
+    expect(matchAppRoute('/build/new', files)?.route.pattern).toBe('/build/new')
+    expect(matchAppRoute('/build/a%20b', files)?.params).toEqual({ projectId: 'a b' })
+    expect(matchAppRoute('/build/p/settings/git', files)?.params).toEqual({ projectId: 'p', section: 'git' })
     expect(matchAppRoute('/docs/a/b', files)?.params).toEqual({ slug: 'a/b' })
     expect(matchAppRoute('/nope', files)).toBeNull()
   })

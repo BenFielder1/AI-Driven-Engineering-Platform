@@ -55,7 +55,7 @@ describe('Review page → preview deployment (FR-90)', () => {
   }
 
   async function openReview(project: StoredProject) {
-    await renderRoute(`/projects/${project.id}/review`)
+    await renderRoute(`/build/${project.id}/review`)
     await screen.findByRole('heading', { level: 2, name: 'Review' })
     return userEvent.setup()
   }
@@ -189,7 +189,7 @@ describe('Release page → production deployment (FR-91)', () => {
   }
 
   async function openRelease(project: StoredProject) {
-    await renderRoute(`/projects/${project.id}/release`)
+    await renderRoute(`/build/${project.id}/release`)
     // findAll: the stage header and the release panel both have a level-2 "Release" heading.
     await screen.findAllByRole('heading', { level: 2, name: 'Release' })
     return userEvent.setup()
@@ -233,18 +233,18 @@ describe('Overview → latest deployment (FR-90, FR-91)', () => {
       seedDeployment(p, { target: 'production', releaseVersion: '0.1.0' })
       seedDeployment(p, { target: 'preview', status: 'building', url: null, gitSha: 'abcdef0123456789abcdef0123456789abcdef01' })
     })
-    await renderRoute(`/projects/${project.id}`)
+    await renderRoute(`/build/${project.id}`)
     const card = await screen.findByRole('region', { name: 'Latest deployment' })
     const latest = await within(card).findByTestId('latest-deployment')
     expect(latest).toHaveTextContent('Preview')
     expect(latest).toHaveTextContent('abcdef0')
     expect(within(latest).getByTestId('deployment-status')).toHaveTextContent('Building')
-    expect(within(card).getByRole('link', { name: 'All deployments' })).toHaveAttribute('href', `/projects/${project.id}/deployments`)
+    expect(within(card).getByRole('link', { name: 'All deployments' })).toHaveAttribute('href', `/build/${project.id}/deployments`)
   })
 
   it('FR91_overview_hidden_without_deployment', async () => {
     const project = seedProjectAs('owner')
-    await renderRoute(`/projects/${project.id}`)
+    await renderRoute(`/build/${project.id}`)
     await screen.findByRole('region', { name: 'Review' })
     expect(screen.queryByRole('region', { name: 'Latest deployment' })).not.toBeInTheDocument()
   })

@@ -34,14 +34,14 @@ describe('FR-308: the stage stepper reads the SDLC definition', () => {
   it('FR308_stepper_titles_from_definition: titles come from the definition, routes stay the same', async () => {
     server.use(http.get(DEFINITION_ROUTE, () => HttpResponse.json(retitled)))
     const project = seedProjectAs('owner')
-    await renderRoute(`/projects/${project.id}/refinement`)
+    await renderRoute(`/build/${project.id}/refinement`)
 
     const stepper = await screen.findByTestId('stage-stepper')
     await waitFor(() => {
       expect(stepperLabels(stepper)).toEqual(['Refinement', 'Spec writing', 'Plan making', 'Execution', 'Review', 'Release'])
     })
-    expect(within(stepper).getByRole('link', { name: /^Spec writing/ })).toHaveAttribute('href', `/projects/${project.id}/specification`)
-    expect(screen.getByRole('link', { name: 'Next stage: Spec writing' })).toHaveAttribute('href', `/projects/${project.id}/specification`)
+    expect(within(stepper).getByRole('link', { name: /^Spec writing/ })).toHaveAttribute('href', `/build/${project.id}/specification`)
+    expect(screen.getByRole('link', { name: 'Next stage: Spec writing' })).toHaveAttribute('href', `/build/${project.id}/specification`)
   })
 
   it('FR308_fallback_while_loading: the hard-coded list shows until the definition arrives', async () => {
@@ -52,7 +52,7 @@ describe('FR-308: the stage stepper reads the SDLC definition', () => {
       }),
     )
     const project = seedProjectAs('owner')
-    await renderRoute(`/projects/${project.id}/refinement`)
+    await renderRoute(`/build/${project.id}/refinement`)
     const stepper = await screen.findByTestId('stage-stepper')
     expect(stepperLabels(stepper)).toEqual(sixStages)
     expect(await screen.findByRole('link', { name: 'Next stage: Specification' })).toBeInTheDocument()
@@ -61,7 +61,7 @@ describe('FR-308: the stage stepper reads the SDLC definition', () => {
   it('FR308_fallback_on_error: a definition that fails to load keeps the hard-coded list', async () => {
     server.use(http.get(DEFINITION_ROUTE, () => problem(404, 'NOT_FOUND', 'The pipeline definition was not found.')))
     const project = seedProjectAs('owner')
-    await renderRoute(`/projects/${project.id}/refinement`)
+    await renderRoute(`/build/${project.id}/refinement`)
     const stepper = await screen.findByTestId('stage-stepper')
     await waitFor(() => {
       expect(stepperLabels(stepper)).toEqual(sixStages)
@@ -72,7 +72,7 @@ describe('FR-308: the stage stepper reads the SDLC definition', () => {
     const project = seedProjectAs('owner', (p) => {
       seedInference(p)
     })
-    await renderRoute(`/projects/${project.id}/analysis`)
+    await renderRoute(`/build/${project.id}/analysis`)
     const stepper = await screen.findByTestId('stage-stepper')
     await waitFor(() => {
       expect(stepperLabels(stepper)).toEqual(['Analysis', ...sixStages])

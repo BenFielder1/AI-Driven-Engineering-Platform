@@ -38,7 +38,7 @@ test('NFR-TEST2, FR-55–FR-66, FR-90, FR-91: 0.1.0 is released live on Vercel, 
   await createVercelConnection(context, 'Fake Vercel')
 
   // FR-5/FR-66/FR-88: the eight-step wizard, from scratch, Local, 0.1.0, no stack (general), strict, Vercel (Fake) deployment.
-  await page.goto('/projects/new')
+  await page.goto('/build/new')
   await expect(page.getByRole('heading', { name: 'Step 1 of 8: Source' })).toBeVisible()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByLabel('Project name').fill(projectName)
@@ -64,9 +64,9 @@ test('NFR-TEST2, FR-55–FR-66, FR-90, FR-91: 0.1.0 is released live on Vercel, 
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Deployment' }).getByText('Vercel', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('button', { name: 'Create build project' }).click()
   await expect(page.getByRole('heading', { level: 1, name: projectName })).toBeVisible()
-  const projectId = /\/projects\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
+  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
   expect(projectId).not.toBe('')
   const created = await apiJson<{ deploymentsEnabled: boolean; developmentVersion: string; releasedVersion: string | null }>(
     context,
@@ -132,7 +132,7 @@ test('NFR-TEST2, FR-55–FR-66, FR-90, FR-91: 0.1.0 is released live on Vercel, 
   await expect(headerBadges(page, projectName)).toContainText('In development 0.2.0')
 
   // FR-70, FR-182: the Repository Analyst's locked codebase summary is on the Analysis page.
-  await page.goto(`/projects/${projectId}/analysis`)
+  await page.goto(`/build/${projectId}/analysis`)
   await expect(page.getByRole('heading', { level: 2, name: 'Analysis', exact: true })).toBeVisible()
   const summary = page.getByRole('region', { name: 'Codebase summary', exact: true })
   await expect(summary.getByText('Locked', { exact: true })).toBeVisible({ timeout: 2 * AGENT_TIMEOUT })
@@ -186,7 +186,7 @@ test('NFR-TEST2, FR-55–FR-66, FR-90, FR-91: 0.1.0 is released live on Vercel, 
   await expect(cycles.getByRole('row')).toHaveCount(3, { timeout: AGENT_TIMEOUT })
 
   // FR-63 (rollback before release): roll back to 0.2.0's Planning checkpoint; only 0.2.0 checkpoints are offered.
-  await page.goto(`/projects/${projectId}/settings/danger`)
+  await page.goto(`/build/${projectId}/settings/danger`)
   await page.getByRole('button', { name: 'Roll back…' }).click()
   const rollback = page.getByRole('alertdialog', { name: 'Roll back the project' })
   const targetSelect = rollback.getByLabel('Checkpoint to restore')
@@ -213,7 +213,7 @@ test('NFR-TEST2, FR-55–FR-66, FR-90, FR-91: 0.1.0 is released live on Vercel, 
 
   // Continue 0.2.0 to the pre-release gate again, then release it on the Release page.
   await drivePlanningToPreRelease(context, projectId)
-  await page.goto(`/projects/${projectId}/release`)
+  await page.goto(`/build/${projectId}/release`)
   await approveStageGate(page, 'Release approval')
   await expect(page.locator('#release').getByText('Released 0.2.0', { exact: true })).toBeVisible({
     timeout: AGENT_TIMEOUT,
@@ -257,7 +257,7 @@ test('NFR-TEST2, FR-55–FR-66, FR-90, FR-91: 0.1.0 is released live on Vercel, 
   await expect(page.getByTestId('read-only-banner')).toBeHidden()
 
   // FR-63, D-V2-3: the released 0.2.0 is closed: the UI says so and the API refuses.
-  await page.goto(`/projects/${projectId}/settings/danger`)
+  await page.goto(`/build/${projectId}/settings/danger`)
   const closed = page.getByRole('button', { name: 'Roll back…' })
   await expect(closed).toHaveAttribute('aria-disabled', 'true')
   await expect(closed).toHaveAccessibleDescription(/Version 0\.2\.0 is released and closed/)
@@ -269,7 +269,7 @@ test('NFR-TEST2, FR-55–FR-66, FR-90, FR-91: 0.1.0 is released live on Vercel, 
 
   // FR-91, FR-151: the Deployments page lists both production deployments; 0.2.0's is current; an earlier one can be
   // promoted (Vercel's and the Fake's wording, FR-150).
-  await page.goto(`/projects/${projectId}/deployments`)
+  await page.goto(`/build/${projectId}/deployments`)
   await page.getByLabel('Environment').selectOption('production')
   const table = page.getByRole('table', { name: /^Deployments, newest first/ })
   await expect(table.getByRole('row')).toHaveCount(3)

@@ -13,9 +13,9 @@ export function signInAsOwner() {
   return signInAs({ email: 'ada@example.com', name: 'Ada Lovelace', systemRole: 'user' })
 }
 
-/** Renders /projects/:id/settings/{tab} and waits for the settings secondary nav. */
+/** Renders /build/:id/settings/{tab} and waits for the settings secondary nav. */
 export async function openSettings(tab: SettingsTab, project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/settings/${tab}`)
+  const utils = await renderRoute(`/build/${project.id}/settings/${tab}`)
   await screen.findByRole('navigation', { name: 'Settings sections' })
   return { ...utils, user: userEvent.setup(), project }
 }

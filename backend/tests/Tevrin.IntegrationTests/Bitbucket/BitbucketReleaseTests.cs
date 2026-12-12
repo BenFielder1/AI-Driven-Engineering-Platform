@@ -139,7 +139,7 @@ public sealed class BitbucketReleaseTests(TevrinApiFactory factory)
             (created.GetProperty("source").GetProperty("branch").GetProperty("name").GetString(), created.GetProperty("destination").GetProperty("branch").GetProperty("name").GetString(),
                 created.GetProperty("draft").GetBoolean(), created.GetProperty("close_source_branch").GetBoolean()));
         Assert.StartsWith($"tevrin/{fixture.Project.Slug}/v0.1.0", bitbucket.Branch, StringComparison.Ordinal);
-        Assert.Contains($"/projects/{id}", created.GetProperty("description").GetString(), StringComparison.Ordinal);
+        Assert.Contains($"/build/{id}", created.GetProperty("description").GetString(), StringComparison.Ordinal);
         Assert.Equal(((int?)3, (string?)BitbucketState.PullRequestUrl), await ProjectApi.WithDbAsync(app, db => db.ReleaseVersions.AsNoTracking().Where(v => v.ProjectId == id).Select(v => new ValueTuple<int?, string?>(v.PullRequestNumber, v.PullRequestUrl)).SingleAsync(Ct)));
 
         await ReleaseFlowTests.ApproveReleaseGateAsync(app, fixture);

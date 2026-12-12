@@ -47,7 +47,7 @@ export function StageRuns({ agent }: { agent: Schemas['AgentKind'] }) {
               <tr key={run.id} className="border-b border-border/40 last:border-b-0">
                 <th scope="row" className="px-2 py-1 text-left font-normal">
                   <Link
-                    to="/projects/$projectId/runs"
+                    to="/build/$projectId/runs"
                     params={{ projectId: project.id }}
                     search={{ run: run.id }}
                     className="text-primary underline"
@@ -81,7 +81,7 @@ export function StageRuns({ agent }: { agent: Schemas['AgentKind'] }) {
       id="stage-runs"
       title="Agent runs"
       actions={
-        <Link to="/projects/$projectId/runs" params={{ projectId: project.id }} search={{ agent }} className="text-sm text-primary underline">
+        <Link to="/build/$projectId/runs" params={{ projectId: project.id }} search={{ agent }} className="text-sm text-primary underline">
           All agent runs
         </Link>
       }

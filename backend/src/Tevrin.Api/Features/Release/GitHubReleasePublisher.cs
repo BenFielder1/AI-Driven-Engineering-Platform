@@ -5,6 +5,7 @@ using Tevrin.Api.Pipelines;
 using Tevrin.Domain.Agents;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Execution;
+using Tevrin.Domain.Projects;
 using Tevrin.Domain.Releases;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Runtime.Jobs;
@@ -19,7 +20,7 @@ namespace Tevrin.Api.Features.Release;
 /// <summary>
 /// FR-64, §4.14: after the tag exists, the GitHub Release for it (<c>POST /repos/{o}/{r}/releases</c>, name = the version)
 /// with Tevrin's notes (<see cref="ReleaseNotes"/>): the version, the spec's "Changes in this version", the plan step titles
-/// with commit links, the review score and a link back to Tevrin (<c>&lt;App:PublicBaseUrl&gt;/projects/&lt;id&gt;/release</c>).
+/// with commit links, the review score and a link back to Tevrin (<c>&lt;App:PublicBaseUrl&gt;/build/&lt;id&gt;/release, FR-528</c>).
 /// Idempotent: a release that already exists for the tag (<c>GET /releases/tags/{tag}</c>) is reused. Local projects have
 /// none. GitHub failing (5xx, unreachable) retries the job (the tag is reused then); GitHub refusing (e.g. no permission) is
 /// logged and the release completes without a GitHub Release; a rate limit waits for the reset.
@@ -135,7 +136,7 @@ public sealed partial class GitHubReleasePublisher(
             repoWebUrl,
             review?.Score,
             review?.ReviewCycle,
-            app.Value.Absolute($"/projects/{release.ProjectId:D}/release"));
+            app.Value.Absolute(BuildProjectPaths.Project(release.ProjectId, "release")));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Created the GitHub Release {Tag} of project {ProjectId}")]

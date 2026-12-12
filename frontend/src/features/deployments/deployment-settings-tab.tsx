@@ -32,7 +32,7 @@ function OriginModelCard({ projectId, origin }: { projectId: string; origin: Dep
         <p className="text-muted-foreground">
           This stack also allows {others.map((o) => originModelLabels[o] ?? o).join(', ')}. Change it in{' '}
           <Link
-            to="/projects/$projectId/settings/$section"
+            to="/build/$projectId/settings/$section"
             params={{ projectId, section: 'stack' }}
             className="font-medium text-primary underline underline-offset-2"
           >

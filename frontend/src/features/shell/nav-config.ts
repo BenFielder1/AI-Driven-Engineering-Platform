@@ -51,7 +51,7 @@ import type { ThemePreference } from '../../lib/theme'
 import { artifactTypeLabels, phaseLabels, phases, type StagePhase } from '../projects/labels'
 import { parseSettingsTab, settingsTabLabels } from '../projects/settings/settings-tabs'
 
-/** Every navigable route path, e.g. `/projects/$projectId/review` (src/lib/app-paths.ts). */
+/** Every navigable route path, e.g. `/build/$projectId/review` (src/lib/app-paths.ts). */
 export type { AppPath }
 export type Phase = Schemas['Phase']
 
@@ -91,9 +91,10 @@ const WORKSPACE: NavSection = {
   items: [
     // FR-206, FR-207: Home is the signed-in landing page (the onboarding checklist, recent projects, unread notifications).
     { key: 'home', label: 'Home', to: '/home', icon: House, exact: true, keywords: ['dashboard', 'start', 'setup', 'checklist'] },
-    { key: 'projects', label: 'Projects', to: '/projects', icon: FolderKanban, keywords: ['list', 'sdlc', 'software'] },
-    // 1.0.0 FR-445: engine projects run a pack (official in PR 2). Apps joins it in PR 5 (FR-476); Marketplace goes before Apps.
+    // 1.0.0 FR-445: engine projects run a pack. FR-529 (D-1.0.0-78): Engine projects come first, then Build projects.
     { key: 'engine-projects', label: 'Engine projects', to: '/engine', icon: Boxes, keywords: ['engine', 'pack', 'pipelines', 'runs', 'coach'] },
+    // FR-527, FR-528: SDLC projects are Build projects, at /build.
+    { key: 'projects', label: 'Build projects', to: '/build', icon: FolderKanban, keywords: ['list', 'sdlc', 'software', 'projects'] },
     // 1.0.0 FR-485: the marketplace of published workflows.
     { key: 'marketplace', label: 'Marketplace', to: '/marketplace', icon: Store, keywords: ['workflows', 'packs', 'browse', 'publish', 'listing'] },
     // 1.0.0 FR-476: developer apps (OAuth clients for the consumer API).
@@ -136,13 +137,13 @@ export function workspaceSections(viewer: NavViewer): NavSection[] {
 
 /** Each lifecycle stage's page (FR-54, FR-55); Analysis (FR-182) has one too. */
 export const stageRoute: Record<Phase, AppPath> = {
-  analysis: '/projects/$projectId/analysis',
-  refinement: '/projects/$projectId/refinement',
-  specification: '/projects/$projectId/specification',
-  planning: '/projects/$projectId/planning',
-  execution: '/projects/$projectId/execution',
-  review: '/projects/$projectId/review',
-  release: '/projects/$projectId/release',
+  analysis: '/build/$projectId/analysis',
+  refinement: '/build/$projectId/refinement',
+  specification: '/build/$projectId/specification',
+  planning: '/build/$projectId/planning',
+  execution: '/build/$projectId/execution',
+  review: '/build/$projectId/review',
+  release: '/build/$projectId/release',
 }
 
 const stageIcon: Record<StagePhase, LucideIcon> = {
@@ -184,7 +185,7 @@ const ANALYSIS_ITEM: NavItem = {
 const DEPLOYMENTS_ITEM: NavItem = {
   key: 'deployments',
   label: 'Deployments',
-  to: '/projects/$projectId/deployments',
+  to: '/build/$projectId/deployments',
   icon: CloudUpload,
   keywords: ['vercel', 'preview', 'production', 'promote', 'redeploy'],
 }
@@ -196,20 +197,20 @@ const DEPLOYMENTS_ITEM: NavItem = {
 const MIGRATIONS_ITEM: NavItem = {
   key: 'migrations',
   label: 'Migrations',
-  to: '/projects/$projectId/migrations',
+  to: '/build/$projectId/migrations',
   icon: DatabaseZap,
   keywords: ['database', 'supabase', 'schema', 'sql'],
 }
 
 const PROJECT: NavSection = {
   key: 'project',
-  label: 'Project',
+  label: 'Build project',
   items: [
-    { key: 'overview', label: 'Overview', to: '/projects/$projectId', icon: LayoutDashboard, exact: true },
-    { key: 'artifacts', label: 'Artifacts', to: '/projects/$projectId/artifacts', icon: FileStack, keywords: ['spec', 'plan', 'versions'] },
-    { key: 'runs', label: 'Agent runs', to: '/projects/$projectId/runs', icon: Bot, keywords: ['tokens', 'llm'] },
-    { key: 'activity', label: 'Activity', to: '/projects/$projectId/activity', icon: Activity, keywords: ['events', 'history', 'audit'] },
-    { key: 'settings', label: 'Settings', to: '/projects/$projectId/settings', icon: Settings, keywords: ['members', 'git', 'llm'] },
+    { key: 'overview', label: 'Overview', to: '/build/$projectId', icon: LayoutDashboard, exact: true },
+    { key: 'artifacts', label: 'Artifacts', to: '/build/$projectId/artifacts', icon: FileStack, keywords: ['spec', 'plan', 'versions'] },
+    { key: 'runs', label: 'Agent runs', to: '/build/$projectId/runs', icon: Bot, keywords: ['tokens', 'llm'] },
+    { key: 'activity', label: 'Activity', to: '/build/$projectId/activity', icon: Activity, keywords: ['events', 'history', 'audit'] },
+    { key: 'settings', label: 'Settings', to: '/build/$projectId/settings', icon: Settings, keywords: ['members', 'git', 'llm'] },
   ],
 }
 
@@ -313,8 +314,8 @@ export function engineProjectSections(options: EngineProjectNavOptions = {}): Na
 
 /** Routes that aren't sidebar items but are in the palette and breadcrumbs. */
 const EXTRA_ITEMS: readonly NavItem[] = [
-  { key: 'new-project', label: 'New project', to: '/projects/new', icon: Plus, keywords: ['create', 'start'] },
   { key: 'new-engine-project', label: 'New engine project', to: '/engine/new', icon: Plus, keywords: ['create', 'engine', 'pack'] },
+  { key: 'new-project', label: 'New build project', to: '/build/new', icon: Plus, keywords: ['create', 'start', 'sdlc'] },
   { key: 'new-app', label: 'New app', to: '/apps/new', icon: Plus, keywords: ['create', 'register', 'oauth', 'developer'] },
   { key: 'account', label: 'Account', to: '/account', icon: User, keywords: ['profile', 'api tokens', 'github'] },
 ]
@@ -329,7 +330,7 @@ export interface PathParams {
   engineProjectId?: string
 }
 
-/** The concrete href of an item, e.g. `/projects/42/review` or `/engine/7/runs`. */
+/** The concrete href of an item, e.g. `/build/42/review` or `/engine/7/runs`. */
 export function hrefFor(item: Pick<NavItem, 'to'>, params: PathParams = {}): string {
   return item.to.replace('$projectId', params.projectId ?? '$projectId').replace('$id', params.engineProjectId ?? '$id')
 }
@@ -343,9 +344,9 @@ export function matchesHref(pathname: string, href: string, exact = false): bool
   return path === href || path.startsWith(`${href}/`)
 }
 
-/** The project id in a `/projects/:id/...` pathname (not `/projects/new`). */
+/** The project id in a `/build/:id/...` pathname (not `/build/new`). */
 export function projectIdFromPath(pathname: string): string | undefined {
-  const match = /^\/projects\/([^/]+)/.exec(pathname)
+  const match = /^\/build\/([^/]+)/.exec(pathname)
   const id = match?.[1]
   return id && id !== 'new' ? decodeURIComponent(id) : undefined
 }
@@ -403,8 +404,8 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
   const found = findNavItem(pathname, viewer)
 
   if (projectId) {
-    const projectHref = `/projects/${encodeURIComponent(projectId)}`
-    crumbs.push({ label: 'Projects', href: '/projects' }, { label: context.projectName ?? 'Project', href: projectHref })
+    const projectHref = `/build/${encodeURIComponent(projectId)}`
+    crumbs.push({ label: 'Build projects', href: '/build' }, { label: context.projectName ?? 'Build project', href: projectHref })
     if (found && found.item.key !== 'overview') {
       const href = hrefFor(found.item, { projectId })
       crumbs.push({ label: found.item.label, href })
@@ -448,7 +449,7 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
       crumbs.push({ label: found.item.label })
     }
   } else if (found?.item.key === 'new-project') {
-    crumbs.push({ label: 'Projects', href: '/projects' }, { label: found.item.label })
+    crumbs.push({ label: 'Build projects', href: '/build' }, { label: found.item.label })
   } else if (found?.item.key === 'new-engine-project') {
     crumbs.push({ label: 'Engine projects', href: '/engine' }, { label: found.item.label })
   } else if (found?.item.key === 'new-app') {
@@ -493,12 +494,12 @@ export interface PaletteEntry {
   keywords: readonly string[]
 }
 
-/** Pages the palette reaches through an action instead (FR-209: Go to Home, New project). */
-const PAGES_WITH_ACTIONS = new Set(['home', 'new-project'])
+/** Pages the palette reaches through an action instead (FR-209: Go to Home; FR-529: New engine project, New build project). */
+const PAGES_WITH_ACTIONS = new Set(['home', 'new-engine-project', 'new-project'])
 
 /**
  * Every page the viewer can go to from ⌘K: the current project's pages first (in project mode), then the workspace.
- * Home and New project are actions (`paletteActions`, FR-209), so they aren't listed twice.
+ * Home, New engine project and New build project are actions (`paletteActions`, FR-209, FR-529), so they aren't listed twice.
  */
 export function paletteEntries(
   viewer: NavViewer,
@@ -560,13 +561,14 @@ export interface PaletteAction {
 }
 
 /** FR-207, FR-209: the new-project wizard with "Import an existing repository" chosen. */
-export const IMPORT_REPOSITORY_HREF = '/projects/new?source=import'
+export const IMPORT_REPOSITORY_HREF = '/build/new?source=import'
 
-/** FR-209: the palette's actions, in order. */
+/** FR-209: the palette's actions, in order (FR-529: New engine project before New build project). */
 export function paletteActions(): PaletteAction[] {
   return [
     { key: 'go-home', label: 'Go to Home', icon: House, keywords: ['dashboard', 'start', 'setup'], run: { type: 'navigate', href: '/home' } },
-    { key: 'new-project', label: 'New project', icon: Plus, keywords: ['create', 'start'], run: { type: 'navigate', href: '/projects/new' } },
+    { key: 'new-engine-project', label: 'New engine project', icon: Plus, keywords: ['create', 'engine', 'pack'], run: { type: 'navigate', href: '/engine/new' } },
+    { key: 'new-project', label: 'New build project', icon: Plus, keywords: ['create', 'start', 'sdlc'], run: { type: 'navigate', href: '/build/new' } },
     {
       key: 'import-repository',
       label: 'Import repository',

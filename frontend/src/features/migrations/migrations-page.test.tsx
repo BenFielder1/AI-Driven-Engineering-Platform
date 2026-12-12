@@ -12,7 +12,7 @@ import { renderRoute } from '../../test/render'
 import { hasSupabaseBaasDatabase } from '../shell/nav-config'
 
 async function openMigrations(project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/migrations`)
+  const utils = await renderRoute(`/build/${project.id}/migrations`)
   await screen.findByRole('heading', { level: 2, name: 'Migrations' })
   return { ...utils, user: userEvent.setup() }
 }
@@ -131,9 +131,9 @@ describe('Migrations nav item (FR-153, SPEC §7)', () => {
     const project = seedWithRuns()
     await openMigrations(project)
     const nav = await screen.findByRole('navigation', { name: 'Project sections' })
-    const list = within(nav).getByRole('list', { name: 'Project' })
+    const list = within(nav).getByRole('list', { name: 'Build project' })
     const link = await within(list).findByRole('link', { name: 'Migrations' })
-    expect(link).toHaveAttribute('href', `/projects/${project.id}/migrations`)
+    expect(link).toHaveAttribute('href', `/build/${project.id}/migrations`)
     expect(link).toHaveAttribute('aria-current', 'page')
   })
 
@@ -141,9 +141,9 @@ describe('Migrations nav item (FR-153, SPEC §7)', () => {
     const project = seedProjectAs('viewer', (p) => {
       seedSupabaseBaas(p)
     })
-    await renderRoute(`/projects/${project.id}/settings`)
+    await renderRoute(`/build/${project.id}/settings`)
     const nav = await screen.findByRole('navigation', { name: 'Project sections' })
-    const list = within(nav).getByRole('list', { name: 'Project' })
+    const list = within(nav).getByRole('list', { name: 'Build project' })
     await within(list).findByRole('link', { name: 'Settings' })
     // Let the deployment settings load (the rule reads them), then the item is still absent.
     await waitFor(() => {

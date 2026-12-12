@@ -127,7 +127,7 @@ export function AnalysisDeploymentSetup() {
       title="Deployment setup"
       actions={
         <Link
-          to="/projects/$projectId/settings/$section"
+          to="/build/$projectId/settings/$section"
           params={{ projectId: project.id, section: 'deployment' }}
           className="text-sm text-primary underline"
         >

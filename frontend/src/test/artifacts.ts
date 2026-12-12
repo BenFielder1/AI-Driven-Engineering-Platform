@@ -36,19 +36,19 @@ export function seedProjectAs(role: ProjectRole, setup?: (p: StoredProject) => v
   return project
 }
 
-/** /projects/:id/artifacts, waiting for the type cards. */
+/** /build/:id/artifacts, waiting for the type cards. */
 export async function openArtifacts(project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/artifacts`)
+  const utils = await renderRoute(`/build/${project.id}/artifacts`)
   await screen.findByRole('list', { name: 'Artifact types' })
   return { ...utils, user: userEvent.setup(), project }
 }
 
 /**
- * /projects/:id/artifacts/:type (optionally at `version`), waiting for the page heading and then for the history and
+ * /build/:id/artifacts/:type (optionally at `version`), waiting for the page heading and then for the history and
  * the shown version to finish loading (no "Loading the …" status left), so tests start from the settled page.
  */
 export async function openArtifact(project: StoredProject, type: Schemas['ArtifactType'], version?: number) {
-  const utils = await renderRoute(`/projects/${project.id}/artifacts/${type}${version ? `?version=${String(version)}` : ''}`)
+  const utils = await renderRoute(`/build/${project.id}/artifacts/${type}${version ? `?version=${String(version)}` : ''}`)
   await screen.findByRole('heading', { level: 2 })
   await waitFor(() => {
     expect(screen.queryByText(/^Loading the /)).not.toBeInTheDocument()

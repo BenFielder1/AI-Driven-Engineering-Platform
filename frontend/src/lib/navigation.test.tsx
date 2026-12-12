@@ -30,65 +30,65 @@ describe('FR-94 navigation adapter: pure helpers', () => {
   })
 
   it('FR-94: interpolates $param and [param] patterns and rejects missing params', () => {
-    expect(interpolatePath('/projects/$projectId/settings/$section', { projectId: 'p 1', section: 'git' })).toBe('/projects/p%201/settings/git')
-    expect(interpolatePath('/projects/[projectId]', { projectId: 'abc' })).toBe('/projects/abc')
-    expect(() => interpolatePath('/projects/$projectId')).toThrow(/projectId/)
+    expect(interpolatePath('/build/$projectId/settings/$section', { projectId: 'p 1', section: 'git' })).toBe('/build/p%201/settings/git')
+    expect(interpolatePath('/build/[projectId]', { projectId: 'abc' })).toBe('/build/abc')
+    expect(() => interpolatePath('/build/$projectId')).toThrow(/projectId/)
   })
 
   it('FR-94: builds hrefs from to/params/search/hash, the current path, updaters and `search: true`', () => {
     const here = at('/admin/runs', { status: 'failed', page: '2' })
-    expect(buildHref({ to: '/projects/$projectId/runs', params: { projectId: 'a' }, search: { run: 'r1' } }, here)).toBe('/projects/a/runs?run=r1')
+    expect(buildHref({ to: '/build/$projectId/runs', params: { projectId: 'a' }, search: { run: 'r1' } }, here)).toBe('/build/a/runs?run=r1')
     expect(buildHref({ search: { status: 'ok' } }, here)).toBe('/admin/runs?status=ok')
     expect(buildHref({ to: '.', search: (prev) => ({ ...prev, page: undefined }) }, here)).toBe('/admin/runs?status=failed')
     expect(buildHref({ search: true }, here)).toBe('/admin/runs?status=failed&page=2')
-    expect(buildHref({ to: '/projects/$projectId', params: { projectId: 'a' }, hash: 'pending-gate-1' }, here)).toBe('/projects/a#pending-gate-1')
+    expect(buildHref({ to: '/build/$projectId', params: { projectId: 'a' }, hash: 'pending-gate-1' }, here)).toBe('/build/a#pending-gate-1')
     expect(buildHref({ href: '/login?returnUrl=%2Faccount' }, here)).toBe('/login?returnUrl=%2Faccount')
   })
 
   it('FR-62: ?release= is kept across project pages unless the link sets it (retainSearchParams parity)', () => {
-    const here = at('/projects/a/review', { release: '1.1.0', cycle: '2' })
-    expect(buildHref({ to: '/projects/$projectId/runs', params: { projectId: 'a' } }, here)).toBe('/projects/a/runs?release=1.1.0')
-    expect(buildHref({ to: '/projects/$projectId', params: { projectId: 'b' }, search: { release: undefined } }, here)).toBe('/projects/b')
-    expect(buildHref({ href: '/projects/a/execution' }, here)).toBe('/projects/a/execution?release=1.1.0')
-    expect(buildHref({ to: '/projects' }, here)).toBe('/projects')
-    expect(buildHref({ to: '/projects/new' }, here)).toBe('/projects/new')
+    const here = at('/build/a/review', { release: '1.1.0', cycle: '2' })
+    expect(buildHref({ to: '/build/$projectId/runs', params: { projectId: 'a' } }, here)).toBe('/build/a/runs?release=1.1.0')
+    expect(buildHref({ to: '/build/$projectId', params: { projectId: 'b' }, search: { release: undefined } }, here)).toBe('/build/b')
+    expect(buildHref({ href: '/build/a/execution' }, here)).toBe('/build/a/execution?release=1.1.0')
+    expect(buildHref({ to: '/build' }, here)).toBe('/build')
+    expect(buildHref({ to: '/build/new' }, here)).toBe('/build/new')
   })
 
   it('FR-94: matches paths exactly or fuzzily, with decoded params', () => {
-    expect(matchPath('/projects/$projectId', '/projects/a%20b')).toEqual({ projectId: 'a b' })
-    expect(matchPath('/projects/$projectId', '/projects/a/runs')).toBeNull()
-    expect(matchPath('/projects/$projectId', '/projects/a/runs', { fuzzy: true })).toEqual({ projectId: 'a' })
+    expect(matchPath('/build/$projectId', '/build/a%20b')).toEqual({ projectId: 'a b' })
+    expect(matchPath('/build/$projectId', '/build/a/runs')).toBeNull()
+    expect(matchPath('/build/$projectId', '/build/a/runs', { fuzzy: true })).toEqual({ projectId: 'a' })
   })
 
   it('FR-94: active links follow TanStack (prefix by default, exact on request, search as a subset)', () => {
-    expect(isActiveHref(at('/projects/a/runs'), '/projects')).toBe(true)
-    expect(isActiveHref(at('/projects/a/runs'), '/projects', { exact: true })).toBe(false)
-    expect(isActiveHref(at('/projectsx'), '/projects')).toBe(false)
+    expect(isActiveHref(at('/build/a/runs'), '/build')).toBe(true)
+    expect(isActiveHref(at('/build/a/runs'), '/build', { exact: true })).toBe(false)
+    expect(isActiveHref(at('/buildx'), '/build')).toBe(false)
     expect(isActiveHref(at('/notifications', { unread: 'true' }), '/notifications?unread=true')).toBe(true)
     expect(isActiveHref(at('/notifications'), '/notifications?unread=true')).toBe(false)
     expect(isActiveHref(at('/notifications'), '/notifications?unread=true', { includeSearch: false })).toBe(true)
   })
 
   it('FR-94: includeHash makes a link active only when the hash matches too (TanStack semantics)', () => {
-    const withHash = (hash: string) => ({ ...at('/projects/a'), hash })
-    expect(isActiveHref(withHash(''), '/projects/a#stage-gates', { exact: true })).toBe(true)
-    expect(isActiveHref(withHash(''), '/projects/a#stage-gates', { exact: true, includeHash: true })).toBe(false)
-    expect(isActiveHref(withHash('#stage-gates'), '/projects/a#stage-gates', { exact: true, includeHash: true })).toBe(true)
-    expect(isActiveHref(withHash('stage-gates'), '/projects/a#stage-gates', { includeHash: true })).toBe(true)
-    expect(isActiveHref(withHash('#other'), '/projects/a#stage-gates', { includeHash: true })).toBe(false)
-    expect(isActiveHref(withHash('#other'), '/projects/a', { includeHash: true })).toBe(false)
-    expect(isActiveHref(withHash(''), '/projects/a', { includeHash: true })).toBe(true)
+    const withHash = (hash: string) => ({ ...at('/build/a'), hash })
+    expect(isActiveHref(withHash(''), '/build/a#stage-gates', { exact: true })).toBe(true)
+    expect(isActiveHref(withHash(''), '/build/a#stage-gates', { exact: true, includeHash: true })).toBe(false)
+    expect(isActiveHref(withHash('#stage-gates'), '/build/a#stage-gates', { exact: true, includeHash: true })).toBe(true)
+    expect(isActiveHref(withHash('stage-gates'), '/build/a#stage-gates', { includeHash: true })).toBe(true)
+    expect(isActiveHref(withHash('#other'), '/build/a#stage-gates', { includeHash: true })).toBe(false)
+    expect(isActiveHref(withHash('#other'), '/build/a', { includeHash: true })).toBe(false)
+    expect(isActiveHref(withHash(''), '/build/a', { includeHash: true })).toBe(true)
   })
 
   it('FR-94: a Link with includeHash becomes active once the URL carries its hash', async () => {
     const { router } = renderWithProviders(
-      <Link to="/projects/$projectId" params={{ projectId: 'a' }} hash="stage-gates" activeOptions={{ exact: true, includeHash: true }}>
+      <Link to="/build/$projectId" params={{ projectId: 'a' }} hash="stage-gates" activeOptions={{ exact: true, includeHash: true }}>
         Review the gate
       </Link>,
-      { url: '/projects/a' },
+      { url: '/build/a' },
     )
     const link = screen.getByRole('link', { name: 'Review the gate' })
-    expect(link).toHaveAttribute('href', '/projects/a#stage-gates')
+    expect(link).toHaveAttribute('href', '/build/a#stage-gates')
     expect(link).not.toHaveAttribute('aria-current')
 
     await userEvent.setup().click(link)
@@ -136,10 +136,10 @@ describe('FR-94 navigation adapter: components and hooks', () => {
 
   it('FR-94: an explicit aria-current wins over the automatic one', () => {
     renderWithProviders(
-      <Link to="/projects" aria-current={undefined}>
+      <Link to="/build" aria-current={undefined}>
         Projects
       </Link>,
-      { url: '/projects' },
+      { url: '/build' },
     )
     expect(screen.getByRole('link', { name: 'Projects' })).not.toHaveAttribute('aria-current')
   })
@@ -180,7 +180,7 @@ describe('FR-94 navigation adapter: components and hooks', () => {
           <button
             type="button"
             onClick={() => {
-              void navigate({ to: '/projects/$projectId', params: { projectId: 'p1' } }).then(() => {
+              void navigate({ to: '/build/$projectId', params: { projectId: 'p1' } }).then(() => {
                 setSettled(true)
               })
             }}
@@ -192,19 +192,19 @@ describe('FR-94 navigation adapter: components and hooks', () => {
         </>
       )
     }
-    const { router } = renderWithProviders(<Nav />, { url: '/projects' })
+    const { router } = renderWithProviders(<Nav />, { url: '/build' })
     await userEvent.click(screen.getByRole('button', { name: 'Go' }))
     expect(await screen.findByText('settled')).toBeInTheDocument()
-    expect(router.href).toBe('/projects/p1')
-    expect(screen.getByTestId('href')).toHaveTextContent('/projects/p1')
+    expect(router.href).toBe('/build/p1')
+    expect(screen.getByTestId('href')).toHaveTextContent('/build/p1')
   })
 
   it('FR-94: <Navigate replace> redirects on mount', async () => {
-    const { router } = renderWithProviders(<Navigate to="/projects/$projectId/settings/$section" params={{ projectId: 'p', section: 'general' }} replace />, {
-      url: '/projects/p/settings',
+    const { router } = renderWithProviders(<Navigate to="/build/$projectId/settings/$section" params={{ projectId: 'p', section: 'general' }} replace />, {
+      url: '/build/p/settings',
     })
     await waitFor(() => {
-      expect(router.href).toBe('/projects/p/settings/general')
+      expect(router.href).toBe('/build/p/settings/general')
     })
     expect(router.calls.at(-1)?.type).toBe('replace')
   })

@@ -38,7 +38,7 @@ function PullRequestSummaryLine({ projectId, pr }: { projectId: string; pr: Pull
       <BranchPair pr={pr} />
       {pr.url === null && (
         <Link
-          to="/projects/$projectId/execution"
+          to="/build/$projectId/execution"
           params={{ projectId }}
           hash="pull-request"
           className="text-primary underline"
@@ -152,7 +152,7 @@ export function LifecycleCard({
         {linkAction && <NextActionButton projectId={projectId} action={linkAction} />}
         {state.phase === 'refinement' && linkAction?.key !== 'refine' && (
           <Link
-            to="/projects/$projectId/refinement"
+            to="/build/$projectId/refinement"
             params={{ projectId }}
             className={buttonClasses(canAdvance && !linkAction ? 'primary' : 'secondary')}
           >

@@ -21,7 +21,7 @@ test('FR-169, FR-170, FR-171, FR-172: tracker items picked in the wizard become 
   await createLinearConnection(context)
   const name = `E2E Tracker import ${String(Date.now())}`
 
-  await page.goto('/projects/new')
+  await page.goto('/build/new')
   await expect(page.getByRole('heading', { name: 'Step 1 of 8: Source' })).toBeVisible()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Step 2 of 8: Project idea' })).toBeVisible()
@@ -67,13 +67,13 @@ test('FR-169, FR-170, FR-171, FR-172: tracker items picked in the wizard become 
   await expect(page.getByRole('heading', { name: 'Step 7 of 8: Deployment' })).toBeVisible()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
-  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('button', { name: 'Create build project' }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-  const projectId = /\/projects\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
+  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
   expect(projectId).not.toBe('')
 
   // FR-170: the import job writes the locked `source_items` v1; Refinement's Source items panel lists the two items.
-  await page.goto(`/projects/${projectId}/refinement`)
+  await page.goto(`/build/${projectId}/refinement`)
   const sources = page.getByRole('region', { name: 'Source items', exact: true })
   const imported = sources.getByRole('listitem', { name: 'Linear import, Imported' })
   await expect(imported).toBeVisible({ timeout: AGENT_TIMEOUT })
@@ -94,7 +94,7 @@ test('FR-169, FR-170, FR-171, FR-172: tracker items picked in the wizard become 
   expect(refinement[0]?.inputArtifacts).toContainEqual({ type: 'source_items', version: 1 })
 
   // The same, as the run's detail sheet shows it.
-  await page.goto(`/projects/${projectId}/runs`)
+  await page.goto(`/build/${projectId}/runs`)
   await expect(page.getByRole('heading', { level: 2, name: 'Agent runs' })).toBeVisible()
   await page.getByLabel('Agent', { exact: true }).selectOption({ label: 'Idea refinement' })
   await page.getByRole('button', { name: /^Idea refinement run, started / }).first().click()

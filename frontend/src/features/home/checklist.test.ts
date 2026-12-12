@@ -58,7 +58,7 @@ describe('FR-207 / §4.30: onboarding checklist', () => {
     expect(checklist(noGit, llm(0), [], []).items.map((i) => i.href)).toEqual([
       '/connections',
       '/connections',
-      '/projects/new',
+      '/build/new',
       '/connections',
     ])
   })

@@ -60,12 +60,12 @@ async function expandAll(toggles: Locator) {
  * connections.
  */
 export function lifecycleTargets(fixture: () => A11yFixture): A11yTarget[] {
-  const project = (path: string) => () => `/projects/${fixture().projectId}${path}`
+  const project = (path: string) => () => `/build/${fixture().projectId}${path}`
   return [
     ...WIZARD_STEPS.map(
       (title, i): A11yTarget => ({
         name: `wizard step ${String(i + 1)} of 8 (${title})`,
-        path: () => '/projects/new',
+        path: () => '/build/new',
         signedIn: true,
         ready: (p) => stepHeading(p, 1),
         prepare: (p) => wizardTo(p, i + 1),

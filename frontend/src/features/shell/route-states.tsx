@@ -23,8 +23,8 @@ export function NotFoundView({ inShell = false }: { inShell?: boolean }) {
     <Frame inShell={inShell}>
       <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
       <p className="mt-2 text-muted-foreground">The page you&apos;re looking for doesn&apos;t exist.</p>
-      <Link to="/projects" className={buttonClasses('secondary', 'mt-4')}>
-        Go to projects
+      <Link to="/build" className={buttonClasses('secondary', 'mt-4')}>
+        Go to build projects
       </Link>
     </Frame>
   )

@@ -44,7 +44,7 @@ export const integrationContextMessages = {
   },
   /** POST /api/projects (FR-86): a github_app repo needs push access for the caller; FR-73 import versions. */
   createProject: {
-    FORBIDDEN: "You need write access to this repository on GitHub to create a project on it. Pick another repository.",
+    FORBIDDEN: "You need write access to this repository on GitHub to create a build project on it. Pick another repository.",
     VERSION_INVALID:
       "Enter a version as MAJOR.MINOR.PATCH with an optional -prerelease, for example 1.2.0 or 2.0.0-beta.1.",
     VERSION_NOT_GREATER: "The version to develop must be greater than the currently released version.",

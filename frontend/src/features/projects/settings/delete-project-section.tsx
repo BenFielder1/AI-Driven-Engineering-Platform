@@ -13,7 +13,7 @@ import { projectKeys, useDeleteProject, type Project } from '../projects-api'
  * Delete with typed-name confirmation (FR-7, SPEC §7), shared by an SDLC project's Danger zone and an engine project's
  * (FR-442). After the delete, `afterDelete` (the project's list) opens.
  */
-export function DeleteProjectSection({ project, afterDelete }: { project: Project; afterDelete: '/projects' | '/engine' }) {
+export function DeleteProjectSection({ project, afterDelete }: { project: Project; afterDelete: '/build' | '/engine' }) {
   const del = useDeleteProject(project.id)
   const navigate = useNavigate()
   const queryClient = useQueryClient()

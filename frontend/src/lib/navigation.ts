@@ -31,7 +31,7 @@ export type SearchOption = SearchInput | ((prev: RawSearch) => SearchInput) | tr
 export type RouteParams = Readonly<Record<string, string | number>>
 
 export interface NavigateOptions {
-  /** Pattern (`/projects/$projectId`, `/projects/[projectId]`) or path. Omitted or `'.'`: the current path. */
+  /** Pattern (`/build/$projectId`, `/build/[projectId]`) or path. Omitted or `'.'`: the current path. */
   to?: string
   /** A concrete path + search + hash (TanStack `navigate({ href })`). Takes precedence over `to`/`search`/`hash`. */
   href?: string
@@ -55,10 +55,10 @@ export interface AppLocation {
 
 /**
  * Search params kept across navigation to matching paths unless the destination sets the key itself (even to
- * `undefined`). 0.2.0: `retainSearchParams(['release'])` on /projects/$projectId (FR-62).
+ * `undefined`). 0.2.0: `retainSearchParams(['release'])` on /build/$projectId (FR-62).
  */
 export const retainedSearchParams: readonly { path: RegExp; keys: readonly string[] }[] = [
-  { path: /^\/projects\/(?!new(?:\/|$))[^/]+(?:\/|$)/, keys: ['release'] },
+  { path: /^\/build\/(?!new(?:\/|$))[^/]+(?:\/|$)/, keys: ['release'] },
 ]
 
 // ---------------------------------------------------------------------------------------------------------------------

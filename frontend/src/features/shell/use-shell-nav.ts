@@ -12,7 +12,7 @@ import { stageStatuses, type StageStatus } from './stage-states'
 export interface ShellNav {
   pathname: string
   viewer: NavViewer
-  /** Set inside /projects/:id (project mode, FR-54). */
+  /** Set inside /build/:id (project mode, FR-54). */
   projectId: string | undefined
   /** The project's name once loaded (shared cache with the project layout). */
   projectName: string | undefined

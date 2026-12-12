@@ -180,7 +180,7 @@ public sealed class ApprovalLinkTests(TevrinApiFactory factory)
         }
 
         var inApp = Assert.Single(await NotificationJobs.InAppAsync(App, fixture.Project.Id));
-        Assert.Equal($"/projects/{fixture.Project.Id}", inApp.Link);
+        Assert.Equal($"/build/{fixture.Project.Id}", inApp.Link);
         Assert.DoesNotContain("/approvals/", inApp.Link + inApp.Body + inApp.Title, StringComparison.Ordinal);
         var nonceText = approve[33..];
         var stored = await ProjectApi.WithDbAsync(App, db => db.Notifications.AnyAsync(n => n.Link.Contains(nonceText) || n.Body.Contains(nonceText), Ct));
@@ -208,7 +208,7 @@ public sealed class ApprovalLinkTests(TevrinApiFactory factory)
         Assert.Empty(await NotificationScenario.LinksAsync(test.Factory, gate.Id));
         var message = Assert.Single(test.Http.To(slack));
         Assert.DoesNotContain("/approvals/", message.Text, StringComparison.Ordinal);
-        Assert.Contains($"/projects/{id}", message.Text, StringComparison.Ordinal);
+        Assert.Contains($"/build/{id}", message.Text, StringComparison.Ordinal);
     }
 
     [Fact]

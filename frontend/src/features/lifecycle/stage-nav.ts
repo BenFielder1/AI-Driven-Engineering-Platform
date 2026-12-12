@@ -19,8 +19,8 @@ export function adjacentStages(
   return { previous: order[index - 1] ?? null, next: order[index + 1] ?? null }
 }
 
-/** The stage page `pathname` shows (`/projects/:id/<stage>`, including Analysis), if any. */
+/** The stage page `pathname` shows (`/build/:id/<stage>`, including Analysis), if any. */
 export function stageFromPath(pathname: string): Phase | undefined {
-  const segment = /^\/projects\/[^/]+\/([^/?#]+)/.exec(pathname)?.[1]
+  const segment = /^\/build\/[^/]+\/([^/?#]+)/.exec(pathname)?.[1]
   return allPhases.find((p) => p === segment)
 }

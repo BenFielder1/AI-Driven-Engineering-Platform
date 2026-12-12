@@ -99,8 +99,8 @@ describe('FR-197 no AIDE in the rendered app', () => {
   })
 
   it.each([
-    '/projects',
-    '/projects/new',
+    '/build',
+    '/build/new',
     '/account',
     '/account/connections',
     '/connections',
@@ -137,10 +137,10 @@ describe('FR-197 no AIDE in the rendered app', () => {
     '/runs',
     '/settings',
     '/settings/git',
-  ])('FR197_project_page /projects/:id%s has no AIDE', async (suffix) => {
+  ])('FR197_project_page /build/:id%s has no AIDE', async (suffix) => {
     signInAs({ systemRole: 'admin' })
     const project = seedProject()
-    await renderRoute(`/projects/${project.id}${suffix}`)
+    await renderRoute(`/build/${project.id}${suffix}`)
     await settle()
 
     expectTevrinTitle()
@@ -149,7 +149,7 @@ describe('FR-197 no AIDE in the rendered app', () => {
 
   it('FR197_shell: the sidebar lockup, footer and navigation drawer say Tevrin', async () => {
     signInAs()
-    await renderRoute('/projects')
+    await renderRoute('/build')
     await settle()
 
     expect(screen.getByRole('link', { name: 'Tevrin home' })).toBeInTheDocument()

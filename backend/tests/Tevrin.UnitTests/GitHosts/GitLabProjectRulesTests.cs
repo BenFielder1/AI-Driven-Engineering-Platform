@@ -226,7 +226,7 @@ public class GitLabProjectRulesTests
         Assert.Equal(RecipientScope.Owners, NotificationRules.Recipients(NotificationType.GitBindingCleared));
         Assert.Equal("git_binding_cleared", NotificationType.GitBindingCleared.ToWire());
         Assert.Contains(NotificationType.GitBindingCleared, NotificationRules.ChannelTypes);
-        Assert.Equal($"/projects/{project}/settings/git", NotificationRules.LinkPath(NotificationType.GitBindingCleared, project));
+        Assert.Equal($"/build/{project}/settings/git", NotificationRules.LinkPath(NotificationType.GitBindingCleared, project));
 
         var text = NotificationMessages.Compose(new NotificationFacts(NotificationType.GitBindingCleared, "Todo") { Provider = "gitlab", Reason = "member_removed" });
         Assert.Equal("Todo: GitLab connection unbound", text.Title);

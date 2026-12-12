@@ -140,7 +140,7 @@ describe('Admin events (FR-51)', () => {
     expect(within(failed).getByText('Failure')).toBeInTheDocument()
     // FR-197, FR-198: the system actor's display name is Tevrin.
     expect(within(failed).getByText('Tevrin (system)')).toBeInTheDocument()
-    expect(within(failed).getByRole('link', { name: 'Inventory tracker' })).toHaveAttribute('href', `/projects/${a.id}`)
+    expect(within(failed).getByRole('link', { name: 'Inventory tracker' })).toHaveAttribute('href', `/build/${a.id}`)
     expect(within(approved).getByText('Artifacts')).toBeInTheDocument()
   })
 
@@ -291,7 +291,7 @@ describe('Admin agent runs (FR-51, FR-23)', () => {
     expect(within(drawer).getByRole('button', { name: 'Close' })).toHaveFocus()
     expect(within(drawer).getByRole('link', { name: 'Open in the project’s runs' })).toHaveAttribute(
       'href',
-      `/projects/${a.id}/runs?run=${detail.id}`,
+      `/build/${a.id}/runs?run=${detail.id}`,
     )
     expect(await within(drawer).findByLabelText('Run output')).toHaveTextContent(/Inventory tracker: technical specification/)
 

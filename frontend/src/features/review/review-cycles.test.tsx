@@ -9,7 +9,7 @@ import { seedProjectAs } from '../../test/artifacts'
 import { renderRoute } from '../../test/render'
 
 async function openReview(project: StoredProject, search = '') {
-  const utils = await renderRoute(`/projects/${project.id}/review${search}`)
+  const utils = await renderRoute(`/build/${project.id}/review${search}`)
   await screen.findByRole('heading', { level: 2, name: 'Review' })
   await screen.findByRole('region', { name: /^Review cycles/ })
   return { ...utils, user: userEvent.setup() }
@@ -121,7 +121,7 @@ describe('Review cycles (FR-56)', () => {
     expect(within(report).getByText('Why it escalated: Compliance score below 0.75.')).toBeInTheDocument()
     expect(within(report).getByRole('link', { name: 'See the execution run it produced' })).toHaveAttribute(
       'href',
-      `/projects/${project.id}/execution#run-${planId}`,
+      `/build/${project.id}/execution#run-${planId}`,
     )
     const deterministic = screen.getByRole('region', { name: 'Deterministic findings (1)' })
     expect(deterministic).toHaveTextContent('Secret in source')

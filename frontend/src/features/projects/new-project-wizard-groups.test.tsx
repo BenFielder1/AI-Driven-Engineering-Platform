@@ -45,7 +45,7 @@ async function toDeployment({ frontend = 'React + Vite', backend = 'ASP.NET Core
   for (const provider of ['railway', 'render', 'vercel', 'netlify'] as const) {
     seedPlatformConnection({ userId: me.id, provider, label: `${provider} key`, token: `tok_${provider}1111` })
   }
-  await renderRoute('/projects/new')
+  await renderRoute('/build/new')
   const user = userEvent.setup()
   await stepHeading(/Step 1 of 8: Source/)
   await next(user)
@@ -142,7 +142,7 @@ describe('Wizard → deployment groups: §4.28 worked examples (FR-188, FR-189)'
     await settled()
     await next(user)
     await stepHeading(/Step 8 of 8/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Storefront' })
     const body = requests('POST', '/api/projects')[0]?.body as { stack: { deploy: { separateParts: string[] } } }
     expect([...body.stack.deploy.separateParts].sort()).toEqual(['backend', 'database', 'frontend'])
@@ -164,7 +164,7 @@ describe('Wizard → deployment groups: §4.28 worked examples (FR-188, FR-189)'
     await settled()
     await next(user)
     await stepHeading(/Step 8 of 8/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Storefront' })
     expect(requests('POST', '/api/projects')[0]?.body).not.toMatchObject({ stack: { originModel: 'same-origin' } })
   })
@@ -205,7 +205,7 @@ describe('Wizard → setting up a group after create (FR-188, FR-190)', () => {
     await next(user)
     await stepHeading(/Step 8 of 8/)
     expect(screen.getByRole('region', { name: 'Deployment' })).toHaveTextContent('New project storefront')
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Storefront' })
 
     expect(requests('PUT', '/groups/railway')[0]?.body).toEqual({ connectionId: expect.any(String) as string, create: { name: 'storefront' } })
@@ -231,7 +231,7 @@ describe('Wizard → setting up a group after create (FR-188, FR-190)', () => {
     await user.selectOptions(frontend, 'projects_1:svc_web')
     await next(user)
     await stepHeading(/Step 8 of 8/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Storefront' })
 
     expect(requests('PUT', '/groups/railway')[0]?.body).toEqual({
@@ -259,7 +259,7 @@ describe('Wizard → setting up a group after create (FR-188, FR-190)', () => {
     await user.selectOptions(await within(preview).findByLabelText('Render connection'), within(preview).getByRole('option', { name: /render key/ }))
     await next(user)
     await stepHeading(/Step 8 of 8/)
-    await user.click(screen.getByRole('button', { name: 'Create project' }))
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
     await screen.findByRole('heading', { level: 1, name: 'Storefront' })
 
     expect(requests('PUT', '/groups/render')).toHaveLength(0)

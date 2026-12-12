@@ -19,10 +19,10 @@ test('FR207_home: a newly registered user lands on /home and sees the Get set up
   await expect(checklist).toBeVisible()
   await expect(checklist.getByTestId('checklist-progress')).toHaveText('0/4 done')
 
-  // Recent projects is empty for a new user, with the create and import actions.
-  const recent = page.getByRole('region', { name: 'Recent projects' })
-  await expect(recent.getByRole('heading', { name: 'No projects yet' })).toBeVisible()
-  await expect(recent.getByRole('link', { name: 'Create project' })).toBeVisible()
+  // FR-527: Recent build projects is empty for a new user, with the create and import actions.
+  const recent = page.getByRole('region', { name: 'Recent build projects' })
+  await expect(recent.getByRole('heading', { name: 'No build projects yet' })).toBeVisible()
+  await expect(recent.getByRole('link', { name: 'Create build project' })).toBeVisible()
 })
 
 test('FR207_home: /home signed out redirects to /login?returnUrl=%2Fhome, and signing in returns there', async ({ page, browser }) => {
@@ -53,8 +53,8 @@ test('FR206_shell, FR209_palette: Home in the sidebar, theme and Docs in the use
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await registerViaApi(context, 'shell')
-  await page.goto('/projects')
-  await expect(page.getByRole('heading', { level: 1, name: 'Projects', exact: true })).toBeVisible()
+  await page.goto('/build')
+  await expect(page.getByRole('heading', { level: 1, name: 'Build projects', exact: true })).toBeVisible()
 
   // FR-206: the Home item goes to /home and becomes the current page.
   const sidebar = page.getByRole('complementary', { name: 'Sidebar' })
@@ -81,13 +81,13 @@ test('FR206_shell, FR209_palette: Home in the sidebar, theme and Docs in the use
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
 
-  // FR-209: the palette's actions. "New project" navigates; Switch theme applies at once.
-  await page.goto('/projects')
-  await expect(page.getByRole('heading', { level: 1, name: 'Projects', exact: true })).toBeVisible()
+  // FR-209: the palette's actions. "New build project" navigates; Switch theme applies at once.
+  await page.goto('/build')
+  await expect(page.getByRole('heading', { level: 1, name: 'Build projects', exact: true })).toBeVisible()
   await sidebar.getByRole('button', { name: 'Search pages' }).click()
   const palette = page.getByRole('dialog', { name: 'Command palette' })
   await expect(palette).toBeVisible()
-  for (const action of ['Go to Home', 'New project', 'Import repository', 'Switch theme: Light', 'Switch theme: Dark', 'Switch theme: System']) {
+  for (const action of ['Go to Home', 'New engine project', 'New build project', 'Import repository', 'Switch theme: Light', 'Switch theme: Dark', 'Switch theme: System']) {
     await expect(palette.getByRole('option', { name: action, exact: true })).toBeVisible()
   }
   await expect(palette.getByRole('option', { name: /^Open docs/ })).toBeVisible()

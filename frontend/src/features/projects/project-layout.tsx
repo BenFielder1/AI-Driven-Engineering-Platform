@@ -28,16 +28,16 @@ import { checkpointLabel } from '../versions/version-label'
 import { useProject, useProjectState, type Project } from './projects-api'
 
 function ProjectNotFound() {
-  useDocumentTitle('Project not found')
+  useDocumentTitle('Build project not found')
   return (
     <EmptyState
       variant="no_data"
       headingLevel={1}
-      title="Project not found"
-      description="It may have been deleted, or you may not be a member. Ask a project Owner to add you."
+      title="Build project not found"
+      description="It may have been deleted, or you may not be a member. Ask a build project Owner to add you."
       action={
-        <Link to="/projects" className={buttonClasses('secondary')}>
-          Back to projects
+        <Link to="/build" className={buttonClasses('secondary')}>
+          Back to build projects
         </Link>
       }
       className="my-6"
@@ -99,12 +99,12 @@ function ProjectHeader({
 }
 
 /**
- * /projects/:id layout: loads the project, shows its header (FR-54) and handles 403/404. The section links live in
+ * /build/:id layout: loads the project, shows its header (FR-54) and handles 403/404. The section links live in
  * the sidebar project mode; the live indicator sits in the shell header.
  */
 export function ProjectLayout({ projectId, children }: { projectId: string; children: ReactNode }) {
   const project = useProject(projectId)
-  const onOverview = useMatchRoute()({ to: '/projects/$projectId', params: { projectId } })
+  const onOverview = useMatchRoute()({ to: '/build/$projectId', params: { projectId } })
   const view = useSelectedReleaseVersion(projectId, project.data?.releaseVersionId ?? null)
   const pathname = usePathname()
   // Settings aren't per release version: they stay editable and carry no banner.
@@ -118,7 +118,7 @@ export function ProjectLayout({ projectId, children }: { projectId: string; chil
       return <ProjectNotFound />
     }
     if (isApiError(project.error, 'FORBIDDEN')) {
-      return <ForbiddenState>You aren&apos;t a member of this project. Ask a project Owner to add you.</ForbiddenState>
+      return <ForbiddenState>You aren&apos;t a member of this project. Ask a build project Owner to add you.</ForbiddenState>
     }
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} title="The project couldn't load" />
   }

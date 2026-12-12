@@ -1,7 +1,7 @@
 import { allPhases, statuses } from './labels'
 import type { Phase, ProjectSortBy, ProjectStatus, SortOrder } from './projects-api'
 
-/** /projects search params (FR-6). Defaults are omitted from the URL. */
+/** /build search params (FR-6). Defaults are omitted from the URL. */
 export interface ProjectsSearch {
   search?: string
   phase?: Phase

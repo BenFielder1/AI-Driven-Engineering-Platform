@@ -52,7 +52,7 @@ test('S8_FR129: the migrated preset demo keeps its retired preset as history and
   const stack = await projectStack(context, projectId)
   expect(stack.legacyPreset?.label).toBe(legacyLabel)
   expect(stack.composition?.frontend).toMatchObject({ pack: 'fe-nextjs', path: '.' })
-  await page.goto(`/projects/${projectId}/settings/stack`)
+  await page.goto(`/build/${projectId}/settings/stack`)
   await expect(page.getByTestId('legacy-preset')).toHaveText(legacyLabel)
   await expect(page.getByRole('status').filter({ hasText: /^Loading/ })).toHaveCount(0)
   const scan = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()
@@ -88,7 +88,7 @@ test('S8_FR129: the migrated preset demo keeps its retired preset as history and
   await waitForGateOrEscalation(context, projectId, 'pre_release', 4 * AGENT_TIMEOUT)
 
   // FR-64: released on the Release page, tagged with the initial version; the preset is still its history.
-  await page.goto(`/projects/${projectId}`)
+  await page.goto(`/build/${projectId}`)
   await openStage(page, 'Release')
   await approveStageGate(page, 'Release approval')
   await expect

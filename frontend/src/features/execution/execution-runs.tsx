@@ -85,7 +85,7 @@ function AttemptItem({ projectId, attempt }: { projectId: string; attempt: StepA
           <div className="flex gap-1">
             <dt className="text-muted-foreground">Agent run</dt>
             <dd>
-              <Link to="/projects/$projectId/runs" params={{ projectId }} search={{ run: run.id }} className="text-primary underline">
+              <Link to="/build/$projectId/runs" params={{ projectId }} search={{ run: run.id }} className="text-primary underline">
                 Details{' '}<span className="sr-only">of the agent run for attempt {attempt.attempt}</span>
               </Link>
             </dd>
@@ -270,7 +270,7 @@ function ReportLink({ cycle, reportId }: { cycle: number; reportId: string }) {
   const { project } = useProjectAccess()
   return (
     <Link
-      to="/projects/$projectId/review"
+      to="/build/$projectId/review"
       params={{ projectId: project.id }}
       search={{ cycle, report: reportId }}
       className="self-start text-sm text-primary underline"

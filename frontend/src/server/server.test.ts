@@ -41,7 +41,7 @@ describe('FR-99 security headers', () => {
     expect(pageSecurityHeaders('n', false, '/_next/static/chunks/app-1a2b.js')['Cache-Control']).toBe('public, max-age=31536000, immutable')
     expect(cacheControlFor('/_next/static/media/font.woff2', false)).toBe('public, max-age=31536000, immutable')
     expect(cacheControlFor('/_next/static/chunks/app.js', true)).toBe('no-cache')
-    expect(cacheControlFor('/projects?x=/_next/static/', false)).toBe('no-cache')
+    expect(cacheControlFor('/build?x=/_next/static/', false)).toBe('no-cache')
     expect(cacheControlFor('/favicon.svg', false)).toBe('no-cache')
     expect(cacheControlFor('/healthz', false)).toBe('no-cache')
   })
@@ -181,6 +181,6 @@ describe('FR-100 request log', () => {
   it('skips static assets and the health probe', () => {
     expect(shouldLogRequest('/_next/static/chunks/a.js')).toBe(false)
     expect(shouldLogRequest('/healthz')).toBe(false)
-    expect(shouldLogRequest('/projects')).toBe(true)
+    expect(shouldLogRequest('/build')).toBe(true)
   })
 })

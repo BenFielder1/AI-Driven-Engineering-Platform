@@ -1,11 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useImperativeHandle, useMemo, useState, type ChangeEvent, type Ref } from 'react'
+import { useImperativeHandle, useMemo, useState, type Ref } from 'react'
 import { useForm } from 'react-hook-form'
 
 import { Button } from '../../components/ui/button'
 import { fieldClass, labelClass } from '../../components/ui/field-classes'
 import { SelectField } from '../../components/ui/select-field'
 import { TextField } from '../../components/ui/text-field'
+import type { ArtifactDefinition } from '../api/types'
+import type { InputEditorHandle } from './editor-handle'
+import { FileUpload } from './file-upload'
 import {
   emptyValues,
   flatFields,
@@ -17,15 +20,10 @@ import {
   type FlatValues,
 } from './flat-fields'
 import { describeError, validateJson, type JsonSchema, type SchemaError } from './json-schema'
+import { MarkdownEditor } from './markdown-editor'
 import { schemaOutline, schemaSkeleton } from './schema-outline'
 
-/** What an editor holds when the dialog submits: a value, nothing (an optional input left for later), or errors. */
-export type CollectResult = { kind: 'value'; value: unknown } | { kind: 'empty' } | { kind: 'invalid' }
-
-export interface InputEditorHandle {
-  /** Validates (showing the errors inline) and returns the value. */
-  collect: () => Promise<CollectResult>
-}
+export type { CollectResult, InputEditorHandle } from './editor-handle'
 
 export interface InputEditorProps {
   /** Prefix of the controls' ids (unique per dialog and artifact). */
@@ -33,6 +31,10 @@ export interface InputEditorProps {
   /** The artifact's title from the definition (FR-305). */
   title: string
   schema: JsonSchema | null
+  /** FR-525: the artifact's format from the definition; `markdown` gets the Markdown editor (default `json`). */
+  format?: ArtifactDefinition['format']
+  /** FR-525: a Markdown template's starting text, offered by Insert skeleton. */
+  skeleton?: string | null
   /** Submit input needs a value; at Start run an input may be left for later (the run waits for it). */
   required: boolean
   /** A value to start from (e.g. the newest version when adding the next one, FR-372); blank when absent. */
@@ -40,39 +42,10 @@ export interface InputEditorProps {
   ref?: Ref<InputEditorHandle>
 }
 
+const JSON_ACCEPT = 'application/json,.json'
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** A JSON file picker; `error` (an unreadable file) is announced and tied to the picker. */
-function FileUpload({ id, onText, error }: { id: string; onText: (text: string) => void; error?: string | null }) {
-  const errorId = `${id}-error`
-  const onChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (file) {
-      void file.text().then(onText)
-    }
-    event.target.value = ''
-  }
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={labelClass}>
-        Upload a JSON file
-      </label>
-      <input
-        id={id}
-        type="file"
-        accept="application/json,.json"
-        onChange={onChange}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className="text-sm"
-      />
-      <p id={errorId} aria-live="polite" className="text-sm text-destructive empty:hidden">
-        {error ?? ''}
-      </p>
-    </div>
-  )
-}
 
 function FlatControl({ field, id, form }: { field: FlatField; id: string; form: ReturnType<typeof useForm<FlatValues>> }) {
   const error = form.formState.errors[field.key]?.message
@@ -153,6 +126,8 @@ function FlatForm({ idPrefix, title, schema, required, initialValue, fields, ref
       </p>
       <FileUpload
         id={`${idPrefix}-file`}
+        label="Upload a JSON file"
+        accept={JSON_ACCEPT}
         onText={(text) => {
           try {
             const parsed: unknown = JSON.parse(text)
@@ -253,6 +228,8 @@ function JsonEditor({ idPrefix, title, schema, required, initialValue, ref }: In
       <div className="flex flex-wrap items-end gap-3">
         <FileUpload
           id={`${idPrefix}-file`}
+          label="Upload a JSON file"
+          accept={JSON_ACCEPT}
           onText={(uploaded) => {
             setText(uploaded)
             setChecked(true)
@@ -274,10 +251,15 @@ function JsonEditor({ idPrefix, title, schema, required, initialValue, ref }: In
 }
 
 /**
- * FR-362: one declared input artifact's editor, rendered from its schema: a generated form for a flat object schema,
- * else a JSON editor. Either takes a JSON file upload. The parent collects every editor's value on submit.
+ * FR-362, FR-525: one declared input artifact's editor. A `markdown` artifact gets the Markdown editor (its value is the
+ * text); a `json` one is rendered from its schema: a generated form for a flat object schema, else a JSON editor, either
+ * with a JSON file upload. The parent collects every editor's value on submit.
  */
-export function InputEditor(props: InputEditorProps) {
-  const fields = useMemo(() => flatFields(props.schema), [props.schema])
+export function InputEditor({ format, skeleton, ...props }: InputEditorProps) {
+  const fields = useMemo(() => (format === 'markdown' ? null : flatFields(props.schema)), [format, props.schema])
+  if (format === 'markdown') {
+    const { idPrefix, title, required, initialValue, ref } = props
+    return <MarkdownEditor idPrefix={idPrefix} title={title} required={required} initialValue={initialValue} skeleton={skeleton} ref={ref} />
+  }
   return fields && props.schema ? <FlatForm {...props} schema={props.schema} fields={fields} /> : <JsonEditor {...props} />
 }

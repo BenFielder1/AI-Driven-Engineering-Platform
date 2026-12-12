@@ -81,7 +81,7 @@ export function DeployPreviewButton({ projectId, variant = 'secondary' }: { proj
                     action: {
                       label: 'Reset preview database',
                       onClick: () => {
-                        void navigate({ to: '/projects/$projectId/settings/$section', params: { projectId, section: 'deployment' } })
+                        void navigate({ to: '/build/$projectId/settings/$section', params: { projectId, section: 'deployment' } })
                       },
                     },
                   }

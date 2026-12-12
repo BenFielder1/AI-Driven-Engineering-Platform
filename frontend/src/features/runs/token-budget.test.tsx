@@ -61,7 +61,7 @@ describe('Token budget (FR-26)', () => {
     expect(within(card).getByText(budgetCopy)).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'Raise the token budget' })).toHaveAttribute(
       'href',
-      `/projects/${project.id}/settings/general`,
+      `/build/${project.id}/settings/general`,
     )
   })
 

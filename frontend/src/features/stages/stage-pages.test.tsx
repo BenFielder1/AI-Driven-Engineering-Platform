@@ -15,7 +15,7 @@ import { dependencyWaves } from './plan-waves'
 import { STAGE_EMPTY_POLL_MS } from './stage-artifact'
 
 async function openStage(project: StoredProject, stage: string, title: string) {
-  const utils = await renderRoute(`/projects/${project.id}/${stage}`)
+  const utils = await renderRoute(`/build/${project.id}/${stage}`)
   // findAll: on Release the release panel also has a level-2 "Release" heading once the state has loaded.
   await screen.findAllByRole('heading', { level: 2, name: title })
   await waitFor(() => {
@@ -59,7 +59,7 @@ describe('Stage pages (FR-55)', () => {
     expect(within(region).getByText(/^Ada Lovelace,/)).toBeInTheDocument()
     expect(within(region).getByRole('link', { name: 'Agent run' })).toHaveAttribute(
       'href',
-      `/projects/${project.id}/runs?run=${runId}`,
+      `/build/${project.id}/runs?run=${runId}`,
     )
     expect(within(region).getByText(/This stage is complete/)).toBeInTheDocument()
     for (const name of ['Approve', 'Reject', 'Edit as new draft']) {
@@ -336,7 +336,7 @@ describe('Stage pages (FR-55)', () => {
       p.currentPhase = 'review'
       p.status = 'reviewing'
     })
-    await renderRoute(`/projects/${project.id}/review`)
+    await renderRoute(`/build/${project.id}/review`)
     await screen.findByRole('heading', { level: 2, name: 'Review' })
     expect(await screen.findByRole('region', { name: 'Preview deployment' })).toHaveTextContent("Deployment isn't set up")
   })
@@ -356,7 +356,7 @@ describe('Stage pages (FR-55)', () => {
       seedGate(p, { type: 'plan_approval', status: 'approved', createdAt: '2026-03-01T00:00:00Z', decidedAt: '2026-03-02T00:00:00Z', releaseVersionId: past.id })
       seedGate(p, { type: 'plan_approval', createdAt: '2026-07-01T00:00:00Z', releaseVersionId: current.id })
     })
-    await renderRoute(`/projects/${project.id}/planning?release=1.1.0`)
+    await renderRoute(`/build/${project.id}/planning?release=1.1.0`)
     expect(await screen.findByTestId('read-only-banner')).toHaveTextContent('Viewing 1.1.0 (released). Read-only')
     expect(await screen.findByRole('article', { name: 'Implementation plan v1' })).toHaveTextContent('Plan of 1.1.0')
     expect(screen.getByTestId('stage-status')).toHaveTextContent('Read-only')

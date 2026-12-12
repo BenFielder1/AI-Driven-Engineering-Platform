@@ -182,7 +182,7 @@ describe('permissions.ts (SPEC §2)', () => {
 describe('safeReturnUrl', () => {
   it.each([
     ['/account', '/account'],
-    ['/projects?page=2', '/projects?page=2'],
+    ['/build?page=2', '/build?page=2'],
     ['//evil.example.com', '/home'],
     ['/\\evil.example.com', '/home'],
     ['https://evil.example.com', '/home'],
@@ -190,6 +190,14 @@ describe('safeReturnUrl', () => {
     ['/api/auth/logout', '/home'],
     [undefined, '/home'],
   ])('FR207: %s → %s', (input, expected) => {
+    expect(safeReturnUrl(input)).toBe(expected)
+  })
+
+  it.each([
+    ['/projects/p1/review?cycle=2', '/build/p1/review?cycle=2'],
+    ['/projects', '/build'],
+    ['/projectsx', '/projectsx'],
+  ])('FR528_legacy_links: %s → %s (an older notification or return URL opens the build project directly)', (input, expected) => {
     expect(safeReturnUrl(input)).toBe(expected)
   })
 

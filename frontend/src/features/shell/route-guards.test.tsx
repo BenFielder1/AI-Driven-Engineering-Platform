@@ -60,10 +60,10 @@ describe('Route guards (FR-1)', () => {
 
   it('FR-97: a signed-out deep link keeps path and search in returnUrl and lands back on it after sign-in', async () => {
     seedUser({ email: 'ada@example.com', password: 'password1' })
-    const { router } = await renderRoute('/projects/abc/review?cycle=2')
+    const { router } = await renderRoute('/build/abc/review?cycle=2')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in to Tevrin' })).toBeInTheDocument()
-    expect(currentHref(router)).toBe('/login?returnUrl=%2Fprojects%2Fabc%2Freview%3Fcycle%3D2')
+    expect(currentHref(router)).toBe('/login?returnUrl=%2Fbuild%2Fabc%2Freview%3Fcycle%3D2')
 
     const user = userEvent.setup()
     await user.type(screen.getByLabelText('Email'), 'ada@example.com')
@@ -71,7 +71,7 @@ describe('Route guards (FR-1)', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
     await waitFor(() => {
-      expect(currentHref(router)).toBe('/projects/abc/review?cycle=2')
+      expect(currentHref(router)).toBe('/build/abc/review?cycle=2')
     })
   })
 

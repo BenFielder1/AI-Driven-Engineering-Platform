@@ -32,7 +32,7 @@ function seedNetlifyRender() {
 }
 
 async function openDeployments(project: StoredProject) {
-  await renderRoute(`/projects/${project.id}/deployments`)
+  await renderRoute(`/build/${project.id}/deployments`)
   await screen.findByRole('heading', { level: 2, name: 'Deployments' })
   return userEvent.setup()
 }
@@ -59,7 +59,7 @@ const rowWith = async (text: string) => {
   return row
 }
 
-describe('/projects/:id/deployments (FR-150, FR-151)', () => {
+describe('/build/:id/deployments (FR-150, FR-151)', () => {
   it('FR151_filters_change_query: the component and environment filters are sent to the API and narrow the list', async () => {
     const queries: URLSearchParams[] = []
     onTestFinished(() => {
@@ -180,7 +180,7 @@ describe('/projects/:id/deployments (FR-150, FR-151)', () => {
 describe('FR-151: production URLs on the project overview', () => {
   it('FR151_overview_production_urls: each component shows its provider and production URL', async () => {
     const project = seedNetlifyRender()
-    await renderRoute(`/projects/${project.id}`)
+    await renderRoute(`/build/${project.id}`)
     const card = await screen.findByRole('region', { name: 'Production URLs' })
     const urls = within(card).getByTestId('production-urls')
     expect(urls).toHaveTextContent('Frontend')

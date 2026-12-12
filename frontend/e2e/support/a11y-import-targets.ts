@@ -45,7 +45,7 @@ export function importTargets(fixture: () => A11yFixture): A11yTarget[] {
   return [
     {
       name: 'analysis (needs your input)',
-      path: () => `/projects/${fixture().analysisInputProjectId}/analysis`,
+      path: () => `/build/${fixture().analysisInputProjectId}/analysis`,
       signedIn: true,
       ready: (p) => p.getByRole('region', { name: 'Needs your input', exact: true }),
       prepare: async (p) => {
@@ -55,7 +55,7 @@ export function importTargets(fixture: () => A11yFixture): A11yTarget[] {
     },
     {
       name: 'analysis (approved, deployment setup with the Railway group window)',
-      path: () => `/projects/${fixture().analysisApprovedProjectId}/analysis`,
+      path: () => `/build/${fixture().analysisApprovedProjectId}/analysis`,
       signedIn: true,
       ready: (p) => p.getByRole('region', { name: 'Deployment setup', exact: true }),
       prepare: async (p) => {
@@ -65,7 +65,7 @@ export function importTargets(fixture: () => A11yFixture): A11yTarget[] {
     },
     {
       name: 'tracker browse dialog (results, one item ticked)',
-      path: () => '/projects/new',
+      path: () => '/build/new',
       signedIn: true,
       ready: (p) => stepHeading(p, 1),
       prepare: async (p) => {
@@ -79,7 +79,7 @@ export function importTargets(fixture: () => A11yFixture): A11yTarget[] {
     },
     {
       name: 'wizard Deployment step (Railway group window, creating a project)',
-      path: () => '/projects/new',
+      path: () => '/build/new',
       signedIn: true,
       ready: (p) => stepHeading(p, 1),
       prepare: async (p) => {
@@ -92,7 +92,7 @@ export function importTargets(fixture: () => A11yFixture): A11yTarget[] {
     },
     {
       name: 'wizard Deployment step (database separated: two windows and the caveat)',
-      path: () => '/projects/new',
+      path: () => '/build/new',
       signedIn: true,
       ready: (p) => stepHeading(p, 1),
       prepare: async (p) => {

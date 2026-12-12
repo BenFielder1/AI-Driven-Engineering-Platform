@@ -4,7 +4,7 @@
  * (`useParams`) and by `renderRoute` (src/test/render.tsx). Pure: the lazy glob only lists files.
  */
 
-/** Every page file under src/app, keyed like `../app/(app)/projects/[projectId]/page.tsx`. */
+/** Every page file under src/app, keyed like `../app/(app)/build/[projectId]/page.tsx`. */
 export const pageFiles: string[] = Object.keys(import.meta.glob('../app/**/page.tsx'))
 
 type SegmentKind = 'static' | 'dynamic' | 'catchall' | 'optional-catchall'
@@ -17,10 +17,10 @@ interface RouteSegment {
 export interface AppRoute {
   /** The page file key. */
   file: string
-  /** Directories from src/app to the page, e.g. ['', '(app)', '(app)/projects', '(app)/projects/[projectId]']. */
+  /** Directories from src/app to the page, e.g. ['', '(app)', '(app)/build', '(app)/build/[projectId]']. */
   dirs: string[]
   segments: RouteSegment[]
-  /** URL pattern, e.g. `/projects/[projectId]`. */
+  /** URL pattern, e.g. `/build/[projectId]`. */
   pattern: string
 }
 

@@ -1,4 +1,4 @@
-/** /projects/:id/review search params (FR-56). */
+/** /build/:id/review search params (FR-56). */
 export interface ReviewSearch {
   /** FR-56: the review cycle on screen (the latest when absent). */
   cycle?: number

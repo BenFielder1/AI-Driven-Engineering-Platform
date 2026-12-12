@@ -8,7 +8,7 @@ import type { ShellNav } from './use-shell-nav'
 
 /**
  * FR-53: the ⌘K / Ctrl+K command palette over every page in nav-config (the current project's pages first), then the
- * FR-209 actions: Go to Home, New project, Import repository, Switch theme (Light/Dark/System) and Open docs (new tab).
+ * FR-209 actions: Go to Home, New engine project, New build project (FR-529), Import repository, Switch theme (Light/Dark/System) and Open docs (new tab).
  * The same shortcut opens and closes it; the dialog returns focus to whatever opened it.
  */
 export function CommandPalette({ open, onOpenChange, nav }: { open: boolean; onOpenChange: (open: boolean) => void; nav: ShellNav }) {
@@ -17,7 +17,7 @@ export function CommandPalette({ open, onOpenChange, nav }: { open: boolean; onO
     nav.viewer,
     nav.projectId ? {
           id: nav.projectId,
-          name: nav.projectName ?? 'Project',
+          name: nav.projectName ?? 'Build project',
           deploymentsEnabled: nav.deploymentsEnabled,
           migrationsEnabled: nav.migrationsEnabled,
           analysisEnabled: nav.analysisEnabled,

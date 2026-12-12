@@ -30,7 +30,7 @@ const IDEA = 'A recipe box: save recipes with their ingredients through an API a
 
 /** The wizard from scratch with a Local repository up to the Stack step, with no stack chosen yet. */
 async function wizardToStack(page: Page, name: string) {
-  await page.goto('/projects/new')
+  await page.goto('/build/new')
   await expect(page.getByRole('heading', { name: 'Step 1 of 8: Source' })).toBeVisible()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await page.getByLabel('Project name').fill(name)
@@ -66,7 +66,7 @@ test('S8_FR114_FR115_FR147_FR149: React + ASP.NET + EF Core on Netlify, Render a
 
   // FR-142, FR-144, FR-152: connections, both targets and both databases, set up before anything is built.
   await setUpNetlifyRenderHosts(context, projectId, `hosted-${stamp}`)
-  await page.goto(`/projects/${projectId}/settings/deployment`)
+  await page.goto(`/build/${projectId}/settings/deployment`)
   const frontendCard = page.getByTestId('target-frontend')
   const backendCard = page.getByTestId('target-backend')
   await expect(frontendCard).toContainText('Netlify')
@@ -109,7 +109,7 @@ test('S8_FR114_FR115_FR147_FR149: React + ASP.NET + EF Core on Netlify, Render a
   expect(new Date(backendRow?.readyAt ?? '').getTime()).toBeLessThanOrEqual(new Date(frontendRow?.createdAt ?? '').getTime())
 
   // FR-147: the Review page shows the same two steps.
-  await page.goto(`/projects/${projectId}/review`)
+  await page.goto(`/build/${projectId}/review`)
   const previewSection = page.locator('#review-preview-deployment')
   await expect(previewSection.getByTestId('rollout-state')).toHaveText('Succeeded')
   const previewBackend = previewSection.getByTestId('rollout-step-backend')
@@ -207,13 +207,13 @@ test('S8_FR145_FR147_FR153: a Vue + Supabase BaaS composition runs a Fake migrat
   expect(run.files.map((f) => f.version)).toEqual(['20260101000000'])
 
   // FR-153: the Migrations page lists the run with its status, and the Review page links to it.
-  await page.goto(`/projects/${projectId}/migrations`)
+  await page.goto(`/build/${projectId}/migrations`)
   const card = page.getByRole('article', { name: /^Preview migration run / })
   await expect(card.getByTestId('migration-status')).toHaveText('Succeeded')
   await expect(card.getByRole('list', { name: 'Files applied' })).toContainText('20260101000000')
   await expect(card.getByRole('list', { name: 'Security advisor findings' })).toContainText('RLS Disabled in Public')
 
-  await page.goto(`/projects/${projectId}/review`)
+  await page.goto(`/build/${projectId}/review`)
   const step = page.locator('#review-preview-deployment').getByTestId('rollout-step-migrations')
   await expect(step).toContainText('Database migrations')
   await step.getByRole('link', { name: 'View the migration run' }).click()
@@ -273,10 +273,10 @@ test('S8_FR159: the AI model section chooses the Fake provider and fake-1, and t
   await expect(page.getByRole('heading', { name: 'Step 7 of 8: Deployment' })).toBeVisible()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
-  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('button', { name: 'Create build project' }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
 
-  const projectId = /\/projects\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
+  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
   expect(projectId).not.toBe('')
   const llm = await apiJson<{ provider: string; defaultModel: string }>(context, 'GET', `/api/projects/${projectId}/settings/llm`)
   expect(llm).toMatchObject({ provider: 'fake', defaultModel: 'fake-1' })

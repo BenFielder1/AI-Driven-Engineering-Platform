@@ -40,7 +40,7 @@ function releasedOn(provider: 'bitbucket' | 'github_app', notes: string | null) 
 describe('Release page on Bitbucket (FR-140)', () => {
   it('FR140_bitbucket_release_tag_and_notes: links "Release tag v0.1.0" to the tag page and shows the full notes safely', async () => {
     const project = releasedOn('bitbucket', NOTES)
-    await renderRoute(`/projects/${project.id}/release`)
+    await renderRoute(`/build/${project.id}/release`)
 
     const section = await screen.findByRole('region', { name: 'Release tag' })
     await waitFor(() => {
@@ -70,7 +70,7 @@ describe('Release page on Bitbucket (FR-140)', () => {
       }),
     )
     const project = releasedOn('github_app', 'Fixed the login bug.')
-    await renderRoute(`/projects/${project.id}/release`)
+    await renderRoute(`/build/${project.id}/release`)
 
     const section = await screen.findByRole('region', { name: 'GitHub Release' })
     await within(section).findByRole('link', { name: 'View the GitHub Release for v0.1.0' })
@@ -83,7 +83,7 @@ describe('Release page on Bitbucket (FR-140)', () => {
       http.get('*/api/projects/:id/releases/:releaseId/notes', () => problem(404, 'NOT_FOUND', 'No such release.')),
     )
     const project = releasedOn('bitbucket', NOTES)
-    await renderRoute(`/projects/${project.id}/release`)
+    await renderRoute(`/build/${project.id}/release`)
 
     const section = await screen.findByRole('region', { name: 'Release tag' })
     expect(await within(section).findByText("The release notes couldn't load")).toBeInTheDocument()
@@ -92,7 +92,7 @@ describe('Release page on Bitbucket (FR-140)', () => {
 
   it('FR140_no_notes: without notes there is no notes block', async () => {
     const project = releasedOn('bitbucket', null)
-    await renderRoute(`/projects/${project.id}/release`)
+    await renderRoute(`/build/${project.id}/release`)
 
     const section = await screen.findByRole('region', { name: 'Release tag' })
     await within(section).findByRole('link', { name: 'Release tag v0.1.0' })

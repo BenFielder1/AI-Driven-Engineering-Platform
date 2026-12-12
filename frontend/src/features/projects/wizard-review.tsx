@@ -30,7 +30,7 @@ import { selectionOfValues, separatePartsOf } from './wizard-stack'
 export function HostSetupOutcome({ projectId, failures }: { projectId: string; failures: readonly HostSetupFailure[] }) {
   return (
     <div className={cn(panelClass, 'flex max-w-2xl flex-col gap-4 p-4 sm:p-6')}>
-      <Alert tone="warning" role="alert" title="The project is created, but part of its deployment setup isn't">
+      <Alert tone="warning" role="alert" title="The build project is created, but part of its deployment setup isn't">
         <p>Nothing else is affected. Finish these in Settings → Deployment:</p>
         <ul aria-label="Setup that didn't finish" data-testid="host-setup-failures" className="mt-2 list-disc pl-5">
           {failures.map((f) => (
@@ -41,10 +41,10 @@ export function HostSetupOutcome({ projectId, failures }: { projectId: string; f
         </ul>
       </Alert>
       <div className="flex flex-wrap gap-2">
-        <Link to="/projects/$projectId/settings/$section" params={{ projectId, section: 'deployment' }} className={buttonClasses('primary')}>
+        <Link to="/build/$projectId/settings/$section" params={{ projectId, section: 'deployment' }} className={buttonClasses('primary')}>
           Open Settings → Deployment
         </Link>
-        <Link to="/projects/$projectId" params={{ projectId }} className={buttonClasses('secondary')}>
+        <Link to="/build/$projectId" params={{ projectId }} className={buttonClasses('secondary')}>
           Go to the project
         </Link>
       </div>

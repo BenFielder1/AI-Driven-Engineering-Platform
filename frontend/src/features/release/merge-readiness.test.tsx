@@ -14,7 +14,7 @@ import { describeActivity } from '../activity/activity-summary'
 import { restoreBlockReason } from '../stages/stage-model'
 
 async function openRelease(project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/release`)
+  const utils = await renderRoute(`/build/${project.id}/release`)
   await screen.findByRole('region', { name: 'Merge readiness' })
   return { ...utils, user: userEvent.setup() }
 }
@@ -177,7 +177,7 @@ describe('Awaiting merge (FR-65)', () => {
     const project = seedProjectAs('owner', (p) => {
       seedAwaitingMerge(p)
     })
-    await renderRoute(`/projects/${project.id}/settings/danger`)
+    await renderRoute(`/build/${project.id}/settings/danger`)
     const button = await screen.findByRole('button', { name: 'Roll back…' })
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(await screen.findByText(rollbackAwaitingMergeMessage())).toBeInTheDocument()

@@ -20,7 +20,7 @@ async function openRepositoryStep({ connect = true, consumer = false, repos = 0 
       seedBitbucketRepo(connection.id, { slug: `app-${String(i + 1).padStart(2, '0')}` })
     }
   }
-  await renderRoute('/projects/new')
+  await renderRoute('/build/new')
   const user = userEvent.setup()
   await screen.findByRole('heading', { level: 2, name: /Step 1 of 8: Source/ })
   await user.click(screen.getByRole('button', { name: 'Next' }))

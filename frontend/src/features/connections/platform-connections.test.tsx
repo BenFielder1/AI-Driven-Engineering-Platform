@@ -221,7 +221,7 @@ describe('/connections → platform connections (FR-142)', () => {
     const { user } = await openConnections()
     const row = await screen.findByRole('listitem', { name: 'Vercel connection Acme team' })
     expect(within(row).getByTestId('platform-account')).toHaveTextContent('Team acme · account ada')
-    expect(within(row).getByRole('link', { name: 'Storefront' })).toHaveAttribute('href', `/projects/${project.id}/settings/deployment`)
+    expect(within(row).getByRole('link', { name: 'Storefront' })).toHaveAttribute('href', `/build/${project.id}/settings/deployment`)
 
     await user.click(within(row).getByRole('button', { name: 'Delete Acme team' }))
     const confirm = await screen.findByRole('alertdialog', { name: 'Delete "Acme team"?' })

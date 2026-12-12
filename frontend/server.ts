@@ -20,6 +20,7 @@ import { performance } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
 
 import { parseServerEnv } from './src/lib/env.ts'
+import { buildRedirectLocation } from './src/lib/build-paths.ts'
 import { isApiPath, isHubPath, proxyHttp, proxyUpgrade } from './src/server/api-proxy.ts'
 import { errorLogLine, requestLogLine, shouldLogRequest } from './src/server/request-log.ts'
 import { createNonce, pageSecurityHeaders } from './src/server/security-headers.ts'
@@ -90,6 +91,19 @@ const server = createServer((req, res) => {
   const url = req.url ?? '/'
   if (isApiPath(url)) {
     proxyHttp(req, res, proxyOptions)
+    return
+  }
+  // 1.0.0 FR-528, SPEC §4.124: `/projects…` pages moved to `/build…`; 308 before Next, query kept.
+  const buildLocation = buildRedirectLocation(url)
+  if (buildLocation !== undefined) {
+    res.writeHead(308, {
+      Location: buildLocation,
+      'Cache-Control': 'no-cache',
+      'X-Robots-Tag': 'noindex',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+    })
+    res.end()
     return
   }
   // FR-99: per-request nonce. Next.js reads it from the request's CSP header for its own inline scripts; the root

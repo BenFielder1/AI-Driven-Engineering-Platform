@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 import { panelClass } from './panel-class'
 
-/** SPEC §8 bundle budget: recharts loads after first paint, outside the initial /projects chunks. */
+/** SPEC §8 bundle budget: recharts loads after first paint, outside the initial /build chunks. */
 const Sparkline = dynamic(() => import('./sparkline').then((m) => m.Sparkline), { ssr: false })
 const SPARKLINE_HEIGHT = 40
 

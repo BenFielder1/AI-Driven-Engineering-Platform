@@ -39,7 +39,7 @@ import { WizardStackStep } from './wizard-stack-step'
 import { WizardConfigurationStep, WizardIdeaStep, WizardSourceStep, WizardVersionStep } from './wizard-steps'
 
 /**
- * /projects/new (FR-5, FR-66, FR-73, FR-74, FR-86, FR-88): eight steps with per-step validation; "Import an existing repository" asks
+ * /build/new (FR-5, FR-66, FR-73, FR-74, FR-86, FR-88): eight steps with per-step validation; "Import an existing repository" asks
  * for the request, the repository with its released version, and the version to develop. Create navigates to the
  * new project.
  */
@@ -318,7 +318,7 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
    * it, or stay and say what's left for Settings → Deployment.
    */
   const afterCreate = async (projectId: string, values: WizardValues) => {
-    const toProject = () => navigate({ to: '/projects/$projectId', params: { projectId } })
+    const toProject = () => navigate({ to: '/build/$projectId', params: { projectId } })
     const chosen = wizardHosts(values).filter((h) => isHostChosen(values, h.slot))
     if (chosen.length === 0) {
       await toProject()
@@ -335,7 +335,7 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
       setHostOutcome({ projectId, failures })
       return
     }
-    toast.success('The project is created and its hosts are being set up. Follow them in Settings → Deployment.')
+    toast.success('The build project is created and its hosts are being set up. Follow them in Settings → Deployment.')
     await toProject()
   }
 
@@ -375,7 +375,7 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
   if (hostOutcome) {
     return (
       <>
-        <PageHeader title="New project" />
+        <PageHeader title="New build project" />
         <HostSetupOutcome projectId={hostOutcome.projectId} failures={hostOutcome.failures} />
       </>
     )
@@ -383,7 +383,7 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
 
   return (
     <>
-      <PageHeader title="New project" />
+      <PageHeader title="New build project" />
       <StepIndicator current={step} titles={titles} />
 
       <form
@@ -419,18 +419,18 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
                 error={serverError.error}
                 platform={serverError.error.platform ?? 'vercel'}
                 message={serverError.message}
-                title="We couldn't create the project"
+                title="We couldn't create the build project"
               />
             ) : isApiError(serverError.error, 'GITHUB_APP_NOT_INSTALLED') ||
               isApiError(serverError.error, 'GITHUB_NOT_CONNECTED') ? (
               <GitHubErrorAlert
                 error={serverError.error}
-                title="We couldn't create the project"
+                title="We couldn't create the build project"
                 installTarget={repoOwner(getValues('repoFullName'))}
-                returnUrl="/projects/new"
+                returnUrl="/build/new"
               />
             ) : (
-              <Alert tone="error" role="alert" title="We couldn't create the project">
+              <Alert tone="error" role="alert" title="We couldn't create the build project">
                 <p>{serverError.message}</p>
               </Alert>
             )}
@@ -558,7 +558,7 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
             </Button>
           ) : (
             <Button type="submit" pending={create.isPending || settingUpHosts} pendingLabel={settingUpHosts ? 'Setting up the hosts…' : 'Creating…'}>
-              Create project
+              Create build project
             </Button>
           )}
         </div>

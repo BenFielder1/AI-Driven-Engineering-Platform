@@ -44,7 +44,7 @@ function seedWithChecks(
 }
 
 async function openExecution(project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/execution`)
+  const utils = await renderRoute(`/build/${project.id}/execution`)
   await screen.findByRole('heading', { level: 2, name: 'Execution' })
   await waitFor(() => {
     expect(screen.queryByText('Loading execution…')).not.toBeInTheDocument()

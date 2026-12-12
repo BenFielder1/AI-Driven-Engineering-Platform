@@ -8,6 +8,8 @@
 /** The first path segment of every app route (src/app/(app)). */
 export const APP_ROUTE_PREFIXES = [
   '/home',
+  // 1.0.0 FR-528: Build projects; `/projects…` answers a 308 to `/build…` (§4.124) and stays disallowed.
+  '/build',
   '/projects',
   // 1.0.0 FR-445: engine projects.
   '/engine',

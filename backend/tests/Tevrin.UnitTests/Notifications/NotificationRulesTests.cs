@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Notifications;
+using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Notifications;
@@ -111,12 +112,38 @@ public class NotificationRulesTests
     public void FR47_Links_open_app_pages_never_approval_tokens()
     {
         var project = Guid.CreateVersion7();
-        Assert.Equal($"/projects/{project}", NotificationRules.LinkPath(NotificationType.GateRequired, project));
-        Assert.Equal($"/projects/{project}/artifacts/technical_specification", NotificationRules.LinkPath(NotificationType.ArtifactReady, project, "technical_specification"));
-        Assert.Equal($"/projects/{project}/execution", NotificationRules.LinkPath(NotificationType.StepBlocked, project));
-        Assert.Equal($"/projects/{project}/runs", NotificationRules.LinkPath(NotificationType.RunFailed, project));
-        Assert.Equal($"/projects/{project}/review", NotificationRules.LinkPath(NotificationType.ReviewCompleted, project));
+        Assert.Equal($"/build/{project}", NotificationRules.LinkPath(NotificationType.GateRequired, project));
+        Assert.Equal($"/build/{project}/artifacts/technical_specification", NotificationRules.LinkPath(NotificationType.ArtifactReady, project, "technical_specification"));
+        Assert.Equal($"/build/{project}/execution", NotificationRules.LinkPath(NotificationType.StepBlocked, project));
+        Assert.Equal($"/build/{project}/runs", NotificationRules.LinkPath(NotificationType.RunFailed, project));
+        Assert.Equal($"/build/{project}/review", NotificationRules.LinkPath(NotificationType.ReviewCompleted, project));
         Assert.All(NotificationRules.All, t => Assert.DoesNotContain("approvals", NotificationRules.LinkPath(t, project), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FR528_Project_notification_links_open_build_project_pages_never_the_old_projects_paths()
+    {
+        var project = Guid.CreateVersion7();
+        Assert.Equal($"/build/{project:D}", NotificationRules.LinkPath(NotificationType.GateRequired, project));
+        Assert.All(
+            NotificationRules.All.Where(t => t != NotificationType.ConnectionInvalid),
+            t =>
+            {
+                var link = NotificationRules.LinkPath(t, project, "technical_specification", "production", hasMigrationRun: true);
+                Assert.StartsWith($"/build/{project:D}", link, StringComparison.Ordinal);
+                Assert.DoesNotContain("/projects", link, StringComparison.Ordinal);
+            });
+        Assert.Equal("/build", NotificationRules.LinkPath(NotificationType.GateRequired, null));
+    }
+
+    [Fact]
+    public void FR528_Build_project_paths_keep_the_sub_path()
+    {
+        var project = Guid.Parse("0193b2a0-0000-7000-8000-000000000001");
+        Assert.Equal("/build", BuildProjectPaths.List);
+        Assert.Equal("/build/0193b2a0-0000-7000-8000-000000000001", BuildProjectPaths.Project(project));
+        Assert.Equal("/build/0193b2a0-0000-7000-8000-000000000001/release", BuildProjectPaths.Project(project, "release"));
+        Assert.Equal("/build/0193b2a0-0000-7000-8000-000000000001/artifacts/spec", BuildProjectPaths.Project(project, "/artifacts/spec"));
     }
 
     [Fact]

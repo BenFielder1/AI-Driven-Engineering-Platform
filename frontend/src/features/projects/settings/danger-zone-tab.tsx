@@ -24,7 +24,7 @@ export function DangerZoneTab({ project }: { project: Project }) {
         host={provider ? gitHostTerms(provider) : unknownGitHost}
       />
 
-      <DeleteProjectSection project={project} afterDelete="/projects" />
+      <DeleteProjectSection project={project} afterDelete="/build" />
     </div>
   )
 }

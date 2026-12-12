@@ -21,7 +21,7 @@ function seedWithSteps(role: ProjectRole, count: number, setup?: (steps: StoredE
 }
 
 async function openExecution(project: StoredProject) {
-  const utils = await renderRoute(`/projects/${project.id}/execution`)
+  const utils = await renderRoute(`/build/${project.id}/execution`)
   await screen.findByRole('heading', { level: 2, name: 'Execution' })
   await waitFor(() => {
     expect(screen.queryByText('Loading execution…')).not.toBeInTheDocument()
@@ -132,7 +132,7 @@ describe('Execution page (FR-31–FR-34, FR-37)', () => {
     expect(within(item).getByText('Attempt 4 of 4')).toBeInTheDocument()
     expect(within(item).getByText(/continue retries the step with fresh attempts/)).toBeInTheDocument()
     const link = await within(item).findByRole('link', { name: "Go to this step's escalation gate" })
-    expect(link).toHaveAttribute('href', `/projects/${project.id}#pending-gate-${gateId}`)
+    expect(link).toHaveAttribute('href', `/build/${project.id}#pending-gate-${gateId}`)
     // Violations of a blocked step are open by default.
     expect(within(item).getByText('A secret was found.')).toBeVisible()
 

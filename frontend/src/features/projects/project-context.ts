@@ -5,12 +5,12 @@ import { useCurrentUser, type User } from '../auth/auth-api'
 import type { ReleaseView } from '../versions/use-selected-release-version'
 import type { Project } from './projects-api'
 
-/** The loaded project, provided by the /projects/:id layout once GetProject succeeds. */
+/** The loaded project, provided by the /build/:id layout once GetProject succeeds. */
 export const ProjectContext = createContext<Project | null>(null)
 
 export const currentView: ReleaseView = { version: undefined, readOnly: false, releaseVersionId: undefined, resolving: false, versions: [] }
 
-/** The release version on screen (FR-62), provided by the /projects/:id layout. */
+/** The release version on screen (FR-62), provided by the /build/:id layout. */
 export const ReleaseViewContext = createContext<ReleaseView>(currentView)
 
 export interface ProjectAccess {

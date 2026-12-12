@@ -19,7 +19,7 @@ type User = ReturnType<typeof userEvent.setup>
 
 async function openWizardIdea() {
   const me = signInAs({ systemRole: 'user' })
-  await renderRoute('/projects/new')
+  await renderRoute('/build/new')
   const user = userEvent.setup()
   await screen.findByRole('heading', { level: 2, name: /Step 1 of 8: Source/ })
   await user.click(screen.getByRole('button', { name: 'Next' }))

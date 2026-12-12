@@ -2,7 +2,7 @@ import { Link } from '../../lib/navigation'
 
 import { useDocumentTitle } from '../../lib/use-document-title'
 
-/** /projects/:id/artifacts/:type with a type that isn't one of the four artifact types. */
+/** /build/:id/artifacts/:type with a type that isn't one of the four artifact types. */
 export function ArtifactTypeNotFound({ projectId }: { projectId: string }) {
   useDocumentTitle('Artifact not found')
   return (
@@ -11,7 +11,7 @@ export function ArtifactTypeNotFound({ projectId }: { projectId: string }) {
         There&apos;s no artifact of that type
       </h2>
       <p className="mt-2 text-muted-foreground">Artifacts are the project request, specification, implementation plan and optimisation plan.</p>
-      <Link to="/projects/$projectId/artifacts" params={{ projectId }} className="mt-3 inline-block text-primary underline">
+      <Link to="/build/$projectId/artifacts" params={{ projectId }} className="mt-3 inline-block text-primary underline">
         All artifacts
       </Link>
     </section>

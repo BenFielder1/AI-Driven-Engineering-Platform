@@ -77,38 +77,38 @@ const settingsSections = (page: Page) => page.getByRole('navigation', { name: 'S
 
 test('§2: the Owner sees gate decisions, artifact approval and every settings tab', async () => {
   const { page } = owner
-  await page.goto(`/projects/${projectId}`)
+  await page.goto(`/build/${projectId}`)
   await expect(gatesPanel(page).getByRole('listitem', { name: 'Specification approval' })).toBeVisible()
   await expect(gatesPanel(page).getByRole('button', { name: 'Approve', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Advance to Planning' })).toBeVisible()
 
-  await page.goto(`/projects/${projectId}/artifacts/technical_specification`)
+  await page.goto(`/build/${projectId}/artifacts/technical_specification`)
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Edit as new draft' })).toBeVisible()
 
-  await page.goto(`/projects/${projectId}/settings`)
+  await page.goto(`/build/${projectId}/settings`)
   // FR-88 (amends 0.1.0 FR-9): Owners also get Settings → Deployment.
   await expect(settingsSections(page)).toHaveText(['General', 'Members', 'Git', 'Stack', 'LLM', 'Deployment', 'Notifications', 'Danger zone'])
 })
 
 test('§2: a Contributor can edit drafts but gate, approval and settings controls are hidden — and the API says 403', async () => {
   const { page, context } = contributor
-  await page.goto(`/projects/${projectId}`)
+  await page.goto(`/build/${projectId}`)
   await expect(gatesPanel(page).getByRole('listitem', { name: 'Specification approval' })).toBeVisible()
   await expect(page.getByText('Only project Owners can decide gates.')).toBeVisible()
   await expect(gatesPanel(page).getByRole('button')).toHaveCount(0)
 
-  await page.goto(`/projects/${projectId}/artifacts/technical_specification`)
+  await page.goto(`/build/${projectId}/artifacts/technical_specification`)
   await expect(page.getByRole('button', { name: 'Edit as new draft' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0)
 
-  await page.goto(`/projects/${projectId}/settings`)
+  await page.goto(`/build/${projectId}/settings`)
   // FR-79, FR-88 (0.2.0): every member also reads Settings → LLM and Deployment (read-only); owner-only sections stay hidden.
   await expect(settingsSections(page)).toHaveText(['General', 'Members', 'Stack', 'LLM', 'Deployment'])
   // Not an Owner: the Danger zone section sends them back to General.
-  await page.goto(`/projects/${projectId}/settings/danger`)
-  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/settings/general$`))
+  await page.goto(`/build/${projectId}/settings/danger`)
+  await expect(page).toHaveURL(new RegExp(`/build/${projectId}/settings/general$`))
   await expect(page.getByRole('button', { name: 'Roll back…' })).toHaveCount(0)
 
   expect((await api(context, 'POST', `/api/projects/${projectId}/gates/${gateId}/approve`, {})).status()).toBe(403)
@@ -124,24 +124,24 @@ test('§2: a Contributor can edit drafts but gate, approval and settings control
 
 test('§2: a Viewer sees the project read-only — no advance, edit or run controls — and every mutation is 403', async () => {
   const { page, context } = viewer
-  await page.goto(`/projects/${projectId}`)
+  await page.goto(`/build/${projectId}`)
   await expect(gatesPanel(page).getByRole('listitem', { name: 'Specification approval' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Advance to/ })).toHaveCount(0)
 
-  await page.goto(`/projects/${projectId}/artifacts/technical_specification`)
+  await page.goto(`/build/${projectId}/artifacts/technical_specification`)
   await expect(page.getByRole('heading', { level: 2, name: 'Technical specification' })).toBeVisible()
   await expect(page.getByLabel('Version', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Edit as new draft' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0)
 
-  await page.goto(`/projects/${projectId}/refinement`)
+  await page.goto(`/build/${projectId}/refinement`)
   await expect(page.getByRole('button', { name: /round|refinement/i })).toHaveCount(0)
 
-  await page.goto(`/projects/${projectId}/execution`)
+  await page.goto(`/build/${projectId}/execution`)
   await expect(page.getByText('Only Contributors and Owners can start, pause or resume it.')).toBeVisible()
   await expect(page.getByRole('button', { name: /execution/i })).toHaveCount(0)
 
-  await page.goto(`/projects/${projectId}/review`)
+  await page.goto(`/build/${projectId}/review`)
   await expect(page.getByRole('button', { name: 'Run review' })).toHaveCount(0)
 
   expect((await api(context, 'POST', `/api/projects/${projectId}/phase/advance`, {})).status()).toBe(403)
@@ -154,9 +154,9 @@ test('§2: a Viewer sees the project read-only — no advance, edit or run contr
 
 test('§2, §6: a non-member gets "not found" in the UI and 404 from the API, and the project is not listed', async () => {
   const { page, context } = outsider
-  await page.goto(`/projects/${projectId}`)
-  await expect(page.getByRole('heading', { level: 1, name: 'Project not found' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Back to projects' })).toBeVisible()
+  await page.goto(`/build/${projectId}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Build project not found' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Back to build projects' })).toBeVisible()
 
   expect((await api(context, 'GET', `/api/projects/${projectId}`)).status()).toBe(404)
   expect((await api(context, 'GET', `/api/projects/${projectId}/state`)).status()).toBe(404)

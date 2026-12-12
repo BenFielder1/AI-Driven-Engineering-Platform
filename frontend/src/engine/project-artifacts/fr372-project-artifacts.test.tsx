@@ -164,17 +164,17 @@ describe('FR-372: Project artifacts on the Pipeline tab', () => {
     expect(master.getByText('Pick two different versions to compare.')).toBeInTheDocument()
   })
 
-  it('FR372_markdown_artifact_gets_a_text_editor_and_text_upload', async () => {
+  it('FR372_FR525_markdown_artifact_gets_the_shared_markdown_editor_and_upload', async () => {
     const { region, user, project } = await renderAs('contributor')
     const handbook = await card(region, 'Team handbook')
     await user.click(await handbook.findByRole('button', { name: 'Add version of Team handbook' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Add a version of Team handbook' }))
-    expect(dialog.getByLabelText('Upload a text file')).toHaveAttribute('accept', expect.stringContaining('.md') as string)
+    expect(dialog.getByLabelText('Upload a Markdown file')).toHaveAttribute('accept', expect.stringContaining('.md') as string)
     await user.click(dialog.getByRole('button', { name: 'Add version' }))
     expect(await dialog.findByText('Enter the team handbook text, or upload a file.')).toBeInTheDocument()
 
     const file = new File(['# Handbook\n\nBe kind.'], 'handbook.md', { type: 'text/markdown' })
-    await user.upload(dialog.getByLabelText('Upload a text file'), file)
+    await user.upload(dialog.getByLabelText('Upload a Markdown file'), file)
     await waitFor(() => {
       expect(dialog.getByRole('textbox', { name: 'Team handbook (Markdown)' })).toHaveValue('# Handbook\n\nBe kind.')
     })

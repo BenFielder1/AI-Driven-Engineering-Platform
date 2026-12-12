@@ -21,25 +21,25 @@ export const appPaths = [
   ...publicPaths,
   // 0.6.0 FR-207: Home, the signed-in landing page.
   '/home',
-  '/projects',
-  '/projects/new',
-  '/projects/$projectId',
-  '/projects/$projectId/activity',
+  '/build',
+  '/build/new',
+  '/build/$projectId',
+  '/build/$projectId/activity',
   // 0.5.0 FR-182: the Analysis page.
-  '/projects/$projectId/analysis',
-  '/projects/$projectId/artifacts',
-  '/projects/$projectId/artifacts/$type',
-  '/projects/$projectId/deployments',
-  '/projects/$projectId/execution',
-  '/projects/$projectId/migrations',
-  '/projects/$projectId/planning',
-  '/projects/$projectId/refinement',
-  '/projects/$projectId/release',
-  '/projects/$projectId/review',
-  '/projects/$projectId/runs',
-  '/projects/$projectId/settings',
-  '/projects/$projectId/settings/$section',
-  '/projects/$projectId/specification',
+  '/build/$projectId/analysis',
+  '/build/$projectId/artifacts',
+  '/build/$projectId/artifacts/$type',
+  '/build/$projectId/deployments',
+  '/build/$projectId/execution',
+  '/build/$projectId/migrations',
+  '/build/$projectId/planning',
+  '/build/$projectId/refinement',
+  '/build/$projectId/release',
+  '/build/$projectId/review',
+  '/build/$projectId/runs',
+  '/build/$projectId/settings',
+  '/build/$projectId/settings/$section',
+  '/build/$projectId/specification',
   // 1.0.0 FR-445: engine projects (`/engine`), creating one (FR-441), and an engine project's pages (FR-446) and
   // settings (FR-442). FR-447: the SDLC Pipeline tab and its replay are gone.
   '/engine',
@@ -105,10 +105,10 @@ export const appPaths = [
   '/admin/users',
 ] as const
 
-/** A route pattern the app serves, e.g. `/projects/$projectId/review`. */
+/** A route pattern the app serves, e.g. `/build/$projectId/review`. */
 export type AppPath = (typeof appPaths)[number]
 
-/** `/projects/$projectId` → `/projects/[projectId]` (the src/app folder form). */
+/** `/build/$projectId` → `/build/[projectId]` (the src/app folder form). */
 export function toAppRouterPattern(path: string): string {
   return path.replace(/\$([A-Za-z0-9_]+)/g, '[$1]')
 }

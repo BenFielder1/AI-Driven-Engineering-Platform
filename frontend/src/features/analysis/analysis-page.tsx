@@ -49,7 +49,7 @@ const triggerLabels: Readonly<Record<string, string>> = {
 
 const runLink = (projectId: string, runId: string | null, label: string) =>
   runId ? (
-    <Link to="/projects/$projectId/runs" params={{ projectId }} search={{ run: runId }} className="text-sm text-primary underline">
+    <Link to="/build/$projectId/runs" params={{ projectId }} search={{ run: runId }} className="text-sm text-primary underline">
       {label}
     </Link>
   ) : undefined
@@ -343,7 +343,7 @@ function HostsSection({
 }
 
 /**
- * /projects/:id/analysis (FR-182). Every version with existing code: the Repository Analyst's summary and run. A version
+ * /build/:id/analysis (FR-182). Every version with existing code: the Repository Analyst's summary and run. A version
  * that infers its stack (FR-178), in order: the Stack Analyst's run (live), Needs your input (FR-181), the findings per
  * layer, the structure table, the hosts (FR-184), the actions (Edit, Approve, Reject, FR-183), deployment setup after
  * approval (FR-184) and Continue to Refinement (FR-185); then the profile's versions (history and compare).
@@ -611,7 +611,7 @@ export function AnalysisPage() {
                             return
                           }
                           toast.success('The project moved on to Refinement.')
-                          void navigate({ to: '/projects/$projectId/refinement', params: { projectId: project.id } })
+                          void navigate({ to: '/build/$projectId/refinement', params: { projectId: project.id } })
                         },
                       },
                     )

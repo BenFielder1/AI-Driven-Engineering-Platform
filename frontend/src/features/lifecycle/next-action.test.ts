@@ -53,7 +53,7 @@ describe('FR-54: next action', () => {
     expect(nextAction(planningWithGate, as('owner'))).toMatchObject({
       key: 'decide_gate',
       label: 'Approve plan',
-      to: '/projects/$projectId/planning',
+      to: '/build/$projectId/planning',
       hash: 'stage-gates',
     })
     expect(nextAction(planningWithGate, as('owner'))?.disabledReason).toBeUndefined()
@@ -89,19 +89,19 @@ describe('FR-54: next action', () => {
     expect(nextAction(s, as('owner'))).toMatchObject({
       key: 'approve_artifact',
       label: 'Approve spec',
-      to: '/projects/$projectId/specification',
+      to: '/build/$projectId/specification',
     })
   })
 
   it('FR54_next_action: refinement → "Refine the idea", then "Advance to Specification" once the request is locked', () => {
-    expect(nextAction(state(), as('contributor'))).toMatchObject({ key: 'refine', to: '/projects/$projectId/refinement' })
+    expect(nextAction(state(), as('contributor'))).toMatchObject({ key: 'refine', to: '/build/$projectId/refinement' })
     const locked = state({ artifacts: artifacts({ project_request: { latest: 'locked' } }) })
     expect(nextAction(locked, as('contributor'))).toMatchObject({ key: 'advance', label: 'Advance to Specification' })
     // FR-55: a request draft is approved in place on the Refinement page.
     const draft = state({ artifacts: artifacts({ project_request: { latest: 'draft' } }) })
     const approve = nextAction(draft, as('owner'))
     expect(approve).toMatchObject({ key: 'approve_artifact', label: 'Approve request', hash: 'stage-artifact' })
-    expect(approve && actionHref(approve, 'p1')).toBe('/projects/p1/refinement')
+    expect(approve && actionHref(approve, 'p1')).toBe('/build/p1/refinement')
   })
 
   it('FR54_next_action: a locked plan in planning → "Advance to Execution" (the same label as the Overview button)', () => {
@@ -120,7 +120,7 @@ describe('FR-54: next action', () => {
     const steps = { total: 4, pending: 2, inProgress: 0, completed: 2, rejected: 0, blocked: 0 }
     expect(nextAction(state({ phase: 'execution', execution: steps }), as('owner'))).toMatchObject({
       key: 'start_execution',
-      to: '/projects/$projectId/execution',
+      to: '/build/$projectId/execution',
     })
     expect(nextAction(state({ phase: 'execution', execution: steps, executionStatus: 'paused' }), as('owner'))?.label).toBe(
       'Resume execution',
@@ -139,13 +139,13 @@ describe('FR-54: next action', () => {
       state({ phase: 'review', review: { cycle: 1, maxCycles: 3, latestScore: 0.8, latestDecision: 'review_required', driftLevel: 'low', status: 'completed' }, artifacts: artifacts({ optimization_plan: { latest: 'draft' } }) }),
       as('owner'),
     )
-    expect(optimisation && actionHref(optimisation, 'p1')).toBe('/projects/p1/review')
+    expect(optimisation && actionHref(optimisation, 'p1')).toBe('/build/p1/review')
     const failed = state({
       phase: 'release',
       status: 'releasing',
       latestRelease: { id: 'r1', releaseVersionId: 'rv1', checkpoint: 6, status: 'failed', tag: 'v6', startedAt: '2026-09-01T10:00:00Z', pullRequestUrl: null, githubReleaseUrl: null, awaitingMergeSince: null, mergeReasons: null, mergeStrategy: 'tevrin_merges' },
     })
-    expect(nextAction(failed, as('owner'))).toMatchObject({ key: 'retry_release', to: '/projects/$projectId/release' })
+    expect(nextAction(failed, as('owner'))).toMatchObject({ key: 'retry_release', to: '/build/$projectId/release' })
     expect(nextAction(failed, as('contributor'))?.disabledReason).toBe('Waiting for a project Owner to retry the release.')
   })
 

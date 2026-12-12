@@ -1,11 +1,19 @@
 # Tevrin — Specification (1.0.0)
 
-2026-12-03 · Ben Fielder · **1.0.0**, built on 0.9.0. Earlier versions: [`docs/0.1.0/SPEC.md`](docs/0.1.0/SPEC.md) … [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md). Stack: [`STACK.md`](STACK.md). Sources:
+2026-12-03, updated 2026-12-10 · Ben Fielder · **1.0.0**, built on 0.9.0. Earlier versions: [`docs/0.1.0/SPEC.md`](docs/0.1.0/SPEC.md) … [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md). Stack: [`STACK.md`](STACK.md). Sources:
 - Ben's brief (2026-12-03): separate engine projects from SDLC projects; let users build their own engine packs (agents, artefact templates, tools, communication flows, a drag-and-drop pipeline canvas); visualise runs; publish packs to a public or private marketplace; developer apps with OAuth credentials and a per-pack scope; a separate auth server (OpenIddict) and a separate public consumer API; integration docs; an architecture diagram; a refactoring pass; a plan to ship in several PRs.
 - The two interview rounds of 2026-12-03 (D-1.0.0-1 to D-1.0.0-8).
 - Research on OpenIddict as of 2026-12-03 (§8.1) and a survey of the codebase (§9.4).
 - **Ben's follow-up (2026-12-03):** make the five compiled packs data where possible, with rules users can add as those packs use. A catalogue of all 31 compiled guards and handlers (§4.121), research on .NET expression libraries (§8.2), and a third interview (D-1.0.0-30 to D-1.0.0-34) led to §3.8.
 - **Ben's answers to the open questions (2026-12-03):** recorded as D-1.0.0-43 to D-1.0.0-52. They fix the public domains, add consumer-supplied secrets (§3.9), and settle what waits for 1.1.0.
+- **Ben's additions (2026-12-10), after PR 6 merged:**
+  - a bug fix: Markdown run inputs were refused as invalid JSON
+  - Tevrin web signing in through the IdP as an OIDC client
+  - SDLC projects renamed to Build projects
+  - a marketing site that leads with Tevrin Engine and covers every part of Tevrin, with no repository links or self-hosting copy
+  - the docs brought up to date, with the official pack guides in their own folder
+
+  The answers to the questions on them are recorded as D-1.0.0-70 to D-1.0.0-83, and the work is planned as PR 7 to PR 9.
 
 > **How this spec relates to 0.1.0–0.9.0.** 1.0.0 is an increment on 0.9.0. **Everything in the earlier specs stays in force unless this document amends it** (§3.0). New requirements continue from **FR-430**, domain rules from **§4.101**, decisions use **`D-1.0.0-n`**, and milestones continue from **M83**. Earlier tests stay green unless an amendment changes what they assert. When one does, update the test and name the amendment in it.
 
@@ -13,7 +21,7 @@
 
 | Word | Meaning |
 | --- | --- |
-| **SDLC project** | A project as it is today: a repository and the Refinement → Release lifecycle. `kind = sdlc` |
+| **SDLC project**, **Build project** | A project as it is today: a repository and the Refinement → Release lifecycle. `kind = sdlc`. From PR 7 the UI calls it a **Build project** (`/build`). The marketing site calls this part of the product **Tevrin Build**, and engine projects with packs, the marketplace and apps **Tevrin Engine** |
 | **Engine project** | A workspace with no repository that holds one pack and its runs. `kind = engine` |
 | **Pack** | A bundle the engine runs: agents, artefact templates, tools, communication flows and one or more pipelines. A **user pack** is data built in an engine project. An **official pack** is compiled into Tevrin (coach, careers, studio, forecasting, markets) |
 | **Pack version** | An immutable snapshot of a pack. Runs pin one |
@@ -36,6 +44,8 @@ Until 0.9.0, Tevrin had one kind of project, and every pack was C# compiled into
 6. **Two new servers.** An OAuth 2.0 authorization server (`auth`, built on OpenIddict) with dynamic client registration, and the consumer API (`consumer-api`). Both are public. The existing API stays private.
 7. **Rules without code.** Users add checks, computations and data sources to a pack from a catalogue, with formulas for scores and thresholds. The five official packs are rebuilt on the same parts wherever their behaviour stays identical, so most of their C# goes (§3.8).
 8. **A smaller codebase per part.** Shared hosting code, one pack loader, one error-code table and a file-size ratchet (§3.1).
+9. **One sign-in.** From PR 8 the web app signs in through `auth` as an OpenID Connect client, so passwords and Git-host sign-in go through Tevrin's own identity provider (§3.11).
+10. **Tevrin Engine first.** SDLC projects become Build projects, and the marketing site and docs present Tevrin Engine and Tevrin Build, leading with the engine (§3.10, §3.12, §3.13).
 
 Success means:
 - A user with no repository creates an engine project, builds a two-agent pipeline with a gate on the canvas, runs it on the Fake provider and approves the gate, without leaving the engine project.
@@ -47,8 +57,11 @@ Success means:
 - A user builds a check that rejects a draft citing a fact id that doesn't exist, with no code, and sees the finding fed back to the agent.
 - Each official guard or handler listed as **Convert** in §4.121 is data, and every existing test of it passes with its assertions unchanged.
 - Every §4 worked example is a unit test.
+- A user starts a run with a Markdown input typed or uploaded in the Start run dialog.
+- A new user creates an account and signs in on `auth`, and returns to the page they asked for. No password is ever sent to the web domain.
+- A visitor to `/` learns about Tevrin Engine first and can find every part of Tevrin, with no repository link and no self-hosting copy.
 
-**In scope:** the refactoring (§3.1); engine projects and the move of existing non-SDLC runs (§3.2); the pack builder and HTTP tools (§3.3); consumer-supplied secrets (§3.9); rules, formulas, data sources and the conversion of the official packs (§3.8); the auth server and developer apps (§3.4); the marketplace and access grants (§3.5); the consumer API, app runs and app webhooks (§3.6); docs and release (§3.7).
+**In scope:** the refactoring (§3.1); engine projects and the move of existing non-SDLC runs (§3.2); the pack builder and HTTP tools (§3.3); consumer-supplied secrets (§3.9); rules, formulas, data sources and the conversion of the official packs (§3.8); the auth server and developer apps (§3.4); the marketplace and access grants (§3.5); the consumer API, app runs and app webhooks (§3.6); docs and release (§3.7); Markdown run inputs and Build projects (§3.10); web sign-in through the IdP (§3.11); the marketing site (§3.12); the docs refresh (§3.13).
 
 **Out of scope:**
 - **User code on Tevrin:** no uploaded guards, handlers, scripts or containers. Formulas are bounded expressions with no loops, no user functions and no I/O (§4.117), not code (D-1.0.0-1, D-1.0.0-34).
@@ -56,7 +69,8 @@ Success means:
 - **Writing requests in data sources.** A data source is a `GET`. Agents' HTTP tools may still write (§4.107).
 - **Converting the coach load rules**, and any official check that fails the parity rule (§4.121). They stay compiled.
 - **MCP servers** as tools (D-1.0.0-1).
-- **User sign-in through the IdP:** no authorization-code flow, consent screen, refresh tokens or "Sign in with Tevrin". The Tevrin web app keeps its cookie sign-in (D-1.0.0-2).
+- **"Sign in with Tevrin" for other clients:** only Tevrin web uses the authorization code flow (§3.11). Developer apps, consent screens and refresh tokens wait for 1.1.0 (D-1.0.0-73; the 2026-12-10 amendment of D-1.0.0-2).
+- **Self-hosting on the marketing site:** no install pages or repository links there for now (D-1.0.0-79). The operator docs stay.
 - **Billing, pricing and payouts.** App runs use the app owner's LLM keys (D-1.0.0-3).
 - **Installing another user's marketplace pack into an engine project.** Marketplace packs are consumed by apps. Engine projects run their own pack or an official one. Not in 1.0.0; perhaps later (D-1.0.0-44).
 - **Shared ownership of an app** (teams). An app belongs to one user (D-1.0.0-8).
@@ -89,7 +103,7 @@ System roles (User, Admin) and project roles (Viewer, Contributor, Owner) are un
 
 A pack's publisher **never** reads a consumer app's runs, inputs or artefacts. A publisher **never** reads a consumer's secret values, and a consumer never reads the publisher's. A consumer **never** reads a pack's prompts, its tools' URLs, headers or secrets, or any schema other than those of its inputs and outputs.
 
-Auth: the web app is unchanged (`tevrin.auth` cookie, `tevrin_pat_…` tokens). Developer apps use OAuth 2.0 client credentials against `auth`. Personal access tokens do **not** authenticate to the consumer API, and OAuth access tokens do **not** authenticate to `api`.
+Auth: the web app keeps the `tevrin.auth` cookie and `tevrin_pat_…` tokens. From PR 8 that cookie is set only after an OIDC sign-in on `auth` (§3.11). Anyone may open the `auth` sign-in and registration pages; registration is open, as today. Developer apps use OAuth 2.0 client credentials against `auth`. Personal access tokens do **not** authenticate to the consumer API, and OAuth access tokens do **not** authenticate to `api`.
 
 ## 3. Functional requirements
 
@@ -110,6 +124,11 @@ Auth: the web app is unchanged (`tevrin.auth` cookie, `tevrin_pat_…` tokens). 
 | `/gates` inbox links only SDLC artefacts | Every gate links to its run in the right project or app | FR-448 |
 | FR-3 registration (email not verified) | Adds optional email verification, needed only for private invites | FR-483 |
 | CLAUDE.md rule 5, layout and commands; STACK.md conventions | Updated for three hosts and the new projects | FR-430 |
+| 0.1.0 FR-1 (register and sign in with a cookie session); 0.1.0 FR-2 and 0.2.0 FR-80 (Git-host sign-in) | Registration and sign-in happen on `auth`. `api` keeps a cookie session after an OIDC sign-in. Git-host sign-in runs in `api` and hands over to `auth` | FR-530–FR-538 |
+| 1.0.0 FR-468 (client credentials only) and FR-477 (no cookies, no Data Protection on `auth`) | `auth` adds the code flow for `tevrin-web`, a session cookie and its own key ring | FR-530, FR-532, FR-534 |
+| 1.0.0 FR-445 (nav "Projects", order) and the 0.3.0 `/projects` routes | "Build projects" at `/build`, with redirects; Engine projects first | FR-527–FR-529 |
+| 0.6.0 FR-210–FR-218 (marketing shell, home, product, how it works, integrations, self-host, security, FAQ) | Engine-first content, new product pages, no Self-host page or repository links | FR-541–FR-547 |
+| 1.0.0 FR-505 (the five pack guides in `docs/guides/`) | They move to `docs/packs/` | FR-548 |
 
 ### 3.1 Foundations and refactoring (PR 1: M83–M85)
 
@@ -300,7 +319,7 @@ Behaviour does not change in this PR. Evidence for each item is in §9.4.
 - Given a `/v1` route added without rebuilding, then `check-generated.sh` fails on `consumer-api.json` (FR-496).
 - Given a reference from `Tevrin.ConsumerApi` to `Tevrin.Api`, or a `/v1` route mapped in `Tevrin.Api`, then an architecture test fails (FR-502).
 
-### 3.7 Docs and release (PR 6: M105; release PR: M106)
+### 3.7 Docs and release (PR 6: M105; release PR: M113)
 
 | ID | Requirement | Layer |
 | --- | --- | --- |
@@ -373,6 +392,101 @@ A pack's tools and data sources may need credentials. Until now the publisher's 
 - Given a value confirmed for `api.acme.test`, when version 1.1.0 of the pack also sends `CRM_TOKEN` to `hooks.acme.test`, then a run on 1.1.0 is refused with `SECRET_REQUIRED` until the owner confirms the new host, while a run pinned to 1.0.0 still starts (FR-524).
 - Given `GET /v1/workflows/acme-triage`, then it lists `CRM_TOKEN` as consumer-provided with its hosts and `set: false`, and no value (FR-491, FR-523).
 - Given a run that used a consumer's value, then its recorded tool call shows `secret source: consumer` and `Authorization: [redacted]` (FR-524).
+
+### 3.10 Markdown run inputs and Build projects (PR 7: M106–M107)
+
+Added 2026-12-10 (Ben's additions, D-1.0.0-70).
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-525 | **Markdown run inputs in the UI.** Every dialog that collects a run input (Start run and Submit input) reads the artefact's `format` from the definition (`PipelineArtifactDefinitionDto.format`). A `markdown` input gets a Markdown editor: the label "<Title> (Markdown)", a plain textarea, "Upload a Markdown file" accepting `.md`, `.markdown` and `.txt` within the existing upload limit. The value is sent as a JSON string, which the backend already accepts (`RunInputs.Content`). No JSON parsing and no schema form apply to it. An empty input at start still means "supply it later". `json` inputs are unchanged. The one Markdown editor lives in `src/engine/schema-form` and replaces the copy in `project-artifacts/add-version-dialog.tsx`, so `InputEditor` takes a `format` | frontend |
+| FR-526 | **Markdown inputs end to end.** Integration tests start a user-pack run whose Markdown input is given at start, and another whose input is submitted later, through `api` and through `consumer-api`. Each stores the text unchanged as version 1 of the artefact. A JSON object or array given for a Markdown input is 400 `INPUT_INVALID` ("The input must be a string of Markdown."). The triggers guide and the integration guide show a Markdown input as a JSON string (D-1.0.0-81) | backend + docs |
+| FR-527 | **Build projects: names.** In the app, SDLC projects are called **Build projects**: the sidebar item, the list page's title, `h1` and document title ("Build projects"), the project-mode nav section ("Build project"), breadcrumbs, "New build project" (sidebar, ⌘K palette and the wizard's title), the wizard's "Create build project" button and error copy, Home's "Recent build projects" and its empty state, the project switcher, and the moved-runs notice. Engine projects keep their name. The API doesn't change: `kind` stays `sdlc` and routes stay `/api/projects`. Emails and notifications that name the kind say "build project" | frontend + backend (copy) |
+| FR-528 | **Build projects: routes.** The app's SDLC pages move from `/projects…` to `/build…` (§4.124). `/projects`, `/projects/new` and every `/projects/{id}/…` page answer a permanent redirect (308) from the web server (`server.ts`, before Next) to the matching `/build` path, with the query string kept, so bookmarks, emails, notifications and links in Git-host pull requests keep working. Links that `api` builds (notifications, emails, gate links, PR bodies) use `/build/{id}/…`. `navigation.ts`, `route-parity.test.ts` and the E2E specs follow. `/api/projects…`, `/engine`, `/marketplace` and `/apps` are unchanged | frontend + backend |
+| FR-529 | **Engine first.** The workspace nav is Home, **Engine projects**, **Build projects**, Marketplace, Apps, Notifications, Gates, Connections. Home shows Recent engine projects above Recent build projects, and the ⌘K palette lists "New engine project" before "New build project" (D-1.0.0-78). Amends FR-445's order | frontend |
+
+**FR-525–FR-529 acceptance**
+- Given a user pack whose `incident_notes` template is Markdown and a run input, when Start run opens, then it shows "Incident notes (Markdown)" with a text area and a Markdown upload, and starting with `# Incident notes` sends `inputs.incident_notes` as that string and gives 201 (FR-525).
+- Given the same input left empty at start, when the run waits and the user submits Markdown in Submit input, then the run continues and the artefact's version 1 is the text exactly as typed (FR-525, FR-526).
+- Given a JSON input, then the dialog is as before (FR-525).
+- Given `POST /v1/workflows/{slug}/runs` with `inputs: { incident_notes: { "a": 1 } }`, then 400 `INPUT_INVALID`; with a string, then 201 (FR-526).
+- Given the app, then the sidebar says "Build projects", `/build` has the `h1` and document title "Build projects · Tevrin", and no UI string says "SDLC project" (FR-527).
+- Given `GET /projects/abc/artifacts?tab=history`, then 308 to `/build/abc/artifacts?tab=history`; given `/projectsx`, then no redirect; given `/api/projects`, then the API answers as before (FR-528, §4.124).
+- Given a gate notification email sent after PR 7, then its link is `/build/{id}/…` (FR-528).
+- Given the sidebar, then Engine projects is above Build projects, and Home shows engine projects first (FR-529).
+
+### 3.11 Tevrin web signs in through the IdP (PR 8: M108–M110)
+
+Added 2026-12-10 (D-1.0.0-71 to D-1.0.0-76). Tevrin web becomes an OpenID Connect client of `auth`. People sign in, create an account and sign out on `auth`. `api` runs the authorization code flow with PKCE as a confidential client and then sets the same `tevrin.auth` cookie as today, so every `/api` route, personal access tokens, SignalR and antiforgery are unchanged once signed in. The old password endpoints go. Developer apps keep client credentials only; "Sign in with Tevrin" for other clients stays in 1.1.0 (D-1.0.0-45, D-1.0.0-73). The flow is §4.123.
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-530 | **Authorization code flow on `auth`.** `auth` enables `GET/POST /connect/authorize` and `GET/POST /connect/endsession`, the `authorization_code` grant with PKCE (`S256` only, always required), `response_type=code`, `response_mode=query`, and the scopes `openid`, `email` and `profile`. The identity token is signed with the existing signing certificates, lasts 5 minutes, and carries `sub` (the Tevrin user id), `email`, `email_verified`, `name`, `nonce`, `auth_time`, `amr` (`pwd` or `ext`) and `idp` (`local`, `github`, `gitlab:<instanceId>` or `bitbucket`). There are no refresh tokens, userinfo, implicit or hybrid flows. Any access token in the code response has no resource: `api` never accepts it, and `consumer-api` refuses it by audience. Discovery adds the two endpoints, `code`, `authorization_code` and `S256`. Only `tevrin-web` may use the code flow: a developer app gets `unauthorized_client`, and registration still refuses `redirect_uris` (FR-474 unchanged). Amends FR-468 | backend |
+| FR-531 | **The `tevrin-web` client.** At start-up, under an advisory lock, `auth` creates or updates one OpenIddict application from configuration: `Auth:WebClient:ClientId` (default `tevrin-web`), `ClientSecret`, `RedirectUris[]` and `PostLogoutRedirectUris[]`. It is confidential, with consent type `implicit` (first party, so no consent screen), permission for the authorization, end-session and token endpoints, the code grant, `response_type=code` and the three scopes, and PKCE required. Redirect URIs match exactly. The client id is reserved: no app or registration can take it. Outside Development and the E2E mode, `auth` fails to start without the secret, or with a redirect URI that isn't https (loopback excepted) | backend + deploy |
+| FR-532 | **Sign-in pages on `auth`.** `auth` serves server-rendered pages (Razor Pages, D-1.0.0-83) under `/account`: **Sign in** (`/account/signin`: email, password, a "Continue with …" button for each enabled Git host, "Create an account"), **Create an account** (`/account/register`: email, name, password), **Signed out** (`/account/signedout`) and **Error** (`/account/error`). They follow the 0.6.0 design system (logo, colours, Geist, light and dark by `prefers-color-scheme`) through one committed stylesheet. They need no JavaScript, meet WCAG 2.2 AA, work at 360 px, and post with antiforgery tokens. A page's `ReturnUrl` is used only when it is a local `/connect/authorize?…` URL; otherwise the page links to the web app. Copy for every state is in §7.2. The Git-host buttons come from `sign_in_providers`, which `api` writes at start-up and whenever an admin changes a Git host's sign-in settings: key, display name and start path, never secrets | backend |
+| FR-533 | **Accounts on `auth`.** Sign-in and registration use ASP.NET Identity over the existing `users` tables, with today's rules: a password of 8 or more characters with a letter and a digit; lockout for 5 minutes after 10 failures; "the first account becomes Admin" under the advisory lock (FR-3); 5 sign-ins and 5 registrations a minute per IP; and the same generic "Email or password is incorrect." The account code moves from `Tevrin.Api/Auth/AccountService.cs` to `Tevrin.Platform`, so both hosts share it. A successful sign-in sets the IdP session cookie `tevrin.idp`: HttpOnly, Secure outside Development, SameSite=Lax, path `/`, 14 days sliding, with the security stamp checked every 30 minutes. Sign-in and registration write the same audit events as today. The development seed account (DevSeeder in `api`) signs in on `auth` | backend |
+| FR-534 | **The auth host's key ring.** `auth` gets Data Protection for its cookie and antiforgery only. Its keys live in the table `auth_data_protection_keys` (application name `tevrin-auth`), protected at rest by the first `Auth:EncryptionCertificates` certificate outside Development and the E2E mode. `api`'s key ring (files on its volume) is untouched, so nothing it has encrypted changes (D-1.0.0-75). Amends FR-477's "no cookies and no Data Protection keys" | backend + data |
+| FR-535 | **`api` as the OIDC client.** `GET /api/auth/signin?returnUrl=&prompt=` (anonymous) starts the OpenID Connect handler with:<br>• authority `Auth:Issuer`, and metadata from `Auth:MetadataAddress` as in D-1.0.0-63<br>• client `tevrin-web` and its secret<br>• PKCE, `response_mode=query` and the scopes `openid email profile`<br>• the redirect URI `{App:PublicBaseUrl}/api/auth/oidc/callback`, built from configuration and never from the request<br>• `prompt=create` when `prompt=create` was asked for<br><br>The callback checks the identity token's issuer, audience, signature, nonce and lifetime. It finds the user by `sub` and refuses a missing or locked-out one. It then signs in the `tevrin.auth` cookie exactly as today (14 days sliding, security stamp), reissues the XSRF token, and redirects to `returnUrl` after `ReturnUrls.Sanitize`. The correlation and nonce cookies are SameSite=Lax, HttpOnly and scoped to `/api/auth`. Any failure redirects to `/login?error=SIGN_IN_FAILED` and logs the reason, never a token | backend |
+| FR-536 | **Sign out.** `POST /api/auth/logout` (antiforgery as today) clears `tevrin.auth` and returns 200 `{ endSessionUrl }`. That URL is `auth`'s `/connect/endsession` with `client_id` and `post_logout_redirect_uri={App:PublicBaseUrl}/`. The web app navigates to it. `auth` clears `tevrin.idp` without a confirmation page, because the client and URI are registered, and redirects to the marketing home page. Without a registered URI, `auth` shows Signed out. Other browsers stay signed in until their cookies expire, as today | backend + frontend |
+| FR-537 | **Git-host sign-in through the IdP.** GitHub, GitLab and Bitbucket sign-in keep running in `api`. Their OAuth apps, callback URLs and secrets are unchanged, and so are the tokens they save for repository access. `api` hands the result to `auth` with a **sign-in ticket** (§4.125, D-1.0.0-74):<br>1. On `auth`'s Sign in page, a "Continue with …" button sets a binding cookie and redirects to `api`'s existing start route with `idpBinding` (the binding's hash) and `returnUrl` (the authorize URL).<br>2. `api` finishes the Git-host flow as today: it creates the account, or matches a linked one, and saves the connection.<br>3. `api` stores a ticket and redirects to `{Auth:Issuer}account/external?ticket=…`.<br>4. `auth` redeems the ticket, signs in `tevrin.idp` with `amr=ext` and `idp`, and continues the authorization request.<br><br>When a Git-host email matches an existing account that isn't linked yet, the ticket's purpose is `link`. `auth` asks for that account's password, then adds the Git-host login, marks the ticket confirmed and sends the browser to `api`'s `/api/auth/{host}/link/complete?ticket=…`. There `api` saves the pending connection it holds in its short-lived external cookie (as today) only for a confirmed ticket of the same user, and redirects to `/api/auth/signin?returnUrl=…`, which completes without a form. Linking a Git host from Account or Connections while signed in is unchanged | backend |
+| FR-538 | **Retire the old sign-in.** `POST /api/auth/login` and `POST /api/auth/register` are removed (a breaking contract change, D-1.0.0-72). A Git-host start route reached without `idpBinding` either links the host to a signed-in session, as today, or redirects to `/api/auth/signin`. `GET /api/auth/providers` stays for the Account and Connections pages. The web app's `/login` and `/register` become redirect pages: `/login?returnUrl=X` goes to `/api/auth/signin?returnUrl=X`, and `/register` goes to the same with `prompt=create`. `/login?error=SIGN_IN_FAILED` shows its message and a **Try again** button instead of redirecting. The 401 handler and AppGuard still go through `/login`, so when the `auth` session is still alive, an ended session signs in again with no form. The marketing site's Sign in and Get started link to `/login` and `/register`. Personal access tokens are unchanged | backend + frontend |
+| FR-539 | **Tests for sign-in.** Integration tests run the `api` and `auth` factories on one database and drive the browser flow with clients that keep cookies. They cover:<br>• registration, sign-in and sign-out<br>• a returning session with no form, and `prompt=create`<br>• a wrong password, and lockout<br>• a tampered `state`, a reused code, a wrong `redirect_uri`, and a missing PKCE verifier<br>• a developer app trying the code flow<br>• the first account becoming Admin<br>• every row of §4.125, against the fake Git hosts<br><br>Other integration tests sign in through a test-only seam, `POST /api/testing/sign-in`. It is mapped only when the environment is `Testing` or the E2E mode is on, and `api` fails to start if it would be mapped anywhere else (D-1.0.0-76). `ApiSession` and the E2E support helpers use it. The E2E job starts `auth`. One Playwright spec registers, signs in and signs out through the `auth` pages, and runs axe on `/account/signin` and `/account/register` | backend + frontend + CI |
+| FR-540 | **Run and deploy.** Every environment runs `auth`, because the web app can't sign in without it:<br>• the dev loop: `dotnet run --project backend/src/Tevrin.Auth` on port 5081, added to CLAUDE.md's commands<br>• Kubernetes: issuer `http://localhost:8081/`, redirect URI `http://localhost:8080/api/auth/oidc/callback`<br>• Railway<br><br>New variables:<br>• on `api` and `auth`: `Auth__WebClient__ClientSecret`, generated once per environment in `.railway/railway.ts` and shared by reference, or set in `secrets.env` for Kubernetes<br>• on `auth`: `Auth__WebClient__RedirectUris__0` and `Auth__WebClient__PostLogoutRedirectUris__0`<br>• on `api`: `Auth__Issuer` and `Auth__MetadataAddress`<br><br>`deploy.yml` refuses to deploy an environment whose `AUTH_ENABLED` isn't `true`. `smoke-remote.sh` signs in through the `auth` pages with curl and a cookie jar, registering its smoke account there if needed, before its signed-in checks; `scripts/perf` use the same helper. The `auth` pages' CSP is `default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self' <web origin>; frame-ancestors 'none'; base-uri 'none'` | deploy + CI |
+
+**FR-530–FR-540 acceptance**
+- Given discovery on `auth`, then it lists `authorization_endpoint`, `end_session_endpoint`, `code` in `response_types_supported`, `authorization_code` and `client_credentials` in `grant_types_supported`, and `S256` as the only code challenge method (FR-530).
+- Given a signed-out browser on `/home`, when the user signs in on `auth`, then they land on `/home` with a `tevrin.auth` cookie, `GET /api/auth/me` returns them, and no page on the web domain ever received their password (FR-532, FR-535).
+- Given a browser whose `tevrin.auth` cookie has expired while `tevrin.idp` is still valid, when it opens `/build`, then it is signed in again with no form (FR-535, FR-538).
+- Given `/register` on a new database, when the first user creates an account, then they are Admin, and the second account is User (FR-533).
+- Given each rejected authorize request in §4.123 (unknown `redirect_uri`, no or `plain` code challenge, a developer app's client id), then the listed error, and no code is issued (FR-530, FR-531).
+- Given a code redeemed once, when it is redeemed again, then `invalid_grant` (FR-530).
+- Given sign-out, then `tevrin.auth` and `tevrin.idp` are both cleared, the browser ends on `/`, and opening `/home` shows the sign-in form (FR-536).
+- Given GitHub sign-in on preview, when a new user continues with GitHub, then they are signed in, their GitHub connection is saved as before, and the identity token's `idp` is `github` (FR-537).
+- Given each row of §4.125, then redemption gives the listed result (FR-537).
+- Given `POST /api/auth/login`, then 404, and `api.json` no longer lists it (FR-538).
+- Given `ASPNETCORE_ENVIRONMENT=Production` with the testing seam turned on, then `api` exits non-zero; given Production with no web client secret, then `auth` exits non-zero (FR-531, FR-539).
+- Given a deploy where `AUTH_ENABLED` isn't `true`, then `deploy.yml` stops before deploying `web` (FR-540).
+- Given an `auth` restart, then an open `tevrin.idp` session stays valid, because its key ring is in the database (FR-534).
+
+### 3.12 Marketing site (PR 9: M111)
+
+Added 2026-12-10 (D-1.0.0-79). The site presents Tevrin as two parts: **Tevrin Engine** and **Tevrin Build**.
+- **Tevrin Engine** covers engine projects, the workflow builder, rules, runs, the official packs, the marketplace and developer apps.
+- **Tevrin Build** covers build projects: the governed software lifecycle.
+
+It leads with Tevrin Engine, and every part of Tevrin has at least one section (§7.1). This amends 0.6.0 FR-210 to FR-218.
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-541 | **Names.** Marketing copy, page metadata and the changelog's 1.0.0 entry use "Tevrin Engine" and "Tevrin Build". In the app, the lists stay "Engine projects" and "Build projects". "SDLC" appears only as a description ("Tevrin Build runs the software development lifecycle") | frontend |
+| FR-542 | **Home page**, sections in order:<br>1. **Hero** on Tevrin Engine and the workflow builder: the headline and subhead of §7.1 ending "Free while in preview."; **Get started** (→ `/register`) and **Read the docs** (→ docs, new tab); and a static preview of the canvas.<br>2. **Build a workflow:** agents, artefact templates, HTTP tools, communication flows, the canvas.<br>3. **Rules without code:** checks, computations, data sources, formulas.<br>4. **Runs you can see:** the run graph, live status, gates, artefacts, replay, schedules and webhooks.<br>5. **Official packs:** the five.<br>6. **Share and integrate:** the marketplace (public, and private with invites) and developer apps (OAuth, the consumer API, webhooks), with a short token request and run start.<br>7. **Tevrin Build:** the six phases with gates, Git hosts, issue trackers and deployments.<br>8. **Governed by design:** gates, versioned artefacts, rollback, audit, isolation.<br>9. **Works with:** LLM providers, Git hosts, trackers, deploy platforms, market data.<br>10. **Latest changes.**<br>11. **FAQ** (the first five questions).<br>12. **Closing CTA,** "Build your first workflow", with the hero buttons and "Free while in preview."<br><br>The self-host block goes. Previews stay static components with fixture data (FR-220). The canvas and run-graph previews don't load `@xyflow/react`, so the `/` first-load budget holds | frontend |
+| FR-543 | **Product pages.** `/product` becomes an overview of the two parts, with a card per area. New pages: `/product/engine`, `/product/packs`, `/product/marketplace`, `/product/developers` and `/product/build`. Each has one `h1`, an anchored section per feature of §7.1's coverage table, a docs link per section, and the Get started CTA. Every feature in that table is on at least one page | frontend |
+| FR-544 | **How it works.** Two walk-throughs with anchors. `#engine`: create an engine project, build the pack on the canvas, add rules, run it and decide gates, publish it, and call it from an app. `#build`: idea to release, as today | frontend |
+| FR-545 | **No repository links or self-hosting on the marketing site.**<br>• **Removed:** the `/self-host` page (`/self-host` redirects with 308 to `/`), with `self-host.ts`, `self-host-commands.ts` and their tests. The header, footer, home page and every other marketing page have no link to the GitHub repository and no self-hosting copy: no install commands, requirements, "run it on your own infrastructure" or install paths.<br>• **Kept:** GitHub as a Git-host integration, and links to the docs in the header, footer, hero and every product section.<br>• **FAQ:** "Is it free?" answers "Yes. Tevrin is free to use while it's in preview. There's no billing.", with no licence or repository link. "How do I self-host it?" goes, and "Still have questions?" links to the docs only.<br>• **"Free while in preview"** shows in the hero, the closing CTA and the FAQ.<br>• **Test:** a content test fails if a marketing route renders a link to `github.com/BenFielder1`, or the words "self-host", "self-hosting" or "open source". | frontend |
+| FR-546 | **Navigation and metadata.**<br>• **Header:** logo, **Engine** (`/product/engine`), **Build** (`/product/build`), **Marketplace** (`/product/marketplace`), **Developers** (`/product/developers`), How it works, Docs ↗, Changelog; on the right, Sign in and Get started.<br>• **Footer columns:**<br>&nbsp;&nbsp;– Tevrin Engine: Overview, Workflow builder, Rules, Runs, Official packs<br>&nbsp;&nbsp;– Share and integrate: Marketplace, Developer apps, Consumer API reference ↗, OAuth reference ↗<br>&nbsp;&nbsp;– Tevrin Build: Overview, How it works, Integrations<br>&nbsp;&nbsp;– Resources: Docs ↗, Changelog, Security, FAQ<br>• **Metadata:** titles, descriptions, Open Graph text, the sitemap and `marketingPaths` follow. The tagline changes wherever the marketing site shows it, and `og.png` is regenerated if it carries the old one. | frontend |
+| FR-547 | **Security, Integrations and FAQ content.**<br>• **Security** adds: sign-in through Tevrin's own identity provider, client credentials for apps, per-workflow scopes, isolation between consumers and publishers, HTTP tool address rules and approvals, and encrypted consumer secrets.<br>• **Integrations** adds market data (Polymarket, Alpaca) and the consumer API, and no longer presents Docker or Kubernetes as install targets.<br>• **FAQ** adds: What's the difference between Tevrin Engine and Tevrin Build? Can my own app run a workflow? Can I keep a workflow private? Do I need a repository? Which LLM providers work? Who pays for an app's LLM calls?<br>• **Truthfulness:** every claim maps to a shipped 1.0.0 feature (`content-truthfulness.test.ts`). | frontend |
+
+**FR-541–FR-547 acceptance**
+- Given `/`, then the `h1` is the §7.1 headline, the section ids are in FR-542's order, the hero has Get started and Read the docs, and "Free while in preview" appears in the hero and the closing CTA (FR-542, FR-545).
+- Given each §7.1 coverage row, then its page has the anchored section with a docs link (FR-543).
+- Given every marketing route, then no link points at `github.com/BenFielder1`, and no text says "self-host", "self-hosting" or "open source"; given `/self-host`, then 308 to `/` (FR-545).
+- Given the header at 375 px and 1440 px, then Sign in and Get started are visible without scrolling, and the links are FR-546's, in order (FR-546).
+- Given the sitemap, then it lists the five new product pages and not `/self-host` (FR-546).
+- Given the FAQ, then "Is it free?" says it is free while in preview and links nowhere but the docs (FR-545, FR-547).
+
+### 3.13 Docs (PR 9: M112)
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-548 | **Official pack guides get their own section.** The five guides move from `docs/guides/` to `docs/packs/`, titled "Official packs" and placed in the nav after Guides (D-1.0.0-80):<br>• `impulse-coaching.md`, `job-applications.md`, `content-studio.md`, `forecasting-desk.md` and `market-research-desk.md`<br>• an index page that says what an official pack is and both ways to use one: create an engine project from it, or call it from an app<br><br>Each guide has `redirect_from` for its old `/guides/<old-name>/` URL; `jekyll-redirect-from` is already on. Every link in the docs, the app and the marketing site points at the new URL, and `check-docs-links.rb` requires the five redirect pages | docs + CI |
+| FR-549 | **Docs brought up to date for 1.0.0.**<br>• **`index.md`:** introduces Tevrin Engine and Tevrin Build, with "Where to start" for each, and points "Source of truth" at the root `SPEC.md` while 1.0.0 is built.<br>• **Getting started:** `first-project.md` covers a first engine project, both from an official pack and blank on the canvas, and a first build project. The prerequisites and dev-loop pages start `auth` too.<br>• **`guides/index.md`:** groups the guides as Tevrin Engine (build a pack, rules and formulas, triggers and webhooks, publish and share, integrate a workflow, pipelines and packs), Tevrin Build (connections, Git hosts, issue trackers, stacks, deployments) and shared (LLM providers, notifications). The duplicate `nav_order: 18` is fixed.<br>• **Every current page:** says "build project" and `/build/` URLs, and covers Markdown run inputs.<br>• **Reference:**<br>&nbsp;&nbsp;– `configuration.md`: every 1.0.0 variable, including the web client's<br>&nbsp;&nbsp;– `architecture.md`: the §4.123 sign-in sequence<br>&nbsp;&nbsp;– `api-and-contract.md`: three hosts and their contracts<br>&nbsp;&nbsp;– `testing.md`: `auth` in E2E and the sign-in seam<br>&nbsp;&nbsp;– `oauth.md`: the code flow for `tevrin-web` only, the new endpoints and identity token claims<br>• **Operations:**<br>&nbsp;&nbsp;– `auth-host.md`: the web client and its secret rotation, the key ring, the sign-in pages and Git-host tickets<br>&nbsp;&nbsp;– `upgrading-to-1.0.0.md`: everyone signs in once more, `/projects` moves to `/build`, `auth` must be live before the deploy, and the new variables<br>&nbsp;&nbsp;– `railway.md`, `local-kubernetes.md` and `ci.md`: `auth` is required | docs |
+| FR-550 | **Docs freshness check.** `scripts/ci/check-docs-terms.mjs` runs in `docs.yml` and fails when a current page uses a retired term: "SDLC project", "Pipeline tab", `/api/auth/login`, `/api/auth/register`, an app URL under `/projects/`, or a link to a moved pack guide. Current pages are everything except the frozen `0.x` folders, `history/` and the upgrading pages. An allowlist of lines in `scripts/ci/docs-terms-allow.txt` covers deliberate mentions | docs + CI |
+
+**FR-548–FR-550 acceptance**
+- Given `/guides/forecasting-desk-pack/`, then it redirects to `/packs/forecasting-desk/`, and html-proofer passes (FR-548).
+- Given a docs page that says "SDLC project" outside the allowlist, then `docs.yml` fails (FR-550).
+- Given `getting-started/first-project.md`, then following it on a fresh dev loop reaches a completed Fake-provider run in an engine project and a build project's first gate (FR-549).
+- Given `docs/reference/oauth.md`, then it documents `/connect/authorize`, `/connect/endsession`, the identity token claims, and that only `tevrin-web` uses the code flow (FR-549).
 
 ## 4. Domain rules
 
@@ -888,6 +1002,93 @@ For one secret and one run:
 
 **Example.** Pack `acme-triage` 1.0.0 has `CRM_TOKEN` (`consumer`), used by tool `lookup` at `api.acme.test`, and `GEO_KEY` (`either`), used by a data source at `geo.example`. App `c1` set `CRM_TOKEN` (confirmed `api.acme.test`) and no `GEO_KEY`. A run uses the consumer's `CRM_TOKEN` and the publisher's `GEO_KEY`. App `c2` set neither: its start is refused, naming `CRM_TOKEN` only. Version 1.1.0 adds a tool that sends `CRM_TOKEN` to `hooks.acme.test`: `c1`'s start on 1.1.0 is refused until its owner confirms `hooks.acme.test`, and its start with `version: "1.0.0"` succeeds.
 
+### 4.123 Web sign-in flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as Browser
+  participant W as web + api (tevrin.benfielder.com)
+  participant A as auth (auth.tevrin.benfielder.com)
+  U->>W: GET /home (no tevrin.auth)
+  W-->>U: /login?returnUrl=/home → 302 /api/auth/signin?returnUrl=/home
+  W-->>U: 302 /connect/authorize?client_id=tevrin-web&response_type=code&scope=openid email profile&redirect_uri=…/api/auth/oidc/callback&state&nonce&code_challenge&code_challenge_method=S256
+  U->>A: GET /connect/authorize (no tevrin.idp)
+  A-->>U: 302 /account/signin?ReturnUrl=/connect/authorize?…
+  U->>A: POST /account/signin (email, password, antiforgery)
+  A-->>U: Set tevrin.idp · 302 /connect/authorize?…
+  A-->>U: 302 …/api/auth/oidc/callback?code&state
+  U->>W: GET /api/auth/oidc/callback
+  W->>A: POST /connect/token (code, verifier, client secret)
+  A-->>W: id_token
+  W-->>U: Set tevrin.auth + XSRF · 302 /home
+```
+
+**Authorize requests**
+
+| Request | Result |
+| --- | --- |
+| `tevrin-web`, a registered `redirect_uri`, an `S256` challenge, a valid `tevrin.idp` | 302 to the `redirect_uri` with `code` and `state` |
+| the same with no `tevrin.idp`, or with `prompt=login` | the Sign in page, then as above |
+| `prompt=create` and no `tevrin.idp` | the Create an account page, then as above |
+| `prompt=create` with a valid `tevrin.idp` | as the first row: no second account |
+| an unregistered `redirect_uri` | the Error page on `auth`; no redirect (`invalid_request`) |
+| no `code_challenge`, or `code_challenge_method=plain` | 302 to the `redirect_uri` with `error=invalid_request` |
+| a developer app's `client_id` | 302 with `error=unauthorized_client`; registered redirect URIs don't exist for apps, so in practice the Error page |
+| `tevrin.idp` whose user is now locked out or deleted, or whose security stamp changed | the session ends; the Sign in page |
+
+- A code is single use, lasts 5 minutes, and is bound to the client, the `redirect_uri` and the PKCE verifier. A second redemption gives `invalid_grant`.
+- The web app's `returnUrl` passes `ReturnUrls.Sanitize`: only a local path. It can't start with `//` or `/\`, and it can't be `/login`, `/register` or `/api…`. Anything else becomes `/home`.
+- `auth`'s `ReturnUrl` is used only when it is a local path starting `/connect/authorize?`.
+
+**Examples.**
+- `returnUrl=/build/42?tab=gates` comes back to `/build/42?tab=gates`.
+- `returnUrl=//evil.example/x` lands on `/home`.
+- `/account/signin?ReturnUrl=https://evil.example` signs in but shows "You're signed in. Go to Tevrin", linking to `App:PublicBaseUrl`.
+- A browser holding a 13-day-old `tevrin.idp` and no `tevrin.auth` opens `/home`. It goes through the flow without a form and comes back signed in.
+
+### 4.124 Build project routes
+
+| Old path | New path |
+| --- | --- |
+| `/projects` | `/build` |
+| `/projects/new` and other fixed segments (for example `/projects/import`) | `/build/new`, `/build/import` |
+| `/projects/{id}` | `/build/{id}` |
+| `/projects/{id}/{rest…}?{query}` | `/build/{id}/{rest…}?{query}` |
+
+- A redirect matches whole segments only. `/projects` and `/projects/…` are redirected; `/projectsx` and `/api/projects…` are not.
+- The redirect is 308 and keeps the query string. The fragment stays in the browser.
+- A path that no longer exists under `/build` (for example the removed `/projects/{id}/pipeline`, FR-447) is redirected and then gets the not-found page, so there is one rule.
+
+**Example.** `/projects/0193b2/artifacts/spec?version=3` redirects to `/build/0193b2/artifacts/spec?version=3`.
+
+### 4.125 Sign-in tickets
+
+A ticket hands a Git-host sign-in done in `api` to `auth` without `auth` holding `api`'s keys (D-1.0.0-74).
+
+- **The ticket** is 32 random bytes, base64url, made by `api`. It is stored only as a SHA-256 hash, with:
+  - `purpose` (`sign_in` or `link`), `user_id` and `idp`
+  - `binding_hash` and `return_url`
+  - `created_at`, `expires_at` (60 s later), `used_at?` and `confirmed_at?`
+- **The binding.** Before sending the browser to `api`, `auth` sets `tevrin.idp.bind`: a random value, HttpOnly, SameSite=Lax, path `/account`, 10 minutes. It passes SHA-256 of that value as `idpBinding`. At redemption, the hash of the cookie must equal the ticket's `binding_hash`. So a ticket made in someone else's browser can't sign in this one (login CSRF).
+- **Redemption.** `GET /account/external?ticket=…` on `auth`:
+
+| Ticket | Binding cookie | Result |
+| --- | --- | --- |
+| `sign_in`, unused, not expired | matches | the ticket is used; `tevrin.idp` is set (`amr=ext`, `idp`); 302 to `return_url` |
+| any purpose, already used | any | Error: "This sign-in link has already been used. Sign in again." |
+| any, expired | any | Error: "This sign-in link has expired. Sign in again." |
+| any, valid | missing or different | the ticket is used (burned); Error: "We couldn't finish signing you in. Sign in again." |
+| unknown | — | the same Error, and the attempt counts toward the per-IP limit (10 a minute) |
+| `link`, unused, not expired | matches | the "Link <host> to your account" page: the matched account's email and a password field |
+| `link`, password right | — | the Git-host login is added to that account, `confirmed_at` is set, `tevrin.idp` is set, and the browser goes to `api`'s `/api/auth/{host}/link/complete?ticket=…` |
+| `link`, 3 wrong passwords | — | the ticket is used; Error; the account's normal lockout counts these failures |
+
+- **Link completion.** `api`'s link-complete route accepts only a confirmed, unexpired `link` ticket whose `user_id` matches its pending external cookie. It then saves the connection, clears the cookie and redirects to `/api/auth/signin?returnUrl=…`.
+- `auth`'s daily pruning service deletes tickets more than a day old.
+
+**Example.** A new user presses "Continue with GitHub" at 10:00:00 and finishes on GitHub at 10:00:20. `api` creates the account and a `sign_in` ticket expiring at 10:01:20, and the browser redeems it at 10:00:21: signed in. If someone copies the ticket URL into another browser at 10:00:30, it has no binding cookie, and the ticket is already used, so they see the "already been used" error.
+
 ## 5. Data
 
 One database and one `TevrinDbContext`. Keys are `Guid.CreateVersion7()`, times are UTC `timestamptz`, enums are strings. Each PR's schema change is one or more EF migrations.
@@ -921,6 +1122,9 @@ One database and one `TevrinDbContext`. Keys are `Guid.CreateVersion7()`, times 
 | AppUser (`users`) | `email_confirmed` (exists) | | | FR-483 uses it |
 | EmailVerificationLink (`email_verification_links`) | `id`, `user_id`, `token_hash`, `created_at`, `expires_at`, `used_at?` | `token_hash` unique | → users (cascade) | FR-483, D-1.0.0-61; the plain token is only in the email |
 | PackInviteNotice (`pack_invite_notices`) | `pack_id`, `email` (citext), `sent_at` | unique (`pack_id`, `email`) | → packs (cascade) | FR-482, D-1.0.0-61: at most one invite notice per (pack, address), even after removal and re-adding |
+| AuthDataProtectionKey (`auth_data_protection_keys`) | `id` (int), `friendly_name?`, `xml` | | | FR-534; read and written by `auth` only; `xml` protected by the encryption certificate outside Development and E2E |
+| SignInTicket (`sign_in_tickets`) | `id`, `token_hash`, `purpose` (`sign_in`, `link`), `user_id`, `idp`, `provider_key?` (the Git-host account id, for `link`), `binding_hash`, `return_url`, `created_at`, `expires_at`, `used_at?`, `confirmed_at?` | `token_hash` unique | → users (cascade) | §4.125; written by `api`, redeemed by `auth`; pruned after a day |
+| SignInProvider (`sign_in_providers`) | `key` (PK: `github`, `gitlab:<instanceId>`, `bitbucket`), `display_name`, `start_path`, `enabled`, `updated_at` | | | FR-532; written by `api`, read by `auth`; no secrets |
 
 Retention: runs in app workspaces follow the same retention as other runs. Deleting an app or workspace deletes its projects and their runs. Audit events for app and pack actions are kept as other audit events.
 
@@ -964,6 +1168,13 @@ Three contracts. `api` is same-origin behind the web server, and its contract an
 | POST | `/api/auth/verify-email`, `/api/auth/verify-email/confirm` | FR-483: request 202, confirm 204 | `CONFLICT → 409` (already verified, or no SMTP), `RATE_LIMITED → 429`, `NOT_FOUND → 404` (unknown link), `LINK_EXPIRED → 410`, `LINK_USED → 410` | signed-in / anonymous link |
 | POST | `/api/admin/users/{id}/verify-email` | an admin marks an email verified (FR-483) | `NOT_FOUND → 404` | admin, browser session |
 | GET, POST | `/api/admin/official-packs`, `/api/admin/official-packs/{slug}/unlist`, `/list` | unlist an official pack on this instance (FR-484) | `NOT_FOUND → 404` | admin |
+| GET | `/api/auth/signin?returnUrl=&prompt=` | 302 to `auth`'s authorize endpoint (FR-535) | | anonymous |
+| GET | `/api/auth/oidc/callback` | 302 to `returnUrl`, or to `/login?error=SIGN_IN_FAILED` (FR-535) | | anonymous |
+| POST | `/api/auth/logout` | **changed:** 200 `{ endSessionUrl }` instead of 204 (FR-536) | | signed-in |
+| GET | `/api/auth/{github\|gitlab\|bitbucket}…` start routes | add `idpBinding` and `returnUrl` for sign-in through `auth`; end with a ticket (FR-537) | | anonymous |
+| GET | `/api/auth/{host}/link/complete?ticket=` | save the pending connection of a confirmed link ticket (§4.125) | redirect to `/login?error=SIGN_IN_FAILED` | anonymous + external cookie |
+| ~~POST~~ | ~~`/api/auth/login`~~, ~~`/api/auth/register`~~ | **removed** (FR-538, D-1.0.0-72) | 404 | |
+| POST | `/api/testing/sign-in` | test seam (FR-539); `Testing` and E2E mode only, not in `api.json` | | anonymous |
 
 Run pages for apps reuse `/api/pipeline-runs/{runId}/…`: the app's owner is the workspace's Owner.
 
@@ -974,6 +1185,11 @@ Run pages for apps reuse `/api/pipeline-runs/{runId}/…`: the app's owner is th
 | GET | `/.well-known/openid-configuration`, `/.well-known/jwks` | discovery, keys | |
 | POST | `/connect/token` | 200 `{ access_token, token_type, expires_in, scope }` | `invalid_client → 401`, `invalid_scope → 400`, `unsupported_grant_type → 400`, `invalid_request → 400`, 429 |
 | POST | `/connect/register` | 201 RFC 7591 client information | `invalid_token → 401`, `invalid_client_metadata → 400`, 429 |
+| GET, POST | `/connect/authorize` | 302 with `code` (§4.123), `tevrin-web` only | `invalid_request`, `unauthorized_client`, `access_denied` (by redirect, or the Error page) |
+| POST | `/connect/token` | adds `grant_type=authorization_code` for `tevrin-web`: `{ id_token, … }` | `invalid_grant → 400` |
+| GET, POST | `/connect/endsession` | clears `tevrin.idp`; 302 to the registered post-logout URI, else Signed out (FR-536) | |
+| GET, POST | `/account/signin`, `/account/register` | HTML pages (FR-532, FR-533) | form errors in the page; 429 |
+| GET | `/account/external?ticket=`, `/account/signedout`, `/account/error` | §4.125, FR-536 | HTML |
 
 **`consumer-api`** (Bearer access token; rules of §4.111)
 
@@ -1010,6 +1226,7 @@ New codes. Existing ones keep their meaning.
 | `FETCH_NOT_FOUND` | — (stage error) | A data source's request answered with a status listed as not found | "The data source didn't find what was asked for." |
 | `FETCH_UNAVAILABLE` | — (stage error) | A data source timed out, failed after retries, was too large or wasn't JSON | "The data source couldn't be reached. Retry the stage." |
 | `TOOL_RESPONSE_TOO_LARGE` | — (tool result) | The response was over 256 KB | "The tool's response was too large." |
+| `SIGN_IN_FAILED` | — (redirect: `/login?error=`) | The OIDC callback or a link completion failed (FR-535) | "We couldn't sign you in. Try again." |
 
 New definition diagnostics: `DEF_USER_PACK_CODE`, `DEF_USER_PACK_REFERENCE`, `DEF_USER_PACK_FIELD`, `DEF_USER_PACK_LIMIT`, `CANVAS_START`, `CANVAS_UNREACHABLE`, `CANVAS_CYCLE`, `CANVAS_DEAD_END`, `CANVAS_EDGE`, `CANVAS_INPUT`, and from PR 4 `FORMULA_SYNTAX`, `FORMULA_UNKNOWN_NAME`, `DEF_RULE_INPUT`, `RULE_EXAMPLE_FAILED`. The run-time formula errors `FORMULA_EVAL` and `FORMULA_LIMIT` appear in findings and as stage errors. The frontend maps all of them in `lib/errors` (rule 4). OAuth errors (`invalid_scope` and the rest) are protocol values, documented in `docs/reference/oauth.md`, and aren't `errorCode`s.
 
@@ -1017,7 +1234,9 @@ New definition diagnostics: `DEF_USER_PACK_CODE`, `DEF_USER_PACK_REFERENCE`, `DE
 
 | Route | Page | Content | States |
 | --- | --- | --- | --- |
-| `/projects` | SDLC projects | as today, without engine projects | as today |
+| `/build`, `/build/new`, `/build/[id]/…` | Build projects (was `/projects…`, FR-527, FR-528) | as today, without engine projects | as today |
+| `/projects…` | redirect | 308 to `/build…` (§4.124) | |
+| `/login`, `/register` | redirect pages (FR-538) | go to `/api/auth/signin`; `?error=SIGN_IN_FAILED` shows the error and **Try again** | error |
 | `/engine` | Engine projects | list, search, filters, **New engine project** | loading · empty ("Create an engine project to build or run a pack") · error |
 | `/engine/new` | New engine project | name, description; start blank, from an official pack, or from a pack file | validation · error |
 | `/engine/[id]` | Overview | pack summary, publish state, latest runs, pending gates | loading · empty · forbidden (404) |
@@ -1043,9 +1262,56 @@ Accessibility: WCAG 2.2 AA. The canvas has a full keyboard path (add, select, mo
 
 Frontend structure: `src/engine/canvas/` holds the generic graph and editor components (no imports from `src/features` or `src/app`, as the boundary rule says). New feature folders: `features/engine-projects`, `features/pack-builder` (with the Rules pages), `features/marketplace`, `features/apps`. New dependency: `@xyflow/react` (MIT), loaded only on pages that draw a graph, so the `/` first-load budget is unaffected. The browser still calls only same-origin `/api`: it never calls `auth` or `consumer-api`, and the CSP `connect-src 'self'` is unchanged.
 
+### 7.1 Marketing site (PR 9)
+
+**Hero copy** (D-1.0.0-82; Ben may change the words in review):
+- Headline: "Build AI workflows you can see, govern and share."
+- Subhead: "Tevrin Engine turns agents, tools and rules into pipelines you design on a canvas, run with approval gates, publish to a marketplace and call from your own apps. Free while in preview."
+
+**Routes:** `/`, `/product`, `/product/engine`, `/product/packs`, `/product/marketplace`, `/product/developers`, `/product/build`, `/how-it-works`, `/integrations`, `/security`, `/faq` and `/changelog`. `/self-host` is removed and redirects to `/`.
+
+**Coverage.** Every feature appears in at least one anchored section. The section links to its docs page.
+
+| Part | Feature | Page and anchor |
+| --- | --- | --- |
+| Engine | Engine projects (blank, from an official pack, from a file) | `/product/engine#projects` |
+| Engine | Workflow builder: the canvas, agents, artefact templates (JSON or Markdown), communication flows, YAML mode, import and export | `/product/engine#builder` |
+| Engine | HTTP tools, tiers, approvals and pack secrets | `/product/engine#tools` |
+| Engine | Rules: checks, computations, data sources, formulas | `/product/engine#rules` |
+| Engine | Runs: run graph, live status, artefacts, replay, prompt comparison, feedback | `/product/engine#runs` |
+| Engine | Gates, approval modes, the gate inbox | `/product/engine#gates` |
+| Engine | Schedules and signed webhooks | `/product/engine#triggers` |
+| Packs | Impulse coaching, job applications, content studio, forecasting desk, market research desk | `/product/packs#<pack>` |
+| Marketplace | Publishing versions, public and private listings, invites, withdraw, blocking apps | `/product/marketplace` |
+| Developers | Developer apps, client credentials, registration, scopes, the consumer API, idempotency, subjects, webhooks, the LLM binding, consumer secrets | `/product/developers` |
+| Build | The lifecycle (refinement to release), gates, versioned artefacts, rollback, guardian checks, review, releases | `/product/build#lifecycle` |
+| Build | Git hosts, issue trackers, stacks, deployments and databases | `/product/build#integrations` |
+| Platform | LLM providers (including the Fake and Ollama), notifications, connections, personal access tokens | `/product#platform` |
+| Platform | Sign-in through Tevrin's identity provider, security and isolation | `/security` |
+
+### 7.2 Sign-in pages on `auth` (PR 8)
+
+| Page | Content | States and copy |
+| --- | --- | --- |
+| `/account/signin` | Logo; "Sign in to Tevrin"; email, password; **Sign in**; "Continue with GitHub", "Continue with <GitLab instance name>", "Continue with Bitbucket" for each enabled host; "New to Tevrin? Create an account" | wrong credentials: "Email or password is incorrect."; locked: "Too many attempts. Try again in 5 minutes."; 429: "Too many requests. Wait a minute and try again." |
+| `/account/register` | "Create your Tevrin account"; email, name, password (with the rule shown); **Create account**; "Already have an account? Sign in"; "Free while in preview." | email taken: "An account with this email already exists. Sign in instead."; password rule; validation per field |
+| `/account/external` (link) | "Link <host> to your account"; the matched email; password; **Link and sign in** | wrong password: "That password isn't right."; after 3, the Error page |
+| `/account/signedout` | "You've signed out of Tevrin." and a link to the web app | |
+| `/account/error` | A plain sentence for each case (§4.125, an unknown client or redirect), and "Sign in again" | |
+
+Every page has one `h1`, a skip link, labelled fields, errors tied to their fields (`aria-describedby`), visible focus, and contrast as the design system's. It has no third-party assets.
+
 ## 8. Non-functional requirements
 
 - **Security, auth host:** client credentials only; secrets hashed (OpenIddict's PBKDF2); JWTs signed with RSA certificates held in configuration, never ephemeral outside Development and E2E; fixed issuer; forwarded headers trusted only from the platform edge; rate limits; no secret or token in logs; `Cache-Control: no-store`.
+- **Security, web sign-in (PR 8):**
+  - Passwords are typed only on `auth`.
+  - The authorization code flow with PKCE `S256` uses a confidential client, exact redirect URIs, `state`, a nonce and single-use codes.
+  - Tickets are hashed, single use, last 60 s and are bound to the browser.
+  - The cookies `tevrin.auth` and `tevrin.idp` are HttpOnly, and Secure outside Development.
+  - The `auth` pages have their own strict CSP and antiforgery.
+  - The test seam can't run in Production.
+  - No token, code or ticket is logged.
 - **Security, consumer API:** local token validation plus a database grant check on every request; 404 for anything the app can't see; body and rate limits; no prompts, tool headers or secrets in any response.
 - **Security, user packs:** no user code; YAML read with the safe reader; uploads bounded and path-checked; HTTP tools under §4.107 with a test for every row; tool output and all run inputs are untrusted and go to prompts in delimited data blocks; destructive tools always need an approval.
 - **Isolation:** a publisher can't read consumer runs; a consumer can't read prompts or tool secrets; apps can't read each other's runs; subjects are separate projects. Each has an integration test that tries the forbidden read.
@@ -1119,7 +1385,9 @@ flowchart LR
   end
 
   B -->|HTTPS| W
+  B -->|"sign in (OIDC pages, PR 8)"| AU
   W -->|"/api + WebSocket"| A
+  A -.->|"code exchange, discovery, keys (PR 8)"| AU
   D -->|"1 · client credentials"| AU
   D -->|"2 · Bearer token, scope pack:slug"| C
   C -.->|JWKS| AU
@@ -1136,7 +1404,7 @@ flowchart LR
 ```
 
 - `api` stays private and is the only host with the volume, the job workers and the migration bundle.
-- `auth` and `consumer-api` are public, stateless, and share the database. They never call `api`, and `api` never calls them.
+- `auth` and `consumer-api` are public, stateless, and share the database. They never call `api`. From PR 8, `api` calls `auth` as an OIDC client: discovery, keys and the code exchange, over `auth`'s public https URL as `consumer-api` does (D-1.0.0-63). `auth` keeps its session key ring in the database (FR-534).
 - All three run from **one backend image**; `TEVRIN_HOST` picks the entry assembly.
 
 ### 9.2 Assemblies (target)
@@ -1233,6 +1501,12 @@ sequenceDiagram
 - **Certificates:** Ben creates two RSA certificates per environment before PR 5 deploys (Q2). He does this when asked: the agent building M99 stops and tells Ben when the `auth` service is ready to deploy and needs them, and doesn't deploy `auth` before he confirms. The operations page gives the commands and the rotation steps.
 - **DNS:** the custom domains above (D-1.0.0-43, D-1.0.0-55), added by hand as today, then recorded in `deploy/railway/README.md`. `Auth__Issuer` is `https://auth.tevrin.benfielder.com/` on preview and `https://auth.tevrin.dev/` on production, and `Auth__ConsumerAudience` is the matching `https://api.…/`.
 - **Preview web domain move (D-1.0.0-55):** preview `web` moves from `aide.benfielder.com` to `tevrin.benfielder.com`. Ben adds the custom domain on `web` and its DNS record. Then `App__PublicBaseUrl` on `api` (preview), `RAILWAY_WEB_URL` in the `preview` GitHub environment, and the preview GitHub App's homepage and callback URLs change to `https://tevrin.benfielder.com`. Once the smoke test passes on the new domain, the old domain is removed. The repo's docs, IaC comments and variable inventory name the new domain.
+- **Web sign-in (PR 8):**
+  - `auth` is required wherever `web` runs (FR-540).
+  - New variables: `Auth__WebClient__ClientSecret` on `api` and `auth`; `Auth__WebClient__RedirectUris__0` and `Auth__WebClient__PostLogoutRedirectUris__0` on `auth`; `Auth__Issuer` and `Auth__MetadataAddress` on `api`.
+  - Redirect URIs per environment: `http://localhost:3000/api/auth/oidc/callback` (dev loop), `http://localhost:8080/…` (Kubernetes), `https://tevrin.benfielder.com/…` (preview) and `https://www.tevrin.dev/…` (production).
+  - The Git-host OAuth apps keep their callback URLs, because those flows still finish on the web domain (FR-537).
+  - Before PR 8 merges, `auth` must be live on preview (`AUTH_ENABLED=true`, certificates set). Every user signs in once more after the deploy.
 - **Railway IaC:** `.railway/railway.ts` adds the `auth` and `consumer-api` services (same image build as `api`, different `TEVRIN_HOST`, no volume, no pre-deploy command). Plan size and cost are Ben's call (Q8).
 - **Email:** only FR-483's verification link and the optional invite notice use SMTP. Without SMTP, private packs still work for accounts verified through a Git host or by an admin.
 - **Seed data (Development and E2E):** one engine project with a sample user pack (two agents, a gate, one `GET` tool against the in-process fake), one published listing, and one app with access.
@@ -1243,7 +1517,7 @@ sequenceDiagram
 | ID | Decision | By | Status |
 | --- | --- | --- | --- |
 | D-1.0.0-1 | A tool in a user pack is a declared HTTPS request. No user code and no MCP servers in 1.0.0 | Ben (interview) | agreed |
-| D-1.0.0-2 | The IdP serves developer apps only, with client credentials. The web app keeps cookie sign-in | Ben (interview) | agreed |
+| D-1.0.0-2 | The IdP serves developer apps only, with client credentials. The web app keeps cookie sign-in | Ben (interview) | superseded by D-1.0.0-71 (2026-12-10) |
 | D-1.0.0-3 | App runs use the app owner's LLM keys | Ben (interview) | agreed |
 | D-1.0.0-4 | Access is granted automatically when the listing is visible to the app's owner. Publishers can block | Ben (interview) | agreed |
 | D-1.0.0-5 | App gates are decided through the consumer API and in Tevrin by the app's owner | Ben (interview) | agreed |
@@ -1270,7 +1544,7 @@ sequenceDiagram
 | D-1.0.0-26 | Marketplace packs can't be installed into engine projects in 1.0.0; apps consume them | Claude; confirmed by Ben (D-1.0.0-44) | agreed |
 | D-1.0.0-27 | Rotating a client secret replaces it at once, with no overlap, because OpenIddict stores one secret per client | Claude | assumed |
 | D-1.0.0-28 | The limits in §4.103, §4.105, §4.107 and §4.113 are starting values held in options. Ben accepted them and may review them later | Claude; confirmed by Ben | agreed |
-| D-1.0.0-29 | 1.0.0 ships as six build PRs and a release PR (§12). Each build PR leaves `main` deployable | Ben asked for several PRs; split by Claude | assumed |
+| D-1.0.0-29 | 1.0.0 ships as six build PRs and a release PR (§12). Each build PR leaves `main` deployable. Amended by D-1.0.0-70: nine build PRs | Ben asked for several PRs; split by Claude | assumed |
 | D-1.0.0-30 | The official packs are converted in a hybrid way: what fits becomes rules, the rest stays compiled. Users get the same rule parts | Ben (interview 3) | agreed |
 | D-1.0.0-31 | Users author rules from a catalogue of check kinds, plus formulas for scores, thresholds and derived artefacts | Ben (interview 3) | agreed |
 | D-1.0.0-32 | Market data, and any other outside data, can be declared as a data source stage. It replaces the compiled adapters where parity holds | Ben (interview 3) | agreed |
@@ -1311,6 +1585,21 @@ sequenceDiagram
 | D-1.0.0-67 | Consumer host challenges and settings, as built in M103a and M103c. A request with no token gets a bare `WWW-Authenticate: Bearer`; an invalid token and `APP_DISABLED` get `error="invalid_token"`; `INSUFFICIENT_SCOPE` and `ACCESS_REVOKED` get `error="insufficient_scope", scope="pack:<slug>"`. Unauthenticated `/v1` calls are rate-limited per IP. A body over 1 MB is 413, mapped to `VALIDATION`. An unknown or unpublished `?version=` is 404. Discovery reports each secret's `state` beside `set`. Responses are `Cache-Control: no-store`. The host is ready when the database is reachable and the official definitions have loaded. Settings: `Auth:MetadataAddress`, `Auth:AllowHttpMetadata` and `Consumer:Limits:RequestsPerMinute` (120) | assumed (Claude, M103) |
 | D-1.0.0-68 | The app's name stays editable on the app overview (`/apps/{appId}`), not on Settings as §7 first listed. Settings holds the LLM binding, and its section and link show to the owner only: admins can read the overview, but `/llm` is owner-only (M103d) | assumed (Claude, M103) |
 | D-1.0.0-69 | The end-to-end proof for FR-501 and FR-503. `IntegrationGuideFlowTests` runs the integration guide's requests in order against the real `api`, `auth` and `consumer-api` hosts in-process on PostgreSQL (register an app in the UI and with `/connect/register`, request access, a client-credentials token, list and describe, start with `Idempotency-Key` and replay, poll, a signed webhook verified independently, a gate approved with `decidedBy`, artefacts, and the guide's reachable errors). It stands in for a Playwright spec, which would need the auth and consumer hosts in the E2E job. Errors with their own tests (`RATE_LIMITED`, `QUOTA_EXCEEDED`, `SECRET_REQUIRED`) aren't repeated there. The deployed path is covered by `smoke-consumer.sh` (health, the 401 challenge, and on preview the opt-in quick start, D-1.0.0-63). The sample app (FR-507) is syntax-checked in CI and run by hand (Manual checks). Amends FR-501's "E2E spec" and FR-503's "every request is run by the FR-501 smoke test or E2E spec" | assumed (Claude, M105) |
+| D-1.0.0-70 | Ben's additions of 2026-12-10 join 1.0.0 before the release: the Markdown input fix, Build projects, web sign-in through the IdP, the marketing site and the docs. They ship as PR 7 to PR 9 (§12), so 1.0.0 has nine build PRs and the release PR | Ben; split by Claude | agreed |
+| D-1.0.0-71 | Tevrin web signs in through the IdP as an OIDC client. The sign-in pages are served by `auth`. `api` is the confidential client (code + PKCE) and keeps its own `tevrin.auth` cookie, so nothing behind sign-in changes. Supersedes D-1.0.0-2 and the §1 out-of-scope line on user sign-in | Ben asked; design recommended by Claude, agreed by Ben | agreed |
+| D-1.0.0-72 | No fallback: `POST /api/auth/login` and `/register` are removed, and every environment, including the dev loop and CI's E2E job, runs `auth`. This is a recorded breaking change to `api.json` (rule 1) | Ben | agreed |
+| D-1.0.0-73 | Only `tevrin-web` uses the authorization code flow in 1.0.0. "Sign in with Tevrin" for developer apps, consent screens and refresh tokens stay in 1.1.0 (D-1.0.0-45) | Claude | assumed |
+| D-1.0.0-74 | Git-host sign-in stays in `api` and hands over to `auth` with a bound, single-use ticket (§4.125). The Git hosts' client secrets and the tokens a sign-in saves are encrypted with `api`'s key ring, which `auth` must not hold. This also leaves the Git-host OAuth apps' callback URLs unchanged | Claude | assumed |
+| D-1.0.0-75 | `auth`'s Data Protection key ring lives in its own database table, protected by its encryption certificate, because `auth` has no volume. `api`'s file key ring is not moved | Claude | assumed |
+| D-1.0.0-76 | Integration and E2E tests sign in through a test-only seam that can't be mapped in Production. The real flow has its own integration tests and one Playwright spec | Claude | assumed |
+| D-1.0.0-77 | SDLC projects are **Build projects** in the UI, at `/build` (2026-12-10), with 308 redirects from `/projects…`. The API's `kind = sdlc` and `/api/projects` don't change | Ben | agreed |
+| D-1.0.0-78 | The nav and Home put Engine projects before Build projects, following Ben's wish to make the engine the main part | Claude | assumed |
+| D-1.0.0-79 | The marketing site presents **Tevrin Engine** and **Tevrin Build** and leads with the engine. It has no repository links or self-hosting copy and still says "free while in preview". This applies to the marketing site only: the docs keep their operator pages, GitHub links and "Edit this page" links | Ben; scope recommended by Claude, agreed by Ben | agreed |
+| D-1.0.0-80 | Official pack guides live in `docs/packs/`, with redirects from their old `/guides/` URLs | Ben left the folder to Claude | agreed |
+| D-1.0.0-81 | A Markdown run input is a JSON string on every API, which `api` and `consumer-api` already accept. The fix is in the UI. Webhook triggers keep their JSON body | Claude | assumed |
+| D-1.0.0-82 | The hero copy in §7.1 is a starting point Ben may reword in review | Claude | assumed |
+| D-1.0.0-83 | The `auth` pages are Razor Pages in `Tevrin.Auth` (part of ASP.NET Core, no new package), styled by one committed stylesheet made from the design system's tokens, so the frontend's Next.js build isn't involved | Claude | assumed |
+| D-1.0.0-84 | FR-525 as built in M106: the run dialogs have no Insert skeleton button, because a template's skeleton isn't part of the compiled pipeline definition, and adding it there would change pinned definition hashes. The schedule form takes no inputs, so there was no schedule input to fix; a schedule made through the API gives a Markdown input as a JSON string (D-1.0.0-81). The shared Markdown editor still accepts a skeleton for later use | Claude (M106) | assumed |
 
 ## 11. Open questions
 
@@ -1323,10 +1612,14 @@ Q1, Q3–Q6, Q9, Q10 and Q13–Q15 were answered on 2026-12-03 and are now D-1.0
 | Q8 | Railway plan and cost for two more services per environment. Ben will decide later: the agent asks at M99, with Q2 | Ben | PR 5 deploy |
 | Q11 | Should a publisher see anything about failures in consumers' runs (for example error codes per version), to fix their pack? Unanswered. Recommendation for now, which the spec applies: counts only | Ben | nothing |
 | Q12 | Is it acceptable that a **Try** item which fails parity stays compiled in 1.0.0, rather than changing its behaviour slightly to fit a rule? Unanswered. Recommendation for now, which the spec applies: it stays compiled | Ben | nothing |
+| Q16 | Without a GitHub issues link, where should marketing visitors go with questions: the docs only, an email address, or a contact form? Unanswered. Recommendation for now, which the spec applies: the docs only | Ben | nothing |
 
 ## 12. Milestones and pull requests
 
-1.0.0 ships as **six build PRs and one release PR**. Each build PR has its own branch, goes through the commit gate, merges to `main` and deploys to `preview`. PR 2 to PR 6 each start from `main` after the one before has merged. PR 5 (auth and apps) doesn't depend on PR 2, PR 3 or PR 4 and can be built alongside them on its own branch, as long as it merges before PR 6 starts.
+1.0.0 ships as **nine build PRs and one release PR** (D-1.0.0-70). Each build PR has its own branch, goes through the commit gate, merges to `main` and deploys to `preview`.
+- PR 2 to PR 6, and PR 7 to PR 9, each start from `main` after the one before has merged.
+- PR 5 (auth and apps) doesn't depend on PR 2, PR 3 or PR 4. It could be built alongside them on its own branch, as long as it merged before PR 6 started.
+- PR 7 to PR 9 were added on 2026-12-10, after PR 6 merged.
 
 | PR | Branch | Milestones | What `preview` shows after it merges |
 | --- | --- | --- | --- |
@@ -1336,7 +1629,10 @@ Q1, Q3–Q6, Q9, Q10 and Q13–Q15 were answered on 2026-12-03 and are now D-1.0
 | 4 Rules | `build/tevrin-1.0.0-rules` | M93–M98 | Add checks, computations and data sources to a pack; the official packs run on rules |
 | 5 Auth and apps | `build/tevrin-1.0.0-auth` | M99–M100 | The `auth` service; register apps and get tokens (no scopes to request yet) |
 | 6 Marketplace and consumer API | `build/tevrin-1.0.0-marketplace` | M101–M105 | Publish, request access, call the `consumer-api` service; docs |
-| Release | `release/1.0.0` | M106 | On Ben's confirmation |
+| 7 Markdown inputs and Build projects | `build/tevrin-1.0.0-build-projects` | M106–M107 | Markdown run inputs work; "Build projects" at `/build`; Engine projects first |
+| 8 Web sign-in | `build/tevrin-1.0.0-web-sign-in` | M108–M110 | Sign-in, registration and sign-out on `auth.tevrin.benfielder.com` |
+| 9 Marketing and docs | `build/tevrin-1.0.0-site` | M111–M112 | The Engine-first marketing site; the docs brought up to date, official packs in their own section |
+| Release | `release/1.0.0` | M113 | On Ben's confirmation, after PR 9 |
 
 **PR 1: Foundations**
 1. **M83 Start 1.0.0** (FR-430, FR-435, FR-436's check and allowlist): version, root docs, the ratchet, dead code.
@@ -1373,8 +1669,24 @@ Q1, Q3–Q6, Q9, Q10 and Q13–Q15 were answered on 2026-12-03 and are now D-1.0
 22. **M104 App runs and webhooks** (after M103; FR-498, FR-500): deliveries, the app's runs, access and webhooks pages.
 23. **M105 Docs** (after M104; FR-503–FR-507): the guides, the references, the architecture and operations pages, the sample app.
 
+**PR 7: Markdown inputs and Build projects**
+24. **M106 Markdown run inputs** (FR-525, FR-526): the shared Markdown editor, `InputEditor`'s `format`, the three dialogs, and the integration tests through `api` and `consumer-api`.
+25. **M107 Build projects** (after M106; FR-527–FR-529): labels, the `/build` routes and the `server.ts` redirects with §4.124 as tests, links built by `api`, the nav order, and the unit and E2E tests that name them.
+
+**PR 8: Web sign-in** (before it merges, Ben confirms `auth` is live on preview)
+26. **M108 Authorization on `auth`** (FR-530–FR-534): the code flow and end-session, the `tevrin-web` client sync, the Razor sign-in pages with §7.2's copy, accounts moved to `Tevrin.Platform`, `tevrin.idp`, and the key ring table and its migration.
+27. **M109 `api` as the client** (after M108; FR-535–FR-538): the OIDC handler, sign-out, `sign_in_providers`, the Git-host tickets and their migration with §4.125 as tests, the removed endpoints and the contract regenerated, and the web app's `/login` and `/register` redirect pages.
+28. **M110 Tests and deploy** (after M109; FR-539, FR-540): the integration tests of the real flow, the test seam and `ApiSession`, `auth` in the E2E job with the Playwright spec, the dev loop, Kubernetes, Railway variables, the `deploy.yml` check, and the smoke and perf helpers.
+
+**PR 9: Marketing and docs**
+29. **M111 Marketing site** (FR-541–FR-547): the home page, the five product pages, How it works, the removals, navigation and metadata, the Security, Integrations and FAQ content, and the tests.
+30. **M112 Docs** (after M111; FR-548–FR-550): the `docs/packs/` section with redirects, every page of FR-549, and the terms check.
+
 **Release**
-24. **M106 Release 1.0.0** (after M105, on Ben's confirmation; FR-508). Manual checks for Ben:
+31. **M113 Release 1.0.0** (after M112, on Ben's confirmation; FR-508). Manual checks for Ben:
+    - Before PR 8 merges: `auth` live on preview (`AUTH_ENABLED=true`). After it deploys, sign in with a password and with GitHub, sign out, register a second account, and confirm an old `/projects/…` link lands on `/build/…`.
+    - Start a run of a pack with a Markdown input (the incident notes pipeline) on preview.
+    - Read the new marketing site on desktop and phone, and reword the hero if wanted (D-1.0.0-82).
     - Q2 and Q8 before the PR 5 and PR 6 deploys; DNS for the four domains of D-1.0.0-43.
     - Set a consumer-provided secret for an app, run the workflow, then publish a version that sends the secret to a new host and confirm the run is refused until the app's owner confirms.
     - After PR 2 on preview: every moved run opens in its engine project, and an existing webhook still starts a run.

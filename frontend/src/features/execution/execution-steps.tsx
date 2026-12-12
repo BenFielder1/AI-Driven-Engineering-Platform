@@ -110,7 +110,7 @@ function BlockedNotice({ projectId, gate }: { projectId: string; gate: Gate | nu
           An Owner decides its escalation: continue retries the step with fresh attempts, roll back returns the project
           to an earlier version.{' '}
           <Link
-            to="/projects/$projectId"
+            to="/build/$projectId"
             params={{ projectId }}
             hash={`pending-gate-${gate.id}`}
             className="text-primary underline"

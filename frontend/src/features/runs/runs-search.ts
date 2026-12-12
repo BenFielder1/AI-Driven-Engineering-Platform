@@ -2,7 +2,7 @@ import { agentKinds } from '../projects/labels'
 import { oneOf } from '../projects/projects-search'
 import type { AgentKind } from './runs-api'
 
-/** /projects/:id/runs search params (FR-23). Defaults are omitted from the URL; `run` opens the detail drawer. */
+/** /build/:id/runs search params (FR-23). Defaults are omitted from the URL; `run` opens the detail drawer. */
 export interface RunsSearch {
   agent?: AgentKind
   page?: number

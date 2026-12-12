@@ -89,13 +89,13 @@ public class Fr155NotificationTypesTests
     [Fact]
     public void FR155_Links_open_the_page_that_acts_on_the_notification()
     {
-        var settings = $"/projects/{Project}/settings/deployment";
+        var settings = $"/build/{Project}/settings/deployment";
         Assert.Equal(settings, NotificationRules.LinkPath(NotificationType.DatabaseProvisioningFailed, Project));
         Assert.Equal(settings, NotificationRules.LinkPath(NotificationType.DatabaseExpiring, Project));
         Assert.Equal(settings, NotificationRules.LinkPath(NotificationType.DeploymentTargetAttention, Project));
-        Assert.Equal($"/projects/{Project}/migrations", NotificationRules.LinkPath(NotificationType.MigrationFailed, Project, deploymentTarget: "production", hasMigrationRun: true));
-        Assert.Equal($"/projects/{Project}/release", NotificationRules.LinkPath(NotificationType.MigrationFailed, Project, deploymentTarget: "production"));
-        Assert.Equal($"/projects/{Project}/review", NotificationRules.LinkPath(NotificationType.MigrationFailed, Project, deploymentTarget: "preview"));
+        Assert.Equal($"/build/{Project}/migrations", NotificationRules.LinkPath(NotificationType.MigrationFailed, Project, deploymentTarget: "production", hasMigrationRun: true));
+        Assert.Equal($"/build/{Project}/release", NotificationRules.LinkPath(NotificationType.MigrationFailed, Project, deploymentTarget: "production"));
+        Assert.Equal($"/build/{Project}/review", NotificationRules.LinkPath(NotificationType.MigrationFailed, Project, deploymentTarget: "preview"));
     }
 
     [Fact]

@@ -22,7 +22,7 @@ describe('FR-221 robots.txt, sitemap.xml and noindex', () => {
     for (const path of [...marketingPathList, '/login', '/register']) {
       expect(lines).toContain(`Allow: ${path}`)
     }
-    for (const path of ['/home', '/projects', '/account', '/connections', '/notifications', '/approvals', '/admin', '/api/']) {
+    for (const path of ['/home', '/build', '/projects', '/account', '/connections', '/notifications', '/approvals', '/admin', '/api/']) {
       expect(lines).toContain(`Disallow: ${path}`)
     }
     expect(lines).toContain('Sitemap: https://tevrin.example/sitemap.xml')
