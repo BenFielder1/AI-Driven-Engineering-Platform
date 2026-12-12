@@ -24,7 +24,7 @@
     <!-- GHSA-jhxf-6qff-p2jg (CVE-2026-128145): Microsoft.IdentityModel.Tokens 8.23.0 (via OpenIddict) brings in 10.0.2.
          Referenced directly by Tevrin.Infrastructure so every host and test gets the patched version; drop the reference
          when IdentityModel depends on >= 10.0.16 itself. -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup Label="Auth server">
