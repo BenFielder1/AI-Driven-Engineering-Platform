@@ -23,7 +23,7 @@ public sealed partial class TevrinAccounts(
 {
     /// <summary>Transaction-scoped advisory lock serialising account creation and system-role changes, so
     /// "the first account becomes Admin" (FR-3) and "the last Admin stays" hold under concurrency, across hosts.</summary>
-    public const long AccountsLockKey = 0x41_49_44_45_00_01; // "AIDE" 0001
+    public const long AccountsLockKey = 0x41_49_44_45_00_01; // the key from 0.1.0, unchanged so every host and replica shares it
 
     /// <summary>The longest email, name and password a form or request may send (the <c>users</c> columns and Identity's
     /// own limit on what is hashed).</summary>
