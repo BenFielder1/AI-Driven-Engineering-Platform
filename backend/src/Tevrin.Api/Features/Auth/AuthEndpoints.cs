@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
@@ -9,17 +8,13 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.GitHub;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Infrastructure.Persistence.Identity;
+using Tevrin.Platform.Accounts;
 
 namespace Tevrin.Api.Features.Auth;
 
 /// <summary>FR-1 (register, sign in/out, me), FR-2 (GitHub), antiforgery token and provider discovery (§6 auth rows).</summary>
-public static partial class AuthEndpoints
+public static class AuthEndpoints
 {
-    private const string LoggerCategory = "Tevrin.Api.Features.Auth";
-
-    private static string? _dummyPasswordHash;
-
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/auth").WithTags("Auth");
@@ -100,57 +95,31 @@ public static partial class AuthEndpoints
     }
 
     private static async Task<Results<Created<UserDto>, ValidationProblem, ProblemHttpResult>> Register(
-        RegisterRequest request, AccountService accounts, HttpContext httpContext, ILoggerFactory loggers, CancellationToken cancellationToken)
+        RegisterRequest request, TevrinAccounts accounts, AccountService session, HttpContext httpContext, CancellationToken cancellationToken)
     {
-        var email = request.Email.Trim();
-        var user = new AppUser { Email = email, UserName = email, Name = request.Name.Trim() };
-        var result = await accounts.CreateAsync(user, request.Password, cancellationToken);
-        if (!result.Succeeded)
+        // FR-533: the account rules are shared with the auth host (Tevrin.Platform).
+        var result = await accounts.RegisterAsync(request.Email, request.Name, request.Password, cancellationToken);
+        if (result.User is not { } user)
         {
-            if (result.Errors.Any(e => e.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName)))
-            {
-                return ApiProblems.Of(ErrorCodes.EmailTaken, "An account with this email already exists.");
-            }
-
-            return ApiProblems.Validation(result.Errors
-                .GroupBy(e => e.Code.StartsWith("Password", StringComparison.Ordinal) ? "password" : "email")
-                .ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray()));
+            return result.EmailTaken
+                ? ApiProblems.Of(ErrorCodes.EmailTaken, "An account with this email already exists.")
+                : ApiProblems.Validation(result.FieldErrors.ToDictionary(e => e.Key, e => e.Value));
         }
 
-        var logger = loggers.CreateLogger(LoggerCategory);
-        LogRegistered(logger, user.Id, user.SystemRole);
-        await accounts.SignInAsync(httpContext, user);
+        await session.SignInAsync(httpContext, user);
         return TypedResults.Created("/api/auth/me", UserDto.From(user));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> Login(
-        LoginRequest request,
-        UserManager<AppUser> users,
-        SignInManager<AppUser> signIn,
-        AccountService accounts,
-        HttpContext httpContext,
-        ILoggerFactory loggers)
+        LoginRequest request, TevrinAccounts accounts, AccountService session, HttpContext httpContext)
     {
-        var logger = loggers.CreateLogger(LoggerCategory);
-        var user = await users.FindByEmailAsync(request.Email.Trim());
-        if (user is null)
+        var check = await accounts.CheckPasswordAsync(request.Email, request.Password);
+        if (!check.Succeeded || check.User is not { } user)
         {
-            // Same work as a real check, so response timing doesn't reveal whether the email exists.
-            _dummyPasswordHash ??= users.PasswordHasher.HashPassword(new AppUser(), Guid.NewGuid().ToString());
-            users.PasswordHasher.VerifyHashedPassword(new AppUser(), _dummyPasswordHash, request.Password);
-            LogLoginFailed(logger, "unknown_email");
             return InvalidCredentials();
         }
 
-        var result = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
-        if (!result.Succeeded)
-        {
-            LogLoginRejected(logger, user.Id, result.IsLockedOut ? "locked_out" : "wrong_password");
-            return InvalidCredentials();
-        }
-
-        await accounts.SignInAsync(httpContext, user);
-        LogSignedIn(logger, user.Id);
+        await session.SignInAsync(httpContext, user);
         return TypedResults.NoContent();
     }
 
@@ -246,16 +215,4 @@ public static partial class AuthEndpoints
 
     private static ProblemHttpResult InvalidCredentials() =>
         ApiProblems.Of(ErrorCodes.InvalidCredentials, "The email or password is incorrect.");
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} registered with role {SystemRole}")]
-    private static partial void LogRegistered(ILogger logger, Guid userId, Domain.Access.SystemRole systemRole);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} signed in")]
-    private static partial void LogSignedIn(ILogger logger, Guid userId);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Sign-in failed ({Reason})")]
-    private static partial void LogLoginFailed(ILogger logger, string reason);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Sign-in failed for user {UserId} ({Reason})")]
-    private static partial void LogLoginRejected(ILogger logger, Guid userId, string reason);
 }

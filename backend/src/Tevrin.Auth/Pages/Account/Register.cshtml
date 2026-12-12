@@ -1,0 +1,64 @@
+@page "/account/register"
+@model RegisterModel
+@{
+    ViewData["Title"] = "Create an account";
+    string? DescribedBy(params string?[] ids)
+    {
+        var joined = string.Join(' ', ids.OfType<string>());
+        return joined.Length > 0 ? joined : null;
+    }
+}
+@if (Model.SignedIn)
+{
+    <h1>You're signed in</h1>
+    <p class="center">You're signed in. <a href="@Model.Links.Home">Go to Tevrin</a></p>
+}
+else
+{
+    <h1>Create your Tevrin account</h1>
+    @if (Model.FormError is not null)
+    {
+        <p id="form-error" class="form-error" role="alert">@Model.FormError</p>
+    }
+    <form method="post" action="@Model.PageLink("/account/register")" novalidate>
+        @Html.AntiForgeryToken()
+        <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="Email" type="email" autocomplete="email" required maxlength="256" value="@Model.Email"
+                   aria-invalid="@(Model.EmailError is not null || Model.EmailIsTaken ? "true" : "false")"
+                   aria-describedby="@DescribedBy(Model.EmailError is null && !Model.EmailIsTaken ? null : "email-error")">
+            @if (Model.EmailIsTaken)
+            {
+                <p id="email-error" class="field-error">@RegisterModel.EmailTaken <a href="@Model.PageLink("/account/signin")">Sign in instead.</a></p>
+            }
+            else if (Model.EmailError is not null)
+            {
+                <p id="email-error" class="field-error">@Model.EmailError</p>
+            }
+        </div>
+        <div class="field">
+            <label for="name">Name</label>
+            <input id="name" name="Name" type="text" autocomplete="name" required maxlength="200" value="@Model.Name"
+                   aria-invalid="@(Model.NameError is not null ? "true" : "false")"
+                   aria-describedby="@DescribedBy(Model.NameError is null ? null : "name-error")">
+            @if (Model.NameError is not null)
+            {
+                <p id="name-error" class="field-error">@Model.NameError</p>
+            }
+        </div>
+        <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="Password" type="password" autocomplete="new-password" required minlength="8" maxlength="128"
+                   aria-invalid="@(Model.PasswordError is not null ? "true" : "false")"
+                   aria-describedby="@DescribedBy("password-hint", Model.PasswordError is null ? null : "password-error")">
+            <p id="password-hint" class="hint">@Tevrin.Platform.Accounts.TevrinIdentity.PasswordRule</p>
+            @if (Model.PasswordError is not null)
+            {
+                <p id="password-error" class="field-error">@Model.PasswordError</p>
+            }
+        </div>
+        <button type="submit" class="button-primary">Create account</button>
+    </form>
+    <p class="auth-footer">Already have an account? <a href="@Model.PageLink("/account/signin")">Sign in</a></p>
+    <p class="auth-footer">Free while in preview.</p>
+}

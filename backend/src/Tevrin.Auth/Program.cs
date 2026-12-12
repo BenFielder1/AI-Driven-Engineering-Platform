@@ -1,4 +1,5 @@
 using Npgsql;
+using Tevrin.Auth.Account;
 using Tevrin.Auth.Configuration;
 using Tevrin.Auth.Hardening;
 using Tevrin.Auth.Pruning;
@@ -9,7 +10,9 @@ using Tevrin.Infrastructure.Persistence;
 namespace Tevrin.Auth;
 
 /// <summary>
-/// FR-468 (1.0.0): the auth host. OpenIddict Server on the one database, started with TEVRIN_HOST=auth (FR-478).
+/// FR-468 (1.0.0): the auth host. OpenIddict Server on the one database, started with TEVRIN_HOST=auth (FR-478). From
+/// FR-530–FR-534 it is also the OpenID Connect sign-in server of Tevrin web: the code flow, the sign-in pages and the
+/// <c>tevrin.idp</c> session.
 /// An explicit entry point in a namespace (not top-level statements), so its <c>Program</c> doesn't clash with the API's
 /// public <c>Program</c> in test projects that reference both hosts.
 /// </summary>
@@ -42,16 +45,23 @@ internal static class Program
 
         builder.Services.AddSingleton(TimeProvider.System);
 
-        // FR-471, D-1.0.0-17: the one TevrinDbContext (with the OpenIddict entities), without Data Protection (FR-477).
+        // FR-471, D-1.0.0-17: the one TevrinDbContext (with the OpenIddict entities), without api's Data Protection key ring
+        // or secret protector (FR-477, D-1.0.0-75): auth has its own ring for its cookie (FR-534, AuthKeyRing).
         builder.Services.AddTevrinDatabase();
         builder.Services.AddOptions<AuthServerOptions>().BindConfiguration(AuthServerOptions.SectionName);
+        builder.Services.AddOptions<AuthAppOptions>().BindConfiguration(AuthAppOptions.SectionName);
 
-        // FR-468, FR-469: the issuer and the keys are decided before OpenIddict is configured; problems stop the host below.
+        // FR-468, FR-469, FR-531: the issuer, the keys and the web client are decided before OpenIddict is configured;
+        // problems stop the host below.
         var authOptions = builder.Configuration.GetSection(AuthServerOptions.SectionName).Get<AuthServerOptions>() ?? new AuthServerOptions();
-        var startup = AuthStartup.Prepare(authOptions, builder.Environment.EnvironmentName);
+        var appOptions = builder.Configuration.GetSection(AuthAppOptions.SectionName).Get<AuthAppOptions>() ?? new AuthAppOptions();
+        var startup = AuthStartup.Prepare(authOptions, builder.Environment.EnvironmentName, appOptions);
         if (startup.CanStart)
         {
             builder.Services.AddTevrinAuthServer(startup, allowPlainHttp: AuthConfigurationRules.AllowsPlainHttp(authOptions, builder.Environment.EnvironmentName));
+
+            // FR-532–FR-534: accounts, the tevrin.idp session, the sign-in pages and the key ring.
+            builder.Services.AddAuthAccounts(startup, builder.Environment.EnvironmentName);
         }
 
         builder.Services.AddAuthRateLimits();
@@ -82,12 +92,20 @@ internal static class Program
         app.UseExceptionHandler();
         app.UseNoStoreHeaders();
         app.UseTevrinSecurityHeaders();
+        app.UseAuthPageHeaders();
+
+        // FR-532: the pages' one stylesheet and the logo (wwwroot); no script.
+        app.UseStaticFiles();
         app.UseClientIdentification();
         app.UseRateLimiter();
+        app.UseRouting();
         app.UseAuthentication();
+        app.UseAuthorization();
 
         app.MapHealthEndpoints();
         app.MapRegistrationEndpoint();
+        app.MapAuthorizeEndpoints();
+        app.MapRazorPages();
 
         await app.RunAsync();
         return 0;

@@ -3,7 +3,9 @@
   <!-- FR-468 (1.0.0): the auth host. OpenIddict Server issuing client-credentials access tokens for the consumer API, on the
        one database (D-1.0.0-17). Started by the backend image with TEVRIN_HOST=auth (FR-478, D-1.0.0-18).
        FR-502: references no Tevrin.Api, Tevrin.Engine.* or Tevrin.Pack.* assembly, uses only the Persistence and Security
-       namespaces of Tevrin.Infrastructure, and no Data Protection (architecture test AuthDependencyTests). -->
+       namespaces of Tevrin.Infrastructure, and never api's key ring or secret protector (architecture test AuthDependencyTests).
+       FR-530–FR-534 (PR 8): also the OpenID Connect sign-in server of Tevrin web: Razor Pages under /account (D-1.0.0-83,
+       part of ASP.NET Core), the tevrin.idp cookie, and its own Data Protection key ring in the database (FR-534). -->
   <PropertyGroup>
     <RootNamespace>Tevrin.Auth</RootNamespace>
     <UserSecretsId>tevrin-auth-3f0d9a62-6b1e-4c55-9a7e-0e3b1c8d4f21</UserSecretsId>

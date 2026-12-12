@@ -26,8 +26,44 @@ public sealed class AuthServerOptions
     /// are signed only, D-1.0.0-19).</summary>
     public IList<CertificateSetting> EncryptionCertificates { get; init; } = [];
 
-    /// <summary><c>Auth:RateLimits</c> (FR-477).</summary>
+    /// <summary><c>Auth:RateLimits</c> (FR-477, FR-533).</summary>
     public AuthRateLimitSettings RateLimits { get; init; } = new();
+
+    /// <summary><c>Auth:WebClient</c> (FR-531): the one client of the authorization code flow, Tevrin web.</summary>
+    public WebClientSettings WebClient { get; init; } = new();
+}
+
+/// <summary>
+/// FR-531 (1.0.0): the <c>tevrin-web</c> client, synced into OpenIddict at start-up (<see cref="Server.WebClientSync"/>).
+/// Confidential, implicit consent, PKCE required, the code flow only. Redirect URIs match exactly.
+/// </summary>
+public sealed class WebClientSettings
+{
+    /// <summary>The default client id; reserved, no developer app or registration can take it.</summary>
+    public const string DefaultClientId = "tevrin-web";
+
+    /// <summary><c>Auth:WebClient:ClientId</c> (default <see cref="DefaultClientId"/>).</summary>
+    public string ClientId { get; set; } = DefaultClientId;
+
+    /// <summary><c>Auth:WebClient:ClientSecret</c>: shared with <c>api</c>; a secret, never logged. Required outside
+    /// Development and Testing; without it there the client isn't synced.</summary>
+    public string? ClientSecret { get; set; }
+
+    /// <summary><c>Auth:WebClient:RedirectUris[]</c>: <c>{App:PublicBaseUrl}/api/auth/oidc/callback</c> per environment.</summary>
+    public IList<string> RedirectUris { get; init; } = [];
+
+    /// <summary><c>Auth:WebClient:PostLogoutRedirectUris[]</c>: where <c>/connect/endsession</c> may send the browser.</summary>
+    public IList<string> PostLogoutRedirectUris { get; init; } = [];
+}
+
+/// <summary>FR-532 (1.0.0): the web app's address (section <c>App</c>), which the sign-in pages link to.</summary>
+public sealed class AuthAppOptions
+{
+    public const string SectionName = "App";
+
+    /// <summary><c>App:PublicBaseUrl</c>: the web app (<c>https://www.tevrin.dev</c>). When it isn't set, the origin of
+    /// the first web client redirect URI is used.</summary>
+    public string? PublicBaseUrl { get; set; }
 }
 
 /// <summary>One certificate: <c>Pfx</c> (base64 PKCS#12) and its <c>Password</c>. Both are secrets (never logged).</summary>
@@ -38,7 +74,7 @@ public sealed class CertificateSetting
     public string? Password { get; set; }
 }
 
-/// <summary>FR-477: the auth host's rate limits. The defaults are the spec's; tests raise the per-IP ones because every
+/// <summary>FR-477, FR-533: the auth host's rate limits. The defaults are the spec's; tests raise the per-IP ones because every
 /// test request comes from one address.</summary>
 public sealed class AuthRateLimitSettings
 {
@@ -53,4 +89,15 @@ public sealed class AuthRateLimitSettings
 
     /// <summary><c>/connect/register</c> requests per initial access token per hour.</summary>
     public int RegisterPerTokenPerHour { get; set; } = 10;
+
+    /// <summary>FR-533: password sign-ins (<c>POST /account/signin</c>) per client IP per minute.</summary>
+    public int SignInPerIpPerMinute { get; set; } = 5;
+
+    /// <summary>FR-533: account registrations (<c>POST /account/register</c>) per client IP per minute.</summary>
+    public int AccountRegisterPerIpPerMinute { get; set; } = 5;
+
+    /// <summary>FR-531: <c>/connect/token</c> requests per client IP per minute that name the web client. Every code
+    /// exchange comes from <c>api</c>'s address, so the developer apps' per-IP and per-client limits would cap sign-ins
+    /// for everyone; the web client gets its own, larger bucket instead.</summary>
+    public int WebTokenPerIpPerMinute { get; set; } = 600;
 }

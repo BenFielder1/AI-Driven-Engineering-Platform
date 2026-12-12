@@ -8,7 +8,8 @@ namespace Tevrin.UnitTests.Architecture;
 /// <summary>
 /// FR-468, FR-477, FR-502 (the auth host's part), SPEC §9.2: <c>Tevrin.Auth</c> doesn't reference <c>Tevrin.Api</c>, any
 /// <c>Tevrin.Engine.*</c> or <c>Tevrin.Pack.*</c> assembly; it uses only the <c>Persistence</c> and <c>Security</c>
-/// namespaces of <c>Tevrin.Infrastructure</c>; it uses no Data Protection and no cookies; and <c>Tevrin.Api</c> maps no
+/// namespaces of <c>Tevrin.Infrastructure</c>; it never uses <c>api</c>'s key ring or secret protector (FR-534: its own ring
+/// and cookie are allowed); and <c>Tevrin.Api</c> maps no
 /// <c>/connect</c> or <c>/.well-known</c> route. Checks the compiled references, the type references in the IL and the project files.
 /// </summary>
 public partial class AuthDependencyTests
@@ -56,18 +57,32 @@ public partial class AuthDependencyTests
     }
 
     [Fact]
-    public void FR477_FR502_auth_uses_no_data_protection_and_no_cookies()
+    public void FR477_FR534_auth_never_uses_the_api_key_ring_or_the_secret_protector()
     {
+        // FR-534 amends FR-477: auth has its own Data Protection key ring (tevrin-auth, in auth_data_protection_keys) for
+        // its tevrin.idp cookie and antiforgery, but never api's ring (files on api's volume) or what it protects.
         var offending = AllTypeReferences()
-            .Where(t => t.Namespace.StartsWith("Microsoft.AspNetCore.DataProtection", StringComparison.Ordinal)
-                || t.Namespace.StartsWith("Microsoft.AspNetCore.Authentication.Cookies", StringComparison.Ordinal)
-                || t.Name is "ISecretProtector" or "ISecretProtectors" or "CookieOptions"
-                || (t.Name == "DataProtectionSetup"))
+            .Where(t => t.Name is "ISecretProtector" or "ISecretProtectors" or "DataProtectionSetup"
+                || (t.Assembly == "Tevrin.Infrastructure" && t.Namespace.StartsWith("Tevrin.Infrastructure.Security", StringComparison.Ordinal)
+                    && t.Name.Contains("Protect", StringComparison.Ordinal)))
             .Select(t => $"{t.Namespace}.{t.Name}")
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
         Assert.Empty(offending);
+    }
+
+    [Fact]
+    public void FR534_auth_persists_its_keys_only_in_the_database_never_on_the_file_system()
+    {
+        // PersistKeysToFileSystem and the file repository would put auth's keys somewhere api's could be (D-1.0.0-75).
+        var offending = AllTypeReferences()
+            .Where(t => t.Name is "FileSystemXmlRepository" or "RegistryXmlRepository")
+            .Select(t => $"{t.Namespace}.{t.Name}")
+            .ToList();
+
+        Assert.Empty(offending);
+        Assert.Contains(AllTypeReferences(), t => t.Name == "IXmlRepository");
     }
 
     [Fact]

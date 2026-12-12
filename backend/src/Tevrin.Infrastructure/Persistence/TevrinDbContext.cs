@@ -175,6 +175,9 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
 
     public DbSet<UserNotificationPreferences> UserNotificationPreferences => Set<UserNotificationPreferences>();
 
+    /// <summary>FR-534 (1.0.0): the auth host's Data Protection key ring (<c>tevrin-auth</c>); read and written by <c>auth</c> only.</summary>
+    public DbSet<AuthDataProtectionKey> AuthDataProtectionKeys => Set<AuthDataProtectionKey>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

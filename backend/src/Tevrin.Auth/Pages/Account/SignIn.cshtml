@@ -1,0 +1,55 @@
+@page "/account/signin"
+@model SignInModel
+@{
+    ViewData["Title"] = "Sign in";
+    var emailDescribedBy = string.Join(' ', new[] { Model.EmailError is null ? null : "email-error", Model.FormError is null ? null : "form-error" }.OfType<string>());
+    var passwordDescribedBy = string.Join(' ', new[] { Model.PasswordError is null ? null : "password-error", Model.FormError is null ? null : "form-error" }.OfType<string>());
+}
+@if (Model.SignedIn)
+{
+    <h1>You're signed in</h1>
+    <p class="center">You're signed in. <a href="@Model.Links.Home">Go to Tevrin</a></p>
+}
+else
+{
+    <h1>Sign in to Tevrin</h1>
+    @if (Model.FormError is not null)
+    {
+        <p id="form-error" class="form-error" role="alert">@Model.FormError</p>
+    }
+    <form method="post" action="@Model.PageLink("/account/signin")" novalidate>
+        @Html.AntiForgeryToken()
+        <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="Email" type="email" autocomplete="username" required maxlength="256" value="@Model.Email"
+                   aria-invalid="@(Model.EmailError is not null || Model.FormError is not null ? "true" : "false")"
+                   aria-describedby="@(emailDescribedBy.Length > 0 ? emailDescribedBy : null)">
+            @if (Model.EmailError is not null)
+            {
+                <p id="email-error" class="field-error">@Model.EmailError</p>
+            }
+        </div>
+        <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="Password" type="password" autocomplete="current-password" required maxlength="128"
+                   aria-invalid="@(Model.PasswordError is not null || Model.FormError is not null ? "true" : "false")"
+                   aria-describedby="@(passwordDescribedBy.Length > 0 ? passwordDescribedBy : null)">
+            @if (Model.PasswordError is not null)
+            {
+                <p id="password-error" class="field-error">@Model.PasswordError</p>
+            }
+        </div>
+        <button type="submit" class="button-primary">Sign in</button>
+    </form>
+    @* FR-537 (M109): one "Continue with …" button per enabled Git host (sign_in_providers) renders here. *@
+    @if (Model.Providers.Count > 0)
+    {
+        <ul class="providers" aria-label="Other ways to sign in">
+            @foreach (var provider in Model.Providers)
+            {
+                <li><a class="button-secondary" href="@provider.StartUrl">Continue with @provider.DisplayName</a></li>
+            }
+        </ul>
+    }
+    <p class="auth-footer">New to Tevrin? <a href="@Model.PageLink("/account/register")">Create an account</a></p>
+}

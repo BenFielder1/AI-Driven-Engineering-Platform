@@ -9,8 +9,7 @@ using Tevrin.Api.Errors;
 using Tevrin.Api.Logging;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
-using Tevrin.Infrastructure.Persistence;
-using Tevrin.Infrastructure.Persistence.Identity;
+using Tevrin.Platform.Accounts;
 
 namespace Tevrin.Api.Auth;
 
@@ -30,24 +29,8 @@ public static partial class AuthSetup
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.AddIdentityCore<AppUser>(options =>
-            {
-                options.User.RequireUniqueEmail = true;
-                options.User.AllowedUserNameCharacters = string.Empty; // the user name is the email
-                options.Password.RequiredLength = 8;
-                options.Password.RequireDigit = true;
-                options.Password.RequireNonAlphanumeric = false;
-                options.Password.RequireUppercase = false;
-                options.Password.RequireLowercase = false;
-                options.Password.RequiredUniqueChars = 1;
-                options.Lockout.MaxFailedAccessAttempts = 10;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
-                options.Lockout.AllowedForNewUsers = true;
-            })
-            .AddRoles<IdentityRole<Guid>>()
-            .AddEntityFrameworkStores<TevrinDbContext>()
-            .AddSignInManager()
-            .AddPasswordValidator<LetterPasswordValidator>();
+        // FR-1, FR-533: Identity with the account rules shared with the auth host (Tevrin.Platform).
+        services.AddTevrinIdentity();
 
         var githubEnabled = GitHubAuth.IsConfigured(builder.Configuration);
         services.AddSingleton(new GitHubAuthState(githubEnabled));

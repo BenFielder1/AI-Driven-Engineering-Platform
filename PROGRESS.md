@@ -1,6 +1,6 @@
 # Build progress (1.0.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22, merged in #78), then `build/tevrin-1.0.0-marketplace` (PR 6: M101–M105, from `main` e5cbf74, which includes the Next.js 16.5.0 security upgrade, #80), then `build/tevrin-1.0.0-build-projects` (PR 7: M106–M107, from `main` 3f35edd, which includes the .NET 10.0.16 advisory fix, #82) · Started: 2026-12-03 · Base: 4d94556
+Spec: [`SPEC.md`](SPEC.md) (1.0.0; 0.1.0–0.9.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.0.0-foundations` (PR 1: M83–M85, from `main` 4d94556, merged in #72), then `build/tevrin-1.0.0-engine-projects` (PR 2: M86–M88, from `main` fb66f28, merged in #73), then `build/tevrin-1.0.0-pack-builder` (PR 3: M89–M92, from `main` f8a5d1a, merged in #74), then `build/tevrin-1.0.0-rules` (PR 4: M93–M98, from `main` a05cb4a, merged in #77), then `build/tevrin-1.0.0-auth` (PR 5: M99–M100, from `main` 7fa6b22, merged in #78), then `build/tevrin-1.0.0-marketplace` (PR 6: M101–M105, from `main` e5cbf74, which includes the Next.js 16.5.0 security upgrade, #80), then `build/tevrin-1.0.0-build-projects` (PR 7: M106–M107, from `main` 3f35edd, which includes the .NET 10.0.16 advisory fix, #82; merged in #83), then `build/tevrin-1.0.0-web-sign-in` (PR 8: M108–M110, from `main` 92851a2) · Started: 2026-12-03 · Base: 4d94556
 
 1.0.0 ships as nine build PRs and a release PR (SPEC §12; PR 7–9 added 2026-12-10, D-1.0.0-70). Each PR has its own branch from `main` after the previous one merges.
 
@@ -223,13 +223,13 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M105 Docs — FR-503–FR-507 — 34978e8b, the guide flow as an integration test and the snippet check (e6954268, b98effe0), the audit's gaps (fcdae5e0: FR-489 and FR-499 tests, D-1.0.0-69). Audit: 27 Done, 5 Partial, 0 Missing, the Partials closed or recorded in D-1.0.0-69
 - [x] Build PR 6 to `main` — head fcdae5e0 green: [run 48417731730](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48417731730)
 
-- [x] Build PR 7 (Markdown inputs and Build projects), branch `build/tevrin-1.0.0-build-projects` from `main` 3f35edd; CI green on 934171cf, PR opened
+- [x] Build PR 7 (Markdown inputs and Build projects), branch `build/tevrin-1.0.0-build-projects` from `main` 3f35edd; CI green on 934171cf, merged in #83
   - [x] M106 Markdown run inputs — FR-525, FR-526 — the shared Markdown editor in the Start run and Submit input dialogs (and Add version); integration tests through `api` and `consumer-api`; guide notes (reviewed: 0 Critical, 0 Major, 3 Minor — consumer array case and the guide's submit endpoint fixed, the unused skeleton support kept per D-1.0.0-84)
   - [x] M107 Build projects — FR-527–FR-529 — app pages moved from `/projects` to `/build` with a 308 redirect in `server.ts` (`src/lib/build-paths.ts`, whole segments, query kept), "Build projects" labels across the sidebar, list, Home, wizard, switcher and palette, Engine projects listed first; backend links through `BuildProjectPaths` (notifications, emails, PR and release bodies); legacy `/projects` return URLs rewritten (reviewed: 0 Critical, 0 Major, 4 Minor — helper moved to `src/lib`, the 308 given `nosniff` and a referrer policy, and the web image now copies the helper; the `NotificationDto` doc example and the `/projects` paths in the guides are left for PR 9's docs refresh). 9 of the touched Vitest files timed out locally (mechanical path edits); CI runs them
 - [ ] Build PR 8 (web sign-in), branch `build/tevrin-1.0.0-web-sign-in` from `main` after PR 7 merges; before it merges, Ben confirms `auth` is live on preview
-  - [ ] M108 Authorization on `auth` — FR-530–FR-534
+  - [x] M108 Authorization on `auth` — FR-530–FR-534 — the code flow with PKCE (S256) and end-session on `auth`, the `tevrin-web` client synced at start-up, the Razor `/account` pages (Sign in, Create an account, Signed out, Error) with one stylesheet and FR-540's CSP, the account rules moved to `Tevrin.Platform` (`TevrinAccounts`), the `tevrin.idp` cookie, and the key ring in `auth_data_protection_keys` (migration `M108AuthDataProtectionKeys`) (reviewed: 2 Critical — CI's auth smoke now passes the web client settings, and `smoke-auth.sh` expects the code grant and S256; 1 Major — the k8s, Railway and dev-loop variables — moved to M110, which must land before PR 8 merges; 4 Minor — deviations recorded as D-1.0.0-85, the seed test renamed)
   - [ ] M109 `api` as the client — FR-535–FR-538
-  - [ ] M110 Tests and deploy — FR-539, FR-540
+  - [ ] M110 Tests and deploy — FR-539, FR-540 — must set `Auth__WebClient__ClientSecret` (shared with `api`), `Auth__WebClient__RedirectUris__0`, `Auth__WebClient__PostLogoutRedirectUris__0` and `App__PublicBaseUrl` for `auth` in k8s (`secrets.env`), Railway and the dev loop: since M108, `auth` won't start outside Development without them
 - [ ] Build PR 9 (marketing and docs), branch `build/tevrin-1.0.0-site` from `main` after PR 8 merges
   - [ ] M111 Marketing site — FR-541–FR-547
   - [ ] M112 Docs — FR-548–FR-550
@@ -326,6 +326,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 ## Manual checks (Ben)
 
+- Dev loop after PR 8: the dev seed account signs in on `auth`'s `/account/signin` (D-1.0.0-85).
 - After PR 7 on preview: start a run of a pack whose first input is Markdown (the incident notes pipeline) by typing and by uploading a `.md` file; the sidebar shows Engine projects then Build projects; an old `/projects/<id>/runs?x=1` link lands on `/build/<id>/runs?x=1`; a new gate notification email links to `/build/…`.
 - Docker Desktop redeploy and smoke test after PR 7 (no migration; the web image now copies `src/lib/build-paths.ts` for the `server.ts` redirect, so check `/projects` answers 308).
 - PR 5, after the merge: set the GitHub environment variable `AUTH_ENABLED=true` on `preview`, run Deploy for `preview`, and check its job summary (auth deployed between api and web, the discovery `issuer` smoke test). Then the same for `production` when you choose.

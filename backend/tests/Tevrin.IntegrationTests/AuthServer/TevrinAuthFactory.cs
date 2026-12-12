@@ -17,13 +17,20 @@ namespace Tevrin.IntegrationTests.AuthServer;
 /// <summary>
 /// FR-468 (1.0.0), SPEC §8 Tests: boots the auth host (<c>Tevrin.Auth</c>) on the database of the "Api" collection's
 /// <see cref="TevrinApiFactory"/>, which applied the migrations (only <c>api</c> migrates). Testing environment: ephemeral
-/// keys and plain HTTP. The per-IP limits are raised (every test request comes from one address); the per-client token
+/// keys and plain HTTP. FR-531: the web client is configured (<see cref="WebClientId"/>, <see cref="WebCallback"/>). The per-IP limits are raised (every test request comes from one address); the per-client token
 /// limit keeps its real value (FR-477).
 /// </summary>
 public sealed class TevrinAuthFactory(string connectionString) : WebApplicationFactory<AuthServerOptions>
 {
     public const string Issuer = "https://auth.tevrin.test/";
     public const string Audience = "https://api.tevrin.test/";
+
+    /// <summary>FR-531: the web client the host syncs at start-up.</summary>
+    public const string WebClientId = "tevrin-web";
+    public const string WebClientSecret = "web-client-secret-for-tests";
+    public const string WebOrigin = "https://web.tevrin.test";
+    public const string WebCallback = WebOrigin + "/api/auth/oidc/callback";
+    public const string WebPostLogout = WebOrigin + "/";
 
     public LogSink Logs { get; } = new();
 
@@ -37,6 +44,13 @@ public sealed class TevrinAuthFactory(string connectionString) : WebApplicationF
         builder.UseSetting("Auth:ConsumerAudience", Audience);
         builder.UseSetting("Auth:RateLimits:TokenPerIpPerMinute", "100000");
         builder.UseSetting("Auth:RateLimits:RegisterPerIpPerHour", "100000");
+        // FR-533: the account forms' per-IP limits are raised too (lockout needs 10 posts); a test sets them back.
+        builder.UseSetting("Auth:RateLimits:SignInPerIpPerMinute", "100000");
+        builder.UseSetting("Auth:RateLimits:AccountRegisterPerIpPerMinute", "100000");
+        builder.UseSetting("Auth:WebClient:ClientSecret", WebClientSecret);
+        builder.UseSetting("Auth:WebClient:RedirectUris:0", WebCallback);
+        builder.UseSetting("Auth:WebClient:PostLogoutRedirectUris:0", WebPostLogout);
+        builder.UseSetting("App:PublicBaseUrl", WebOrigin);
         builder.ConfigureLogging(logging =>
         {
             logging.ClearProviders();

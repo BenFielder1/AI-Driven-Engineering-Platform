@@ -345,7 +345,7 @@ jobs:
       # read-only root FS, started as root (the entrypoint drops to 1654), against a PostgreSQL 18 migrated by the image's
       # own bundle. Throwaway RSA certificates are made here (never stored). Checks: an unknown TEVRIN_HOST is refused;
       # without certificates auth exits non-zero naming Auth:SigningCertificates; with them deploy/scripts/smoke-auth.sh
-      # passes (health, discovery issuer == Auth__Issuer, client_credentials only, JWKS). X-Forwarded-Proto: https stands
+      # passes (health, discovery issuer == Auth__Issuer, the code and client_credentials grants with S256 only, JWKS). X-Forwarded-Proto: https stands
       # in for the TLS edge (forwarded headers on, as on Railway).
       - name: Smoke the auth mode (TEVRIN_HOST=auth, Production, certificates, discovery issuer)
         if: matrix.image == 'api'
@@ -365,9 +365,14 @@ jobs:
           docker exec db pg_isready -h 127.0.0.1 -U tevrin -d tevrin
           docker run --rm --network tevrin-ci tevrin-api:ci /app/efbundle --connection "$conn" > /dev/null
 
+          # FR-531: outside Development auth refuses to start without the tevrin-web client secret and an https redirect URI.
+          web_secret="$(openssl rand -hex 32)"; echo "::add-mask::$web_secret"
           common=(--network tevrin-ci --read-only --tmpfs "/tmp:exec,size=64m" -e TEVRIN_HOST=auth
                   -e ASPNETCORE_ENVIRONMENT=Production -e ASPNETCORE_FORWARDEDHEADERS_ENABLED=true -e ForwardedHeaders__ForwardLimit=1
                   -e Auth__Issuer="$ISSUER" -e Auth__ConsumerAudience=https://api.ci.tevrin.invalid/
+                  -e Auth__WebClient__ClientSecret="$web_secret"
+                  -e Auth__WebClient__RedirectUris__0=https://web.ci.tevrin.invalid/api/auth/oidc/callback
+                  -e Auth__WebClient__PostLogoutRedirectUris__0=https://web.ci.tevrin.invalid/
                   -e ConnectionStrings__Tevrin="$conn")
 
           # FR-469: no certificate in Production -> non-zero exit, and the log names the setting.
