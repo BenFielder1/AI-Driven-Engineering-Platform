@@ -42,6 +42,7 @@ public sealed partial class WebClientSync(
 
     private readonly CancellationTokenSource _stopping = new();
     private Task? _retry;
+    private bool _disposed;
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -58,6 +59,12 @@ public sealed partial class WebClientSync(
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
+        // The host may dispose the service before stopping it (a test factory torn down early): nothing left to stop.
+        if (_disposed)
+        {
+            return;
+        }
+
         await _stopping.CancelAsync();
         if (_retry is not null)
         {
@@ -65,7 +72,11 @@ public sealed partial class WebClientSync(
         }
     }
 
-    public void Dispose() => _stopping.Dispose();
+    public void Dispose()
+    {
+        _disposed = true;
+        _stopping.Dispose();
+    }
 
     /// <summary>One sync, in its own transaction holding <see cref="LockKey"/>.</summary>
     public async Task<WebClientSyncResult> SyncAsync(CancellationToken cancellationToken)
