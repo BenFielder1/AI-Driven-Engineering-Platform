@@ -6,10 +6,14 @@
 # Idempotent: safe to re-run. Never deletes data (PVCs, namespace).
 # Stops before changing anything if the database volume still holds PostgreSQL 17 data (FR-164; see README.md).
 #
+# Sign-in (FR-540): the web app signs in only through auth (http://localhost:8081/account/signin) as the OIDC client
+# tevrin-web; its secret is generated into secrets.env (Auth__WebClient__ClientSecret).
+#
 # Usage: deploy-local.sh [--e2e]
 #   (default)  overlays/local: Vercel deployments, no Local import (normal use).
 #   --e2e      overlays/local-e2e (the only switch): Deployments__Provider=Fake + Databases__Provider=Fake + Deployments__AllowFake=true,
-#              Trackers__Provider=Fake (SPEC 0.5.0 §9), Git__Local__ImportRoot=/data/import, Llm__DefaultProvider=fake, and seeds the Local import repo
+#              Trackers__Provider=Fake (SPEC 0.5.0 §9), Git__Local__ImportRoot=/data/import, Llm__DefaultProvider=fake, api as
+#              Development with the test-only sign-in seam (Testing__SignInSeam=true, FR-539), and seeds the Local import repo
 #              /data/import/existing-app (tags v0.1.0, v0.2.0). For the Playwright suites (SPEC §8). Re-run without
 #              --e2e to switch back; the seeded repo stays on the data volume (harmless, import is off).
 set -euo pipefail
@@ -23,7 +27,7 @@ E2E=0
 for arg in "$@"; do
   case "$arg" in
     --e2e) E2E=1 ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) die "Unknown argument: $arg (see --help)" ;;
   esac
 done
@@ -73,14 +77,16 @@ if [[ ! -f "$SECRETS_FILE" ]]; then
   fi
   db_password="$(rand_hex 24)"
   signing_key="$(rand_hex 32)"
+  web_client_secret="$(rand_hex 32)"
   # Hex values are safe in sed replacements and connection strings.
   sed -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${db_password}|" \
       -e "s|^ConnectionStrings__Tevrin=.*|ConnectionStrings__Tevrin=Host=db;Port=5432;Database=tevrin;Username=tevrin;Password=${db_password}|" \
       -e "s|^Approvals__SigningKey=.*|Approvals__SigningKey=${signing_key}|" \
+      -e "s|^Auth__WebClient__ClientSecret=.*|Auth__WebClient__ClientSecret=${web_client_secret}|" \
       "$SECRETS_EXAMPLE" > "$SECRETS_FILE"
-  unset db_password signing_key
+  unset db_password signing_key web_client_secret
   info "Created $SECRETS_FILE (git-ignored) from the example."
-  info "Generated: POSTGRES_PASSWORD, ConnectionStrings__Tevrin (matching password), Approvals__SigningKey."
+  info "Generated: POSTGRES_PASSWORD, ConnectionStrings__Tevrin (matching password), Approvals__SigningKey, Auth__WebClient__ClientSecret."
   info "Optional keys (LLM, GitHub OAuth, SMTP) are blank or commented out; edit the file and re-run to set them."
 else
   info "Using existing $SECRETS_FILE"
@@ -116,6 +122,28 @@ if [[ "$signing_key_value" == "change-me" || ${#signing_key_value} -lt 32 ]]; th
   info "Generated a new Approvals__SigningKey (was missing, a placeholder or shorter than 32 characters)."
 fi
 unset signing_key_value
+
+# FR-531, FR-535, FR-540: the tevrin-web client secret, shared by api (envFrom app-secrets) and auth (by key). Both run as
+# Production here and refuse to start without it. Same rule as the signing key: a missing, 'change-me' or shorter than
+# 32-character value is replaced with a random one; every other line is kept byte-for-byte. Never printed.
+web_secret_value="$(sed -n 's/^Auth__WebClient__ClientSecret=//p' "$SECRETS_FILE" | tail -n 1 | tr -d '[:space:]')"
+if [[ "$web_secret_value" == "change-me" || ${#web_secret_value} -lt 32 ]]; then
+  new_secret="$(rand_hex 32)"
+  tmp="$(mktemp "$SECRETS_FILE.XXXXXX")"
+  if grep -q '^Auth__WebClient__ClientSecret=' "$SECRETS_FILE"; then
+    sed -e "s|^Auth__WebClient__ClientSecret=.*|Auth__WebClient__ClientSecret=${new_secret}|" "$SECRETS_FILE" > "$tmp"
+  else
+    { cat "$SECRETS_FILE"; [[ -z "$(tail -c 1 "$SECRETS_FILE")" ]] || echo; echo "Auth__WebClient__ClientSecret=${new_secret}"; } > "$tmp"
+  fi
+  mv -f "$tmp" "$SECRETS_FILE"
+  unset new_secret tmp
+  info "Generated a new Auth__WebClient__ClientSecret (was missing, a placeholder or shorter than 32 characters)."
+fi
+unset web_secret_value
+# Required after generation: a failed rewrite must stop here, not as a crash-looping api or auth pod.
+for key in Approvals__SigningKey Auth__WebClient__ClientSecret; do
+  grep -qE "^${key}=.+" "$SECRETS_FILE" || die "$SECRETS_FILE: $key is missing or empty."
+done
 
 # FR-469 / FR-478: the auth host runs in Production here, so it needs a signing and an encryption certificate (base64
 # PFX + password). They live in their own git-ignored file, $AUTH_SECRETS_FILE (Secret auth-secrets, read by the auth
@@ -297,18 +325,22 @@ step "Smoke test"
 if [[ $E2E -eq 1 ]]; then
   "$REPO_ROOT/deploy/scripts/seed-e2e-repo.sh"
   step "Checking E2E config on the api"
-  # grep reads all input (no -q early exit), so pipefail never sees a SIGPIPE'd kubectl.
-  fake_warnings="$($K -n "$NS" logs deploy/api --tail=500 2>/dev/null | grep -c 'Fake deployment provider enabled' || true)"
-  if [[ "${fake_warnings:-0}" -ge 1 ]]; then
-    info "api logged the Fake deployment provider warning (Deployments:AllowFake)"
+  # FR-539: the E2E api runs as Development (overlays/local-e2e/api-e2e.yaml) with the test-only sign-in seam on, which
+  # the Playwright specs sign in through. An empty body is a 400 when the seam is mapped and a 404 when it isn't (the
+  # normal overlay). Nothing is signed in or created.
+  seam_status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST -H 'Content-Type: application/json' \
+    --data '{}' "http://localhost:$APP_PORT/api/testing/sign-in" || true)"
+  if [[ "$seam_status" == 404 || "$seam_status" == 000 ]]; then
+    warn "POST /api/testing/sign-in answered ${seam_status}: the sign-in seam isn't mapped, so the Playwright specs can't sign in. Check api-e2e.yaml (ASPNETCORE_ENVIRONMENT=Development, Testing__SignInSeam=true)."
   else
-    warn "api did not log the Fake deployment provider warning; check Deployments__Provider/AllowFake in app-config."
+    info "the test-only sign-in seam is mapped (POST /api/testing/sign-in -> $seam_status)"
   fi
+  unset seam_status
 fi
 
 step "Deployed $TAG ($MODE mode) -> http://localhost:$APP_PORT (auth: http://localhost:$AUTH_PORT, consumer API: http://localhost:$CONSUMER_PORT)"
 if [[ $E2E -eq 1 ]]; then
-  info "E2E mode: Fake deployments + Fake trackers + Fake LLM default, Local import root /data/import (existing-app). Run without --e2e to switch back."
+  info "E2E mode: Fake deployments + Fake trackers + Fake LLM default, Local import root /data/import (existing-app), api as Development with the sign-in seam. Run without --e2e to switch back."
 fi
 # DEP-2: the overlay sets Seed__Enabled=true. The api logs the generated admin password ONCE (Warning) when it
 # first creates admin@aide.local; later restarts don't log it again (the account is never reset).

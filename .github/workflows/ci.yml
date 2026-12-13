@@ -456,6 +456,8 @@ jobs:
         if: failure() && matrix.image == 'api'
         run: docker logs tevrin-consumer 2>&1 | tail -n 200 || true
 
+  # FR-539, FR-540 (1.0.0 PR 8): the auth host runs too (Development, port 5081, the same database), as the dev loop does:
+  # the web app signs in only through it. The specs sign in through api's test-only seam; one spec goes through auth's pages.
   # NFR-TEST / NFR-TEST2 / NFR-A11Y2: Playwright against the API on 5080 + the production Next.js server on 3000
   # (`npm run build && npm start` = node server.ts, started by playwright.config.ts's webServer because BASE_URL is unset
   # and CI is set; it proxies /api and the SignalR WebSockets to BACKEND_URL), in E2E mode: Fake LLM, Fake deployments, Fake trackers, Local Git with an import root holding the seeded
@@ -509,13 +511,56 @@ jobs:
           sudo mkdir -p "$TEVRIN_IMPORT_ROOT"
           sudo chown "$(id -u):$(id -g)" "$TEVRIN_IMPORT_ROOT"
           bash scripts/ci/seed-e2e-repo-local.sh "$TEVRIN_IMPORT_ROOT"
-      - name: Build the API and apply migrations
+      - name: Build the API and the auth host, and apply migrations
         working-directory: backend
         run: |
           dotnet tool restore
           dotnet build src/Tevrin.Api -c Release
+          dotnet build src/Tevrin.Auth -c Release
           dotnet ef database update --project src/Tevrin.Infrastructure --startup-project src/Tevrin.Api \
             --configuration Release --no-build
+      # FR-531, FR-535: the tevrin-web client's secret, shared by auth and api for this run only (masked, never stored).
+      # In Development auth only registers the web client when the secret is set (D-1.0.0-85).
+      - name: Web client secret for this run
+        run: |
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          echo "Auth__WebClient__ClientSecret=$secret" >> "$GITHUB_ENV"
+      # FR-540: the auth host as in the dev loop (appsettings.Development.json: issuer http://localhost:5081/, the redirect
+      # URI http://localhost:3000/api/auth/oidc/callback and post-logout http://localhost:3000/, ephemeral keys), set
+      # explicitly here so the run doesn't depend on those defaults. The sign-in and registration limits are raised: every
+      # request comes from one address, and the sign-in spec registers, signs out and signs in again.
+      - name: Start auth (Development, port 5081, same database)
+        working-directory: backend/src/Tevrin.Auth
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://localhost:5081
+          Telemetry__ConsoleExporter: "false"
+          Auth__Issuer: http://localhost:5081/
+          Auth__ConsumerAudience: http://localhost:5082/
+          Auth__WebClient__RedirectUris__0: http://localhost:3000/api/auth/oidc/callback
+          Auth__WebClient__PostLogoutRedirectUris__0: http://localhost:3000/
+          App__PublicBaseUrl: http://localhost:3000
+          Auth__RateLimits__SignInPerIpPerMinute: "60"
+          Auth__RateLimits__AccountRegisterPerIpPerMinute: "60"
+        run: |
+          nohup dotnet run -c Release --no-build --no-launch-profile > "$RUNNER_TEMP/auth.log" 2>&1 &
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS http://localhost:5081/health/ready > /dev/null; then echo "auth ready"; ready=1; break; fi
+            sleep 2
+          done
+          [ "$ready" = 1 ] || { echo "::error::auth did not become ready"; tail -n 100 "$RUNNER_TEMP/auth.log"; exit 1; }
+          # The tevrin-web client must be registered (WebClientSync), or every sign-in through the auth pages fails.
+          for _ in $(seq 1 15); do
+            # "isn't" may be JSON-escaped ("isn't") in the JSON console log.
+            if grep -qE 'web client isn.{1,6}t synced' "$RUNNER_TEMP/auth.log"; then
+              echo "::error::auth didn't register the tevrin-web client (Auth__WebClient__ClientSecret not set?)"; tail -n 50 "$RUNNER_TEMP/auth.log"; exit 1
+            fi
+            if grep -q 'Web client tevrin-web synced' "$RUNNER_TEMP/auth.log"; then echo "tevrin-web client registered"; exit 0; fi
+            sleep 2
+          done
+          echo "::warning::auth's log doesn't show the tevrin-web client sync yet; the sign-in spec will tell."
       - name: Start the API (Development + seed, E2E mode, no provider keys)
         working-directory: backend/src/Tevrin.Api
         env:
@@ -543,14 +588,24 @@ jobs:
           # FR-539, D-1.0.0-76: the specs sign in through the test-only seam POST /api/testing/sign-in, mapped in
           # Development only with this flag (api refuses to start with it anywhere but Development and Testing).
           Testing__SignInSeam: "true"
+          # FR-535, FR-540: api is the OIDC client tevrin-web of the auth host started above (metadata over http is fine
+          # in Development); Auth__WebClient__ClientSecret comes from $GITHUB_ENV.
+          Auth__Issuer: http://localhost:5081/
         run: |
           nohup dotnet run -c Release --no-build --no-launch-profile > "$RUNNER_TEMP/api.log" 2>&1 &
           # /api/health/ready also fails if an embedded tech stack preset doesn't load.
+          ready=0
           for _ in $(seq 1 60); do
-            if curl -fsS http://localhost:5080/api/health/ready > /dev/null; then echo "API ready"; exit 0; fi
+            if curl -fsS http://localhost:5080/api/health/ready > /dev/null; then echo "API ready"; ready=1; break; fi
             sleep 2
           done
-          echo "::error::API did not become ready"; tail -n 100 "$RUNNER_TEMP/api.log"; exit 1
+          [ "$ready" = 1 ] || { echo "::error::API did not become ready"; tail -n 100 "$RUNNER_TEMP/api.log"; exit 1; }
+          # FR-535: /api/auth/signin starts the code flow at auth (api fetched auth's discovery document).
+          location="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' 'http://localhost:5080/api/auth/signin?returnUrl=%2Fhome')"
+          case "$location" in
+            "302 http://localhost:5081/connect/authorize?"*client_id=tevrin-web*) echo "web sign-in starts at auth" ;;
+            *) echo "::error::GET /api/auth/signin gave '${location%%\?*}', want a 302 to http://localhost:5081/connect/authorize"; tail -n 50 "$RUNNER_TEMP/api.log"; exit 1 ;;
+          esac
       # The a11y admin-integrations scan needs an Admin. The dev seeder creates admin@aide.local on this fresh
       # database and logs its generated password once; it is masked here and dies with the throwaway database.
       - name: Expose the seeded admin to the a11y project
@@ -600,19 +655,20 @@ jobs:
       # uploaded. The seeder logs it as the JSON state field "Password" and inside the rendered "with password <pw>".
       # The bracketed first letter ([P]assword) matches exactly the same text; it only stops secret scanners from
       # reading these patterns as a hard-coded password.
-      - name: Redact secrets from the API log
+      - name: Redact secrets from the API and auth logs
         if: failure()
         run: |
-          log="$RUNNER_TEMP/api.log"
-          [ -f "$log" ] || exit 0
-          sed -i -E \
-            -e 's/("[P]assword"[[:space:]]*:[[:space:]]*")[^"]*"/\1***REDACTED***"/Ig' \
-            -e 's/(with [p]assword )[^ ",]+/\1***REDACTED***/Ig' \
-            "$log" || true
-          if grep -qiE '"[P]assword"[[:space:]]*:[[:space:]]*"[^*"]|with [p]assword [^*]' "$log"; then
-            echo "::warning::API log may still contain a password; dropping it from the artifact."
-            : > "$log"
-          fi
+          for log in "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/auth.log"; do
+            [ -f "$log" ] || continue
+            sed -i -E \
+              -e 's/("[P]assword"[[:space:]]*:[[:space:]]*")[^"]*"/\1***REDACTED***"/Ig' \
+              -e 's/(with [p]assword )[^ ",]+/\1***REDACTED***/Ig' \
+              "$log" || true
+            if grep -qiE '"[P]assword"[[:space:]]*:[[:space:]]*"[^*"]|with [p]assword [^*]' "$log"; then
+              echo "::warning::$(basename "$log") may still contain a password; dropping it from the artifact."
+              : > "$log"
+            fi
+          done
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -621,4 +677,5 @@ jobs:
             frontend/playwright-report
             frontend/test-results
             ${{ runner.temp }}/api.log
+            ${{ runner.temp }}/auth.log
           if-no-files-found: ignore

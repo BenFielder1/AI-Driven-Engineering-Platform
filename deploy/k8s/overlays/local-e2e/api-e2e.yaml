@@ -1,0 +1,21 @@
+# FR-539, D-1.0.0-76, D-1.0.0-86 (1.0.0 PR 8): the Playwright suites sign in through the test-only seam
+# POST /api/testing/sign-in. api maps it only in Testing, or in Development with Testing__SignInSeam=true, and refuses to
+# start with the flag anywhere else. So in the E2E variant only, the api container runs as Development with the flag,
+# as CI's E2E job does. `env` wins over app-config's ASPNETCORE_ENVIRONMENT=Production (envFrom); auth, consumer-api,
+# web and the migration Job keep Production. The normal overlay (overlays/local) never sets either, and
+# validate-manifests.sh fails if it does. Development also loads the image's appsettings.Development.json under the
+# environment variables, which override it (App__*, Auth__*, Seed__*, the Fake providers in app-config-e2e.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Development
+            - name: Testing__SignInSeam
+              value: "true"

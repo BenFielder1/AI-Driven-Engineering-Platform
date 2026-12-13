@@ -6,7 +6,9 @@ metadata:
 data:
   # §9 / §4.15: every connection check, project link and deployment uses the deterministic Fake provider, and Local
   # Git projects may use deployments. Outside Development the API refuses to start with Fake unless AllowFake=true
-  # (it then logs "Fake deployment provider enabled in Production" at Warning on every boot).
+  # (it then logs "Fake deployment provider enabled in Production" at Warning on every boot). Since 1.0.0 PR 8 the E2E
+  # api runs as Development (api-e2e.yaml), where Fake is allowed without the warning; AllowFake stays so the variant
+  # still starts if that patch is ever dropped.
   Deployments__Provider: Fake
   Deployments__AllowFake: "true"
   # §9: managed databases and the migration runner are Fake too (AllowFake covers them; a second warning is logged).

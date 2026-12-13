@@ -22,6 +22,15 @@
  *   file. deploy-environment.yml sets it from the GitHub environment variable AUTH_ENABLED, so until Ben turns auth on
  *   for an environment (certificates set, plan chosen: SPEC Q2, Q8), CI's drift check doesn't expect a service that
  *   doesn't exist yet. Ben creates it with `TEVRIN_AUTH_ENABLED=true railway config apply` (deploy/railway/README.md).
+ *   Since 1.0.0 PR 8 the web app signs in only through auth (FR-540), so deploy-environment.yml refuses to deploy an
+ *   environment whose AUTH_ENABLED isn't `true`: evaluate this file with TEVRIN_AUTH_ENABLED=true (a plan without it
+ *   would remove auth; never apply that).
+ * - FR-531, FR-535, FR-540: the web sign-in client `tevrin-web`. Its secret is one Railway shared variable per
+ *   environment, TEVRIN_WEB_CLIENT_SECRET (64 random hex characters, set once by Ben: deploy/railway/variables.md), which
+ *   `api` and `auth` both reference as Auth__WebClient__ClientSecret, so the two always agree. auth's redirect URIs are
+ *   built from api's App__PublicBaseUrl (the web domain), so they match the redirect URI api sends. api's Auth__Issuer is
+ *   operator-set like auth's (same value); its Auth__MetadataAddress stays unset on Railway, so discovery, keys and the
+ *   code exchange use the issuer's public https URL (D-1.0.0-63: auth accepts plain http only on loopback).
  * - The `consumer-api` service (FR-501) is gated the same way by TEVRIN_CONSUMER_ENABLED=true, set by
  *   deploy-environment.yml from the GitHub environment variable CONSUMER_ENABLED, so merging it is safe before Ben
  *   creates the service (`TEVRIN_CONSUMER_ENABLED=true railway config apply`, README "Turn on the consumer API"). Its
@@ -120,13 +129,18 @@ const operatorSetApiVariables = [
   // §9.5: the consumer API's public base URL on `api`, also shown in snippets (https://api.tevrin.dev,
   // https://api.tevrin.benfielder.com). Unset = the default http://localhost:8082, which passes start-up validation.
   'App__ConsumerBaseUrl',
+  // FR-540: the web client's secret, a shared variable (not a service variable) that api and auth reference below. Listed
+  // in case `variables.managed` covers shared variables too, so it is never planned for deletion.
+  'TEVRIN_WEB_CLIENT_SECRET',
 ]
 
 // FR-468, FR-469, §9.5: set per environment on `auth`, never in git (deploy/railway/variables.md,
 // docs/operations/auth-certificates.md). Auth__Issuer and Auth__ConsumerAudience are the public URLs (they differ per
 // environment); the certificates are secrets. Index 1 is the rotation slot: during a rotation both certificates are
 // listed. `variables.ignore` is one list for the project, so these names sit next to the api ones. FR-489: `consumer-api`
-// is set with the same two URL names (the same values as on auth), so they are listed once, here.
+// is set with the same two URL names (the same values as on auth), so they are listed once, here. FR-535: `api` is set
+// with Auth__Issuer too (the same value), and auth may be given App__PublicBaseUrl (listed above for api; optional on
+// auth, which falls back to the redirect URI's origin, D-1.0.0-85).
 const operatorSetAuthVariables = [
   'Auth__Issuer',
   'Auth__ConsumerAudience',
@@ -215,6 +229,9 @@ export default defineRailway(() => {
       // SPEC §8: on Railway, private addresses (10/8, *.railway.internal, ...) are Tevrin's own services, so GitLab hosts
       // there are refused (SSRF). The backend default (true) suits Docker Desktop and the dev loop.
       GitLab__AllowPrivateNetworks: 'false',
+      // FR-535, FR-540: api signs browsers in as the confidential client tevrin-web of auth; the secret is the shared
+      // variable auth references too (header). Without it, or without the operator-set Auth__Issuer, api refuses to start.
+      Auth__WebClient__ClientSecret: '${{shared.TEVRIN_WEB_CLIENT_SECRET}}',
     },
   })
 
@@ -258,6 +275,12 @@ export default defineRailway(() => {
       ConnectionStrings__Tevrin:
         'Host=${{postgres.PGHOST}};Port=${{postgres.PGPORT}};Database=${{postgres.PGDATABASE}};' +
         'Username=${{postgres.PGUSER}};Password=${{postgres.PGPASSWORD}}',
+      // FR-531, FR-540: the tevrin-web client, synced at start-up; outside Development auth refuses to start without its
+      // secret and a redirect URI. The URIs are the web app's (api's App__PublicBaseUrl, no trailing slash), so they match
+      // exactly what api sends ({App:PublicBaseUrl}/api/auth/oidc/callback, FR-535).
+      Auth__WebClient__ClientSecret: '${{shared.TEVRIN_WEB_CLIENT_SECRET}}',
+      Auth__WebClient__RedirectUris__0: '${{api.App__PublicBaseUrl}}/api/auth/oidc/callback',
+      Auth__WebClient__PostLogoutRedirectUris__0: '${{api.App__PublicBaseUrl}}/',
     },
   })
 

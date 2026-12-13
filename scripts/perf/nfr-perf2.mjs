@@ -15,13 +15,18 @@
 //    GET /api/projects (page 1, 50 rows), GET …/execution/runs and GET …/compliance/reports.
 //
 // Usage (Node 24, from the repo root):  node scripts/perf/nfr-perf2.mjs          # http://localhost:8080
-// Env: BASE_URL, REQUESTS=50, CONCURRENCY=4, CYCLES=10, PERF_EMAIL=nfr-perf2@perf.tevrin.local, PERF_PASSWORD=…
+// Env: BASE_URL, AUTH_URL (the auth host, e.g. http://localhost:8081; sign-in goes through its pages, FR-540), REQUESTS=50,
+// CONCURRENCY=4, CYCLES=10, PERF_EMAIL=nfr-perf2@perf.tevrin.local, PERF_PASSWORD=…
 // NOTE: creates data in the target database (the perf user and its projects). Re-runs reuse them. The per-run API
 // token is revoked when the run ends.
 
 import { performance } from 'node:perf_hooks'
+import { signInViaAuth } from './sign-in-via-auth.mjs'
 
 const BASE = (process.env.BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '')
+// FR-540: the auth host whose Sign in page the perf user signs in on (Docker Desktop: http://localhost:8081; the dev loop:
+// http://localhost:5081). Credentials are posted only there; unset = wherever BASE_URL's /api/auth/signin redirects.
+const AUTH_URL = process.env.AUTH_URL
 const REQUESTS = Math.max(30, Number(process.env.REQUESTS ?? 50))
 const CONCURRENCY = Number(process.env.CONCURRENCY ?? 4)
 const CYCLES = Number(process.env.CYCLES ?? 10)
@@ -42,17 +47,10 @@ async function bearerToken() {
       headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-  let response = await send('POST', '/api/auth/login', { email: EMAIL, password: PASSWORD })
-  if (response.status === 401) {
-    response = await send('POST', '/api/auth/register', { email: EMAIL, name: 'NFR-PERF2 load user', password: PASSWORD })
-  }
-  if (!response.ok) {
-    throw new Error(`sign-in failed: ${response.status} ${await response.text()}`)
-  }
-  const cookies = response.headers.getSetCookie().map((c) => c.split(';')[0])
-  const xsrf = decodeURIComponent(cookies.find((c) => c.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length) ?? '')
-  const session = { cookie: cookies.join('; '), 'X-XSRF-TOKEN': xsrf }
-  response = await send(
+  // FR-540: through the auth host's Sign in page (or Create an account, the first time), as a browser does.
+  const signedIn = await signInViaAuth({ webUrl: BASE, authUrl: AUTH_URL, email: EMAIL, password: PASSWORD, name: 'NFR-PERF2 load user' })
+  const session = { cookie: signedIn.cookie, 'X-XSRF-TOKEN': signedIn.xsrf }
+  let response = await send(
     'POST',
     '/api/me/tokens',
     { name: `nfr-perf2 ${new Date().toISOString()}`, expiresAt: new Date(Date.now() + 86_400_000).toISOString() },
