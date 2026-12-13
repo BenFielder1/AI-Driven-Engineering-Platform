@@ -39,10 +39,11 @@ test('FR-1, FR-536: see yourself, then sign out: the api session ends and the br
   const loggedOut = page.waitForResponse((r) => r.url().endsWith('/api/auth/logout') && r.request().method() === 'POST')
   const endSession = page.waitForRequest((r) => new URL(r.url()).pathname === '/connect/endsession')
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
-  const response = await loggedOut
-  expect(response.status()).toBe(200)
-  const { endSessionUrl } = (await response.json()) as { endSessionUrl: string }
-  expect(new URL((await endSession).url()).href).toBe(new URL(endSessionUrl).href)
+  expect((await loggedOut).status()).toBe(200)
+  // The logout body is gone once the page navigates, so check the end-session request the browser made instead.
+  const endSessionUrl = new URL((await endSession).url())
+  expect(endSessionUrl.searchParams.get('client_id')).toBe('tevrin-web')
+  expect(endSessionUrl.searchParams.get('post_logout_redirect_uri')).toMatch(/^http:\/\/localhost:3000\/?$/)
   expect((await page.request.get('/api/auth/me')).status()).toBe(401)
 })
 

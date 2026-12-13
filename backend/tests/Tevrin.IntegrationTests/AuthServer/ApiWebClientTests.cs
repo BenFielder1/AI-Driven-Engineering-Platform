@@ -69,7 +69,8 @@ public sealed class ApiWebClientTests(TevrinApiFactory api) : IAsyncLifetime
     private async Task<(string Code, string State)> CodeAsync(Uri authorize, AppUser user)
     {
         using var browser = new AuthBrowser(_auth);
-        using (var signedIn = await browser.SignInAsync(user.Email!, TevrinApiFactory.Password))
+        // §4.123: the page follows its ReturnUrl only for an authorize request; without one it shows "You're signed in".
+        using (var signedIn = await browser.SignInAsync(user.Email!, TevrinApiFactory.Password, authorize.PathAndQuery))
         {
             Assert.Equal(HttpStatusCode.Found, signedIn.StatusCode);
         }

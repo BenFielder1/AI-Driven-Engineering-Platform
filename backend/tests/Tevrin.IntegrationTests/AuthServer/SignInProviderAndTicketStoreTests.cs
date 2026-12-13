@@ -61,7 +61,8 @@ public sealed class SignInProviderAndTicketStoreTests(TevrinApiFactory api)
         // The button sets the binding cookie and goes to api's start route with its hash.
         using var start = await browser.GetAsync("/account/external/start?provider=bitbucket");
         Assert.Equal(HttpStatusCode.Found, start.StatusCode);
-        var binding = Assert.Single(browser.Cookies.GetCookies(AuthBrowser.BaseAddress), c => c.Name == SignInTicketRules.BindingCookieName);
+        // The binding cookie is scoped to /account (§4.125), so read it for that path.
+        var binding = Assert.Single(browser.Cookies.GetCookies(new Uri(AuthBrowser.BaseAddress, "/account/external")), c => c.Name == SignInTicketRules.BindingCookieName);
         Assert.True(binding.HttpOnly);
         Assert.EndsWith("/api/auth/bitbucket/start?mode=signin&idpBinding=" + SignInTicketRules.Hash(binding.Value), start.Headers.Location!.OriginalString, StringComparison.Ordinal);
         await app.DisposeAsync();
