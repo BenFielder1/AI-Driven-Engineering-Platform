@@ -6,7 +6,8 @@ namespace Tevrin.Auth.Server;
 /// <summary>
 /// FR-468, FR-474: the discovery document's endpoints are absolute URIs under the configured issuer
 /// (<c>Auth:Issuer</c>), never the request's host. OpenIddict builds <c>token_endpoint</c> and <c>jwks_uri</c> from the
-/// request's base URI (behind the platform edge that may be the internal host), so they are rebased onto the issuer here;
+/// request's base URI (behind the platform edge that may be the internal host), so they (and, from FR-530,
+/// <c>authorization_endpoint</c> and <c>end_session_endpoint</c>) are rebased onto the issuer here;
 /// the endpoints themselves stay relative paths, so requests on any host still reach them. OpenIddict has no client
 /// registration (SPEC §8.1), so <c>registration_endpoint</c> (<c>{issuer}connect/register</c>, served by
 /// <see cref="RegistrationEndpoint"/>) is added here too.
@@ -32,6 +33,8 @@ public sealed class RegistrationEndpointMetadataHandler : IOpenIddictServerHandl
 
         context.TokenEndpoint = Rebase(issuer, context.BaseUri, context.TokenEndpoint);
         context.JsonWebKeySetEndpoint = Rebase(issuer, context.BaseUri, context.JsonWebKeySetEndpoint);
+        context.AuthorizationEndpoint = Rebase(issuer, context.BaseUri, context.AuthorizationEndpoint);
+        context.EndSessionEndpoint = Rebase(issuer, context.BaseUri, context.EndSessionEndpoint);
         context.Metadata[MetadataName] = Rebase(issuer, null, new Uri(AuthServerSetup.RegistrationEndpointPath, UriKind.Relative))!.AbsoluteUri;
         return ValueTask.CompletedTask;
     }

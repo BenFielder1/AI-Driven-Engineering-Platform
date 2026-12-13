@@ -23,7 +23,7 @@ The browser only talks to `web`, which proxies `/api` and the SignalR WebSockets
 | --- | --- |
 | Infrastructure as Code | [`.railway/railway.ts`](../../.railway/railway.ts) (`railway config plan` / `apply`) |
 | Every variable | [`variables.md`](variables.md) |
-| Smoke test | [`deploy/scripts/smoke-remote.sh`](../scripts/smoke-remote.sh) `<web-url>`; auth: [`smoke-auth.sh`](../scripts/smoke-auth.sh) `<auth-url> <issuer>`; consumer API: [`smoke-consumer.sh`](../scripts/smoke-consumer.sh) `<consumer-url>` |
+| Smoke test | [`deploy/scripts/smoke-remote.sh`](../scripts/smoke-remote.sh) `<web-url> [auth-url]` (signs in through auth's pages with [`sign-in-via-auth.sh`](../scripts/sign-in-via-auth.sh), FR-540); auth: [`smoke-auth.sh`](../scripts/smoke-auth.sh) `<auth-url> <issuer>`; consumer API: [`smoke-consumer.sh`](../scripts/smoke-consumer.sh) `<consumer-url>` |
 | Auth certificates | [`docs/operations/auth-certificates.md`](../../docs/operations/auth-certificates.md) (create, set, rotate) |
 | Deploys | `.github/workflows/deploy.yml`: `preview` after green CI on `main`; `production` when a GitHub release `x.y.z` is published (FR-231) or by manual dispatch, with approval either way (FR-110) |
 
@@ -201,15 +201,21 @@ deletes its data), then register again. To keep a later mistake recoverable, giv
 
 ### 6. The smoke account
 
-The smoke test signs in with a **normal (non-admin) user** and never registers one. After the first Admin exists, per
-environment:
+The smoke test signs in with a **normal (non-admin) user**. Since 1.0.0 (FR-540) it signs in the way a browser does,
+through the auth host's Sign in page ([`sign-in-via-auth.sh`](../scripts/sign-in-via-auth.sh): curl and a cookie jar,
+`/api/auth/signin` → `auth/account/signin` → `/api/auth/oidc/callback`). If the Sign in page refuses the credentials, it
+creates the account on auth's Create an account page and carries on (`SMOKE_REGISTER=0` turns that off). The first
+account of an empty database becomes Admin (FR-3), so register the first Admin (step 5) before the first smoke test
+with credentials. After that, per environment:
 
-1. Register `smoke+preview@<your-domain>` (and `smoke+production@…`) with a long random password, at `/register`.
+1. Pick `smoke+preview@<your-domain>` (and `smoke+production@…`) and a long random password. Register it at `/register`
+   (which goes to auth's Create an account page), or let the first smoke test create it.
 2. Store them as the GitHub environment secrets `SMOKE_EMAIL` and `SMOKE_PASSWORD` (environments `preview` and
    `production`).
 3. Store the web URL as the GitHub environment variable `RAILWAY_WEB_URL`.
 
-The smoke test runs `GET /api/projects` and opens the live-updates WebSocket as this user. It changes nothing.
+The smoke test runs `GET /api/projects`, opens the live-updates WebSocket as this user and signs out (ending the auth
+session too). It changes nothing else. A refused password is never retried, so it can't lock the account out.
 
 ### 7. GitHub App and OAuth against the Railway URL
 
@@ -230,9 +236,10 @@ URLs are per environment, so register a separate GitHub App (or OAuth App) for `
 ### 8. Turn on the auth service (1.0.0 FR-478; SPEC Q2, Q8)
 
 `railway.ts` declares `auth` only when `TEVRIN_AUTH_ENABLED=true`, and the deploy workflow passes the GitHub
-environment variable `AUTH_ENABLED` to it. Until `AUTH_ENABLED` is `true` in a GitHub environment, deploys to that
-environment skip `auth` (a warning in the job summary) and the drift check doesn't expect it. Do this per environment,
-`preview` first. Production only on Ben's explicit request (STACK.md autonomy).
+environment variable `AUTH_ENABLED` to it. **Since 1.0.0 PR 8 auth is required** (FR-540): the web app signs in only
+through it, so a deploy to an environment whose `AUTH_ENABLED` isn't `true` is refused before anything is uploaded (the
+job summary says why). Do this per environment, `preview` first. Production only on Ben's explicit request (STACK.md
+autonomy). Then do step 8a.
 
 1. **Plan (Q8).** One more always-on container per environment (see [Costs](#costs-and-limits-to-watch)); the consumer
    API (PR 6) adds another. Check the workspace plan and usage limits first. Make the certificates now too (Q2,
@@ -249,7 +256,7 @@ environment skip `auth` (a warning in the job summary) and the drift check doesn
    Git Bash. The apply only creates the service and its literal variables: no repo or image is connected (deploys
    come from `railway up`), so nothing is built or started. If Railway does show a deployment for it, it fails at
    start-up without the certificates, which is harmless: nothing routes to `auth` yet, and with `AUTH_ENABLED` unset
-   the workflow neither deploys nor checks it. Check Railway → `auth` → Deployments after the apply to confirm.
+   the workflow refuses to deploy anything to that environment (FR-540). Check Railway → `auth` → Deployments after the apply to confirm.
 3. **Variables on `auth`** (operator-set, [variables.md](variables.md#auth-tevrinauth-public-100-fr-478)), all with
    `--skip-deploys`: the four `Auth__*Certificates__0__*` secrets
    ([Auth certificates](../../docs/operations/auth-certificates.md), "Set them on Railway"; in Production auth
@@ -276,8 +283,55 @@ environment skip `auth` (a warning in the job summary) and the drift check doesn
    public domain and `api` none, and runs `smoke-auth.sh` (discovery `issuer` = `Auth__Issuer`).
 6. **Record it.** Add the domain to the DNS table below.
 
-To pause auth deploys, set `AUTH_ENABLED` to `false`: the next drift check then plans deleting `auth` and stops the
-deploy, so also remove the service by hand in Railway if it should go (never with `--confirm-destructive` unreviewed).
+auth can't be paused any more: with `AUTH_ENABLED` other than `true` every deploy is refused (FR-540), and a plan
+without `TEVRIN_AUTH_ENABLED=true` would delete `auth` (never apply it).
+
+### 8a. Web sign-in through auth (1.0.0 PR 8; FR-531, FR-535, FR-540)
+
+From PR 8, `api` is the OpenID Connect client `tevrin-web` of `auth` (§4.123), and the old `/api/auth/login` is gone.
+Both hosts refuse to start in Production without the client's settings, so do this **before the first deploy of PR 8**
+to an environment, `preview` first (SPEC §9.5: auth must be live on preview before PR 8 merges). Every user signs in
+once more after that deploy. **Timing:** apply it just before merging PR 8. Once these variables exist on Railway, a
+`main` deploy from before PR 8 fails the drift check (its `railway.ts` would plan deleting the `Auth__WebClient__*`
+variables); nothing is uploaded then, but the deploy is blocked until PR 8 merges.
+
+1. **The shared secret.** Railway → project → Settings → **Shared Variables** → environment `preview` → add
+   `TEVRIN_WEB_CLIENT_SECRET` with a new random value (`openssl rand -hex 32`; a different one per environment, never
+   reused, never in git). `railway.ts` references it on both services as `Auth__WebClient__ClientSecret`
+   (`${{shared.TEVRIN_WEB_CLIENT_SECRET}}`), so `api` and `auth` always agree. To rotate it, change it here and redeploy
+   both; only sign-ins in progress fail.
+2. **`Auth__Issuer` on `api`** (operator-set, the same value as on `auth`, trailing slash included):
+
+   ```bash
+   railway variable set Auth__Issuer=https://auth.tevrin.benfielder.com/ --service api --environment preview --skip-deploys
+   ```
+
+   Production: `https://auth.tevrin.dev/`. Leave `Auth__MetadataAddress` unset on `api`: discovery, keys and the code
+   exchange then use the issuer's public https URL (D-1.0.0-63; a private `http://auth.railway.internal` address is
+   refused, auth accepts plain http only on loopback). Never set `Auth__AllowHttpMetadata` or `Auth__AllowLoopbackHttp`.
+3. **Apply the IaC** (from PowerShell on Windows, as in step 8). The plan must show exactly these four changes and no
+   destroys (with `TEVRIN_CONSUMER_ENABLED` too once `consumer-api` exists):
+
+   ```powershell
+   $env:TEVRIN_AUTH_ENABLED='true'; $env:TEVRIN_CONSUMER_ENABLED='true'
+   railway config plan --environment preview
+   #   + Set variable api.Auth__WebClient__ClientSecret
+   #   + Set variable auth.Auth__WebClient__ClientSecret
+   #   + Set variable auth.Auth__WebClient__PostLogoutRedirectUris__0
+   #   + Set variable auth.Auth__WebClient__RedirectUris__0
+   railway config apply --environment preview
+   ```
+
+   auth's redirect URIs are `${{api.App__PublicBaseUrl}}/api/auth/oidc/callback` and `${{api.App__PublicBaseUrl}}/`,
+   so they follow the web domain (step 9 moves preview's). `App__PublicBaseUrl` must have no trailing slash.
+4. **Optional:** `App__PublicBaseUrl` on `auth` (the same value as on `api`). Unset, auth uses the redirect URI's origin
+   for the "Go to Tevrin" link and its CSP `form-action` (D-1.0.0-85), which is the same thing.
+5. **Deploy** (Actions → Deploy → `preview`, or merge PR 8). Order: `api`, `auth`, `web`, then `consumer-api`. The smoke
+   test signs in through auth's pages and checks the Sign in page's CSP (`form-action 'self' <web origin>`).
+6. **Production**, only when Ben asks: the same with `https://auth.tevrin.dev/` and its own `TEVRIN_WEB_CLIENT_SECRET`,
+   before the release that ships PR 8.
+
+The Git-host OAuth apps keep their callback URLs (FR-537).
 
 | Environment | Service | Custom domain | DNS record |
 | --- | --- | --- | --- |
@@ -393,13 +447,14 @@ per environment):
 3. The same for `web` (healthcheck `/healthz`, 10 minutes), only after `api` is live.
 4. `railway domain list` and `railway tcp-proxy list` for `api` (read-only): any domain or TCP proxy fails the run
    (FR-111, the API must not be public).
-5. `deploy/scripts/smoke-remote.sh "$RAILWAY_WEB_URL"`
+5. `deploy/scripts/smoke-remote.sh "$RAILWAY_WEB_URL" "<auth origin>"` (the sign-in goes through auth's pages, FR-540)
 
-With `AUTH_ENABLED=true` (step 8), also (FR-478): the drift check expects `auth`; `auth` deploys between `api` and `web`
-(`/health/ready`, 10 minutes); `railway domain list --service auth` must show at least one domain; and
-`deploy/scripts/smoke-auth.sh` fetches `https://auth.<domain>/.well-known/openid-configuration` and requires `issuer`
-to be exactly `https://auth.tevrin.benfielder.com/` (preview) or `https://auth.tevrin.dev/` (production), plus
-`/health/*` and the JWKS. Without it, the job summary warns that `auth` was skipped.
+`AUTH_ENABLED` must be `true` (step 8, FR-540); otherwise the deploy stops before step 1 and nothing is uploaded. Then
+(FR-478): the drift check expects `auth`; `auth` deploys between `api` and `web` (`/health/ready`, 10 minutes);
+`railway domain list --service auth` must show at least one domain; and `deploy/scripts/smoke-auth.sh` fetches
+`https://auth.<domain>/.well-known/openid-configuration` and requires `issuer` to be exactly
+`https://auth.tevrin.benfielder.com/` (preview) or `https://auth.tevrin.dev/` (production), plus `/health/*` and the
+JWKS.
 
 With `CONSUMER_ENABLED=true` (step 10), also (FR-501): the drift check expects `consumer-api`; it deploys last, after
 `web` (`/health/ready`, 10 minutes); `railway domain list --service consumer-api` must show at least one domain; and
@@ -418,8 +473,8 @@ finish out of order never roll `preview` back.
 Smoke test by hand:
 
 ```bash
-deploy/scripts/smoke-remote.sh https://<web-domain>                                   # read-only checks
-SMOKE_EMAIL=… SMOKE_PASSWORD=… deploy/scripts/smoke-remote.sh https://<web-domain>    # + sign-in round trip
+deploy/scripts/smoke-remote.sh https://<web-domain> https://<auth-domain>             # read-only checks (+ auth page CSP)
+SMOKE_EMAIL=… SMOKE_PASSWORD=… deploy/scripts/smoke-remote.sh https://<web-domain> https://<auth-domain>  # + sign-in through auth
 API_PUBLIC_URL=https://<suspected-api-url> deploy/scripts/smoke-remote.sh https://<web-domain>  # assert not served
 ```
 

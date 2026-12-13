@@ -5,11 +5,12 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Schemas } from '../../api/client'
-import { authDb, seedUser, signInAs } from '../../mocks/handlers/auth'
+import { authDb, END_SESSION_URL, seedUser, signInAs } from '../../mocks/handlers/auth'
 import { unhealthyReady } from '../../mocks/handlers/health'
 import { seedGate } from '../../mocks/handlers/lifecycle'
 import { seedProject } from '../../mocks/handlers/projects'
 import { server } from '../../mocks/server'
+import { fullPageNavigations } from '../../test/full-page'
 import { currentHref, renderRoute } from '../../test/render'
 import { DOCS_URL } from '../../lib/site'
 import { authKeys } from '../auth/auth-api'
@@ -249,7 +250,7 @@ describe('FR-53: app shell', () => {
     })
   })
 
-  it('FR-1: Sign out ends the session, clears cached data and returns to /login', async () => {
+  it('FR-1, FR536_sign_out: Sign out ends the session, clears cached data and goes to the auth host end-session URL', async () => {
     signInAs()
     const { queryClient, router } = await renderRoute('/account')
     const user = userEvent.setup()
@@ -266,11 +267,29 @@ describe('FR-53: app shell', () => {
     expect(docs).toHaveAttribute('rel', 'noopener noreferrer')
     await user.click(within(menu).getByRole('menuitem', { name: /Sign out/ }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in to Tevrin' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/login')
+    await waitFor(() => {
+      expect(fullPageNavigations()).toEqual([END_SESSION_URL])
+    })
+    expect(router.state.location.pathname).toBe('/account')
     expect(authDb.currentUserId).toBeNull()
     expect(queryClient.getQueryData(['me', 'tokens', 'list'])).toBeUndefined()
     expect(queryClient.getQueryData(authKeys.me())).toBeNull()
+  })
+
+  it('FR536_sign_out_ended: when the session had already ended (401), Sign out goes to the marketing home', async () => {
+    signInAs()
+    server.use(http.post('*/api/auth/logout', () => HttpResponse.json({ errorCode: 'UNAUTHENTICATED' }, { status: 401 })))
+    const { router } = await renderRoute('/account')
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { level: 1, name: 'Account' })
+
+    const menu = await openUserMenu(user)
+    await user.click(within(menu).getByRole('menuitem', { name: /Sign out/ }))
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/')
+    })
+    expect(fullPageNavigations()).toEqual([])
   })
 
   it('NFR-A11Y2: right after Account navigates, or while the menu is still closing, a click on the trigger opens the menu', async () => {

@@ -36,7 +36,7 @@ public sealed class Fr201CompatibilityTests(TevrinApiFactory factory)
         using var session = new ApiSession(factory);
 
         var response = await session.Client.PostAsJsonAsync(
-            "/api/auth/register", new { email = ApiSession.NewEmail(), name = "On 0.8.0", password = TevrinApiFactory.Password }, Ct);
+            Tevrin.Api.Auth.TestingSignIn.Route, new { email = ApiSession.NewEmail(), name = "On 0.8.0", password = TevrinApiFactory.Password }, Ct);
 
         var setCookies = response.Headers.GetValues("Set-Cookie").ToList();
         Assert.Contains(setCookies, c => c.StartsWith("tevrin.auth=", StringComparison.Ordinal));

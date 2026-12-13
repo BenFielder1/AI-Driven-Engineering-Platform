@@ -38,34 +38,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/register": {
+    "/api/auth/signin": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** FR-535: redirects to the auth host's authorize endpoint (authorization code with PKCE S256, client tevrin-web, scopes openid email profile, redirect URI {App:PublicBaseUrl}/api/auth/oidc/callback). returnUrl is a same-origin path (not /login, /register or /api…; otherwise /home); prompt=create opens the auth host's Create an account page. Redirects to /login?error=SIGN_IN_FAILED when the auth host can't be reached. */
+        get: operations["StartWebSignIn"];
         put?: never;
-        /** Create an account (the first account becomes Admin) and sign in. Rate limited per IP. */
-        post: operations["Register"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/login": {
+    "/api/auth/oidc/callback": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** FR-535: the auth host's redirect, handled by the OpenID Connect handler: checks the state, exchanges the code with the PKCE verifier and the client secret, checks the identity token (issuer, audience, signature, nonce, lifetime), finds the user by sub (refusing a missing or locked-out one), sets the auth cookie and XSRF-TOKEN, and redirects to the returnUrl. Any failure redirects to /login?error=SIGN_IN_FAILED. */
+        get: operations["WebSignInCallback"];
         put?: never;
-        /** Sign in with email and password (sets the auth cookie and refreshes XSRF-TOKEN). Rate limited per IP. */
-        post: operations["Login"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -81,8 +81,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign out (clears the auth cookie). Requires X-XSRF-TOKEN when signed in. */
+        /** FR-536: sign out (clears the auth cookie) and return the auth host's end-session URL, which the web app navigates to so the auth host's session ends too. Requires X-XSRF-TOKEN when signed in. */
         post: operations["Logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/{host}/link/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-537, §4.125: after the account's owner gave their password on the auth host's Link page, saves the Git-host connection held in this browser's pending link cookie, for a confirmed, unexpired link ticket of the same user, and redirects to the ticket's interrupted authorization request on the auth host (or /api/auth/signin when it kept none), so the sign-in finishes on the page it started from. Otherwise redirects to /login?error=SIGN_IN_FAILED. */
+        get: operations["CompleteGitHostLink"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -148,7 +165,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Redirects to GitHub to sign in (FR-2). Once a Tevrin GitHub App exists this uses its user authorization flow with PKCE, which also connects GitHub (FR-80, FR-81, D-V2-7). 404 when GitHub sign-in isn't configured. */
+        /** Redirects to GitHub to sign in (FR-2). Once a Tevrin GitHub App exists this uses its user authorization flow with PKCE, which also connects GitHub (FR-80, FR-81, D-V2-7). FR-537: from the auth host's Sign in page, idpBinding (SHA-256 hex of its binding cookie) and returnUrl (its authorize request) are given, and the flow ends with a sign-in ticket at {Auth:Issuer}account/external. FR-538: without idpBinding, a signed-in browser links GitHub as before, and a signed-out one is redirected to /api/auth/signin. 404 when GitHub sign-in isn't configured. */
         get: operations["StartGitHubSignIn"];
         put?: never;
         post?: never;
@@ -686,7 +703,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-131: redirects to the GitLab instance's OAuth authorize page (code + PKCE S256, scopes api write_repository openid profile email, signed single-use state bound to this browser). mode=signin ("Continue with GitLab", anonymous) or connect (Account → Connections; signed-in browser session). instanceId omitted = gitlab.com. returnUrl is a same-origin path. 404 when the instance doesn't exist, is disabled, or has no OAuth application. */
+        /** FR-131: redirects to the GitLab instance's OAuth authorize page (code + PKCE S256, scopes api write_repository openid profile email, signed single-use state bound to this browser). mode=signin ("Continue with GitLab", anonymous) or connect (Account → Connections; signed-in browser session). instanceId omitted = gitlab.com. returnUrl is a same-origin path. FR-537: from the auth host's Sign in page, idpBinding (SHA-256 hex of its binding cookie) and returnUrl (its authorize request) are given with mode=signin, and the flow ends with a sign-in ticket at {Auth:Issuer}account/external. FR-538: mode=signin without idpBinding links to a signed-in session as before, or redirects a signed-out browser to /api/auth/signin. 404 when the instance doesn't exist, is disabled, or has no OAuth application. */
         get: operations["StartGitLabOAuth"];
         put?: never;
         post?: never;
@@ -879,7 +896,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-134: redirects to Bitbucket's OAuth authorize page (authorization code; scopes fixed on the consumer; signed single-use state bound to this browser). mode=signin ("Continue with Bitbucket", anonymous) or connect (Account → Connections; signed-in browser session). returnUrl is a same-origin path. 404 when no consumer is configured. */
+        /** FR-134: redirects to Bitbucket's OAuth authorize page (authorization code; scopes fixed on the consumer; signed single-use state bound to this browser). mode=signin ("Continue with Bitbucket", anonymous) or connect (Account → Connections; signed-in browser session). returnUrl is a same-origin path. FR-537: from the auth host's Sign in page, idpBinding (SHA-256 hex of its binding cookie) and returnUrl (its authorize request) are given with mode=signin, and the flow ends with a sign-in ticket at {Auth:Issuer}account/external. FR-538: mode=signin without idpBinding links to a signed-in session as before, or redirects a signed-out browser to /api/auth/signin. 404 when no consumer is configured. */
         get: operations["StartBitbucketOAuth"];
         put?: never;
         post?: never;
@@ -7599,10 +7616,13 @@ export interface components {
             binding: null | components["schemas"]["LlmBindingDto"];
             canBind: boolean;
         };
-        /** @description FR-1 sign-in. */
-        LoginRequest: {
-            email: string;
-            password: string;
+        /**
+         * @description FR-536 (1.0.0): `POST /api/auth/logout`. `endSessionUrl` is the auth host's
+         *         `/connect/endsession` with `client_id` and `post_logout_redirect_uri` (the web app's home); the web app
+         *         navigates to it so the auth host's session ends too.
+         */
+        LogoutResponse: {
+            endSessionUrl: string;
         };
         /**
          * @description Where a managed database lives (§5). Wire values: `supabase`, `render`, `railway`, `external`, `fake`.
@@ -9974,13 +9994,6 @@ export interface components {
             /** Format: int32 */
             draftArtifactVersion: null | number;
         };
-        /** @description FR-1 registration. */
-        RegisterRequest: {
-            email: string;
-            name: string;
-            /** @description At least 8 characters with a letter and a digit. */
-            password: string;
-        };
         /**
          * @description An `[unchanged]` requirement the review found broken in an iteration (§4.13): the requirement id, the category it
          *     was reported under, what is broken and the evidence. Regressions carry no deterministic penalty.
@@ -11561,103 +11574,42 @@ export interface operations {
             };
         };
     };
-    Register: {
+    StartWebSignIn: {
         parameters: {
-            query?: never;
+            query?: {
+                returnUrl?: string;
+                prompt?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    Login: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
+            /** @description Found */
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Bad Request */
-            400: {
+        };
+    };
+    WebSignInCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
+                content?: never;
             };
         };
     };
@@ -11670,12 +11622,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["LogoutResponse"];
+                };
             };
             /** @description Forbidden */
             403: {
@@ -11685,6 +11639,28 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+        };
+    };
+    CompleteGitHostLink: {
+        parameters: {
+            query?: {
+                ticket?: string;
+            };
+            header?: never;
+            path: {
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -11810,6 +11786,7 @@ export interface operations {
         parameters: {
             query?: {
                 returnUrl?: string;
+                idpBinding?: string;
             };
             header?: never;
             path?: never;
@@ -11823,6 +11800,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
             /** @description Not Found */
             404: {
@@ -14096,6 +14082,7 @@ export interface operations {
                 instanceId?: string;
                 mode?: "signin" | "connect";
                 returnUrl?: string;
+                idpBinding?: string;
             };
             header?: never;
             path?: never;
@@ -15018,6 +15005,7 @@ export interface operations {
             query?: {
                 mode?: "signin" | "connect";
                 returnUrl?: string;
+                idpBinding?: string;
             };
             header?: never;
             path?: never;

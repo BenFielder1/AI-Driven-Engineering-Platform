@@ -52,6 +52,7 @@ export const selfHostPaths: readonly SelfHostPath[] = [
     docsHref: docsUrl('getting-started/dev-loop/'),
     commands: [
       { command: 'docker compose up -d db', note: 'dev database (PostgreSQL 18, values from .env)' },
+      { command: 'dotnet run --project backend/src/Tevrin.Auth', note: 'http://localhost:5081 (sign-in pages)' },
       { command: 'dotnet run --project backend/src/Tevrin.Api', note: 'http://localhost:5080' },
       {
         command: 'npm --prefix frontend run dev',

@@ -33,6 +33,7 @@ public sealed partial class BitbucketSignIn(
     BitbucketConnectionService connections,
     UserManager<AppUser> users,
     AccountService accounts,
+    IdpHandoff handoff,
     IOptions<TevrinAuthOptions> authOptions,
     TimeProvider time,
     ILogger<BitbucketSignIn> logger)
@@ -48,7 +49,9 @@ public sealed partial class BitbucketSignIn(
     /// Starts the flow: the authorize URL with the state cookie set, or a <c>GIT_AUTH_FAILED&amp;reason=busy</c> redirect when
     /// too many flows are held. <c>null</c> when no consumer is configured (<c>NOT_FOUND</c>).
     /// </summary>
-    public async Task<string?> StartAsync(HttpContext http, GitOAuthMode mode, string? returnUrl, CancellationToken cancellationToken)
+    /// <remarks>FR-537: with <paramref name="idpBinding"/> (a sign-in from the auth host's Sign in page) the flow ends with a
+    /// sign-in ticket, and <paramref name="returnUrl"/> is kept only when it is the auth host's authorize request.</remarks>
+    public async Task<string?> StartAsync(HttpContext http, GitOAuthMode mode, string? returnUrl, CancellationToken cancellationToken, string? idpBinding = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         var info = await consumer.GetAsync(cancellationToken);
@@ -58,8 +61,10 @@ public sealed partial class BitbucketSignIn(
         }
 
         var userId = mode == GitOAuthMode.Connect ? http.User.GetUserId() : null;
-        var safeReturnUrl = ReturnUrls.Sanitize(returnUrl);
-        if (states.Issue(mode, safeReturnUrl, userId) is not { } issued)
+        var safeReturnUrl = idpBinding is not null
+            ? (Platform.Domain.Accounts.SignInTicketRules.IsAuthorizeReturnUrl(returnUrl) ? returnUrl! : string.Empty)
+            : ReturnUrls.Sanitize(returnUrl);
+        if (states.Issue(mode, safeReturnUrl, userId, idpBinding) is not { } issued)
         {
             LogFailed(logger, Busy);
             return GitOAuthRedirects.FailureUrl(Provider, mode, safeReturnUrl, Busy);
@@ -116,7 +121,9 @@ public sealed partial class BitbucketSignIn(
         // FR-134: only an address Bitbucket confirmed may create or match an account.
         var verifiedEmail = BitbucketRules.VerifiedEmail(emails);
         var linkedUserId = await LinkedUserAsync(info.InstanceId, bitbucketUser.Uuid, cancellationToken);
-        var currentUserId = http.User.GetUserId();
+        // FR-537: a sign-in from the auth host ignores a session on this API.
+        var currentUserId = flow.IdpBinding is null ? http.User.GetUserId() : null;
+        const string idp = Platform.Domain.Accounts.SignInTicketRules.BitbucketIdp;
         var emailOwner = verifiedEmail is null || linkedUserId is not null ? null : await users.FindByEmailAsync(verifiedEmail);
         var decision = GitSignInRules.Decide(flow.Mode, flow.StartedByUserId, currentUserId, linkedUserId, verifiedEmail, emailOwner?.Id);
 
@@ -135,6 +142,12 @@ public sealed partial class BitbucketSignIn(
                     if (linked is not null)
                     {
                         return FailureUrl(flow, linked);
+                    }
+
+                    if (flow.IdpBinding is { } binding)
+                    {
+                        LogSignedIn(logger, user.Id);
+                        return await handoff.SignInAsync(user.Id, idp, binding, flow.ReturnUrl, cancellationToken);
                     }
 
                     if (decision.Action == GitSignInAction.SignInLinked && currentUserId != user.Id)
@@ -181,6 +194,11 @@ public sealed partial class BitbucketSignIn(
                     }
 
                     LogCreated(logger, user.Id, user.SystemRole);
+                    if (flow.IdpBinding is { } binding)
+                    {
+                        return await handoff.SignInAsync(user.Id, idp, binding, flow.ReturnUrl, cancellationToken);
+                    }
+
                     await accounts.SignInAsync(http, user);
                     return flow.ReturnUrl;
                 }
@@ -190,7 +208,9 @@ public sealed partial class BitbucketSignIn(
                     var (cookie, link) = pendingLinks.Add(info.InstanceId, decision.UserId!.Value, verifiedEmail!, bitbucketUser, tokens);
                     http.Response.Cookies.Append(BitbucketPendingLinks.CookieName, cookie, Cookie(http, GitOAuthLimits.Lifetime));
                     LogLinkPending(logger, link.Id);
-                    return GitOAuthRedirects.LinkUrl(Provider, flow.ReturnUrl);
+                    return flow.IdpBinding is { } binding
+                        ? await handoff.LinkAsync(decision.UserId!.Value, idp, bitbucketUser.Uuid, binding, flow.ReturnUrl, cancellationToken)
+                        : GitOAuthRedirects.LinkUrl(Provider, flow.ReturnUrl);
                 }
 
             default:
@@ -241,6 +261,35 @@ public sealed partial class BitbucketSignIn(
 
         LogLinkConfirmed(logger, userId);
         return Result.Success();
+    }
+
+    /// <summary>
+    /// FR-537, §4.125 link completion: the ticket's account confirmed on the auth host (which added the Bitbucket login); saves
+    /// the connection held in this browser's pending link cookie, when it is for the same account and Bitbucket identity.
+    /// </summary>
+    public async Task<bool> CompleteIdpLinkAsync(HttpContext http, SignInTicket ticket, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(ticket);
+        var cookie = http.Request.Cookies[BitbucketPendingLinks.CookieName];
+        var link = pendingLinks.Find(cookie);
+        if (link is null
+            || !Platform.Domain.Accounts.SignInTicketRules.CanCompleteLink(
+                ticket.Purpose, ticket.ConfirmedAt, ticket.ExpiresAt, ticket.UserId, ticket.ProviderKey, link.OfferedToUserId, link.User.Uuid, time.GetUtcNow()))
+        {
+            return false;
+        }
+
+        pendingLinks.Take(cookie);
+        http.Response.Cookies.Delete(BitbucketPendingLinks.CookieName, Cookie(http, TimeSpan.Zero));
+        if (await LinkAndConnectAsync(ticket.UserId, link.InstanceId, link.User, link.Tokens, null, cancellationToken) is { } failure)
+        {
+            LogFailed(logger, failure);
+            return false;
+        }
+
+        LogLinkConfirmed(logger, ticket.UserId);
+        return true;
     }
 
     /// <summary>Drops this browser's pending link (the user declined).</summary>
@@ -323,7 +372,9 @@ public sealed partial class BitbucketSignIn(
             .FirstOrDefaultAsync(cancellationToken);
 
     private static string FailureUrl(BitbucketOAuthFlow flow, string reason) =>
-        GitOAuthRedirects.FailureUrl(Provider, flow.Mode, flow.ReturnUrl, reason);
+        flow.IdpBinding is not null
+            ? WebSignInRules.FailureUrl // FR-537: a sign-in from the auth host
+            : GitOAuthRedirects.FailureUrl(Provider, flow.Mode, flow.ReturnUrl, reason);
 
     // The Bitbucket → callback hop is a cross-site top-level GET, which Lax cookies survive.
     private CookieOptions Cookie(HttpContext http, TimeSpan lifetime) => GitOAuthRedirects.Cookie(http, authOptions.Value, CookiePath, lifetime);

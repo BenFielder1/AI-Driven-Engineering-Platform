@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-import { api, apiJson, projectState } from './support/api.ts'
+import { api, apiJson, projectState, signInViaSeam } from './support/api.ts'
 import { agentRuns, planAgents, projectStack, waitForGateOrEscalation } from './support/composition.ts'
 import { AGENT_TIMEOUT, approveDraftViaApi, approveStageGate, openStage, waitForPhase } from './support/lifecycle.ts'
 
@@ -29,8 +29,8 @@ test('S8_FR129: the migrated preset demo keeps its retired preset as history and
   test.skip(!email || !adminPassword, 'needs E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD (the seed Admin on the target)')
   test.setTimeout(20 * 60_000)
   const context = page.context()
-  const login = await context.request.post('/api/auth/login', { data: { email, password: adminPassword } })
-  expect(login.ok(), `${String(login.status())} ${await login.text()}`).toBe(true)
+  // FR-539: the testing seam signs in as the seed Admin (the password sign-in is on the auth host now).
+  await signInViaSeam(context, email ?? '', { password: adminPassword })
 
   const list = await apiJson<{ items: { id: string; name: string; presetId: string | null }[] }>(
     context,

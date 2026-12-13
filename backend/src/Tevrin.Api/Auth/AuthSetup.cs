@@ -9,8 +9,7 @@ using Tevrin.Api.Errors;
 using Tevrin.Api.Logging;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
-using Tevrin.Infrastructure.Persistence;
-using Tevrin.Infrastructure.Persistence.Identity;
+using Tevrin.Platform.Accounts;
 
 namespace Tevrin.Api.Auth;
 
@@ -30,24 +29,8 @@ public static partial class AuthSetup
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.AddIdentityCore<AppUser>(options =>
-            {
-                options.User.RequireUniqueEmail = true;
-                options.User.AllowedUserNameCharacters = string.Empty; // the user name is the email
-                options.Password.RequiredLength = 8;
-                options.Password.RequireDigit = true;
-                options.Password.RequireNonAlphanumeric = false;
-                options.Password.RequireUppercase = false;
-                options.Password.RequireLowercase = false;
-                options.Password.RequiredUniqueChars = 1;
-                options.Lockout.MaxFailedAccessAttempts = 10;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
-                options.Lockout.AllowedForNewUsers = true;
-            })
-            .AddRoles<IdentityRole<Guid>>()
-            .AddEntityFrameworkStores<TevrinDbContext>()
-            .AddSignInManager()
-            .AddPasswordValidator<LetterPasswordValidator>();
+        // FR-1, FR-533: Identity with the account rules shared with the auth host (Tevrin.Platform).
+        services.AddTevrinIdentity();
 
         var githubEnabled = GitHubAuth.IsConfigured(builder.Configuration);
         services.AddSingleton(new GitHubAuthState(githubEnabled));
@@ -71,6 +54,11 @@ public static partial class AuthSetup
                 AuthConstants.ApiTokenScheme, null);
         // D-V2-7: always registered; the handler uses the Tevrin GitHub App once one exists, else the 0.1.0 OAuth App (if any).
         authentication.AddTevrinGitHub(builder.Configuration);
+
+        // FR-535: the OpenID Connect client of the auth host (never the default challenge). With settings that stop the
+        // API (Program checks WebSignInProblems), it is registered with the dev loop's issuer so the host still builds.
+        authentication.AddTevrinWebSignIn(WebSignInSettingsFor(builder));
+        services.AddIdpHandoff();
 
         services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
             .Configure<IOptions<TevrinAuthOptions>>((o, auth) => o.Cookie.SecurePolicy = auth.Value.Cookie.SecurePolicy);
@@ -102,6 +90,22 @@ public static partial class AuthSetup
         services.AddScoped<AccountService>();
         return builder;
     }
+
+    /// <summary>FR-535: the problems with the web client's settings that stop the API (none while the build writes the
+    /// contract).</summary>
+    public static IReadOnlyList<WebSignInProblem> WebSignInProblems(IConfiguration configuration, IHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
+        return WebSignInRules.IsBuildTimeGeneration ? [] : WebSignInRules.Check(WebSignInOptionsFrom(configuration), environment.EnvironmentName);
+    }
+
+    private static WebSignInOptions WebSignInOptionsFrom(IConfiguration configuration) =>
+        configuration.GetSection(WebSignInOptions.SectionName).Get<WebSignInOptions>() ?? new WebSignInOptions();
+
+    private static WebSignInSettings WebSignInSettingsFor(WebApplicationBuilder builder) =>
+        WebSignInRules.Settings(WebSignInOptionsFrom(builder.Configuration), builder.Environment.EnvironmentName)
+        ?? new WebSignInSettings(new Uri(WebSignInRules.DevelopmentIssuer), WebSignInRules.DiscoveryUri(new Uri(WebSignInRules.DevelopmentIssuer)), WebSignInRules.DefaultClientId, null);
 
     /// <summary>Pipeline order: authenticate → user log scope → rate limits → authorize →
     /// antiforgery.</summary>
@@ -156,10 +160,6 @@ public static partial class AuthSetup
     private static void ConfigureRateLimits(RateLimiterOptions options)
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        options.AddPolicy(AuthConstants.LoginRateLimit, context =>
-            PerIpPerMinute(context, o => o.LoginPerMinute, AuthConstants.LoginRateLimit));
-        options.AddPolicy(AuthConstants.RegisterRateLimit, context =>
-            PerIpPerMinute(context, o => o.RegisterPerMinute, AuthConstants.RegisterRateLimit));
         options.AddPolicy(AuthConstants.WebhookRateLimit, context =>
             PerIpPerMinute(context, o => o.WebhookPerMinute, AuthConstants.WebhookRateLimit));
         // FR-457, FR-460: per signed-in user (the endpoints require one; an anonymous request is partitioned by IP and gets 401).

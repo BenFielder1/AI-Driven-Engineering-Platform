@@ -1,13 +1,14 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Tevrin.Api.Auth;
 using Tevrin.Api.Features.Auth;
 using Tevrin.Api.Features.Bitbucket;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.IntegrationTests.Support;
+using Tevrin.Platform.Domain.Accounts;
 
 namespace Tevrin.IntegrationTests.Bitbucket;
 
@@ -15,7 +16,8 @@ namespace Tevrin.IntegrationTests.Bitbucket;
 /// FR-134, D-V4-18: "Continue with Bitbucket" and "Connect Bitbucket" against a stub Bitbucket (the consumer from
 /// configuration): the authorize redirect with a signed single-use browser-bound state, the code exchange with client Basic
 /// auth, account creation from a confirmed email, matching by (bitbucket, account uuid) and never silently by email, and
-/// the stored OAuth connection with its refresh token.
+/// the stored OAuth connection with its refresh token. FR-537 (1.0.0): a signed-out browser's sign-in carries idpBinding and
+/// ends with a ticket for <c>auth</c> (<see cref="IdpTickets"/> stands in for <c>auth</c>'s side; M110 runs it for real).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class BitbucketSignInTests(TevrinApiFactory factory)
@@ -48,7 +50,9 @@ public sealed class BitbucketSignInTests(TevrinApiFactory factory)
 
         var redirect = await BitbucketHarness.CallbackAsync(browser, (await BitbucketHarness.StartAsync(browser, returnUrl: "/projects"))["state"]);
 
-        Assert.Equal("/projects", redirect);
+        // FR-537: a sign_in ticket; a return URL that isn't auth's authorize request isn't kept.
+        var ticket = await IdpTickets.SignInAsync(app, browser, redirect);
+        Assert.Equal((SignInTicketPurposes.SignIn, SignInTicketRules.BitbucketIdp, string.Empty), (ticket.Purpose, ticket.Idp, ticket.ReturnUrl));
         var exchange = Assert.Single(bitbucket.Requests, r => r.Path == "/site/oauth2/access_token");
         Assert.Equal("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes($"{BitbucketHarness.ClientId}:{BitbucketHarness.ClientSecret}")), exchange.Authorization);
         var form = GitLabHarness.Form(exchange.Body);
@@ -91,7 +95,7 @@ public sealed class BitbucketSignInTests(TevrinApiFactory factory)
 
         var again = BitbucketHarness.App(factory, BitbucketHarness.SignInBitbucket(uuid, "ben-bb", ApiSession.NewEmail("changed")), configuredConsumer: true);
         using var second = new ApiSession(again);
-        Assert.Equal("/", await BitbucketHarness.CallbackAsync(second, (await BitbucketHarness.StartAsync(second))["state"]));
+        await IdpTickets.SignInAsync(again, second, await BitbucketHarness.CallbackAsync(second, (await BitbucketHarness.StartAsync(second))["state"]));
 
         var me = await ProjectApi.ReadAsync<UserDto>(await second.Client.GetAsync(new Uri("/api/auth/me", UriKind.Relative), Ct));
         Assert.Equal(email, me.Email);
@@ -109,14 +113,17 @@ public sealed class BitbucketSignInTests(TevrinApiFactory factory)
 
         var redirect = await BitbucketHarness.CallbackAsync(browser, (await BitbucketHarness.StartAsync(browser))["state"]);
 
-        Assert.StartsWith("/login?link=bitbucket", redirect, StringComparison.Ordinal);
+        // FR-537, §4.125 row 6: a link ticket for the email's account; nothing is linked and nobody is signed in yet.
+        var stored = await IdpTickets.FindAsync(app, IdpTickets.TicketOf(app, redirect));
+        Assert.Equal((SignInTicketPurposes.Link, existing.User!.Id, SignInTicketRules.BitbucketIdp, uuid), (stored.Purpose, stored.UserId, stored.Idp, stored.ProviderKey));
         Assert.False(await ProjectApi.WithDbAsync(app, db => db.UserExternalLogins.AnyAsync(l => l.UserId == existing.User!.Id, Ct)));
         await Problems.AssertAsync(await browser.Client.GetAsync(new Uri("/api/auth/me", UriKind.Relative), Ct), HttpStatusCode.Unauthorized, ErrorCodes.Unauthenticated);
         var pending = await ProjectApi.ReadAsync<BitbucketPendingLinkDto>(await browser.Client.GetAsync(new Uri("/api/auth/bitbucket/link", UriKind.Relative), Ct));
         Assert.Equal(("dana-bb", email), (pending.Login, pending.Email));
 
-        Assert.Equal(HttpStatusCode.NoContent, (await browser.Client.PostAsJsonAsync("/api/auth/login", new { email, password = TevrinApiFactory.Password }, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await browser.Client.PostAsync(new Uri("/api/auth/bitbucket/link", UriKind.Relative), null, Ct)).StatusCode);
+        // Row 7: the owner enters their password on auth's Link page; api then saves the connection and signs in again.
+        var (ticket, _) = await IdpTickets.ConfirmLinkAsync(app, redirect);
+        Assert.Equal(IdpTickets.AfterLink, await IdpTickets.CompleteLinkAsync(browser, "bitbucket", ticket));
 
         var login = await ProjectApi.WithDbAsync(app, db => db.UserExternalLogins.AsNoTracking().SingleAsync(l => l.UserId == existing.User!.Id, Ct));
         Assert.Equal((ExternalLoginProvider.Bitbucket, uuid), (login.Provider, login.ExternalUserId));
@@ -128,16 +135,20 @@ public sealed class BitbucketSignInTests(TevrinApiFactory factory)
     public async Task FR134_A_pending_link_can_t_be_confirmed_by_another_account()
     {
         var email = ApiSession.NewEmail("victim");
-        var app = BitbucketHarness.App(factory, BitbucketHarness.SignInBitbucket(BitbucketHarness.NewUuid(), "eve-bb", email), configuredConsumer: true);
+        var uuid = BitbucketHarness.NewUuid();
+        var app = BitbucketHarness.App(factory, BitbucketHarness.SignInBitbucket(uuid, "eve-bb", email), configuredConsumer: true);
         using var victim = await ApiSession.RegisterAsync(app, email);
         using var browser = new ApiSession(app);
-        await BitbucketHarness.CallbackAsync(browser, (await BitbucketHarness.StartAsync(browser))["state"]);
+        var victimTicket = IdpTickets.TicketOf(app, await BitbucketHarness.CallbackAsync(browser, (await BitbucketHarness.StartAsync(browser))["state"]));
 
-        Assert.Equal(HttpStatusCode.Created, (await browser.Client.PostAsJsonAsync("/api/auth/register", new { email = ApiSession.NewEmail("other"), name = "Other", password = TevrinApiFactory.Password }, Ct)).StatusCode);
-        var response = await browser.Client.PostAsync(new Uri("/api/auth/bitbucket/link", UriKind.Relative), null, Ct);
+        // FR-537: the victim's own ticket, not confirmed on auth, doesn't complete the link, nor does another account's.
+        Assert.Equal(WebSignInRules.FailureUrl, await IdpTickets.CompleteLinkAsync(browser, "bitbucket", victimTicket));
+        using var other = await ApiSession.RegisterAsync(app);
+        var forged = await IdpTickets.CreateAsync(app, SignInTicketPurposes.Link, other.User!.Id, SignInTicketRules.BitbucketIdp, uuid, confirm: true);
+        Assert.Equal(WebSignInRules.FailureUrl, await IdpTickets.CompleteLinkAsync(browser, "bitbucket", forged));
 
-        await Problems.AssertAsync(response, HttpStatusCode.Forbidden, ErrorCodes.Forbidden);
-        Assert.False(await ProjectApi.WithDbAsync(app, db => db.UserExternalLogins.AnyAsync(l => l.UserId == victim.User!.Id, Ct)));
+        Assert.False(await ProjectApi.WithDbAsync(app, db => db.UserExternalLogins.AnyAsync(l => l.UserId == victim.User!.Id || l.UserId == other.User!.Id, Ct)));
+        Assert.False(await ProjectApi.WithDbAsync(app, db => db.GitConnections.AnyAsync(c => c.UserId == victim.User!.Id || c.UserId == other.User!.Id, Ct)));
     }
 
     [Fact]
@@ -148,18 +159,18 @@ public sealed class BitbucketSignInTests(TevrinApiFactory factory)
 
         var redirect = await BitbucketHarness.CallbackAsync(browser, (await BitbucketHarness.StartAsync(browser))["state"]);
 
-        Assert.Equal($"/login?error={ErrorCodes.GitAuthFailed}&reason=email_required&provider=bitbucket", redirect);
+        Assert.Equal(WebSignInRules.FailureUrl, redirect); // FR-537: a sign-in from the auth host
     }
 
     [Fact]
-    public async Task FR134_S8_A_failed_exchange_or_a_replayed_state_redirects_with_GIT_AUTH_FAILED()
+    public async Task FR134_S8_FR537_A_failed_exchange_is_SIGN_IN_FAILED_and_a_replayed_state_GIT_AUTH_FAILED()
     {
         var bitbucket = new FakeGitHubApi().On(HttpMethod.Post, "/site/oauth2/access_token", HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"The code is invalid."}""");
         var app = BitbucketHarness.App(factory, bitbucket, configuredConsumer: true);
         using var browser = new ApiSession(app);
         var state = (await BitbucketHarness.StartAsync(browser))["state"];
 
-        Assert.Equal($"/login?error={ErrorCodes.GitAuthFailed}&reason=token_exchange&provider=bitbucket", await BitbucketHarness.CallbackAsync(browser, state));
+        Assert.Equal(WebSignInRules.FailureUrl, await BitbucketHarness.CallbackAsync(browser, state)); // FR-537
 
         using var replay = new ApiSession(app);
         Assert.StartsWith($"/login?error={ErrorCodes.GitAuthFailed}&reason=state", await BitbucketHarness.CallbackAsync(replay, state), StringComparison.Ordinal);

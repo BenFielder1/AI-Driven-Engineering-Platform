@@ -113,7 +113,10 @@ docs/                       Jekyll + just-the-docs site (index.md, _config.yml, 
 ```bash
 # Dev loop (one-off setup: cp .env.example .env, pick a password, then the command below; the dev-loop database and user stay `aide`)
 #   cd backend && dotnet tool restore && dotnet user-secrets set ConnectionStrings:Tevrin "Host=localhost;Port=5432;Database=aide;Username=aide;Password=<from .env>" --project src/Tevrin.Api
+#   then the same ConnectionStrings:Tevrin for --project src/Tevrin.Auth, and one web client secret on both (FR-540):
+#   s=$(openssl rand -hex 32); for p in Api Auth; do dotnet user-secrets set Auth:WebClient:ClientSecret "$s" --project src/Tevrin.$p; done
 docker compose up -d db                                   # dev database (PostgreSQL 18, values from .env)
+dotnet run --project backend/src/Tevrin.Auth                # http://localhost:5081 (sign-in pages; the web app signs in only through it)
 dotnet run --project backend/src/Tevrin.Api                 # http://localhost:5080
 npm --prefix frontend run dev                             # http://localhost:3000 (proxies /api + WebSockets → BACKEND_URL, default 5080)
 

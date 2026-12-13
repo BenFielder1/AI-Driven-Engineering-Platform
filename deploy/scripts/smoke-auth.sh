@@ -9,8 +9,10 @@
 #   1. GET /health/live                         -> 200
 #   2. GET /health/ready                        -> 200 (database reachable)
 #   3. GET /.well-known/openid-configuration    -> 200, issuer == expected-issuer; with jq also grant_types_supported ==
-#                                                  ["client_credentials"] and token_endpoint, jwks_uri and
-#                                                  registration_endpoint present (FR-468, FR-474)
+#                                                  ["authorization_code","client_credentials"] (sorted),
+#                                                  code_challenge_methods_supported == ["S256"], and token_endpoint,
+#                                                  jwks_uri, registration_endpoint, authorization_endpoint and
+#                                                  end_session_endpoint present (FR-468, FR-474, FR-530)
 #   4. GET /.well-known/jwks                    -> 200 with at least one key (jq only)
 # Env: SMOKE_AUTH_HEADER, one extra request header (CI sends "X-Forwarded-Proto: https" to stand in for a TLS edge).
 # Needs: bash, curl, grep; jq for the full checks 3 and 4 (without jq only the issuer is checked, with a notice).
@@ -45,10 +47,13 @@ body_ok() {
         local got
         got="$(jq -r '.issuer // "(none)"' "$body")"
         [[ "$got" == "$ISSUER" ]] || { echo "issuer is '$got', want '$ISSUER'"; return 1; }
-        jq -e '.grant_types_supported == ["client_credentials"]' "$body" >/dev/null \
-          || { echo "grant_types_supported is $(jq -c '.grant_types_supported' "$body"), want [\"client_credentials\"]"; return 1; }
-        jq -e '(.token_endpoint | type) == "string" and (.jwks_uri | type) == "string" and (.registration_endpoint | type) == "string"' "$body" >/dev/null \
-          || { echo "token_endpoint, jwks_uri or registration_endpoint is missing"; return 1; }
+        jq -e '(.grant_types_supported | sort) == ["authorization_code","client_credentials"]' "$body" >/dev/null \
+          || { echo "grant_types_supported is $(jq -c '.grant_types_supported' "$body"), want [\"authorization_code\",\"client_credentials\"]"; return 1; }
+        jq -e '.code_challenge_methods_supported == ["S256"]' "$body" >/dev/null \
+          || { echo "code_challenge_methods_supported is $(jq -c '.code_challenge_methods_supported' "$body"), want [\"S256\"]"; return 1; }
+        jq -e '(.token_endpoint | type) == "string" and (.jwks_uri | type) == "string" and (.registration_endpoint | type) == "string"
+               and (.authorization_endpoint | type) == "string" and (.end_session_endpoint | type) == "string"' "$body" >/dev/null \
+          || { echo "token_endpoint, jwks_uri, registration_endpoint, authorization_endpoint or end_session_endpoint is missing"; return 1; }
       else
         grep -qE "\"issuer\"[[:space:]]*:[[:space:]]*\"$(ere_escape "$ISSUER")\"" "$body" \
           || { echo "issuer is not '$ISSUER'"; return 1; }

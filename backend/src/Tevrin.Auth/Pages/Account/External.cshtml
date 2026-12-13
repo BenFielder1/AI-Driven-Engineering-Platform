@@ -1,0 +1,36 @@
+@page "/account/external"
+@model ExternalModel
+@{
+    ViewData["Title"] = Model.HostName.Length > 0 ? $"Link {Model.HostName}" : "Sign in";
+}
+@if (Model.SignedIn)
+{
+    <h1>You're signed in</h1>
+    <p class="center">You're signed in. <a href="@Model.Links.Home">Go to Tevrin</a></p>
+}
+else if (Model.FormError is not null)
+{
+    <h1>Couldn't sign in</h1>
+    <p id="form-error" class="form-error" role="alert">@Model.FormError</p>
+    <p class="center"><a class="button-primary" href="@Model.Links.SignInAgain">Sign in again</a></p>
+}
+else
+{
+    <h1>Link @Model.HostName to your account</h1>
+    <p>An account with <strong>@Model.Email</strong> already exists. Enter its password to link @Model.HostName to it and sign in.</p>
+    <form method="post" action="/account/external" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Ticket" value="@Model.Ticket">
+        <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="Password" type="password" autocomplete="current-password" required maxlength="128"
+                   aria-invalid="@(Model.PasswordError is not null ? "true" : "false")"
+                   aria-describedby="@(Model.PasswordError is not null ? "password-error" : null)">
+            @if (Model.PasswordError is not null)
+            {
+                <p id="password-error" class="field-error">@Model.PasswordError</p>
+            }
+        </div>
+        <button type="submit" class="button-primary">Link and sign in</button>
+    </form>
+}

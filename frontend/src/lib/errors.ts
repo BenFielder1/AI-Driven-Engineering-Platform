@@ -16,6 +16,7 @@ export {
   gitHostFailureMessages,
   githubFailureMessage,
   githubFailureMessages,
+  signInFailureCopy,
   toolCallErrorMessage,
   toolCallErrorMessages,
   trackerCopy,

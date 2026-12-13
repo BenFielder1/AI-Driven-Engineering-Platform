@@ -16,6 +16,11 @@ docker compose up -d db              # PostgreSQL 18 on 127.0.0.1:5432
 cd backend
 dotnet tool restore
 dotnet user-secrets set "ConnectionStrings:Tevrin" "Host=localhost;Port=5432;Database=aide;Username=aide;Password=<POSTGRES_PASSWORD from .env>" --project src/Tevrin.Api
+dotnet user-secrets set "ConnectionStrings:Tevrin" "Host=localhost;Port=5432;Database=aide;Username=aide;Password=<POSTGRES_PASSWORD from .env>" --project src/Tevrin.Auth
+# The web client's secret, the same value on both hosts (any random string; dev loop only)
+s="$(openssl rand -hex 32)"
+dotnet user-secrets set "Auth:WebClient:ClientSecret" "$s" --project src/Tevrin.Api
+dotnet user-secrets set "Auth:WebClient:ClientSecret" "$s" --project src/Tevrin.Auth
 dotnet ef database update --project src/Tevrin.Infrastructure --startup-project src/Tevrin.Api
 cd ../frontend && npm ci
 ```
@@ -24,6 +29,7 @@ cd ../frontend && npm ci
 
 ```bash
 docker compose up -d db                                   # dev database (PostgreSQL 18, values from .env)
+dotnet run --project backend/src/Tevrin.Auth                # http://localhost:5081 (sign-in pages)
 dotnet run --project backend/src/Tevrin.Api                 # http://localhost:5080
 npm --prefix frontend run dev                             # http://localhost:3000 (proxies /api + WebSockets → BACKEND_URL, default 5080)
 ```
@@ -32,9 +38,12 @@ npm --prefix frontend run dev                             # http://localhost:300
 | --- | --- |
 | App (use this one) | http://localhost:3000 |
 | API | http://localhost:5080 |
+| Auth host (sign in, create an account) | http://localhost:5081 |
 | Database | localhost:5432 |
 
 Open the app at <http://localhost:3000>. It proxies `/api` and the live-update WebSocket to the backend.
+
+Since 1.0.0 the web app signs in only through the auth host (FR-540): **Sign in** goes to `http://localhost:5081/account/signin` and comes back through `/api/auth/oidc/callback`. Both hosts' Development settings already agree on the issuer (`http://localhost:5081/`), the redirect URI (`http://localhost:3000/api/auth/oidc/callback`) and the post-logout URI (`http://localhost:3000/`). The client secret isn't in `appsettings.Development.json`: set it with user-secrets as above. Without it the auth host logs a warning and doesn't register the web client, so sign-in fails.
 
 ## Seed data
 

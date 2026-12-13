@@ -211,11 +211,14 @@ public static class BitbucketHarness
         return $$"""{"type":"repository","uuid":"{r-{{workspace}}-{{slug}}}","full_name":"{{workspace}}/{{slug}}","name":"{{slug}}","slug":"{{slug}}","is_private":true,"workspace":{"slug":"{{workspace}}"},"project":{"key":"TODO"},"mainbranch":{{main}},"links":{"html":{"href":"https://bitbucket.org/{{workspace}}/{{slug}}"} },"updated_on":"2026-10-28T10:00:00.000000+00:00"}""";
     }
 
-    /// <summary>The OAuth start: returns the authorize URL's query (client_id, state…). The state cookie stays in the session.</summary>
+    /// <summary>The OAuth start: returns the authorize URL's query (client_id, state…). The state cookie stays in the session.
+    /// FR-537: a signed-out browser's sign-in starts from the auth host's Sign in page, so it carries
+    /// <see cref="IdpTickets.BindingHash"/> and ends with a ticket.</summary>
     public static async Task<IReadOnlyDictionary<string, string>> StartAsync(ApiSession session, string mode = "signin", string? returnUrl = null)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var query = $"mode={mode}" + (returnUrl is null ? string.Empty : $"&returnUrl={Uri.EscapeDataString(returnUrl)}");
+        var query = $"mode={mode}" + (returnUrl is null ? string.Empty : $"&returnUrl={Uri.EscapeDataString(returnUrl)}")
+            + (mode == "signin" && session.User is null ? $"&idpBinding={IdpTickets.BindingHash}" : string.Empty);
         var response = await session.Client.GetAsync(new Uri($"/api/auth/bitbucket/start?{query}", UriKind.Relative), Ct);
         Assert.True(response.StatusCode == HttpStatusCode.Redirect, $"Expected 302, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
         var location = response.Headers.Location!;

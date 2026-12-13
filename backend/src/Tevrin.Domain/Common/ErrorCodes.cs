@@ -333,6 +333,12 @@ public static partial class ErrorCodes
     public const string GitAuthFailed = "GIT_AUTH_FAILED";
 
     /// <summary>
+    /// FR-535, FR-537 (1.0.0, a redirect, <c>/login?error=SIGN_IN_FAILED</c>, no HTTP status): the OpenID Connect callback or a
+    /// Git-host link completion failed. "We couldn't sign you in. Try again."
+    /// </summary>
+    public const string SignInFailed = "SIGN_IN_FAILED";
+
+    /// <summary>
     /// FR-131, FR-134, §3.8 (400): a pasted token is missing scopes (listed in <c>details</c>) or is the wrong token type.
     /// Nothing is saved.
     /// </summary>

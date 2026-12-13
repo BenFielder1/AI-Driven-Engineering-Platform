@@ -124,8 +124,8 @@ public sealed class AuthTokenEndpointTests(TevrinApiFactory api) : IAsyncLifetim
 
     [Theory]
     [InlineData("password")]
-    [InlineData("authorization_code")]
-    public async Task FR468_section_4_110_other_grants_are_unsupported_grant_type(string grantType)
+    [InlineData("refresh_token")] // FR-530: the code flow (tevrin-web only) issues no refresh tokens
+    public async Task FR468_FR530_section_4_110_other_grants_are_unsupported_grant_type(string grantType)
     {
         var (status, body, response) = await TokenAsync(grantType: grantType);
         using var owned = response;

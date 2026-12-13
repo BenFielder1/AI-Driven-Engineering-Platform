@@ -275,7 +275,7 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
 
         var callback = await GitHubAppHarness.RunAppFlowAsync(browser, "/api/auth/github?returnUrl=%2Fprojects");
 
-        Assert.Equal("/projects", callback.Headers.Location?.OriginalString);
+        await IdpTickets.SignInAsync(harness.App, browser, callback.Headers.Location!.OriginalString); // FR-537
         var me = await browser.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
         Assert.Equal(v1.User!.Id, me!.Id);
 
@@ -306,7 +306,7 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
 
         var callback = await GitHubAppHarness.RunAppFlowAsync(browser, "/api/auth/github");
 
-        Assert.Equal("/", callback.Headers.Location?.OriginalString);
+        await IdpTickets.SignInAsync(harness.App, browser, callback.Headers.Location!.OriginalString); // FR-537
         var me = await browser.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
         Assert.Equal((email, true), (me!.Email, me.GithubLinked));
         var connection = await ProjectApi.ReadAsync<GitHubConnectionDto>(await browser.Client.GetAsync(U("/api/me/connections/github"), Ct));
@@ -493,7 +493,7 @@ public sealed class GitHubAppTests(TevrinApiFactory factory)
 
         var callback = await GitHubAppHarness.RunAppFlowAsync(browser, "/api/auth/github");
 
-        Assert.Equal("/", callback.Headers.Location?.OriginalString);
+        await IdpTickets.SignInAsync(harness.App, browser, callback.Headers.Location!.OriginalString); // FR-537
         Assert.Equal(linked.User!.Id, (await browser.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct))!.Id);
     }
 

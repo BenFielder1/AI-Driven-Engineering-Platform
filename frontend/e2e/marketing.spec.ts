@@ -1,10 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { password, registerViaApi } from './support/api.ts'
+import { registerViaApi } from './support/api.ts'
 
 /**
  * 0.6.0 M41: the marketing site and the root/auth routing (FR-210, FR-211, FR-221, §4.32). Visitors use a fresh
- * (signed-out) context; signed-in rows register through the API (support/api.ts's register lock).
+ * (signed-out) context; signed-in rows sign in through the testing seam (FR-539).
  */
 
 const HERO = 'Ship software with AI agents, under human control.'
@@ -174,38 +174,34 @@ test('FR210_open_app: /product signed in stays on /product and the header shows 
   await expect(page).toHaveURL(/\/product$/)
 })
 
-test('§4.32: /login?returnUrl=https://evil.example lands on /home after sign-in (open-redirect guard)', async ({ page, browser }) => {
-  const other = await browser.newContext()
-  const user = await registerViaApi(other, 'mkevil', 'Eve Redirect')
-  await other.close()
+// FR-538: /login and /register are redirect pages to api's sign-in start, which goes on to the auth host (or, when it can't
+// be reached, back to /login?error=SIGN_IN_FAILED). These check where the browser is sent; M110: real flow through auth.
+const signInStart = (page: Page, search: string) => page.waitForRequest((r) => r.url().endsWith(`/api/auth/signin${search}`))
 
+test('§4.32, §4.123: /login?returnUrl=https://evil.example starts the sign-in for /home (open-redirect guard)', async ({ page }) => {
+  const started = signInStart(page, '?returnUrl=%2Fhome')
   await page.goto('/login?returnUrl=https%3A%2F%2Fevil.example')
-  await page.getByLabel('Email').fill(user.email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-
-  await expect(page).toHaveURL(/\/home$/)
+  await started
 })
 
 for (const [path, returnUrl] of [
   ['/build', '%2Fbuild'],
   ['/home', '%2Fhome'],
 ] as const) {
-  test(`§4.32: ${path} signed out redirects to /login?returnUrl=${returnUrl}`, async ({ page }) => {
+  test(`§4.32, FR-538: ${path} signed out goes through /login to the sign-in start with returnUrl=${returnUrl}`, async ({ page }) => {
+    const started = signInStart(page, `?returnUrl=${returnUrl}`)
     await page.goto(path)
-
-    await expect(page).toHaveURL(new RegExp(`/login\\?returnUrl=${returnUrl}$`))
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Tevrin', exact: true })).toBeVisible()
+    await started
   })
 }
 
-test('FR210_get_started: Get started opens /register', async ({ page }) => {
+test('FR210_get_started, FR-538: Get started opens /register, which starts the sign-in with prompt=create', async ({ page }) => {
   await page.goto('/')
+  const started = signInStart(page, '?returnUrl=%2Fhome&prompt=create')
 
   await header(page).getByRole('link', { name: 'Get started', exact: true }).click()
 
-  await expect(page).toHaveURL(/\/register$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Create your Tevrin account', exact: true })).toBeVisible()
+  await started
 })
 
 test('FR210_mobile_menu_keyboard: open with the keyboard, Tab stays in the sheet, Escape closes it and focus returns', async ({ browser }) => {

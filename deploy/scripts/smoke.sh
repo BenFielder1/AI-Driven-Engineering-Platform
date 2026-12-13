@@ -6,8 +6,11 @@
 #   2. GET /                  -> 307 (redirect to /projects) or 200
 #   3. GET /login             -> 200 with the FR-99 headers: Content-Security-Policy with a 'nonce-…' source,
 #                                X-Frame-Options DENY, X-Content-Type-Options nosniff
-#   4. GET /projects/<uuid>   -> 200 HTML (dynamic client route; the auth guard runs in the browser)
+#   4. GET /build/<uuid>      -> 200 HTML (dynamic client route; the auth guard runs in the browser), and
+#      GET /projects/<uuid>   -> 308 to /build/<uuid> (§4.124, 1.0.0 PR 7)
 #   5. GET /api/health/ready  -> 200 (via the web server's /api proxy: DB reachable, migrations applied)
+#   5b. GET /api/auth/signin  -> 302 to AUTH_URL/connect/authorize?client_id=tevrin-web… (FR-535, FR-540: api reached the
+#      auth host's discovery document over the cluster network and starts the code flow). Read-only: no sign-in.
 #   6. the auth host on AUTH_URL (default http://localhost:8081): smoke-auth.sh (health, discovery issuer ==
 #      AUTH_ISSUER, default AUTH_URL + "/", as in overlays/local/auth-config-local.yaml; FR-478)
 #   7. the consumer API on CONSUMER_URL (default http://localhost:8082): smoke-consumer.sh (health, and /v1/workflows
@@ -71,8 +74,14 @@ check "App route + FR-99 headers" "/login" '200' '' \
   '^x-content-type-options:[[:space:]]*nosniff[[:space:]]*$' || fail=1
 # Dynamic route: client-only page (no server redirect, no middleware), so signed out it is 200 HTML; the client-side
 # (app) guard then sends the browser to /login.
-check "Dynamic route" "/projects/00000000-0000-0000-0000-000000000000" '200' '<html' || fail=1
+check "Dynamic route" "/build/00000000-0000-0000-0000-000000000000" '200' '<html' || fail=1
+check "Old project route (308)" "/projects/00000000-0000-0000-0000-000000000000" '308' '' \
+  '^location:[[:space:]]*(https?://[^/]+)?/build/00000000-0000-0000-0000-000000000000[[:space:]]*$' || fail=1
 check "API readiness (via proxy)" "/api/health/ready" '200' '"status"' || fail=1
+# FR-535, FR-540: the start of the web sign-in. The issuer's origin must be what the browser can reach (AUTH_URL).
+auth_origin_re="$(printf '%s' "$AUTH_URL" | sed -e 's/[][\.*^$+?(){}|/]/\\&/g')"
+check "Web sign-in starts at auth" "/api/auth/signin?returnUrl=%2Fhome" '302' '' \
+  "^location:[[:space:]]*${auth_origin_re}/connect/authorize\?.*client_id=tevrin-web" || fail=1
 SMOKE_TIMEOUT="$TIMEOUT" bash "$(dirname "${BASH_SOURCE[0]}")/smoke-auth.sh" "$AUTH_URL" "$AUTH_ISSUER" || fail=1
 SMOKE_TIMEOUT="$TIMEOUT" SMOKE_CONSUMER_AUTH_URL="${SMOKE_CONSUMER_AUTH_URL:-$AUTH_URL}" \
   bash "$(dirname "${BASH_SOURCE[0]}")/smoke-consumer.sh" "$CONSUMER_URL" || fail=1

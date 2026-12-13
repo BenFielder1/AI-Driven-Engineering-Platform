@@ -3,8 +3,8 @@
 #   1. copies deploy/k8s (minus the real secrets.env and the generated overlay) to a temp dir
 #   2. puts secrets.env.example in place as secrets.env in the COPY (the real file is never created or modified)
 #   3. renders overlays/local and overlays/local-e2e with `kubectl kustomize`; fails if empty, mode config is wrong
-#      or the web wiring (FR-104: BACKEND_URL, /healthz probes, uid 1000), the auth host (FR-478) or the consumer API
-#      (FR-501) wiring is missing
+#      or the web wiring (FR-104: BACKEND_URL, /healthz probes, uid 1000), the auth host (FR-478), the web sign-in
+#      client on auth and api (FR-531, FR-535, FR-540) or the consumer API (FR-501) wiring is missing
 #   4. runs kubeconform if it is installed
 set -euo pipefail
 
@@ -150,6 +150,49 @@ for overlay in overlays/local overlays/local-e2e; do
   if grep -qE 'Auth__[A-Za-z]+Certificates|auth-secrets' <<<"$API_DEPLOY" \
      || grep -qE '^  Auth__[A-Za-z]+Certificates' <<<"$APP_SECRET"; then
     echo "ERROR: $overlay: api can see the auth certificates (Auth__*Certificates in its env, envFrom auth-secrets, or app-secrets). They belong to auth-secrets, read by auth only." >&2
+    exit 1
+  fi
+
+  # FR-531, FR-535, FR-540: the web sign-in client, on both hosts. auth: the redirect and post-logout URIs on the web
+  # Service (localhost:8080), App__PublicBaseUrl, and the shared secret by key from app-secrets. api: the issuer, exactly
+  # auth's; the metadata address on the auth Service with the http allowances; the same secret (envFrom app-secrets).
+  for kv in 'Auth__WebClient__RedirectUris__0: http://localhost:8080/api/auth/oidc/callback' \
+            'Auth__WebClient__PostLogoutRedirectUris__0: http://localhost:8080/' 'App__PublicBaseUrl: http://localhost:8080'; do
+    grep -qF "$kv" <<<"$AUTH_CONFIG" || { echo "ERROR: $overlay auth-config is missing '$kv' (FR-531, FR-540)." >&2; exit 1; }
+  done
+  grep -qF 'key: Auth__WebClient__ClientSecret' <<<"$AUTH_DEPLOY" \
+    || { echo "ERROR: $overlay auth Deployment must read Auth__WebClient__ClientSecret from app-secrets (FR-531, FR-540)." >&2; exit 1; }
+  grep -qE '^  Auth__WebClient__ClientSecret:' <<<"$APP_SECRET" \
+    || { echo "ERROR: $overlay app-secrets has no Auth__WebClient__ClientSecret (secrets.env.example; FR-540)." >&2; exit 1; }
+  grep -A2 -E '^ +- secretRef:' <<<"$API_DEPLOY" | grep -qE 'name: app-secrets' \
+    || { echo "ERROR: $overlay api Deployment must envFrom app-secrets (the web client secret, FR-535)." >&2; exit 1; }
+  for kv in 'Auth__Issuer: http://localhost:8081/' 'Auth__MetadataAddress: http://auth:8081/.well-known/openid-configuration' \
+            'Auth__AllowLoopbackHttp: "true"' 'Auth__AllowHttpMetadata: "true"'; do
+    grep -qF "$kv" <<<"$APP_CONFIG" || { echo "ERROR: $overlay app-config (api) is missing '$kv' (FR-535, FR-540, D-1.0.0-63)." >&2; exit 1; }
+  done
+  [[ "$(grep -E '^  Auth__Issuer:' <<<"$APP_CONFIG")" == "$(grep -E '^  Auth__Issuer:' <<<"$AUTH_CONFIG")" ]] \
+    || { echo "ERROR: $overlay: Auth__Issuer differs between app-config (api) and auth-config (FR-535)." >&2; exit 1; }
+  # FR-538: password sign-in moved to auth; api's old limits must not come back.
+  if grep -qE 'Auth__RateLimits__(Login|Register)PerMinute' <<<"$RENDERED"; then
+    echo "ERROR: $overlay still sets Auth__RateLimits__LoginPerMinute/RegisterPerMinute (removed with /api/auth/login, FR-538)." >&2
+    exit 1
+  fi
+
+  # FR-539, D-1.0.0-76: the test-only sign-in seam. The E2E variant runs api as Development with Testing__SignInSeam=true
+  # (overlays/local-e2e/api-e2e.yaml); the normal deploy never sets the flag (api would refuse to start with it in
+  # Production anyway) and keeps api in Production.
+  if [[ "$overlay" == overlays/local-e2e ]]; then
+    for kv in 'name: Testing__SignInSeam' 'value: Development'; do
+      grep -qF "$kv" <<<"$API_DEPLOY" || { echo "ERROR: $overlay api Deployment is missing '$kv' (FR-539: Development with the sign-in seam)." >&2; exit 1; }
+    done
+    grep -A1 -F 'name: Testing__SignInSeam' <<<"$API_DEPLOY" | grep -qF 'value: "true"' \
+      || { echo "ERROR: $overlay api Deployment must set Testing__SignInSeam to \"true\" (FR-539)." >&2; exit 1; }
+    if grep -qF 'Testing__SignInSeam' <<<"$AUTH_DEPLOY$(doc_of Deployment consumer-api <<<"$RENDERED")$WEB_DEPLOY$APP_CONFIG"; then
+      echo "ERROR: $overlay: Testing__SignInSeam belongs to the api Deployment only (FR-539)." >&2
+      exit 1
+    fi
+  elif grep -qE 'Testing__SignInSeam|value: Development' <<<"$RENDERED"; then
+    echo "ERROR: $overlay (normal deploy) must not set Testing__SignInSeam or run anything as Development (FR-539, D-1.0.0-76)." >&2
     exit 1
   fi
 

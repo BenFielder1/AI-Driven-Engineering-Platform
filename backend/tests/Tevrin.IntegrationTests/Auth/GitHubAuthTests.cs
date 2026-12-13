@@ -15,10 +15,13 @@ using Tevrin.Domain.Access;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Identity;
 using Tevrin.IntegrationTests.Support;
+using Tevrin.Platform.Domain.Accounts;
 
 namespace Tevrin.IntegrationTests.Auth;
 
-/// <summary>FR-2: GitHub sign-in and linking, through the real OAuth handler against a fake GitHub (no network).</summary>
+/// <summary>FR-2: GitHub sign-in and linking, through the real OAuth handler against a fake GitHub (no network). FR-537
+/// (1.0.0): a signed-out browser's sign-in carries idpBinding and ends with a ticket for <c>auth</c>
+/// (<see cref="IdpTickets"/> stands in for <c>auth</c>'s side; M110 runs it for real).</summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class GitHubAuthTests(TevrinApiFactory factory)
 {
@@ -59,17 +62,17 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
         github.Profile = FakeGitHub.NewProfile(email, "Grace Hopper");
         using var session = new ApiSession(app);
 
-        var callback = await RunFlowAsync(session, "/api/auth/github?returnUrl=%2Fprojects%3Ftab%3Dmine");
+        var callback = await RunFlowAsync(session, "/api/auth/github?returnUrl=" + Uri.EscapeDataString(IdpTickets.AuthorizeReturnUrl));
 
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
-        Assert.Equal("/projects?tab=mine", callback.Headers.Location?.OriginalString);
+        var ticket = await IdpTickets.SignInAsync(app, session, callback.Headers.Location!.OriginalString);
+        Assert.Equal((SignInTicketPurposes.SignIn, SignInTicketRules.GitHubIdp, IdpTickets.AuthorizeReturnUrl), (ticket.Purpose, ticket.Idp, ticket.ReturnUrl));
         var me = await session.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
         Assert.Equal(email, me!.Email);
         Assert.Equal("Grace Hopper", me.Name);
         Assert.True(me.GithubLinked);
         Assert.Equal(github.Profile.AvatarUrl, me.AvatarUrl);
         Assert.Equal(SystemRole.User, me.SystemRole);
-        Assert.Contains(callback.Headers.GetValues("Set-Cookie"), c => c.StartsWith("XSRF-TOKEN=", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -84,7 +87,7 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
 
         var callback = await RunFlowAsync(session, "/api/auth/github");
 
-        Assert.Equal("/", callback.Headers.Location?.OriginalString);
+        Assert.Equal(owner.User.Id, (await IdpTickets.SignInAsync(app, session, callback.Headers.Location!.OriginalString)).UserId);
         var me = await session.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
         Assert.Equal(owner.User.Id, me!.Id);
     }
@@ -105,7 +108,7 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
         Assert.Equal(github.Profile.AvatarUrl, me.AvatarUrl);
 
         using var fresh = new ApiSession(app);
-        await RunFlowAsync(fresh, "/api/auth/github");
+        await IdpTickets.SignInAsync(app, fresh, (await RunFlowAsync(fresh, "/api/auth/github")).Headers.Location!.OriginalString);
         var again = await fresh.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
         Assert.Equal(owner.User!.Id, again!.Id);
     }
@@ -140,7 +143,7 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR2_GitHub_email_matching_an_unlinked_account_is_not_auto_linked()
+    public async Task FR2_FR537_GitHub_email_matching_an_unlinked_account_is_linked_only_after_the_owner_confirms_on_auth()
     {
         var (app, github) = EnabledFactory();
         await using var _app = app;
@@ -151,10 +154,21 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
 
         var callback = await RunFlowAsync(session, "/api/auth/github");
 
-        AssertFailure(callback, "link_required");
+        // §4.125 row 6: a link ticket; nothing is linked and nobody is signed in.
+        var location = callback.Headers.Location!.OriginalString;
+        var stored = await IdpTickets.FindAsync(app, IdpTickets.TicketOf(app, location));
+        Assert.Equal((SignInTicketPurposes.Link, existing.User!.Id, github.Profile.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            (stored.Purpose, stored.UserId, stored.ProviderKey));
         Assert.Equal(HttpStatusCode.Unauthorized, (await session.Client.GetAsync(new Uri("/api/auth/me", UriKind.Relative), Ct)).StatusCode);
         var stillUnlinked = await existing.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
         Assert.False(stillUnlinked!.GithubLinked);
+
+        // Row 7: the right password on auth's Link page; api saves the connection held in this browser.
+        var (ticket, _) = await IdpTickets.ConfirmLinkAsync(app, location);
+        Assert.Equal(IdpTickets.AfterLink, await IdpTickets.CompleteLinkAsync(session, "github", ticket));
+        var linked = await existing.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
+        Assert.True(linked!.GithubLinked);
+        Assert.Equal(WebSignInRules.FailureUrl, await IdpTickets.CompleteLinkAsync(session, "github", ticket));
     }
 
     [Fact]
@@ -167,7 +181,7 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
         github.Emails = [("unverified@example.com", true, false), ("secondary@example.com", false, true), (email, true, true)];
         using var session = new ApiSession(app);
 
-        await RunFlowAsync(session, "/api/auth/github");
+        await IdpTickets.SignInAsync(app, session, (await RunFlowAsync(session, "/api/auth/github")).Headers.Location!.OriginalString);
 
         var me = await session.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
         Assert.Equal(email, me!.Email);
@@ -183,11 +197,11 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
 
         var callback = await RunFlowAsync(session, "/api/auth/github");
 
-        AssertFailure(callback, "email_required");
+        AssertIdpFailure(callback); // FR-537: a sign-in from the auth host
     }
 
     [Fact]
-    public async Task FR2_Token_exchange_failure_redirects_with_GITHUB_AUTH_FAILED()
+    public async Task FR2_FR537_Token_exchange_failure_redirects_with_SIGN_IN_FAILED()
     {
         var (app, github) = EnabledFactory();
         await using var _app = app;
@@ -197,7 +211,7 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
 
         var callback = await RunFlowAsync(session, "/api/auth/github");
 
-        AssertFailure(callback, "oauth_failed");
+        AssertIdpFailure(callback); // FR-537: a sign-in from the auth host
         Assert.Equal(HttpStatusCode.Unauthorized, (await session.Client.GetAsync(new Uri("/api/auth/me", UriKind.Relative), Ct)).StatusCode);
     }
 
@@ -222,11 +236,26 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
         var (app, github) = EnabledFactory();
         await using var _app = app;
         github.Profile = FakeGitHub.NewProfile(ApiSession.NewEmail("gh-redirect"), "Redirect");
+        using var owner = await ApiSession.RegisterAsync(app);
+
+        var callback = await RunFlowAsync(owner, $"/api/auth/github/link?returnUrl={returnUrl}");
+
+        Assert.Equal(ReturnUrls.Default, callback.Headers.Location?.OriginalString);
+    }
+
+    [Theory]
+    [InlineData("https%3A%2F%2Fevil.example%2F")]
+    [InlineData("%2Fprojects")]
+    public async Task FR537_a_ticket_keeps_no_return_url_but_auths_authorize_request(string returnUrl)
+    {
+        var (app, github) = EnabledFactory();
+        await using var _app = app;
+        github.Profile = FakeGitHub.NewProfile(ApiSession.NewEmail("gh-ticket-return"), "Return");
         using var session = new ApiSession(app);
 
         var callback = await RunFlowAsync(session, $"/api/auth/github?returnUrl={returnUrl}");
 
-        Assert.Equal("/", callback.Headers.Location?.OriginalString);
+        Assert.Equal(string.Empty, (await IdpTickets.FindAsync(app, IdpTickets.TicketOf(app, callback.Headers.Location!.OriginalString))).ReturnUrl);
     }
 
     [Fact]
@@ -258,7 +287,7 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
         var callback = await RunFlowAsync(session, "/api/auth/github");
 
         Assert.True(race.Fired);
-        AssertFailure(callback, "already_linked");
+        AssertIdpFailure(callback); // FR-537: a sign-in from the auth host
         Assert.Equal(HttpStatusCode.Unauthorized, (await session.Client.GetAsync(new Uri("/api/auth/me", UriKind.Relative), Ct)).StatusCode);
     }
 
@@ -281,9 +310,15 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
         Assert.False(me!.GithubLinked);
     }
 
-    /// <summary>Starts the flow, checks the redirect to GitHub, then calls back with GitHub's code and state.</summary>
+    /// <summary>Starts the flow, checks the redirect to GitHub, then calls back with GitHub's code and state. FR-537: a
+    /// signed-out browser's sign-in starts from the auth host's Sign in page, so it carries the binding.</summary>
     private static async Task<HttpResponseMessage> RunFlowAsync(ApiSession session, string startPath)
     {
+        if (session.User is null && startPath.StartsWith("/api/auth/github", StringComparison.Ordinal) && !startPath.StartsWith("/api/auth/github/", StringComparison.Ordinal))
+        {
+            startPath += (startPath.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "idpBinding=" + IdpTickets.BindingHash;
+        }
+
         var start = await session.Client.GetAsync(new Uri(startPath, UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
         var authorize = start.Headers.Location!;
@@ -296,6 +331,12 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
 
         var state = Uri.EscapeDataString(query["state"].ToString());
         return await session.Client.GetAsync(new Uri($"/api/auth/github/callback?code={FakeGitHub.Code}&state={state}", UriKind.Relative), Ct);
+    }
+
+    private static void AssertIdpFailure(HttpResponseMessage callback)
+    {
+        Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
+        Assert.Equal(WebSignInRules.FailureUrl, callback.Headers.Location?.OriginalString);
     }
 
     private static void AssertFailure(HttpResponseMessage callback, string reason)

@@ -11,3 +11,9 @@ data:
   # Local only: the cluster runs in Production but serves auth over plain HTTP on loopback, so the auth host must be
   # told to accept a loopback http issuer (default false). Never set on Railway or in CI (https issuers).
   Auth__AllowLoopbackHttp: "true"
+  # FR-531, FR-540: the tevrin-web client (api) signs browsers in here and gets them back on the web app's callback. The
+  # URIs match exactly; plain http is accepted only on loopback. Its secret comes from app-secrets (base/auth.yaml).
+  Auth__WebClient__RedirectUris__0: "http://localhost:8080/api/auth/oidc/callback"
+  Auth__WebClient__PostLogoutRedirectUris__0: "http://localhost:8080/"
+  # FR-532: the web app the sign-in pages link to, and the form-action origin of their CSP (FR-540).
+  App__PublicBaseUrl: "http://localhost:8080"

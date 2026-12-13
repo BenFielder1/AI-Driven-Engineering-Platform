@@ -13,7 +13,7 @@ import {
 } from '../../components/ui/dropdown-menu'
 import { THEME_OPTIONS } from '../../components/ui/theme-selector'
 import { errorMessage } from '../../lib/errors'
-import { Link, useAppRouter } from '../../lib/navigation'
+import { Link, navigateFullPage, useAppRouter } from '../../lib/navigation'
 import { DOCS_URL } from '../../lib/site'
 import { isThemePreference, useTheme } from '../../lib/theme'
 import { cn } from '../../lib/utils'
@@ -39,8 +39,14 @@ export function UserMenu({ user, mode = 'expanded' }: { user: User; mode?: Sideb
 
   function signOut() {
     logout.mutate(undefined, {
-      onSuccess: () => {
-        void router.navigate({ to: '/login' })
+      // FR-536: on to the auth host's end-session URL, which ends its session too and comes back to `/`. With the session
+      // already ended (no URL), the marketing home.
+      onSuccess: (endSessionUrl) => {
+        if (endSessionUrl) {
+          navigateFullPage(endSessionUrl)
+        } else {
+          void router.navigate({ to: '/' })
+        }
       },
       onError: (error) => {
         toast.error(errorMessage(error))

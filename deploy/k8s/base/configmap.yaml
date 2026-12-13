@@ -16,8 +16,7 @@ data:
   DataProtection__KeysPath: /data/keys
   # Auth (phase 2). SameAsRequest: the local app is plain HTTP on localhost:8080; Secure cookies when served over HTTPS.
   Auth__Cookie__SecurePolicy: SameAsRequest
-  # Per-client-IP fixed-window limits (IP from X-Forwarded-For set by the web server's /api proxy).
-  Auth__RateLimits__LoginPerMinute: "5"
-  Auth__RateLimits__RegisterPerMinute: "5"
+  # Password sign-in moved to the auth host in 1.0.0 (FR-538): its limits are auth's Auth__RateLimits__SignInPerIpPerMinute
+  # and AccountRegisterPerIpPerMinute (appsettings.json defaults), not api's old LoginPerMinute/RegisterPerMinute.
   # web (FR-98, FR-104): server-side target of the /api proxy (incl. SignalR WebSockets), read at runtime.
   BACKEND_URL: http://api:8080

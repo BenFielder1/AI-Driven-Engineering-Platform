@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# FR-111: smoke test for a deployed environment (Railway preview/production), through the public web URL only.
-# Usage: deploy/scripts/smoke-remote.sh <base-url>        e.g. https://web-preview-1234.up.railway.app
+# FR-111: smoke test for a deployed environment (Railway preview/production), through the public web URL, and (FR-540)
+# the auth host's sign-in pages.
+# Usage: deploy/scripts/smoke-remote.sh <base-url> [auth-url]     e.g. https://tevrin.benfielder.com https://auth.tevrin.benfielder.com
+#   auth-url  the auth host's origin (or env SMOKE_AUTH_URL). Optional: without it, the origin web's /api/auth/signin
+#             redirects to is used (https only), and check 5b is skipped.
 #
 # Read-only checks (always):
 #   1. GET  /healthz              -> 200, body "ok"
@@ -10,21 +13,30 @@
 #   5. API not public             -> with API_PUBLIC_URL set (a URL the API must NOT answer on), GET
 #                                    $API_PUBLIC_URL/api/health/live must not reach the API; skipped otherwise. In CI,
 #                                    deploy.yml asserts it from Railway first (api has no domain and no TCP proxy).
-# Sign-in round trip (only when SMOKE_EMAIL and SMOKE_PASSWORD are set; an existing, non-admin account):
-#   6. GET  /api/auth/antiforgery -> 204 (XSRF-TOKEN cookie)
-#   7. POST /api/auth/login       -> 204 (auth cookie)
-#   8. GET  /api/projects         -> 200
-#   9. WS   /api/hubs/projects    -> SignalR handshake completes (deploy/scripts/smoke-ws.mjs, Node 24)
-#  10. POST /api/auth/logout      -> 204 with X-XSRF-TOKEN
-# Never registers accounts (FR-3: the first account becomes Admin). Never prints cookies, tokens or the password.
+#   5b. GET <auth-url>/account/signin -> 200 with the FR-540 CSP (default-src 'none', form-action naming base-url,
+#                                    frame-ancestors 'none'); only with an auth URL
+# Sign-in round trip (only when SMOKE_EMAIL and SMOKE_PASSWORD are set; a non-admin account):
+#   6. GET  /api/auth/signin      -> through auth's Sign in page (curl and a cookie jar, deploy/scripts/sign-in-via-auth.sh,
+#                                    FR-540, §4.123) and back through /api/auth/oidc/callback: the tevrin.auth cookie.
+#                                    If the Sign in page refuses the credentials, the account is created on auth's
+#                                    Create an account page (SMOKE_REGISTER=0 turns that off). FR-3: on an empty database
+#                                    the first account becomes Admin, so deploy to an environment that has its admin.
+#   7. GET  /api/projects         -> 200
+#   8. WS   /api/hubs/projects    -> SignalR handshake completes (deploy/scripts/smoke-ws.mjs, Node 24)
+#   9. POST /api/auth/logout      -> 200 with X-XSRF-TOKEN and { endSessionUrl } on the auth host (FR-536), which is
+#                                    then followed so the auth session ends too
+# Never prints cookies, tokens or the password. A refused password isn't retried (the account would lock out).
 # Retries failing checks until SMOKE_TIMEOUT seconds (default 180) after the start, then exits 1 naming the checks.
-# Needs: bash, curl (7.55+ for `-H @file`), grep, sed, awk; node 24 for checks 7 and 9.
+# Needs: bash, curl (7.55+ for `-H @file`), grep, sed, awk; node 24 for checks 8 and 9.
 set -euo pipefail
 
-usage() { echo "Usage: $0 <base-url>   (env: SMOKE_EMAIL, SMOKE_PASSWORD, API_PUBLIC_URL, SMOKE_TIMEOUT)" >&2; exit 2; }
-[[ $# -eq 1 ]] || usage
+usage() { echo "Usage: $0 <base-url> [auth-url]   (env: SMOKE_EMAIL, SMOKE_PASSWORD, SMOKE_AUTH_URL, SMOKE_REGISTER, API_PUBLIC_URL, SMOKE_TIMEOUT)" >&2; exit 2; }
+[[ $# -ge 1 && $# -le 2 ]] || usage
 BASE_URL="${1%/}"
 [[ "$BASE_URL" =~ ^https?://[^/]+$ ]] || { echo "base-url must be an origin like https://host (no path)" >&2; usage; }
+AUTH_URL="${2:-${SMOKE_AUTH_URL:-}}"
+AUTH_URL="${AUTH_URL%/}"
+[[ -z "$AUTH_URL" || "$AUTH_URL" =~ ^https?://[^/]+$ ]] || { echo "auth-url must be an origin like https://host (no path)" >&2; usage; }
 
 TIMEOUT="${SMOKE_TIMEOUT:-180}"
 START="$(date +%s)"
@@ -71,14 +83,20 @@ xsrf_header_file() {
   printf '%s' "$WORK/xsrf-header"
 }
 
-# cookie NAME: the value of a cookie in the jar (Netscape format; HttpOnly lines start with #HttpOnly_).
+# The jar also holds the auth host's cookies (tevrin.idp, its antiforgery cookie) since FR-540's sign-in: only web's are
+# read below. WEB_HOST is BASE_URL's host, lower-cased and without the port (cookies ignore ports).
+WEB_HOST="$(printf '%s' "${BASE_URL#*://}" | sed -E 's/:[0-9]+$//' | tr '[:upper:]' '[:lower:]')"
+
+# cookie NAME: the value of one of web's cookies in the jar (Netscape format; HttpOnly lines start with #HttpOnly_).
 cookie() {
-  awk -v n="$1" 'BEGIN { FS = "\t" } { sub(/^#HttpOnly_/, "", $1) } $0 !~ /^#/ && NF >= 7 && $6 == n { v = $7 } END { print v }' "$JAR" 2>/dev/null
+  awk -v n="$1" -v host="$WEB_HOST" 'BEGIN { FS = "\t" } { sub(/^#HttpOnly_/, "", $1); d = tolower($1); sub(/^\./, "", d) }
+    $0 !~ /^#/ && NF >= 7 && $6 == n && d == host { v = $7 } END { print v }' "$JAR" 2>/dev/null
 }
 
-# cookie_header: "a=1; b=2" for every cookie in the jar (for the WebSocket request).
+# cookie_header: "a=1; b=2" for web's cookies in the jar (for the WebSocket request).
 cookie_header() {
-  awk 'BEGIN { FS = "\t"; s = "" } { sub(/^#HttpOnly_/, "", $1) } $0 !~ /^#/ && NF >= 7 { s = s (s == "" ? "" : "; ") $6 "=" $7 } END { print s }' "$JAR" 2>/dev/null
+  awk -v host="$WEB_HOST" 'BEGIN { FS = "\t"; s = "" } { sub(/^#HttpOnly_/, "", $1); d = tolower($1); sub(/^\./, "", d) }
+    $0 !~ /^#/ && NF >= 7 && d == host { s = s (s == "" ? "" : "; ") $6 "=" $7 } END { print s }' "$JAR" 2>/dev/null
 }
 
 # retry NAME FN: runs FN (which sets REASON, empty on success) until it passes or the deadline is reached.
@@ -122,6 +140,20 @@ check_me_anonymous() {
   elif ! grep -q '"errorCode":"UNAUTHENTICATED"' "$WORK/body"; then REASON='body has no errorCode UNAUTHENTICATED'; fi
 }
 
+# FR-540: auth's Sign in page, with its CSP (the form may post only to itself and to the web app).
+check_auth_page() {
+  local status code=0 csp
+  DETAIL="$AUTH_URL/account/signin -> CSP default-src 'none', form-action $BASE_URL"
+  status="$(curl -sS --max-time 15 -o "$WORK/auth-body" -D "$WORK/auth-headers.raw" -w '%{http_code}' "$AUTH_URL/account/signin" 2>"$WORK/err")" || code=$?
+  if [[ $code -ne 0 ]]; then REASON="curl exit $code: $(head -c 200 "$WORK/err")"; return; fi
+  csp="$(tr -d '\r' <"$WORK/auth-headers.raw" | grep -iE '^content-security-policy:' | head -n 1 || true)"
+  if [[ $status != 200 ]]; then REASON="status $status, want 200"
+  elif [[ -z "$csp" ]]; then REASON='no Content-Security-Policy header'
+  elif [[ "$csp" != *"default-src 'none'"* || "$csp" != *"frame-ancestors 'none'"* ]]; then REASON="CSP isn't the FR-540 policy: ${csp#*: }"
+  elif [[ "$csp" != *"form-action 'self' "*"$BASE_URL"* ]]; then REASON="CSP form-action doesn't name $BASE_URL (App__PublicBaseUrl or the redirect URI on auth): ${csp#*: }"
+  fi
+}
+
 check_api_not_public() {
   local url="${API_PUBLIC_URL%/}/api/health/live" status code=0
   DETAIL="$url not served by the API"
@@ -135,28 +167,20 @@ check_api_not_public() {
 }
 
 # --- Sign-in round trip ------------------------------------------------------------------------------------------
-check_antiforgery() {
+# FR-540: the whole browser flow through the auth host's pages (deploy/scripts/sign-in-via-auth.sh, a fresh jar).
+check_sign_in() {
+  local code=0
   : >"$JAR"
-  request GET /api/auth/antiforgery; DETAIL="/api/auth/antiforgery -> $STATUS"
-  if [[ $STATUS != 204 ]]; then REASON="status $STATUS, want 204 ${CURL_ERR}"
-  elif [[ -z "$(cookie XSRF-TOKEN)" ]]; then REASON='no XSRF-TOKEN cookie'; fi
-}
-
-check_login() {
-  # JSON-encode the credentials with node (any character is safe); the body file stays in the private temp dir.
-  SMOKE_EMAIL="$SMOKE_EMAIL" SMOKE_PASSWORD="$SMOKE_PASSWORD" node -e \
-    'process.stdout.write(JSON.stringify({ email: process.env.SMOKE_EMAIL, password: process.env.SMOKE_PASSWORD }))' \
-    >"$WORK/login.json"
-  request POST /api/auth/login -H 'Content-Type: application/json' -H "@$(xsrf_header_file)" \
-    --data-binary "@$WORK/login.json"
-  rm -f -- "$WORK/login.json"
-  DETAIL="/api/auth/login -> $STATUS"
-  if [[ $STATUS == 204 ]]; then return; fi
-  REASON="status $STATUS, want 204 ${CURL_ERR}"
-  # Wrong credentials and the per-IP rate limit don't get better by retrying (and retries would lock the account).
-  if [[ $STATUS == 400 || $STATUS == 401 || $STATUS == 429 ]]; then
-    REASON="$REASON (check the SMOKE_EMAIL account exists and the password is right; 429 = rate limited)"; FATAL=1
-  fi
+  DETAIL="/api/auth/signin -> ${AUTH_URL:-auth}/account/signin -> /api/auth/oidc/callback (tevrin.auth, XSRF-TOKEN)"
+  SIGN_IN_EMAIL="$SMOKE_EMAIL" SIGN_IN_PASSWORD="$SMOKE_PASSWORD" SIGN_IN_REGISTER="${SMOKE_REGISTER:-1}" \
+    SIGN_IN_NAME="Tevrin smoke" SIGN_IN_RETURN_URL=/home \
+    bash "$SCRIPT_DIR/sign-in-via-auth.sh" "$BASE_URL" "$JAR" ${AUTH_URL:+"$AUTH_URL"} 2>"$WORK/sign-in.log" || code=$?
+  case "$code" in
+    0) [[ -n "$(cookie XSRF-TOKEN)" ]] || REASON='signed in, but web set no XSRF-TOKEN cookie' ;;
+    2) REASON="credentials refused and the account couldn't be created (check SMOKE_EMAIL/SMOKE_PASSWORD): $(tail -n 2 "$WORK/sign-in.log" | tr '\n' ' ')"; FATAL=1 ;;
+    3) REASON="rate limited by the auth host (429): $(tail -n 1 "$WORK/sign-in.log")"; FATAL=1 ;;
+    *) REASON="exit $code: $(tail -n 2 "$WORK/sign-in.log" | tr '\n' ' ')" ;;
+  esac
 }
 
 check_projects() {
@@ -172,8 +196,17 @@ check_hub() {
 }
 
 check_logout() {
+  local end_session end_status code=0
   request POST /api/auth/logout -H "@$(xsrf_header_file)"; DETAIL="/api/auth/logout -> $STATUS"
-  if [[ $STATUS != 204 ]]; then REASON="status $STATUS, want 204 (403: antiforgery) ${CURL_ERR}"; fi
+  if [[ $STATUS != 200 ]]; then REASON="status $STATUS, want 200 (403: antiforgery) ${CURL_ERR}"; return; fi
+  # FR-536: { endSessionUrl } is auth's /connect/endsession; following it ends the auth session (tevrin.idp) too.
+  end_session="$(node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+      try { process.stdout.write(String(JSON.parse(s).endSessionUrl ?? "")) } catch { process.stdout.write("") } })' <"$WORK/body")"
+  if [[ "$end_session" != http*://*/connect/endsession* ]]; then REASON='the response has no endSessionUrl on the auth host'; return; fi
+  if [[ -n "$AUTH_URL" && "${end_session,,}" != "${AUTH_URL,,}/"* ]]; then REASON="endSessionUrl isn't on $AUTH_URL (Auth__Issuer on api)"; FATAL=1; return; fi
+  end_status="$(curl -sS -L --max-redirs 5 --max-time 15 -b "$JAR" -c "$JAR" -o /dev/null -w '%{http_code}' "$end_session" 2>/dev/null)" || code=$?
+  DETAIL="$DETAIL, end session -> ${end_status:-no response}"
+  if [[ $code -ne 0 || $end_status != 200 ]]; then REASON="following endSessionUrl gave ${end_status:-curl exit $code}, want 200"; fi
 }
 
 # --- Run -----------------------------------------------------------------------------------------------------------
@@ -182,6 +215,11 @@ retry "Web liveness" check_healthz || true
 retry "API readiness (via web)" check_ready || true
 retry "Login page + FR-99 headers" check_login_page || true
 retry "Anonymous /api/auth/me" check_me_anonymous || true
+if [[ -n "$AUTH_URL" ]]; then
+  retry "Auth sign-in page + CSP" check_auth_page || true
+else
+  skip "Auth sign-in page + CSP" "no auth URL (pass it as the second argument or SMOKE_AUTH_URL)"
+fi
 if [[ -n "${API_PUBLIC_URL:-}" ]]; then
   retry "API has no public URL" check_api_not_public || true
 else
@@ -191,7 +229,7 @@ fi
 if [[ -n "${SMOKE_EMAIL:-}" && -n "${SMOKE_PASSWORD:-}" ]]; then
   command -v node >/dev/null 2>&1 || { failed "Sign-in round trip" "node (24+) is required"; }
   if command -v node >/dev/null 2>&1; then
-    if retry "Antiforgery cookie" check_antiforgery && retry "Sign in (smoke account)" check_login; then
+    if retry "Sign in through auth" check_sign_in; then
       retry "Projects list" check_projects || true
       retry "SignalR WebSocket" check_hub || true
       retry "Sign out" check_logout || true
@@ -204,7 +242,7 @@ fi
 if [[ ${#FAILED[@]} -gt 0 ]]; then
   {
     echo "Smoke test FAILED ($BASE_URL): ${FAILED[*]}"
-    echo "Look at the Railway deploy and runtime logs for web and api (railway logs --service <name>)."
+    echo "Look at the Railway deploy and runtime logs for web, api and auth (railway logs --service <name>)."
     echo "Rollback: deploy/railway/README.md#rollback (redeploy the previous deployment in Railway)."
   } >&2
   exit 1

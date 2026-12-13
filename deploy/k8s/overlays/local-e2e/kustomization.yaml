@@ -2,7 +2,8 @@
 #   ./deploy/scripts/deploy-local.sh --e2e      (the only switch; no environment variable)
 # Everything from overlays/local (incl. its secrets.env Secret), plus app-config-e2e.yaml:
 #   Fake deployment and database providers (allowed outside Development via Deployments__AllowFake), Fake LLM as the default
-#   for new projects, and the Local import root /data/import (the script seeds /data/import/existing-app).
+#   for new projects, and the Local import root /data/import (the script seeds /data/import/existing-app);
+# and api-e2e.yaml: api runs as Development with Testing__SignInSeam=true, the test-only sign-in seam (FR-539).
 # A normal deploy (no --e2e) renders overlays/local only: Vercel deployments, no Local import.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -12,6 +13,8 @@ resources:
 
 patches:
   - path: app-config-e2e.yaml
+  # FR-539: api as Development with the test-only sign-in seam on (the specs sign in through it); E2E variant only.
+  - path: api-e2e.yaml
   # Mode marker on the api pod template: switching normal <-> E2E always rolls the pod (envFrom isn't re-read).
   - target:
       kind: Deployment

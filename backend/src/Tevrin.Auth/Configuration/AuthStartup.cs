@@ -28,10 +28,10 @@ public sealed class AuthStartup
 
     public bool CanStart => Problems.Count == 0;
 
-    public static AuthStartup Prepare(AuthServerOptions options, string environmentName)
+    public static AuthStartup Prepare(AuthServerOptions options, string environmentName, AuthAppOptions? app = null)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var problems = AuthConfigurationRules.Check(options, environmentName);
+        var problems = AuthConfigurationRules.Check(options, environmentName, app);
         if (problems.Count > 0)
         {
             return new(problems, null, [], []);

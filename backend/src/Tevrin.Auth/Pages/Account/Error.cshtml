@@ -1,0 +1,7 @@
+@page "/account/error"
+@model ErrorModel
+@{
+    ViewData["Title"] = "Couldn't sign in";
+}
+<h1>@Model.Message</h1>
+<p class="center"><a class="button-primary" href="@Model.Links.SignInAgain">Sign in again</a></p>

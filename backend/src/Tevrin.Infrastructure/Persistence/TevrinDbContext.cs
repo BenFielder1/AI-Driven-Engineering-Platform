@@ -175,6 +175,15 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
 
     public DbSet<UserNotificationPreferences> UserNotificationPreferences => Set<UserNotificationPreferences>();
 
+    /// <summary>FR-534 (1.0.0): the auth host's Data Protection key ring (<c>tevrin-auth</c>); read and written by <c>auth</c> only.</summary>
+    public DbSet<AuthDataProtectionKey> AuthDataProtectionKeys => Set<AuthDataProtectionKey>();
+
+    /// <summary>FR-537, §4.125 (1.0.0, M109): Git-host sign-ins handed from <c>api</c> to <c>auth</c> (hashes only).</summary>
+    public DbSet<SignInTicket> SignInTickets => Set<SignInTicket>();
+
+    /// <summary>FR-532, FR-537 (1.0.0, M109): the "Continue with …" buttons on <c>auth</c>'s Sign in page; written by <c>api</c>.</summary>
+    public DbSet<SignInProvider> SignInProviders => Set<SignInProvider>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);

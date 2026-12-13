@@ -13,17 +13,22 @@
 // Usage (Node 24; run from the repo root after `npm --prefix frontend ci`):
 //   node scripts/perf/nfr-perf.mjs                       # against http://localhost:8080 (Docker Desktop Kubernetes)
 //   BASE_URL=http://localhost:3000 node scripts/perf/nfr-perf.mjs   # dev loop (npm run dev)
-// Options (env): REQUESTS=200 CONCURRENCY=8 EVENTS=30 PERF_EMAIL=nfr-perf@perf.tevrin.local PERF_PASSWORD=…
+// Options (env): REQUESTS=200 CONCURRENCY=8 EVENTS=30 PERF_EMAIL=nfr-perf@perf.tevrin.local PERF_PASSWORD=… AUTH_URL=http://localhost:8081
+// Sign-in goes through the auth host's pages (FR-540, ./sign-in-via-auth.mjs): run auth too (dev loop: port 5081).
 // NOTE: this creates data in the target database (the perf user and its 50 "NFR-PERF …" projects). Re-runs reuse them.
 // The per-run personal API token is revoked when the run ends.
 
 import { createRequire } from 'node:module'
 import { performance } from 'node:perf_hooks'
+import { signInViaAuth } from './sign-in-via-auth.mjs'
 
 const require = createRequire(new URL('../../frontend/package.json', import.meta.url))
 const signalR = require('@microsoft/signalr')
 
 const BASE = (process.env.BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '')
+// FR-540: the auth host whose Sign in page the perf user signs in on (Docker Desktop: http://localhost:8081; the dev loop:
+// http://localhost:5081). Credentials are posted only there; unset = wherever BASE_URL's /api/auth/signin redirects.
+const AUTH_URL = process.env.AUTH_URL
 const REQUESTS = Number(process.env.REQUESTS ?? 200)
 const CONCURRENCY = Number(process.env.CONCURRENCY ?? 8)
 const EVENTS = Number(process.env.EVENTS ?? 30)
@@ -48,17 +53,10 @@ async function bearerToken() {
       headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-  let response = await send('POST', '/api/auth/login', { email: EMAIL, password: PASSWORD })
-  if (response.status === 401) {
-    response = await send('POST', '/api/auth/register', { email: EMAIL, name: 'NFR-PERF load user', password: PASSWORD })
-  }
-  if (!response.ok) {
-    throw new Error(`sign-in failed: ${response.status} ${await response.text()}`)
-  }
-  const cookies = response.headers.getSetCookie().map((c) => c.split(';')[0])
-  const xsrf = decodeURIComponent(cookies.find((c) => c.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length) ?? '')
-  const session = { cookie: cookies.join('; '), 'X-XSRF-TOKEN': xsrf }
-  response = await send(
+  // FR-540: through the auth host's Sign in page (or Create an account, the first time), as a browser does.
+  const signedIn = await signInViaAuth({ webUrl: BASE, authUrl: AUTH_URL, email: EMAIL, password: PASSWORD, name: 'NFR-PERF load user' })
+  const session = { cookie: signedIn.cookie, 'X-XSRF-TOKEN': signedIn.xsrf }
+  let response = await send(
     'POST',
     '/api/me/tokens',
     { name: `nfr-perf ${new Date().toISOString()}`, expiresAt: new Date(Date.now() + 86_400_000).toISOString() },

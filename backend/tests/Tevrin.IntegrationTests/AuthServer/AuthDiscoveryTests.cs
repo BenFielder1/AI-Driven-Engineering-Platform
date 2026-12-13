@@ -24,8 +24,10 @@ public sealed class AuthDiscoveryTests(TevrinApiFactory api) : IAsyncLifetime
     public async ValueTask DisposeAsync() => await _auth.DisposeAsync();
 
     [Fact]
-    public async Task FR468_discovery_names_the_configured_issuer_client_credentials_only_and_the_registration_endpoint()
+    public async Task FR468_FR530_discovery_names_the_configured_issuer_the_two_grants_and_the_registration_endpoint()
     {
+        // FR-530 amends FR-468: the authorization code grant and the authorize and end-session endpoints are added
+        // (checked in WebSignInTests); userinfo, device, introspection and revocation stay off.
         using var client = _auth.CreateClient();
 
         using var response = await client.GetAsync(new Uri("/.well-known/openid-configuration", UriKind.Relative), Ct);
@@ -34,11 +36,11 @@ public sealed class AuthDiscoveryTests(TevrinApiFactory api) : IAsyncLifetime
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         var root = doc.RootElement;
         Assert.Equal(TevrinAuthFactory.Issuer, root.GetProperty("issuer").GetString());
-        Assert.Equal(["client_credentials"], root.GetProperty("grant_types_supported").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal(["authorization_code", "client_credentials"], root.GetProperty("grant_types_supported").EnumerateArray().Select(e => e.GetString()).Order(StringComparer.Ordinal));
         Assert.Equal(TevrinAuthFactory.Issuer + "connect/register", root.GetProperty(RegistrationEndpointMetadataHandler.MetadataName).GetString());
         Assert.Equal(TevrinAuthFactory.Issuer + ".well-known/jwks", root.GetProperty("jwks_uri").GetString());
         Assert.Equal(TevrinAuthFactory.Issuer + "connect/token", root.GetProperty("token_endpoint").GetString());
-        foreach (var off in new[] { "authorization_endpoint", "device_authorization_endpoint", "userinfo_endpoint", "end_session_endpoint", "introspection_endpoint", "revocation_endpoint" })
+        foreach (var off in new[] { "device_authorization_endpoint", "userinfo_endpoint", "introspection_endpoint", "revocation_endpoint" })
         {
             Assert.False(root.TryGetProperty(off, out _), off);
         }

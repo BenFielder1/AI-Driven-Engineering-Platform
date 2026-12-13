@@ -11,7 +11,8 @@ namespace Tevrin.Auth.Hardening;
 
 /// <summary>
 /// FR-477: fixed-window limits before authentication: on <c>/connect/token</c> per client IP and per (claimed client
-/// id, IP), 30 a minute each; on <c>/connect/register</c> per IP and per initial access token, 10 an hour each. Both
+/// id, IP), 30 a minute each; on <c>/connect/register</c> per IP and per initial access token, 10 an hour each. FR-531:
+/// token requests naming the web client (code exchanges, all from <c>api</c>) have their own per-IP bucket instead. Both
 /// apply (chained); other paths are unlimited. The per-client token limit counts only authenticated requests
 /// (<see cref="ClientRateLimitHandler"/>), so a caller who only knows a client id can't spend that client's budget.
 /// Behind the platform edge the IP comes from <c>X-Forwarded-For</c> (Tevrin.Hosting). A refused request gets 429 with
@@ -75,7 +76,10 @@ public static partial class AuthRateLimits
         var address = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         if (IsPath(context, TokenPath))
         {
-            return FixedWindow($"token-ip:{address}", settings.TokenPerIpPerMinute, Minute);
+            // FR-531: the web client's code exchanges all come from api's address; they get their own bucket.
+            return IsWebClient(context)
+                ? FixedWindow($"token-web-ip:{address}", settings.WebTokenPerIpPerMinute, Minute)
+                : FixedWindow($"token-ip:{address}", settings.TokenPerIpPerMinute, Minute);
         }
 
         return IsPath(context, RegisterPath)
@@ -85,7 +89,7 @@ public static partial class AuthRateLimits
 
     private static RateLimitPartition<string> ByClient(HttpContext context)
     {
-        if (context.Items[ClientIdItem] is not string client)
+        if (context.Items[ClientIdItem] is not string client || (IsPath(context, TokenPath) && IsWebClient(context)))
         {
             return RateLimitPartition.GetNoLimiter(string.Empty);
         }
@@ -111,6 +115,11 @@ public static partial class AuthRateLimits
 
     private static AuthRateLimitSettings Settings(HttpContext context) =>
         context.RequestServices.GetRequiredService<IOptions<AuthServerOptions>>().Value.RateLimits;
+
+    /// <summary>Whether a token request claims to be the web client (FR-531); its secret is checked by OpenIddict.</summary>
+    private static bool IsWebClient(HttpContext context) =>
+        context.Items[ClientIdItem] is string client
+        && string.Equals(client, context.RequestServices.GetRequiredService<IOptions<AuthServerOptions>>().Value.WebClient.ClientId, StringComparison.Ordinal);
 
     private static bool IsPath(HttpContext context, string path) =>
         context.Request.Path.Equals(path, StringComparison.OrdinalIgnoreCase);

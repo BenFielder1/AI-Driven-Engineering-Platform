@@ -1,15 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { password, registerViaApi, registerViaUi } from './support/api.ts'
+import { registerViaApi } from './support/api.ts'
 
 /**
  * 0.6.0 M40: Home (`/home`) is the signed-in landing page (FR-207, §4.32 routing table), and the shell gained a Home item,
- * the theme and Docs in the user menu (FR-206, FR-204) and palette actions (FR-209). Register is rate limited: every
- * registration goes through support/api.ts's register lock.
+ * the theme and Docs in the user menu (FR-206, FR-204) and palette actions (FR-209). Users are made through the testing
+ * sign-in seam (FR-539).
  */
 
-test('FR207_home: a newly registered user lands on /home and sees the Get set up checklist', async ({ page }) => {
-  await registerViaUi(page, 'home', 'Hana Home')
+test('FR207_home: a newly registered user lands on /home and sees the Get set up checklist', async ({ page, context }) => {
+  await registerViaApi(context, 'home', 'Hana Home')
+  await page.goto('/home')
 
   await expect(page).toHaveURL(/\/home$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Welcome, Hana', exact: true })).toBeVisible()
@@ -25,20 +26,11 @@ test('FR207_home: a newly registered user lands on /home and sees the Get set up
   await expect(recent.getByRole('link', { name: 'Create build project' })).toBeVisible()
 })
 
-test('FR207_home: /home signed out redirects to /login?returnUrl=%2Fhome, and signing in returns there', async ({ page, browser }) => {
-  const setup = await browser.newContext()
-  const user = await registerViaApi(setup, 'home-out', 'Otto Home')
-  await setup.close()
-
+test('FR207_home, FR538: /home signed out goes through /login?returnUrl=%2Fhome to the sign-in start for /home', async ({ page }) => {
+  // The sign-in itself is on the auth host (M110: real flow through auth); here, only where the browser is sent.
+  const started = page.waitForRequest((r) => r.url().endsWith('/api/auth/signin?returnUrl=%2Fhome'))
   await page.goto('/home')
-  await expect(page).toHaveURL(/\/login\?returnUrl=%2Fhome$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Tevrin', exact: true })).toBeVisible()
-
-  await page.getByLabel('Email').fill(user.email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL(/\/home$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Welcome, Otto', exact: true })).toBeVisible()
+  await started
 })
 
 async function openUserMenu(page: Page) {

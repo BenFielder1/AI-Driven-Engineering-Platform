@@ -47,6 +47,7 @@ public static class BitbucketEndpoints
 
         admin.MapPut("/", UpdateAdminBitbucket)
             .WithName("UpdateAdminBitbucketIntegration")
+            .AddEndpointFilter<SignInProviderSyncFilter>() // FR-532: the auth host's "Continue with …" buttons
             .WithSummary("FR-133: save the Bitbucket OAuth consumer's key and secret (encrypted; an omitted secret keeps the saved one). Admins with a browser session only.")
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
             .Produces<AdminBitbucketIntegrationDto>()
@@ -56,6 +57,7 @@ public static class BitbucketEndpoints
 
         admin.MapDelete("/", DeleteAdminBitbucket)
             .WithName("DeleteAdminBitbucketIntegration")
+            .AddEndpointFilter<SignInProviderSyncFilter>() // FR-532: the auth host's "Continue with …" buttons
             .WithSummary("FR-133: remove the saved Bitbucket OAuth consumer. Sign-in and OAuth connect stop being offered and OAuth connections become invalid at their next refresh; API-token connections keep working. Admins with a browser session only.")
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
             .Produces(StatusCodes.Status204NoContent)
@@ -69,7 +71,9 @@ public static class BitbucketEndpoints
 
         auth.MapGet("/start", StartBitbucketOAuth)
             .WithName("StartBitbucketOAuth")
-            .WithSummary("FR-134: redirects to Bitbucket's OAuth authorize page (authorization code; scopes fixed on the consumer; signed single-use state bound to this browser). mode=signin (\"Continue with Bitbucket\", anonymous) or connect (Account → Connections; signed-in browser session). returnUrl is a same-origin path. 404 when no consumer is configured.")
+            .WithSummary("FR-134: redirects to Bitbucket's OAuth authorize page (authorization code; scopes fixed on the consumer; signed single-use state bound to this browser). mode=signin (\"Continue with Bitbucket\", anonymous) or connect (Account → Connections; signed-in browser session). returnUrl is a same-origin path. " +
+                "FR-537: from the auth host's Sign in page, idpBinding (SHA-256 hex of its binding cookie) and returnUrl (its authorize request) are given with mode=signin, and the flow ends with a sign-in ticket at {Auth:Issuer}account/external. " +
+                "FR-538: mode=signin without idpBinding links to a signed-in session as before, or redirects a signed-out browser to /api/auth/signin. 404 when no consumer is configured.")
             .AllowAnonymous()
             .Produces(StatusCodes.Status302Found)
             .ProducesValidationProblem()
@@ -259,10 +263,25 @@ public static class BitbucketEndpoints
         HttpContext http,
         BitbucketSignIn signIn,
         [WireEnum(typeof(GitOAuthMode))] string? mode,
-        [MaxLength(2048)] string? returnUrl,
+        [MaxLength(Platform.Domain.Accounts.SignInTicketRules.MaxReturnUrlLength)] string? returnUrl,
+        [MaxLength(64)] string? idpBinding,
         CancellationToken cancellationToken)
     {
         var oauthMode = mode is null ? GitOAuthMode.Signin : EnumStrings.Parse<GitOAuthMode>(mode);
+        if (idpBinding is not null)
+        {
+            // FR-537: a sign-in from the auth host's Sign in page.
+            if (oauthMode != GitOAuthMode.Signin || IdpHandoff.Binding(idpBinding) is null)
+            {
+                return ApiProblems.Validation(new DomainError(ErrorCodes.Validation, "The request is invalid.") { Details = ["idpBinding: Start from the sign-in page."] });
+            }
+        }
+        else if (oauthMode == GitOAuthMode.Signin && http.User.GetUserId() is null)
+        {
+            // FR-538: signing in starts on the auth host.
+            return TypedResults.Redirect(IdpHandoff.SignInRedirect(returnUrl));
+        }
+
         if (oauthMode == GitOAuthMode.Connect)
         {
             if (http.User.GetUserId() is null)
@@ -276,7 +295,7 @@ public static class BitbucketEndpoints
             }
         }
 
-        var url = await signIn.StartAsync(http, oauthMode, returnUrl, cancellationToken);
+        var url = await signIn.StartAsync(http, oauthMode, returnUrl, cancellationToken, idpBinding);
         return url is null
             ? ApiProblems.NotFound("Bitbucket sign-in isn't configured on this server.")
             : TypedResults.Redirect(url);

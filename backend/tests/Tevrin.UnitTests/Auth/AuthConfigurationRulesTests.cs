@@ -17,6 +17,12 @@ public class AuthConfigurationRulesTests
         ConsumerAudience = "https://api.tevrin.test/",
         SigningCertificates = [.. certificates],
         EncryptionCertificates = [.. certificates],
+        // FR-531: a production web client (the secret and an https redirect URI).
+        WebClient = new WebClientSettings
+        {
+            ClientSecret = "web-client-secret",
+            RedirectUris = ["https://web.tevrin.test/api/auth/oidc/callback"],
+        },
     };
 
     private static CertificateSetting Certificate(bool rsa = true)

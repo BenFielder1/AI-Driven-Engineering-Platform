@@ -8,6 +8,7 @@ import { A11Y_FIXTURE, type A11yFixture } from './support/a11y-fixture.ts'
 import { lifecycleTargets, wizardTo } from './support/a11y-lifecycle-targets.ts'
 import { stackTargets } from './support/a11y-stack-targets.ts'
 import { importTargets } from './support/a11y-import-targets.ts'
+import { signInViaSeam } from './support/api.ts'
 
 /**
  * NFR-A11Y: automated WCAG 2.2 AA checks (axe-core) on the core flows, in the light and the dark theme (the app
@@ -35,17 +36,12 @@ interface Target {
 
 const targets: Target[] = [
   {
-    name: 'login',
-    path: () => '/login',
+    // FR-538: /login redirects to the auth host's sign-in; with ?error= it stays to show the error and Try again. /register
+    // always redirects (axe on the auth host's /account/signin and /account/register is M110's spec).
+    name: 'login error',
+    path: () => '/login?error=SIGN_IN_FAILED',
     signedIn: false,
-    ready: (p) => p.getByRole('heading', { level: 1, name: 'Sign in to Tevrin' }),
-  },
-  {
-    // FR-223: the split-screen sign-up page (the intro panel shows from lg up; Desktop Chrome is 1280 px wide).
-    name: 'register',
-    path: () => '/register',
-    signedIn: false,
-    ready: (p) => p.getByRole('heading', { level: 1, name: 'Create your Tevrin account' }),
+    ready: (p) => p.getByRole('button', { name: 'Try again' }),
   },
   // FR-210, SPEC §8: every marketing page (shell, header, footer), signed out, in light and dark.
   ...(
@@ -452,9 +448,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.skip(!email || !adminPassword, 'needs E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD (an Admin account on the target)')
     const context = await browser.newContext({ colorScheme })
     try {
-      const login = await context.request.post('/api/auth/login', { data: { email, password: adminPassword } })
-      // Login answers 204 No Content (cookie only); accept any 2xx.
-      expect(login.ok(), `${String(login.status())} ${await login.text()}`).toBe(true)
+      // FR-539: the testing seam signs in as the existing Admin (the password sign-in is on the auth host now).
+      await signInViaSeam(context, email ?? '', { password: adminPassword })
       const page = await context.newPage()
       await page.goto('/admin/integrations')
       await expect(page.getByRole('heading', { level: 2, name: 'Integrations', exact: true })).toBeVisible({ timeout: 20_000 })

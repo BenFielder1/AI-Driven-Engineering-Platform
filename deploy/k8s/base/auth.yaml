@@ -48,8 +48,8 @@ spec:
             - name: http
               containerPort: 8080
           # Only what the auth host needs: auth-config (non-secret), auth-secrets (the certificates; read by auth only,
-          # never by api) and the connection string from app-secrets by name. Not envFrom app-secrets: the LLM, Git host
-          # and SMTP secrets stay on api.
+          # never by api), and the connection string and the web client secret from app-secrets by name. Not envFrom
+          # app-secrets: the LLM, Git host and SMTP secrets stay on api.
           envFrom:
             - configMapRef:
                 name: auth-config
@@ -65,6 +65,11 @@ spec:
             - name: ConnectionStrings__Tevrin
               valueFrom:
                 secretKeyRef: { name: app-secrets, key: ConnectionStrings__Tevrin }
+            # FR-531, FR-540: the tevrin-web client's secret, the same value api reads (envFrom app-secrets). Required
+            # outside Development; deploy-local.sh generates it in secrets.env.
+            - name: Auth__WebClient__ClientSecret
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: Auth__WebClient__ClientSecret }
           startupProbe:
             httpGet: { path: /health/live, port: http }
             periodSeconds: 2
@@ -93,7 +98,8 @@ spec:
         - name: tmp
           emptyDir: { sizeLimit: 64Mi }
 ---
-# Non-secret settings of the auth host. The overlay sets the public URLs (Auth__Issuer, Auth__ConsumerAudience).
+# Non-secret settings of the auth host. The overlay sets the public URLs (Auth__Issuer, Auth__ConsumerAudience) and the
+# web client's redirect URIs (FR-531, FR-540).
 apiVersion: v1
 kind: ConfigMap
 metadata:

@@ -13,7 +13,7 @@ namespace Tevrin.Auth.Hardening;
 /// against its own IP and (client id, IP) limits, <see cref="AuthRateLimits"/>). Runs right after OpenIddict's client
 /// authentication; over the limit it answers 429 itself and ends the request.
 /// </summary>
-public sealed class ClientRateLimitHandler(ClientTokenRateLimiter limiter) : IOpenIddictServerHandler<ValidateTokenRequestContext>
+public sealed class ClientRateLimitHandler(ClientTokenRateLimiter limiter, IOptions<AuthServerOptions> options) : IOpenIddictServerHandler<ValidateTokenRequestContext>
 {
     public static OpenIddictServerHandlerDescriptor Descriptor { get; } =
         OpenIddictServerHandlerDescriptor.CreateBuilder<ValidateTokenRequestContext>()
@@ -25,7 +25,10 @@ public sealed class ClientRateLimitHandler(ClientTokenRateLimiter limiter) : IOp
     public async ValueTask HandleAsync(ValidateTokenRequestContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (string.IsNullOrEmpty(context.ClientId) || context.Transaction.GetHttpRequest() is not { } request)
+        // FR-531: the web client (every sign-in's code exchange) isn't one app's budget; AuthRateLimits gives it its own.
+        if (string.IsNullOrEmpty(context.ClientId)
+            || string.Equals(context.ClientId, options.Value.WebClient.ClientId, StringComparison.Ordinal)
+            || context.Transaction.GetHttpRequest() is not { } request)
         {
             return;
         }

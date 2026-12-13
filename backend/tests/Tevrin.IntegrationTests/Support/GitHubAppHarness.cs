@@ -217,6 +217,12 @@ public sealed class GitHubAppHarness : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(session);
         var ct = TestContext.Current.CancellationToken;
+        if (session.User is null && (startPath == "/api/auth/github" || startPath.StartsWith("/api/auth/github?", StringComparison.Ordinal)))
+        {
+            // FR-537: a signed-out browser's sign-in starts from the auth host's Sign in page and ends with a ticket.
+            startPath += (startPath.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "idpBinding=" + IdpTickets.BindingHash;
+        }
+
         var start = await session.Client.GetAsync(new Uri(startPath, UriKind.Relative), ct);
         Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
         var authorize = start.Headers.Location!;

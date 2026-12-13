@@ -12,6 +12,17 @@ data:
   App__AuthBaseUrl: "http://localhost:8081"
   # §9.5: the consumer API's base URL, also shown in snippets (consumer-api on localhost:8082, 1.0.0 PR 6).
   App__ConsumerBaseUrl: "http://localhost:8082"
+  # FR-535, FR-540: api is the OIDC client tevrin-web of the auth host. The issuer is exactly auth's (auth-config-local.yaml),
+  # the URL browsers are sent to. Inside the pod localhost is the pod itself, so the discovery document, the keys and the
+  # code exchange go to the auth Service on the namespace network instead (D-1.0.0-63; same as consumer-config-local.yaml).
+  # The client secret is Auth__WebClient__ClientSecret in secrets.env (app-secrets). Only api reads these four (web and
+  # the migration Job ignore them).
+  Auth__Issuer: "http://localhost:8081/"
+  Auth__MetadataAddress: "http://auth:8081/.well-known/openid-configuration"
+  # Local only, as on auth and consumer-api: Production here, but a loopback http issuer and http metadata on the cluster
+  # network (both default false). Never set on Railway or in CI.
+  Auth__AllowLoopbackHttp: "true"
+  Auth__AllowHttpMetadata: "true"
   # §9 / §4.15: deployments use Vercel by default (Deployments__Provider=Vercel, Deployments__AllowFake=false, from
   # appsettings.json). Local import is off (Git__Local__ImportRoot unset). The E2E variant (overlays/local-e2e,
   # `deploy-local.sh --e2e`) switches both to Fake / /data/import. Trackers__Provider stays unset here (real Jira,

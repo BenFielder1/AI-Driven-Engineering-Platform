@@ -32,6 +32,7 @@ public sealed partial class GitLabSignIn(
     GitLabConnectionService connections,
     UserManager<AppUser> users,
     AccountService accounts,
+    IdpHandoff handoff,
     IOptions<TevrinAuthOptions> authOptions,
     TimeProvider time,
     ILogger<GitLabSignIn> logger)
@@ -49,7 +50,9 @@ public sealed partial class GitLabSignIn(
     /// <c>error=GIT_AUTH_FAILED&amp;reason=busy</c> instead. <c>null</c> when the instance doesn't exist, is disabled, or has no
     /// OAuth application (<c>NOT_FOUND</c>).
     /// </summary>
-    public async Task<string?> StartAsync(HttpContext http, Guid? instanceId, GitOAuthMode mode, string? returnUrl, CancellationToken cancellationToken)
+    /// <remarks>FR-537: with <paramref name="idpBinding"/> (a sign-in from the auth host's Sign in page) the flow ends with a
+    /// sign-in ticket, and <paramref name="returnUrl"/> is kept only when it is the auth host's authorize request.</remarks>
+    public async Task<string?> StartAsync(HttpContext http, Guid? instanceId, GitOAuthMode mode, string? returnUrl, CancellationToken cancellationToken, string? idpBinding = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         var instance = await connections.UsableInstanceAsync(instanceId, cancellationToken);
@@ -59,8 +62,10 @@ public sealed partial class GitLabSignIn(
         }
 
         var userId = mode == GitOAuthMode.Connect ? http.User.GetUserId() : null;
-        var safeReturnUrl = ReturnUrls.Sanitize(returnUrl);
-        if (states.Issue(instance.Id, mode, safeReturnUrl, userId) is not { } issued)
+        var safeReturnUrl = idpBinding is not null
+            ? (Platform.Domain.Accounts.SignInTicketRules.IsAuthorizeReturnUrl(returnUrl) ? returnUrl! : string.Empty)
+            : ReturnUrls.Sanitize(returnUrl);
+        if (states.Issue(instance.Id, mode, safeReturnUrl, userId, idpBinding) is not { } issued)
         {
             LogFailed(logger, Busy);
             return FailureUrl(mode, safeReturnUrl, Busy);
@@ -126,7 +131,9 @@ public sealed partial class GitLabSignIn(
                 ? email.Trim()
                 : null;
         var linkedUserId = await LinkedUserAsync(instance.Id, gitlabUser.ExternalId, cancellationToken);
-        var currentUserId = http.User.GetUserId();
+        // FR-537: a sign-in from the auth host ignores a session on this API.
+        var currentUserId = flow.IdpBinding is null ? http.User.GetUserId() : null;
+        var idp = Platform.Domain.Accounts.SignInTicketRules.GitLabIdp(instance.Id);
         var emailOwner = verifiedEmail is null || linkedUserId is not null ? null : await users.FindByEmailAsync(verifiedEmail);
         var decision = GitSignInRules.Decide(flow.Mode, flow.StartedByUserId, currentUserId, linkedUserId, verifiedEmail, emailOwner?.Id);
 
@@ -145,6 +152,12 @@ public sealed partial class GitLabSignIn(
                     if (linked is not null)
                     {
                         return FailureUrl(flow, linked);
+                    }
+
+                    if (flow.IdpBinding is { } binding)
+                    {
+                        LogSignedIn(logger, user.Id, instance.Id);
+                        return await handoff.SignInAsync(user.Id, idp, binding, flow.ReturnUrl, cancellationToken);
                     }
 
                     if (decision.Action == GitSignInAction.SignInLinked && currentUserId != user.Id)
@@ -190,6 +203,11 @@ public sealed partial class GitLabSignIn(
                     }
 
                     LogCreated(logger, user.Id, user.SystemRole, instance.Id);
+                    if (flow.IdpBinding is { } binding)
+                    {
+                        return await handoff.SignInAsync(user.Id, idp, binding, flow.ReturnUrl, cancellationToken);
+                    }
+
                     await accounts.SignInAsync(http, user);
                     return SuccessUrl(flow);
                 }
@@ -199,7 +217,9 @@ public sealed partial class GitLabSignIn(
                     var (cookie, link) = pendingLinks.Add(instance, decision.UserId!.Value, verifiedEmail!, gitlabUser, tokens);
                     http.Response.Cookies.Append(GitLabPendingLinks.CookieName, cookie, CookieOptions(http, GitLabPendingLinks.Lifetime));
                     LogLinkPending(logger, link.Id, instance.Id);
-                    return GitOAuthRedirects.LinkUrl("gitlab", flow.ReturnUrl);
+                    return flow.IdpBinding is { } binding
+                        ? await handoff.LinkAsync(decision.UserId!.Value, idp, gitlabUser.ExternalId, binding, flow.ReturnUrl, cancellationToken)
+                        : GitOAuthRedirects.LinkUrl("gitlab", flow.ReturnUrl);
                 }
 
             default:
@@ -250,6 +270,36 @@ public sealed partial class GitLabSignIn(
 
         LogLinkConfirmed(logger, userId, link.Instance.Id);
         return Result.Success();
+    }
+
+    /// <summary>
+    /// FR-537, §4.125 link completion: the ticket's account confirmed on the auth host (which added the GitLab login); saves the
+    /// connection held in this browser's pending link cookie, when it is for the same account, instance and GitLab identity.
+    /// </summary>
+    public async Task<bool> CompleteIdpLinkAsync(HttpContext http, SignInTicket ticket, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(ticket);
+        var cookie = http.Request.Cookies[GitLabPendingLinks.CookieName];
+        var link = pendingLinks.Find(cookie);
+        if (link is null
+            || Platform.Domain.Accounts.SignInTicketRules.GitLabInstanceOf(ticket.Idp) != link.Instance.Id
+            || !Platform.Domain.Accounts.SignInTicketRules.CanCompleteLink(
+                ticket.Purpose, ticket.ConfirmedAt, ticket.ExpiresAt, ticket.UserId, ticket.ProviderKey, link.OfferedToUserId, link.User.ExternalId, time.GetUtcNow()))
+        {
+            return false;
+        }
+
+        pendingLinks.Take(cookie);
+        http.Response.Cookies.Delete(GitLabPendingLinks.CookieName, CookieOptions(http, TimeSpan.Zero));
+        if (await LinkAndConnectAsync(ticket.UserId, link.Instance, link.User, link.Tokens, cancellationToken) is { } failure)
+        {
+            LogFailed(logger, failure);
+            return false;
+        }
+
+        LogLinkConfirmed(logger, ticket.UserId, link.Instance.Id);
+        return true;
     }
 
     /// <summary>Drops this browser's pending link (the user declined).</summary>
@@ -320,7 +370,9 @@ public sealed partial class GitLabSignIn(
 
     /// <summary>Connect returns to its page; sign-in (or an unknown flow) to the login page.</summary>
     private static string FailureUrl(GitLabOAuthFlow? flow, string reason) =>
-        flow is null ? FailureUrl(GitOAuthMode.Signin, LoginPath, reason) : FailureUrl(flow.Mode, flow.ReturnUrl, reason);
+        flow is null ? FailureUrl(GitOAuthMode.Signin, LoginPath, reason)
+        : flow.IdpBinding is not null ? WebSignInRules.FailureUrl // FR-537: a sign-in from the auth host
+        : FailureUrl(flow.Mode, flow.ReturnUrl, reason);
 
     private static string FailureUrl(GitOAuthMode mode, string returnUrl, string reason) =>
         GitOAuthRedirects.FailureUrl("gitlab", mode, returnUrl, reason);
