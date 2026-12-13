@@ -1,20 +1,22 @@
 ---
 title: Content studio pack
-parent: Guides
-nav_order: 15
+parent: Official packs
+nav_order: 4
+redirect_from:
+  - /guides/content-studio-pack/
 ---
 
 # Content studio pack
 
-The content studio pack (`studio`) runs on the [pipeline engine](pipelines-and-packs.md). It turns a content brief and the sources you paste into a YouTube script, with three title and thumbnail concepts and a production pack for you to review. Every factual line in the script must trace back to a verbatim quote of one of your sources.
+The content studio pack (`studio`) runs on the [pipeline engine](../guides/pipelines-and-packs.md). It turns a content brief and the sources you paste into a YouTube script, with three title and thumbnail concepts and a production pack for you to review. Every factual line in the script must trace back to a verbatim quote of one of your sources.
 
 **Tevrin never publishes anything, and it never fetches anything. You publish each video yourself.** The pack has no YouTube upload, no web search and no URL fetching. It registers no tools and no external handlers, and no stage lists `tools:`. Research comes only from the source texts you paste into the brief.
 
-**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](integrate-a-workflow.md).
+**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](../guides/integrate-a-workflow.md).
 
 ## The pipeline: `content-studio`
 
-**Rules and compiled code.** In 1.0.0 one item became a [rule](rules-and-formulas.md): `brief-limits`, a check in `backend/src/Tevrin.Pack.Studio/Rules/brief-limits.rule.yaml`. `content-studio` is now version 2 and names it directly. A run pinned to the 0.9.0 definition (version 1) uses the old `studio.brief-limits` name, which resolves through an alias to the rule, with the same findings. The other items (`repeat-topic`, `research-grounding`, `script-traceability`, `package-rules` and `render`) are still compiled guards and handlers, unchanged.
+**Rules and compiled code.** In 1.0.0 one item became a [rule](../guides/rules-and-formulas.md): `brief-limits`, a check in `backend/src/Tevrin.Pack.Studio/Rules/brief-limits.rule.yaml`. `content-studio` is now version 2 and names it directly. A run pinned to the 0.9.0 definition (version 1) uses the old `studio.brief-limits` name, which resolves through an alias to the rule, with the same findings. The other items (`repeat-topic`, `research-grounding`, `script-traceability`, `package-rules` and `render`) are still compiled guards and handlers, unchanged.
 
 One run makes one video. A project can have many runs at once (`concurrency: { runs: many }`). A run starts by hand or from a signed webhook whose body is the `content_brief`. The approval modes are `strict` and `advisory` (the default).
 
@@ -59,7 +61,7 @@ curl -X POST "$TEVRIN/api/projects/$PID/pipelines/content-studio/artifacts/chann
 curl -X POST "$TEVRIN/api/projects/$PID/pipelines/content-studio/artifacts/channel_profile/versions/1/lock"
 ```
 
-A Contributor adds versions and an Owner locks them, from the API or the **Project artifacts** page of the engine project. Add your credentials to each call, as in the [Triggers and webhooks](triggers-and-webhooks.md) guide.
+A Contributor adds versions and an Owner locks them, from the API or the **Project artifacts** page of the engine project. Add your credentials to each call, as in the [Triggers and webhooks](../guides/triggers-and-webhooks.md) guide.
 
 ### Input (you give this to a run)
 
@@ -256,7 +258,7 @@ curl -X POST "$TEVRIN/api/projects/$PID/pipeline-webhooks" \
   -d '{ "pipelineId": "content-studio" }'
 ```
 
-The response has `url`, `id` and `secret`. **The secret is shown once.** The body you post is the `content_brief` JSON, and each call starts its own run. Sign the exact raw body: the `X-Tevrin-Signature` header is `t=<unix seconds>,v1=<hex>`, where the hex is `HMAC-SHA256(secret, "<t>.<raw body>")`, and send a unique `X-Tevrin-Delivery` UUID. The full rules are in [Triggers and webhooks](triggers-and-webhooks.md).
+The response has `url`, `id` and `secret`. **The secret is shown once.** The body you post is the `content_brief` JSON, and each call starts its own run. Sign the exact raw body: the `X-Tevrin-Signature` header is `t=<unix seconds>,v1=<hex>`, where the hex is `HMAC-SHA256(secret, "<t>.<raw body>")`, and send a unique `X-Tevrin-Delivery` UUID. The full rules are in [Triggers and webhooks](../guides/triggers-and-webhooks.md).
 
 ```bash
 SECRET='whsec_...'

@@ -1,20 +1,22 @@
 ---
 title: Market research desk pack
-parent: Guides
-nav_order: 17
+parent: Official packs
+nav_order: 6
+redirect_from:
+  - /guides/market-research-desk-pack/
 ---
 
 # Market research desk pack
 
-The market research desk pack (`markets`) runs on the [pipeline engine](pipelines-and-packs.md). Give it a US stock or ETF and the news you want weighed. A scanner frames the setup, a bull and a bear analyst write their cases without seeing each other, then each rebuts the other. A portfolio manager proposes a paper decision within your desk's risk limits, a risk manager can veto it, and in strict mode you review it. Once the run completes, Tevrin grades the decision against the prices that follow, and a post-mortem turns what it learns into lessons for the next runs.
+The market research desk pack (`markets`) runs on the [pipeline engine](../guides/pipelines-and-packs.md). Give it a US stock or ETF and the news you want weighed. A scanner frames the setup, a bull and a bear analyst write their cases without seeing each other, then each rebuts the other. A portfolio manager proposes a paper decision within your desk's risk limits, a risk manager can veto it, and in strict mode you review it. Once the run completes, Tevrin grades the decision against the prices that follow, and a post-mortem turns what it learns into lessons for the next runs.
 
 **Decisions are paper records. Nothing is traded, and nothing here is financial advice.** There is no order, position or account code anywhere in Tevrin. The pack registers no tools and no external handlers, no stage lists `tools:`, and the Alpaca adapter only reads market data.
 
-**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](integrate-a-workflow.md).
+**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](../guides/integrate-a-workflow.md).
 
 ## The pipeline
 
-**Rules and compiled code.** In 1.0.0 two items became [rules](rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Markets/Rules/`. `market-research` is now version 2 and names them directly.
+**Rules and compiled code.** In 1.0.0 two items became [rules](../guides/rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Markets/Rules/`. `market-research` is now version 2 and names them directly.
 
 | Item | Now | Kind | File |
 | --- | --- | --- | --- |
@@ -181,7 +183,7 @@ A success is 201 with the run. Errors: 400 `INPUT_INVALID` (the request fails it
 
 ### From a signed webhook
 
-An Owner creates a webhook with `{ "pipelineId": "market-research" }` on `POST /api/projects/$PID/pipeline-webhooks`. The body you post is the `research_request` JSON, signed as in [Triggers and webhooks](triggers-and-webhooks.md), and each call starts its own run (202 with `{ runId }`).
+An Owner creates a webhook with `{ "pipelineId": "market-research" }` on `POST /api/projects/$PID/pipeline-webhooks`. The body you post is the `research_request` JSON, signed as in [Triggers and webhooks](../guides/triggers-and-webhooks.md), and each call starts its own run (202 with `{ runId }`).
 
 ## The data source
 

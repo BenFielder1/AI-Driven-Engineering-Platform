@@ -1,0 +1,9 @@
+# FR-550: deliberate mentions of retired terms in current docs pages, for scripts/ci/check-docs-terms.mjs.
+#
+# Format, one entry per line:   <path relative to docs/> | <the exact line, trimmed>
+# A line that is blank or starts with # is ignored. Put a # comment with the reason above each entry.
+# An entry that no longer matches a line fails the check, so remove it when the page changes.
+
+# The reference pages state that the old password endpoints were removed in 1.0.0 (FR-538).
+reference/api-and-contract.md | The web app's sign-in routes in `api` are `GET /api/auth/signin`, `GET /api/auth/oidc/callback` and `POST /api/auth/logout` (200 with `{ endSessionUrl }`). `POST /api/auth/login` and `POST /api/auth/register` were removed in 1.0.0, a recorded breaking change. See [Architecture](architecture.md#web-sign-in).
+reference/architecture.md | - **Retired.** `POST /api/auth/login` and `POST /api/auth/register` no longer exist. `/login` and `/register` in the web app only redirect to the flow above.

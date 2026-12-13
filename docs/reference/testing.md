@@ -10,7 +10,7 @@ nav_order: 4
 | --- | --- | --- |
 | Backend unit + integration | `cd backend && dotnet test` | Integration tests use Testcontainers, so Docker must run |
 | Frontend unit | `cd frontend && npm test` | Vitest, Testing Library, MSW |
-| E2E | `cd frontend && npm run test:e2e` | Playwright. Default `BASE_URL` is `http://localhost:3000`; its `webServer` starts `npm run dev` unless `BASE_URL` is set |
+| E2E | `cd frontend && npm run test:e2e` | Playwright. Needs `auth` running (see below). Default `BASE_URL` is `http://localhost:3000`; its `webServer` starts `npm run dev` unless `BASE_URL` is set |
 | E2E on Kubernetes | `BASE_URL=http://localhost:8080 npm run test:e2e` | Needs a deployed app |
 | One browser | `npx playwright test --project=chromium` | Projects: `chromium`, `firefox`, `webkit`, `msedge` (only if Edge is installed or `E2E_MSEDGE=1`), `a11y-setup`, `a11y` |
 | Cross-browser | `BASE_URL=http://localhost:8080 npx playwright test --project=firefox --workers=1` | Also `webkit`, `msedge`. Runs the smoke, auth, lifecycle and permissions specs. Use `--workers=1`: registrations are limited to 5 per minute per IP |
@@ -36,3 +36,17 @@ Commit both generated outputs. There is no generated route tree: Next.js discove
 ## The full gate
 
 CI runs the gate on every push to `main` and `build/**` and on pull requests. See [CI and the commit gate](../operations/ci.md) for the command and the rules around it.
+
+## Sign-in in tests (1.0.0)
+
+The web app signs in only through the auth host, so tests that need a signed-in user run `auth` too.
+
+| Suite | How sign-in works |
+| --- | --- |
+| Integration tests | Run the `api` and `auth` factories on one database, and drive the browser flow with clients that keep cookies. They cover registration, sign-in and sign-out, a returning session, `prompt=create`, a wrong password and lockout, a tampered `state`, a reused code, a wrong `redirect_uri`, a missing PKCE verifier, a developer app trying the code flow, the first account becoming Admin, and every sign-in ticket case. Other integration tests sign in through the seam below (`ApiSession`) |
+| E2E | CI's E2E job starts `auth` on port 5081 next to `api` and the web server. Specs sign in through the seam. One spec registers, signs in and signs out through the `auth` pages, and axe scans `/account/signin` and `/account/register` |
+| Local E2E | `BASE_URL=http://localhost:8080` against `deploy-local.sh --e2e`, which runs `auth` on `localhost:8081` |
+
+**The sign-in seam.** `POST /api/testing/sign-in` signs a test user in without the auth pages. It exists only in the `Testing` environment, or in Development when `Testing__SignInSeam=true` (the E2E mode). `api` exits at start-up if that flag is on in any other environment, so it can't reach a real deployment. The route isn't in `api.json`. Never set the flag outside tests.
+
+For a dev-loop E2E run, start `api` with `Testing__SignInSeam=true` as well as the E2E settings above, and start `auth` (`dotnet run --project backend/src/Tevrin.Auth`).

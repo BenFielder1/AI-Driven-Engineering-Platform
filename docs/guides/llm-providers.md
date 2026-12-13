@@ -1,7 +1,7 @@
 ---
 title: LLM providers
 parent: Guides
-nav_order: 5
+nav_order: 14
 ---
 
 # LLM providers

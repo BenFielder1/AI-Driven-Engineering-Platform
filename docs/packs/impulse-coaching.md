@@ -1,14 +1,16 @@
 ---
 title: Impulse coaching pack
-parent: Guides
-nav_order: 12
+parent: Official packs
+nav_order: 2
+redirect_from:
+  - /guides/impulse-coaching-pack/
 ---
 
 # Impulse coaching pack
 
-The Impulse coaching pack (`coach`) is the second pack on the [pipeline engine](pipelines-and-packs.md). It turns an athlete's session log into a reviewed training plan and a message from the coach. It adds no engine code: everything here is a definition, schemas, prompts and one guard.
+The Impulse coaching pack (`coach`) is the second pack on the [pipeline engine](../guides/pipelines-and-packs.md). It turns an athlete's session log into a reviewed training plan and a message from the coach. It adds no engine code: everything here is a definition, schemas, prompts and one guard.
 
-**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](integrate-a-workflow.md).
+**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](../guides/integrate-a-workflow.md).
 
 ## The pipeline
 
@@ -21,7 +23,7 @@ The pipeline is `impulse-coach`. The engine controls it, and it has four stages.
 | `review` | The `plan_approval` gate. A person approves the plan | `plan_draft` | none |
 | `write` | Agent `coach-voice` writes the message | `plan_draft` | `coach_message` |
 
-**Inputs.** The guard `coach.velocity-load-rules` stays compiled code, not a rule: grouping sessions into weeks needs more than a formula can hold. From `impulse-coach` version 2 it reads its inputs through [declared inputs](rules-and-formulas.md#declared-inputs): the pinned `athlete_profile` and every version of `session_log`. Its findings are unchanged. A run pinned to version 1 reads them as before.
+**Inputs.** The guard `coach.velocity-load-rules` stays compiled code, not a rule: grouping sessions into weeks needs more than a formula can hold. From `impulse-coach` version 2 it reads its inputs through [declared inputs](../guides/rules-and-formulas.md#declared-inputs): the pinned `athlete_profile` and every version of `session_log`. Its findings are unchanged. A run pinned to version 1 reads them as before.
 
 **Guard and retries.** If the guard finds a broken rule, the planner runs again with the findings as feedback. It gets up to 3 attempts. If the third still fails, the run raises one `escalation` gate and `write` doesn't run.
 
@@ -33,7 +35,7 @@ The pipeline is `impulse-coach`. The engine controls it, and it has four stages.
 - by a signed webhook whose body is the `session_log`;
 - by a schedule, for example a weekly plan.
 
-A webhook call or schedule fire while a run is active is skipped. [Triggers and webhooks](triggers-and-webhooks.md) covers run control, schedules and signing in full.
+A webhook call or schedule fire while a run is active is skipped. [Triggers and webhooks](../guides/triggers-and-webhooks.md) covers run control, schedules and signing in full.
 
 ## Artifacts and schemas
 

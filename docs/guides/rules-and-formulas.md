@@ -1,7 +1,7 @@
 ---
 title: Rules and formulas
 parent: Guides
-nav_order: 18
+nav_order: 2
 ---
 
 {% raw %}

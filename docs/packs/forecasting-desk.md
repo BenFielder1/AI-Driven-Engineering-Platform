@@ -1,22 +1,24 @@
 ---
 title: Forecasting desk pack
-parent: Guides
-nav_order: 16
+parent: Official packs
+nav_order: 5
+redirect_from:
+  - /guides/forecasting-desk-pack/
 ---
 
 # Forecasting desk pack
 
-The forecasting desk pack (`forecasting`) runs on the [pipeline engine](pipelines-and-packs.md). Give it a binary Polymarket market and the news you want weighed, and three forecasters estimate the chance it resolves Yes, without seeing the market's price or each other. The desk combines them, compares the result with the market, and writes a brief. Once the market settles, Tevrin scores every forecaster, the desk and the market itself, and a calibration report shows how well the desk does over time.
+The forecasting desk pack (`forecasting`) runs on the [pipeline engine](../guides/pipelines-and-packs.md). Give it a binary Polymarket market and the news you want weighed, and three forecasters estimate the chance it resolves Yes, without seeing the market's price or each other. The desk combines them, compares the result with the market, and writes a brief. Once the market settles, Tevrin scores every forecaster, the desk and the market itself, and a calibration report shows how well the desk does over time.
 
 **The desk only reads public market data, and it never bets.** There is no order, wallet, position or account code anywhere in Tevrin. The pack registers no tools and no external handlers, and no stage lists `tools:`. Its forecasts are paper records, not financial advice.
 
-**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](integrate-a-workflow.md).
+**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](../guides/integrate-a-workflow.md).
 
 ## The pipelines
 
 ### `forecast`
 
-**Rules and compiled code.** In 1.0.0 three items became [rules](rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Forecasting/Rules/`. `forecast` is now version 2 and names them directly. `forecast-calibration` is unchanged (version 1).
+**Rules and compiled code.** In 1.0.0 three items became [rules](../guides/rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Forecasting/Rules/`. `forecast` is now version 2 and names them directly. `forecast-calibration` is unchanged (version 1).
 
 | Item | Now | Kind | File |
 | --- | --- | --- | --- |
@@ -216,7 +218,7 @@ curl -X POST "$TEVRIN/api/projects/$PID/pipeline-webhooks" \
   -d '{ "pipelineId": "forecast" }'
 ```
 
-The response has `url`, `id` and `secret`. **The secret is shown once.** The body you post is the `forecast_request` JSON, and each call starts its own run. Sign the exact raw body: the `X-Tevrin-Signature` header is `t=<unix seconds>,v1=<hex>`, where the hex is `HMAC-SHA256(secret, "<t>.<raw body>")`, and send a unique `X-Tevrin-Delivery` UUID. The full rules are in [Triggers and webhooks](triggers-and-webhooks.md).
+The response has `url`, `id` and `secret`. **The secret is shown once.** The body you post is the `forecast_request` JSON, and each call starts its own run. Sign the exact raw body: the `X-Tevrin-Signature` header is `t=<unix seconds>,v1=<hex>`, where the hex is `HMAC-SHA256(secret, "<t>.<raw body>")`, and send a unique `X-Tevrin-Delivery` UUID. The full rules are in [Triggers and webhooks](../guides/triggers-and-webhooks.md).
 
 ```bash
 SECRET='whsec_...'
@@ -241,7 +243,7 @@ curl -X POST "$TEVRIN/api/projects/$PID/pipeline-schedules" \
   -d '{ "pipelineId": "forecast-calibration", "cron": "0 9 * * 1", "timezone": "Europe/London" }'
 ```
 
-See [Triggers and webhooks](triggers-and-webhooks.md) for the schedule rules.
+See [Triggers and webhooks](../guides/triggers-and-webhooks.md) for the schedule rules.
 
 ## The data source
 

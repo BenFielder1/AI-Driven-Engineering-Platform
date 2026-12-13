@@ -1,14 +1,14 @@
 ---
 title: Triggers and webhooks
 parent: Guides
-nav_order: 13
+nav_order: 3
 ---
 
 # Triggers and webhooks
 
-Since 0.8.0 the engine can drive a pipeline's runs itself. You start a run by hand, on a schedule or from another system through a signed webhook. This guide covers run control, schedules and webhooks. For the definition syntax, see [Pipelines and packs](pipelines-and-packs.md). For a worked example, see the [Impulse coaching pack](impulse-coaching-pack.md).
+Since 0.8.0 the engine can drive a pipeline's runs itself. You start a run by hand, on a schedule or from another system through a signed webhook. This guide covers run control, schedules and webhooks. For the definition syntax, see [Pipelines and packs](pipelines-and-packs.md). For a worked example, see the [Impulse coaching pack](../packs/impulse-coaching.md).
 
-Run control applies to **engine-controlled** pipelines, such as `impulse-coach`. The SDLC is host-controlled: its runs still move through the project pages, and these endpoints refuse it with 409 `RUN_CONTROLLED_BY_HOST`.
+Run control applies to **engine-controlled** pipelines, such as `impulse-coach`. The SDLC is host-controlled: its runs still move through the build project's pages, and these endpoints refuse it with 409 `RUN_CONTROLLED_BY_HOST`.
 
 The examples assume `$TEVRIN` is your base URL and `$PID` is the project id. Add your sign-in credentials (a session or an API token) to each call.
 

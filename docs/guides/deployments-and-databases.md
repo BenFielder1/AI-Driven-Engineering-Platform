@@ -1,7 +1,7 @@
 ---
 title: Deployments and databases
 parent: Guides
-nav_order: 8
+nav_order: 13
 ---
 
 # Deployments and databases

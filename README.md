@@ -114,7 +114,8 @@ STACK.md · CLAUDE.md
 | --- | --- |
 | [Overview](docs/index.md) | What Tevrin is and where to start |
 | [Getting started](docs/getting-started/index.md) | Prerequisites, dev loop, your first project |
-| [Guides](docs/guides/index.md) | Connections, LLM providers, trackers, stacks, deployments, notifications, packs, building and publishing a pack, integrating a workflow |
+| [Guides](docs/guides/index.md) | Tevrin Engine (building, publishing and integrating a pack), Tevrin Build (Git hosts, trackers, stacks, deployments), and the shared LLM providers and notifications |
+| [Official packs](docs/packs/index.md) | The five ready-made workflows: Impulse coaching, job applications, content studio, forecasting desk and market research desk |
 | [Operations](docs/operations/index.md) | Local Kubernetes, Railway, the auth and consumer hosts, upgrading to 1.0.0, CI |
 | [Reference](docs/reference/index.md) | Configuration, API, consumer API, OAuth, architecture, testing, error codes, repo layout, the retired CLI |
 | [History](docs/history/index.md) | Specs and build logs for versions 0.1.0 to 0.9.0 |

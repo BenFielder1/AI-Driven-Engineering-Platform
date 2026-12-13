@@ -1,7 +1,7 @@
 ---
 title: Build a pack
 parent: Guides
-nav_order: 19
+nav_order: 1
 ---
 
 # Build a pack
@@ -101,7 +101,7 @@ Going over a limit gives 409 `LIMIT_EXCEEDED` and names it.
 
 ## Run and review
 
-Pick a pipeline on **Runs** and select **Start run**. A Contributor can run any valid pipeline of the draft pack. Each run is pinned to a snapshot of the pack, so editing a prompt later never changes a run that has started, and the next run uses the new one.
+Pick a pipeline on **Runs** and select **Start run**. A Contributor can run any valid pipeline of the draft pack. An input whose artefact template is `markdown` opens as a Markdown editor, labelled "<Title> (Markdown)": type or paste text, or choose **Upload a Markdown file** (`.md`, `.markdown` or `.txt`). A `json` input keeps its form or JSON editor. Each run is pinned to a snapshot of the pack, so editing a prompt later never changes a run that has started, and the next run uses the new one.
 
 On the **Runs** page:
 

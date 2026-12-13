@@ -1,22 +1,24 @@
 ---
 title: Job applications pack
-parent: Guides
-nav_order: 14
+parent: Official packs
+nav_order: 3
+redirect_from:
+  - /guides/job-applications-pack/
 ---
 
 # Job applications pack
 
-The job applications pack (`careers`) is the third pack on the [pipeline engine](pipelines-and-packs.md). It takes one job posting and produces a tailored CV and cover letter for you to review. Every claim in them must trace back to your own master CV.
+The job applications pack (`careers`) is the third pack on the [pipeline engine](../guides/pipelines-and-packs.md). It takes one job posting and produces a tailored CV and cover letter for you to review. Every claim in them must trace back to your own master CV.
 
 **Tevrin never sends anything. You send each application yourself.** The pack has no email, no portal submission and no external tracker. It registers no tools and no external handlers, and no stage in either pipeline lists `tools:`. Tevrin never fetches a posting URL either: you paste the text, upload it or post it through a signed webhook. When you have sent an application, you tell Tevrin with **Mark sent**.
 
-**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](integrate-a-workflow.md).
+**Run it.** Create an engine project from the pack: open **Engine projects**, select **New engine project**, and choose this pack. Start runs, review them and decide gates there. Apps can also call the pack through the consumer API: see [Integrate a workflow](../guides/integrate-a-workflow.md).
 
 ## The pipelines
 
 The pack has two pipelines. The engine controls both.
 
-**Rules and compiled code.** In 1.0.0 four items became [rules](rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Careers/Rules/`. `job-application` is now version 2, and it names them directly.
+**Rules and compiled code.** In 1.0.0 four items became [rules](../guides/rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Careers/Rules/`. `job-application` is now version 2, and it names them directly.
 
 | Item | Now | Kind | File |
 | --- | --- | --- | --- |
@@ -157,7 +159,7 @@ curl -X POST "$TEVRIN/api/projects/$PID/pipelines/job-application/artifacts/mast
 curl -X POST "$TEVRIN/api/projects/$PID/pipelines/job-application/artifacts/master_cv/versions/1/lock"
 ```
 
-Replace the example content with your full CV. Add your credentials to each call, as in the [Triggers and webhooks](triggers-and-webhooks.md) guide.
+Replace the example content with your full CV. Add your credentials to each call, as in the [Triggers and webhooks](../guides/triggers-and-webhooks.md) guide.
 
 ### Contact details and the search profile
 
@@ -398,7 +400,7 @@ curl -X POST "$TEVRIN/api/projects/$PID/pipeline-webhooks" \
 
 The response has `url`, `id` and `secret`. **The secret is shown once.** The body you post is the `job_posting` JSON. Each call starts its own run.
 
-Sign the exact raw body. The `X-Tevrin-Signature` header is `t=<unix seconds>,v1=<hex>`, where the hex is `HMAC-SHA256(secret, "<t>.<raw body>")`. Send a unique `X-Tevrin-Delivery` UUID too. The timestamp must be within 300 seconds of the server clock. The full rules, error table and a test vector are in [Triggers and webhooks](triggers-and-webhooks.md).
+Sign the exact raw body. The `X-Tevrin-Signature` header is `t=<unix seconds>,v1=<hex>`, where the hex is `HMAC-SHA256(secret, "<t>.<raw body>")`. Send a unique `X-Tevrin-Delivery` UUID too. The timestamp must be within 300 seconds of the server clock. The full rules, error table and a test vector are in [Triggers and webhooks](../guides/triggers-and-webhooks.md).
 
 ```bash
 SECRET='whsec_...'                          # the secret from the create call
@@ -504,7 +506,7 @@ curl -X POST "$TEVRIN/api/projects/$PID/pipeline-schedules" \
   -d '{ "pipelineId": "job-digest", "cron": "0 8 * * 1", "timezone": "Europe/London" }'
 ```
 
-This writes a digest every Monday at 08:00 London time. You can also start `job-digest` by hand. [Triggers and webhooks](triggers-and-webhooks.md) covers schedules in full.
+This writes a digest every Monday at 08:00 London time. You can also start `job-digest` by hand. [Triggers and webhooks](../guides/triggers-and-webhooks.md) covers schedules in full.
 
 ### What `digest_stats` contains
 
@@ -534,7 +536,7 @@ Example. The digest runs on 2026-12-28 with five records: A (sent 12-01, fit 80,
 
 ## Privacy
 
-- **The master CV goes to your LLM provider.** The scout, fit scorer, tailor, letter writer and fact-checkers receive it in their prompts. Use a provider you are happy to share your career history with. See [LLM providers](llm-providers.md). Prompts and stored payloads pass through Tevrin's secret redaction.
+- **The master CV goes to your LLM provider.** The scout, fit scorer, tailor, letter writer and fact-checkers receive it in their prompts. Use a provider you are happy to share your career history with. See [LLM providers](../guides/llm-providers.md). Prompts and stored payloads pass through Tevrin's secret redaction.
 - **Contact details don't.** `candidate_contact` is never an agent input. Your email and phone appear only in the rendered pack. A test checks that no recorded prompt contains them.
 - **Postings are untrusted data.** A posting can contain text meant to steer the model. Prompts put the posting in a delimited data block and tell the agent to treat it as data. No agent in the pack has tools, so injected instructions can't act. If one did make the model invent a claim, the traceability rules and the fact-checker would reject it.
 - **Nothing leaves Tevrin** except the prompts to your provider. The pack makes no outbound calls of its own.

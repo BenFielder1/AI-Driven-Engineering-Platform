@@ -33,6 +33,9 @@ options = {
 # D-V6-26: the old vN URLs must still resolve, as redirect pages written by jekyll-redirect-from. The frozen pages get
 # redirect_from only through _config.yml defaults, so a missing page here means the redirects silently stopped working.
 redirects = (1..6).map { |n| "history/v#{n}/index.html" } + (1..5).map { |n| "v#{n}/SPEC/index.html" }
+# FR-548: the five official pack guides moved from guides/ to packs/; their old URLs redirect.
+redirects += %w[impulse-coaching job-applications content-studio forecasting-desk market-research-desk].map { |slug| "guides/#{slug}-pack/index.html" }
+redirects += %w[impulse-coaching job-applications content-studio forecasting-desk market-research-desk].map { |slug| "packs/#{slug}/index.html" }
 missing = redirects.reject { |path| File.exist?(File.join(site, path)) }
 abort("check-docs-links: missing redirect pages for old URLs: #{missing.join(", ")}") unless missing.empty?
 

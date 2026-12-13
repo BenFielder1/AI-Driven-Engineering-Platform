@@ -12,7 +12,7 @@ How the 0.7.0 pipeline engine's definitions behave in a running deployment. For 
 
 Each pipeline run stores the hash of the definition it started with. The first time a hash is used, the engine saves its canonical content in the `pipeline_definitions` table, and never updates it. A deploy that changes `sdlc.pipeline.yaml` gives new runs the new hash. Runs already in progress keep the old one.
 
-If an old run's stored definition names a guard, handler or tool that the new build no longer registers, moves on that run fail with 409 `DEFINITION_UNAVAILABLE`, and the missing names are logged. Reads and the Pipeline tab keep working. To fix it, redeploy a build that registers the names again.
+If an old run's stored definition names a guard, handler or tool that the new build no longer registers, moves on that run fail with 409 `DEFINITION_UNAVAILABLE`, and the missing names are logged. Reads and the run pages keep working. To fix it, redeploy a build that registers the names again.
 
 If a release or merge-poll job dead-letters with DEFINITION_UNAVAILABLE, redeploy a build that registers the missing names, then retry the dead letter.
 

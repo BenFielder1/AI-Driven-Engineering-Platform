@@ -45,7 +45,7 @@ flowchart LR
 
   subgraph public [Public]
     W["web<br/>Next.js server<br/>www.tevrin.dev"]
-    AU["auth<br/>Tevrin.Auth · OpenIddict<br/>/connect/token · /connect/register<br/>/.well-known/*"]
+    AU["auth<br/>Tevrin.Auth · OpenIddict<br/>/connect/* · /account/*<br/>/.well-known/*"]
     C["consumer-api<br/>Tevrin.ConsumerApi<br/>/v1/*"]
   end
 
@@ -64,6 +64,8 @@ flowchart LR
 
   B -->|HTTPS| W
   W -->|"/api + WebSocket"| A
+  B -->|"sign in (/account, /connect/authorize)"| AU
+  A -->|"OIDC client tevrin-web: code exchange"| AU
   D -->|"1 · client credentials"| AU
   D -->|"2 · Bearer token, scope pack:slug"| C
   C -.->|JWKS| AU
@@ -80,7 +82,8 @@ flowchart LR
 ```
 
 - `api` stays private. It is the only host with the volume, the job workers and the migration bundle.
-- `auth` and `consumer-api` are public, stateless and share the database. They never call `api`, and `api` never calls them.
+- `auth` and `consumer-api` are public and share the database. `auth` never calls `api` and `consumer-api` never calls `api`. `api` calls `auth` for one thing: as the OpenID Connect client `tevrin-web`, it reads the discovery document and exchanges the sign-in code.
+- `auth` is required wherever `web` runs. The web app can't sign in without it.
 - A write made by `consumer-api` (a started run, a decided gate) reaches browsers on `api` through PostgreSQL `NOTIFY` on channel `tevrin_live` and `LISTEN`. Ids only. No broker is added.
 - Local addresses: dev loop `:5080` (`api`), `:5081` (`auth`), `:5082` (`consumer-api`); Kubernetes `localhost:8080`, `:8081`, `:8082`. See [Auth host](../operations/auth-host.md) and [Consumer host](../operations/consumer-host.md).
 
@@ -119,7 +122,41 @@ flowchart TB
   INF --> DOM & ERT
 ```
 
-Rules kept: no `Tevrin.Engine.*` assembly references a product project or a pack, and no pack references another pack or a product project. Added in 1.0.0: `Tevrin.Auth` and `Tevrin.ConsumerApi` don't reference `Tevrin.Api`. `Tevrin.Auth` references no engine or pack project. Both use only the `Persistence` and `Security` namespaces of `Tevrin.Infrastructure`, and neither uses Data Protection. `Tevrin.Api` maps no `/v1` or `/connect` route. Architecture tests check each.
+Rules kept: no `Tevrin.Engine.*` assembly references a product project or a pack, and no pack references another pack or a product project. Added in 1.0.0: `Tevrin.Auth` and `Tevrin.ConsumerApi` don't reference `Tevrin.Api`. `Tevrin.Auth` references no engine or pack project. Both use only the `Persistence` and `Security` namespaces of `Tevrin.Infrastructure`. `Tevrin.ConsumerApi` uses no Data Protection. `Tevrin.Auth` has its own key ring for its cookie and antiforgery only, stored in the database table `auth_data_protection_keys`. `Tevrin.Api` maps no `/v1` or `/connect` route. Architecture tests check each.
+
+### Web sign-in
+
+The web app signs people in through `auth`. `api` is the OpenID Connect client `tevrin-web` and runs the authorization code flow with PKCE. It then sets its own `tevrin.auth` cookie, so every `/api` route, personal access token, SignalR connection and antiforgery check works as before. Developer apps keep the client credentials grant only.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as Browser
+  participant W as web + api
+  participant A as auth
+  U->>W: GET /home (no tevrin.auth)
+  W-->>U: /login?returnUrl=/home, then 302 /api/auth/signin
+  W-->>U: 302 /connect/authorize (client tevrin-web, code, PKCE S256, state, nonce)
+  U->>A: GET /connect/authorize (no tevrin.idp)
+  A-->>U: 302 /account/signin
+  U->>A: POST /account/signin (email, password, antiforgery)
+  A-->>U: Set tevrin.idp, 302 /connect/authorize
+  A-->>U: 302 /api/auth/oidc/callback?code&state
+  U->>W: GET /api/auth/oidc/callback
+  W->>A: POST /connect/token (code, verifier, client secret)
+  A-->>W: id_token
+  W-->>U: Set tevrin.auth, 302 /home
+```
+
+- **Two cookies.** `tevrin.idp` is the auth host's session. `tevrin.auth` is the web app's session, as before. Both last 14 days, sliding.
+- **The web app never sees a password.** People type it on `auth`, which serves server-rendered pages with no JavaScript.
+- **A returning person needs no form.** When `tevrin.auth` has expired but `tevrin.idp` is valid, the flow runs again and comes back signed in.
+- **Return URLs.** The web app's `returnUrl` must be a local path. Anything else becomes `/home`. `auth` only continues a local `/connect/authorize?` URL.
+- **Git-host sign-in** (GitHub, GitLab, Bitbucket) still finishes in `api`, with the same OAuth apps and callbacks. `api` then hands the person to `auth` with a **sign-in ticket**: 32 random bytes, stored as a hash, valid 60 seconds and used once. It is bound to a cookie that `auth` set in the same browser, so a ticket made in someone else's browser can't sign you in. When a Git-host email matches an account that isn't linked yet, `auth` asks for that account's password before it links the host.
+- **Sign out.** `POST /api/auth/logout` clears `tevrin.auth` and returns `{ endSessionUrl }`. The app goes there, `auth` clears `tevrin.idp`, and the browser lands on the home page.
+- **Retired.** `POST /api/auth/login` and `POST /api/auth/register` no longer exist. `/login` and `/register` in the web app only redirect to the flow above.
+
+The settings are in [Configuration](configuration.md#web-sign-in-100), the endpoints and claims in [OAuth and registration](oauth.md), and operating it in [Auth host](../operations/auth-host.md).
 
 ### Onboarding and a run
 
@@ -154,7 +191,7 @@ The developer registers an app, requests access to a workflow, and gets a token 
 ## Packs, apps and projects
 
 - A pack is a set of pipelines with its agents, artefact templates, tools, rules and flows. Official packs ship in assemblies. User packs are stored in the database and compile to engine definitions on the server. Business rules for them live in the pure `Tevrin.Engine.Domain` and `Tevrin.Platform.Domain`.
-- A project has a kind. `sdlc` is the software lifecycle. `engine` runs one pack's pipelines. `app` is a hidden **workspace** for one `(app, pack, subject)`, so the engine's project scoping isolates each subject with no query changes.
+- A project has a kind. `sdlc` is the software lifecycle, shown in the app as a **build project**. `engine` runs one pack's pipelines. `app` is a hidden **workspace** for one `(app, pack, subject)`, so the engine's project scoping isolates each subject with no query changes.
 - Every published pack version has a content hash. A run pins the version it started with.
 - The contract for apps is a second committed document, `backend/openapi/consumer-api.json`, with a reference generated from it ([Consumer API](consumer-api.md)).
 
