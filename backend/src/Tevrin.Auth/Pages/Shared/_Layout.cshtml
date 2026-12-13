@@ -1,5 +1,7 @@
-@* FR-532 (1.0.0): the sign-in pages' frame. One stylesheet and the logo, both from auth itself (CSP 'self'); no script.
-   Light and dark follow prefers-color-scheme. Each page renders exactly one h1. *@
+@* FR-532, FR-557 (1.0.0): the sign-in pages' frame. One stylesheet and the logo, both from auth itself (CSP 'self'); no script.
+   Light and dark follow prefers-color-scheme, the mark too (a <picture> source, no script). The header uses the small
+   mark at 24 px (FR-552: the full mark is never drawn below 32 px). Each page renders exactly one h1, two-tone (FR-555):
+   the section 7.2 text, then a muted <span class="heading-second">. *@
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,16 +11,18 @@
     <meta name="referrer" content="no-referrer">
     <title>@ViewData["Title"] · Tevrin</title>
     <link rel="stylesheet" href="/css/auth.css">
-    <link rel="icon" href="/brand/tevrin-mark-light.svg" type="image/svg+xml">
+    <link rel="icon" href="/brand/tevrin-favicon.svg" type="image/svg+xml">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <main id="main" class="auth-main" tabindex="-1">
         <div class="auth-card">
-            <picture class="auth-logo">
-                <source srcset="/brand/tevrin-mark-dark.svg" media="(prefers-color-scheme: dark)">
-                <img src="/brand/tevrin-mark-light.svg" alt="Tevrin" width="48" height="48">
-            </picture>
+            <p class="auth-logo">
+                <picture>
+                    <source srcset="/brand/tevrin-mark-small-dark.svg" media="(prefers-color-scheme: dark)">
+                    <img src="/brand/tevrin-mark-small-light.svg" alt="Tevrin" width="24" height="24">
+                </picture>
+            </p>
             @RenderBody()
         </div>
     </main>

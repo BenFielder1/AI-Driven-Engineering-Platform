@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="docs/0.6.0/brand/tevrin-lockup-light.svg#gh-light-mode-only" alt="Tevrin" width="320">
-  <img src="docs/0.6.0/brand/tevrin-lockup-dark.svg#gh-dark-mode-only" alt="Tevrin" width="320">
+  <img src="docs/1.0.0/brand/tevrin-lockup-light.svg#gh-light-mode-only" alt="Tevrin" width="320">
+  <img src="docs/1.0.0/brand/tevrin-lockup-dark.svg#gh-dark-mode-only" alt="Tevrin" width="320">
 </p>
 
 # Tevrin

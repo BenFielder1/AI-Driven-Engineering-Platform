@@ -25,7 +25,7 @@ export function HeroButtons() {
 export function HomeHero() {
   return (
     <section className="relative isolate overflow-hidden" data-testid="home-hero">
-      <div aria-hidden="true" className="bg-brand-gradient pointer-events-none absolute inset-x-0 -top-40 -z-10 mx-auto h-80 max-w-3xl rounded-full opacity-15 blur-3xl" />
+      <div aria-hidden="true" className="bg-signal pointer-events-none absolute inset-x-0 -top-40 -z-10 mx-auto h-80 max-w-3xl rounded-full opacity-15 blur-3xl" />
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-16 pb-16 sm:pt-24 lg:grid-cols-[1.05fr_1fr]">
         <div>
           <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">{TAGLINE}</h1>

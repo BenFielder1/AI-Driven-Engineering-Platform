@@ -1,10 +1,12 @@
 /**
- * FR-196: the Tevrin mark, wordmark and static brand files, as pure data and string builders. One source for the inline
- * React component (components/brand.tsx), the files in docs/0.6.0/brand and public/ (scripts/brand-assets.ts writes them)
- * and the tests. No imports: scripts/brand-assets.ts runs it with Node's type stripping.
+ * FR-196, FR-551–FR-553: the Tevrin mark, wordmark and static brand files, as pure data and string builders. One source
+ * for the inline React components (components/brand.tsx, components/brand/segment-indicator.tsx), the files in
+ * docs/1.0.0/brand, public/ and the auth host's wwwroot (scripts/brand-assets.ts writes them) and the tests. No imports:
+ * scripts/brand-assets.ts runs it with Node's type stripping.
  *
- * The mark is the docs/0.6.0 concept (D-V6-6): six stroked hexagon segments for the six lifecycle phases, the gaps between
- * them for the approval gates, and a `T` monogram. Coordinates are in a 64 × 64 box.
+ * The mark (D-1.0.0-90): six stroked hexagon segments and a `T` monogram. Segments are stages, gaps are gates; six is the
+ * shape, not a count of phases. The T and five segments are ink; segment 0, the top-right one, is the indigo signal.
+ * Segments are numbered 0 to 5 clockwise from the top-right one (§4.126). Coordinates are in a 64 × 64 box.
  */
 
 export interface Line {
@@ -15,7 +17,7 @@ export interface Line {
 }
 
 export interface MarkGeometry {
-  /** The six phase segments, clockwise from the top vertex. */
+  /** The six segments, clockwise from the top-right one (segment 0, the signal segment). */
   segments: readonly Line[]
   segmentWidth: number
   /** The `T`: the bar, then the stem. */
@@ -27,7 +29,8 @@ const round = (n: number) => Math.round(n * 1000) / 1000
 
 /**
  * A pointy-top hexagon around (32, 32) with circumradius `r`; each edge keeps the part from `inset` to `r - inset`
- * along it, so the gap at each vertex (a gate) is `inset * √3` between segment ends, minus the stroke width.
+ * along it, so the gap at each vertex (a gate) is `inset * √3` between segment ends, minus the stroke width. Edge k runs
+ * from vertex k to vertex k + 1, vertex 0 being the top one: edge 0 is the top-right segment.
  */
 function hexagonSegments(r: number, inset: number): Line[] {
   const vertex = (k: number) => {
@@ -48,7 +51,7 @@ function hexagonSegments(r: number, inset: number): Line[] {
   })
 }
 
-/** The mark for UI sizes (24 px and up): the concept's geometry with slightly wider gates. */
+/** The full mark, for 32 px and up (FR-552: never drawn smaller). */
 export const MARK: MarkGeometry = {
   segments: hexagonSegments(27, 5),
   segmentWidth: 5,
@@ -60,17 +63,26 @@ export const MARK: MarkGeometry = {
 }
 
 /**
- * The favicon mark (16–32 px): heavier strokes, and every gap (between segments, and between the `T` and the ring) is
- * at least 8 units, i.e. 2 px at 16 × 16 (asserted in brand.test.tsx).
+ * FR-552: the small mark, for 16 to 24 px (and anything under 32 px): thicker segments (8 units, 2 px at 16 px) and
+ * wider gaps (every gap, between segments and between the `T` and the ring, at least 6 units, 1.5 px at 16 px; asserted
+ * in brand.test.tsx). The favicon, icon-32.png and every mark drawn under 32 px use it.
  */
-export const FAVICON_MARK: MarkGeometry = {
-  segments: hexagonSegments(28.5, 9.5),
-  segmentWidth: 7,
+export const SMALL_MARK: MarkGeometry = {
+  segments: hexagonSegments(28, 9.5),
+  segmentWidth: 8,
   monogram: [
-    { x1: 24, y1: 26.5, x2: 40, y2: 26.5 },
-    { x1: 32, y1: 26.5, x2: 32, y2: 41.5 },
+    { x1: 24.5, y1: 26.5, x2: 39.5, y2: 26.5 },
+    { x1: 32, y1: 26.5, x2: 32, y2: 40.5 },
   ],
   monogramWidth: 8,
+}
+
+/** FR-552: the full mark's minimum size in CSS pixels; anything smaller draws SMALL_MARK. */
+export const FULL_MARK_MIN_PX = 32
+
+/** FR-552: the geometry to draw at `px` CSS pixels. */
+export function markForSize(px: number): MarkGeometry {
+  return px < FULL_MARK_MIN_PX ? SMALL_MARK : MARK
 }
 
 /**
@@ -155,33 +167,47 @@ export function narrowestGap(mark: MarkGeometry): number {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Static SVG files (FR-196). Hex colours, because files can't read the theme's CSS variables.
+// Segment states (FR-553, §4.126). The pure rules are in components/brand/segment-states.ts.
+
+export type SegmentState = 'done' | 'current' | 'failed' | 'pending'
+
+/** The resting mark (FR-551): segment 0 is the signal, the other five ink. */
+export const BRAND_SEGMENTS: readonly SegmentState[] = ['current', 'done', 'done', 'done', 'done', 'done']
+
+/** Pending segments are ink at this opacity, in the indicator and the run-state favicons. */
+export const PENDING_OPACITY = 0.25
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Static SVG files (FR-551–FR-553). Hex colours, because files can't read the theme's CSS variables.
 
 export interface BrandPalette {
-  from: string
-  to: string
+  /** The `T`, the five ink segments and the wordmark. */
   ink: string
+  /** The top-right segment (`--signal`, indigo). */
+  signal: string
 }
 
 const svgOpen = (viewBox: string, width: number, height: number, label: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${String(width)}" height="${String(height)}" role="img" aria-label="${label}">`
 
-function gradientDef(id: string, palette: BrandPalette) {
+const strokeGroup = (attrs: string, width: number, lines: readonly Line[]) =>
+  `<g ${attrs} fill="none" stroke-width="${String(width)}" stroke-linecap="round">${lines.map((s) => `<path d="${linePath(s)}"/>`).join('')}</g>`
+
+/**
+ * The mark's shapes with a colour per segment: `segmentPaint[i]` is an attribute string for segment i (a `stroke` or a
+ * `class`, plus an optional `opacity`), `inkPaint` the T's.
+ */
+function markShapes(mark: MarkGeometry, segmentPaint: readonly string[], inkPaint: string) {
+  const segments = mark.segments.map((s, i) => `<path d="${linePath(s)}" ${segmentPaint[i] ?? ''}/>`).join('')
   return (
-    `<defs><linearGradient id="${id}" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">` +
-    `<stop offset="0" stop-color="${palette.from}"/><stop offset="1" stop-color="${palette.to}"/></linearGradient></defs>`
+    `<g fill="none" stroke-width="${String(mark.segmentWidth)}" stroke-linecap="round">${segments}</g>` +
+    strokeGroup(inkPaint, mark.monogramWidth, mark.monogram)
   )
 }
 
-/** The mark's shapes. `ring` is the segments' stroke (a gradient url or a colour), `ink` the `T`'s. */
-function markShapes(mark: MarkGeometry, ring: string, ink: string) {
-  const segments = mark.segments.map((s) => `<path d="${linePath(s)}"/>`).join('')
-  const monogram = mark.monogram.map((s) => `<path d="${linePath(s)}"/>`).join('')
-  return (
-    `<g fill="none" stroke="${ring}" stroke-width="${String(mark.segmentWidth)}" stroke-linecap="round">${segments}</g>` +
-    `<g fill="none" stroke="${ink}" stroke-width="${String(mark.monogramWidth)}" stroke-linecap="round">${monogram}</g>`
-  )
-}
+/** Segment paints for the brand mark: the signal on segment 0, ink elsewhere (or ink everywhere when `mono`). */
+const brandPaint = (palette: BrandPalette, mono: boolean) =>
+  BRAND_SEGMENTS.map((state) => `stroke="${state === 'current' && !mono ? palette.signal : palette.ink}"`)
 
 function wordmarkShapes(ink: string) {
   const paths = WORDMARK.paths.map((d) => `<path d="${d}"/>`).join('')
@@ -192,80 +218,103 @@ function wordmarkShapes(ink: string) {
   )
 }
 
-const COMMENT = '<!-- Tevrin. Six segments = the six lifecycle phases; the gaps between them = the approval gates. Generated by frontend/scripts/brand-assets.ts. -->'
+const COMMENT =
+  '<!-- Tevrin. Segments are stages, gaps are gates; the top-right segment is the signal. Generated by frontend/scripts/brand-assets.ts. -->'
 
-/** The mark: gradient segments and an ink `T`, or `mono` (one colour, no gradient). */
-export function markSvg(palette: BrandPalette, options: { mono?: boolean; size?: number } = {}) {
+/**
+ * The mark (FR-551): an ink `T` and five ink segments, the top-right one in the signal colour; `mono` draws all of it in
+ * ink. `small` draws the FR-552 small mark (for files shown under 32 px).
+ */
+export function markSvg(palette: BrandPalette, options: { mono?: boolean; size?: number; small?: boolean } = {}) {
   const size = options.size ?? 256
-  const ring = options.mono ? palette.ink : 'url(#tevrin-gradient)'
+  const mark = options.small ? SMALL_MARK : MARK
   return (
     `${svgOpen('0 0 64 64', size, size, 'Tevrin')}${COMMENT}` +
-    `${options.mono ? '' : gradientDef('tevrin-gradient', palette)}${markShapes(MARK, ring, palette.ink)}</svg>\n`
+    `${markShapes(mark, brandPaint(palette, options.mono ?? false), `stroke="${palette.ink}"`)}</svg>\n`
   )
 }
 
-/** The lockup: the mark and the wordmark "tevrin". */
+/** The lockup: the mark and the wordmark "tevrin" (FR-551 keeps the wordmark). */
 export function lockupSvg(palette: BrandPalette, options: { mono?: boolean } = {}) {
-  const ring = options.mono ? palette.ink : 'url(#tevrin-gradient)'
   return (
     `${svgOpen(LOCKUP_VIEWBOX, 774, 192, 'Tevrin')}${COMMENT}` +
-    `${options.mono ? '' : gradientDef('tevrin-gradient', palette)}${markShapes(MARK, ring, palette.ink)}${wordmarkShapes(palette.ink)}</svg>\n`
+    `${markShapes(MARK, brandPaint(palette, options.mono ?? false), `stroke="${palette.ink}"`)}${wordmarkShapes(palette.ink)}</svg>\n`
   )
 }
 
-/**
- * favicon.svg: the heavier favicon mark, light colours by default and dark ones when the browser UI is dark (SVG
- * favicons honour prefers-color-scheme).
- */
-export function faviconSvg(light: BrandPalette, dark: BrandPalette) {
-  const style =
-    `<style>.ink{stroke:${light.ink}}.from{stop-color:${light.from}}.to{stop-color:${light.to}}` +
-    `@media (prefers-color-scheme: dark){.ink{stroke:${dark.ink}}.from{stop-color:${dark.from}}.to{stop-color:${dark.to}}}</style>`
-  const segments = FAVICON_MARK.segments.map((s) => `<path d="${linePath(s)}"/>`).join('')
-  const monogram = FAVICON_MARK.monogram.map((s) => `<path d="${linePath(s)}"/>`).join('')
-  return (
-    `${svgOpen('0 0 64 64', 32, 32, 'Tevrin')}${COMMENT}${style}` +
-    `<defs><linearGradient id="tevrin-gradient" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">` +
-    `<stop offset="0" class="from" stop-color="${light.from}"/><stop offset="1" class="to" stop-color="${light.to}"/></linearGradient></defs>` +
-    `<g fill="none" stroke="url(#tevrin-gradient)" stroke-width="${String(FAVICON_MARK.segmentWidth)}" stroke-linecap="round">${segments}</g>` +
-    `<g class="ink" fill="none" stroke="${light.ink}" stroke-width="${String(FAVICON_MARK.monogramWidth)}" stroke-linecap="round">${monogram}</g></svg>\n`
-  )
+/** A favicon palette: the brand colours plus the status tones the run-state icons use. */
+export interface FaviconPalette extends BrandPalette {
+  success: string
+  destructive: string
+}
+
+/** FR-553 (§4.126): the run-state favicons. `default` is the brand mark. */
+export type RunFavicon = 'default' | 'running' | 'waiting' | 'failed' | 'done'
+
+/** The colour class of each segment per favicon: ink, signal (`sig`), success (`ok`), destructive (`bad`), or `pending`. */
+const FAVICON_SEGMENTS: Record<RunFavicon, readonly ('ink' | 'sig' | 'ok' | 'bad' | 'pending')[]> = {
+  // The brand mark: segment 0 the signal, the other five ink.
+  default: ['sig', 'ink', 'ink', 'ink', 'ink', 'ink'],
+  // Running: one signal segment, the rest still to come.
+  running: ['sig', 'pending', 'pending', 'pending', 'pending', 'pending'],
+  // Waiting for you: the whole ring in the signal colour (the "filled" style of §4.127).
+  waiting: ['sig', 'sig', 'sig', 'sig', 'sig', 'sig'],
+  failed: ['bad', 'bad', 'bad', 'bad', 'bad', 'bad'],
+  done: ['ok', 'ok', 'ok', 'ok', 'ok', 'ok'],
 }
 
 /**
- * An app icon on a solid tile (icon-32.png, apple-touch-icon.png): the favicon mark, scaled into the tile. `radius` 0
- * gives a full-bleed square (iOS rounds it itself).
+ * favicon.svg and the run-state icons (FR-552, FR-553): the small mark, light colours by default and dark ones when the
+ * browser UI is dark (SVG favicons honour prefers-color-scheme). Static files, so the CSP's `img-src` is unchanged.
  */
-export function tileIconSvg(palette: BrandPalette & { surface: string }, options: { size: number; radius: number; scale: number }) {
+export function faviconSvg(light: FaviconPalette, dark: FaviconPalette, state: RunFavicon = 'default') {
+  const rules = (p: FaviconPalette) =>
+    `.ink{stroke:${p.ink}}.sig{stroke:${p.signal}}.ok{stroke:${p.success}}.bad{stroke:${p.destructive}}`
+  const style = `<style>${rules(light)}@media (prefers-color-scheme: dark){${rules(dark)}}</style>`
+  const paint = FAVICON_SEGMENTS[state].map((c) => (c === 'pending' ? `class="ink" opacity="${String(PENDING_OPACITY)}"` : `class="${c}"`))
+  const label = state === 'default' ? 'Tevrin' : `Tevrin: ${state}`
+  return `${svgOpen('0 0 64 64', 32, 32, label)}${COMMENT}${style}${markShapes(SMALL_MARK, paint, 'class="ink"')}</svg>\n`
+}
+
+/**
+ * An app icon on a solid tile (icon-32.png, apple-touch-icon.png). `small` draws the FR-552 small mark (icon-32.png);
+ * `radius` 0 gives a full-bleed square (iOS rounds it itself).
+ */
+export function tileIconSvg(
+  palette: BrandPalette & { surface: string },
+  options: { size: number; radius: number; scale: number; small: boolean },
+) {
   const offset = 32 * (1 - options.scale)
+  const mark = options.small ? SMALL_MARK : MARK
   return (
     svgOpen('0 0 64 64', options.size, options.size, 'Tevrin') +
     `<rect width="64" height="64" rx="${String(options.radius)}" fill="${palette.surface}"/>` +
-    gradientDef('tevrin-gradient', palette) +
-    `<g transform="translate(${String(offset)} ${String(offset)}) scale(${String(options.scale)})">${markShapes(FAVICON_MARK, 'url(#tevrin-gradient)', palette.ink)}</g></svg>\n`
+    `<g transform="translate(${String(offset)} ${String(offset)}) scale(${String(options.scale)})">${markShapes(mark, brandPaint(palette, false), `stroke="${palette.ink}"`)}</g></svg>\n`
   )
 }
 
+/** The product's tagline (metadata descriptions). */
 export const TAGLINE = 'Ship software with AI agents, under human control.'
 
+/** §7.1 (D-1.0.0-93): the hero headline and its FR-555 second line, also on og.png. */
+export const HEADLINE = ['AI workflows you can watch,', 'approve and ship.'] as const
+export const HEADLINE_SECOND = 'Agents do the work. You decide at the gates.'
+
 /**
- * og.png (1200 × 630): the dark lockup and the tagline on the dark surface. A thin gradient rule at the top is the only
- * gradient, and no text sits on it. `fontFamily` is the family the renderer has loaded (Geist).
+ * og.png (1200 × 630, FR-551): the dark lockup and the §7.1 headline, two-tone (the second line muted), on the dark
+ * surface. No gradient. `fontFamily` is the family the renderer has loaded (Geist).
  */
 export function ogSvg(palette: BrandPalette & { surface: string; muted: string }, fontFamily: string) {
-  const lockupScale = 2.6
-  const lockupWidth = 258 * lockupScale
-  const x = (1200 - lockupWidth) / 2
+  const lockupScale = 1.25
+  const text = (y: number, size: number, fill: string, content: string) =>
+    `<text x="96" y="${String(y)}" font-family="${fontFamily}" font-size="${String(size)}" font-weight="500" letter-spacing="${String(-0.02 * size)}" fill="${fill}">${content}</text>`
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">` +
-    `<defs><linearGradient id="rule" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">` +
-    `<stop offset="0" stop-color="${palette.from}"/><stop offset="1" stop-color="${palette.to}"/></linearGradient>` +
-    `<linearGradient id="tevrin-gradient" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">` +
-    `<stop offset="0" stop-color="${palette.from}"/><stop offset="1" stop-color="${palette.to}"/></linearGradient></defs>` +
     `<rect width="1200" height="630" fill="${palette.surface}"/>` +
-    `<rect width="1200" height="6" fill="url(#rule)"/>` +
-    `<g transform="translate(${String(x)} 190) scale(${String(lockupScale)})">${markShapes(MARK, 'url(#tevrin-gradient)', palette.ink)}${wordmarkShapes(palette.ink)}</g>` +
-    `<text x="600" y="450" text-anchor="middle" font-family="${fontFamily}" font-size="44" font-weight="500" fill="${palette.muted}">${TAGLINE}</text>` +
+    `<g transform="translate(96 80) scale(${String(lockupScale)})">${markShapes(MARK, brandPaint(palette, false), `stroke="${palette.ink}"`)}${wordmarkShapes(palette.ink)}</g>` +
+    text(330, 72, palette.ink, HEADLINE[0]) +
+    text(414, 72, palette.ink, HEADLINE[1]) +
+    text(500, 40, palette.muted, HEADLINE_SECOND) +
     `</svg>`
   )
 }

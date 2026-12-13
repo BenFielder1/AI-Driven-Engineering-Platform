@@ -7,12 +7,12 @@
 }
 @if (Model.SignedIn)
 {
-    <h1>You're signed in</h1>
+    <h1>You're signed in <span class="heading-second">Pick up where you left off.</span></h1>
     <p class="center">You're signed in. <a href="@Model.Links.Home">Go to Tevrin</a></p>
 }
 else
 {
-    <h1>Sign in to Tevrin</h1>
+    <h1>Sign in to Tevrin <span class="heading-second">Agents do the work. You decide at the gates.</span></h1>
     @if (Model.FormError is not null)
     {
         <p id="form-error" class="form-error" role="alert">@Model.FormError</p>

@@ -60,7 +60,7 @@ export function MarketingHeader() {
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-4">
         <Link to="/" aria-label="Tevrin home" className="inline-flex min-h-10 shrink-0 items-center rounded-lg">
-          <BrandLockup wordmarkClassName="sr-only sm:not-sr-only sm:flex" />
+          <BrandLockup size={24} wordmarkClassName="sr-only sm:not-sr-only sm:flex" />
         </Link>
         <nav aria-label="Primary" className="hidden md:block">
           <ul className="flex items-center gap-0.5">

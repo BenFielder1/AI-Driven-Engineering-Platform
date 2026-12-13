@@ -1,24 +1,24 @@
 /**
- * Tevrin design tokens (SPEC §4.31, FR-202): the single source of truth for the colours, type scale and motion in
- * `src/index.css`. `tokens.test.ts` checks that index.css declares exactly these values and that every text pair meets
- * WCAG AA 4.5:1 and every UI pair 3:1 in both themes. Change a value here and in index.css together.
+ * Tevrin design tokens (SPEC §4.31, FR-202; 1.0.0 §7.3, FR-554): the single source of truth for the colours, type scale
+ * and motion in `src/index.css` and the generated `auth.css` (FR-557, `auth-css.ts`). `tokens.test.ts` checks that
+ * index.css declares exactly these values and that every text pair meets WCAG AA 4.5:1 and every UI pair 3:1 in both
+ * themes. Change a value here and in index.css together, then run `npm run brand:assets`.
  *
- * Roles (§4.31): neutral slate surfaces, an indigo primary, cyan as the secondary accent and focus colour (`ring`),
- * emerald / amber / rose for success / warning / danger. The values are the Tailwind palette colours the spec names,
- * converted to oklch. Where they differ from the §4.31 hex, it is to pass the AA test (values may shift, roles may not):
- * - `destructive` (light) is rose-700 (`#BE123C`) instead of rose-600: rose-600 gives under 4.5:1 as text on `card`
- *   (`#F8FAFC`) and on its own tint.
- * - `primary` (dark) is indigo-300 (`#A5B4FC`) instead of indigo-400: indigo-400 text on its own 15% tint (avatar
- *   initials, selected rows) over the dark surfaces is under 4.5:1.
- * - `sidebar-accent` (light, the hovered sidebar row) is slate-100, not slate-200: indigo-600 avatar initials on their
- *   15% tint over slate-200 give 4.13:1.
- * - `field-border` is slate-500 in both themes: form-field outlines need 3:1 against their surroundings (WCAG 1.4.11);
- *   `border` / `input` (slate-200 / slate-800) are decorative.
+ * Roles (FR-554, D-1.0.0-91): chrome is monochrome (warm stone neutrals, ink text, borders rather than shadows); indigo
+ * is the one signal (`primary`, `signal` and `ring`: primary actions, "active", "Waiting for you", focus); status keeps
+ * its semantic tones (success emerald, warning amber, destructive rose). Cyan and the brand gradient are retired.
+ * Where a value differs from the §7.3 starting value, it is to pass the contrast tests (values may shift, roles may not):
+ * - `destructive` (light) is rose-700 (`#BE123C`), as 0.6.0.
+ * - `warning` (light) is amber-600 (`#D97706`) instead of amber-500: the status dot needs 3:1 on the surfaces (FR-554),
+ *   and amber-500 gives about 2.1:1 on `#FAFAF9`.
+ * - `sidebar-accent` (dark, the hovered sidebar row) is stone-900, not stone-800: indigo-400 avatar initials on their
+ *   15% tint over stone-800 give 3.91:1.
+ * - `field-border` is stone-500 in both themes: form-field outlines need 3:1 against their surroundings (WCAG 1.4.11);
+ *   `border` / `input` (stone-200 / stone-800) are decorative.
  *
- * shadcn's `accent` keeps its meaning here (the neutral hover surface used by menus, buttons and rows); the spec's
- * "accent / ring" role is `ring`. `warning` is never text (only fills, borders and dots, with `warning-foreground` on
- * top). `brand-from` / `brand-to` are the brand gradient stops (FR-196), used only by the mark, the marketing hero glow,
- * the active lifecycle stage and decorative borders, and never under text.
+ * shadcn's `accent` keeps its meaning here (the neutral hover surface used by menus, buttons and rows). `warning` is
+ * never text (only fills, borders and dots, with `warning-foreground` on top). The charts keep the 0.6.0 series colours
+ * (data only, §7.3).
  */
 
 export const TOKEN_NAMES = [
@@ -46,8 +46,7 @@ export const TOKEN_NAMES = [
   'input',
   'field-border',
   'ring',
-  'brand-from',
-  'brand-to',
+  'signal',
   'chart-1',
   'chart-2',
   'chart-3',
@@ -67,111 +66,116 @@ export type TokenName = (typeof TOKEN_NAMES)[number]
 export type ThemeName = 'dark' | 'light'
 export type ThemeTokens = Record<TokenName, string>
 
-// Tailwind palette colours in oklch (converted from the hex the spec gives).
+// Tailwind palette colours in oklch (converted from the hex §7.3 gives).
 const white = 'oklch(1 0 0)'
-const slate50 = 'oklch(0.984 0.003 247.9)' // #F8FAFC
-const slate100 = 'oklch(0.968 0.007 247.9)' // #F1F5F9
-const slate200 = 'oklch(0.929 0.013 255.5)' // #E2E8F0
-const slate400 = 'oklch(0.711 0.035 256.8)' // #94A3B8
-const slate500 = 'oklch(0.554 0.041 257.4)' // #64748B
-const slate600 = 'oklch(0.446 0.037 257.3)' // #475569
-const slate800 = 'oklch(0.279 0.037 260)' // #1E293B
-const slate900 = 'oklch(0.208 0.04 265.8)' // #0F172A
-const surfaceDark = 'oklch(0.18 0.032 266.6)' // #0B1120
-const slate950 = 'oklch(0.129 0.041 264.7)' // #020617
-const indigo600 = 'oklch(0.511 0.23 277)' // #4F46E5
-const indigo400 = 'oklch(0.68 0.158 276.9)' // #818CF8
-const indigo300 = 'oklch(0.785 0.104 274.7)' // #A5B4FC
-const cyan600 = 'oklch(0.609 0.111 221.7)' // #0891B2
-const cyan500 = 'oklch(0.715 0.126 215.2)' // #06B6D4
-const cyan400 = 'oklch(0.797 0.134 211.5)' // #22D3EE
+const stone50 = 'oklch(0.985 0.001 106.4)' // #FAFAF9, the light page
+const stone100 = 'oklch(0.97 0.001 106.4)' // #F5F5F4
+const stone200 = 'oklch(0.923 0.003 48.7)' // #E7E5E4
+const stone400 = 'oklch(0.716 0.009 56.3)' // #A8A29E
+const stone500 = 'oklch(0.553 0.012 58.1)' // #78716C
+const stone600 = 'oklch(0.444 0.01 73.6)' // #57534E
+const stone800 = 'oklch(0.268 0.006 34.3)' // #292524
+const stone900 = 'oklch(0.216 0.006 56)' // #1C1917, the light ink
+const surfaceDark = 'oklch(0.193 0.005 67.5)' // #161412, dark cards
+const stone950 = 'oklch(0.147 0.004 49.2)' // #0C0A09, the dark page
+const indigo600 = 'oklch(0.511 0.23 277)' // #4F46E5, the light signal
+const indigo400 = 'oklch(0.673 0.182 276.9)' // #7C86FF, the dark signal
+// Chart series only (§7.3: charts as 0.6.0). Never an accent or focus colour.
+const chartCyanLight = 'oklch(0.609 0.111 221.7)' // #0891B2
+const chartCyanDark = 'oklch(0.797 0.134 211.5)' // #22D3EE
+const chartIndigoDark = 'oklch(0.68 0.158 276.9)' // #818CF8
 
 export const tokens: Record<ThemeName, ThemeTokens> = {
   light: {
-    background: white,
-    foreground: slate900,
-    card: slate50,
-    'card-foreground': slate900,
+    background: stone50,
+    foreground: stone900,
+    card: white,
+    'card-foreground': stone900,
     popover: white,
-    'popover-foreground': slate900,
+    'popover-foreground': stone900,
     primary: indigo600,
     'primary-foreground': white,
-    secondary: slate100,
-    'secondary-foreground': slate900,
-    muted: slate100,
-    'muted-foreground': slate600,
-    accent: slate100,
-    'accent-foreground': slate900,
+    secondary: stone100,
+    'secondary-foreground': stone900,
+    muted: stone100,
+    'muted-foreground': stone600,
+    accent: stone100,
+    'accent-foreground': stone900,
     destructive: 'oklch(0.514 0.198 16.9)', // rose-700 #BE123C
     'destructive-foreground': white,
     success: 'oklch(0.508 0.105 165.6)', // emerald-700 #047857
     'success-foreground': white,
-    warning: 'oklch(0.769 0.165 70.1)', // amber-500 #F59E0B
-    'warning-foreground': slate900,
-    border: slate200,
-    input: slate200,
-    'field-border': slate500,
-    ring: cyan600,
-    'brand-from': indigo600,
-    'brand-to': cyan500,
+    warning: 'oklch(0.666 0.157 58.3)', // amber-600 #D97706
+    'warning-foreground': stone900,
+    border: stone200,
+    input: stone200,
+    'field-border': stone500,
+    ring: indigo600,
+    signal: indigo600,
     'chart-1': indigo600,
-    'chart-2': cyan600,
+    'chart-2': chartCyanLight,
     'chart-3': 'oklch(0.596 0.127 163.2)', // emerald-600
     'chart-4': 'oklch(0.666 0.157 58.3)', // amber-600
     'chart-5': 'oklch(0.541 0.247 293)', // violet-600
-    sidebar: slate50,
-    'sidebar-foreground': slate900,
+    sidebar: stone50,
+    'sidebar-foreground': stone900,
     'sidebar-primary': indigo600,
     'sidebar-primary-foreground': white,
-    'sidebar-accent': slate100,
-    'sidebar-accent-foreground': slate900,
-    'sidebar-border': slate200,
-    'sidebar-ring': cyan600,
+    'sidebar-accent': stone100,
+    'sidebar-accent-foreground': stone900,
+    'sidebar-border': stone200,
+    'sidebar-ring': indigo600,
   },
   dark: {
-    background: slate950,
-    foreground: slate50,
+    background: stone950,
+    foreground: stone100,
     card: surfaceDark,
-    'card-foreground': slate50,
+    'card-foreground': stone100,
     popover: surfaceDark,
-    'popover-foreground': slate50,
-    primary: indigo300,
-    'primary-foreground': slate950,
-    secondary: slate800,
-    'secondary-foreground': slate50,
-    muted: slate900,
-    'muted-foreground': slate400,
-    accent: slate800,
-    'accent-foreground': slate50,
+    'popover-foreground': stone100,
+    primary: indigo400,
+    'primary-foreground': stone950,
+    secondary: stone800,
+    'secondary-foreground': stone100,
+    muted: stone900,
+    'muted-foreground': stone400,
+    accent: stone800,
+    'accent-foreground': stone100,
     destructive: 'oklch(0.719 0.169 13.4)', // rose-400 #FB7185
-    'destructive-foreground': slate950,
+    'destructive-foreground': stone950,
     success: 'oklch(0.773 0.153 163.2)', // emerald-400 #34D399
-    'success-foreground': slate950,
+    'success-foreground': stone950,
     warning: 'oklch(0.837 0.164 84.4)', // amber-400 #FBBF24
-    'warning-foreground': slate950,
-    border: slate800,
-    input: slate800,
-    'field-border': slate500,
-    ring: cyan400,
-    'brand-from': indigo400,
-    'brand-to': cyan400,
-    'chart-1': indigo400,
-    'chart-2': cyan400,
+    'warning-foreground': stone950,
+    border: stone800,
+    input: stone800,
+    'field-border': stone500,
+    ring: indigo400,
+    signal: indigo400,
+    'chart-1': chartIndigoDark,
+    'chart-2': chartCyanDark,
     'chart-3': 'oklch(0.773 0.153 163.2)', // emerald-400
     'chart-4': 'oklch(0.837 0.164 84.4)', // amber-400
     'chart-5': 'oklch(0.709 0.159 293.5)', // violet-400
     sidebar: surfaceDark,
-    'sidebar-foreground': slate50,
-    'sidebar-primary': indigo300,
-    'sidebar-primary-foreground': slate950,
-    'sidebar-accent': slate800,
-    'sidebar-accent-foreground': slate50,
-    'sidebar-border': slate800,
-    'sidebar-ring': cyan400,
+    'sidebar-foreground': stone100,
+    'sidebar-primary': indigo400,
+    'sidebar-primary-foreground': stone950,
+    'sidebar-accent': stone900,
+    'sidebar-accent-foreground': stone100,
+    'sidebar-border': stone800,
+    'sidebar-ring': indigo400,
   },
 }
 
-export const RADIUS = '0.75rem'
+/** FR-235: the scrollbar thumb (between `border` and `field-border`), stone-300 light and stone-600 dark. */
+export const SCROLLBAR_THUMB: Record<ThemeName, string> = {
+  light: 'oklch(0.869 0.004 56.4)', // #D6D3D1
+  dark: stone600,
+}
+
+/** §7.3: the radius is 0.5rem (from 0.75rem in 0.6.0). */
+export const RADIUS = '0.5rem'
 
 /**
  * FR-203: the type scale (12/14/16/20/24/30/36/48/60 px), defined once; index.css `@theme` maps each step to Tailwind's
@@ -190,11 +194,21 @@ export const TYPE_SCALE = {
   '6xl': '3.75rem',
 } as const
 
-/** FR-203: Geist Sans for UI and headings, Geist Mono for IDs, hashes, versions, code and eyebrow labels (self-hosted). */
+/**
+ * FR-203, FR-555: Geist Sans for UI, body and headings, Geist Mono for IDs, hashes, versions, code and labels
+ * (self-hosted). No display face (D-1.0.0-91).
+ */
 export const FONT_FAMILIES = {
   sans: "'Geist Sans', ui-sans-serif, system-ui, sans-serif",
   mono: "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
 } as const
+
+/**
+ * FR-555: display sizes (`text-4xl` and up) are weight 500 with -0.02em tracking (index.css sets them on the size tokens);
+ * labels (eyebrows, section labels, table column headers, status chips) are Geist Mono, upper case, `text-xs`, +0.04em.
+ */
+export const DISPLAY_TYPE = { steps: ['4xl', '5xl', '6xl'], weight: 500, tracking: '-0.02em' } as const
+export const LABEL_TYPE = { size: '0.75rem', lineHeight: '1rem', weight: 500, tracking: '0.04em' } as const
 
 /** FR-205: motion is 150–250 ms, opacity and translate only, and off under prefers-reduced-motion. */
 export const MOTION = {
@@ -280,14 +294,17 @@ export const TINTED_TEXT_PAIRS: readonly (readonly [fg: TokenName, tint: TokenNa
   ['destructive', 'destructive', 0.1, 'card'],
 ]
 
-/** Non-text UI pairs that must meet WCAG AA (3:1): form-field outlines, focus rings, the active nav icon. */
+/**
+ * Non-text UI pairs that must meet WCAG AA (3:1, FR-554): form-field outlines, focus rings, the active nav icon, filled
+ * controls, and the status dots on the surfaces they sit on.
+ */
 export const NON_TEXT_PAIRS: readonly (readonly [fg: TokenName, bg: TokenName])[] = [
   ['sidebar-primary', 'sidebar-accent'],
   ['field-border', 'background'],
   ['field-border', 'card'],
   ['field-border', 'muted'],
   ['field-border', 'popover'],
-  // FR-205: the 2 px focus ring, offset, in the focus colour, on every surface it can sit on.
+  // FR-205, FR-554: the 2 px focus ring, offset, in the focus colour (indigo), on every surface it can sit on.
   ['ring', 'background'],
   ['ring', 'card'],
   ['ring', 'muted'],
@@ -295,9 +312,16 @@ export const NON_TEXT_PAIRS: readonly (readonly [fg: TokenName, bg: TokenName])[
   ['ring', 'sidebar'],
   ['ring', 'sidebar-accent'],
   ['sidebar-ring', 'sidebar'],
-  // Filled controls against the page: primary buttons, checked radios.
+  // Filled controls against the page: primary buttons, checked radios; the signal segment of the mark.
   ['primary', 'background'],
   ['primary', 'card'],
+  ['signal', 'background'],
+  ['signal', 'card'],
+  ['signal', 'sidebar'],
+  // FR-554: status dots (StatusBadge, run states) on the page, cards and menus.
+  ...(['success', 'warning', 'destructive', 'primary', 'muted-foreground'] as const).flatMap((dot) =>
+    (['background', 'card', 'popover', 'sidebar'] as const).map((surface) => [dot, surface] as const),
+  ),
 ]
 
 /**
@@ -311,11 +335,12 @@ export const BRAND_INK_PAIRS: readonly (readonly [ink: TokenName, surface: Token
 ]
 
 /**
- * FR-196: the brand colours as hex, for the static assets (docs/0.6.0/brand, public/) that can't read CSS variables.
- * `brand-from` / `brand-to` in `tokens` are these colours in oklch (tokens.test.ts checks they agree). Ink is the `T`
- * and the wordmark: light files are for light backgrounds, dark files for dark ones.
+ * FR-551: the brand colours as hex, for the static files (docs/1.0.0/brand, public/, the auth host's wwwroot) that can't
+ * read CSS variables. `ink` is `foreground`, `signal` is `--signal`, `surface` is `background` and `muted` is
+ * `muted-foreground` (tokens.test.ts checks they agree with `tokens`). `success` and `destructive` colour the run-state
+ * favicons (FR-553). Light files are for light backgrounds, dark files for dark ones. There is no gradient (FR-551).
  */
 export const BRAND_COLORS = {
-  light: { from: '#4F46E5', to: '#06B6D4', ink: '#0F172A', surface: '#FFFFFF' },
-  dark: { from: '#818CF8', to: '#22D3EE', ink: '#F8FAFC', surface: '#020617' },
+  light: { ink: '#1C1917', signal: '#4F46E5', surface: '#FAFAF9', muted: '#57534E', success: '#047857', destructive: '#BE123C' },
+  dark: { ink: '#F5F5F4', signal: '#7C86FF', surface: '#0C0A09', muted: '#A8A29E', success: '#34D399', destructive: '#FB7185' },
 } as const

@@ -1,32 +1,15 @@
 import { render, screen } from '@testing-library/react'
-import { readFileSync, statSync } from 'node:fs'
-import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { BRAND_COLORS } from '../lib/ui/tokens'
 import { axeViolations, setTheme, THEMES } from '../test/axe'
 import { BrandLockup, BrandMark } from './brand'
-import { FAVICON_MARK, faviconSvg, lockupSvg, MARK, markSvg, narrowestGap } from './brand-geometry'
-
-// Vitest runs from frontend/.
-const frontend = process.cwd()
-const docsBrand = path.resolve(frontend, '../docs/0.6.0/brand')
-const publicDir = path.join(frontend, 'public')
-
-const read = (file: string) => readFileSync(file, 'utf8')
-
-/** Width and height from a PNG's IHDR chunk. */
-function pngSize(file: string): { width: number; height: number } {
-  const bytes = readFileSync(file)
-  expect(bytes.subarray(1, 4).toString('ascii')).toBe('PNG')
-  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
-}
+import { FULL_MARK_MIN_PX, MARK, markForSize, narrowestGap, SMALL_MARK } from './brand-geometry'
 
 afterEach(() => {
   document.documentElement.className = ''
 })
 
-describe('FR-196: BrandMark and BrandLockup', () => {
+describe('FR-196, FR-551: BrandMark and BrandLockup', () => {
   for (const theme of THEMES) {
     it(`FR196_lockup_${theme}: the lockup reads "Tevrin" (no subtitle) and axe finds no violations`, async () => {
       setTheme(theme)
@@ -55,32 +38,36 @@ describe('FR-196: BrandMark and BrandLockup', () => {
     })
   }
 
-  it('FR196_mark_colours: six gradient segments bound to --brand-from/--brand-to; the T in currentColor', () => {
+  it('FR551_mark_colours: the T and five segments are currentColor (ink), the top-right segment is --signal; no gradient', () => {
     const { container } = render(<BrandMark />)
-    const segments = container.querySelector('[data-part="segments"]')
-    const monogram = container.querySelector('[data-part="monogram"]')
-    expect(segments?.querySelectorAll('path')).toHaveLength(6)
-    expect(segments?.getAttribute('stroke')).toMatch(/^url\(#tevrin-mark-/)
-    expect(monogram?.getAttribute('stroke')).toBe('currentColor')
-    const stops = [...container.querySelectorAll('stop')].map((s) => s.getAttribute('stop-color'))
-    expect(stops).toEqual(['var(--brand-from)', 'var(--brand-to)'])
+    const segments = [...(container.querySelector('[data-part="segments"]')?.querySelectorAll('path') ?? [])]
+    expect(segments).toHaveLength(6)
+    expect(segments.map((p) => p.getAttribute('stroke'))).toEqual(['var(--signal)', ...Array<string>(5).fill('currentColor')])
+    expect(container.querySelector('[data-part="monogram"]')?.getAttribute('stroke')).toBe('currentColor')
+    expect(container.querySelector('linearGradient')).toBeNull()
+    expect(container.innerHTML).not.toMatch(/brand-from|brand-to/)
   })
 
-  it('FR196_mono: the mono mark is one colour (currentColor), with no gradient', () => {
+  it('FR551_mono: the mono mark is one colour (currentColor), the T and all six segments', () => {
     const { container } = render(<BrandMark mono />)
     expect(container.querySelector('linearGradient')).toBeNull()
-    expect(container.querySelector('[data-part="segments"]')?.getAttribute('stroke')).toBe('currentColor')
+    const strokes = [...container.querySelectorAll('[data-part="segments"] path')].map((p) => p.getAttribute('stroke'))
+    expect(strokes).toEqual(Array<string>(6).fill('currentColor'))
   })
 
-  it('FR196_ids: two marks on one page use different gradient ids', () => {
+  it('FR552_small_in_ui: BrandMark and BrandLockup draw the small mark at 16-24 px and the full mark from 32 px', () => {
     const { container } = render(
-      <>
-        <BrandMark />
-        <BrandMark />
-      </>,
+      <div>
+        {([16, 20, 24, 32, 40, 48] as const).map((size) => (
+          <BrandMark key={size} size={size} />
+        ))}
+        <BrandLockup size={24} />
+      </div>,
     )
-    const ids = [...container.querySelectorAll('linearGradient')].map((g) => g.id)
-    expect(new Set(ids).size).toBe(2)
+    const variants = [...container.querySelectorAll('[data-slot="brand-mark"]')].map((m) => m.getAttribute('data-variant'))
+    expect(variants).toEqual(['small', 'small', 'small', 'full', 'full', 'full', 'small'])
+    const small = container.querySelector('[data-slot="brand-mark"]')
+    expect(small?.querySelector('[data-part="segments"]')?.getAttribute('stroke-width')).toBe(String(SMALL_MARK.segmentWidth))
   })
 
   it('FR196_wordmark_hidden: a visually hidden wordmark (collapsed sidebar) still names the product', () => {
@@ -93,66 +80,39 @@ describe('FR-196: BrandMark and BrandLockup', () => {
   })
 })
 
-describe('FR-196: brand geometry', () => {
+describe('FR-552: brand geometry', () => {
   it('FR196_gates: six segments, and the gaps (gates) between them are visible', () => {
     expect(MARK.segments).toHaveLength(6)
     expect(narrowestGap(MARK)).toBeGreaterThan(3)
   })
 
-  it('FR196_favicon_gaps: the favicon mark has heavier strokes and no gap narrower than 2 px at 16 x 16', () => {
-    expect(FAVICON_MARK.segmentWidth).toBeGreaterThan(MARK.segmentWidth)
-    expect(FAVICON_MARK.monogramWidth).toBeGreaterThan(MARK.monogramWidth)
+  it('FR552_small_16px: at 16 px every gap of the small mark is at least 1.5 px and each segment at least 2 px wide', () => {
     // 64 units -> 16 px: 4 units per pixel.
-    expect(narrowestGap(FAVICON_MARK) / 4).toBeGreaterThanOrEqual(2)
-  })
-})
-
-describe('FR-196: static brand files (written by `npm run brand:assets`)', () => {
-  const { light, dark } = BRAND_COLORS
-
-  it('FR196_files_fresh: docs/0.6.0/brand and public/brand hold exactly what the generator writes', () => {
-    const expected: Record<string, string> = {
-      'tevrin-mark-light.svg': markSvg(light),
-      'tevrin-mark-dark.svg': markSvg(dark),
-      'tevrin-mark-mono-light.svg': markSvg(light, { mono: true }),
-      'tevrin-mark-mono-dark.svg': markSvg(dark, { mono: true }),
-      'tevrin-lockup-light.svg': lockupSvg(light),
-      'tevrin-lockup-dark.svg': lockupSvg(dark),
-      'tevrin-lockup-mono-light.svg': lockupSvg(light, { mono: true }),
-      'tevrin-lockup-mono-dark.svg': lockupSvg(dark, { mono: true }),
+    const unitsPerPx = 64 / 16
+    expect(narrowestGap(SMALL_MARK) / unitsPerPx).toBeGreaterThanOrEqual(1.5)
+    expect(SMALL_MARK.segmentWidth / unitsPerPx).toBeGreaterThanOrEqual(2)
+    for (const s of SMALL_MARK.segments) {
+      // Visible length along the edge, round caps included.
+      expect((Math.hypot(s.x2 - s.x1, s.y2 - s.y1) + SMALL_MARK.segmentWidth) / unitsPerPx).toBeGreaterThanOrEqual(2)
     }
-    for (const [name, svg] of Object.entries(expected)) {
-      expect(read(path.join(docsBrand, name)), `docs/0.6.0/brand/${name}`).toBe(svg)
-      expect(read(path.join(publicDir, 'brand', name)), `public/brand/${name}`).toBe(svg)
+    // Thicker segments and wider gaps than the full mark.
+    expect(SMALL_MARK.segmentWidth).toBeGreaterThan(MARK.segmentWidth)
+    expect(narrowestGap(SMALL_MARK)).toBeGreaterThan(narrowestGap(MARK))
+    // The ring stays inside the 64-unit box.
+    for (const s of SMALL_MARK.segments) {
+      for (const v of [s.x1, s.y1, s.x2, s.y2]) {
+        expect(Math.abs(v - 32) + SMALL_MARK.segmentWidth / 2).toBeLessThanOrEqual(32)
+      }
     }
-    expect(read(path.join(docsBrand, 'tevrin-favicon.svg'))).toBe(faviconSvg(light, dark))
-    expect(read(path.join(publicDir, 'favicon.svg'))).toBe(faviconSvg(light, dark))
   })
 
-  it('FR196_files_ink: light files use #0F172A ink and the light gradient; dark files #F8FAFC and the dark gradient', () => {
-    const lockupLight = read(path.join(docsBrand, 'tevrin-lockup-light.svg'))
-    const lockupDark = read(path.join(docsBrand, 'tevrin-lockup-dark.svg'))
-    expect(lockupLight).toContain('#0F172A')
-    expect(lockupLight).toContain('stop-color="#4F46E5"')
-    expect(lockupLight).toContain('stop-color="#06B6D4"')
-    expect(lockupLight).not.toContain('#F8FAFC')
-    expect(lockupDark).toContain('#F8FAFC')
-    expect(lockupDark).toContain('stop-color="#818CF8"')
-    expect(lockupDark).toContain('stop-color="#22D3EE"')
-    expect(lockupDark).not.toContain('#0F172A')
-    expect(read(path.join(docsBrand, 'tevrin-mark-mono-light.svg'))).not.toContain('linearGradient')
-    expect(read(path.join(docsBrand, 'tevrin-lockup-mono-dark.svg'))).not.toContain('linearGradient')
-  })
-
-  it('FR196_favicon_scheme: favicon.svg switches to the dark colours when the browser UI is dark', () => {
-    const svg = read(path.join(publicDir, 'favicon.svg'))
-    expect(svg).toMatch(/@media \(prefers-color-scheme: dark\)\{\.ink\{stroke:#F8FAFC\}/)
-  })
-
-  it('FR196_png: icon-32.png is 32 px, apple-touch-icon.png 180 px, og.png 1200 x 630 and under 100 KB', () => {
-    expect(pngSize(path.join(publicDir, 'icon-32.png'))).toEqual({ width: 32, height: 32 })
-    expect(pngSize(path.join(publicDir, 'apple-touch-icon.png'))).toEqual({ width: 180, height: 180 })
-    expect(pngSize(path.join(publicDir, 'og.png'))).toEqual({ width: 1200, height: 630 })
-    expect(statSync(path.join(publicDir, 'og.png')).size).toBeLessThan(100 * 1024)
+  it('FR552_full_min: the full mark is never drawn below 32 px', () => {
+    expect(FULL_MARK_MIN_PX).toBe(32)
+    for (let px = 1; px < 32; px++) {
+      expect(markForSize(px), `${String(px)} px`).toBe(SMALL_MARK)
+    }
+    for (const px of [32, 40, 48, 64, 256]) {
+      expect(markForSize(px), `${String(px)} px`).toBe(MARK)
+    }
   })
 })

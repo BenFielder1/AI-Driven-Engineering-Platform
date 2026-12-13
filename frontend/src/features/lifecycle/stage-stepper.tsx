@@ -105,7 +105,7 @@ export function StageStepper({
                   className={cn(
                     'flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-xs',
                     s.state === 'done' && 'bg-success/20 text-success',
-                    s.state === 'current' && 'bg-brand-gradient text-primary-foreground',
+                    s.state === 'current' && 'bg-primary text-primary-foreground',
                     s.state === 'upcoming' && 'bg-muted text-muted-foreground',
                   )}
                 >

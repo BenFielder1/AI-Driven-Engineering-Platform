@@ -55,7 +55,7 @@ function StageMarkers({ status, mode }: { status: StageStatus; mode: SidebarMode
         <span
           aria-hidden
           data-testid="stage-current"
-          className={cn('size-2 rounded-full bg-brand-gradient', whenCollapsed.hidden[mode])}
+          className={cn('size-2 rounded-full bg-signal', whenCollapsed.hidden[mode])}
         />
       )}
     </>

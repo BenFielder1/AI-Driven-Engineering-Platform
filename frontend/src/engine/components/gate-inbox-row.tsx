@@ -90,7 +90,7 @@ export function GateInboxRow({
 
   let actions: ReactNode
   if (pending) {
-    actions = <span aria-hidden className="block h-9 w-44 animate-pulse rounded-md bg-muted" data-testid="gate-inbox-actions-loading" />
+    actions = <span aria-hidden className="block h-9 w-44 rounded-md bg-muted motion-safe:animate-pulse" data-testid="gate-inbox-actions-loading" />
   } else if (!isDecidableHere(item, definition)) {
     actions = links.project(item, 'Open project')
   } else if (!item.canDecide) {

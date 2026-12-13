@@ -1,40 +1,43 @@
 /*
- * FR-532 (1.0.0), D-1.0.0-83: the one stylesheet of the sign-in pages on auth, made from the 0.6.0 design system's tokens
- * (docs/brand.md, frontend/src/index.css). Light and dark follow prefers-color-scheme. Geist Sans when the browser has it,
- * else the system font the web app falls back to; no font files are loaded (CSP font-src 'self', no third-party assets).
- * Text colours meet WCAG 2.2 AA on their backgrounds; focus is always visible; the layout works from 360 px wide.
+ * FR-532, FR-557 (1.0.0), D-1.0.0-91: the one stylesheet of the sign-in pages on auth. GENERATED from
+ * frontend/src/lib/ui/tokens.ts by `npm run brand:assets` (frontend/src/lib/ui/auth-css.ts): don't edit it by hand.
+ * Light and dark follow prefers-color-scheme. Geist when the browser has it, else the system font; no font files are
+ * loaded (CSP font-src 'self', no third-party assets). Text colours meet WCAG 2.2 AA on their backgrounds; focus is
+ * always visible; the layout works from 360 px wide.
  */
 
 :root {
   color-scheme: light dark;
-  --background: #ffffff;
-  --card: #f8fafc;
-  --border: #e2e8f0;
-  --field-border: #64748b;
-  --foreground: #0f172a;
-  --muted-foreground: #475569;
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --primary-foreground: #ffffff;
-  --ring: #0891b2;
-  --destructive: #be123c;
-  --radius: 0.75rem;
-  --font-sans: 'Geist Sans', 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --background: oklch(0.985 0.001 106.4);
+  --card: oklch(1 0 0);
+  --border: oklch(0.923 0.003 48.7);
+  --field-border: oklch(0.553 0.012 58.1);
+  --foreground: oklch(0.216 0.006 56);
+  --muted-foreground: oklch(0.444 0.01 73.6);
+  --primary: oklch(0.511 0.23 277);
+  --primary-foreground: oklch(1 0 0);
+  --signal: oklch(0.511 0.23 277);
+  --ring: oklch(0.511 0.23 277);
+  --destructive: oklch(0.514 0.198 16.9);
+  --primary-hover: color-mix(in oklch, var(--primary) 85%, var(--foreground));
+  --radius: 0.5rem;
+  --font-sans: 'Geist Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #020617;
-    --card: #0b1120;
-    --border: #1e293b;
-    --field-border: #64748b;
-    --foreground: #f8fafc;
-    --muted-foreground: #94a3b8;
-    --primary: #818cf8;
-    --primary-hover: #a5b4fc;
-    --primary-foreground: #020617;
-    --ring: #22d3ee;
-    --destructive: #fb7185;
+    --background: oklch(0.147 0.004 49.2);
+    --card: oklch(0.193 0.005 67.5);
+    --border: oklch(0.268 0.006 34.3);
+    --field-border: oklch(0.553 0.012 58.1);
+    --foreground: oklch(0.97 0.001 106.4);
+    --muted-foreground: oklch(0.716 0.009 56.3);
+    --primary: oklch(0.673 0.182 276.9);
+    --primary-foreground: oklch(0.147 0.004 49.2);
+    --signal: oklch(0.673 0.182 276.9);
+    --ring: oklch(0.673 0.182 276.9);
+    --destructive: oklch(0.719 0.169 13.4);
   }
 }
 
@@ -80,7 +83,7 @@ a:hover {
   top: -3rem;
   z-index: 10;
   padding: 0.5rem 0.75rem;
-  border-radius: calc(var(--radius) - 4px);
+  border-radius: calc(var(--radius) - 2px);
   background: var(--primary);
   color: var(--primary-foreground);
   font-weight: 600;
@@ -110,10 +113,14 @@ a:hover {
   background: var(--card);
 }
 
+.auth-logo {
+  margin: 0;
+}
+
 .auth-logo img {
   display: block;
-  width: 3rem;
-  height: 3rem;
+  width: 1.5rem;
+  height: 1.5rem;
   margin: 0 auto 1.25rem;
 }
 
@@ -122,7 +129,24 @@ h1 {
   font-size: 1.5rem;
   line-height: 2rem;
   font-weight: 600;
+  letter-spacing: -0.02em;
   text-align: center;
+}
+
+/* FR-555: the muted second line of a two-tone heading: <h1>Sign in<span class="heading-second">…</span></h1>. */
+.heading-second {
+  display: block;
+  color: var(--muted-foreground);
+}
+
+/* FR-555: labels (eyebrows, section labels): Geist Mono, upper case, 12 px, +0.04em. */
+.label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 p {
@@ -161,7 +185,7 @@ input[type='password'] {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--field-border);
-  border-radius: calc(var(--radius) - 4px);
+  border-radius: calc(var(--radius) - 2px);
   background: var(--background);
   color: var(--foreground);
   font: inherit;
@@ -192,7 +216,7 @@ input[aria-invalid='true'] {
   margin: 0 0 1rem;
   padding: 0.75rem;
   border: 1px solid var(--destructive);
-  border-radius: calc(var(--radius) - 4px);
+  border-radius: calc(var(--radius) - 2px);
 }
 
 .button-primary,
@@ -201,7 +225,7 @@ input[aria-invalid='true'] {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.625rem 1rem;
-  border-radius: calc(var(--radius) - 4px);
+  border-radius: calc(var(--radius) - 2px);
   font: inherit;
   font-weight: 600;
   text-align: center;

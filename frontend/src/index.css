@@ -2,7 +2,8 @@
 @import 'tw-animate-css';
 
 /*
- * Tevrin design tokens (SPEC §4.31, FR-202, FR-203, FR-205). Source of truth: src/lib/ui/tokens.ts;
+ * Tevrin design tokens (SPEC §4.31, FR-202, FR-203, FR-205; 1.0.0 §7.3, FR-554, FR-555, FR-556). Source of truth:
+ * src/lib/ui/tokens.ts;
  * src/lib/ui/tokens.test.ts checks that every value below matches it and meets WCAG AA in both themes.
  * Theme (FR-204): src/lib/theme-init.ts (an inline, nonce'd, render-blocking script) puts `.light` or `.dark` on <html>
  * before first paint, from the stored choice or the OS setting (System is the default). `:root` carries the light
@@ -36,8 +37,7 @@
   --color-input: var(--input);
   --color-field-border: var(--field-border);
   --color-ring: var(--ring);
-  --color-brand-from: var(--brand-from);
-  --color-brand-to: var(--brand-to);
+  --color-signal: var(--signal);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -81,12 +81,19 @@
   --text-2xl--line-height: calc(2 / 1.5);
   --text-3xl: 1.875rem;
   --text-3xl--line-height: calc(2.25 / 1.875);
+  /* FR-555: display sizes (text-4xl and up) are weight 500 with -0.02em tracking (DISPLAY_TYPE in tokens.ts). */
   --text-4xl: 2.25rem;
   --text-4xl--line-height: calc(2.5 / 2.25);
+  --text-4xl--font-weight: 500;
+  --text-4xl--letter-spacing: -0.02em;
   --text-5xl: 3rem;
   --text-5xl--line-height: 1;
+  --text-5xl--font-weight: 500;
+  --text-5xl--letter-spacing: -0.02em;
   --text-6xl: 3.75rem;
   --text-6xl--line-height: 1;
+  --text-6xl--font-weight: 500;
+  --text-6xl--letter-spacing: -0.02em;
 
   /* FR-205: motion durations (150-250 ms). Mirrors MOTION in tokens.ts. */
   --duration-fast: 150ms;
@@ -98,96 +105,94 @@
 :root,
 .light {
   color-scheme: light;
-  --radius: 0.75rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.208 0.04 265.8);
-  --card: oklch(0.984 0.003 247.9);
-  --card-foreground: oklch(0.208 0.04 265.8);
+  --radius: 0.5rem;
+  --background: oklch(0.985 0.001 106.4);
+  --foreground: oklch(0.216 0.006 56);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.216 0.006 56);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.208 0.04 265.8);
+  --popover-foreground: oklch(0.216 0.006 56);
   --primary: oklch(0.511 0.23 277);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.968 0.007 247.9);
-  --secondary-foreground: oklch(0.208 0.04 265.8);
-  --muted: oklch(0.968 0.007 247.9);
-  --muted-foreground: oklch(0.446 0.037 257.3);
-  --accent: oklch(0.968 0.007 247.9);
-  --accent-foreground: oklch(0.208 0.04 265.8);
+  --secondary: oklch(0.97 0.001 106.4);
+  --secondary-foreground: oklch(0.216 0.006 56);
+  --muted: oklch(0.97 0.001 106.4);
+  --muted-foreground: oklch(0.444 0.01 73.6);
+  --accent: oklch(0.97 0.001 106.4);
+  --accent-foreground: oklch(0.216 0.006 56);
   --destructive: oklch(0.514 0.198 16.9);
   --destructive-foreground: oklch(1 0 0);
   --success: oklch(0.508 0.105 165.6);
   --success-foreground: oklch(1 0 0);
-  --warning: oklch(0.769 0.165 70.1);
-  --warning-foreground: oklch(0.208 0.04 265.8);
-  --border: oklch(0.929 0.013 255.5);
-  --input: oklch(0.929 0.013 255.5);
-  --field-border: oklch(0.554 0.041 257.4);
-  --ring: oklch(0.609 0.111 221.7);
-  --brand-from: oklch(0.511 0.23 277);
-  --brand-to: oklch(0.715 0.126 215.2);
+  --warning: oklch(0.666 0.157 58.3);
+  --warning-foreground: oklch(0.216 0.006 56);
+  --border: oklch(0.923 0.003 48.7);
+  --input: oklch(0.923 0.003 48.7);
+  --field-border: oklch(0.553 0.012 58.1);
+  --ring: oklch(0.511 0.23 277);
+  --signal: oklch(0.511 0.23 277);
   --chart-1: oklch(0.511 0.23 277);
   --chart-2: oklch(0.609 0.111 221.7);
   --chart-3: oklch(0.596 0.127 163.2);
   --chart-4: oklch(0.666 0.157 58.3);
   --chart-5: oklch(0.541 0.247 293);
-  --sidebar: oklch(0.984 0.003 247.9);
-  --sidebar-foreground: oklch(0.208 0.04 265.8);
+  --sidebar: oklch(0.985 0.001 106.4);
+  --sidebar-foreground: oklch(0.216 0.006 56);
   --sidebar-primary: oklch(0.511 0.23 277);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.968 0.007 247.9);
-  --sidebar-accent-foreground: oklch(0.208 0.04 265.8);
-  --sidebar-border: oklch(0.929 0.013 255.5);
-  --sidebar-ring: oklch(0.609 0.111 221.7);
-  /* FR-235 (§4.39): the scrollbar. Thumb about slate-300, between --border and --field-border. */
+  --sidebar-accent: oklch(0.97 0.001 106.4);
+  --sidebar-accent-foreground: oklch(0.216 0.006 56);
+  --sidebar-border: oklch(0.923 0.003 48.7);
+  --sidebar-ring: oklch(0.511 0.23 277);
+  /* FR-235 (§4.39): the scrollbar. Thumb about stone-300, between --border and --field-border. */
   --scrollbar-track: var(--background);
-  --scrollbar-thumb: oklch(0.869 0.022 252.9);
+  --scrollbar-thumb: oklch(0.869 0.004 56.4);
   --scrollbar-thumb-hover: var(--field-border);
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.129 0.041 264.7);
-  --foreground: oklch(0.984 0.003 247.9);
-  --card: oklch(0.18 0.032 266.6);
-  --card-foreground: oklch(0.984 0.003 247.9);
-  --popover: oklch(0.18 0.032 266.6);
-  --popover-foreground: oklch(0.984 0.003 247.9);
-  --primary: oklch(0.785 0.104 274.7);
-  --primary-foreground: oklch(0.129 0.041 264.7);
-  --secondary: oklch(0.279 0.037 260);
-  --secondary-foreground: oklch(0.984 0.003 247.9);
-  --muted: oklch(0.208 0.04 265.8);
-  --muted-foreground: oklch(0.711 0.035 256.8);
-  --accent: oklch(0.279 0.037 260);
-  --accent-foreground: oklch(0.984 0.003 247.9);
+  --background: oklch(0.147 0.004 49.2);
+  --foreground: oklch(0.97 0.001 106.4);
+  --card: oklch(0.193 0.005 67.5);
+  --card-foreground: oklch(0.97 0.001 106.4);
+  --popover: oklch(0.193 0.005 67.5);
+  --popover-foreground: oklch(0.97 0.001 106.4);
+  --primary: oklch(0.673 0.182 276.9);
+  --primary-foreground: oklch(0.147 0.004 49.2);
+  --secondary: oklch(0.268 0.006 34.3);
+  --secondary-foreground: oklch(0.97 0.001 106.4);
+  --muted: oklch(0.216 0.006 56);
+  --muted-foreground: oklch(0.716 0.009 56.3);
+  --accent: oklch(0.268 0.006 34.3);
+  --accent-foreground: oklch(0.97 0.001 106.4);
   --destructive: oklch(0.719 0.169 13.4);
-  --destructive-foreground: oklch(0.129 0.041 264.7);
+  --destructive-foreground: oklch(0.147 0.004 49.2);
   --success: oklch(0.773 0.153 163.2);
-  --success-foreground: oklch(0.129 0.041 264.7);
+  --success-foreground: oklch(0.147 0.004 49.2);
   --warning: oklch(0.837 0.164 84.4);
-  --warning-foreground: oklch(0.129 0.041 264.7);
-  --border: oklch(0.279 0.037 260);
-  --input: oklch(0.279 0.037 260);
-  --field-border: oklch(0.554 0.041 257.4);
-  --ring: oklch(0.797 0.134 211.5);
-  --brand-from: oklch(0.68 0.158 276.9);
-  --brand-to: oklch(0.797 0.134 211.5);
+  --warning-foreground: oklch(0.147 0.004 49.2);
+  --border: oklch(0.268 0.006 34.3);
+  --input: oklch(0.268 0.006 34.3);
+  --field-border: oklch(0.553 0.012 58.1);
+  --ring: oklch(0.673 0.182 276.9);
+  --signal: oklch(0.673 0.182 276.9);
   --chart-1: oklch(0.68 0.158 276.9);
   --chart-2: oklch(0.797 0.134 211.5);
   --chart-3: oklch(0.773 0.153 163.2);
   --chart-4: oklch(0.837 0.164 84.4);
   --chart-5: oklch(0.709 0.159 293.5);
-  --sidebar: oklch(0.18 0.032 266.6);
-  --sidebar-foreground: oklch(0.984 0.003 247.9);
-  --sidebar-primary: oklch(0.785 0.104 274.7);
-  --sidebar-primary-foreground: oklch(0.129 0.041 264.7);
-  --sidebar-accent: oklch(0.279 0.037 260);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.9);
-  --sidebar-border: oklch(0.279 0.037 260);
-  --sidebar-ring: oklch(0.797 0.134 211.5);
-  /* FR-235 (§4.39): the scrollbar. Thumb about slate-600, between --border and --field-border. */
+  --sidebar: oklch(0.193 0.005 67.5);
+  --sidebar-foreground: oklch(0.97 0.001 106.4);
+  --sidebar-primary: oklch(0.673 0.182 276.9);
+  --sidebar-primary-foreground: oklch(0.147 0.004 49.2);
+  --sidebar-accent: oklch(0.216 0.006 56);
+  --sidebar-accent-foreground: oklch(0.97 0.001 106.4);
+  --sidebar-border: oklch(0.268 0.006 34.3);
+  --sidebar-ring: oklch(0.673 0.182 276.9);
+  /* FR-235 (§4.39): the scrollbar. Thumb about stone-600, between --border and --field-border. */
   --scrollbar-track: var(--background);
-  --scrollbar-thumb: oklch(0.446 0.043 257.3);
+  --scrollbar-thumb: oklch(0.444 0.01 73.6);
   --scrollbar-thumb-hover: var(--muted-foreground);
 }
 
@@ -293,7 +298,7 @@
     outline-offset: 2px;
   }
 
-  /* FR-205: the prefers-reduced-motion kill switch (pulsing dots, transitions, sheet and dialog animations). */
+  /* FR-205: the prefers-reduced-motion kill switch (transitions; FR-556 keeps every animation behind motion-safe too). */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -307,20 +312,75 @@
 }
 
 @layer utilities {
-  /* FR-203: eyebrow labels above headings: Geist Mono, 12 px, upper case. */
+  /* FR-555: labels (eyebrows, section labels, table column headers, status chips): Geist Mono, 12 px, upper case,
+     +0.04em (LABEL_TYPE in tokens.ts). `.eyebrow` is the same style under its 0.6.0 name. */
+  .label,
   .eyebrow {
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     line-height: var(--text-xs--line-height);
     font-weight: 500;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
   }
 
-  /* FR-202: the brand gradient, only for the mark, the marketing hero glow, the active lifecycle stage and decorative
-     borders. Never put text on it. */
-  .bg-brand-gradient {
-    background-image: linear-gradient(135deg, var(--brand-from), var(--brand-to));
+  /* FR-555: the muted second line of a two-tone heading (components/ui/heading.tsx). */
+  .heading-second {
+    display: block;
+    color: var(--muted-foreground);
+  }
+}
+
+/*
+ * FR-553, FR-556: the segment indicator's motion (components/brand/segment-indicator.tsx). Every animation in this
+ * stylesheet lives inside this block, so nothing moves under prefers-reduced-motion: the states stay distinct by fill
+ * and the text label. The current segment pulses (opacity, 1.2 s) while a run is Running; the loader steps one signal
+ * segment clockwise, a sixth of 1.2 s each.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes tevrin-segment-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  @keyframes tevrin-segment-step {
+    0% {
+      opacity: 1;
+    }
+    16.667%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  .segment-pulse {
+    animation: tevrin-segment-pulse 1.2s ease-in-out infinite;
+  }
+
+  .segment-step {
+    animation: tevrin-segment-step 1.2s step-end infinite;
+  }
+
+  /* The six steps, a sixth of 1.2 s apart (declared after the shorthand, which resets animation-delay). */
+  .segment-step:nth-child(2) {
+    animation-delay: 200ms;
+  }
+  .segment-step:nth-child(3) {
+    animation-delay: 400ms;
+  }
+  .segment-step:nth-child(4) {
+    animation-delay: 600ms;
+  }
+  .segment-step:nth-child(5) {
+    animation-delay: 800ms;
+  }
+  .segment-step:nth-child(6) {
+    animation-delay: 1000ms;
   }
 }
 

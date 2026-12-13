@@ -28,7 +28,8 @@ titles_from_headings:
   enabled: true
   strip_title: false
 
-logo: /0.6.0/brand/tevrin-lockup-light.svg
+# FR-558 (1.0.0): the 1.0.0 lockup (docs/1.0.0/brand/, written by frontend/scripts/brand-assets.ts); the SVG favicon is in _includes/head_custom.html.
+logo: /1.0.0/brand/tevrin-lockup-light.svg
 
 search_enabled: true
 search:
@@ -139,6 +140,13 @@ defaults:
       nav_exclude: true
       search_exclude: true
       render_with_liquid: false
+  # docs/1.0.0 (the version being built): the design research note stays out of the nav and search. It has no
+  # literal `{{ ... }}`, so it runs through Liquid as usual; the brand files under 1.0.0/brand/ are served as static files.
+  - scope:
+      path: "1.0.0"
+    values:
+      nav_exclude: true
+      search_exclude: true
   # D-V6-26: the version folders were renamed from vN to x.y.z. The old URLs of the frozen pages redirect here,
   # because their files can't take front matter; the history pages carry their own redirect_from.
   - scope:

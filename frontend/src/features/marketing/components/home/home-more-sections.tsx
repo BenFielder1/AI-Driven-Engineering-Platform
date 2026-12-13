@@ -115,7 +115,7 @@ export function ClosingCta() {
   return (
     <section aria-labelledby="closing-cta" className="mx-auto max-w-6xl px-4 pb-20" data-testid="home-cta">
       <div className={cn(panelClass, 'relative isolate overflow-hidden px-6 py-12 text-center sm:px-12')}>
-        <div aria-hidden="true" className="bg-brand-gradient pointer-events-none absolute inset-x-0 -bottom-32 -z-10 mx-auto h-48 max-w-xl rounded-full opacity-15 blur-3xl" />
+        <div aria-hidden="true" className="bg-signal pointer-events-none absolute inset-x-0 -bottom-32 -z-10 mx-auto h-48 max-w-xl rounded-full opacity-15 blur-3xl" />
         <h2 id="closing-cta" className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
           {closingCta.title}
         </h2>

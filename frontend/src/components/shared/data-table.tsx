@@ -201,7 +201,8 @@ export function DataTable<T>({
                           : undefined
                       }
                       className={cn(
-                        'px-3 font-medium whitespace-nowrap text-muted-foreground',
+                        // FR-555: column headers use the label style (Geist Mono, upper case, text-xs, +0.04em).
+                        'label px-3 whitespace-nowrap text-muted-foreground',
                         alignClass[align],
                         col.className,
                       )}
