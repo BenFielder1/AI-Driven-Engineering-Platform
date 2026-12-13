@@ -10,9 +10,7 @@ const page = marketingPages['/changelog']
 export function ChangelogPage() {
   return (
     <>
-      <PageIntro eyebrow={page.name} title={pageTitles.changelog}>
-        {page.description} {changelogNote}
-      </PageIntro>
+      <PageIntro eyebrow={page.name} title={pageTitles.changelog.title} lead={`${page.description} ${changelogNote}`} />
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pb-20">
         {changelog.map((entry) => (
           <ChangelogEntryCard key={entry.version} entry={entry} />

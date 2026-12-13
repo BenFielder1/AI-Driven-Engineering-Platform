@@ -1,6 +1,7 @@
 /**
  * FR-222: page h1s and section headings (eyebrow, title, lead) for the marketing pages, so the copy lives in content
- * modules rather than in the components. The h1s are pinned by marketing-routes.test.tsx and e2e/a11y.spec.ts.
+ * modules rather than in the components. The h1s are pinned by marketing-routes.test.tsx and e2e/a11y.spec.ts. The
+ * product pages' headings live with their content (product*.ts). FR-545: no self-hosting copy.
  */
 export interface SectionHeading {
   eyebrow?: string
@@ -8,41 +9,34 @@ export interface SectionHeading {
   lead?: string
 }
 
-export const pageTitles = {
-  product: 'Everything Tevrin does, from idea to release',
-  howItWorks: 'How Tevrin takes an idea to a release',
-  integrations: 'Works with the tools you already use',
-  selfHost: 'Run Tevrin on your own infrastructure',
-  security: 'Security at Tevrin',
-  faq: 'Frequently asked questions',
-  changelog: 'Changelog',
-} as const
+/** A page's `h1`: FR-555's two-tone heading, `second` the muted line (the accessible name is both). */
+export interface PageTitle {
+  title: string
+  second?: string
+}
 
-export const homeHeadings = {
-  worksWith: { title: 'Works with' },
-  lifecycle: {
-    eyebrow: 'How it works',
-    title: 'Six phases, with a gate between each',
-    lead: 'Each phase has its own agent and artifact. Work moves on only when its gate is cleared.',
-  },
-  analysisNote: 'Optional first step: Analysis, which infers the stack of an existing repository.',
-  lifecycleLink: 'Walk through every phase',
-  why: { eyebrow: 'Why Tevrin', title: 'AI does the work. You stay in control.' },
-  bento: { eyebrow: 'Features', title: 'Everything between the idea and the release' },
-  selfHost: {
-    eyebrow: 'Self-host',
-    title: 'Run it yourself',
-    lead: 'Tevrin is free while in preview. Deploy it to Railway, run it on Docker Desktop Kubernetes, or start the dev loop.',
-  },
-  selfHostNeed: 'You need',
-  selfHostLink: 'All three ways to self-host',
-  changelog: { eyebrow: 'Changelog', title: 'Latest changes' },
-  changelogLink: 'Full changelog',
-  faq: { eyebrow: 'FAQ', title: 'Questions, answered' },
-  faqLink: 'All questions',
-} as const satisfies Record<string, SectionHeading | string>
+export const pageTitles = {
+  howItWorks: { title: 'How Tevrin works', second: 'Build and run a workflow, or take an idea to a release.' },
+  integrations: { title: 'Works with the tools you already use' },
+  security: { title: 'Security at Tevrin' },
+  faq: { title: 'Frequently asked questions' },
+  changelog: { title: 'Changelog' },
+  /** FR-562: the heading is exactly "Free while in preview". */
+  pricing: { title: 'Free while in preview' },
+  demo: { title: 'Sample run', second: 'A job application, from the posting to your decision.' },
+} as const satisfies Record<string, PageTitle>
 
 export const howItWorksHeadings = {
+  engine: {
+    eyebrow: 'Tevrin Engine',
+    title: 'From a blank canvas to your own app',
+    lead: 'Six steps, from creating an engine project to calling the workflow from your own software.',
+  },
+  build: {
+    eyebrow: 'Tevrin Build',
+    title: 'From idea to release',
+    lead: 'Tevrin Build runs the software development lifecycle: six phases, each with an agent, an artefact and a gate.',
+  },
   phases: {
     eyebrow: 'The lifecycle',
     title: 'Phase by phase',
@@ -55,17 +49,10 @@ export const howItWorksHeadings = {
   rollback: { eyebrow: 'Undo', title: 'Rollback and invalidation' },
 } as const satisfies Record<string, SectionHeading | string>
 
-export const selfHostHeadings = {
-  requirements: 'Requirements',
-  install: { eyebrow: 'Install', title: 'Three ways to run it' },
-  configure: { eyebrow: 'Configure', title: 'What you set up' },
-  faq: { eyebrow: 'FAQ', title: 'Upgrades and data' },
-} as const satisfies Record<string, SectionHeading | string>
-
 export const faqHeadings = {
   more: {
     title: 'Still have questions?',
-    lead: 'The docs cover setup and every feature in detail. For anything else, open an issue.',
+    lead: 'The docs cover every feature in detail, with guides for Tevrin Engine and Tevrin Build.',
   },
 } as const satisfies Record<string, SectionHeading>
 

@@ -1,8 +1,10 @@
 import { screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { DOCS_URL } from '../../../lib/site'
 import { axeViolations, setTheme, THEMES } from '../../../test/axe'
 import { renderRoute } from '../../../test/render'
+import { engineSteps } from '../content/how-it-works'
 
 /** The element with `id`, or a failing test. */
 function byId(id: string): HTMLElement {
@@ -19,11 +21,45 @@ afterEach(() => {
 
 async function renderPage() {
   const result = await renderRoute('/how-it-works')
-  await screen.findByRole('heading', { level: 1, name: 'How Tevrin takes an idea to a release' })
+  await screen.findByRole('heading', { level: 1, name: 'How Tevrin works Build and run a workflow, or take an idea to a release.' })
   return result
 }
 
-describe('FR-214 How it works', () => {
+describe('FR-544 How it works: two walk-throughs', () => {
+  it('FR544_anchors: #engine comes first, then #build, each an anchored h2', async () => {
+    await renderPage()
+    const engine = byId('engine')
+    const build = byId('build')
+
+    expect(within(engine).getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('From a blank canvas to your own app')
+    expect(within(build).getByRole('heading', { level: 2 })).toHaveTextContent('From idea to release')
+    expect(engine.compareDocumentPosition(build) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // #build holds the lifecycle diagram; the phases and the rest follow it.
+    expect(within(build).getByTestId('lifecycle-diagram')).toBeInTheDocument()
+    expect(build.compareDocumentPosition(byId('phases')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('FR544_engine_steps: create, build on the canvas, add rules, run and decide gates, publish, call from an app; each with a docs link', async () => {
+    await renderPage()
+    const steps = within(byId('engine')).getAllByTestId('engine-step')
+
+    expect(steps.map((s) => within(s).getByRole('heading', { level: 3 }).textContent)).toEqual([
+      '1Create an engine project',
+      '2Build the pack on the canvas',
+      '3Add rules',
+      '4Run it and decide the gates',
+      '5Publish it',
+      '6Call it from your app',
+    ])
+    steps.forEach((step, i) => {
+      const link = within(step).getByRole('link')
+      expect(link).toHaveAttribute('href', engineSteps[i]?.link.href)
+      expect(link.getAttribute('href')).toMatch(new RegExp(`^${DOCS_URL}`))
+    })
+  })
+})
+
+describe('FR-214 How it works (#build)', () => {
   it('FR214_sections: phases, approval modes, review cycles, versions and rollback, each an anchored h2', async () => {
     await renderPage()
 

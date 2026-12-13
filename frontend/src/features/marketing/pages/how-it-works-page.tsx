@@ -4,12 +4,16 @@ import { panelClass } from '../../../components/shared/panel-class'
 import { StatusBadge } from '../../../components/shared/status-badge'
 import { cn } from '../../../lib/utils'
 import { AnimatedLifecycleDiagram } from '../components/animated-lifecycle-diagram'
-import { howItWorksHeadings, pageTitles } from '../content/headings'
+import { textLinkClass } from '../components/feature-section'
 import { PageIntro } from '../components/page-intro'
+import { ProductCta } from '../components/product-cta'
 import { Section } from '../components/section'
+import { SiteLink } from '../components/site-link'
+import { howItWorksHeadings, pageTitles } from '../content/headings'
 import {
   approvalModes,
   approvalModesNote,
+  engineSteps,
   phaseDetails,
   reviewRules,
   rollbackCopy,
@@ -37,7 +41,7 @@ function PhaseCard({ phase, index }: { phase: PhaseDetail; index: number }) {
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-[7rem_1fr]">
         {rows.map(([term, value]) => (
           <div key={term} className="contents">
-            <dt className="eyebrow pt-0.5 text-muted-foreground">{term}</dt>
+            <dt className="label pt-0.5 text-muted-foreground">{term}</dt>
             <dd className="text-foreground">{value}</dd>
           </div>
         ))}
@@ -107,14 +111,41 @@ function Paragraphs({ items }: { items: readonly string[] }) {
   )
 }
 
-/** /how-it-works (FR-214): phases (input, agent, artifact, gate), approval modes, review cycles, versions, rollback. */
+/** FR-544 `#engine`: the six Tevrin Engine steps, each with its docs guide. */
+function EngineSteps() {
+  return (
+    <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {engineSteps.map((step, i) => (
+        <li key={step.id} id={step.id} className={cn(panelClass, 'flex scroll-mt-20 flex-col p-6')} data-testid="engine-step">
+          <h3 className="flex items-center gap-3 text-lg font-semibold">
+            <span className="font-mono text-sm text-primary">{String(i + 1)}</span>
+            {step.title}
+          </h3>
+          <p className="mt-2 flex-1 text-sm text-muted-foreground">{step.body}</p>
+          <p className="mt-4 text-sm">
+            <SiteLink link={step.link} className={textLinkClass} />
+          </p>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/**
+ * /how-it-works (FR-544, FR-214): two walk-throughs with anchors. `#engine`: create an engine project, build the pack,
+ * add rules, run it and decide gates, publish it and call it from an app. `#build`: idea to release, as before: phases
+ * (input, agent, artifact, gate), approval modes, review cycles, versions and rollback.
+ */
 export function HowItWorksPage() {
   return (
     <>
-      <PageIntro eyebrow={page.name} title={pageTitles.howItWorks}>
-        {page.description}
-      </PageIntro>
-      <AnimatedLifecycleDiagram className="mx-auto max-w-6xl px-4 pb-12" />
+      <PageIntro eyebrow={page.name} title={pageTitles.howItWorks.title} second={pageTitles.howItWorks.second} lead={page.description} />
+      <Section id="engine" {...howItWorksHeadings.engine} className="pt-4 sm:pt-6">
+        <EngineSteps />
+      </Section>
+      <Section id="build" {...howItWorksHeadings.build}>
+        <AnimatedLifecycleDiagram />
+      </Section>
       <Section id="phases" {...howItWorksHeadings.phases}>
         <ol className="flex flex-col gap-4">
           {phaseDetails.map((phase, i) => (
@@ -138,6 +169,7 @@ export function HowItWorksPage() {
       <Section id="rollback" {...howItWorksHeadings.rollback}>
         <Paragraphs items={rollbackCopy} />
       </Section>
+      <ProductCta />
     </>
   )
 }

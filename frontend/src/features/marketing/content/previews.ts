@@ -4,13 +4,6 @@ import type { Schemas } from '../../../api/client'
  * FR-220, FR-222: fixture data for the product previews (static, no API calls). A made-up example project, shown as
  * the real app would show it; captions say what each preview shows.
  */
-export const previewProject = {
-  name: 'Inventory tracker',
-  releasedVersion: '1.1.0',
-  developmentVersion: '1.2.0',
-  checkpoint: 14,
-} as const
-
 export type RailState = 'done' | 'current' | 'upcoming'
 
 export const previewRail: readonly { phase: Schemas['Phase']; state: RailState }[] = [
@@ -59,7 +52,6 @@ export const previewDeployments: readonly { part: string; platform: string; env:
 
 /** Visible captions: each preview's text alternative (FR-220). */
 export const previewCaptions = {
-  project: 'Preview: a project in Specification, with the spec approval gate waiting and the diff between spec versions 2 and 3.',
   gates: 'Preview: the lifecycle rail and a gate awaiting approval.',
   artifacts: 'Preview: a draft specification compared with the locked version before it.',
   runs: 'Preview: agent runs with their models and status.',

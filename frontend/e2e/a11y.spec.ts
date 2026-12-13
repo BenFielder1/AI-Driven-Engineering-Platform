@@ -43,17 +43,24 @@ const targets: Target[] = [
     signedIn: false,
     ready: (p) => p.getByRole('button', { name: 'Try again' }),
   },
-  // FR-210, SPEC §8: every marketing page (shell, header, footer), signed out, in light and dark.
+  // FR-210, SPEC §8: every marketing page (shell, header, footer), signed out, in light and dark. 1.0.0 M112: the product
+  // pages, /pricing and /demo (FR-543, FR-562); /self-host is gone (FR-545). Two-tone h1s (FR-555) are named by both lines.
   ...(
     [
-      ['marketing home', '/', 'Ship software with AI agents, under human control.'],
-      ['marketing product', '/product', 'Everything Tevrin does, from idea to release'],
-      ['marketing how it works', '/how-it-works', 'How Tevrin takes an idea to a release'],
+      ['marketing home', '/', 'AI workflows you can watch, approve and ship. Agents do the work. You decide at the gates.'],
+      ['marketing product', '/product', 'Tevrin Engine and Tevrin Build Agents do the work. You decide at the gates.'],
+      ['marketing product engine', '/product/engine', 'Design agent workflows. Run them with you at the gates.'],
+      ['marketing product packs', '/product/packs', 'Five ready-made workflows. Each one stops where a person decides.'],
+      ['marketing product marketplace', '/product/marketplace', 'Share a workflow. Publicly, or with the people you invite.'],
+      ['marketing product developers', '/product/developers', 'Run workflows from your own app. OAuth credentials and a consumer API.'],
+      ['marketing product build', '/product/build', 'From idea to release. With a gate between each phase.'],
+      ['marketing how it works', '/how-it-works', 'How Tevrin works Build and run a workflow, or take an idea to a release.'],
       ['marketing integrations', '/integrations', 'Works with the tools you already use'],
-      ['marketing self-host', '/self-host', 'Run Tevrin on your own infrastructure'],
       ['marketing security', '/security', 'Security at Tevrin'],
       ['marketing faq', '/faq', 'Frequently asked questions'],
       ['marketing changelog', '/changelog', 'Changelog'],
+      ['marketing pricing', '/pricing', 'Free while in preview'],
+      ['marketing sample run', '/demo', 'Sample run A job application, from the posting to your decision.'],
       ['marketing 404', '/no-such-page', 'Page not found'],
     ] as const
   ).map(
@@ -64,6 +71,23 @@ const targets: Target[] = [
       ready: (p) => p.getByRole('heading', { level: 1, name: h1, exact: true }),
     }),
   ),
+  {
+    // FR-561: the sample run stopped at its gate (the gate card, the Why panel open, the application pack's Markdown).
+    name: 'marketing sample run at the gate',
+    path: () => '/demo',
+    signedIn: false,
+    ready: (p) => p.getByRole('button', { name: 'Next step', exact: true }),
+    prepare: async (p) => {
+      for (let i = 0; i < 6; i++) {
+        await p.getByRole('button', { name: 'Next step', exact: true }).click()
+      }
+      const gate = p.getByTestId('demo-gate-card')
+      await expect(gate).toBeVisible()
+      await gate.getByRole('button', { name: 'Why', exact: true }).click()
+      await gate.getByRole('button', { name: 'Open the application pack', exact: true }).click()
+      await expect(p.getByRole('article', { name: 'Application pack v1' })).toBeVisible()
+    },
+  },
   {
     // FR-207: Home, the signed-in landing page (the checklist, Recent build projects with the fixture's projects, unread
     // notifications). SPEC §8: axe on /home in light and dark.

@@ -1,15 +1,18 @@
 import { useId, type ReactNode } from 'react'
 
+import { Heading } from '../../../components/ui/heading'
 import { cn } from '../../../lib/utils'
 
 /**
- * A marketing page section: a labelled `<section>` (by its `h2`) with an optional eyebrow and lead, in the page's
- * max width. `id` makes it an anchor target (e.g. `/product#artifacts`).
+ * A marketing page section: a labelled `<section>` (by its `h2`) with an optional eyebrow (FR-555 label style) and lead,
+ * in the page's max width. The `h2` is a two-tone `Heading` (FR-555; `second` is the muted line). `id` makes it an
+ * anchor target (e.g. `/product/engine#runs`).
  */
 export function Section({
   id,
   eyebrow,
   title,
+  second,
   lead,
   children,
   className,
@@ -18,6 +21,7 @@ export function Section({
   id?: string
   eyebrow?: string
   title: string
+  second?: string
   lead?: ReactNode
   children?: ReactNode
   className?: string
@@ -31,10 +35,10 @@ export function Section({
       data-testid={testId}
       className={cn('mx-auto max-w-6xl scroll-mt-20 px-4 py-14 sm:py-20', className)}
     >
-      {eyebrow && <p className="eyebrow text-primary">{eyebrow}</p>}
-      <h2 id={headingId} className="mt-2 max-w-3xl text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+      {eyebrow && <p className="label text-primary">{eyebrow}</p>}
+      <Heading id={headingId} second={second} className="mt-2 max-w-3xl text-2xl sm:text-3xl">
         {title}
-      </h2>
+      </Heading>
       {lead && <p className="mt-3 max-w-2xl text-base text-muted-foreground sm:text-lg">{lead}</p>}
       {children && <div className="mt-8">{children}</div>}
     </section>

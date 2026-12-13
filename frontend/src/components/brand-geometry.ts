@@ -293,9 +293,6 @@ export function tileIconSvg(
   )
 }
 
-/** The product's tagline (metadata descriptions). */
-export const TAGLINE = 'Ship software with AI agents, under human control.'
-
 /** §7.1 (D-1.0.0-93): the hero headline and its FR-555 second line, also on og.png. */
 export const HEADLINE = ['AI workflows you can watch,', 'approve and ship.'] as const
 export const HEADLINE_SECOND = 'Agents do the work. You decide at the gates.'

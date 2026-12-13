@@ -1,130 +1,145 @@
-import { docsUrl, GITHUB_URL, type NavLink } from './site-nav'
+import { docsUrl, type NavLink } from './site-nav'
 
 /**
- * FR-218, FR-212, FR-222: the FAQ. Every answer is true of 0.6.0 and comes from the specs (docs/0.1.0–0.6.0/SPEC.md)
- * and the docs site. The licence wording follows SPEC D-V6-21 (PolyForm Shield; "source available", never "open source"). "Was it called AIDE?" is
- * the one marketing answer that names the old product (with the Changelog's "(as AIDE)").
+ * FR-218, FR-212, FR-222, FR-545, FR-547: the FAQ. Every answer is true of 1.0.0 and comes from the specs
+ * (docs/0.1.0–0.9.0/SPEC.md and the root SPEC.md) and the docs site. FR-545: "Is it free?" says it is free while in
+ * preview and links only to /pricing and the docs; there is no self-hosting question and no repository link. FR-547
+ * adds the Engine and Build, apps, private workflows, repositories, providers and LLM-cost questions. The home page shows
+ * the first five (FR-542 §9), so "Is it free?" stays among them. "Was it called AIDE?" is the one marketing answer that
+ * names the old product (with the Changelog's "(as AIDE)").
  */
 export interface FaqItem {
   id: string
   question: string
   /** Paragraphs. */
   answer: readonly string[]
-  link?: NavLink
+  links?: readonly NavLink[]
 }
+
+const docsLink = (label: string, path = ''): NavLink => ({ label, href: docsUrl(path), external: true })
 
 export const faqs: readonly FaqItem[] = [
   {
     id: 'what-is-tevrin',
     question: 'What is Tevrin?',
     answer: [
-      'Tevrin coordinates specialised AI agents through a governed lifecycle (Refinement, Specification, Planning, Execution, Review and Release) to turn an idea into released software.',
-      'Each phase produces a versioned artifact, people approve the work at gates, and every state change is recorded and can be rolled back.',
+      'Tevrin runs AI agents as workflows you can watch, approve and ship. Agents do the work, and every run stops at your gates for a decision.',
+      'Each step writes a versioned artefact, and every decision is recorded.',
     ],
-    link: { label: 'How it works', href: '/how-it-works' },
+    links: [{ label: 'How it works', href: '/how-it-works' }],
   },
   {
-    id: 'who-is-it-for',
-    question: 'Who is it for?',
+    id: 'engine-and-build',
+    question: 'What’s the difference between Tevrin Engine and Tevrin Build?',
     answer: [
-      'Engineers and project owners who want AI-driven delivery with deterministic state, an audit trail and human oversight.',
-      'Projects have Owners, who approve gates and change settings, Contributors, who edit drafts and run the work, and Viewers.',
+      'Tevrin Engine runs workflows: you design a pack of agents, tools and rules on a canvas, run it, share it on the marketplace and call it from your apps. It needs no repository.',
+      'Tevrin Build runs the software development lifecycle on a repository, from idea to release, with a gate between each phase.',
     ],
+    links: [
+      { label: 'Tevrin Engine', href: '/product/engine' },
+      { label: 'Tevrin Build', href: '/product/build' },
+    ],
+  },
+  {
+    id: 'free',
+    question: 'Is it free?',
+    answer: ['Yes. Tevrin is free to use while it’s in preview. There’s no billing.'],
+    links: [{ label: 'Pricing', href: '/pricing' }, docsLink('Read the docs')],
+  },
+  {
+    id: 'own-app',
+    question: 'Can my own app run a workflow?',
+    answer: [
+      'Yes. Register a developer app to get OAuth client credentials, request access to a workflow, and start and read runs through the consumer API.',
+      'Your app can decide gates itself, or leave them to you in Tevrin. Webhooks tell it when a run finishes or a gate waits.',
+    ],
+    links: [{ label: 'Developer apps', href: '/product/developers' }, docsLink('Integrate a workflow guide', 'guides/integrate-a-workflow/')],
   },
   {
     id: 'approval-gates',
     question: 'How do approval gates work?',
     answer: [
-      'You approve each phase’s artifact before the project moves on. Gates add a recorded decision at the big steps: spec approval before Planning, plan approval before Execution, a pre-release gate before Release, and an escalation gate when a review can’t settle.',
-      'The project’s approval mode sets which gates apply: strict gates both the spec and the plan, advisory gates the spec, and autonomous gates neither. The pre-release and escalation gates apply in every mode. Gate decisions are final.',
+      'A gate stops a run until a person decides. Approve, and the run moves on. Reject, and the work goes back to where the workflow says, or the run ends.',
+      'The approval mode sets which gates apply: strict, advisory or autonomous. Gate decisions are final and recorded, and the gate inbox lists every one waiting for you.',
     ],
-    link: { label: 'Approval modes', href: '/how-it-works#approval-modes' },
+    links: [{ label: 'Gates in Tevrin Engine', href: '/product/engine', hash: 'gates' }],
+  },
+  {
+    id: 'private',
+    question: 'Can I keep a workflow private?',
+    answer: [
+      'Yes. Your pack stays in your engine project until you publish it. When you do, choose a public listing or a private one.',
+      'A private listing is visible only to the people you invite by verified email. Everyone else sees nothing at all.',
+    ],
+    links: [{ label: 'Marketplace', href: '/product/marketplace' }],
+  },
+  {
+    id: 'repository',
+    question: 'Do I need a repository?',
+    answer: [
+      'Not for Tevrin Engine. Engine projects hold a pack and its runs, with no repository.',
+      'Tevrin Build works on a repository: connect GitHub, GitLab or Bitbucket, or import one you already have.',
+    ],
+    links: [{ label: 'Integrations', href: '/integrations' }],
+  },
+  {
+    id: 'llm-providers',
+    question: 'Which LLM providers work?',
+    answer: [
+      'Anthropic, OpenAI and Ollama. Choose the provider and model per project or per app, and override the model per agent.',
+      'Keys are your own connections or a system key an admin allows. Tevrin checks a key when you add it, stores it encrypted and never shows it again.',
+    ],
+    links: [docsLink('LLM providers guide', 'guides/llm-providers/')],
+  },
+  {
+    id: 'app-llm-costs',
+    question: 'Who pays for an app’s LLM calls?',
+    answer: [
+      'The app’s owner. An app’s runs use the LLM binding its owner sets, with one of their own connections, and the provider bills them.',
+      'The workflow’s publisher never pays for an app’s runs, and their keys are never used for them.',
+    ],
+    links: [{ label: 'Pricing', href: '/pricing' }],
   },
   {
     id: 'undo',
     question: 'Can I undo what an agent did?',
     answer: [
-      'Yes. Roll the project back to any earlier checkpoint of the version in development. Locked artifacts are never rewritten: rollback and invalidation add history instead of deleting it.',
-      'Drafts can be rejected or edited before you approve them, and a released version stays closed: to change it, start a new version.',
+      'Artefacts are versioned and never rewritten. Rejecting a gate sends the work back where the workflow says, and in Tevrin Build you can roll a project back to any earlier checkpoint of the version in development.',
+      'Rollback and invalidation add history instead of deleting it.',
     ],
-    link: { label: 'Rollback and invalidation', href: '/how-it-works#rollback' },
+    links: [{ label: 'Rollback and invalidation', href: '/how-it-works', hash: 'rollback' }],
   },
   {
-    id: 'models-and-keys',
-    question: 'Which AI models can I use, and where do my keys live?',
+    id: 'data',
+    question: 'Where does my data go?',
     answer: [
-      'Anthropic, OpenAI and local models through Ollama. You choose the provider and model when you create a project, and can override the model per agent.',
-      'Keys are your own connections (Account, Connections) or a system key an admin allows. Tevrin checks a key when you add it, stores it encrypted and never shows it again. Ollama needs no key, but the Railway deployment turns it off.',
+      'Prompts, including run inputs, artefacts and the repository excerpts agents read, go to the LLM provider you choose. A pack’s HTTP tools and data sources call only the fixed hosts in their definitions.',
+      'Tevrin Build pushes to the Git host you connect, and deployments build on the platforms you connect.',
     ],
-    link: { label: 'LLM providers guide', href: docsUrl('guides/llm-providers/'), external: true },
-  },
-  {
-    id: 'code-location',
-    question: 'Does my code leave my infrastructure?',
-    answer: [
-      'Tevrin runs where you host it and keeps its data in your PostgreSQL database. It works on a copy of your repository on the Tevrin server and pushes to the Git host you connect.',
-      'Prompts, including artifacts and the repository excerpts agents read, go to the LLM provider you choose. With Ollama they stay on your own machines. Deployments build on the platforms you connect.',
-    ],
-  },
-  {
-    id: 'existing-repo',
-    question: 'Does it work with an existing repository?',
-    answer: [
-      'Yes. Import a repository from GitHub, GitLab or Bitbucket. A Repository Analyst summarises the codebase for the other agents, and the optional Analysis phase can infer its stack.',
-      'After a release, start the next version and go round the lifecycle again on top of the existing code.',
-    ],
-  },
-  {
-    id: 'supported',
-    question: 'Which Git hosts, trackers and platforms are supported?',
-    answer: [
-      'Git hosts: GitHub, GitLab (gitlab.com and self-managed instances an admin allows) and Bitbucket Cloud. Issue trackers: Jira, Linear, GitHub Issues and GitLab Issues.',
-      'Deployment platforms: Vercel, Netlify, Cloudflare, GitHub Pages, Render and Railway. Databases: Supabase, Render Postgres and Railway Postgres.',
-    ],
-    link: { label: 'All integrations', href: '/integrations' },
-  },
-  {
-    id: 'free',
-    question: 'Is it free?',
-    answer: [
-      'Yes. Tevrin is free while in preview, and there is no billing. You run it yourself; the platforms and LLM providers you connect bill you under your own accounts.',
-      'The source is available on GitHub under the PolyForm Shield License 1.0.0. You can use, modify and self-host it, including at work, but not sell it or offer it as a competing hosted service.',
-    ],
-    link: { label: 'Tevrin on GitHub', href: GITHUB_URL, external: true },
-  },
-  {
-    id: 'self-host',
-    question: 'How do I self-host it?',
-    answer: [
-      'Run it on Railway, on Docker Desktop Kubernetes, or as a local dev loop. You need Docker, PostgreSQL 18, and an LLM provider key or Ollama. The Railway deployment turns Ollama off, so it needs a provider key.',
-    ],
-    link: { label: 'Self-host', href: '/self-host' },
+    links: [{ label: 'Security', href: '/security' }],
   },
   {
     id: 'api',
     question: 'Is there an API?',
     answer: [
-      'Yes. The web app talks to a REST API, and your scripts can call it too. Create a personal API token on your Account page and send it as a bearer token.',
-      'The API is described by an OpenAPI contract in the repository.',
+      'Two. Your scripts can call the same REST API the web app uses, with a personal access token from your Account page.',
+      'Developer apps call the consumer API with OAuth client credentials. Both are described by OpenAPI contracts.',
     ],
-    link: { label: 'API reference', href: docsUrl('reference/api-and-contract/'), external: true },
+    links: [docsLink('API reference', 'reference/api-and-contract/'), docsLink('Consumer API reference', 'reference/consumer-api/')],
   },
   {
     id: 'aide',
     question: 'Was it called AIDE?',
     answer: [
       'Yes. Versions 0.1.0 to 0.5.0 shipped as AIDE (AI-Driven Engineering). Version 0.6.0 renamed it Tevrin.',
-      'Nothing you hold breaks: existing sessions, API tokens and webhook signatures keep working, and the old aide command still runs as a deprecated alias of tevrin.',
+      'The rename kept every project, artefact and account. The changelog lists what changed in each version since.',
     ],
-    link: { label: 'Changelog', href: '/changelog' },
+    links: [{ label: 'Changelog', href: '/changelog' }],
   },
 ]
 
-/** FR-212: Home shows the first five. */
+/** FR-212, FR-542 §9: Home shows the first five, including "Is it free?". */
 export const homeFaqs = faqs.slice(0, 5)
 
-/** FR-218: "Still have questions?" */
-export const faqHelpLinks: readonly NavLink[] = [
-  { label: 'Read the docs', href: docsUrl(), external: true },
-  { label: 'Ask on GitHub issues', href: `${GITHUB_URL}/issues`, external: true },
-]
+/** FR-218, FR-545 (Q16): "Still have questions?" goes to the docs only. */
+export const faqHelpLinks: readonly NavLink[] = [docsLink('Read the docs')]

@@ -6,7 +6,10 @@ import { SiteLink } from './site-link'
 
 const footerLinkClass = 'inline-flex min-h-6 items-center text-sm text-muted-foreground transition-colors hover:text-foreground'
 
-/** FR-210: footer columns (Product, Developers, Self-host, Trust), then © year "Tevrin" and the theme selector (FR-204). */
+/**
+ * FR-210, FR-546: the lockup and the tagline (the §7.1 headline), the four columns (Tevrin Engine, Share and integrate,
+ * Tevrin Build, Resources; titles in the FR-555 label style), then © year "Tevrin" and the theme selector (FR-204).
+ */
 export function MarketingFooter() {
   return (
     <footer data-testid="marketing-footer" className="border-t border-border">
@@ -19,10 +22,10 @@ export function MarketingFooter() {
           <nav aria-label="Footer" className="col-span-2 grid grid-cols-2 gap-8 sm:grid-cols-4 md:col-span-4">
             {footerColumns.map((column) => (
               <div key={column.title}>
-                <h2 className="text-sm font-semibold text-foreground">{column.title}</h2>
+                <h2 className="label text-foreground">{column.title}</h2>
                 <ul className="mt-3 flex flex-col gap-2">
                   {column.links.map((link) => (
-                    <li key={link.label}>
+                    <li key={`${link.label}-${link.hash ?? ''}`}>
                       <SiteLink link={link} className={footerLinkClass} />
                     </li>
                   ))}

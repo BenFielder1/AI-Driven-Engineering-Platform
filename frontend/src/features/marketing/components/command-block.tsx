@@ -1,8 +1,13 @@
-import type { Command } from '../content/self-host-commands'
 import { CopyButton } from './copy-button'
 
+/** One command line and its optional note (shown as a `#` comment, not copied). */
+export interface Command {
+  command: string
+  note: string
+}
+
 /**
- * FR-216, FR-212: a terminal-style block of commands (from self-host-commands.ts, the shared source) with each line's
+ * FR-216, FR-212: a terminal-style block of commands with each line's
  * note as a `#` comment and one button that copies the commands (without the notes). Long commands scroll inside the
  * focusable, labelled `pre` (§8: no page scroll at 375 px), which keeps them copyable as typed.
  */

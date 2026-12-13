@@ -75,12 +75,18 @@ describe('FR-219 Changelog', () => {
 })
 
 describe('FR-217 Security', () => {
-  it('FR217_facts: the spec’s statements, each with a docs link', async () => {
+  it('FR217_FR547_facts: the spec’s statements, with 1.0.0’s sign-in, apps, scopes, isolation, HTTP tools and consumer secrets, each with a docs link', async () => {
     await renderRoute('/security')
     await screen.findByRole('heading', { level: 1, name: 'Security at Tevrin' })
     const facts = screen.getAllByTestId('security-fact')
 
     expect(facts.map((f) => f.id)).toEqual([
+      'sign-in',
+      'client-credentials',
+      'scopes',
+      'isolation',
+      'http-tools',
+      'consumer-secrets',
       'secrets',
       'personal-connections',
       'github-tokens',

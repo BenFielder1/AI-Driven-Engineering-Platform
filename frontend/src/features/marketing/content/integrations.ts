@@ -2,13 +2,14 @@ import type { BrandIconSlug } from './brand-icons'
 import { docsUrl } from './site-nav'
 
 /**
- * FR-212, FR-215, FR-222: what Tevrin works with. Every name here is implemented in the backend (the provider enums
- * listed in pages/integrations-page.test.tsx); nothing planned or unimplemented is listed. Sources: docs/guides/*.md and the
- * 0.1.0–0.5.0 specs.
+ * FR-212, FR-215, FR-222, FR-547: what Tevrin works with. Every name here is implemented in the backend (the provider enums
+ * and adapters listed in pages/integrations-page.test.tsx); nothing planned or unimplemented is listed. Sources:
+ * docs/guides/*.md, docs/operations/market-data.md, the 0.1.0–0.9.0 specs and SPEC 1.0.0 §3.4–§3.6. FR-547: market data
+ * and the consumer API are listed; Docker and Kubernetes are not presented as install targets (FR-545).
  */
 
 /** Marks for brands Simple Icons doesn't carry: a neutral icon, never a lookalike logo. */
-export type GenericIcon = 'openai' | 'slack' | 'teams' | 'email' | 'webhook' | 'in-app'
+export type GenericIcon = 'openai' | 'slack' | 'teams' | 'email' | 'webhook' | 'in-app' | 'market' | 'api' | 'oauth' | 'fake'
 
 export type IntegrationIcon = { brand: BrandIconSlug } | { generic: GenericIcon }
 
@@ -20,7 +21,15 @@ export interface Integration {
 }
 
 export interface IntegrationGroup {
-  id: 'git-hosts' | 'issue-trackers' | 'llm-providers' | 'deployment-platforms' | 'databases' | 'notifications'
+  id:
+    | 'llm-providers'
+    | 'git-hosts'
+    | 'issue-trackers'
+    | 'deployment-platforms'
+    | 'databases'
+    | 'market-data'
+    | 'notifications'
+    | 'consumer-api'
   title: string
   summary: string
   docsHref: string
@@ -28,6 +37,18 @@ export interface IntegrationGroup {
 }
 
 export const integrationGroups: readonly IntegrationGroup[] = [
+  {
+    id: 'llm-providers',
+    title: 'LLM providers',
+    summary: 'Every agent runs behind one provider abstraction. Choose the provider and model per project or app, with your own key.',
+    docsHref: docsUrl('guides/llm-providers/'),
+    items: [
+      { name: 'Anthropic', icon: { brand: 'anthropic' }, does: 'Claude models for every agent, with streaming and continued long answers.' },
+      { name: 'OpenAI', icon: { generic: 'openai' }, does: 'GPT models for every agent, with your own key or an allowed system key.' },
+      { name: 'Ollama', icon: { brand: 'ollama' }, does: 'Open models served by an Ollama server, with no API key, where the instance turns it on.' },
+      { name: 'Fake provider', icon: { generic: 'fake' }, does: 'Returns deterministic sample answers, for tests and local development.' },
+    ],
+  },
   {
     id: 'git-hosts',
     title: 'Git hosts',
@@ -69,17 +90,6 @@ export const integrationGroups: readonly IntegrationGroup[] = [
     ],
   },
   {
-    id: 'llm-providers',
-    title: 'LLM providers',
-    summary: 'Every agent runs behind one provider abstraction. Choose the provider and model per project, with your own key.',
-    docsHref: docsUrl('guides/llm-providers/'),
-    items: [
-      { name: 'Anthropic', icon: { brand: 'anthropic' }, does: 'Claude models for every agent, with streaming and continued long answers.' },
-      { name: 'OpenAI', icon: { generic: 'openai' }, does: 'GPT models for every agent, with your own key or an allowed system key.' },
-      { name: 'Ollama', icon: { brand: 'ollama' }, does: 'Local models with no API key, on Kubernetes and the dev loop (turned off on Railway).' },
-    ],
-  },
-  {
     id: 'deployment-platforms',
     title: 'Deployment platforms',
     summary: 'Preview deployments during review and production deployments on release, built from your Git host.',
@@ -106,6 +116,16 @@ export const integrationGroups: readonly IntegrationGroup[] = [
     ],
   },
   {
+    id: 'market-data',
+    title: 'Market data',
+    summary: 'The forecasting and market research desks read public market data through read-only adapters. Nothing is bet or traded.',
+    docsHref: docsUrl('operations/market-data/'),
+    items: [
+      { name: 'Polymarket', icon: { generic: 'market' }, does: 'Reads a public prediction market and its price for the forecasting desk, and how it resolved.' },
+      { name: 'Alpaca', icon: { generic: 'market' }, does: 'Reads daily US stock and ETF prices for the market research desk. Only market data, never trading.' },
+    ],
+  },
+  {
     id: 'notifications',
     title: 'Notification channels',
     summary: 'Gates waiting, releases, failures and connection problems reach the right people, with signed one-click approval links.',
@@ -116,6 +136,17 @@ export const integrationGroups: readonly IntegrationGroup[] = [
       { name: 'Slack', icon: { generic: 'slack' }, does: 'Project messages to a Slack incoming webhook.' },
       { name: 'Microsoft Teams', icon: { generic: 'teams' }, does: 'Project messages to a Teams incoming webhook.' },
       { name: 'Webhook', icon: { generic: 'webhook' }, does: 'Signed (HMAC-SHA256) JSON deliveries to your own endpoint.' },
+    ],
+  },
+  {
+    id: 'consumer-api',
+    title: 'Your own apps',
+    summary: 'Developer apps run published workflows from your own software, with OAuth client credentials and a scope per workflow.',
+    docsHref: docsUrl('guides/integrate-a-workflow/'),
+    items: [
+      { name: 'Consumer API', icon: { generic: 'api' }, does: 'A versioned REST API (/v1) to list workflows, start runs, read artefacts and decide gates.' },
+      { name: 'OAuth 2.0', icon: { generic: 'oauth' }, does: 'Client credentials from Tevrin’s own authorization server, with dynamic client registration.' },
+      { name: 'App webhooks', icon: { generic: 'webhook' }, does: 'Signed deliveries when a run finishes or a gate waits, retried with back-off.' },
     ],
   },
 ]

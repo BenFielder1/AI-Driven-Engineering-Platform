@@ -15,20 +15,26 @@ afterEach(() => {
  * this list when they change, never to admit something unimplemented):
  * - Git hosts: `GitProvider` (GithubPat, GithubApp, Gitlab, Bitbucket, Local) in Tevrin.Domain/Entities/EntityEnums.cs
  * - Issue trackers: `TrackerProvider` (Jira, Linear, Github, Gitlab) in Tevrin.Domain/Trackers/SourceItem.cs
- * - LLM providers: `LlmProvider` (Anthropic, Openai, Ollama; Fake is test-only) in EntityEnums.cs
+ * - LLM providers: `LlmProvider` (Anthropic, Openai, Ollama, Fake) in EntityEnums.cs. D-1.0.0-98: the Fake provider is
+ *   listed for tests and development, never as a way to try Tevrin (the hosted service turns it off, FR-157)
  * - Deployment platforms: `DeploymentProvider` (Vercel, Netlify, Cloudflare, Render, Railway, GithubPages; not Fake) in
  *   Tevrin.Domain/Entities/Deployment.cs
  * - Databases: `ManagedDatabaseProvider` (Supabase, Render, Railway; External and Fake not listed) in
  *   Tevrin.Domain/Entities/ManagedDatabase.cs, plus PostgreSQL, Tevrin's own database (D-V5-1)
  * - Notification channels: `NotificationChannelType` (Email, Slack, Teams, Webhook) in EntityEnums.cs, plus in-app (FR-47)
+ * - Market data (FR-547): the read-only adapters in Tevrin.Infrastructure/MarketData/Polymarket and /Alpaca (0.9.0)
+ * - Your own apps (FR-547): the consumer API host (Tevrin.ConsumerApi, FR-489), the auth host's client credentials and
+ *   RFC 7591 registration (Tevrin.Auth, FR-468, FR-474) and app webhooks (FR-498)
  */
 const BACKEND_SUPPORTED: Record<string, readonly string[]> = {
+  'llm-providers': ['Anthropic', 'OpenAI', 'Ollama', 'Fake provider'],
   'git-hosts': ['GitHub', 'GitLab', 'Bitbucket', 'Local Git'],
   'issue-trackers': ['Jira', 'Linear', 'GitHub Issues', 'GitLab Issues'],
-  'llm-providers': ['Anthropic', 'OpenAI', 'Ollama'],
   'deployment-platforms': ['Vercel', 'Netlify', 'Cloudflare', 'GitHub Pages', 'Render', 'Railway'],
   databases: ['Supabase', 'Render Postgres', 'Railway Postgres', 'PostgreSQL'],
+  'market-data': ['Polymarket', 'Alpaca'],
   notifications: ['In-app', 'Email', 'Slack', 'Microsoft Teams', 'Webhook'],
+  'consumer-api': ['Consumer API', 'OAuth 2.0', 'App webhooks'],
 }
 
 const ALL_SUPPORTED = new Set(Object.values(BACKEND_SUPPORTED).flat())
@@ -57,12 +63,29 @@ describe('FR-215 Integrations', () => {
     }
   })
 
+  it('FR547_groups: every group is listed, including market data and your own apps, and nothing names Docker or Kubernetes', () => {
+    expect(integrationGroups.map((g) => g.id)).toEqual(Object.keys(BACKEND_SUPPORTED))
+    const text = integrationGroups.flatMap((g) => [g.title, g.summary, ...g.items.map((i) => i.does)]).join(' ')
+    expect(text).not.toMatch(/docker|kubernetes/i)
+  })
+
   it('FR215_page: grouped cards with a one-line description each, and a docs link per group', async () => {
     await renderRoute('/integrations')
     await screen.findByRole('heading', { level: 1, name: 'Works with the tools you already use' })
 
+    // FR-215, FR-555: the h2s are two-tone headings.
+    expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).every((h) => h.dataset.slot === 'heading')).toBe(true)
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
-      expect.arrayContaining(['Git hosts', 'Issue trackers', 'LLM providers', 'Deployment platforms', 'Databases', 'Notification channels']),
+      expect.arrayContaining([
+        'LLM providers',
+        'Git hosts',
+        'Issue trackers',
+        'Deployment platforms',
+        'Databases',
+        'Market data',
+        'Notification channels',
+        'Your own apps',
+      ]),
     )
     const cards = screen.getAllByTestId('integration-card')
     expect(cards).toHaveLength(integrationGroups.reduce((n, g) => n + g.items.length, 0))
