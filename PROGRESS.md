@@ -96,7 +96,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-505 | Builder and marketplace guides | 3.7 | docs | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
 | FR-506 | Architecture and operations | 3.7 | docs + deploy | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
 | FR-507 | Sample app | 3.7 | docs | M105 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/48395682203); fcdae5e0 for FR-489/499/507 tests |
-| FR-508 | Release 1.0.0 | 3.7 | docs + deploy | M113 | todo | |
+| FR-508 | Release 1.0.0 | 3.7 | docs + deploy | M117 | todo | |
 | FR-509 | Inputs from the engine | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
 | FR-510 | Formula language | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
 | FR-511 | Function catalogue | 3.8 | backend | M93 | done | 8367766 + ec86d08, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/47517515174) |
@@ -129,16 +129,41 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-538 | Retire the old sign-in | 3.11 | backend + frontend | M109 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49119471392) |
 | FR-539 | Tests for sign-in | 3.11 | backend + frontend + CI | M110 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49125315193) |
 | FR-540 | Run and deploy | 3.11 | deploy + CI | M110 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49125315193) |
-| FR-541 | Names: Tevrin Engine and Tevrin Build | 3.12 | frontend | M111 | todo | |
-| FR-542 | Home page | 3.12 | frontend | M111 | todo | |
-| FR-543 | Product pages | 3.12 | frontend | M111 | todo | |
-| FR-544 | How it works | 3.12 | frontend | M111 | todo | |
-| FR-545 | No repository links or self-hosting | 3.12 | frontend | M111 | todo | |
-| FR-546 | Navigation and metadata | 3.12 | frontend | M111 | todo | |
-| FR-547 | Security, Integrations and FAQ content | 3.12 | frontend | M111 | todo | |
-| FR-548 | Official pack guides in docs/packs | 3.13 | docs + CI | M112 | todo | |
-| FR-549 | Docs brought up to date | 3.13 | docs | M112 | todo | |
-| FR-550 | Docs freshness check | 3.13 | docs + CI | M112 | todo | |
+| FR-541 | Names: Tevrin Engine and Tevrin Build | 3.12 | frontend | M112 | todo | |
+| FR-542 | Home page | 3.12 | frontend | M112 | todo | |
+| FR-543 | Product pages | 3.12 | frontend | M112 | todo | |
+| FR-544 | How it works | 3.12 | frontend | M112 | todo | |
+| FR-545 | No repository links or self-hosting | 3.12 | frontend | M112 | todo | |
+| FR-546 | Navigation and metadata | 3.12 | frontend | M112 | todo | |
+| FR-547 | Security, Integrations and FAQ content | 3.12 | frontend | M112 | todo | |
+| FR-548 | Official pack guides in docs/packs | 3.13 | docs + CI | M113 | todo | |
+| FR-549 | Docs brought up to date | 3.13 | docs | M113 | todo | |
+| FR-550 | Docs freshness check | 3.13 | docs + CI | M113 | todo | |
+| FR-551 | One-colour mark with a signal segment | 3.14 | frontend + docs | M111 | todo | |
+| FR-552 | Small-size mark | 3.14 | frontend | M111 | todo | |
+| FR-553 | Segments as the live indicator | 3.14 | frontend | M111 | todo | |
+| FR-554 | Colour roles | 3.14 | frontend | M111 | todo | |
+| FR-555 | Type treatment | 3.14 | frontend | M111 | todo | |
+| FR-556 | Motion and the gate motif | 3.14 | frontend | M111 | todo | |
+| FR-557 | The auth pages match | 3.14 | frontend + backend | M111 | todo | |
+| FR-558 | Brand page and docs site | 3.14 | docs | M111 | todo | |
+| FR-559 | Hero run | 3.12 | frontend | M112 | todo | |
+| FR-560 | Proof strip | 3.12 | frontend | M112 | todo | |
+| FR-561 | Sample run at /demo | 3.12 | frontend | M112 | todo | |
+| FR-562 | Pricing | 3.12 | frontend | M112 | todo | |
+| FR-563 | Copy setup prompt | 3.12 | frontend | M112 | todo | |
+| FR-564 | Shell and density | 3.15 | frontend | M114 | todo | |
+| FR-565 | One status vocabulary | 3.15 | frontend | M114 | todo | |
+| FR-566 | Home leads with what needs you | 3.15 | frontend | M114 | todo | |
+| FR-567 | Gate cards | 3.15 | frontend | M115 | todo | |
+| FR-568 | Why panel | 3.15 | frontend | M115 | todo | |
+| FR-569 | Agent role cards | 3.15 | frontend | M116 | todo | |
+| FR-570 | Activity timeline beside the graph | 3.15 | frontend | M115 | todo | |
+| FR-571 | Failure states say three things | 3.15 | frontend | M115 | todo | |
+| FR-572 | Receipts | 3.15 | frontend | M115 | todo | |
+| FR-573 | Empty states start from something real | 3.15 | frontend | M114 | todo | |
+| FR-574 | Every feature stays | 3.15 | frontend + CI | M114, M116 | todo | |
+| FR-575 | Run header | 3.15 | frontend | M115 | todo | |
 
 ## Phases
 **PR 1: Foundations** (`build/tevrin-1.0.0-foundations`)
@@ -226,17 +251,23 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] Build PR 7 (Markdown inputs and Build projects), branch `build/tevrin-1.0.0-build-projects` from `main` 3f35edd; CI green on 934171cf, merged in #83
   - [x] M106 Markdown run inputs — FR-525, FR-526 — the shared Markdown editor in the Start run and Submit input dialogs (and Add version); integration tests through `api` and `consumer-api`; guide notes (reviewed: 0 Critical, 0 Major, 3 Minor — consumer array case and the guide's submit endpoint fixed, the unused skeleton support kept per D-1.0.0-84)
   - [x] M107 Build projects — FR-527–FR-529 — app pages moved from `/projects` to `/build` with a 308 redirect in `server.ts` (`src/lib/build-paths.ts`, whole segments, query kept), "Build projects" labels across the sidebar, list, Home, wizard, switcher and palette, Engine projects listed first; backend links through `BuildProjectPaths` (notifications, emails, PR and release bodies); legacy `/projects` return URLs rewritten (reviewed: 0 Critical, 0 Major, 4 Minor — helper moved to `src/lib`, the 308 given `nosniff` and a referrer policy, and the web image now copies the helper; the `NotificationDto` doc example and the `/projects` paths in the guides are left for PR 9's docs refresh). 9 of the touched Vitest files timed out locally (mechanical path edits); CI runs them
-- [x] Build PR 8 (web sign-in), branch `build/tevrin-1.0.0-web-sign-in` from `main` 92851a2; CI green on 8550ec5b (the M110 run then a `fix:` for the marketing dev-loop commands), PR opened; before it merges, Ben confirms `auth` is live on preview and applies the Railway variables (Manual checks)
+- [x] Build PR 8 (web sign-in), branch `build/tevrin-1.0.0-web-sign-in` from `main` 92851a2; CI green on 8550ec5b (the M110 run then a `fix:` for the marketing dev-loop commands), merged in #91 (30ea36b6); the preview, production, Docker Desktop and dev-loop checks are under Manual checks
   - [x] M108 Authorization on `auth` — FR-530–FR-534 — the code flow with PKCE (S256) and end-session on `auth`, the `tevrin-web` client synced at start-up, the Razor `/account` pages (Sign in, Create an account, Signed out, Error) with one stylesheet and FR-540's CSP, the account rules moved to `Tevrin.Platform` (`TevrinAccounts`), the `tevrin.idp` cookie, and the key ring in `auth_data_protection_keys` (migration `M108AuthDataProtectionKeys`) (reviewed: 2 Critical — CI's auth smoke now passes the web client settings, and `smoke-auth.sh` expects the code grant and S256; 1 Major — the k8s, Railway and dev-loop variables — moved to M110, which must land before PR 8 merges; 4 Minor — deviations recorded as D-1.0.0-85, the seed test renamed). CI then found the web client sync failing on host disposal, a stale unsupported-grant case, a 604-line test file and a leftover-name comment; fixed in two `fix:` commits, CI green on 48998161801
   - [x] M109 `api` as the client — FR-535–FR-538 — `api` is the OIDC client `tevrin-web` (`/api/auth/signin`, `/api/auth/oidc/callback`, logout returns `{ endSessionUrl }`), Git-host sign-in hands over to `auth` with bound single-use tickets (`/account/external`, the Link page, `sign_in_tickets` and `sign_in_providers`, migration `M109SignInTickets`), `POST /api/auth/login` and `/register` removed (contract and client regenerated), the test seam `POST /api/testing/sign-in` (CI's E2E api sets `Testing__SignInSeam`), and the web app's `/login` and `/register` as redirect pages (reviewed: 1 Critical — E2E signed in through the removed endpoints, moved to the seam; 2 Major — the nonce check skipped by signing in on TokenValidated, moved to TicketReceived, and the deploy variables, in M110; 8 Minor — unsigned tokens refused, atomic link-password count, idp-mode failures to SIGN_IN_FAILED, link completion keeps the return URL, provider-sync and deleted-account tests, a start-up race in the provider test; deviations recorded as D-1.0.0-86. CI then found three test bugs (sign-in without the authorize return URL, the binding cookie read for the wrong path, the logout body read after navigation), fixed in a `fix:` commit; CI green on 49119471392. Left for M110: the frontend `safeReturnUrl` matches case-sensitively and allows control characters, which the API sanitises anyway, and the unreachable `/login?link=` panel)
   - [x] M110 Tests and deploy — FR-539, FR-540 — the dev loop runs `auth` on 5081 (CLAUDE.md, `docs/getting-started/dev-loop.md`; the web client secret by user-secrets on both hosts, never in `appsettings.Development.json`, which neither host refuses outside Development); Kubernetes: auth's redirect URIs and `App__PublicBaseUrl` in `auth-config-local.yaml`, api's `Auth__Issuer` and `Auth__MetadataAddress` (`http://auth:8081/…`, with the loopback and http-metadata allowances) in `app-config-local.yaml`, `Auth__WebClient__ClientSecret` in `secrets.env` (generated by `deploy-local.sh`, read by auth by key), the old login limits removed, `validate-manifests.sh` checks both hosts' web client settings; **local-e2e runs api as Development with `Testing__SignInSeam=true`** (`api-e2e.yaml`, api only; auth, consumer-api and web stay Production); Railway: the shared variable `TEVRIN_WEB_CLIENT_SECRET` referenced by api and auth, auth's redirect URIs from `${{api.App__PublicBaseUrl}}`, `Auth__Issuer` on api operator-set, `Auth__MetadataAddress` unset (D-1.0.0-63); `deploy-environment.yml` refuses a deploy whose `AUTH_ENABLED` isn't `true`, before anything is uploaded; `smoke-remote.sh <web> [auth]` and `scripts/perf` sign in through auth's pages (`deploy/scripts/sign-in-via-auth.sh`, `scripts/perf/sign-in-via-auth.mjs`), registering there if needed; CI's E2E job starts `auth` (Development, 5081, same database, a per-run masked client secret) and checks `/api/auth/signin` redirects to it.; tests: cross-host integration tests through one cookie jar (`CrossHostBrowser`, `WebSignInFlowTests`, `WebSignInCodeTests`, and `SignInTicketFlowTests` with every §4.125 row through the real `/account/external` page), and the Playwright spec registering, signing out and back in on the auth pages with axe on both; the frontend `safeReturnUrl` now refuses anything starting `/api`, like the API (reviewed: 0 Critical, 0 Major, 6 Minor — the spec's logout origin from `baseURL`, no smoke registration on production, the sign-in helpers never re-post credentials cross-origin, the README's PowerShell form and when to apply the Railway variables, this line)
-- [ ] Build PR 9 (marketing and docs), branch `build/tevrin-1.0.0-site` from `main` after PR 8 merges
-  - [ ] M111 Marketing site — FR-541–FR-547
-  - [ ] M112 Docs — FR-548–FR-550
+- [ ] Build PR 9 (brand, marketing and docs), branch `build/tevrin-1.0.0-site` from `main` 30ea36b6 (widened on 2026-12-13, D-1.0.0-88; agents load the skills of D-1.0.0-96)
+  - [ ] M111 Brand system — FR-551–FR-558 (`ai-brand-direction`)
+  - [ ] M112 Marketing site — FR-541–FR-547, FR-559–FR-563 (`ai-product-marketing-site`)
+  - [ ] M113 Docs — FR-548–FR-550
+- [ ] Build PR 10 (app UI), branch `build/tevrin-1.0.0-app-ui` from `main` after PR 9 merges (`agent-app-ui`; no `api.json` change)
+  - [ ] M114 Shell, status and Home — FR-564–FR-566, FR-573, FR-574
+  - [ ] M115 Runs, gates and artefacts — FR-567, FR-568, FR-570–FR-572, FR-575
+  - [ ] M116 Builder, apps, marketplace and Build projects — FR-569, FR-564, FR-574
 
-**Release:** M113 (SPEC §12), on Ben's confirmation, after PR 9.
+**Release:** M117 (SPEC §12), on Ben's confirmation, after PR 10.
 
 ## Decisions
+- 2026-12-13 — D-1.0.0-88 to D-1.0.0-97 are in SPEC §10 (two interview rounds on Ben's design research: PR 9 widened, PR 10 added, release M117; Q17 open) — Ben and Claude — SPEC updated: yes
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
 - 2026-12-10 — Ben's additions (Markdown input fix, Build projects, web sign-in through the IdP, the marketing site, the docs) are SPEC §3.10–§3.13, §4.123–§4.125 and D-1.0.0-70 to D-1.0.0-83, planned as PR 7–PR 9 — Ben and Claude — SPEC updated: yes
 

@@ -2,7 +2,7 @@
 
 Tevrin (formerly AIDE, the AI-Driven Engineering Framework) coordinates specialised AI agents through a governed software lifecycle — Refinement → Specification → Planning → Execution → Review → Release — turning an idea into released software with versioned artifacts, approval gates, rollback and human oversight. It is for engineers and project owners who want AI-driven delivery with deterministic state and an audit trail.
 
-**`SPEC.md` is the source of truth.** **1.0.0 is being built**: the root [`SPEC.md`](SPEC.md) and `PROGRESS.md` describe it. It ships as six build PRs and a release PR (SPEC §12); PR 1 is on `build/tevrin-1.0.0-foundations`. The latest released spec is [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md). Between versions there is no root `SPEC.md`. Read the relevant section before building a feature. If code and spec disagree, flag it rather than silently picking one. Requirement IDs are referenced in commits and PRs.
+**`SPEC.md` is the source of truth.** **1.0.0 is being built**: the root [`SPEC.md`](SPEC.md) and `PROGRESS.md` describe it. It ships as ten build PRs and a release PR (SPEC §12); PR 1 is on `build/tevrin-1.0.0-foundations`. The latest released spec is [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md). Between versions there is no root `SPEC.md`. Read the relevant section before building a feature. If code and spec disagree, flag it rather than silently picking one. Requirement IDs are referenced in commits and PRs.
 
 ## Versions
 
