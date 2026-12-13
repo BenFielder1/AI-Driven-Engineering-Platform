@@ -7,7 +7,9 @@ using Tevrin.Infrastructure.GitLab;
 namespace Tevrin.Api.Features.GitLab;
 
 /// <summary>A started GitLab OAuth flow (FR-131), held server-side until its callback. The PKCE verifier never leaves Tevrin.</summary>
-public sealed record GitLabOAuthFlow(Guid InstanceId, GitOAuthMode Mode, string ReturnUrl, Guid? StartedByUserId, string CodeVerifier, DateTimeOffset ExpiresAt) : IGitOAuthFlow
+/// <remarks>FR-537: <see cref="IdpBinding"/> is set when the flow started on the auth host's Sign in page; it then ends with
+/// a sign-in ticket and <see cref="ReturnUrl"/> is the auth host's authorize request (or empty).</remarks>
+public sealed record GitLabOAuthFlow(Guid InstanceId, GitOAuthMode Mode, string ReturnUrl, Guid? StartedByUserId, string CodeVerifier, DateTimeOffset ExpiresAt, string? IdpBinding = null) : IGitOAuthFlow
 {
     public override string ToString() => $"GitLabOAuthFlow {{ InstanceId = {InstanceId}, Mode = {Mode} }}";
 }
@@ -36,8 +38,8 @@ public sealed class GitLabOAuthStates(IDataProtectionProvider dataProtection, Ti
     /// Starts a flow: returns the <c>state</c> parameter, the cookie value and a new PKCE verifier (in the flow); <c>null</c>
     /// when <see cref="MaxPending"/> flows are already held.
     /// </summary>
-    public (string State, string CookieValue, GitLabOAuthFlow Flow)? Issue(Guid instanceId, GitOAuthMode mode, string returnUrl, Guid? userId) =>
-        IssueCore(expiresAt => new GitLabOAuthFlow(instanceId, mode, returnUrl, userId, GitLabRules.Base64Url(RandomNumberGenerator.GetBytes(32)), expiresAt));
+    public (string State, string CookieValue, GitLabOAuthFlow Flow)? Issue(Guid instanceId, GitOAuthMode mode, string returnUrl, Guid? userId, string? idpBinding = null) =>
+        IssueCore(expiresAt => new GitLabOAuthFlow(instanceId, mode, returnUrl, userId, GitLabRules.Base64Url(RandomNumberGenerator.GetBytes(32)), expiresAt, idpBinding));
 }
 
 /// <summary>

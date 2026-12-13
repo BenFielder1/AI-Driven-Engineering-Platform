@@ -4,7 +4,8 @@ using Tevrin.IntegrationTests.Support;
 
 namespace Tevrin.IntegrationTests.Auth;
 
-/// <summary>§8 NFR-SEC: antiforgery on cookie-authenticated mutations; login/register rate limits.</summary>
+/// <summary>§8 NFR-SEC: antiforgery on cookie-authenticated mutations. FR-538 (1.0.0) removed <c>/api/auth/login</c> and
+/// <c>/api/auth/register</c>; their rate limits live on <c>auth</c> (<c>WebSignInAccountTests</c>).</summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class AntiforgeryAndRateLimitTests(TevrinApiFactory factory)
 {
@@ -79,56 +80,5 @@ public sealed class AntiforgeryAndRateLimitTests(TevrinApiFactory factory)
         var response = await session.Client.PostAsJsonAsync("/api/me/tokens", new { name = "cli" }, Ct);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task NFR_SEC_Login_and_register_need_no_XSRF_header()
-    {
-        using var session = new ApiSession(factory) { SendXsrfHeader = false };
-        var email = ApiSession.NewEmail("noxsrf");
-
-        var register = await session.Client.PostAsJsonAsync(
-            "/api/auth/register", new { email, name = "N", password = TevrinApiFactory.Password }, Ct);
-        var login = await session.Client.PostAsJsonAsync("/api/auth/login", new { email, password = TevrinApiFactory.Password }, Ct);
-
-        Assert.Equal(HttpStatusCode.Created, register.StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
-    }
-
-    [Fact]
-    public async Task NFR_SEC_Login_is_limited_to_5_per_minute_per_IP_with_429_RATE_LIMITED()
-    {
-        await using var limited = factory.WithWebHostBuilder(b => b.UseSetting("Auth:RateLimits:LoginPerMinute", "5"));
-        using var session = new ApiSession(limited);
-
-        for (var i = 0; i < 5; i++)
-        {
-            var allowed = await session.Client.PostAsJsonAsync(
-                "/api/auth/login", new { email = "nobody@example.com", password = "Wrong-pass1" }, Ct);
-            Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
-        }
-
-        var blocked = await session.Client.PostAsJsonAsync("/api/auth/login", new { email = "nobody@example.com", password = "Wrong-pass1" }, Ct);
-
-        await Problems.AssertAsync(blocked, HttpStatusCode.TooManyRequests, "RATE_LIMITED");
-        Assert.True(int.Parse(blocked.Headers.GetValues("Retry-After").Single(), System.Globalization.CultureInfo.InvariantCulture) is > 0 and <= 60);
-    }
-
-    [Fact]
-    public async Task NFR_SEC_Register_is_limited_to_5_per_minute_per_IP_with_429_RATE_LIMITED()
-    {
-        await using var limited = factory.WithWebHostBuilder(b => b.UseSetting("Auth:RateLimits:RegisterPerMinute", "5"));
-        using var session = new ApiSession(limited);
-
-        for (var i = 0; i < 5; i++)
-        {
-            var allowed = await session.Client.PostAsJsonAsync("/api/auth/register", new { email = "bad", name = "x", password = "x" }, Ct);
-            Assert.Equal(HttpStatusCode.BadRequest, allowed.StatusCode);
-        }
-
-        var blocked = await session.Client.PostAsJsonAsync("/api/auth/register", new { email = "bad", name = "x", password = "x" }, Ct);
-
-        await Problems.AssertAsync(blocked, HttpStatusCode.TooManyRequests, "RATE_LIMITED");
-        Assert.True(blocked.Headers.Contains("Retry-After"));
     }
 }

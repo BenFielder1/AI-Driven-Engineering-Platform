@@ -100,4 +100,8 @@ public sealed class AuthRateLimitSettings
     /// exchange comes from <c>api</c>'s address, so the developer apps' per-IP and per-client limits would cap sign-ins
     /// for everyone; the web client gets its own, larger bucket instead.</summary>
     public int WebTokenPerIpPerMinute { get; set; } = 600;
+
+    /// <summary>FR-537, §4.125: unknown sign-in tickets at <c>/account/external</c> per client IP per minute; past it the
+    /// page answers 429.</summary>
+    public int UnknownTicketPerIpPerMinute { get; set; } = Tevrin.Platform.Domain.Accounts.SignInTicketRules.UnknownTicketsPerIpPerMinute;
 }

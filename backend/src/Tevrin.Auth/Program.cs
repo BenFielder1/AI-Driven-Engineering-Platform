@@ -106,6 +106,7 @@ internal static class Program
         app.MapRegistrationEndpoint();
         app.MapAuthorizeEndpoints();
         app.MapRazorPages();
+        app.MapExternalSignInStart(string.Equals(app.Environment.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)); // FR-537
 
         await app.RunAsync();
         return 0;

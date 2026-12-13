@@ -9,6 +9,9 @@ public enum AccountAction
 {
     SignIn,
     Register,
+
+    /// <summary>FR-537, §4.125: an unknown sign-in ticket at <c>/account/external</c> (10 a minute per IP).</summary>
+    UnknownTicket,
 }
 
 /// <summary>
@@ -26,15 +29,31 @@ public sealed class AccountRateLimiter : IDisposable
         var settings = options.Value.RateLimits;
         _limiter = PartitionedRateLimiter.Create<(AccountAction Action, string Address), (AccountAction, string)>(key =>
             RateLimitPartition.GetFixedWindowLimiter(key, k => AuthRateLimits.WindowOptions(
-                k.Item1 == AccountAction.SignIn ? settings.SignInPerIpPerMinute : settings.AccountRegisterPerIpPerMinute,
+                k.Item1 switch
+                {
+                    AccountAction.SignIn => settings.SignInPerIpPerMinute,
+                    AccountAction.UnknownTicket => settings.UnknownTicketPerIpPerMinute,
+                    _ => settings.AccountRegisterPerIpPerMinute,
+                },
                 TimeSpan.FromMinutes(1))));
     }
+
+    /// <summary>Whether <paramref name="http"/>'s client IP has no permit left for <paramref name="action"/> (nothing is
+    /// counted).</summary>
+    public bool IsExhausted(AccountAction action, HttpContext http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        return _limiter.GetStatistics(Key(action, http)) is { CurrentAvailablePermits: <= 0 };
+    }
+
+    private static (AccountAction, string) Key(AccountAction action, HttpContext http) =>
+        (action, http.Connection.RemoteIpAddress?.ToString() ?? "unknown");
 
     /// <summary>One permit for <paramref name="action"/> from <paramref name="http"/>'s client IP.</summary>
     public RateLimitLease Acquire(AccountAction action, HttpContext http)
     {
         ArgumentNullException.ThrowIfNull(http);
-        return _limiter.AttemptAcquire((action, http.Connection.RemoteIpAddress?.ToString() ?? "unknown"));
+        return _limiter.AttemptAcquire(Key(action, http));
     }
 
     public void Dispose() => _limiter.Dispose();

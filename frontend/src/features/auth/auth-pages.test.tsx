@@ -1,127 +1,145 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { delay, http } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { authDb } from '../../mocks/handlers/auth'
-import { seedProject } from '../../mocks/handlers/projects'
-import { server } from '../../mocks/server'
+import { messageFor } from '../../lib/errors'
+import { authDb, signInAs } from '../../mocks/handlers/auth'
+import { configureBitbucketConsumer } from '../../mocks/handlers/bitbucket'
 import { axeViolations, setTheme, THEMES } from '../../test/axe'
+import { fullPageNavigations } from '../../test/full-page'
 import { currentHref, renderRoute } from '../../test/render'
+import { signInStartHref } from './auth-redirects'
 
 afterEach(() => {
   setTheme('light')
 })
 
-/** `a` comes before `b` in document order. */
-function precedes(a: Element, b: Element): boolean {
-  return (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-}
-
-describe('FR-223 sign in', () => {
-  it('FR223_login_layout: logo → /, h1, providers above the "or" divider and the email form, and the sign-up link', async () => {
-    authDb.githubMode = 'oauth'
-    await renderRoute('/login?returnUrl=%2Fbuild%2Fnew')
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in to Tevrin' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Tevrin home' })).toHaveAttribute('href', '/')
-    expect(screen.getByTestId('auth-glow')).toHaveAttribute('aria-hidden', 'true')
-    const github = await screen.findByRole('link', { name: 'Continue with GitHub' })
-    const email = screen.getByLabelText('Email')
-    const divider = screen.getByText('or')
-    expect(precedes(github, divider)).toBe(true)
-    expect(precedes(divider, email)).toBe(true)
-    expect(screen.getByText(/Don.t have an account\?/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Create one' })).toHaveAttribute('href', '/register?returnUrl=%2Fbuild%2Fnew')
+describe('FR-538 /login is a redirect page', () => {
+  it.each([
+    // §4.123 examples: a local path comes back as it is; another origin lands on /home.
+    ['/build/42?tab=gates', '/api/auth/signin?returnUrl=%2Fbuild%2F42%3Ftab%3Dgates'],
+    ['//evil.example/x', '/api/auth/signin?returnUrl=%2Fhome'],
+    ['/\\evil.example', '/api/auth/signin?returnUrl=%2Fhome'],
+    ['https://evil.example', '/api/auth/signin?returnUrl=%2Fhome'],
+    ['/login', '/api/auth/signin?returnUrl=%2Fhome'],
+    ['/register?x=1', '/api/auth/signin?returnUrl=%2Fhome'],
+    ['/api/auth/logout', '/api/auth/signin?returnUrl=%2Fhome'],
+    [undefined, '/api/auth/signin?returnUrl=%2Fhome'],
+    // FR-528: a pre-1.0.0 return URL goes to /build directly.
+    ['/projects/p1', '/api/auth/signin?returnUrl=%2Fbuild%2Fp1'],
+  ])('FR538_return_url: returnUrl %s → %s', (returnUrl, href) => {
+    expect(signInStartHref(returnUrl)).toBe(href)
   })
 
-  it('FR223_autocomplete: email and password allow password managers and paste (WCAG 3.3.8)', async () => {
-    await renderRoute('/login')
+  it('FR538_login_redirects: /login?returnUrl=X goes (full page) to /api/auth/signin?returnUrl=X, saying so meanwhile', async () => {
+    await renderRoute('/login?returnUrl=%2Fbuild%2F42%3Ftab%3Dgates')
 
-    expect(await screen.findByLabelText('Email')).toHaveAttribute('autocomplete', 'email')
-    const password = screen.getByLabelText('Password')
-    expect(password).toHaveAttribute('autocomplete', 'current-password')
-    expect(password).not.toHaveAttribute('onpaste')
+    expect((await screen.findByText('Signing you in…')).closest('[role="status"]')).not.toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in to Tevrin' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(fullPageNavigations()).toEqual(['/api/auth/signin?returnUrl=%2Fbuild%2F42%3Ftab%3Dgates'])
+    })
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute(
+      'href',
+      '/api/auth/signin?returnUrl=%2Fbuild%2F42%3Ftab%3Dgates',
+    )
   })
 
-  it('FR223_no_providers: with none configured there are no provider buttons and no divider', async () => {
-    authDb.githubMode = 'none'
-    await renderRoute('/login')
+  it('FR538_login_open_redirect: /login?returnUrl=//evil.example/x starts the sign-in for /home', async () => {
+    await renderRoute('/login?returnUrl=%2F%2Fevil.example%2Fx')
 
-    await screen.findByRole('button', { name: 'Sign in' })
-    expect(screen.queryByText('or')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(fullPageNavigations()).toEqual(['/api/auth/signin?returnUrl=%2Fhome'])
+    })
   })
 
-  it('FR223_providers_pending: while the providers load, no placeholder or divider renders (no jump when none are configured)', async () => {
-    server.use(http.get('*/api/auth/providers', () => delay('infinite')))
-    await renderRoute('/login')
+  it('FR538_sign_in_failed: ?error=SIGN_IN_FAILED shows the message and Try again, and does not redirect', async () => {
+    const { router } = await renderRoute('/login?error=SIGN_IN_FAILED&returnUrl=%2Faccount')
 
-    await screen.findByRole('button', { name: 'Sign in' })
-    expect(screen.queryByText('or')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /^Continue with/ })).not.toBeInTheDocument()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(messageFor('SIGN_IN_FAILED'))
+    expect(alert).toHaveTextContent("We couldn't sign you in. Try again.")
+    expect(fullPageNavigations()).toEqual([])
+    expect(currentHref(router)).toBe('/login?error=SIGN_IN_FAILED&returnUrl=%2Faccount')
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect((await screen.findByText('Signing you in…')).closest('[role="status"]')).not.toBeNull()
+    await waitFor(() => {
+      expect(fullPageNavigations()).toEqual(['/api/auth/signin?returnUrl=%2Faccount'])
+    })
   })
 
-  it.each(THEMES.map((t) => [t]))('FR223_login_axe: /login has no axe violations (%s)', async (theme) => {
+  it('FR538_git_host_failure: a Git-host sign-in failure shows its reason and Try again', async () => {
+    await renderRoute('/login?error=GITHUB_AUTH_FAILED&reason=already_linked')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This GitHub account is already linked to another Tevrin user.')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(fullPageNavigations()).toEqual([])
+  })
+
+  it('FR538_unknown_error: an unknown error value reads as SIGN_IN_FAILED', async () => {
+    await renderRoute('/login?error=SOMETHING_ELSE')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't sign you in. Try again.")
+    expect(fullPageNavigations()).toEqual([])
+  })
+
+  it.each(THEMES.map((t) => [t]))('FR538_login_error_axe: /login?error=SIGN_IN_FAILED has no axe violations (%s)', async (theme) => {
     setTheme(theme)
-    authDb.githubMode = 'oauth'
-    const { container } = await renderRoute('/login')
-    await screen.findByRole('link', { name: 'Continue with GitHub' })
+    const { container } = await renderRoute('/login?error=SIGN_IN_FAILED')
+    await screen.findByRole('button', { name: 'Try again' })
 
     expect(await axeViolations(container)).toEqual([])
   })
 })
 
-describe('FR-223 sign up', () => {
-  it('FR223_register_layout: the intro panel (lg and up) has the tagline, three bullets and a lifecycle diagram with a text equivalent', async () => {
-    authDb.githubMode = 'app'
-    await renderRoute('/register')
+describe('FR-538 /register is a redirect page', () => {
+  it('FR538_register_prompt_create: /register?returnUrl=X goes to /api/auth/signin?returnUrl=X&prompt=create', async () => {
+    await renderRoute('/register?returnUrl=%2Fbuild%2Fnew')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Create your Tevrin account' })).toBeInTheDocument()
-    const intro = screen.getByTestId('register-intro')
-    expect(intro).toHaveClass('hidden', 'lg:flex')
-    const panel = within(intro)
-    expect(panel.getByText('Ship software with AI agents, under human control.')).toBeInTheDocument()
-    expect(panel.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/^Approval gates/),
-      expect.stringMatching(/^Versioned, content-hashed artifacts/),
-      expect.stringMatching(/^Rollback/),
-    ])
-    expect(intro.querySelector('svg[aria-hidden="true"] text')).not.toBeNull()
-    expect(panel.getByText(/^The Tevrin lifecycle: Refinement, Specification, Planning, Execution, Review, Release/)).toHaveClass('sr-only')
-
-    const github = await screen.findByRole('link', { name: 'Continue with GitHub' })
-    expect(precedes(github, screen.getByLabelText('Email'))).toBe(true)
-    expect(screen.getByLabelText(/^Password/)).toHaveAttribute('autocomplete', 'new-password')
-    expect(screen.getByText(/Already have an account\?/)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(fullPageNavigations()).toEqual(['/api/auth/signin?returnUrl=%2Fbuild%2Fnew&prompt=create'])
+    })
   })
 
-  it('FR223_register_return_url: /register?returnUrl=/build/new lands on /build/new after sign-up; Sign in keeps it', async () => {
-    seedProject({ name: 'Inventory tracker' })
-    const { router } = await renderRoute('/register?returnUrl=%2Fbuild%2Fnew')
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?returnUrl=%2Fbuild%2Fnew')
+  it('FR538_register_default: /register goes to the sign-in start for /home with prompt=create', async () => {
+    await renderRoute('/register')
 
-    const user = userEvent.setup()
-    await user.type(screen.getByLabelText('Email'), 'a@x.com')
-    await user.type(screen.getByLabelText('Name'), 'Ada')
-    await user.type(screen.getByLabelText(/^Password/), 'password1')
-    await user.click(screen.getByRole('button', { name: 'Create account' }))
-
-    await screen.findByRole('heading', { level: 1, name: /new build project/i })
-    expect(currentHref(router)).toBe('/build/new')
+    await waitFor(() => {
+      expect(fullPageNavigations()).toEqual(['/api/auth/signin?returnUrl=%2Fhome&prompt=create'])
+    })
   })
 
-  it.each(THEMES.map((t) => [t]))('FR223_register_axe: /register has no axe violations (%s)', async (theme) => {
+  it.each(THEMES.map((t) => [t]))('FR538_register_axe: /register has no axe violations (%s)', async (theme) => {
     setTheme(theme)
-    authDb.githubMode = 'oauth'
     const { container } = await renderRoute('/register')
-    await screen.findByRole('link', { name: 'Continue with GitHub' })
+    await screen.findByText('Taking you to create your account…')
 
     expect(await axeViolations(container)).toEqual([])
+  })
+})
+
+describe('FR-538 Git-host linking while signed in is unchanged', () => {
+  it('FR538_linking_unchanged: Account → Link GitHub and Connections → Connect with Bitbucket still start in the API', async () => {
+    authDb.githubMode = 'oauth'
+    signInAs({ githubLinked: false })
+    configureBitbucketConsumer()
+    const { unmount } = await renderRoute('/account')
+    expect(await screen.findByRole('link', { name: 'Link GitHub' })).toHaveAttribute('href', '/api/auth/github/link?returnUrl=%2Faccount')
+    unmount()
+
+    await renderRoute('/connections')
+    const section = await screen.findByRole('region', { name: 'Bitbucket' })
+    const connect = await within(section).findByRole('link', { name: 'Connect with Bitbucket' })
+    expect(connect).toHaveAttribute('href', '/api/auth/bitbucket/start?mode=connect&returnUrl=%2Fconnections%3Fbitbucket%3Dconnected')
+    expect(fullPageNavigations()).toEqual([])
   })
 })
 
 describe('FR-210 / FR-208: one h1 on the auth pages', () => {
-  it.each([['/login'], ['/register']])('FR210_single_h1: %s renders exactly one h1', async (path) => {
+  it.each([['/login'], ['/register'], ['/login?error=SIGN_IN_FAILED']])('FR210_single_h1: %s renders exactly one h1', async (path) => {
     await renderRoute(path)
     await screen.findByRole('heading', { level: 1 })
 

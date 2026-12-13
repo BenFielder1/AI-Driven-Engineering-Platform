@@ -20,11 +20,12 @@ public sealed class TevrinAuthOptions
 
     public sealed class RateLimitSettings
     {
-        /// <summary>Login attempts per minute per client IP (§8: 5).</summary>
+        /// <summary>Unused since FR-538 (1.0.0, M109) removed <c>/api/auth/login</c>: password sign-in is on the auth host
+        /// (<c>Auth:RateLimits:SignInPerIpPerMinute</c> there). Kept so existing configuration still binds.</summary>
         [Range(1, 100_000)]
         public int LoginPerMinute { get; set; } = 5;
 
-        /// <summary>Registrations per minute per client IP.</summary>
+        /// <summary>Unused since FR-538 (1.0.0, M109) removed <c>/api/auth/register</c> (see <see cref="LoginPerMinute"/>).</summary>
         [Range(1, 100_000)]
         public int RegisterPerMinute { get; set; } = 5;
 
@@ -94,10 +95,6 @@ public static class AuthConstants
     /// <summary>Signed in with the browser cookie, not an API token: token management and role changes can't be
     /// done with a (possibly leaked) API token.</summary>
     public const string BrowserSessionPolicy = "BrowserSession";
-
-    public const string LoginRateLimit = "login";
-
-    public const string RegisterRateLimit = "register";
 
     /// <summary>FR-337: the anonymous pipeline webhook route.</summary>
     public const string WebhookRateLimit = "pipeline-webhook";

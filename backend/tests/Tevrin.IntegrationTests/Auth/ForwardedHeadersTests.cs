@@ -22,33 +22,18 @@ public sealed class ForwardedHeadersTests(TevrinApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task FR105_ForwardLimit_2_rate_limits_login_by_the_client_IP_left_of_the_proxy()
+    public async Task FR105_ForwardLimit_2_rate_limits_an_anonymous_route_by_the_client_IP_left_of_the_proxy()
     {
         await using var app = Behind(forwardLimit: 2);
         using var client = app.CreateDefaultClient(TevrinApiFactory.BaseUri);
 
-        var first = await LoginAsync(client, "203.0.113.9, 10.0.0.5");
-        var sameClientOtherProxy = await LoginAsync(client, "203.0.113.9, 10.0.0.6");
-        var otherClient = await LoginAsync(client, "203.0.113.10, 10.0.0.5");
+        var first = await ConfirmAsync(client, "203.0.113.9, 10.0.0.5");
+        var sameClientOtherProxy = await ConfirmAsync(client, "203.0.113.9, 10.0.0.6");
+        var otherClient = await ConfirmAsync(client, "203.0.113.10, 10.0.0.5");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, first.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, first.StatusCode);
         await Problems.AssertAsync(sameClientOtherProxy, HttpStatusCode.TooManyRequests, ErrorCodes.RateLimited);
-        Assert.Equal(HttpStatusCode.Unauthorized, otherClient.StatusCode);
-    }
-
-    [Fact]
-    public async Task FR105_ForwardLimit_2_rate_limits_register_by_the_client_IP_left_of_the_proxy()
-    {
-        await using var app = Behind(forwardLimit: 2);
-        using var client = app.CreateDefaultClient(TevrinApiFactory.BaseUri);
-
-        var first = await RegisterAsync(client, "203.0.113.9, 10.0.0.5");
-        var sameClientOtherProxy = await RegisterAsync(client, "203.0.113.9, 10.0.0.6");
-        var otherClient = await RegisterAsync(client, "203.0.113.10, 10.0.0.5");
-
-        Assert.Equal(HttpStatusCode.BadRequest, first.StatusCode);
-        await Problems.AssertAsync(sameClientOtherProxy, HttpStatusCode.TooManyRequests, ErrorCodes.RateLimited);
-        Assert.Equal(HttpStatusCode.BadRequest, otherClient.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, otherClient.StatusCode);
     }
 
     [Fact]
@@ -57,13 +42,13 @@ public sealed class ForwardedHeadersTests(TevrinApiFactory factory)
         await using var app = Behind(forwardLimit: null);
         using var client = app.CreateDefaultClient(TevrinApiFactory.BaseUri);
 
-        var first = await LoginAsync(client, "203.0.113.9, 10.0.0.5");
-        var otherLeftSameRight = await LoginAsync(client, "198.51.100.1, 10.0.0.5");
-        var sameLeftOtherRight = await LoginAsync(client, "203.0.113.9, 10.0.0.6");
+        var first = await ConfirmAsync(client, "203.0.113.9, 10.0.0.5");
+        var otherLeftSameRight = await ConfirmAsync(client, "198.51.100.1, 10.0.0.5");
+        var sameLeftOtherRight = await ConfirmAsync(client, "203.0.113.9, 10.0.0.6");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, first.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, first.StatusCode);
         await Problems.AssertAsync(otherLeftSameRight, HttpStatusCode.TooManyRequests, ErrorCodes.RateLimited);
-        Assert.Equal(HttpStatusCode.Unauthorized, sameLeftOtherRight.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, sameLeftOtherRight.StatusCode);
     }
 
     [Fact]
@@ -73,13 +58,13 @@ public sealed class ForwardedHeadersTests(TevrinApiFactory factory)
         using var client = app.CreateDefaultClient(TevrinApiFactory.BaseUri);
 
         // The client sends X-Forwarded-For: 1.2.3.4; the edge appends the real address, the web proxy its own.
-        var first = await LoginAsync(client, "1.2.3.4, 203.0.113.9, 10.0.0.5");
-        var otherSpoof = await LoginAsync(client, "5.6.7.8, 203.0.113.9, 10.0.0.5");
-        var sameSpoofOtherClient = await LoginAsync(client, "1.2.3.4, 203.0.113.10, 10.0.0.5");
+        var first = await ConfirmAsync(client, "1.2.3.4, 203.0.113.9, 10.0.0.5");
+        var otherSpoof = await ConfirmAsync(client, "5.6.7.8, 203.0.113.9, 10.0.0.5");
+        var sameSpoofOtherClient = await ConfirmAsync(client, "1.2.3.4, 203.0.113.10, 10.0.0.5");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, first.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, first.StatusCode);
         await Problems.AssertAsync(otherSpoof, HttpStatusCode.TooManyRequests, ErrorCodes.RateLimited);
-        Assert.Equal(HttpStatusCode.Unauthorized, sameSpoofOtherClient.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, sameSpoofOtherClient.StatusCode);
     }
 
     [Fact]
@@ -90,15 +75,15 @@ public sealed class ForwardedHeadersTests(TevrinApiFactory factory)
         using var client = app.CreateDefaultClient(TevrinApiFactory.BaseUri);
 
         // Proxy inside the known network: the client entry left of it is trusted.
-        var trusted = await LoginAsync(client, "203.0.113.9, 10.0.0.5");
-        var trustedOtherClient = await LoginAsync(client, "198.51.100.1, 10.0.0.5");
+        var trusted = await ConfirmAsync(client, "203.0.113.9, 10.0.0.5");
+        var trustedOtherClient = await ConfirmAsync(client, "198.51.100.1, 10.0.0.5");
         // Hop outside it: resolution stops there, so 192.0.2.1 is the client whatever is to its left.
-        var untrusted = await LoginAsync(client, "203.0.113.20, 192.0.2.1");
-        var untrustedOtherLeft = await LoginAsync(client, "198.51.100.77, 192.0.2.1");
+        var untrusted = await ConfirmAsync(client, "203.0.113.20, 192.0.2.1");
+        var untrustedOtherLeft = await ConfirmAsync(client, "198.51.100.77, 192.0.2.1");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, trusted.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, trustedOtherClient.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, untrusted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, trusted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, trustedOtherClient.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, untrusted.StatusCode);
         await Problems.AssertAsync(untrustedOtherLeft, HttpStatusCode.TooManyRequests, ErrorCodes.RateLimited);
     }
 
@@ -152,26 +137,16 @@ public sealed class ForwardedHeadersTests(TevrinApiFactory factory)
                 b.UseSetting($"ForwardedHeaders:KnownNetworks:{i}", knownNetworks![i]);
             }
 
-            b.UseSetting("Auth:RateLimits:LoginPerMinute", "1");
-            b.UseSetting("Auth:RateLimits:RegisterPerMinute", "1");
+            b.UseSetting("Auth:RateLimits:VerifyEmailConfirmPerMinute", "1");
             b.ConfigureTestServices(services => services.AddTransient<IStartupFilter, ForwardedHeadersSwitch>());
         });
 
-    private static Task<HttpResponseMessage> LoginAsync(HttpClient client, string forwardedFor)
+    private static Task<HttpResponseMessage> ConfirmAsync(HttpClient client, string forwardedFor)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        // FR-538 removed POST /api/auth/login: the anonymous per-IP limit of the verification link confirmation stands in.
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/verify-email/confirm")
         {
-            Content = JsonContent.Create(new { email = "nobody@example.com", password = "Wrong-pass1" }),
-        };
-        request.Headers.TryAddWithoutValidation("X-Forwarded-For", forwardedFor);
-        return client.SendAsync(request, Ct);
-    }
-
-    private static Task<HttpResponseMessage> RegisterAsync(HttpClient client, string forwardedFor)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/register")
-        {
-            Content = JsonContent.Create(new { email = "bad", name = "x", password = "x" }),
+            Content = JsonContent.Create(new { token = new string('a', 43) }),
         };
         request.Headers.TryAddWithoutValidation("X-Forwarded-For", forwardedFor);
         return client.SendAsync(request, Ct);

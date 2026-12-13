@@ -1,40 +1,13 @@
-using System.ComponentModel.DataAnnotations;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.GitHub;
 using Tevrin.Infrastructure.Persistence.Identity;
 
 namespace Tevrin.Api.Features.Auth;
 
-/// <summary>FR-1 registration.</summary>
-public sealed record RegisterRequest
-{
-    [Required]
-    [EmailAddress]
-    [MaxLength(256)]
-    public string Email { get; init; } = string.Empty;
-
-    [Required]
-    [MaxLength(200)]
-    public string Name { get; init; } = string.Empty;
-
-    /// <summary>At least 8 characters with a letter and a digit.</summary>
-    [Required]
-    [MinLength(8)]
-    [MaxLength(128)]
-    public string Password { get; init; } = string.Empty;
-}
-
-/// <summary>FR-1 sign-in.</summary>
-public sealed record LoginRequest
-{
-    [Required]
-    [MaxLength(256)]
-    public string Email { get; init; } = string.Empty;
-
-    [Required]
-    [MaxLength(128)]
-    public string Password { get; init; } = string.Empty;
-}
+/// <summary>FR-536 (1.0.0): <c>POST /api/auth/logout</c>. <c>endSessionUrl</c> is the auth host's
+/// <c>/connect/endsession</c> with <c>client_id</c> and <c>post_logout_redirect_uri</c> (the web app's home); the web app
+/// navigates to it so the auth host's session ends too.</summary>
+public sealed record LogoutResponse(string EndSessionUrl);
 
 /// <summary>The signed-in user (or a user, for admins).</summary>
 public sealed record UserDto(

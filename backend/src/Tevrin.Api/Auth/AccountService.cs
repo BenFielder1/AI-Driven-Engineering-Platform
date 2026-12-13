@@ -42,10 +42,28 @@ public sealed class AccountService(TevrinAccounts accounts, SignInManager<AppUse
     }
 }
 
-/// <summary>Only same-site relative return URLs are followed after sign-in (no open redirects).</summary>
+/// <summary>
+/// FR-535, §4.123: only same-site relative return URLs are followed after sign-in (no open redirects). A return URL is a
+/// local path: it can't start with <c>//</c> or <c>/\</c>, carry a control character, or be <c>/login</c>,
+/// <c>/register</c> (which would start sign-in again) or <c>/api…</c>. Anything else becomes <see cref="Default"/>.
+/// </summary>
 public static class ReturnUrls
 {
-    public static string Sanitize(string? returnUrl) => IsLocal(returnUrl) ? returnUrl! : "/";
+    /// <summary>Where a refused or missing return URL lands.</summary>
+    public const string Default = "/home";
+
+    public static string Sanitize(string? returnUrl) => IsLocal(returnUrl) && !IsSignInOrApi(returnUrl!) ? returnUrl! : Default;
+
+    /// <summary><c>/login</c>, <c>/register</c> (with a query, fragment or sub-path) and anything under <c>/api</c>.</summary>
+    public static bool IsSignInOrApi(string url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        return url.StartsWith("/api", StringComparison.OrdinalIgnoreCase) || IsPage(url, "/login") || IsPage(url, "/register");
+
+        static bool IsPage(string url, string page) =>
+            url.StartsWith(page, StringComparison.OrdinalIgnoreCase)
+            && (url.Length == page.Length || url[page.Length] is '/' or '?' or '#');
+    }
 
     public static bool IsLocal(string? url)
     {

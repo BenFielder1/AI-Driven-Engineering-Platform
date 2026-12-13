@@ -57,117 +57,48 @@
         }
       }
     },
-    "/api/auth/register": {
-      "post": {
+    "/api/auth/signin": {
+      "get": {
         "tags": [
           "Auth"
         ],
-        "summary": "Create an account (the first account becomes Admin) and sign in. Rate limited per IP.",
-        "operationId": "Register",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterRequest"
-              }
+        "summary": "FR-535: redirects to the auth host's authorize endpoint (authorization code with PKCE S256, client tevrin-web, scopes openid email profile, redirect URI {App:PublicBaseUrl}/api/auth/oidc/callback). returnUrl is a same-origin path (not /login, /register or /api…; otherwise /home); prompt=create opens the auth host's Create an account page. Redirects to /login?error=SIGN_IN_FAILED when the auth host can't be reached.",
+        "operationId": "StartWebSignIn",
+        "parameters": [
+          {
+            "name": "returnUrl",
+            "in": "query",
+            "schema": {
+              "maxLength": 4096,
+              "type": "string"
             }
           },
-          "required": true
-        },
+          {
+            "name": "prompt",
+            "in": "query",
+            "schema": {
+              "maxLength": 20,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
+          "302": {
+            "description": "Found"
           }
         }
       }
     },
-    "/api/auth/login": {
-      "post": {
+    "/api/auth/oidc/callback": {
+      "get": {
         "tags": [
           "Auth"
         ],
-        "summary": "Sign in with email and password (sets the auth cookie and refreshes XSRF-TOKEN). Rate limited per IP.",
-        "operationId": "Login",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
+        "summary": "FR-535: the auth host's redirect, handled by the OpenID Connect handler: checks the state, exchanges the code with the PKCE verifier and the client secret, checks the identity token (issuer, audience, signature, nonce, lifetime), finds the user by sub (refusing a missing or locked-out one), sets the auth cookie and XSRF-TOKEN, and redirects to the returnUrl. Any failure redirects to /login?error=SIGN_IN_FAILED.",
+        "operationId": "WebSignInCallback",
         "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
+          "302": {
+            "description": "Found"
           }
         }
       }
@@ -177,11 +108,18 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Sign out (clears the auth cookie). Requires X-XSRF-TOKEN when signed in.",
+        "summary": "FR-536: sign out (clears the auth cookie) and return the auth host's end-session URL, which the web app navigates to so the auth host's session ends too. Requires X-XSRF-TOKEN when signed in.",
         "operationId": "Logout",
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
           },
           "403": {
             "description": "Forbidden",
@@ -192,6 +130,39 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/auth/{host}/link/complete": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "FR-537, §4.125: after the account's owner gave their password on the auth host's Link page, saves the Git-host connection held in this browser's pending link cookie, for a confirmed, unexpired link ticket of the same user, and redirects to the ticket's interrupted authorization request on the auth host (or /api/auth/signin when it kept none), so the sign-in finishes on the page it started from. Otherwise redirects to /login?error=SIGN_IN_FAILED.",
+        "operationId": "CompleteGitHostLink",
+        "parameters": [
+          {
+            "name": "host",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^(github|gitlab|bitbucket)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found"
           }
         }
       }
@@ -326,18 +297,37 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Redirects to GitHub to sign in (FR-2). Once a Tevrin GitHub App exists this uses its user authorization flow with PKCE, which also connects GitHub (FR-80, FR-81, D-V2-7). 404 when GitHub sign-in isn't configured.",
+        "summary": "Redirects to GitHub to sign in (FR-2). Once a Tevrin GitHub App exists this uses its user authorization flow with PKCE, which also connects GitHub (FR-80, FR-81, D-V2-7). FR-537: from the auth host's Sign in page, idpBinding (SHA-256 hex of its binding cookie) and returnUrl (its authorize request) are given, and the flow ends with a sign-in ticket at {Auth:Issuer}account/external. FR-538: without idpBinding, a signed-in browser links GitHub as before, and a signed-out one is redirected to /api/auth/signin. 404 when GitHub sign-in isn't configured.",
         "operationId": "StartGitHubSignIn",
         "parameters": [
           {
             "name": "returnUrl",
             "in": "query",
             "schema": {
+              "maxLength": 4096,
+              "type": "string"
+            }
+          },
+          {
+            "name": "idpBinding",
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           }
         ],
         "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
           "302": {
             "description": "Found"
           },
@@ -3189,7 +3179,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "FR-131: redirects to the GitLab instance's OAuth authorize page (code + PKCE S256, scopes api write_repository openid profile email, signed single-use state bound to this browser). mode=signin (\"Continue with GitLab\", anonymous) or connect (Account → Connections; signed-in browser session). instanceId omitted = gitlab.com. returnUrl is a same-origin path. 404 when the instance doesn't exist, is disabled, or has no OAuth application.",
+        "summary": "FR-131: redirects to the GitLab instance's OAuth authorize page (code + PKCE S256, scopes api write_repository openid profile email, signed single-use state bound to this browser). mode=signin (\"Continue with GitLab\", anonymous) or connect (Account → Connections; signed-in browser session). instanceId omitted = gitlab.com. returnUrl is a same-origin path. FR-537: from the auth host's Sign in page, idpBinding (SHA-256 hex of its binding cookie) and returnUrl (its authorize request) are given with mode=signin, and the flow ends with a sign-in ticket at {Auth:Issuer}account/external. FR-538: mode=signin without idpBinding links to a signed-in session as before, or redirects a signed-out browser to /api/auth/signin. 404 when the instance doesn't exist, is disabled, or has no OAuth application.",
         "operationId": "StartGitLabOAuth",
         "parameters": [
           {
@@ -3215,7 +3205,15 @@
             "name": "returnUrl",
             "in": "query",
             "schema": {
-              "maxLength": 2048,
+              "maxLength": 4096,
+              "type": "string"
+            }
+          },
+          {
+            "name": "idpBinding",
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           }
@@ -4330,7 +4328,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "FR-134: redirects to Bitbucket's OAuth authorize page (authorization code; scopes fixed on the consumer; signed single-use state bound to this browser). mode=signin (\"Continue with Bitbucket\", anonymous) or connect (Account → Connections; signed-in browser session). returnUrl is a same-origin path. 404 when no consumer is configured.",
+        "summary": "FR-134: redirects to Bitbucket's OAuth authorize page (authorization code; scopes fixed on the consumer; signed single-use state bound to this browser). mode=signin (\"Continue with Bitbucket\", anonymous) or connect (Account → Connections; signed-in browser session). returnUrl is a same-origin path. FR-537: from the auth host's Sign in page, idpBinding (SHA-256 hex of its binding cookie) and returnUrl (its authorize request) are given with mode=signin, and the flow ends with a sign-in ticket at {Auth:Issuer}account/external. FR-538: mode=signin without idpBinding links to a signed-in session as before, or redirects a signed-out browser to /api/auth/signin. 404 when no consumer is configured.",
         "operationId": "StartBitbucketOAuth",
         "parameters": [
           {
@@ -4348,7 +4346,15 @@
             "name": "returnUrl",
             "in": "query",
             "schema": {
-              "maxLength": 2048,
+              "maxLength": 4096,
+              "type": "string"
+            }
+          },
+          {
+            "name": "idpBinding",
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           }
@@ -34619,23 +34625,17 @@
         },
         "description": "LLM settings (FR-9, FR-22, FR-79). Keys are never returned. `hasApiKey` is true while a connection is bound\n(kept from 0.1.0); `binding` describes it (`null` when nothing is bound). `canBind` is true when the caller\nis a project Owner and so may bind one of their own connections or unbind. `providers` lists every provider with\nwhether it's usable and its system default model; only providers enabled on this deployment are listed (FR-157)."
       },
-      "LoginRequest": {
+      "LogoutResponse": {
         "required": [
-          "email",
-          "password"
+          "endSessionUrl"
         ],
         "type": "object",
         "properties": {
-          "email": {
-            "maxLength": 256,
-            "type": "string"
-          },
-          "password": {
-            "maxLength": 128,
+          "endSessionUrl": {
             "type": "string"
           }
         },
-        "description": "FR-1 sign-in."
+        "description": "FR-536 (1.0.0): `POST /api/auth/logout`. `endSessionUrl` is the auth host's\n    `/connect/endsession` with `client_id` and `post_logout_redirect_uri` (the web app's home); the web app\n    navigates to it so the auth host's session ends too."
       },
       "ManagedDatabaseProvider": {
         "enum": [
@@ -41495,31 +41495,6 @@
           }
         },
         "description": "One round of the refinement history (FR-55, FR-27). `round` is its 1-based number within the release version\n(oldest = 1). `startedAt` is when it was queued, `completedAt` when its run (or job) ended. `questions` are\nthe clarifying questions this round asked (empty unless it `succeeded`), each with the `answer` a later round\ngave it (the latest round started before the next succeeded round, as on the page), else `null`. `answers` and\n`feedback` are what this round's agent was given; `draftArtifactId`/`draftArtifactVersion` the project\nrequest version it created."
-      },
-      "RegisterRequest": {
-        "required": [
-          "email",
-          "name",
-          "password"
-        ],
-        "type": "object",
-        "properties": {
-          "email": {
-            "maxLength": 256,
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 200,
-            "type": "string"
-          },
-          "password": {
-            "maxLength": 128,
-            "minLength": 8,
-            "type": "string",
-            "description": "At least 8 characters with a letter and a digit."
-          }
-        },
-        "description": "FR-1 registration."
       },
       "RegressionDto": {
         "required": [

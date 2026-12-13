@@ -191,6 +191,12 @@ public static class GitLabHarness
             query.Add($"returnUrl={Uri.EscapeDataString(returnUrl)}");
         }
 
+        if (mode == "signin" && session.User is null)
+        {
+            // FR-537: a signed-out browser's sign-in starts from the auth host's Sign in page and ends with a ticket.
+            query.Add($"idpBinding={IdpTickets.BindingHash}");
+        }
+
         var response = await session.Client.GetAsync(new Uri($"/api/auth/gitlab/start?{string.Join('&', query)}", UriKind.Relative), Ct);
         Assert.True(response.StatusCode == HttpStatusCode.Redirect, $"Expected 302, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
         var location = response.Headers.Location!;

@@ -1,17 +1,21 @@
 // FR-197: copy that names the product says Tevrin (it said AIDE before 0.6.0); the assertions below use the new copy.
 import { expect, test, type Page, type WebSocket } from '@playwright/test'
 
-import { createProjectViaApi, password, registerViaApi } from './support/api.ts'
+import { createProjectViaApi, registerViaApi, signInViaSeam } from './support/api.ts'
 
 /**
  * 0.3.0 web server checks in a real browser (runs in CI's core shard: every spec not named as a flows or a11y spec):
  * - FR-98: on a project page, SignalR's projects hub runs over a WebSocket through the same-origin /api proxy
- * - FR-99: the security headers and the per-request CSP nonce on /login, and no CSP violations during a smoke flow
+ * - FR-99: the security headers and the per-request CSP nonce on /login (with ?error=, so it stays: FR-538), and no CSP
+ *   violations during a smoke flow
  * - FR-95: an unknown path renders the 0.2.0 not-found page with HTTP 404
  * - FR-101: the theme class is on <html> before hydration (the inline theme-init script, no light flash), and a smoke
  *   flow requests nothing from a third-party origin (fonts are self-hosted)
  * Test-only observation goes through Playwright (WebSocket events, init scripts); the app has no test hooks.
  */
+
+/** FR-538: /login with an error shows it and Try again instead of going on to the sign-in start. */
+const LOGIN_STAYS = '/login?error=SIGN_IN_FAILED'
 
 declare global {
   interface Window {
@@ -37,7 +41,8 @@ async function watchCsp(page: Page): Promise<() => Promise<string[]>> {
 }
 
 test('FR-99: /login has the security headers and a fresh CSP nonce that every inline script carries', async ({ page }) => {
-  const first = await page.goto('/login')
+  // FR-538: /login?error= stays on the page (plain /login goes straight on to the sign-in start).
+  const first = await page.goto(LOGIN_STAYS)
   expect(first?.status()).toBe(200)
   const headers = first?.headers() ?? {}
   const csp = headers['content-security-policy'] ?? ''
@@ -61,7 +66,7 @@ test('FR-99: /login has the security headers and a fresh CSP nonce that every in
   expect(inlineNonces.length).toBeGreaterThan(0)
   expect(new Set(inlineNonces)).toEqual(new Set([nonce]))
 
-  const second = await page.goto('/login')
+  const second = await page.goto(LOGIN_STAYS)
   expect(second?.headers()['content-security-policy']).not.toContain(`'nonce-${nonce ?? ''}'`)
 
   const api = await page.request.get('/api/health/ready')
@@ -110,7 +115,7 @@ for (const scheme of ['dark', 'light'] as const) {
     const page = await context.newPage()
     // No app JavaScript at all: only the inline theme-init script in <head> can set the class.
     await page.route('**/_next/static/**/*.js', (route) => route.abort())
-    await page.goto('/login', { waitUntil: 'domcontentloaded' })
+    await page.goto(LOGIN_STAYS, { waitUntil: 'domcontentloaded' })
     const html = await page.evaluate(() => ({
       className: document.documentElement.className,
       colorScheme: document.documentElement.style.colorScheme,
@@ -153,8 +158,9 @@ test('FR528_redirect: a bookmarked /projects/{id} page opens the build project a
   await expect(page.getByRole('heading', { level: 1, name: project.name })).toBeVisible()
 })
 
-test('FR-101: a smoke flow (sign in → home → a project) requests nothing from a third-party origin', async ({ browser, page }) => {
-  // The user and project are set up in a separate context, so this page signs in through the form.
+test('FR-101: a smoke flow (sign in → home → a project) requests nothing from a third-party origin', async ({ browser, page, context }) => {
+  // The user and project are set up in a separate context; this page's context then signs in through the testing seam
+  // (FR-539: the sign-in pages are on the auth host, a separate origin by design; M110 covers that flow).
   const setup = await browser.newContext()
   const user = await registerViaApi(setup, 'v3origin')
   const project = await createProjectViaApi(setup, `Web origin ${String(Date.now())}`)
@@ -165,13 +171,11 @@ test('FR-101: a smoke flow (sign in → home → a project) requests nothing fro
     requested.push(request.url())
   })
 
-  await page.goto('/login')
+  await page.goto(LOGIN_STAYS)
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Tevrin', exact: true })).toBeVisible()
   const appOrigin = new URL(page.url()).origin
-  await page.getByLabel('Email').fill(user.email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  // FR-207: with no returnUrl, sign-in lands on Home.
+  await signInViaSeam(context, user.email)
+  await page.goto('/home')
   await expect(page.getByRole('heading', { level: 1, name: /^Welcome, / })).toBeVisible()
   await expect(page).toHaveURL(/\/home$/)
   await page.goto(`/build/${project.id}`)

@@ -1,11 +1,10 @@
 // FR-197: copy that names the product says Tevrin (it said AIDE before 0.6.0); the assertions below use the new copy.
 import { expect, test, type Page } from '@playwright/test'
 
-import { password, registerViaApi, registerViaUi } from './support/api.ts'
+import { registerViaApi } from './support/api.ts'
 
-// FR-1 end to end against a real API: register → me → sign out → sign in (and a wrong password).
-// Register is rate limited per IP (5/min) and other specs register users too: every registration is serialised
-// through support/api.ts's register lock and waits out a 429 (Retry-After). Only FR-1 registers through the form.
+// FR-1, FR-536 end to end against a real API. Users are made through the testing sign-in seam (FR-539); registering and
+// signing in through the auth host's pages is M110's spec.
 
 async function openUserMenu(page: Page) {
   // Choosing a menu item closes the menu at once, and the trigger always reopens it (dropdown-menu.tsx); waiting for
@@ -15,12 +14,13 @@ async function openUserMenu(page: Page) {
   await expect(page.getByRole('menu')).toBeVisible()
 }
 
-test('FR-1: register, see yourself, sign out, sign back in', async ({ page }) => {
+test('FR-1, FR-536: see yourself, then sign out: the api session ends and the browser goes to the end-session URL', async ({
+  page,
+  context,
+}) => {
   const name = 'E2E User'
-
-  // Register → signed in, on /home (FR-207; it was /projects before 0.6.0).
-  const { email } = await registerViaUi(page, 'auth', name)
-  await expect(page).toHaveURL(/\/home$/)
+  const { email } = await registerViaApi(context, 'auth', name)
+  await page.goto('/home')
   await expect(page.getByRole('heading', { level: 1, name: 'Welcome, E2E', exact: true })).toBeVisible()
 
   // GET /api/auth/me returns the new user (cookie session).
@@ -34,27 +34,22 @@ test('FR-1: register, see yourself, sign out, sign back in', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1, name: 'Account', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Profile' }).getByText(email)).toBeVisible()
 
-  // Sign out → /login; the session is gone.
+  // FR-536: Sign out → 200 { endSessionUrl }, and the browser navigates to it (the auth host's /connect/endsession).
   await openUserMenu(page)
+  const loggedOut = page.waitForResponse((r) => r.url().endsWith('/api/auth/logout') && r.request().method() === 'POST')
+  const endSession = page.waitForRequest((r) => new URL(r.url()).pathname === '/connect/endsession')
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Tevrin', exact: true })).toBeVisible()
+  const response = await loggedOut
+  expect(response.status()).toBe(200)
+  const { endSessionUrl } = (await response.json()) as { endSessionUrl: string }
+  expect(new URL((await endSession).url()).href).toBe(new URL(endSessionUrl).href)
   expect((await page.request.get('/api/auth/me')).status()).toBe(401)
+})
 
-  // Guarded page → /login?returnUrl=…
-  await page.goto('/account')
-  await expect(page).toHaveURL(/\/login\?returnUrl=%2Faccount$/)
-
-  // Wrong password → INVALID_CREDENTIALS copy.
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill('not-the-password1')
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByText('The email or password is incorrect.')).toBeVisible()
-
-  // Correct password → back to the returnUrl.
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Account', exact: true })).toBeVisible()
-  await expect(page).toHaveURL(/\/account$/)
+// M110: real flow through auth: register on /account/register, sign in (and a wrong password) on /account/signin, come
+// back to the returnUrl, and sign out ending both sessions.
+test.fixme('FR-1: register, sign out and sign back in through the auth host pages', () => {
+  // M110 adds this spec, with axe on /account/signin and /account/register.
 })
 
 test('FR-4: create a token (shown once) and revoke it', async ({ page, context }) => {

@@ -12,13 +12,12 @@ public static class AuthReturnUrls
     public const string AuthorizePrefix = "/connect/authorize?";
 
     /// <summary>The longest return URL kept (an authorization request with PKCE, state and nonce is well under it).</summary>
-    public const int MaxLength = 4096;
+    public const int MaxLength = Tevrin.Platform.Domain.Accounts.SignInTicketRules.MaxReturnUrlLength;
 
+    /// <summary>The rule is shared with <c>api</c>, which keeps a sign-in ticket's <c>return_url</c> only when it passes
+    /// (FR-537).</summary>
     public static bool IsAuthorizeRequest(string? returnUrl) =>
-        returnUrl is { Length: > 0 and <= MaxLength }
-        && returnUrl.StartsWith(AuthorizePrefix, StringComparison.Ordinal)
-        && !returnUrl.Contains('\\', StringComparison.Ordinal)
-        && !returnUrl.Any(char.IsControl);
+        Tevrin.Platform.Domain.Accounts.SignInTicketRules.IsAuthorizeReturnUrl(returnUrl);
 
     /// <summary><paramref name="returnUrl"/> when it may be followed, else <see langword="null"/>.</summary>
     public static string? Followable(string? returnUrl) => IsAuthorizeRequest(returnUrl) ? returnUrl : null;

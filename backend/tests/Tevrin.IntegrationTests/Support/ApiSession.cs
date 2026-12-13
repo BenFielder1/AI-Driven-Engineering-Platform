@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Tevrin.Api.Auth;
 using Tevrin.Api.Features.Auth;
 
 namespace Tevrin.IntegrationTests.Support;
@@ -46,25 +47,36 @@ public sealed class ApiSession : IDisposable
 
     public static string NewEmail(string prefix = "user") => $"{prefix}-{Guid.NewGuid():N}@example.com";
 
+    /// <summary>FR-539 (D-1.0.0-76): a new account, created and signed in through the testing seam
+    /// (<c>POST /api/testing/sign-in</c>); the real flow runs on <c>auth</c> (M110's sign-in tests).</summary>
     public static async Task<ApiSession> RegisterAsync(
         WebApplicationFactory<Program> factory, string? email = null, string password = TevrinApiFactory.Password, string name = "Test User")
     {
         var session = new ApiSession(factory);
         var response = await session.Client.PostAsJsonAsync(
-            "/api/auth/register", new { email = email ?? NewEmail(), name, password }, Ct);
+            TestingSignIn.Route, new { email = email ?? NewEmail(), name, password }, Ct);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         session.User = await response.Content.ReadFromJsonAsync<UserDto>(Json, Ct);
         return session;
     }
 
-    public static async Task<ApiSession> LoginAsync(
-        WebApplicationFactory<Program> factory, string email, string password = TevrinApiFactory.Password)
+    /// <summary>FR-539: signs an existing account in through the testing seam (no password is checked there).</summary>
+    public static async Task<ApiSession> LoginAsync(WebApplicationFactory<Program> factory, string email)
     {
         var session = new ApiSession(factory);
-        var response = await session.Client.PostAsJsonAsync("/api/auth/login", new { email, password }, Ct);
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        session.User = await session.Client.GetFromJsonAsync<UserDto>("/api/auth/me", Json, Ct);
+        var response = await session.Client.PostAsJsonAsync(TestingSignIn.Route, new { email }, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        session.User = await response.Content.ReadFromJsonAsync<UserDto>(Json, Ct);
         return session;
+    }
+
+    /// <summary>FR-539: signs this browser in as <paramref name="email"/> through the testing seam (the session <c>api</c>
+    /// would get after <c>auth</c> redeemed a ticket and the OIDC callback ran), keeping its other cookies.</summary>
+    public async Task SignInWithSeamAsync(string email)
+    {
+        var response = await Client.PostAsJsonAsync(TestingSignIn.Route, new { email }, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        User = await response.Content.ReadFromJsonAsync<UserDto>(Json, Ct);
     }
 
     public static Task<ApiSession> AdminAsync(WebApplicationFactory<Program> factory) => LoginAsync(factory, TevrinApiFactory.AdminEmail);

@@ -85,6 +85,25 @@ export function gitHostFailureMessage(provider: string | undefined, reason: stri
 }
 
 /**
+ * FR-538: the copy `/login?error=…` shows above **Try again**: `SIGN_IN_FAILED` (the OIDC callback or a Git-host link
+ * completion failed, FR-535), and a Git-host sign-in failure (`GITHUB_AUTH_FAILED`, `GIT_AUTH_FAILED` with `reason` and
+ * `provider`). Any other value reads as `SIGN_IN_FAILED`.
+ */
+export function signInFailureCopy(
+  error: string,
+  reason: string | undefined,
+  provider: string | undefined,
+): { title: string; message: string } {
+  if (error === "GITHUB_AUTH_FAILED") {
+    return { title: "GitHub sign-in failed", message: githubFailureMessage(reason) };
+  }
+  if (error === "GIT_AUTH_FAILED") {
+    return { title: "Sign-in didn't complete", message: gitHostFailureMessage(provider, reason) };
+  }
+  return { title: "Sign-in didn't complete", message: errorMessages.SIGN_IN_FAILED };
+}
+
+/**
  * SPEC §6 CONNECTION_SCOPE_INSUFFICIENT: "This token is missing permissions: {missing}." (`details` lists them). FR-134:
  * Bitbucket may also name scopes Tevrin couldn't confirm (`unverifiableScopes`; a token is saved only when all are
  * verified), with what to do instead.

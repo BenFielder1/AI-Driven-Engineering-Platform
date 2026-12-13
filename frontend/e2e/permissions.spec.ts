@@ -34,11 +34,10 @@ let draftId = ''
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async ({ browser }) => {
-  // Four registrations can span two register rate-limit windows (5/min per IP, shared with other specs).
-  test.setTimeout(8 * 60_000)
+  test.setTimeout(2 * 60_000)
   const make = async (prefix: string): Promise<Actor> => {
     const context = await browser.newContext()
-    const user = await registerViaApi(context, prefix, `E2E ${prefix}`, { inHook: true })
+    const user = await registerViaApi(context, prefix, `E2E ${prefix}`)
     return { user, context, page: await context.newPage() }
   }
   owner = await make('perm-owner')

@@ -540,10 +540,9 @@ jobs:
           # above also covers trackers outside Development.
           Trackers__Provider: Fake
           Git__Local__ImportRoot: ${{ env.TEVRIN_IMPORT_ROOT }}
-          # Registration/login limits (5/min per IP) are honoured by the specs' register lock; raising them only
-          # removes the waiting. Rate limiting itself is covered by the backend integration tests.
-          Auth__RateLimits__RegisterPerMinute: "100"
-          Auth__RateLimits__LoginPerMinute: "100"
+          # FR-539, D-1.0.0-76: the specs sign in through the test-only seam POST /api/testing/sign-in, mapped in
+          # Development only with this flag (api refuses to start with it anywhere but Development and Testing).
+          Testing__SignInSeam: "true"
         run: |
           nohup dotnet run -c Release --no-build --no-launch-profile > "$RUNNER_TEMP/api.log" 2>&1 &
           # /api/health/ready also fails if an embedded tech stack preset doesn't load.

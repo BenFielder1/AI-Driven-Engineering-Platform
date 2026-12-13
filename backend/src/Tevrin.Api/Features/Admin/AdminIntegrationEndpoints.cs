@@ -52,6 +52,7 @@ public static class AdminIntegrationEndpoints
 
         group.MapGet("/github/callback", CompleteGitHubAppManifest)
             .WithName("CompleteGitHubAppManifest")
+            .AddEndpointFilter<SignInProviderSyncFilter>() // FR-532: the auth host's "Continue with …" buttons
             .WithSummary("FR-80: GitHub's redirect after the Admin creates the App: checks state, exchanges the code (POST /app-manifests/{code}/conversions) and stores the App with its secrets encrypted, then redirects to /admin/integrations?github=configured, or to /admin/integrations?error=GITHUB_AUTH_FAILED on failure. Admins with a browser session only.")
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
             .Produces(StatusCodes.Status302Found)

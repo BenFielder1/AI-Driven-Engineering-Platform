@@ -11,6 +11,7 @@ import { problem } from '../../mocks/handlers/problem'
 import { seedProject, type StoredProject } from '../../mocks/handlers/projects'
 import { server } from '../../mocks/server'
 import { requestsTo } from '../../test/project-settings'
+import { fullPageNavigations } from '../../test/full-page'
 import { currentHref, renderRoute } from '../../test/render'
 
 /** An Owner (non-admin) with a pending spec gate and a valid approve link. */
@@ -160,21 +161,18 @@ describe('Approval link page (FR-48)', () => {
     expect(screen.getByRole('button', { name: 'Confirm approval' })).toBeInTheDocument()
   })
 
-  it('FR-48: a signed-out user is sent to sign in and comes back to the link', async () => {
+  it('FR-48, FR-538: a signed-out user is sent to sign in with the link as the return path', async () => {
     const { link } = setup()
     authDb.currentUserId = null
     const { router } = await renderRoute(`/approvals/${link.token}`)
-    const user = userEvent.setup()
+    const returnUrl = encodeURIComponent(`/approvals/${link.token}`)
 
     await waitFor(() => {
-      expect(currentHref(router)).toBe(`/login?returnUrl=${encodeURIComponent(`/approvals/${link.token}`)}`)
+      expect(currentHref(router)).toBe(`/login?returnUrl=${returnUrl}`)
     })
-    await user.type(await screen.findByLabelText('Email'), 'ada@example.com')
-    await user.type(screen.getByLabelText('Password'), 'password1')
-    await user.click(screen.getByRole('button', { name: 'Sign in' }))
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Approve specification approval?' })).toBeInTheDocument()
-    expect(currentHref(router)).toBe(`/approvals/${link.token}`)
+    await waitFor(() => {
+      expect(fullPageNavigations()).toEqual([`/api/auth/signin?returnUrl=${returnUrl}`])
+    })
   })
 
   it('FR-48: a session that ended (401 from the API) redirects to sign in with the return path', async () => {

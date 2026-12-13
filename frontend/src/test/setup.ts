@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterAll, afterEach, beforeAll, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 
+import { fullPageNavigation } from '../lib/navigation'
 import { resetAdminDb } from '../mocks/handlers/admin'
 import { resetAccessDb } from '../mocks/handlers/app-access'
 import { resetAppsDb } from '../mocks/handlers/apps'
@@ -80,6 +81,14 @@ if (typeof proto.hasPointerCapture !== 'function') {
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' })
 })
+// FR-536, FR-538: jsdom can't leave the page. Full-page navigations (the sign-in start, the auth host's end-session URL) are
+// recorded instead: tests assert on `fullPageNavigation.assign`. `restoreMocks` restores spies before each test, so the
+// stub is set again then; the beforeAll one covers test files' own beforeAll renders.
+function stubFullPageNavigation() {
+  vi.spyOn(fullPageNavigation, 'assign').mockImplementation(() => undefined)
+}
+beforeAll(stubFullPageNavigation)
+beforeEach(stubFullPageNavigation)
 afterEach(() => {
   cleanup()
   server.resetHandlers()

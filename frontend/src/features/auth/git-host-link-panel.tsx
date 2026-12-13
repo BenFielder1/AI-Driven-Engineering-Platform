@@ -39,17 +39,10 @@ const hosts = {
   },
 } as const
 
-/** The pending link of the host (login page: stay to confirm after signing in while one is waiting). */
-export function useGitHostPendingLink(provider: GitHostLinkProvider, enabled: boolean) {
-  const gitlab = useGitLabPendingLink(enabled && provider === 'gitlab')
-  const bitbucket = useBitbucketPendingLink(enabled && provider === 'bitbucket')
-  return provider === 'gitlab' ? gitlab : bitbucket
-}
-
 /**
  * FR-131, FR-134, D-V4-18 (`/login?link=gitlab|bitbucket`): the Git host's verified email belongs to an existing Tevrin
- * account that isn't linked to this identity. Tevrin never links silently: the user signs in to that account (the form
- * below), then confirms here, or cancels. `onDone` is called after confirming or cancelling, with whether the link was
+ * account that isn't linked to this identity. Tevrin never links silently: a signed-in owner of that account confirms
+ * here, or cancels (FR-537: signed out, linking happens on the `auth` host, which asks for the account's password). `onDone` is called after confirming or cancelling, with whether the link was
  * made. Render it with `key={provider}`.
  */
 export function GitHostLinkPanel({
@@ -149,8 +142,8 @@ export function GitHostLinkPanel({
         </p>
       ) : (
         <p>
-          To link them, sign in to that Tevrin account below. Tevrin never links accounts without your confirmation. This request
-          expires in 10 minutes.
+          Tevrin never links accounts without your confirmation. Cancel here, then continue with {name} on the sign-in page: it
+          asks for that Tevrin account&apos;s password before linking.
         </p>
       )}
       {failure !== null && (

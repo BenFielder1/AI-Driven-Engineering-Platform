@@ -34,6 +34,8 @@ export const errorMessages = {
   EMAIL_TAKEN: "An account with this email already exists. Sign in instead.",
   INVALID_CREDENTIALS: "The email or password is incorrect.",
   GITHUB_AUTH_FAILED: "GitHub sign-in didn't complete. Try again.",
+  // FR-535, FR-538 (1.0.0): the OpenID Connect callback or a Git-host link completion failed (`/login?error=`).
+  SIGN_IN_FAILED: "We couldn't sign you in. Try again.",
   USER_NOT_FOUND: "No user with that email exists.",
   LAST_OWNER: "A project needs at least one Owner. Add another Owner first.",
   // Lifecycle, gates, artifacts

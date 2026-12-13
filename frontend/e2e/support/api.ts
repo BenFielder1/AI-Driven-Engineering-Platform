@@ -1,8 +1,4 @@
-import { open, rm, stat } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
-import { expect, test, type APIResponse, type BrowserContext, type Page } from '@playwright/test'
+import { expect, type APIResponse, type BrowserContext } from '@playwright/test'
 
 /**
  * E2E helpers that talk to the real API through the browser context's request client, so cookies (session and the
@@ -15,72 +11,6 @@ export function uniqueEmail(prefix: string): string {
   return `e2e-${prefix}-${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}@example.com`
 }
 
-/**
- * Register is rate limited per IP: 5 per fixed 1-minute window (AuthSetup.PerIpPerMinute), answering 429 with
- * Retry-After. With fullyParallel workers (and CI retries) a run makes more registrations than one window allows, and
- * uncoordinated callers can keep losing the race. So every registration in the run, API or UI, goes through one
- * cross-worker lock (an exclusive lock file per target URL): the holder registers, waiting out a 429 with Retry-After
- * while it holds the lock, then releases it. Throughput is the limiter's 5/min and every caller is served in turn.
- */
-const REGISTER_ATTEMPTS = 6
-/** One holder waits at most one window (~61 s) on a 429; a lock older than this belongs to a dead worker. */
-const STALE_LOCK_MS = 3 * 60_000
-/**
- * Time budget for one registration, added to the test timeout: queueing behind the other workers (a run makes ~11
- * registrations = 3 windows; a CI retry adds its own) plus the holder's own Retry-After wait. Generous on purpose;
- * it only matters when something is wrong.
- */
-export const REGISTER_BUDGET_MS = 6 * 60_000
-const LOCK_WAIT_MS = REGISTER_BUDGET_MS - 90_000
-
-function lockPath(): string {
-  const target = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/[^a-z0-9]+/gi, '_')
-  return join(tmpdir(), `tevrin-e2e-register-${target}.lock`)
-}
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-/** Runs `fn` while holding the cross-worker register lock (see above). */
-async function withRegisterLock<T>(fn: () => Promise<T>): Promise<T> {
-  const path = lockPath()
-  const deadline = Date.now() + LOCK_WAIT_MS
-  for (;;) {
-    try {
-      const handle = await open(path, 'wx')
-      await handle.writeFile(`${String(process.pid)} ${new Date().toISOString()}`)
-      await handle.close()
-      break
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        throw error
-      }
-      const age = await stat(path).then(
-        (s) => Date.now() - s.mtimeMs,
-        () => 0,
-      )
-      if (age > STALE_LOCK_MS) {
-        await rm(path, { force: true })
-        continue
-      }
-      if (Date.now() > deadline) {
-        throw new Error(`waited ${String(LOCK_WAIT_MS / 1000)} s for the register lock ${path}`, { cause: error })
-      }
-      // Lock poll (another worker is registering), not a fixed wait for app state.
-      await pause(200)
-    }
-  }
-  try {
-    return await fn()
-  } finally {
-    await rm(path, { force: true })
-  }
-}
-
-/** Seconds from a 429's Retry-After (+1 s margin), in ms. */
-function retryAfterMs(header: string | undefined): number {
-  return (Math.max(1, Number(header ?? '10') || 10) + 1) * 1000
-}
-
 export interface TestUser {
   id: string
   email: string
@@ -88,67 +18,33 @@ export interface TestUser {
 }
 
 /**
- * POST /api/auth/register in `context`: the context is signed in as the new user afterwards. Use this wherever the
- * register page itself isn't under test. In a test, the queue and rate-limit waits extend the test's timeout by
- * REGISTER_BUDGET_MS; in a hook (`inHook`), the hook must set a timeout that covers them, because `testInfo.timeout`
- * there reports the test timeout, not the hook's.
+ * FR-539, D-1.0.0-76: `POST /api/testing/sign-in` through the context's request client, so the `tevrin.auth` and
+ * XSRF-TOKEN cookies land in the browser context. It signs in as `email`, creating the account first (with `name` and
+ * `password`) when there is none: 201 for a new account, 200 for an existing one. The seam is mapped only in `Testing`, or
+ * in Development with `Testing__SignInSeam=true` (the E2E api); the real sign-in through the `auth` pages is M110's spec.
  */
-export async function registerViaApi(
+export async function signInViaSeam(
   context: BrowserContext,
-  prefix: string,
-  name = `E2E ${prefix}`,
-  { inHook = false }: { inHook?: boolean } = {},
-): Promise<TestUser> {
-  const email = uniqueEmail(prefix)
-  if (!inHook) {
-    test.info().setTimeout(test.info().timeout + REGISTER_BUDGET_MS)
-  }
-  return withRegisterLock(async () => {
-    for (let attempt = 1; attempt <= REGISTER_ATTEMPTS; attempt++) {
-      const response = await context.request.post('/api/auth/register', { data: { email, name, password } })
-      if (response.status() === 429) {
-        // Server-directed back-off until the rate-limit window resets.
-        await pause(retryAfterMs(response.headers()['retry-after']))
-        continue
-      }
-      expect(response.status(), await response.text()).toBe(201)
-      const user = (await response.json()) as { id: string }
-      return { id: user.id, email, name }
-    }
-    throw new Error(`register stayed rate limited after ${String(REGISTER_ATTEMPTS)} attempts`)
-  })
+  email: string,
+  { name, password: accountPassword = password }: { name?: string; password?: string } = {},
+): Promise<{ id: string; created: boolean }> {
+  const response = await context.request.post('/api/testing/sign-in', { data: { email, name, password: accountPassword } })
+  expect([200, 201], `POST /api/testing/sign-in → ${String(response.status())} ${await response.text()}`).toContain(
+    response.status(),
+  )
+  const user = (await response.json()) as { id: string }
+  return { id: user.id, created: response.status() === 201 }
 }
 
 /**
- * Registers through the /register page — only for tests where the register form is what's under test (FR-1 in
- * auth.spec.ts). Takes the same register lock as registerViaApi; a 429 is waited out (Retry-After) and the form
- * re-submitted.
+ * A new account signed in in `context` (the testing seam, FR-539). Use it wherever registration itself isn't under test;
+ * registration now happens on the `auth` host (M110's spec covers it).
  */
-export async function registerViaUi(page: Page, prefix: string, name = `E2E ${prefix}`): Promise<TestUser> {
+export async function registerViaApi(context: BrowserContext, prefix: string, name = `E2E ${prefix}`): Promise<TestUser> {
   const email = uniqueEmail(prefix)
-  test.info().setTimeout(test.info().timeout + REGISTER_BUDGET_MS)
-  await page.goto('/register')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Name', { exact: true }).fill(name)
-  await page.getByLabel(/^Password/).fill(password)
-  const user = await withRegisterLock(async () => {
-    for (let attempt = 1; attempt <= REGISTER_ATTEMPTS; attempt++) {
-      const answered = page.waitForResponse((r) => r.url().endsWith('/api/auth/register') && r.request().method() === 'POST')
-      await page.getByRole('button', { name: 'Create account' }).click()
-      const response = await answered
-      if (response.status() === 429) {
-        await expect(page.getByRole('button', { name: 'Create account' })).toBeEnabled()
-        await pause(retryAfterMs(response.headers()['retry-after']))
-        continue
-      }
-      expect(response.status(), await response.text()).toBe(201)
-      return (await response.json()) as { id: string }
-    }
-    throw new Error(`register stayed rate limited after ${String(REGISTER_ATTEMPTS)} attempts`)
-  })
-  // FR-207: with no returnUrl, sign-up lands on Home, whose h1 greets the user by first name.
-  await expect(page.getByRole('heading', { level: 1, name: /^Welcome, / })).toBeVisible()
-  return { id: user.id, email, name }
+  const { id, created } = await signInViaSeam(context, email, { name })
+  expect(created, `${email} is a new account`).toBe(true)
+  return { id, email, name }
 }
 
 async function xsrfHeader(context: BrowserContext): Promise<Record<string, string>> {

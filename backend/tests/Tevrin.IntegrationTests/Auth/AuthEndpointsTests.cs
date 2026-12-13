@@ -1,178 +1,78 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Tevrin.Api.Auth;
 using Tevrin.Api.Features.Auth;
 using Tevrin.Domain.Access;
 using Tevrin.IntegrationTests.Support;
+using Tevrin.Platform.Domain.Accounts;
 
 namespace Tevrin.IntegrationTests.Auth;
 
-/// <summary>FR-1 register / sign in / sign out / me, §6 auth rows, §8 NFR-SEC cookie settings and logging.</summary>
+/// <summary>
+/// FR-1 sign out and me, §6 auth rows, §8 NFR-SEC cookie settings and logging. FR-538 (1.0.0, M109): registration and
+/// sign-in moved to <c>auth</c>; <c>/api/auth/login</c> and <c>/api/auth/register</c> are gone, and these tests sign in
+/// through the testing seam (FR-539). M110's cross-host tests cover registration, passwords and lockout end to end.
+/// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class AuthEndpointsTests(TevrinApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [Theory]
+    [InlineData("/api/auth/login")]
+    [InlineData("/api/auth/register")]
+    public async Task FR538_the_old_login_and_register_routes_are_gone(string path)
+    {
+        using var session = new ApiSession(factory) { SendXsrfHeader = false };
+
+        var response = await session.Client.PostAsJsonAsync(path, new { email = ApiSession.NewEmail(), name = "Old", password = TevrinApiFactory.Password }, Ct);
+
+        await Problems.AssertAsync(response, HttpStatusCode.NotFound, "NOT_FOUND");
+    }
+
     [Fact]
-    public async Task FR1_Register_creates_the_account_signs_in_and_me_returns_it()
+    public async Task FR539_the_seam_signs_in_a_new_account_and_me_returns_it()
     {
         using var session = new ApiSession(factory);
         var email = ApiSession.NewEmail("a");
 
-        var response = await session.Client.PostAsJsonAsync(
-            "/api/auth/register", new { email, name = "Ada", password = TevrinApiFactory.Password }, Ct);
+        var response = await session.Client.PostAsJsonAsync(TestingSignIn.Route, new { email, name = "Ada", password = TevrinApiFactory.Password }, Ct);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal("/api/auth/me", response.Headers.Location?.OriginalString);
-        var created = await response.Content.ReadFromJsonAsync<UserDto>(ApiSession.Json, Ct);
-        Assert.NotNull(created);
-        Assert.Equal(email, created.Email);
-        Assert.Equal("Ada", created.Name);
-        Assert.Equal(SystemRole.User, created.SystemRole); // the bootstrap admin already exists
-        Assert.False(created.GithubLinked);
-
-        var me = await session.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
-        Assert.Equal(created, me);
-    }
-
-    [Fact]
-    public async Task FR1_Register_returns_enum_values_in_snake_case()
-    {
-        using var session = new ApiSession(factory);
-
-        var response = await session.Client.PostAsJsonAsync(
-            "/api/auth/register", new { email = ApiSession.NewEmail(), name = "Enum", password = TevrinApiFactory.Password }, Ct);
-
         Assert.Contains("\"systemRole\":\"user\"", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task FR1_Register_with_an_existing_email_returns_409_EMAIL_TAKEN_case_insensitively()
-    {
-        var email = ApiSession.NewEmail("taken");
-        using var first = await ApiSession.RegisterAsync(factory, email);
-        using var second = new ApiSession(factory);
-
-        var response = await second.Client.PostAsJsonAsync(
-            "/api/auth/register", new { email = email.ToUpperInvariant(), name = "Dup", password = TevrinApiFactory.Password }, Ct);
-
-        await Problems.AssertAsync(response, HttpStatusCode.Conflict, "EMAIL_TAKEN");
-    }
-
-    [Theory]
-    [InlineData("not-an-email", "Name", "Passw0rd-ok", "Email")]
-    [InlineData("valid@example.com", "", "Passw0rd-ok", "Name")]
-    [InlineData("valid@example.com", "Name", "short1", "Password")]
-    public async Task FR1_Register_with_invalid_fields_returns_400_VALIDATION_with_errors(string email, string name, string password, string field)
-    {
-        using var session = new ApiSession(factory);
-
-        var response = await session.Client.PostAsJsonAsync("/api/auth/register", new { email, name, password }, Ct);
-
-        var body = await Problems.AssertAsync(response, HttpStatusCode.BadRequest, "VALIDATION");
-        Assert.True(body.GetProperty("errors").EnumerateObject().Any(p => string.Equals(p.Name, field, StringComparison.OrdinalIgnoreCase)),
-            body.ToString());
-    }
-
-    [Theory]
-    [InlineData("onlyletters")]
-    [InlineData("12345678")]
-    public async Task FR1_Register_requires_a_letter_and_a_digit(string password)
-    {
-        using var session = new ApiSession(factory);
-
-        var response = await session.Client.PostAsJsonAsync(
-            "/api/auth/register", new { email = ApiSession.NewEmail(), name = "Weak", password }, Ct);
-
-        var body = await Problems.AssertAsync(response, HttpStatusCode.BadRequest, "VALIDATION");
-        Assert.True(body.GetProperty("errors").TryGetProperty("password", out _), body.ToString());
-    }
-
-    [Fact]
-    public async Task FR1_Register_with_malformed_json_returns_400_VALIDATION()
-    {
-        using var session = new ApiSession(factory);
-        using var content = new StringContent("{ not json", System.Text.Encoding.UTF8, "application/json");
-
-        var response = await session.Client.PostAsync(new Uri("/api/auth/register", UriKind.Relative), content, Ct);
-
-        await Problems.AssertAsync(response, HttpStatusCode.BadRequest, "VALIDATION");
-    }
-
-    [Fact]
-    public async Task FR1_Login_with_valid_credentials_returns_204_and_signs_in()
-    {
-        var email = ApiSession.NewEmail("login");
-        using (await ApiSession.RegisterAsync(factory, email))
-        {
-        }
-
-        using var session = new ApiSession(factory);
-        var response = await session.Client.PostAsJsonAsync("/api/auth/login", new { email, password = TevrinApiFactory.Password }, Ct);
-
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var me = await session.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
-        Assert.Equal(email, me?.Email);
+        Assert.Equal((email, "Ada", SystemRole.User, false), (me!.Email, me.Name, me.SystemRole, me.GithubLinked));
+
+        using var again = new ApiSession(factory);
+        Assert.Equal(HttpStatusCode.OK, (await again.Client.PostAsJsonAsync(TestingSignIn.Route, new { email }, Ct)).StatusCode);
     }
 
     [Fact]
-    public async Task FR1_Login_wrong_password_and_unknown_email_both_return_401_INVALID_CREDENTIALS()
-    {
-        var email = ApiSession.NewEmail("wrong");
-        using (await ApiSession.RegisterAsync(factory, email))
-        {
-        }
-
-        using var session = new ApiSession(factory);
-        var wrongPassword = await session.Client.PostAsJsonAsync("/api/auth/login", new { email, password = "Wrong-pass1" }, Ct);
-        var unknownEmail = await session.Client.PostAsJsonAsync(
-            "/api/auth/login", new { email = ApiSession.NewEmail("nobody"), password = "Wrong-pass1" }, Ct);
-
-        var a = await Problems.AssertAsync(wrongPassword, HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
-        var b = await Problems.AssertAsync(unknownEmail, HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
-        Assert.Equal(a.GetProperty("title").GetString(), b.GetProperty("title").GetString());
-        Assert.Equal(HttpStatusCode.Unauthorized, (await session.Client.GetAsync(new Uri("/api/auth/me", UriKind.Relative), Ct)).StatusCode);
-    }
-
-    [Fact]
-    public async Task NFR_SEC_Login_locks_out_after_10_failures_for_5_minutes()
-    {
-        var email = ApiSession.NewEmail("lockout");
-        using (await ApiSession.RegisterAsync(factory, email))
-        {
-        }
-
-        using var session = new ApiSession(factory);
-        for (var i = 0; i < 10; i++)
-        {
-            var failed = await session.Client.PostAsJsonAsync("/api/auth/login", new { email, password = "Wrong-pass1" }, Ct);
-            Assert.Equal(HttpStatusCode.Unauthorized, failed.StatusCode);
-        }
-
-        var correct = await session.Client.PostAsJsonAsync("/api/auth/login", new { email, password = TevrinApiFactory.Password }, Ct);
-
-        await Problems.AssertAsync(correct, HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
-    }
-
-    [Fact]
-    public async Task FR1_Logout_ends_the_session()
+    public async Task FR536_logout_ends_the_session_and_returns_the_auth_hosts_end_session_url()
     {
         using var session = await ApiSession.RegisterAsync(factory);
 
         var response = await session.Client.PostAsync(new Uri("/api/auth/logout", UriKind.Relative), null, Ct);
 
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<LogoutResponse>(ApiSession.Json, Ct);
+        Assert.Equal(EndSessionUrl(), body!.EndSessionUrl);
+        Assert.Contains("/connect/endsession?client_id=tevrin-web&post_logout_redirect_uri=", body.EndSessionUrl, StringComparison.Ordinal);
         var me = await session.Client.GetAsync(new Uri("/api/auth/me", UriKind.Relative), Ct);
         await Problems.AssertAsync(me, HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
     }
 
     [Fact]
-    public async Task FR1_Logout_when_anonymous_returns_204()
+    public async Task FR536_logout_when_anonymous_still_returns_the_end_session_url()
     {
         using var session = new ApiSession(factory);
 
         var response = await session.Client.PostAsync(new Uri("/api/auth/logout", UriKind.Relative), null, Ct);
 
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(EndSessionUrl(), (await response.Content.ReadFromJsonAsync<LogoutResponse>(ApiSession.Json, Ct))!.EndSessionUrl);
     }
 
     [Fact]
@@ -191,8 +91,7 @@ public sealed class AuthEndpointsTests(TevrinApiFactory factory)
     {
         using var session = new ApiSession(factory);
 
-        var response = await session.Client.PostAsJsonAsync(
-            "/api/auth/register", new { email = ApiSession.NewEmail(), name = "Cookie", password = TevrinApiFactory.Password }, Ct);
+        var response = await session.Client.PostAsJsonAsync(TestingSignIn.Route, new { email = ApiSession.NewEmail(), name = "Cookie" }, Ct);
 
         var cookie = response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("tevrin.auth=", StringComparison.Ordinal));
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
@@ -216,14 +115,10 @@ public sealed class AuthEndpointsTests(TevrinApiFactory factory)
     public async Task NFR_SEC_Passwords_are_never_logged()
     {
         const string password = "Unl0ggable-secret-pw";
-        var email = ApiSession.NewEmail("nolog");
-        using (await ApiSession.RegisterAsync(factory, email, password))
+
+        using (await ApiSession.RegisterAsync(factory, ApiSession.NewEmail("nolog"), password))
         {
         }
-
-        using var session = new ApiSession(factory);
-        await session.Client.PostAsJsonAsync("/api/auth/login", new { email, password }, Ct);
-        await session.Client.PostAsJsonAsync("/api/auth/login", new { email, password = password + "x" }, Ct);
 
         Assert.DoesNotContain(factory.Logs.Entries, e => e.AllText.Contains(password, StringComparison.Ordinal));
     }
@@ -246,7 +141,7 @@ public sealed class AuthEndpointsTests(TevrinApiFactory factory)
     {
         using var session = new ApiSession(factory);
 
-        var response = await session.Client.PutAsync(new Uri("/api/auth/login", UriKind.Relative), null, Ct);
+        var response = await session.Client.PutAsync(new Uri("/api/auth/logout", UriKind.Relative), null, Ct);
 
         await Problems.AssertAsync(response, HttpStatusCode.MethodNotAllowed, "VALIDATION");
     }
@@ -255,9 +150,9 @@ public sealed class AuthEndpointsTests(TevrinApiFactory factory)
     public async Task S6_Non_json_body_returns_415_with_VALIDATION()
     {
         using var session = new ApiSession(factory);
-        using var content = new StringContent("email=a&password=b", System.Text.Encoding.UTF8, "text/plain");
+        using var content = new StringContent("token=a", System.Text.Encoding.UTF8, "text/plain");
 
-        var response = await session.Client.PostAsync(new Uri("/api/auth/login", UriKind.Relative), content, Ct);
+        var response = await session.Client.PostAsync(new Uri("/api/auth/verify-email/confirm", UriKind.Relative), content, Ct);
 
         await Problems.AssertAsync(response, HttpStatusCode.UnsupportedMediaType, "VALIDATION");
     }
@@ -270,5 +165,13 @@ public sealed class AuthEndpointsTests(TevrinApiFactory factory)
         var response = await session.Client.GetAsync(new Uri("/api/does-not-exist", UriKind.Relative), Ct);
 
         await Problems.AssertAsync(response, HttpStatusCode.NotFound, "NOT_FOUND");
+    }
+
+    /// <summary>FR-536: <c>{Auth:Issuer}connect/endsession?client_id=tevrin-web&amp;post_logout_redirect_uri={App:PublicBaseUrl}/</c>.</summary>
+    private string EndSessionUrl()
+    {
+        var web = factory.Services.GetRequiredService<WebSignInSettings>();
+        var app = factory.Services.GetRequiredService<IOptions<AppOptions>>().Value;
+        return WebSignInUrls.EndSession(web.Issuer, WebSignInRules.DefaultClientId, WebSignInUrls.WebHome(app.PublicBaseUrl));
     }
 }

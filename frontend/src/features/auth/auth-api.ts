@@ -70,47 +70,24 @@ export function useUpdateMe() {
   })
 }
 
-/** FR-1 sign-in. On success the session cookie is set; `me` is refetched so guards see the user. */
-export function useLogin() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (body: Schemas['LoginRequest']) => {
-      const { error, response } = await api.POST('/api/auth/login', { body })
-      if (!response.ok) {
-        throw toApiError(error, response)
-      }
-    },
-    onSuccess: () => queryClient.query({ ...meQueryOptions, staleTime: 0 }),
-  })
-}
-
-/** FR-1 registration: 201 signs the user in, so the returned user seeds `me`. */
-export function useRegister() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (body: Schemas['RegisterRequest']) => {
-      const { data, error, response } = await api.POST('/api/auth/register', { body })
-      if (!data) {
-        throw toApiError(error, response)
-      }
-      return data
-    },
-    onSuccess: (user) => {
-      queryClient.setQueryData(authKeys.me(), user)
-    },
-  })
-}
-
-/** FR-1 sign-out. Clears every cached query so no previous user's data survives. */
+/**
+ * FR-1, FR-536 sign-out: `POST /api/auth/logout` clears `tevrin.auth` and returns the auth host's end-session URL, which
+ * the caller navigates to (full page) so the auth host's session ends too. Clears every cached query so no previous
+ * user's data survives. Resolves to `null` when the session had already ended (401): there is no URL to go to then.
+ */
 export function useLogout() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async () => {
-      const { error, response } = await api.POST('/api/auth/logout')
-      // 401 means the session had already ended: treat as signed out.
-      if (!response.ok && response.status !== 401) {
-        throw toApiError(error, response)
+    mutationFn: async (): Promise<string | null> => {
+      const { data, error, response } = await api.POST('/api/auth/logout')
+      if (data) {
+        return data.endSessionUrl
       }
+      // 401 means the session had already ended: treat as signed out.
+      if (response.status === 401) {
+        return null
+      }
+      throw toApiError(error, response)
     },
     onSuccess: () => {
       queryClient.clear()
@@ -119,11 +96,7 @@ export function useLogout() {
   })
 }
 
-/** Full-page navigation targets for the GitHub OAuth flow (FR-2); handled by the API, not the SPA router. */
-export function githubSignInHref(returnUrl: string): string {
-  return `/api/auth/github?returnUrl=${encodeURIComponent(returnUrl)}`
-}
-
+/** Full-page navigation target for linking GitHub from Account (FR-2); handled by the API, not the SPA router. */
 export function githubLinkHref(returnUrl = '/account'): string {
   return `/api/auth/github/link?returnUrl=${encodeURIComponent(returnUrl)}`
 }

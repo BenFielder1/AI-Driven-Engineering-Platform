@@ -13,7 +13,7 @@ public sealed record SignInProviderButton(string Key, string DisplayName, string
 
 /// <summary>
 /// FR-532, FR-533, §7.2: <c>/account/signin</c>. Email and password; a "Continue with …" button per enabled Git host
-/// (none until M109); "New to Tevrin? Create an account". A right password sets <c>tevrin.idp</c> (<c>amr=pwd</c>,
+/// (FR-537, <see cref="ExternalSignInStart"/>); "New to Tevrin? Create an account". A right password sets <c>tevrin.idp</c> (<c>amr=pwd</c>,
 /// <c>idp=local</c>) and returns to the authorization request. Wrong credentials and an unknown email get the same
 /// "Email or password is incorrect."; a locked account "Too many attempts. Try again in 5 minutes."; more than 5 posts a
 /// minute from one IP get 429.
@@ -23,6 +23,7 @@ public sealed class SignInModel(
     SignInManager<AppUser> signIn,
     AccountRateLimiter limiter,
     AuthWebLinks links,
+    SignInProviderStore providers,
     TimeProvider time) : AccountPageModel(links)
 {
     public const string IncorrectCredentials = "Email or password is incorrect.";
@@ -41,15 +42,14 @@ public sealed class SignInModel(
 
     public string? PasswordError { get; private set; }
 
-    /// <summary>FR-537 (M109): the enabled Git hosts' buttons; empty until then.</summary>
-    public IReadOnlyList<SignInProviderButton> Providers { get; } = [];
+    /// <summary>FR-537 (M109): the enabled Git hosts' buttons, from <c>sign_in_providers</c>.</summary>
+    public IReadOnlyList<SignInProviderButton> Providers { get; private set; } = [];
 
-    public void OnGet()
-    {
-    }
+    public async Task OnGetAsync(CancellationToken cancellationToken) => await LoadProvidersAsync(cancellationToken);
 
-    public async Task<IActionResult> OnPostAsync()
+    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
+        await LoadProvidersAsync(cancellationToken);
         using var lease = limiter.Acquire(AccountAction.SignIn, HttpContext);
         if (!lease.IsAcquired)
         {
@@ -87,4 +87,8 @@ public sealed class SignInModel(
         await IdpSession.SignInAsync(HttpContext, signIn, user, IdpSession.AmrPassword, IdpSession.IdpLocal, time.GetUtcNow());
         return AfterSignIn();
     }
+
+    private async Task LoadProvidersAsync(CancellationToken cancellationToken) =>
+        Providers = [.. (await providers.ListEnabledAsync(cancellationToken))
+            .Select(p => new SignInProviderButton(p.Key, p.DisplayName, ExternalSignInStart.Link(p.Key, FollowableReturnUrl)))];
 }

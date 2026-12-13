@@ -53,6 +53,7 @@ public static class GitLabEndpoints
 
         admin.MapPost("/", CreateAdminGitLabInstance)
             .WithName("CreateAdminGitLabInstance")
+            .AddEndpointFilter<SignInProviderSyncFilter>() // FR-532: the auth host's "Continue with …" buttons
             .WithSummary("FR-130: add a self-managed GitLab instance. The base URL is normalised and checked by the SSRF guard (§8: https only unless allowInsecureHttp; loopback, link-local, metadata and 0.0.0.0 always refused; private ranges only with GitLab:AllowPrivateNetworks) and GET /api/v4/version must answer like GitLab (401 counts as reachable; a version below 17.11 warns). Admins with a browser session only.")
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
             .Produces<AdminGitLabInstanceDto>(StatusCodes.Status201Created)
@@ -66,6 +67,7 @@ public static class GitLabEndpoints
 
         admin.MapPatch("/{instanceId:guid}", UpdateAdminGitLabInstance)
             .WithName("UpdateAdminGitLabInstance")
+            .AddEndpointFilter<SignInProviderSyncFilter>() // FR-532: the auth host's "Continue with …" buttons
             .WithSummary("FR-130: change a GitLab instance (name, base URL, OAuth application, allowInsecureHttp, enabled). A new base URL runs the SSRF guard and the reachability check. Configured instances only accept enabled. Admins with a browser session only.")
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
             .Produces<AdminGitLabInstanceDto>()
@@ -92,6 +94,7 @@ public static class GitLabEndpoints
 
         admin.MapDelete("/{instanceId:guid}", DeleteAdminGitLabInstance)
             .WithName("DeleteAdminGitLabInstance")
+            .AddEndpointFilter<SignInProviderSyncFilter>() // FR-532: the auth host's "Continue with …" buttons
             .WithSummary("FR-130: remove a GitLab instance no project uses, with its users' connections and sign-in links. gitlab.com and configured instances can't be removed (disable them). Admins with a browser session only.")
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
             .Produces(StatusCodes.Status204NoContent)
@@ -106,7 +109,9 @@ public static class GitLabEndpoints
 
         auth.MapGet("/start", StartGitLabOAuth)
             .WithName("StartGitLabOAuth")
-            .WithSummary("FR-131: redirects to the GitLab instance's OAuth authorize page (code + PKCE S256, scopes api write_repository openid profile email, signed single-use state bound to this browser). mode=signin (\"Continue with GitLab\", anonymous) or connect (Account → Connections; signed-in browser session). instanceId omitted = gitlab.com. returnUrl is a same-origin path. 404 when the instance doesn't exist, is disabled, or has no OAuth application.")
+            .WithSummary("FR-131: redirects to the GitLab instance's OAuth authorize page (code + PKCE S256, scopes api write_repository openid profile email, signed single-use state bound to this browser). mode=signin (\"Continue with GitLab\", anonymous) or connect (Account → Connections; signed-in browser session). instanceId omitted = gitlab.com. returnUrl is a same-origin path. " +
+                "FR-537: from the auth host's Sign in page, idpBinding (SHA-256 hex of its binding cookie) and returnUrl (its authorize request) are given with mode=signin, and the flow ends with a sign-in ticket at {Auth:Issuer}account/external. " +
+                "FR-538: mode=signin without idpBinding links to a signed-in session as before, or redirects a signed-out browser to /api/auth/signin. 404 when the instance doesn't exist, is disabled, or has no OAuth application.")
             .AllowAnonymous()
             .Produces(StatusCodes.Status302Found)
             .ProducesValidationProblem()
@@ -337,10 +342,25 @@ public static class GitLabEndpoints
         GitLabSignIn signIn,
         Guid? instanceId,
         [WireEnum(typeof(GitOAuthMode))] string? mode,
-        [MaxLength(2048)] string? returnUrl,
+        [MaxLength(Platform.Domain.Accounts.SignInTicketRules.MaxReturnUrlLength)] string? returnUrl,
+        [MaxLength(64)] string? idpBinding,
         CancellationToken cancellationToken)
     {
         var oauthMode = mode is null ? GitOAuthMode.Signin : EnumStrings.Parse<GitOAuthMode>(mode);
+        if (idpBinding is not null)
+        {
+            // FR-537: a sign-in from the auth host's Sign in page.
+            if (oauthMode != GitOAuthMode.Signin || IdpHandoff.Binding(idpBinding) is null)
+            {
+                return ApiProblems.Validation(new DomainError(ErrorCodes.Validation, "The request is invalid.") { Details = ["idpBinding: Start from the sign-in page."] });
+            }
+        }
+        else if (oauthMode == GitOAuthMode.Signin && http.User.GetUserId() is null)
+        {
+            // FR-538: signing in starts on the auth host.
+            return TypedResults.Redirect(IdpHandoff.SignInRedirect(returnUrl));
+        }
+
         if (oauthMode == GitOAuthMode.Connect)
         {
             if (http.User.GetUserId() is null)
@@ -354,7 +374,7 @@ public static class GitLabEndpoints
             }
         }
 
-        var url = await signIn.StartAsync(http, instanceId, oauthMode, returnUrl, cancellationToken);
+        var url = await signIn.StartAsync(http, instanceId, oauthMode, returnUrl, cancellationToken, idpBinding);
         return url is null
             ? ApiProblems.NotFound("GitLab sign-in isn't configured for that instance.")
             : TypedResults.Redirect(url);

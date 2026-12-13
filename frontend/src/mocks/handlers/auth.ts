@@ -32,6 +32,10 @@ export const authDb = {
   verificationTokens: new Map<string, { userId: string; state: 'valid' | 'used' | 'expired' }>(),
 }
 
+/** FR-536: the end-session URL `POST /api/auth/logout` returns (the auth host's, with the registered post-logout URI). */
+export const END_SESSION_URL =
+  'https://auth.tevrin.example/connect/endsession?client_id=tevrin-web&post_logout_redirect_uri=https%3A%2F%2Ftevrin.example%2F'
+
 /** FR-483: links a day before POST /api/auth/verify-email answers 429. */
 export const VERIFICATION_LINKS_PER_DAY = 5
 
@@ -197,28 +201,6 @@ export const authHandlers = [
     return HttpResponse.json<User>(toDto(user))
   }),
 
-  http.post('*/api/auth/register', async ({ request }) => {
-    const body = (await request.json()) as Schemas['RegisterRequest']
-    if (authDb.users.some((u) => u.email.toLowerCase() === body.email.toLowerCase())) {
-      return problem(409, 'EMAIL_TAKEN', 'An account with this email already exists.')
-    }
-    const user = seedUser({ email: body.email, name: body.name, password: body.password })
-    authDb.currentUserId = user.id
-    issueXsrf()
-    return HttpResponse.json<User>(user, { status: 201 })
-  }),
-
-  http.post('*/api/auth/login', async ({ request }) => {
-    const body = (await request.json()) as Schemas['LoginRequest']
-    const user = authDb.users.find((u) => u.email.toLowerCase() === body.email.toLowerCase())
-    if (user?.password !== body.password) {
-      return problem(401, 'INVALID_CREDENTIALS', 'The email or password is incorrect.')
-    }
-    authDb.currentUserId = user.id
-    issueXsrf()
-    return new HttpResponse(null, { status: 204 })
-  }),
-
   http.post('*/api/auth/logout', ({ request }) => {
     const rejected = antiforgeryFailure(request)
     if (rejected) {
@@ -226,7 +208,8 @@ export const authHandlers = [
     }
     authDb.currentUserId = null
     issueXsrf()
-    return new HttpResponse(null, { status: 204 })
+    // FR-536: the auth host's end-session URL, which the web app navigates to.
+    return HttpResponse.json<Schemas['LogoutResponse']>({ endSessionUrl: END_SESSION_URL })
   }),
 
   http.get('*/api/me/tokens', () =>

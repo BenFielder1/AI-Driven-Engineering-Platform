@@ -224,6 +224,30 @@ if (!LegacyConfigNames.CheckAtStartup(app.Configuration, app.Services.GetRequire
     return 1;
 }
 
+// FR-535 (D-1.0.0-85): the web client's settings (Auth:Issuer outside Development and Testing, the client secret, the
+// metadata address); FR-539 (D-1.0.0-76): the testing sign-in seam's E2E mode outside Development and Testing. Each problem
+// is one error line naming the setting (never its value), then exit code 1.
+var startupLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Tevrin.Api.Configuration");
+var webSignInProblems = AuthSetup.WebSignInProblems(app.Configuration, app.Environment);
+var testingSeam = TestingSignIn.Decide(app.Configuration, app.Environment);
+if (webSignInProblems.Count > 0 || testingSeam == TestingSeamDecision.Refused)
+{
+    var lines = webSignInProblems.Select(p => p.LogLine).ToList();
+    if (testingSeam == TestingSeamDecision.Refused)
+    {
+        lines.Add(TestingSignIn.RefusalMessage);
+    }
+
+    foreach (var line in lines)
+    {
+        StartupLog.Refused(startupLogger, line);
+        await Console.Error.WriteLineAsync(line);
+    }
+
+    await app.DisposeAsync();
+    return 1;
+}
+
 app.UseRequestLogScope();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -238,6 +262,11 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthEndpoints();
 app.MapAuthEndpoints();
+if (testingSeam == TestingSeamDecision.Mapped)
+{
+    app.MapTestingSignIn(); // FR-539: Testing, or Development with the E2E mode; never in api.json
+}
+
 app.MapEmailVerificationEndpoints(); // FR-483
 app.MapApiTokenEndpoints();
 app.MapLlmConnectionEndpoints();
@@ -293,3 +322,10 @@ return 0;
 
 /// <summary>Entry point; public so <c>WebApplicationFactory&lt;Program&gt;</c> can reach it.</summary>
 public partial class Program;
+
+/// <summary>Start-up refusals written before the API exits.</summary>
+internal static partial class StartupLog
+{
+    [LoggerMessage(Level = LogLevel.Critical, Message = "{Line}")]
+    public static partial void Refused(ILogger logger, string line);
+}

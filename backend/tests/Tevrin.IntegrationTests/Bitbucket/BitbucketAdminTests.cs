@@ -101,7 +101,7 @@ public sealed class BitbucketAdminTests(TevrinApiFactory factory)
         await BitbucketHarness.SetDatabaseConsumerAsync(app, null, null);
         using var browser = new ApiSession(app);
 
-        var response = await browser.Client.GetAsync(new Uri("/api/auth/bitbucket/start?mode=signin", UriKind.Relative), Ct);
+        var response = await browser.Client.GetAsync(new Uri($"/api/auth/bitbucket/start?mode=signin&idpBinding={IdpTickets.BindingHash}", UriKind.Relative), Ct);
 
         await Problems.AssertAsync(response, HttpStatusCode.NotFound, ErrorCodes.NotFound);
     }

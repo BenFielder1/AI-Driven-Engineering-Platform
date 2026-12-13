@@ -20,6 +20,7 @@ public static class AccountSetup
         var secure = development ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 
         services.AddTevrinIdentity();
+        services.AddTevrinSignInTickets(); // FR-537: tickets, the "Continue with …" providers and the login linker
         services.AddAuthentication(options =>
             {
                 options.DefaultScheme = IdpSession.Scheme;

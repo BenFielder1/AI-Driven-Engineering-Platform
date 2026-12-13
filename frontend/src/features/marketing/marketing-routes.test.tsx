@@ -9,6 +9,7 @@ import { DOCS_URL } from '../../lib/site'
 import { signInAs } from '../../mocks/handlers/auth'
 import { server } from '../../mocks/server'
 import { axeViolations, setTheme, THEMES } from '../../test/axe'
+import { fullPageNavigations } from '../../test/full-page'
 import { currentHref, renderRoute } from '../../test/render'
 import { marketingPages } from './content/pages'
 import { GITHUB_URL } from './content/site-nav'
@@ -78,6 +79,10 @@ describe('FR-210 marketing shell', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Create your Tevrin account' })).toBeInTheDocument()
     expect(currentHref(router)).toBe('/register')
+    // FR-538: /register goes on to the auth host's Create an account page.
+    await waitFor(() => {
+      expect(fullPageNavigations()).toEqual(['/api/auth/signin?returnUrl=%2Fhome&prompt=create'])
+    })
   })
 
   it('FR210_mobile_menu: the menu button opens a sheet with the same links; Escape closes it and focus returns', async () => {

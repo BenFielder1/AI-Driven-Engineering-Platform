@@ -41,7 +41,7 @@ else
         </div>
         <button type="submit" class="button-primary">Sign in</button>
     </form>
-    @* FR-537 (M109): one "Continue with …" button per enabled Git host (sign_in_providers) renders here. *@
+    @* FR-537: one "Continue with …" button per enabled Git host (sign_in_providers). *@
     @if (Model.Providers.Count > 0)
     {
         <ul class="providers" aria-label="Other ways to sign in">

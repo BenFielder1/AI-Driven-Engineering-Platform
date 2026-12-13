@@ -6,7 +6,9 @@ using Tevrin.Infrastructure.Bitbucket;
 namespace Tevrin.Api.Features.Bitbucket;
 
 /// <summary>A started Bitbucket OAuth flow (FR-134), held server-side until its callback. Bitbucket's consumer flow has no PKCE.</summary>
-public sealed record BitbucketOAuthFlow(GitOAuthMode Mode, string ReturnUrl, Guid? StartedByUserId, DateTimeOffset ExpiresAt) : IGitOAuthFlow
+/// <remarks>FR-537: <see cref="IdpBinding"/> is set when the flow started on the auth host's Sign in page; it then ends with
+/// a sign-in ticket and <see cref="ReturnUrl"/> is the auth host's authorize request (or empty).</remarks>
+public sealed record BitbucketOAuthFlow(GitOAuthMode Mode, string ReturnUrl, Guid? StartedByUserId, DateTimeOffset ExpiresAt, string? IdpBinding = null) : IGitOAuthFlow
 {
     public override string ToString() => $"BitbucketOAuthFlow {{ Mode = {Mode} }}";
 }
@@ -21,8 +23,8 @@ public sealed class BitbucketOAuthStates(IDataProtectionProvider dataProtection,
     private const string Purpose = "Aide.Bitbucket.OAuthState.v1";
 
     /// <summary>Starts a flow: the <c>state</c> parameter and the cookie value; <c>null</c> when too many flows are held.</summary>
-    public (string State, string CookieValue, BitbucketOAuthFlow Flow)? Issue(GitOAuthMode mode, string returnUrl, Guid? userId) =>
-        IssueCore(expiresAt => new BitbucketOAuthFlow(mode, returnUrl, userId, expiresAt));
+    public (string State, string CookieValue, BitbucketOAuthFlow Flow)? Issue(GitOAuthMode mode, string returnUrl, Guid? userId, string? idpBinding = null) =>
+        IssueCore(expiresAt => new BitbucketOAuthFlow(mode, returnUrl, userId, expiresAt, idpBinding));
 }
 
 /// <summary>FR-134, D-V4-18: a Bitbucket sign-in whose verified email matches an existing, unlinked Tevrin account.</summary>

@@ -399,6 +399,21 @@ export function useNavigate(): Navigate {
   )
 }
 
+/**
+ * FR-536, FR-538: a full-page navigation that leaves the app's router: an `/api` route that redirects (the sign-in start)
+ * or another origin (the auth host's end-session URL). Tests stub `fullPageNavigation.assign` (src/test/setup.ts).
+ */
+export const fullPageNavigation = {
+  assign: (href: string): void => {
+    window.location.assign(href)
+  },
+}
+
+/** FR-536, FR-538: navigates the browser to `href` with a full page load (see `fullPageNavigation`). */
+export function navigateFullPage(href: string): void {
+  fullPageNavigation.assign(href)
+}
+
 /** `Route.useNavigate()({ search, replace })` for the current page: writes search params to the URL. */
 export function useSetSearch(): (search: SearchOption, options?: { replace?: boolean }) => Promise<void> {
   const navigate = useNavigate()

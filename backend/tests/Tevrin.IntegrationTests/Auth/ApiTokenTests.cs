@@ -201,7 +201,7 @@ public sealed class ApiTokenTests(TevrinApiFactory factory)
 
         var response = await cli.PostAsync(new Uri("/api/auth/logout", UriKind.Relative), null, Ct);
 
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode); // FR-536: 200 with the end-session URL
     }
 
     [Fact]

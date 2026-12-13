@@ -10,7 +10,7 @@ namespace Tevrin.Platform.Accounts;
 
 /// <summary>
 /// FR-1, FR-3, FR-533 (1.0.0): the account rules both hosts share. <c>api</c> (Git-host sign-in, the dev seed, the
-/// admin role changes and, until M109, <c>/api/auth/login</c> and <c>/register</c>) and <c>auth</c> (the sign-in pages)
+/// admin role changes and the testing seam) and <c>auth</c> (the sign-in pages)
 /// create accounts and check passwords here, so "the first account becomes Admin", the password policy, lockout and the
 /// generic answer to a wrong email or password are the same on both. Signing in (which cookie) stays with each host.
 /// </summary>
@@ -119,6 +119,26 @@ public sealed partial class TevrinAccounts(
             return new PasswordCheck(PasswordCheckStatus.UnknownEmail, null);
         }
 
+        var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
+        if (result.Succeeded)
+        {
+            LogSignedIn(logger, user.Id);
+            return new PasswordCheck(PasswordCheckStatus.Succeeded, user);
+        }
+
+        var status = result.IsLockedOut ? PasswordCheckStatus.LockedOut : PasswordCheckStatus.WrongPassword;
+        LogSignInRejected(logger, user.Id, status == PasswordCheckStatus.LockedOut ? "locked_out" : "wrong_password");
+        return new PasswordCheck(status, user);
+    }
+
+    /// <summary>
+    /// FR-537, §4.125: checks <paramref name="user"/>'s password on the Link page, counting a failure toward the account's
+    /// normal lockout. Never logs the password.
+    /// </summary>
+    public async Task<PasswordCheck> CheckUserPasswordAsync(AppUser user, string password)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(password);
         var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
         if (result.Succeeded)
         {
