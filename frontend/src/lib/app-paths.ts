@@ -1,13 +1,23 @@
-/** 0.6.0 FR-210, FR-211: the marketing routes (route group `(marketing)`); `/` is the marketing Home for visitors. */
+/**
+ * 0.6.0 FR-210, FR-211: the marketing routes (route group `(marketing)`); `/` is the marketing Home for visitors.
+ * 1.0.0 FR-543, FR-546, §7.1: the five product pages, `/pricing` and `/demo` are added; `/self-host` is gone (FR-545,
+ * a 308 to `/` in server.ts).
+ */
 export const marketingPaths = [
   '/',
   '/product',
+  '/product/engine',
+  '/product/packs',
+  '/product/marketplace',
+  '/product/developers',
+  '/product/build',
   '/how-it-works',
   '/integrations',
-  '/self-host',
   '/security',
   '/faq',
   '/changelog',
+  '/pricing',
+  '/demo',
 ] as const
 
 /** Routes a visitor can open signed out: the marketing site and the auth pages. Everything else is an app route. */

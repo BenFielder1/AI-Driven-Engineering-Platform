@@ -6,7 +6,8 @@ import { docsUrl } from './site-nav'
  * 0.1.0 #1, 0.2.0 #13, 0.3.0 #23 (the last of #16, #20–#23), 0.4.0 #27, 0.5.0 #28. From 0.6.0 on, the version's final
  * PR sets the date (the day it merges and is released, FR-230), since the tagged commit carries it. The newest entry's
  * version must equal backend/Directory.Build.props (scripts/ci/check-version.sh). Highlights come from the version's
- * spec and docs/history/<x.y.z>.md. 0.1.0–0.5.0 shipped under the name AIDE.
+ * spec and docs/history/<x.y.z>.md. 0.1.0–0.5.0 shipped under the name AIDE. FR-541: the 1.0.0 entry says "Tevrin Engine"
+ * and "Tevrin Build".
  */
 export interface ChangelogEntry {
   version: string
@@ -25,14 +26,14 @@ export const changelog: readonly ChangelogEntry[] = [
   {
     version: '1.0.0',
     date: null,
-    title: 'Build your own workflows',
+    title: 'Tevrin Engine and Tevrin Build',
     asAide: false,
     highlights: [
-      'Engine projects are a new kind of project for running a pack, with no repository needed. Projects that run the governed software lifecycle are now build projects, at /build.',
-      'The pack builder lets you create agents, artifact templates, HTTP tools and rules without writing code, and wire them into a pipeline on a drag-and-drop canvas.',
-      'Each run is drawn as its pipeline, with live stage status, so you can read the artifacts and decide gates without leaving the project.',
+      'Tevrin Engine runs workflows in engine projects, with no repository needed. Tevrin Build runs the software development lifecycle in build projects, now at /build.',
+      'The workflow builder lets you create agents, artefact templates, HTTP tools and rules without writing code, and wire them into a pipeline on a drag-and-drop canvas.',
+      'Each run is drawn as its pipeline, with live stage status, so you can read the artefacts and decide gates without leaving the project.',
       'Publish a pack to the marketplace, for everyone or privately for the people you invite.',
-      'Developer apps get OAuth client credentials and a scope for each workflow they may use. Your own software signs in through the public auth server and starts and reads runs through the consumer API.',
+      'Developer apps get OAuth client credentials and a scope for each workflow they may use, and start and read runs through the consumer API. You sign in through Tevrin’s own identity provider.',
       'Breaking: the Pipeline tab moves out of build projects into engine projects, and existing runs of other packs move to engine projects of their own.',
     ],
     specHref: docsUrl('history/1.0.0/'),

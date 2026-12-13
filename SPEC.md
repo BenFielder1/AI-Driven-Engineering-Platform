@@ -1,6 +1,6 @@
 # Tevrin — Specification (1.0.0)
 
-2026-12-03, updated 2026-12-10 · Ben Fielder · **1.0.0**, built on 0.9.0. Earlier versions: [`docs/0.1.0/SPEC.md`](docs/0.1.0/SPEC.md) … [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md). Stack: [`STACK.md`](STACK.md). Sources:
+2026-12-03, updated 2026-12-13 · Ben Fielder · **1.0.0**, built on 0.9.0. Earlier versions: [`docs/0.1.0/SPEC.md`](docs/0.1.0/SPEC.md) … [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md). Stack: [`STACK.md`](STACK.md). Sources:
 - Ben's brief (2026-12-03): separate engine projects from SDLC projects; let users build their own engine packs (agents, artefact templates, tools, communication flows, a drag-and-drop pipeline canvas); visualise runs; publish packs to a public or private marketplace; developer apps with OAuth credentials and a per-pack scope; a separate auth server (OpenIddict) and a separate public consumer API; integration docs; an architecture diagram; a refactoring pass; a plan to ship in several PRs.
 - The two interview rounds of 2026-12-03 (D-1.0.0-1 to D-1.0.0-8).
 - Research on OpenIddict as of 2026-12-03 (§8.1) and a survey of the codebase (§9.4).
@@ -14,6 +14,7 @@
   - the docs brought up to date, with the official pack guides in their own folder
 
   The answers to the questions on them are recorded as D-1.0.0-70 to D-1.0.0-83, and the work is planned as PR 7 to PR 9.
+- **Ben's additions (2026-12-13), after PR 8 opened:** a brand refresh and a UI overhaul of the marketing site, the `auth` pages and the app, from Ben's research note [`docs/1.0.0/Tevrin design research AI product sites, app UI and logo.md`](docs/1.0.0/Tevrin%20design%20research%20AI%20product%20sites,%20app%20UI%20and%20logo.md), its logo options ([`docs/1.0.0/logo-options.png`](docs/1.0.0/logo-options.png)) and three skills in `.claude/skills/` (`ai-brand-direction`, `ai-product-marketing-site`, `agent-app-ui`). A complete design overhaul is allowed as long as every feature stays. Two interview rounds are recorded as D-1.0.0-88 to D-1.0.0-97. The work is PR 9 (brand, marketing site and docs) and a new PR 10 (app UI), so the release moves to M117 (§3.14, §3.15).
 
 > **How this spec relates to 0.1.0–0.9.0.** 1.0.0 is an increment on 0.9.0. **Everything in the earlier specs stays in force unless this document amends it** (§3.0). New requirements continue from **FR-430**, domain rules from **§4.101**, decisions use **`D-1.0.0-n`**, and milestones continue from **M83**. Earlier tests stay green unless an amendment changes what they assert. When one does, update the test and name the amendment in it.
 
@@ -46,6 +47,7 @@ Until 0.9.0, Tevrin had one kind of project, and every pack was C# compiled into
 8. **A smaller codebase per part.** Shared hosting code, one pack loader, one error-code table and a file-size ratchet (§3.1).
 9. **One sign-in.** From PR 8 the web app signs in through `auth` as an OpenID Connect client, so passwords and Git-host sign-in go through Tevrin's own identity provider (§3.11).
 10. **Tevrin Engine first.** SDLC projects become Build projects, and the marketing site and docs present Tevrin Engine and Tevrin Build, leading with the engine (§3.10, §3.12, §3.13).
+11. **A brand of its own, and a control surface for agents.** The mark becomes one colour with one indigo signal segment, and its segments become Tevrin's live run indicator. The marketing site shows a real pack run with a gate, honest proof, a sample run without an account and a pricing page. The app surfaces what agents are doing and when a person is needed: one status vocabulary, "Waiting for you" first, gate cards that state consequences, a Why panel, role cards and a filterable timeline (§3.14, §3.15).
 
 Success means:
 - A user with no repository creates an engine project, builds a two-agent pipeline with a gate on the canvas, runs it on the Fake provider and approves the gate, without leaving the engine project.
@@ -60,8 +62,11 @@ Success means:
 - A user starts a run with a Markdown input typed or uploaded in the Start run dialog.
 - A new user creates an account and signs in on `auth`, and returns to the page they asked for. No password is ever sent to the web domain.
 - A visitor to `/` learns about Tevrin Engine first and can find every part of Tevrin, with no repository link and no self-hosting copy.
+- A visitor plays the sample run on `/demo` and approves its gate without an account.
+- From any run page, a user can tell within five seconds whether they are needed: "Waiting for you" shows in the run header, the tab's icon and on Home.
+- After PR 10, every route and every action that existed before it still works (FR-574).
 
-**In scope:** the refactoring (§3.1); engine projects and the move of existing non-SDLC runs (§3.2); the pack builder and HTTP tools (§3.3); consumer-supplied secrets (§3.9); rules, formulas, data sources and the conversion of the official packs (§3.8); the auth server and developer apps (§3.4); the marketplace and access grants (§3.5); the consumer API, app runs and app webhooks (§3.6); docs and release (§3.7); Markdown run inputs and Build projects (§3.10); web sign-in through the IdP (§3.11); the marketing site (§3.12); the docs refresh (§3.13).
+**In scope:** the refactoring (§3.1); engine projects and the move of existing non-SDLC runs (§3.2); the pack builder and HTTP tools (§3.3); consumer-supplied secrets (§3.9); rules, formulas, data sources and the conversion of the official packs (§3.8); the auth server and developer apps (§3.4); the marketplace and access grants (§3.5); the consumer API, app runs and app webhooks (§3.6); docs and release (§3.7); Markdown run inputs and Build projects (§3.10); web sign-in through the IdP (§3.11); the marketing site (§3.12); the docs refresh (§3.13); the brand system (§3.14); the app UI overhaul (§3.15).
 
 **Out of scope:**
 - **User code on Tevrin:** no uploaded guards, handlers, scripts or containers. Formulas are bounded expressions with no loops, no user functions and no I/O (§4.117), not code (D-1.0.0-1, D-1.0.0-34).
@@ -71,7 +76,10 @@ Success means:
 - **MCP servers** as tools (D-1.0.0-1).
 - **"Sign in with Tevrin" for other clients:** only Tevrin web uses the authorization code flow (§3.11). Developer apps, consent screens and refresh tokens wait for 1.1.0 (D-1.0.0-73; the 2026-12-10 amendment of D-1.0.0-2).
 - **Self-hosting on the marketing site:** no install pages or repository links there for now (D-1.0.0-79). The operator docs stay.
-- **Billing, pricing and payouts.** App runs use the app owner's LLM keys (D-1.0.0-3).
+- **Billing, prices and payouts.** App runs use the app owner's LLM keys (D-1.0.0-3). The `/pricing` page says Tevrin is free while in preview (FR-562).
+- **Agent controls that need engine changes:** a default approval mode per pack shown as a dial you can turn, run budgets with a "Continue past budget?" gate, pause and resume on a live engine run, and a "Take over" action on gates. PR 10 shows what the engine already records and changes no API (D-1.0.0-89). Likely 1.1.0.
+- **A live demo without an account.** `/demo` replays sample data in the browser; it calls no API (D-1.0.0-92).
+- **A display typeface.** Headlines keep Geist with their own treatment (D-1.0.0-91).
 - **Installing another user's marketplace pack into an engine project.** Marketplace packs are consumed by apps. Engine projects run their own pack or an official one. Not in 1.0.0; perhaps later (D-1.0.0-44).
 - **Shared ownership of an app** (teams). An app belongs to one user (D-1.0.0-8).
 - **Reviews, ratings, featured listings and moderation queues.** An admin can withdraw a listing (FR-481).
@@ -129,6 +137,11 @@ Auth: the web app keeps the `tevrin.auth` cookie and `tevrin_pat_…` tokens. Fr
 | 1.0.0 FR-445 (nav "Projects", order) and the 0.3.0 `/projects` routes | "Build projects" at `/build`, with redirects; Engine projects first | FR-527–FR-529 |
 | 0.6.0 FR-210–FR-218 (marketing shell, home, product, how it works, integrations, self-host, security, FAQ) | Engine-first content, new product pages, no Self-host page or repository links | FR-541–FR-547 |
 | 1.0.0 FR-505 (the five pack guides in `docs/guides/`) | They move to `docs/packs/` | FR-548 |
+| 0.6.0 FR-196 (brand assets in `docs/0.6.0/brand/`, gradient mark) | A one-colour mark with one indigo signal segment, a small-size mark, and run-state icons. New sources in `docs/1.0.0/brand/`; `docs/0.6.0/brand/` stays frozen | FR-551–FR-553, FR-558 |
+| 0.6.0 FR-202, FR-203, FR-205 (tokens, typography, components) and §4.31 (badge tones) | Warm neutral surfaces, cyan and the brand gradient retired, indigo as the one signal colour, a headline and label treatment for Geist, one status vocabulary | FR-554, FR-555, FR-565 |
+| 0.6.0 FR-206, FR-207 (shell, Home) | A denser, lower-chrome shell; Home opens with "Waiting for you" | FR-564, FR-566 |
+| 1.0.0 FR-542, FR-545, FR-546 as written on 2026-12-10 (12 home sections; Get started and Read the docs in the hero; header links) | Nine sections, a **Run a sample** button, `/pricing` and `/demo` | FR-542, FR-545, FR-546, FR-559–FR-563 |
+| 1.0.0 §7.2 (the `auth` pages' look) | The same brand, type and colour roles as the marketing site | FR-557 |
 
 ### 3.1 Foundations and refactoring (PR 1: M83–M85)
 
@@ -319,7 +332,7 @@ Behaviour does not change in this PR. Evidence for each item is in §9.4.
 - Given a `/v1` route added without rebuilding, then `check-generated.sh` fails on `consumer-api.json` (FR-496).
 - Given a reference from `Tevrin.ConsumerApi` to `Tevrin.Api`, or a `/v1` route mapped in `Tevrin.Api`, then an architecture test fails (FR-502).
 
-### 3.7 Docs and release (PR 6: M105; release PR: M113)
+### 3.7 Docs and release (PR 6: M105; release PR: M117)
 
 | ID | Requirement | Layer |
 | --- | --- | --- |
@@ -448,9 +461,9 @@ Added 2026-12-10 (D-1.0.0-71 to D-1.0.0-76). Tevrin web becomes an OpenID Connec
 - Given a deploy where `AUTH_ENABLED` isn't `true`, then `deploy.yml` stops before deploying `web` (FR-540).
 - Given an `auth` restart, then an open `tevrin.idp` session stays valid, because its key ring is in the database (FR-534).
 
-### 3.12 Marketing site (PR 9: M111)
+### 3.12 Marketing site (PR 9: M112)
 
-Added 2026-12-10 (D-1.0.0-79). The site presents Tevrin as two parts: **Tevrin Engine** and **Tevrin Build**.
+Added 2026-12-10 (D-1.0.0-79). Amended 2026-12-13 from Ben's design research (D-1.0.0-92 to D-1.0.0-95, D-1.0.0-97): FR-542, FR-545 and FR-546 are rewritten in place, and FR-559 to FR-563 are added. Agents building it load the `ai-product-marketing-site` skill (D-1.0.0-96). The site presents Tevrin as two parts: **Tevrin Engine** and **Tevrin Build**.
 - **Tevrin Engine** covers engine projects, the workflow builder, rules, runs, the official packs, the marketplace and developer apps.
 - **Tevrin Build** covers build projects: the governed software lifecycle.
 
@@ -459,34 +472,99 @@ It leads with Tevrin Engine, and every part of Tevrin has at least one section (
 | ID | Requirement | Layer |
 | --- | --- | --- |
 | FR-541 | **Names.** Marketing copy, page metadata and the changelog's 1.0.0 entry use "Tevrin Engine" and "Tevrin Build". In the app, the lists stay "Engine projects" and "Build projects". "SDLC" appears only as a description ("Tevrin Build runs the software development lifecycle") | frontend |
-| FR-542 | **Home page**, sections in order:<br>1. **Hero** on Tevrin Engine and the workflow builder: the headline and subhead of §7.1 ending "Free while in preview."; **Get started** (→ `/register`) and **Read the docs** (→ docs, new tab); and a static preview of the canvas.<br>2. **Build a workflow:** agents, artefact templates, HTTP tools, communication flows, the canvas.<br>3. **Rules without code:** checks, computations, data sources, formulas.<br>4. **Runs you can see:** the run graph, live status, gates, artefacts, replay, schedules and webhooks.<br>5. **Official packs:** the five.<br>6. **Share and integrate:** the marketplace (public, and private with invites) and developer apps (OAuth, the consumer API, webhooks), with a short token request and run start.<br>7. **Tevrin Build:** the six phases with gates, Git hosts, issue trackers and deployments.<br>8. **Governed by design:** gates, versioned artefacts, rollback, audit, isolation.<br>9. **Works with:** LLM providers, Git hosts, trackers, deploy platforms, market data.<br>10. **Latest changes.**<br>11. **FAQ** (the first five questions).<br>12. **Closing CTA,** "Build your first workflow", with the hero buttons and "Free while in preview."<br><br>The self-host block goes. Previews stay static components with fixture data (FR-220). The canvas and run-graph previews don't load `@xyflow/react`, so the `/` first-load budget holds | frontend |
+| FR-542 | **Home page**, nine sections in order, each answering one visitor question (D-1.0.0-94). Section ids in brackets:<br>1. **Hero** (`hero`): the §7.1 headline and subhead ending "Free while in preview."; **Get started** (→ `/register`) and **Run a sample** (→ `/demo`), and a "Read the docs ↗" text link; the animated sample run of FR-559; a **Works with** strip under it (LLM providers, Git hosts, trackers, deploy platforms, market data, as text marks).<br>2. **Proof** (`proof`): FR-560.<br>3. **Design, add rules, run** (`workflow`): one tabbed section (a small tabs component following the WAI-ARIA tabs pattern, keyboard operable; not Radix, because the 0.6.0 S8 bundle test keeps `radix-ui` off `/`, D-1.0.0-99), one dark product preview per tab. **Design:** the canvas, agents, artefact templates, HTTP tools, communication flows. **Rules:** checks, computations, data sources, formulas. **Run:** the run graph, live status, the timeline, gates, artefacts, replay, schedules and webhooks.<br>4. **Official packs** (`packs`): five use-case cards. Each states the job as an outcome ("Turn a job ad into a tailored application"), names its agents as roles, names the gate where a person decides, and links to `/product/packs#<pack>`.<br>5. **Governed by design** (`control`): gates and approval modes (strict, advisory, autonomous), versioned artefacts, rollback, audit, isolation, HTTP tool approvals. Control is the pitch, not a footnote.<br>6. **Share and integrate** (`developers`): the marketplace (public, and private with invites) and developer apps (OAuth, the consumer API, webhooks), with a token request and a run start side by side and FR-563's **Copy setup prompt**.<br>7. **Tevrin Build** (`build`): the six phases as a strip with gates as gaps, Git hosts, issue trackers and deployments; links to `/product/build`.<br>8. **Latest changes** (`changes`): the newest three to five changelog entries.<br>9. **Questions and closing CTA** (`closing`): the first five FAQ questions (including "Is it free?"), then "Build your first workflow" with the hero buttons and "Free while in preview."<br><br>The self-host block goes. Previews are static components with fixture data (FR-220), drawn in the dark product theme in both site themes. The canvas and run previews don't load `@xyflow/react`, so the `/` first-load budget holds. Every feature the dropped sections covered stays on a product page (§7.1 coverage) | frontend |
 | FR-543 | **Product pages.** `/product` becomes an overview of the two parts, with a card per area. New pages: `/product/engine`, `/product/packs`, `/product/marketplace`, `/product/developers` and `/product/build`. Each has one `h1`, an anchored section per feature of §7.1's coverage table, a docs link per section, and the Get started CTA. Every feature in that table is on at least one page | frontend |
 | FR-544 | **How it works.** Two walk-throughs with anchors. `#engine`: create an engine project, build the pack on the canvas, add rules, run it and decide gates, publish it, and call it from an app. `#build`: idea to release, as today | frontend |
-| FR-545 | **No repository links or self-hosting on the marketing site.**<br>• **Removed:** the `/self-host` page (`/self-host` redirects with 308 to `/`), with `self-host.ts`, `self-host-commands.ts` and their tests. The header, footer, home page and every other marketing page have no link to the GitHub repository and no self-hosting copy: no install commands, requirements, "run it on your own infrastructure" or install paths.<br>• **Kept:** GitHub as a Git-host integration, and links to the docs in the header, footer, hero and every product section.<br>• **FAQ:** "Is it free?" answers "Yes. Tevrin is free to use while it's in preview. There's no billing.", with no licence or repository link. "How do I self-host it?" goes, and "Still have questions?" links to the docs only.<br>• **"Free while in preview"** shows in the hero, the closing CTA and the FAQ.<br>• **Test:** a content test fails if a marketing route renders a link to `github.com/BenFielder1`, or the words "self-host", "self-hosting" or "open source". | frontend |
-| FR-546 | **Navigation and metadata.**<br>• **Header:** logo, **Engine** (`/product/engine`), **Build** (`/product/build`), **Marketplace** (`/product/marketplace`), **Developers** (`/product/developers`), How it works, Docs ↗, Changelog; on the right, Sign in and Get started.<br>• **Footer columns:**<br>&nbsp;&nbsp;– Tevrin Engine: Overview, Workflow builder, Rules, Runs, Official packs<br>&nbsp;&nbsp;– Share and integrate: Marketplace, Developer apps, Consumer API reference ↗, OAuth reference ↗<br>&nbsp;&nbsp;– Tevrin Build: Overview, How it works, Integrations<br>&nbsp;&nbsp;– Resources: Docs ↗, Changelog, Security, FAQ<br>• **Metadata:** titles, descriptions, Open Graph text, the sitemap and `marketingPaths` follow. The tagline changes wherever the marketing site shows it, and `og.png` is regenerated if it carries the old one. | frontend |
+| FR-545 | **No repository links or self-hosting on the marketing site.**<br>• **Removed:** the `/self-host` page (`/self-host` redirects with 308 to `/`), with `self-host.ts`, `self-host-commands.ts` and their tests. The header, footer, home page and every other marketing page have no link to the GitHub repository and no self-hosting copy: no install commands, requirements, "run it on your own infrastructure" or install paths.<br>• **Kept:** GitHub as a Git-host integration, and links to the docs in the header, footer, hero and every product section.<br>• **Pricing:** `/pricing` (FR-562) is the page for "what does it cost".<br>• **FAQ:** "Is it free?" answers "Yes. Tevrin is free to use while it's in preview. There's no billing.", with no licence or repository link. "How do I self-host it?" goes, and "Still have questions?" links to the docs only.<br>• **"Free while in preview"** shows in the hero, the closing CTA and the FAQ.<br>• **Test:** a content test fails if a marketing route renders a link to `github.com/BenFielder1`, or the words "self-host", "self-hosting" or "open source". | frontend |
+| FR-546 | **Navigation and metadata.**<br>• **Header:** the logo (small mark, FR-552), **Engine** (`/product/engine`), **Build** (`/product/build`), **Marketplace** (`/product/marketplace`), **Developers** (`/product/developers`), **Pricing** (`/pricing`), Docs ↗; on the right, Sign in and Get started. Nav labels use the FR-555 label style.<br>• **Footer columns:**<br>&nbsp;&nbsp;– Tevrin Engine: Overview, Workflow builder, Rules, Runs, Official packs, Sample run<br>&nbsp;&nbsp;– Share and integrate: Marketplace, Developer apps, Consumer API reference ↗, OAuth reference ↗<br>&nbsp;&nbsp;– Tevrin Build: Overview, How it works, Integrations<br>&nbsp;&nbsp;– Resources: Docs ↗, How it works, Changelog, Pricing, Security, FAQ<br>• **Metadata:** titles, descriptions, Open Graph text, the sitemap and `marketingPaths` follow, including `/pricing` and `/demo`. `og.png` is regenerated with the new mark and tagline (FR-551) | frontend |
+| FR-559 | **Hero run.** The hero preview is the job-application pack (D-1.0.0-97) as a static graph with its real stage titles: Scout the posting → Assess the fit → Score the fit → Tailor the CV → Write the cover letter → Render the application → **Review and send it yourself** (the gate) → Track the application. Agents are named as roles.<br>• **Animation, CSS only:** stages light in order using the FR-553 segment states. The run then stops at the gate, where an **Approve** button and the words "Waiting for you" show, holds for about 3 s, approves, and finishes. One loop is 10 to 14 s. It starts only after the `h1` has painted, and it pauses when the hero leaves the viewport or the tab is hidden.<br>• **Reduced motion:** a static frame with the run waiting at the gate, so the human decision is still visible.<br>• **Labels:** the preview has an accessible name ("A sample job-application run, waiting for your approval"), and it isn't a link or a control | frontend |
+| FR-560 | **Proof strip.** No customer logos, quotes or invented numbers (D-1.0.0-94). It shows only facts computed from committed content:<br>• "5 official packs", from the packs content<br>• "<n> releases since <first release month and year>", from `changelog.ts`<br>• "<n> LLM providers", from the integrations content<br>• "A sample run you can play without an account" (→ `/demo`)<br>• "Free while in preview"<br>`content-truthfulness.test.ts` checks that each number equals its source | frontend |
+| FR-561 | **Sample run** at `/demo`, with no account and no API call (D-1.0.0-92).<br>• **What it plays:** a recorded-style replay of one job-application run. The data is a committed fixture (`features/marketing/content/demo-run.ts`) with example data. A unit test validates every artefact in it against the careers pack's JSON schemas in `backend/src/Tevrin.Pack.Careers/Schemas/`.<br>• **The page:** the static run graph (no `@xyflow/react`), the run header with the FR-553 indicator, the timeline, and the artefacts, opened as the app shows them (JSON views and the rendered Markdown application pack).<br>• **Controls:** **Play** / **Pause** and **Next step**.<br>• **At the gate the replay stops.** The visitor sees the gate card (FR-567's layout, what each choice does), then chooses **Approve**, which finishes the run, or **Reject**, which shows what the definition does on reject and offers Approve again.<br>• **The end:** "That's a Tevrin run. Build your own" with Get started, and Read the docs.<br>• **Labelling:** "A sample run with example data. No account needed." shows at the top. No text claims it ran live.<br>• **Reduced motion:** steps change without animation.<br>• **Budget:** `/demo` has its own first-load budget of 250 KB gzipped, checked by `check-js-budget.mjs` | frontend |
+| FR-562 | **Pricing** at `/pricing` (D-1.0.0-95). The heading is "Free while in preview".<br>• **Included:** every feature on the product pages.<br>• **What you bring:** an LLM provider key. LLM calls are billed by your provider, not by Tevrin. App runs use the app owner's key. To see a run before you add a key, play the sample run (`/demo`). The hosted service has no Fake provider (FR-157), so no page offers it as a way to try Tevrin (D-1.0.0-98).<br>• **The limits that exist today,** quoted from §4.113 and §4.103 with their real values (rate limits, quotas, pack and upload limits). It invents none.<br>• **After preview:** "When preview ends, we'll publish pricing at least 30 days before anything changes." (Q17).<br>• **The FAQ's "Is it free?"** links here.<br>The page has no billing, prices or plans | frontend |
+| FR-563 | **Copy setup prompt.** A button in the `developers` section and on `/product/developers` copies a plain-text prompt for a coding agent: what Tevrin's consumer API is, the docs URLs of the integration guide, the OAuth reference and the consumer API reference, and the steps (register an app, request access, get a token, start a run, decide a gate, read an artefact). The text holds no secret, no repository link and no self-hosting copy. The button gives copy feedback through a polite live region | frontend |
 | FR-547 | **Security, Integrations and FAQ content.**<br>• **Security** adds: sign-in through Tevrin's own identity provider, client credentials for apps, per-workflow scopes, isolation between consumers and publishers, HTTP tool address rules and approvals, and encrypted consumer secrets.<br>• **Integrations** adds market data (Polymarket, Alpaca) and the consumer API, and no longer presents Docker or Kubernetes as install targets.<br>• **FAQ** adds: What's the difference between Tevrin Engine and Tevrin Build? Can my own app run a workflow? Can I keep a workflow private? Do I need a repository? Which LLM providers work? Who pays for an app's LLM calls?<br>• **Truthfulness:** every claim maps to a shipped 1.0.0 feature (`content-truthfulness.test.ts`). | frontend |
 
-**FR-541–FR-547 acceptance**
-- Given `/`, then the `h1` is the §7.1 headline, the section ids are in FR-542's order, the hero has Get started and Read the docs, and "Free while in preview" appears in the hero and the closing CTA (FR-542, FR-545).
+**FR-541–FR-547, FR-559–FR-563 acceptance**
+- Given `/`, then the `h1` is the §7.1 headline, the section ids are FR-542's nine in order, the hero has Get started and Run a sample and a docs link, and "Free while in preview" appears in the hero and the closing section (FR-542, FR-545).
 - Given each §7.1 coverage row, then its page has the anchored section with a docs link (FR-543).
 - Given every marketing route, then no link points at `github.com/BenFielder1`, and no text says "self-host", "self-hosting" or "open source"; given `/self-host`, then 308 to `/` (FR-545).
 - Given the header at 375 px and 1440 px, then Sign in and Get started are visible without scrolling, and the links are FR-546's, in order (FR-546).
-- Given the sitemap, then it lists the five new product pages and not `/self-host` (FR-546).
-- Given the FAQ, then "Is it free?" says it is free while in preview and links nowhere but the docs (FR-545, FR-547).
+- Given the sitemap, then it lists the five new product pages, `/pricing` and `/demo`, and not `/self-host` (FR-546).
+- Given the FAQ, then "Is it free?" says it is free while in preview and links only to `/pricing` and the docs (FR-545, FR-547, FR-562).
+- Given `prefers-reduced-motion: reduce`, when `/` loads, then the hero shows the run waiting at "Review and send it yourself" and nothing animates (FR-559).
+- Given the proof strip, then each number equals its computed source, and no customer logo or quote renders (FR-560).
+- Given `/demo` and no session, when the visitor presses Play and then Approve at the gate, then the run reaches its end and the closing CTA shows, and the replay makes no request to `/api`; only the marketing shell's usual session check runs (FR-561, D-1.0.0-99).
+- Given `demo-run.ts`, then every artefact in it validates against its careers schema (FR-561).
+- Given `/pricing`, then every limit it quotes equals the value in §4.103 or §4.113, and it shows no price or plan (FR-562).
+- Given a click on Copy setup prompt, then the clipboard holds the prompt, the live region says "Copied", and the text has no `github.com` link (FR-563).
 
-### 3.13 Docs (PR 9: M112)
+### 3.13 Docs (PR 9: M113)
 
 | ID | Requirement | Layer |
 | --- | --- | --- |
 | FR-548 | **Official pack guides get their own section.** The five guides move from `docs/guides/` to `docs/packs/`, titled "Official packs" and placed in the nav after Guides (D-1.0.0-80):<br>• `impulse-coaching.md`, `job-applications.md`, `content-studio.md`, `forecasting-desk.md` and `market-research-desk.md`<br>• an index page that says what an official pack is and both ways to use one: create an engine project from it, or call it from an app<br><br>Each guide has `redirect_from` for its old `/guides/<old-name>/` URL; `jekyll-redirect-from` is already on. Every link in the docs, the app and the marketing site points at the new URL, and `check-docs-links.rb` requires the five redirect pages | docs + CI |
 | FR-549 | **Docs brought up to date for 1.0.0.**<br>• **`index.md`:** introduces Tevrin Engine and Tevrin Build, with "Where to start" for each, and points "Source of truth" at the root `SPEC.md` while 1.0.0 is built.<br>• **Getting started:** `first-project.md` covers a first engine project, both from an official pack and blank on the canvas, and a first build project. The prerequisites and dev-loop pages start `auth` too.<br>• **`guides/index.md`:** groups the guides as Tevrin Engine (build a pack, rules and formulas, triggers and webhooks, publish and share, integrate a workflow, pipelines and packs), Tevrin Build (connections, Git hosts, issue trackers, stacks, deployments) and shared (LLM providers, notifications). The duplicate `nav_order: 18` is fixed.<br>• **Every current page:** says "build project" and `/build/` URLs, and covers Markdown run inputs.<br>• **Reference:**<br>&nbsp;&nbsp;– `configuration.md`: every 1.0.0 variable, including the web client's<br>&nbsp;&nbsp;– `architecture.md`: the §4.123 sign-in sequence<br>&nbsp;&nbsp;– `api-and-contract.md`: three hosts and their contracts<br>&nbsp;&nbsp;– `testing.md`: `auth` in E2E and the sign-in seam<br>&nbsp;&nbsp;– `oauth.md`: the code flow for `tevrin-web` only, the new endpoints and identity token claims<br>• **Operations:**<br>&nbsp;&nbsp;– `auth-host.md`: the web client and its secret rotation, the key ring, the sign-in pages and Git-host tickets<br>&nbsp;&nbsp;– `upgrading-to-1.0.0.md`: everyone signs in once more, `/projects` moves to `/build`, `auth` must be live before the deploy, and the new variables<br>&nbsp;&nbsp;– `railway.md`, `local-kubernetes.md` and `ci.md`: `auth` is required | docs |
-| FR-550 | **Docs freshness check.** `scripts/ci/check-docs-terms.mjs` runs in `docs.yml` and fails when a current page uses a retired term: "SDLC project", "Pipeline tab", `/api/auth/login`, `/api/auth/register`, an app URL under `/projects/`, or a link to a moved pack guide. Current pages are everything except the frozen `0.x` folders, `history/` and the upgrading pages. An allowlist of lines in `scripts/ci/docs-terms-allow.txt` covers deliberate mentions | docs + CI |
+| FR-550 | **Docs freshness check.** `scripts/ci/check-docs-terms.mjs` runs in `docs.yml` and fails when a current page uses a retired term: "SDLC project", "Pipeline tab", `/api/auth/login`, `/api/auth/register`, an app URL under `/projects/`, or a link to a moved pack guide. Current pages are everything except the frozen `0.x` folders, `docs/1.0.0/` (the design research and brand files), `history/` and the upgrading pages. An allowlist of lines in `scripts/ci/docs-terms-allow.txt` covers deliberate mentions | docs + CI |
 
 **FR-548–FR-550 acceptance**
 - Given `/guides/forecasting-desk-pack/`, then it redirects to `/packs/forecasting-desk/`, and html-proofer passes (FR-548).
 - Given a docs page that says "SDLC project" outside the allowlist, then `docs.yml` fails (FR-550).
 - Given `getting-started/first-project.md`, then following it on a fresh dev loop reaches a completed Fake-provider run in an engine project and a build project's first gate (FR-549).
 - Given `docs/reference/oauth.md`, then it documents `/connect/authorize`, `/connect/endsession`, the identity token claims, and that only `tevrin-web` uses the code flow (FR-549).
+
+### 3.14 Brand system (PR 9: M111)
+
+Added 2026-12-13 from Ben's design research (D-1.0.0-90, D-1.0.0-91). Tevrin **evolves** its mark rather than replacing it: the segmented hexagon with a solid T stays, and is re-told as "segments are stages, gaps are gates". Six is the shape, not a count of phases. Agents load the `ai-brand-direction` skill (D-1.0.0-96). `frontend/src/components/brand-geometry.ts` and `src/lib/ui/tokens.ts` stay the single sources, and `npm run brand:assets` writes every file. Tokens and type are in §7.3.
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-551 | **One-colour mark with a signal segment** (option B in `docs/1.0.0/logo-options.png`).<br>• **Colours:** the T and five segments use the ink colour (light `#0F172A`-family foreground on light, near-white on dark, the §7.3 values). One segment, the top-right one, is the indigo **signal** (the §7.3 `--signal`). The gradient is retired from the mark, the lockup, the favicon, the tile icons and `og.png`, and so are the tokens `--brand-from` and `--brand-to`.<br>• **Mono variants:** the T and all six segments are ink, for print and badges.<br>• **The files:** `brand-assets.ts` writes the sources to `docs/1.0.0/brand/`, because `docs/0.6.0/brand/` is frozen and keeps the old files as history, and the served copies to `public/`. `og.png` uses the new mark and the §7.1 headline.<br>• **The wordmark** "Tevrin" is kept | frontend + docs |
+| FR-552 | **Small-size mark.** A variant for 16 to 24 px with thicker segments and wider gaps, so the gaps stay open. `brand-geometry.ts` exports it, and the favicon, `icon-32.png`, the marketing header, the app sidebar and the `auth` pages use it at those sizes.<br>A unit test renders it at 16 px and checks each gap is at least 1.5 px and each segment at least 2 px wide. A second test checks the full mark is never drawn below 32 px | frontend |
+| FR-553 | **The segments as Tevrin's live indicator** (option C, the signature move; §4.126).<br>• **`SegmentIndicator`** in `components/brand/` is a pure function of a state that draws the mark with each segment done, current, failed or pending. It has an accessible name ("Run 3 of 8 stages done, waiting for you").<br>• **A loader:** an indeterminate mode, one signal segment stepping clockwise, replaces the page-level spinners in the app and on `/demo`. Skeletons stay for content.<br>• **Run-state icons:** five static SVGs in `public/brand/` (`favicon-running.svg`, `favicon-waiting.svg`, `favicon-failed.svg`, `favicon-done.svg` and the default). Engine run pages switch the tab's icon to match the run, and restore the default when the user leaves. Static files keep the CSP's `img-src` unchanged.<br>• **Reduced motion:** nothing moves; the states stay distinct through segment fill and the text label | frontend |
+| FR-554 | **Colour roles** (§7.3).<br>• **Chrome is monochrome:** warm neutral surfaces, ink text, and borders rather than shadows.<br>• **Indigo is the one signal:** primary actions, "active" and "Waiting for you".<br>• **Status keeps its semantic tones:** success emerald, warning amber, destructive rose. Cyan is retired as an accent and focus colour; focus rings use `--ring` (indigo, at least 3:1 against both surfaces).<br>• **Tests:** `tokens.test.ts` checks every text pair for WCAG AA in both themes, and every non-text pair (focus ring, borders of inputs, status dots) for 3:1. It also checks that `--signal` and `--warning` differ in hue by at least 60°, so the signal never reads as a status | frontend |
+| FR-555 | **Type treatment** (Geist only, no display face; D-1.0.0-91).<br>• **Display sizes** (`text-4xl` and up): weight 500 and tracking −0.02em.<br>• **Two-tone headings:** a `Heading` component renders an optional second line in `muted-foreground` (as Kuga does). It is used on every marketing `h1` and section `h2`, and on the `auth` pages' `h1`.<br>• **Labels:** eyebrows, section labels, table column headers, status chips in run views and the marketing nav use Geist Mono, uppercase, at `text-xs` with +0.04em tracking. Body and buttons in the app stay Geist Sans.<br>• **A test** checks that no page outside `/` and the product pages loads a font other than the two Geist families | frontend |
+| FR-556 | **Motion and the gate motif.** One signature, the gate as a gap in a line, used in four places:<br>1. the hero run (FR-559)<br>2. loaders (FR-553)<br>3. the run graph, where an edge into a gated stage is drawn with a visible gap and the gate's state<br>4. empty states (FR-573), drawn as the mark with all segments pending<br><br>**Timing:** UI transitions keep the 150 to 250 ms tokens. Only explanatory sequences (the hero, `/demo`) run longer.<br>**Reduced motion:** every animation, including Tailwind `animate-*` and CSS keyframes, has a fallback. A test fails if a stylesheet declares an animation outside a `prefers-reduced-motion: no-preference` block or the motion-safe variant | frontend |
+| FR-557 | **The `auth` pages match** (D-1.0.0-91).<br>• **Look:** `auth.css` is generated from `tokens.ts` by `brand-assets.ts`, not hand-edited, with the same surfaces, ink, signal, radius and type as the marketing site. The pages use the small mark and FR-555's two-tone `h1` and labels.<br>• **Theme:** they follow `prefers-color-scheme`, because `auth` is another origin and can't read the web app's saved theme.<br>• **Test:** a unit test fails if `auth.css` differs from what the generator writes.<br>§7.2's copy, CSP and accessibility rules are unchanged | frontend + backend |
+| FR-558 | **Brand page and docs site.**<br>• **`docs/brand.md`** tells the new meaning (segments are stages, gaps are gates), shows the variants from `docs/1.0.0/brand/`, and gives clear space, minimum sizes (full mark 32 px, small mark 16 px), the signal-segment rule, the live-indicator states, and the don'ts: no gradient, no recolouring the signal, no rotating the mark.<br>• **The docs site** logo and favicon point at the new files | docs |
+
+**FR-551–FR-558 acceptance**
+- Given `npm run brand:assets`, then `docs/1.0.0/brand/` and `public/` hold the new files, no generated SVG contains a `linearGradient`, and `docs/0.6.0/brand/` is unchanged (FR-551).
+- Given the small mark rendered at 16 px, then every gap is at least 1.5 px (FR-552).
+- Given each worked example of §4.126, then `SegmentIndicator` draws exactly those segment states (FR-553).
+- Given a run page for a run waiting on a gate the viewer can decide, then the tab's icon is `favicon-waiting.svg`; after leaving the page, it is the default icon (FR-553).
+- Given the token pairs, then every text pair passes AA and every non-text pair 3:1 in both themes, and no token named `brand-from`, `brand-to` or a cyan accent remains (FR-554).
+- Given `auth.css` and the generator's output, then they are identical (FR-557).
+- Given `prefers-reduced-motion: reduce`, then no element on `/`, `/demo`, a run page or the `auth` pages has a running animation (FR-556).
+
+### 3.15 App UI (PR 10: M114–M116)
+
+Added 2026-12-13 from Ben's design research (D-1.0.0-88, D-1.0.0-89). The app moves to the §3.14 system and becomes a control surface for agents, built only from data the API already returns. **PR 10 doesn't change `backend/openapi/api.json`.** When a pattern needs data the API doesn't give, it shows what is there, and the gap is logged in PROGRESS.md for 1.1.0. Agents load the `agent-app-ui` skill (D-1.0.0-96). A complete visual overhaul is allowed, but FR-574 holds.
+
+| ID | Requirement | Layer |
+| --- | --- | --- |
+| FR-564 | **Shell and density.**<br>• **The shell:** the sidebar and header (`nav-config.ts` still the single source) use the small mark, the warm surfaces and the FR-555 labels.<br>• **Less chrome:** cards have 16 px padding, a 1 px border and no shadow.<br>• **Tables for lists:** projects (both kinds), runs, apps, app runs, versions, invites and grants are tables at 768 px and wider, and stacked rows below. Marketplace listings stay cards.<br>• **PageHeader** keeps the title, description and actions on every page (FR-208).<br>• **Dark theme** is first-class: every page is checked in both themes by the Playwright axe pass | frontend |
+| FR-565 | **One status vocabulary** (§4.127) across the run graph, stage table, timeline, run lists, the gate inbox, Home, notifications and badges, in one module (`src/lib/status.ts`). `engine/labels.ts` and `LIFECYCLE_STATUS_STYLES` read from it.<br>• **"Waiting for you"** is the only filled badge: the signal colour, a hand icon and the label. It shows only when the viewer can act (decide the gate, or supply the input); otherwise the state reads "Waiting for approval" or "Waiting for input" in the neutral style.<br>• **Colour is never the only signal:** every status has a dot or icon and a label | frontend |
+| FR-566 | **Home leads with what needs you.**<br>• **First section,** "Waiting for you": gates and inputs across every project and app the viewer can act on, oldest first, at most five, each with its project, run, stage and waiting time, and a link to `/gates`. With none, it says "Nothing needs you right now" and shows the latest runs.<br>• **The Gates nav item** shows the count of items waiting for the viewer (hidden at 0, "99+" above 99), and its accessible name includes the count.<br>• **The landing page** stays `/home` (FR-207) | frontend |
+| FR-567 | **Gate cards** on the run page, the gate inbox, Home and Build project gates. Each card shows:<br>• what is being decided: the gate's title and the artefact and version it decides on, with a link to open it<br>• what each choice does, from the definition graph (FR-449): Approve names the stage or stages that start next, and Reject names where the run goes (a rework stage, or "The run ends as rejected"). For Build projects, it uses the lifecycle's rules<br>• the Why panel (FR-568), collapsed<br>• the actions the gate kind already has, each irreversible one behind a confirmation<br>• once decided, who decided, when, and the comment<br><br>The words come from one helper with a unit test per gate kind | frontend |
+| FR-568 | **Why panel** on every gate card and artefact view. In this order, showing only the rows the API returns:<br>1. **Made by:** agent role, model and provider, and prompt version<br>2. **Inputs used:** run inputs and upstream artefacts with their versions, as links<br>3. **Checks:** rules, guards and checks that ran, each passed or failed, with its findings<br>4. **Retries:** attempts and why<br>5. **Assumptions:** only when the artefact marks them<br><br>It never shows raw model reasoning or prompts the viewer may not see (a consumer's view keeps §4.111's rules). It is a disclosure (button + region) that keyboards can reach | frontend |
+| FR-569 | **Agent role cards** on the pack builder's Agents page, the canvas inspector and the run page.<br>• **Each card shows:** the role name and purpose, the model and provider, tools as chips with their tier (read, write, destructive, with an icon and a label), the artefacts it reads and writes, and its handoffs (communication flows).<br>• **On a run page,** the agent of the active stage is marked "Working", and an agent whose stage waits at a gate is marked "Waiting for you" or "Waiting for approval" | frontend |
+| FR-570 | **Activity timeline beside the graph.** On the run page, the timeline sits to the right of the run graph at 1280 px and wider, and below it on narrower screens.<br>• **The current step** is pinned at the top.<br>• **Filters:** by entry kind (stage, agent run, gate, artefact version, failure) and by stage. Choosing a graph node filters to its stage, and **Clear** removes the filter.<br>• **Verbosity:** **Summary** shows stage entries, gates, artefact versions and failures; **Detailed** shows everything. The choice is remembered per user in localStorage.<br>• **Live entries** stream in without moving what the user is reading. A polite live region announces gates raised and failures | frontend |
+| FR-571 | **Failure states say three things.** Run failures, stage errors (FR-408), tool-call failures, gate errors and page-level load errors use one `FailureCallout`:<br>1. **What happened:** a plain sentence, from the errorCode copy in `src/lib/errors`<br>2. **What Tevrin did,** only what is true from the data: for example "Tried 3 times, then stopped the run at Tailor the CV", or "Nothing was changed"<br>3. **What you can do:** the actions that exist (retry the stage, start a new run with the same inputs, open the artefact, edit the tool, read the docs link)<br><br>A bare error code is never shown alone. Each errorCode in the copy table has a "what you can do" line, and a unit test checks every code has one | frontend |
+| FR-572 | **Receipts.** In the run timeline and the Build project activity, every artefact-version entry links to that version and to its diff with the previous version. In a Build project, where rollback is allowed, it also offers the rollback action, with its existing confirmation. Each gate decision links to its gate card | frontend |
+| FR-573 | **Empty states start from something real.** Each empty state has the pending mark (FR-556), one sentence and real actions:<br>• Engine projects: **Start from an official pack** (opens `/engine/new` with the pack choice open) and **Start blank**<br>• Runs: **Start a run**<br>• Apps: **Register an app** and the integration guide<br>• Gates: "Nothing needs you right now"<br>• Marketplace with filters: **Clear filters**<br>• Build projects: **Import a repository** and **New build project** | frontend |
+| FR-574 | **Every feature stays** (D-1.0.0-89).<br>• **Routes:** `scripts/ci/app-routes.txt` is committed at the start of M114 with every page under `src/app/(app)`. A Vitest test fails if any of them is missing, or a new one isn't listed.<br>• **Tests:** every existing unit and E2E test passes. A test changes only its selectors or copy, and each change cites FR-564 to FR-573.<br>• **Behaviour:** no endpoint call, permission check or form field is removed, and the `api.json` contract and the generated client are unchanged | frontend + CI |
+| FR-575 | **Run header.** Every engine run page and app run page has a header showing:<br>• the run's status (§4.127) and the `SegmentIndicator` (§4.126)<br>• the current stage<br>• the approval mode where the run has one (strict, advisory, autonomous) as a read-only three-position display with the current one marked and labelled<br>• elapsed time, tokens and cost, where recorded<br>• the run controls that exist today, where the cancel confirmation says what happens to work in progress, worded from what the engine does<br><br>The header stays visible while the page scrolls | frontend |
+
+**FR-564–FR-575 acceptance**
+- Given each §4.127 row, then the status helper returns that word and style (FR-565).
+- Given a run waiting on a gate, when a Viewer opens it, then it reads "Waiting for approval"; when an Editor who can decide opens it, then it reads "Waiting for you" with the filled style, and Home and the Gates count include it (FR-565, FR-566).
+- Given a gate whose approve edge leads to "Track the application", then its card says Approve starts "Track the application" (FR-567).
+- Given an artefact with a failed check, then its Why panel lists the check as failed with its finding (FR-568).
+- Given a run page, when the user selects the "Tailor the CV" node, then the timeline shows only that stage's entries until **Clear** (FR-570).
+- Given a stage that failed after three attempts, then the callout states the failure, "Tried 3 times", and offers the actions the run allows (FR-571).
+- Given `app-routes.txt`, then every listed page exists, and the E2E suite passes with no test deleted (FR-574).
+- Given the PR 10 diff, then `backend/openapi/api.json` and `frontend/src/api/generated/` are unchanged (FR-574).
+- Given each restyled page in both themes, then axe reports no serious or critical issue (FR-564).
 
 ## 4. Domain rules
 
@@ -1089,6 +1167,70 @@ A ticket hands a Git-host sign-in done in `api` to `auth` without `auth` holding
 
 **Example.** A new user presses "Continue with GitHub" at 10:00:00 and finishes on GitHub at 10:00:20. `api` creates the account and a `sign_in` ticket expiring at 10:01:20, and the browser redeems it at 10:00:21: signed in. If someone copies the ticket URL into another browser at 10:00:30, it has no binding cookie, and the ticket is already used, so they see the "already been used" error.
 
+### 4.126 Segment indicator (FR-553)
+
+The mark has six segments, numbered 0 to 5 clockwise from the top-right segment (the signal segment of FR-551). A run's indicator state comes from:
+- `n`, the number of stage nodes in its definition graph (not start or end)
+- `c`, the number of its stages that are completed or skipped, capped at `n`
+- the §4.127 run word
+
+**The rules:**
+- **Unknown progress** (`n` = 0 or not loaded): the indeterminate loader.
+- **Done:** all six segments done.
+- **Otherwise,** `k = min(floor(6 × c / n), 5)`. Segments 0 to k−1 are done and segment k is current. The rest are pending, except when Failed: then segment k is failed.
+- **Current while Running:** pulses (opacity, 1.2 s).
+- **Current while waiting** (Waiting for you, Waiting for approval or Waiting for input): steady. The pause is the gate.
+- **Cancelled:** done segments as computed, and no current segment.
+
+| n | c | Run word | Done | Current | Failed | Pending |
+| --- | --- | --- | --- | --- | --- | --- |
+| 8 | 0 | Running | — | 0 | — | 1–5 |
+| 8 | 3 | Running | 0–1 | 2 | — | 3–5 |
+| 8 | 7 | Waiting for you | 0–4 | 5 (steady) | — | — |
+| 3 | 2 | Running | 0–3 | 4 | — | 5 |
+| 8 | 8 | Running (a loop re-entered a stage) | 0–4 | 5 | — | — |
+| 8 | 3 | Failed | 0–1 | — | 2 | 3–5 |
+| 8 | 3 | Cancelled | 0–1 | — | — | 2–5 |
+| 5 | 5 | Done | 0–5 | — | — | — |
+| 0 | 0 | Running | indeterminate loader | | | |
+
+**The tab's icon:**
+- Waiting for you → `favicon-waiting.svg`
+- Running, Waiting for approval or Waiting for input → `favicon-running.svg`
+- Failed → `favicon-failed.svg`
+- Done → `favicon-done.svg`
+- Cancelled, or leaving the page → the default icon
+
+### 4.127 Status vocabulary (FR-565)
+
+"Can act" means the viewer's role may decide that gate, or supply that input, as the gate inbox already computes. The **filled** style is the signal colour with a hand icon. It's used only for "Waiting for you".
+
+| Source | Value | Word | Style |
+| --- | --- | --- | --- |
+| Engine run | `active`, `running` | Running | info, pulsing dot |
+| Engine run | `waiting_on_gate` | Waiting for you (can act) · Waiting for approval | filled · neutral |
+| Engine run | `waiting_on_input` | Waiting for you (can act) · Waiting for input | filled · neutral |
+| Engine run | `completed` | Done | success |
+| Engine run | `failed` | Failed | destructive |
+| Engine run | `cancelled` | Cancelled | neutral |
+| Stage / graph node | `pending` | Not started | neutral |
+| Stage / graph node | `active` | Running | info, pulsing dot |
+| Stage / graph node | `completed` | Done | success |
+| Stage / graph node | `skipped` | Skipped | neutral |
+| Graph node | `failed` · `vetoed` | Failed · Stopped by a rule | destructive |
+| Agent run | `queued` · `running` · `succeeded` · `failed` · `cancelled` | Queued · Running · Done · Failed · Cancelled | neutral · info · success · destructive · neutral |
+| Gate | `pending` | Waiting for you (can act) · Waiting for approval | filled · neutral |
+| Gate | `approved` · `rejected` · `cancelled` | Approved · Rejected · Cancelled | success · destructive · neutral |
+| Build execution | `idle` · `running` · `paused` · `completed` | Not started · Running · Paused · Done | neutral · info · warning · success |
+| Build execution | `blocked` (an escalation) | Waiting for you (can act) · Waiting for a decision | filled · neutral |
+
+**Not changed by this table:** artefact states (Draft, Locked, Rejected, Superseded, Invalidated, Corrupted) and the lifecycle phase badges keep their words. "Locked" and "In review" from §4.31 map to Locked (neutral) and Waiting for you or Waiting for approval, by the same "can act" rule.
+
+**Worked examples:**
+- A Viewer opens a run that is `waiting_on_gate` → "Waiting for approval", neutral.
+- The project's Owner opens the same run → "Waiting for you", filled, and Home lists it.
+- A consumer app's run waiting on a gate, opened by the app owner, who decides it through the consumer API, not the UI → "Waiting for approval" (the UI offers no decision).
+
 ## 5. Data
 
 One database and one `TevrinDbContext`. Keys are `Guid.CreateVersion7()`, times are UTC `timestamptz`, enums are strings. Each PR's schema change is one or more EF migrations.
@@ -1255,8 +1397,12 @@ New definition diagnostics: `DEF_USER_PACK_CODE`, `DEF_USER_PACK_REFERENCE`, `DE
 | `/gates` | Gate inbox | all kinds, with links (FR-448) | as today |
 | `/account` | Account | email verification state and action (FR-483) | SMTP not configured |
 | `/projects/[id]/pipeline`, `/pipeline/replay` | removed | not-found page | |
+| `/home` | Home (FR-566) | "Waiting for you" first, then as 0.6.0 | nothing waiting · loading · error |
+| `/demo`, `/pricing` | Sample run, Pricing (marketing; FR-561, FR-562) | §3.12 | reduced motion |
 
 Devices: desktop-first. Lists, run pages and the apps pages are usable at 360 px. The canvas editor needs 768 px or wider; below that it shows the outline and the read-only graph.
+
+From PR 10 every app page follows §3.15: the §4.127 words, gate cards, the Why panel, the run header, `FailureCallout` and the FR-573 empty states.
 
 Accessibility: WCAG 2.2 AA. The canvas has a full keyboard path (add, select, move, connect, delete, undo), visible focus, node and edge names for screen readers, an outline panel as a text equivalent, status shown by icon and text as well as colour, and no drag-only action (2.5.7). Secrets are shown once in a field with a copy button and an explicit "I've saved it" step. The 0.6.0 design system applies.
 
@@ -1264,11 +1410,12 @@ Frontend structure: `src/engine/canvas/` holds the generic graph and editor comp
 
 ### 7.1 Marketing site (PR 9)
 
-**Hero copy** (D-1.0.0-82; Ben may change the words in review):
-- Headline: "Build AI workflows you can see, govern and share."
-- Subhead: "Tevrin Engine turns agents, tools and rules into pipelines you design on a canvas, run with approval gates, publish to a marketplace and call from your own apps. Free while in preview."
+**Hero copy** (D-1.0.0-93; Ben may change the words in review, as D-1.0.0-82 allows):
+- Headline: "AI workflows you can watch, approve and ship."
+- Second line (FR-555 two-tone): "Agents do the work. You decide at the gates."
+- Subhead: "Tevrin Engine runs agents, tools and rules as pipelines you design on a canvas. Every run stops at your gates, keeps versioned artefacts, and can be called from your own apps. Free while in preview."
 
-**Routes:** `/`, `/product`, `/product/engine`, `/product/packs`, `/product/marketplace`, `/product/developers`, `/product/build`, `/how-it-works`, `/integrations`, `/security`, `/faq` and `/changelog`. `/self-host` is removed and redirects to `/`.
+**Routes:** `/`, `/product`, `/product/engine`, `/product/packs`, `/product/marketplace`, `/product/developers`, `/product/build`, `/how-it-works`, `/integrations`, `/security`, `/faq`, `/changelog`, `/pricing` and `/demo`. `/self-host` is removed and redirects to `/`.
 
 **Coverage.** Every feature appears in at least one anchored section. The section links to its docs page.
 
@@ -1288,6 +1435,8 @@ Frontend structure: `src/engine/canvas/` holds the generic graph and editor comp
 | Build | Git hosts, issue trackers, stacks, deployments and databases | `/product/build#integrations` |
 | Platform | LLM providers (including the Fake and Ollama), notifications, connections, personal access tokens | `/product#platform` |
 | Platform | Sign-in through Tevrin's identity provider, security and isolation | `/security` |
+| Platform | What it costs, what you bring, the limits | `/pricing` |
+| Engine | A sample run with a gate, no account | `/demo` |
 
 ### 7.2 Sign-in pages on `auth` (PR 8)
 
@@ -1299,7 +1448,24 @@ Frontend structure: `src/engine/canvas/` holds the generic graph and editor comp
 | `/account/signedout` | "You've signed out of Tevrin." and a link to the web app | |
 | `/account/error` | A plain sentence for each case (§4.125, an unknown client or redirect), and "Sign in again" | |
 
-Every page has one `h1`, a skip link, labelled fields, errors tied to their fields (`aria-describedby`), visible focus, and contrast as the design system's. It has no third-party assets.
+Every page has one `h1`, a skip link, labelled fields, errors tied to their fields (`aria-describedby`), visible focus, and contrast as the design system's. It has no third-party assets. From PR 9 the pages take the §7.3 look (FR-557).
+
+### 7.3 Brand and tokens (PR 9)
+
+Starting values. An agent may adjust a value to pass `tokens.test.ts`, and records the change in PROGRESS.md.
+
+| Role | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--background` | warm off-white `#FAFAF9` | warm near-black `#0C0A09` | page |
+| `--card`, `--popover` | `#FFFFFF` | `#161412` | surfaces, 1 px `--border` |
+| `--foreground` (ink) | `#1C1917` | `#F5F5F4` | text, the mark |
+| `--muted-foreground` | `#57534E` | `#A8A29E` | second heading line, secondary text |
+| `--border` | `#E7E5E4` | `#292524` | dividers, cards |
+| `--primary`, `--signal`, `--ring` | indigo `oklch(0.511 0.23 277)` | indigo `oklch(0.673 0.182 276.9)` | primary buttons, the signal segment, "Waiting for you", focus |
+| `--success`, `--warning`, `--destructive` | as 0.6.0 | as 0.6.0 | status only |
+| Charts | `--chart-1`…`--chart-5` as 0.6.0 | | data only |
+
+**Type:** Geist Sans and Geist Mono (FR-555). **Radius:** `--radius` 0.5rem (from 0.75rem). **Motion:** `--duration-fast|base|slow` 150, 200 and 250 ms. **The product preview frame** on marketing pages always uses the dark values.
 
 ## 8. Non-functional requirements
 
@@ -1323,6 +1489,15 @@ Every page has one `h1`, a skip link, labelled fields, errors tied to their fiel
 - **Rules:** formulas are bounded by construction and by the §4.117 limits; data sources are read-only and under the §4.107 address rules; a rule's examples run on every validation; official packs' rules and compiled code are held to the parity rule (§4.121).
 - **Determinism:** formula evaluation, every check kind, computations, compile, graph, snapshot hash, slug and key rules, visibility, the access state machine, the authorisation decision, HTTP tool URL building and address checks, and idempotency are pure functions with unit tests taken from §4.
 - **Tests:** no real LLM or outbound HTTP (tools and webhooks are tested against an in-process fake server); integration tests start `auth` and `consumer-api` with `WebApplicationFactory` against the Testcontainers database; a Playwright spec per PR for the new pages, including an axe check of the canvas; the FR-439 guards in PR 1.
+- **Performance, marketing (PR 9):**
+  - The `/` first-load JS budget (200 KB gzipped) holds, and `/demo` has its own 250 KB.
+  - The `h1` is server-rendered text and the Largest Contentful Paint element. The hero run is CSS only and starts after it paints.
+  - Target: LCP under 2.5 s on a mid-range phone, checked by Ben on preview (Manual checks).
+- **Accessibility, design (PR 9 and PR 10):**
+  - WCAG AA text contrast and 3:1 non-text contrast in both themes.
+  - Status is never shown by colour alone.
+  - Every animation has a reduced-motion fallback.
+  - Axe passes on every restyled page in both themes.
 - **Compatibility:** `api`'s contract changes are additive except the removed Pipeline pages (frontend only). The consumer API is versioned by path (`/v1`).
 
 ### 8.1 OpenIddict (researched 2026-12-03)
@@ -1544,7 +1719,7 @@ sequenceDiagram
 | D-1.0.0-26 | Marketplace packs can't be installed into engine projects in 1.0.0; apps consume them | Claude; confirmed by Ben (D-1.0.0-44) | agreed |
 | D-1.0.0-27 | Rotating a client secret replaces it at once, with no overlap, because OpenIddict stores one secret per client | Claude | assumed |
 | D-1.0.0-28 | The limits in §4.103, §4.105, §4.107 and §4.113 are starting values held in options. Ben accepted them and may review them later | Claude; confirmed by Ben | agreed |
-| D-1.0.0-29 | 1.0.0 ships as six build PRs and a release PR (§12). Each build PR leaves `main` deployable. Amended by D-1.0.0-70: nine build PRs | Ben asked for several PRs; split by Claude | assumed |
+| D-1.0.0-29 | 1.0.0 ships as six build PRs and a release PR (§12). Each build PR leaves `main` deployable. Amended by D-1.0.0-70: nine build PRs, and by D-1.0.0-88: ten | Ben asked for several PRs; split by Claude | assumed |
 | D-1.0.0-30 | The official packs are converted in a hybrid way: what fits becomes rules, the rest stays compiled. Users get the same rule parts | Ben (interview 3) | agreed |
 | D-1.0.0-31 | Users author rules from a catalogue of check kinds, plus formulas for scores, thresholds and derived artefacts | Ben (interview 3) | agreed |
 | D-1.0.0-32 | Market data, and any other outside data, can be declared as a data source stage. It replaces the compiled adapters where parity holds | Ben (interview 3) | agreed |
@@ -1603,6 +1778,18 @@ sequenceDiagram
 | D-1.0.0-85 | FR-531 to FR-533 as built in M108: (1) outside Development and the E2E mode, `auth` also refuses to start with no redirect URI, or with a web client id starting `app_`; (2) in Development and Testing, with no `Auth:WebClient:ClientSecret`, the web client isn't synced and a warning is logged; (3) `/connect/token` requests for `tevrin-web` use their own per-IP limit (`WebTokenPerIpPerMinute`, default 600) instead of FR-477's 30 a minute per IP and per client, because every code exchange comes from `api`'s address. This amends FR-477 for that client only; the bucket is picked before authentication, so it only buys guesses at one strong secret; (4) `App:PublicBaseUrl` on `auth` is optional and falls back to the origin of the first redirect URI; (5) the pages use Geist when it is installed and the system font otherwise, with no font files served. The dev seed account signing in on `auth` is a dev-loop manual check | Claude (M108 review) | assumed |
 | D-1.0.0-86 | FR-535 to FR-539 as built in M109: (1) the test seam is mapped in `Testing`, or in Development with `Testing:SignInSeam=true`, which is how CI's E2E job turns it on; anywhere else the flag stops `api` starting; (2) a link ticket counts wrong passwords in `password_attempts`, with one atomic update; (3) link completion continues at the ticket's saved authorize request on the issuer, so the original `returnUrl` carries on; it falls back to `/api/auth/signin?returnUrl=/home` only when the ticket kept none; (4) the 60-second ticket expiry also bounds the Link page's password post; (5) a Git-host failure during an IdP sign-in redirects to `/login?error=SIGN_IN_FAILED`; linking while signed in keeps its own error codes; (6) `api` refuses an unsigned identity token itself, because ASP.NET doesn't require signed tokens in the code flow; (7) the old `/login?link=` and `POST /api/auth/{gitlab,bitbucket}/link` routes stay for now, unused by the new flow | Claude (M109 review) | assumed |
 | D-1.0.0-87 | FR-540 as built in M110: the `tevrin-web` client secret on Railway is one shared variable per environment, `TEVRIN_WEB_CLIENT_SECRET`, which Ben sets (`openssl rand -hex 32`) and `api` and `auth` reference. It isn't generated in `.railway/railway.ts`, because the IaC package's `randomString` derives from the environment name and isn't secret. `auth`'s redirect URIs come from `api`'s `App__PublicBaseUrl`; `api`'s `Auth__MetadataAddress` stays unset (D-1.0.0-63). The dev loop sets the secret with user-secrets on both hosts. The local-e2e overlay runs only `api` as Development with `Testing__SignInSeam=true` | Claude (M110) | assumed |
+| D-1.0.0-88 | The rest of 1.0.0 is two build PRs: PR 9 (brand system, marketing site, `auth` pages, docs: M111–M113) and a new PR 10 (app UI: M114–M116). The release moves to M117 | Ben | agreed |
+| D-1.0.0-89 | PR 10 is frontend only: the visual overhaul plus the agent patterns that existing data supports (status vocabulary, Waiting for you first, gate cards with consequences, Why panel, role cards, timeline, failure states, receipts, run header). A default approval mode per pack, run budgets with caps, pause and resume on live engine runs, and "Take over" wait for 1.1.0 | Ben | agreed |
+| D-1.0.0-90 | The mark evolves: option B (one colour, one indigo signal segment, top-right) plus option C (the segments as the live indicator), and a small-size mark. B′ (amber) is not used, because amber is the warning colour. New sources live in `docs/1.0.0/brand/`, as `docs/0.6.0/brand/` is frozen | Ben (the folder: Claude) | agreed |
+| D-1.0.0-91 | Geist only, with a headline and label treatment (two-tone headings, Geist Mono labels, tight tracking); no display face. System theme stays the default. Warm neutrals; indigo the one signal; cyan and the gradient retired. Marketing product previews are dark in both themes. The `auth` pages follow `prefers-color-scheme` | Ben | agreed |
+| D-1.0.0-92 | The no-account sample is a replay of committed example data on `/demo`, validated against the careers schemas and labelled as a sample. No anonymous backend runs | Ben | agreed |
+| D-1.0.0-93 | The hero headline is "AI workflows you can watch, approve and ship.", replacing D-1.0.0-82's. Ben may still reword it | Ben | agreed |
+| D-1.0.0-94 | The home page has nine sections, not twelve. Build a workflow, Rules and Runs merge into one tabbed section; Share and Developers merge; Works with moves under the hero. Proof is honest and computed: no customer logos, quotes or invented numbers | Ben | agreed |
+| D-1.0.0-95 | A `/pricing` page says Tevrin is free while in preview, with what you bring and the real limits. No prices, plans or billing. The 30-days' notice sentence is assumed until Ben confirms it (Q17) | Ben (the notice: Claude) | agreed · notice assumed |
+| D-1.0.0-96 | Agents building PR 9 and PR 10, and the step reviewer, load the project skills in `.claude/skills/`: `ai-brand-direction` (M111), `ai-product-marketing-site` (M112) and `agent-app-ui` (M114–M116). Each skill's review checklist is part of the milestone's review | Claude | assumed |
+| D-1.0.0-97 | The hero run and `/demo` use the job-application pack, whose gate "Review and send it yourself" shows a person deciding before anything is sent | Claude | assumed |
+| D-1.0.0-98 | The marketing site never offers the Fake provider as a way to try Tevrin, because the hosted environments turn it off (FR-157, `.railway/railway.ts`). The free way to try is `/demo`. FR-560 and FR-562 amended on 2026-12-13; listing the Fake provider as a feature for tests and development stays | Claude (found in M112) | assumed |
+| D-1.0.0-99 | Found in M112: the home page's tabs are a small WAI-ARIA tabs component, not Radix, because the S8 bundle test keeps `radix-ui` off `/`; and "no request to `/api`" on `/demo` means the replay itself, as the marketing shell checks the session on every page | Claude | assumed |
 
 ## 11. Open questions
 
@@ -1615,14 +1802,15 @@ Q1, Q3–Q6, Q9, Q10 and Q13–Q15 were answered on 2026-12-03 and are now D-1.0
 | Q8 | Railway plan and cost for two more services per environment. Ben will decide later: the agent asks at M99, with Q2 | Ben | PR 5 deploy |
 | Q11 | Should a publisher see anything about failures in consumers' runs (for example error codes per version), to fix their pack? Unanswered. Recommendation for now, which the spec applies: counts only | Ben | nothing |
 | Q12 | Is it acceptable that a **Try** item which fails parity stays compiled in 1.0.0, rather than changing its behaviour slightly to fit a rule? Unanswered. Recommendation for now, which the spec applies: it stays compiled | Ben | nothing |
+| Q17 | Should `/pricing` promise "When preview ends, we'll publish pricing at least 30 days before anything changes."? Unanswered. Recommendation for now, which the spec applies: yes, with 30 days | Ben | nothing (copy can change in review) |
 | Q16 | Without a GitHub issues link, where should marketing visitors go with questions: the docs only, an email address, or a contact form? Unanswered. Recommendation for now, which the spec applies: the docs only | Ben | nothing |
 
 ## 12. Milestones and pull requests
 
-1.0.0 ships as **nine build PRs and one release PR** (D-1.0.0-70). Each build PR has its own branch, goes through the commit gate, merges to `main` and deploys to `preview`.
-- PR 2 to PR 6, and PR 7 to PR 9, each start from `main` after the one before has merged.
+1.0.0 ships as **ten build PRs and one release PR** (D-1.0.0-70, D-1.0.0-88). Each build PR has its own branch, goes through the commit gate, merges to `main` and deploys to `preview`.
+- PR 2 to PR 6, and PR 7 to PR 10, each start from `main` after the one before has merged.
 - PR 5 (auth and apps) doesn't depend on PR 2, PR 3 or PR 4. It could be built alongside them on its own branch, as long as it merged before PR 6 started.
-- PR 7 to PR 9 were added on 2026-12-10, after PR 6 merged.
+- PR 7 to PR 9 were added on 2026-12-10, after PR 6 merged. PR 9 was widened and PR 10 added on 2026-12-13, from Ben's design research.
 
 | PR | Branch | Milestones | What `preview` shows after it merges |
 | --- | --- | --- | --- |
@@ -1634,8 +1822,9 @@ Q1, Q3–Q6, Q9, Q10 and Q13–Q15 were answered on 2026-12-03 and are now D-1.0
 | 6 Marketplace and consumer API | `build/tevrin-1.0.0-marketplace` | M101–M105 | Publish, request access, call the `consumer-api` service; docs |
 | 7 Markdown inputs and Build projects | `build/tevrin-1.0.0-build-projects` | M106–M107 | Markdown run inputs work; "Build projects" at `/build`; Engine projects first |
 | 8 Web sign-in | `build/tevrin-1.0.0-web-sign-in` | M108–M110 | Sign-in, registration and sign-out on `auth.tevrin.benfielder.com` |
-| 9 Marketing and docs | `build/tevrin-1.0.0-site` | M111–M112 | The Engine-first marketing site; the docs brought up to date, official packs in their own section |
-| Release | `release/1.0.0` | M113 | On Ben's confirmation, after PR 9 |
+| 9 Brand, marketing and docs | `build/tevrin-1.0.0-site` | M111–M113 | The new mark and tokens on the marketing site and the `auth` pages; the Engine-first marketing site with the sample run and pricing; the docs brought up to date |
+| 10 App UI | `build/tevrin-1.0.0-app-ui` | M114–M116 | The app on the new system: "Waiting for you" first, gate cards, the Why panel, role cards, the timeline beside the graph |
+| Release | `release/1.0.0` | M117 | On Ben's confirmation, after PR 10 |
 
 **PR 1: Foundations**
 1. **M83 Start 1.0.0** (FR-430, FR-435, FR-436's check and allowlist): version, root docs, the ratchet, dead code.
@@ -1681,15 +1870,23 @@ Q1, Q3–Q6, Q9, Q10 and Q13–Q15 were answered on 2026-12-03 and are now D-1.0
 27. **M109 `api` as the client** (after M108; FR-535–FR-538): the OIDC handler, sign-out, `sign_in_providers`, the Git-host tickets and their migration with §4.125 as tests, the removed endpoints and the contract regenerated, and the web app's `/login` and `/register` redirect pages.
 28. **M110 Tests and deploy** (after M109; FR-539, FR-540): the integration tests of the real flow, the test seam and `ApiSession`, `auth` in the E2E job with the Playwright spec, the dev loop, Kubernetes, Railway variables, the `deploy.yml` check, and the smoke and perf helpers.
 
-**PR 9: Marketing and docs**
-29. **M111 Marketing site** (FR-541–FR-547): the home page, the five product pages, How it works, the removals, navigation and metadata, the Security, Integrations and FAQ content, and the tests.
-30. **M112 Docs** (after M111; FR-548–FR-550): the `docs/packs/` section with redirects, every page of FR-549, and the terms check.
+**PR 9: Brand, marketing and docs** (agents load the skills of D-1.0.0-96)
+29. **M111 Brand system** (FR-551–FR-558): the geometry and small mark, `brand-assets.ts` writing `docs/1.0.0/brand/` and `public/` (including the run-state icons and `og.png`), the §7.3 tokens with their tests, the type treatment and `Heading`, `SegmentIndicator` with §4.126 as tests, the motion rule and its test, the generated `auth.css` and the restyled `auth` pages, `docs/brand.md` and the docs site logo.
+30. **M112 Marketing site** (after M111; FR-541–FR-547, FR-559–FR-563): the nine-section home page with the hero run and proof strip, the five product pages, How it works, `/demo`, `/pricing`, Copy setup prompt, the removals, navigation and metadata, the Security, Integrations and FAQ content, and the tests.
+31. **M113 Docs** (after M112; FR-548–FR-550): the `docs/packs/` section with redirects, every page of FR-549, and the terms check.
+
+**PR 10: App UI** (agents load `agent-app-ui`; `api.json` doesn't change)
+32. **M114 Shell, status and Home** (FR-564–FR-566, FR-573, FR-574): `app-routes.txt` first; the shell and shared components on the new system; `src/lib/status.ts` with §4.127 as tests, used everywhere; Home's "Waiting for you" and the Gates count; the empty states.
+33. **M115 Runs, gates and artefacts** (after M114; FR-567, FR-568, FR-570–FR-572, FR-575): the run header, the timeline beside the graph, the gate-edge gap in the run graph (FR-556), gate cards, the Why panel, `FailureCallout` and the errors table's "what you can do", receipts; the run-state tab icons wired in.
+34. **M116 Builder, apps, marketplace and Build projects** (after M115; FR-569, FR-564, FR-574): role cards, and every remaining page restyled: the pack builder pages and canvas chrome, apps, marketplace, Build project pages, settings, admin and account. Then the FR-574 check over the whole app, and the axe pass in both themes.
 
 **Release**
-31. **M113 Release 1.0.0** (after M112, on Ben's confirmation; FR-508). Manual checks for Ben:
+35. **M117 Release 1.0.0** (after M116, on Ben's confirmation; FR-508). Manual checks for Ben:
     - Before PR 8 merges: `auth` live on preview (`AUTH_ENABLED=true`). After it deploys, sign in with a password and with GitHub, sign out, register a second account, and confirm an old `/projects/…` link lands on `/build/…`.
     - Start a run of a pack with a Markdown input (the incident notes pipeline) on preview.
-    - Read the new marketing site on desktop and phone, and reword the hero if wanted (D-1.0.0-82).
+    - Read the new marketing site on desktop and phone, and reword the hero if wanted (D-1.0.0-93). Check LCP on `/` from a phone on preview (target under 2.5 s), and play `/demo` to the end.
+    - Look at the new mark at 16 px in a browser tab, on the `auth` pages, and in both themes. Answer Q17.
+    - After PR 10 on preview: walk a run from start to its gate as Owner and as Viewer ("Waiting for you" vs "Waiting for approval"), and check the tab icon, Home and the Gates count. Then use each part of the app once to confirm nothing went missing.
     - Q2 and Q8 before the PR 5 and PR 6 deploys; DNS for the four domains of D-1.0.0-43.
     - Set a consumer-provided secret for an app, run the workflow, then publish a version that sends the secret to a new host and confirm the run is refused until the app's owner confirms.
     - After PR 2 on preview: every moved run opens in its engine project, and an existing webhook still starts a run.

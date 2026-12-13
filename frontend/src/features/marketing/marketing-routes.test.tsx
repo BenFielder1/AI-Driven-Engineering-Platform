@@ -11,8 +11,7 @@ import { server } from '../../mocks/server'
 import { axeViolations, setTheme, THEMES } from '../../test/axe'
 import { fullPageNavigations } from '../../test/full-page'
 import { currentHref, renderRoute } from '../../test/render'
-import { marketingPages } from './content/pages'
-import { GITHUB_URL } from './content/site-nav'
+import { marketingPages, TAGLINE } from './content/pages'
 
 afterEach(() => {
   setTheme('light')
@@ -38,26 +37,28 @@ describe('FR-210 marketing shell', () => {
     expect(screen.getByTestId('marketing-footer')).toBeInTheDocument()
   })
 
-  it('FR210_header_links: logo, Product, How it works, Integrations, Self-host, Docs ↗, Changelog, GitHub ↗, Sign in, Get started', async () => {
-    await renderMarketing('/product')
+  it('FR210_FR546_header_links: small-mark logo, Engine, Build, Marketplace, Developers, Pricing, Docs ↗, then Sign in and Get started', async () => {
+    await renderMarketing('/product/engine')
     const bar = within(header())
 
-    expect(bar.getByRole('link', { name: 'Tevrin home' })).toHaveAttribute('href', '/')
+    const logo = bar.getByRole('link', { name: 'Tevrin home' })
+    expect(logo).toHaveAttribute('href', '/')
+    // FR-552: the header draws the small mark (24 px).
+    expect(logo.querySelector('[data-slot="brand-mark"]')).toHaveAttribute('data-variant', 'small')
     const nav = within(bar.getByRole('navigation', { name: 'Primary' }))
-    expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual([
-      'Product',
-      'How it works',
-      'Integrations',
-      'Self-host',
-      'Docs ↗ (opens in a new tab)',
-      'Changelog',
-    ])
-    expect(nav.getByRole('link', { name: 'Product' })).toHaveAttribute('aria-current', 'page')
+    const links = nav.getAllByRole('link')
+    expect(links.map((a) => a.textContent)).toEqual(['Engine', 'Build', 'Marketplace', 'Developers', 'Pricing', 'Docs ↗ (opens in a new tab)'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/product/engine', '/product/build', '/product/marketplace', '/product/developers', '/pricing', DOCS_URL])
+    // FR-555: nav labels use the label style.
+    for (const link of links) {
+      expect(link).toHaveClass('label')
+    }
+    expect(nav.getByRole('link', { name: 'Engine' })).toHaveAttribute('aria-current', 'page')
     const docs = nav.getByRole('link', { name: /^Docs/ })
-    expect(docs).toHaveAttribute('href', DOCS_URL)
     expect(docs).toHaveAttribute('target', '_blank')
     expect(docs).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(bar.getByRole('link', { name: /^GitHub/ })).toHaveAttribute('href', GITHUB_URL)
+    // FR-545: no repository link.
+    expect(bar.queryByRole('link', { name: /GitHub/ })).not.toBeInTheDocument()
     expect(bar.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
     expect(bar.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/register')
     expect(bar.queryByRole('link', { name: 'Open app' })).not.toBeInTheDocument()
@@ -85,7 +86,7 @@ describe('FR-210 marketing shell', () => {
     })
   })
 
-  it('FR210_mobile_menu: the menu button opens a sheet with the same links; Escape closes it and focus returns', async () => {
+  it('FR210_FR546_mobile_menu: the menu button opens a sheet with the same links; Escape closes it and focus returns', async () => {
     await renderMarketing('/')
     const user = userEvent.setup()
     const button = within(header()).getByRole('button', { name: 'Open menu' })
@@ -95,13 +96,12 @@ describe('FR-210 marketing shell', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Menu' })
     const links = within(within(sheet).getByRole('navigation', { name: 'Menu' })).getAllByRole('link')
     expect(links.map((a) => a.textContent.replace(' ↗ (opens in a new tab)', ''))).toEqual([
-      'Product',
-      'How it works',
-      'Integrations',
-      'Self-host',
+      'Engine',
+      'Build',
+      'Marketplace',
+      'Developers',
+      'Pricing',
       'Docs',
-      'Changelog',
-      'GitHub',
     ])
     expect(within(sheet).getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
     expect(within(sheet).getByRole('link', { name: 'Get started' })).toBeInTheDocument()
@@ -119,34 +119,56 @@ describe('FR-210 marketing shell', () => {
     const user = userEvent.setup()
     await user.click(within(header()).getByRole('button', { name: 'Open menu' }))
 
-    await user.click(within(await screen.findByRole('dialog', { name: 'Menu' })).getByRole('link', { name: 'Changelog' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Menu' })).getByRole('link', { name: 'Pricing' }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Changelog' })).toBeInTheDocument()
-    expect(currentHref(router)).toBe('/changelog')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Free while in preview' })).toBeInTheDocument()
+    expect(currentHref(router)).toBe('/pricing')
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument()
     })
   })
 
-  it('FR210_footer / FR-204: footer columns link to the pages and docs; the bottom row has © year Tevrin and the theme selector', async () => {
+  it('FR210_FR546_footer / FR-204: the four columns link to the pages and docs; the bottom row has © year Tevrin and the theme selector', async () => {
     await renderMarketing('/security')
     const footer = within(screen.getByTestId('marketing-footer'))
     const nav = within(footer.getByRole('navigation', { name: 'Footer' }))
+    const column = (title: string) => {
+      const heading = nav.getByRole('heading', { level: 2, name: title })
+      return within(heading.parentElement ?? heading).getAllByRole('link').map((a) => [a.textContent.replace(' ↗ (opens in a new tab)', ' ↗'), a.getAttribute('href')])
+    }
 
-    expect(nav.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'Product',
-      'Developers',
-      'Self-host',
-      'Trust',
+    expect(footer.getByText(TAGLINE)).toBeInTheDocument()
+    expect(nav.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Tevrin Engine', 'Share and integrate', 'Tevrin Build', 'Resources'])
+    for (const h of nav.getAllByRole('heading', { level: 2 })) {
+      expect(h).toHaveClass('label')
+    }
+    expect(column('Tevrin Engine')).toEqual([
+      ['Overview', '/product/engine'],
+      ['Workflow builder', '/product/engine#builder'],
+      ['Rules', '/product/engine#rules'],
+      ['Runs', '/product/engine#runs'],
+      ['Official packs', '/product/packs'],
+      ['Sample run', '/demo'],
     ])
-    expect(nav.getByRole('link', { name: 'Features' })).toHaveAttribute('href', '/product')
-    expect(nav.queryByRole('link', { name: /^CLI/ })).not.toBeInTheDocument()
-    expect(nav.getByRole('link', { name: /^API reference/ })).toHaveAttribute('href', `${DOCS_URL}reference/api-and-contract/`)
-    expect(nav.getByRole('link', { name: /^Install/ })).toHaveAttribute('href', `${DOCS_URL}getting-started/`)
-    expect(nav.getByRole('link', { name: /^Requirements/ })).toHaveAttribute('href', `${DOCS_URL}getting-started/prerequisites/`)
-    expect(nav.getByRole('link', { name: /^Upgrade/ })).toHaveAttribute('href', `${DOCS_URL}operations/postgres-18-upgrade/`)
-    expect(nav.getByRole('link', { name: 'Security' })).toHaveAttribute('href', '/security')
-    expect(nav.getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/faq')
+    expect(column('Share and integrate')).toEqual([
+      ['Marketplace', '/product/marketplace'],
+      ['Developer apps', '/product/developers'],
+      ['Consumer API reference ↗', `${DOCS_URL}reference/consumer-api/`],
+      ['OAuth reference ↗', `${DOCS_URL}reference/oauth/`],
+    ])
+    expect(column('Tevrin Build')).toEqual([
+      ['Overview', '/product/build'],
+      ['How it works', '/how-it-works#build'],
+      ['Integrations', '/integrations'],
+    ])
+    expect(column('Resources')).toEqual([
+      ['Docs ↗', DOCS_URL],
+      ['How it works', '/how-it-works'],
+      ['Changelog', '/changelog'],
+      ['Pricing', '/pricing'],
+      ['Security', '/security'],
+      ['FAQ', '/faq'],
+    ])
     expect(footer.getByText(/^©/)).toHaveTextContent(`© ${String(new Date().getFullYear())} Tevrin`)
     expect(footer.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
   })
@@ -163,7 +185,8 @@ describe('FR-211 root routing', () => {
   it('FR211_visitor_root: / renders the marketing Home for a visitor', async () => {
     const { router } = await renderMarketing('/')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Ship software with AI agents, under human control.' })).toBeInTheDocument()
+    // FR-546: the tagline is the §7.1 headline (the M112 home-page step adds its two-tone second line).
+    expect(screen.getByRole('heading', { level: 1, name: new RegExp(`^${TAGLINE}`) })).toBeInTheDocument()
     expect(within(screen.getByTestId('home-hero')).getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/register')
     expect(currentHref(router)).toBe('/')
   })
@@ -172,7 +195,7 @@ describe('FR-211 root routing', () => {
     server.use(http.get('*/api/auth/me', () => delay('infinite')))
     await renderRoute('/how-it-works')
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'How Tevrin takes an idea to a release' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^How Tevrin works/ })).toBeInTheDocument()
     expect(within(header()).getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
   })
 
@@ -214,15 +237,42 @@ describe('FR-221 metadata', () => {
     return layouts[`../../app/(marketing)/${dir}/layout.tsx`]
   }
 
-  it.each(marketingPaths.map((p) => [p]))('FR221_metadata: %s has a server layout with title, description, Open Graph and Twitter', (path) => {
+  it.each(marketingPaths.map((p) => [p]))('FR221_FR546_metadata: %s has a server layout with title, description, Open Graph and Twitter', (path) => {
     const metadata = layoutFor(path)?.metadata
     const page = marketingPages[path]
 
     expect(metadata, `no metadata for ${path}`).toBeDefined()
     expect(metadata?.title).toEqual({ absolute: page.title })
-    expect(page.title).toBe(path === '/' ? 'Tevrin — Ship software with AI agents, under human control.' : `${page.name} · Tevrin`)
+    expect(page.title).toBe(path === '/' ? 'Tevrin — AI workflows you can watch, approve and ship.' : `${page.name} · Tevrin`)
     expect(metadata?.description).toBe(page.description)
     expect(metadata?.openGraph).toMatchObject({ title: page.title, url: path, images: [expect.objectContaining({ url: '/og.png' })] })
     expect(metadata?.twitter).toMatchObject({ card: 'summary_large_image', images: ['/og.png'] })
+  })
+})
+
+describe('FR-545 no repository links or self-hosting on any marketing route', () => {
+  it.each(marketingPaths.map((p) => [p]))(
+    'FR545_route_content: %s links nowhere on github.com/BenFielder1 or /self-host, and never says self-host or open source',
+    async (path) => {
+      await renderMarketing(path)
+
+      const hrefs = Array.from(document.querySelectorAll('a[href]')).map((a) => a.getAttribute('href') ?? '')
+      expect(hrefs.filter((h) => /github\.com\/BenFielder1/i.test(h))).toEqual([])
+      expect(hrefs.filter((h) => h.startsWith('/self-host'))).toEqual([])
+      const text = document.body.textContent
+      expect(text).not.toMatch(/self[\s-]?host/i)
+      expect(text).not.toMatch(/open[\s-]?source/i)
+    },
+  )
+})
+
+/** D-1.0.0-98: the hosted service has no Fake provider (FR-157), so no sentence offers it as a free way to try Tevrin. */
+const fakeOfferPattern = /Fake[^.]*\b(free|no cost|no key|try|trying)\b|\b(free|no cost|no key|try|trying)\b[^.]*\bFake\b/i
+
+describe('D-1.0.0-98 no Fake provider offer on any marketing route', () => {
+  it.each(marketingPaths.map((p) => [p]))('D_1_0_0_98_FR562_no_fake_offer: %s never pairs "Fake" with free, no cost or try', async (path) => {
+    await renderMarketing(path)
+
+    expect(document.body.textContent).not.toMatch(fakeOfferPattern)
   })
 })

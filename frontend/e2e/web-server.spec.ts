@@ -88,8 +88,9 @@ test('FR-98, FR-99: a project page runs live updates over a WebSocket through /a
   })
 
   // Smoke flow: signed out → marketing Home (FR-211; no CSP violations there either), then signed in → projects → a project.
+  // FR-546: the Home h1 is the §7.1 headline.
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Ship software with AI agents, under human control.', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^AI workflows you can watch, approve and ship\./ })).toBeVisible()
   await registerViaApi(context, 'v3web')
   const project = await createProjectViaApi(context, `Web server ${String(Date.now())}`)
   await page.goto('/build')

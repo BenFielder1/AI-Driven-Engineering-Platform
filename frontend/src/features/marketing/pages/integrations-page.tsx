@@ -14,9 +14,7 @@ const page = marketingPages['/integrations']
 export function IntegrationsPage() {
   return (
     <>
-      <PageIntro eyebrow={page.name} title={pageTitles.integrations}>
-        {page.description}
-      </PageIntro>
+      <PageIntro eyebrow={page.name} title={pageTitles.integrations.title} lead={page.description} />
       {integrationGroups.map((group) => (
         <Section key={group.id} id={group.id} title={group.title} lead={group.summary} className="py-10 sm:py-12">
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

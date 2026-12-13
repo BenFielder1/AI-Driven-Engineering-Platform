@@ -26,7 +26,7 @@ export function AuthCard({ title, description, children }: { title: string; desc
       <div
         aria-hidden="true"
         data-testid="auth-glow"
-        className="bg-brand-gradient pointer-events-none absolute top-1/2 left-1/2 -z-10 size-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-15 blur-3xl"
+        className="bg-signal pointer-events-none absolute top-1/2 left-1/2 -z-10 size-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-15 blur-3xl"
       />
       <div className="relative w-full max-w-md">
         <div className={cn(panelClass, 'p-6 shadow-lg sm:p-8')}>

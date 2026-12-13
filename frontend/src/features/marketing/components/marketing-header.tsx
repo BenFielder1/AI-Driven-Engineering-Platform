@@ -6,11 +6,12 @@ import { buttonClasses } from '../../../components/ui/button-classes'
 import { Link } from '../../../lib/navigation'
 import { cn } from '../../../lib/utils'
 import { useMarketingSignedIn } from '../marketing-session'
-import { githubLink, headerLinks } from '../content/site-nav'
+import { headerLinks } from '../content/site-nav'
 import { SiteLink } from './site-link'
 
+// FR-555: nav labels use the label style (Geist Mono, uppercase, text-xs, +0.04em).
 const navLinkClass =
-  'inline-flex min-h-10 items-center rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:font-medium'
+  'label inline-flex min-h-10 items-center rounded-lg px-2.5 text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground'
 
 // The menu sheet (Radix dialog) loads on first use, outside `/`'s first-load JS (SPEC §8).
 const loadMenuSheet = () => import('./marketing-menu-sheet')
@@ -38,8 +39,10 @@ function AuthButtons({ signedIn, onNavigate, stacked = false }: { signedIn: bool
 }
 
 /**
- * FR-210: the sticky, translucent marketing header. From `md` up the links sit inline; below it a menu button opens a
- * sheet with the same links (Radix dialog: focus trapped, Escape closes, focus returns to the button), loaded on first use.
+ * FR-210, FR-546: the sticky, translucent marketing header: the small mark (FR-552, at 24 px), Engine, Build, Marketplace,
+ * Developers, Pricing and Docs ↗, then Sign in and Get started. No repository link (FR-545). From `lg` up the links sit
+ * inline, so the six labels fit; below it a menu button opens a sheet with the same links (Radix dialog: focus trapped,
+ * Escape closes, focus returns to the button), loaded on first use.
  */
 export function MarketingHeader() {
   const signedIn = useMarketingSignedIn()
@@ -60,9 +63,9 @@ export function MarketingHeader() {
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-4">
         <Link to="/" aria-label="Tevrin home" className="inline-flex min-h-10 shrink-0 items-center rounded-lg">
-          <BrandLockup wordmarkClassName="sr-only sm:not-sr-only sm:flex" />
+          <BrandLockup size={24} wordmarkClassName="sr-only sm:not-sr-only sm:flex" />
         </Link>
-        <nav aria-label="Primary" className="hidden md:block">
+        <nav aria-label="Primary" className="hidden lg:block">
           <ul className="flex items-center gap-0.5">
             {headerLinks.map((link) => (
               <li key={link.label}>
@@ -72,12 +75,11 @@ export function MarketingHeader() {
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <SiteLink link={githubLink} className={cn(navLinkClass, 'hidden lg:inline-flex')} />
           <AuthButtons signedIn={signedIn} />
           <button
             ref={menuButton}
             type="button"
-            className="inline-flex size-10 items-center justify-center rounded-lg text-foreground hover:bg-accent md:hidden"
+            className="inline-flex size-10 items-center justify-center rounded-lg text-foreground hover:bg-accent lg:hidden"
             aria-label="Open menu"
             aria-haspopup="dialog"
             aria-expanded={menuOpen}
@@ -95,9 +97,9 @@ export function MarketingHeader() {
               <MarketingMenuSheet open={menuOpen} onOpenChange={setMenuOpen} triggerRef={menuButton}>
                 <nav aria-label="Menu">
                   <ul className="flex flex-col gap-1">
-                    {[...headerLinks, githubLink].map((link) => (
+                    {headerLinks.map((link) => (
                       <li key={link.label}>
-                        <SiteLink link={link} onNavigate={close} className={cn(navLinkClass, 'w-full text-base')} />
+                        <SiteLink link={link} onNavigate={close} className={cn(navLinkClass, 'w-full')} />
                       </li>
                     ))}
                   </ul>

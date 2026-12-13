@@ -1,7 +1,7 @@
 ---
 title: Publish and share a pack
 parent: Guides
-nav_order: 20
+nav_order: 4
 ---
 
 # Publish and share a pack

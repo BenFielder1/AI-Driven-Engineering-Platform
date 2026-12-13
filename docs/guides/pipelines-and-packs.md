@@ -1,7 +1,7 @@
 ---
 title: Pipelines and packs
 parent: Guides
-nav_order: 11
+nav_order: 6
 ---
 
 # Pipelines and packs
@@ -629,7 +629,7 @@ In 0.7.0 the SDLC runs on the engine runner. All eight SDLC agents run as agent 
 
 | Part | What it is | Guide |
 | --- | --- | --- |
-| Engine project | A project that runs one pack's pipelines: an official pack, or a pack you build. It replaces the SDLC project's Pipeline tab for every pack other than the SDLC | [Build a pack](build-a-pack.md) |
+| Engine project | A project that runs one pack's pipelines: an official pack, or a pack you build. A build project runs the software lifecycle instead | [Build a pack](build-a-pack.md) |
 | User pack | Agents, artefact templates, HTTPS tools, rules, flows and up to 5 pipelines, stored in the database and edited on a canvas or in YAML. A user pack's definition may not name a guard or a handler | [Build a pack](build-a-pack.md), [Rules and formulas](rules-and-formulas.md) |
 | Snapshot | The pack's behaviour as canonical JSON with a SHA-256 content hash. A run pins the snapshot it started with, as a run of an official pack pins its definition hash | [Build a pack](build-a-pack.md#run-and-review) |
 | Published version | A snapshot given a semver version `x.y.z`, a listing and a scope `pack:<slug>`. Immutable | [Publish and share a pack](publish-and-share.md) |
@@ -654,12 +654,12 @@ See also [Architecture](../reference/architecture.md) and [Pipeline definitions]
 
 ## Other packs
 
-In 1.0.0 you create an engine project from any of the packs below, and each is in the marketplace for apps. Since 0.8.0 a second pack, `coach` (`Tevrin.Pack.Coach`), runs the `impulse-coach` pipeline. It holds only YAML, schemas, prompts and its Velocity guard, and it references only `Tevrin.Engine.Domain`. See the [Impulse coaching pack](impulse-coaching-pack.md) guide. To start runs, schedule them or call them from another system, see [Triggers and webhooks](triggers-and-webhooks.md).
+In 1.0.0 you create an engine project from any of the packs below, and each is in the marketplace for apps. Since 0.8.0 a second pack, `coach` (`Tevrin.Pack.Coach`), runs the `impulse-coach` pipeline. It holds only YAML, schemas, prompts and its Velocity guard, and it references only `Tevrin.Engine.Domain`. See the [Impulse coaching pack](../packs/impulse-coaching.md) guide. To start runs, schedule them or call them from another system, see [Triggers and webhooks](triggers-and-webhooks.md).
 
-Since 0.9.0 a third pack, `careers` (`Tevrin.Pack.Careers`), runs the `job-application` and `job-digest` pipelines. It holds YAML, schemas, prompts, and its guards and handlers as pure code, and it references only `Tevrin.Engine.Domain`. It needed the engine additions above: declared outcomes, `with_outcomes`, guards before validator agents, reject comments as feedback and stored handler output. See the [Job applications pack](job-applications-pack.md) guide.
+Since 0.9.0 a third pack, `careers` (`Tevrin.Pack.Careers`), runs the `job-application` and `job-digest` pipelines. It holds YAML, schemas, prompts, and its guards and handlers as pure code, and it references only `Tevrin.Engine.Domain`. It needed the engine additions above: declared outcomes, `with_outcomes`, guards before validator agents, reject comments as feedback and stored handler output. See the [Job applications pack](../packs/job-applications.md) guide.
 
-Also in 0.9.0, the `studio` pack (`Tevrin.Pack.Studio`) runs the `content-studio` pipeline: a YouTube script grounded in pasted sources, with editor routes, three title and thumbnail variants and a publish review. It references only `Tevrin.Engine.Domain` and uses the engine additions for the packs: route feedback, the revision cap and a variants-stage outcome target. See the [Content studio pack](content-studio-pack.md) guide.
+Also in 0.9.0, the `studio` pack (`Tevrin.Pack.Studio`) runs the `content-studio` pipeline: a YouTube script grounded in pasted sources, with editor routes, three title and thumbnail variants and a publish review. It references only `Tevrin.Engine.Domain` and uses the engine additions for the packs: route feedback, the revision cap and a variants-stage outcome target. See the [Content studio pack](../packs/content-studio.md) guide.
 
-Also in 0.9.0, the `forecasting` pack (`Tevrin.Pack.Forecasting`) runs the `forecast` and `forecast-calibration` pipelines: three isolated forecasters on a binary Polymarket market, a deterministic combine with a spread warning, a daily resolution check that records Brier scores, and a calibration report. It references only `Tevrin.Engine.Domain` and makes no network calls: the host's read-only Polymarket adapter implements its `IPredictionMarketSource`. It uses the engine additions for the packs: a repeating handler follow-up, handler-recorded outcomes and per-branch outcome targets. See the [Forecasting desk pack](forecasting-desk-pack.md) guide.
+Also in 0.9.0, the `forecasting` pack (`Tevrin.Pack.Forecasting`) runs the `forecast` and `forecast-calibration` pipelines: three isolated forecasters on a binary Polymarket market, a deterministic combine with a spread warning, a daily resolution check that records Brier scores, and a calibration report. It references only `Tevrin.Engine.Domain` and makes no network calls: the host's read-only Polymarket adapter implements its `IPredictionMarketSource`. It uses the engine additions for the packs: a repeating handler follow-up, handler-recorded outcomes and per-branch outcome targets. See the [Forecasting desk pack](../packs/forecasting-desk.md) guide.
 
-Also in 0.9.0, the `markets` pack (`Tevrin.Pack.Markets`) runs the `market-research` pipeline: a price snapshot with a universe veto, a scanner, bull and bear cases in parallel and then rebuttals, grounding rules on every point, a portfolio manager checked against the desk's risk limits with a risk manager's veto, an optional review gate, and a paper decision record. A repeating follow-up grades it over 20 trading days, and a 32-day post-mortem writes lessons as feedback for later runs. It references only `Tevrin.Engine.Domain` and makes no network calls: the host's read-only Alpaca adapter implements its `IPriceHistorySource`. Nothing is traded. See the [Market research desk pack](market-research-desk-pack.md) guide.
+Also in 0.9.0, the `markets` pack (`Tevrin.Pack.Markets`) runs the `market-research` pipeline: a price snapshot with a universe veto, a scanner, bull and bear cases in parallel and then rebuttals, grounding rules on every point, a portfolio manager checked against the desk's risk limits with a risk manager's veto, an optional review gate, and a paper decision record. A repeating follow-up grades it over 20 trading days, and a 32-day post-mortem writes lessons as feedback for later runs. It references only `Tevrin.Engine.Domain` and makes no network calls: the host's read-only Alpaca adapter implements its `IPriceHistorySource`. Nothing is traded. See the [Market research desk pack](../packs/market-research-desk.md) guide.

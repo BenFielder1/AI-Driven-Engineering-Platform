@@ -1,6 +1,6 @@
 ---
 title: Operations
-nav_order: 4
+nav_order: 5
 has_children: true
 permalink: /operations/
 ---
@@ -17,9 +17,9 @@ How to run Tevrin yourself and keep it healthy.
 | [CI and the commit gate](ci.md) | What CI checks, and how changes reach `main` |
 | [Releases](releases.md) | Version numbers, tags, GitHub releases and the production deploy they start |
 | [Upgrading to 0.9.0](upgrading-to-0.9.0.md) | What stops working when the old product names are removed, and what to do |
-| [Upgrading to 1.0.0](upgrading-to-1.0.0.md) | What to do before upgrading, and the breaking changes in 1.0.0 |
+| [Upgrading to 1.0.0](upgrading-to-1.0.0.md) | Before you upgrade: everyone signs in once more, `auth` goes live first, build projects move to `/build`, the new variables and the breaking changes |
 | [Pipeline definitions](pipeline-definitions.md) | Definition pinning, the readiness check and the run backfill |
 | [Market data](market-data.md) | Alpaca keys for the market research desk, and the Polymarket base URL |
 | [Auth certificates](auth-certificates.md) | The auth host's signing and encryption certificates: create, set on Railway, rotate |
-| [Auth host](auth-host.md) | The auth host that issues tokens to apps: settings, turning it on, health and limits |
+| [Auth host](auth-host.md) | The auth host: web sign-in, the `tevrin-web` client and its secret, tokens for apps, keys, health and limits |
 | [Consumer host](consumer-host.md) | The `/v1` API host for apps: settings, turning it on, the smoke test and troubleshooting |

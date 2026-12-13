@@ -21,12 +21,12 @@ const themes = {
 const expected = {
   light: {
     'scrollbar-track': 'var(--background)',
-    'scrollbar-thumb': 'oklch(0.869 0.022 252.9)',
+    'scrollbar-thumb': 'oklch(0.869 0.004 56.4)',
     'scrollbar-thumb-hover': 'var(--field-border)',
   },
   dark: {
     'scrollbar-track': 'var(--background)',
-    'scrollbar-thumb': 'oklch(0.446 0.043 257.3)',
+    'scrollbar-thumb': 'oklch(0.444 0.01 73.6)',
     'scrollbar-thumb-hover': 'var(--muted-foreground)',
   },
 } as const

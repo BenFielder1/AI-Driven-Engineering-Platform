@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 
 import { useNavigate } from '../../../lib/navigation'
 import { HomeHero } from '../components/home/home-hero'
-import { LifecycleSteps, WhyTevrin, WorksWithStrip } from '../components/home/home-intro-sections'
-import { ClosingCta, FeatureBento, HomeFaq, LatestChanges, SelfHostTeaser } from '../components/home/home-more-sections'
+import { PacksSection, ProofStrip, WorkflowSection } from '../components/home/home-intro-sections'
+import { BuildSection, ClosingSection, ControlSection, DevelopersSection, LatestChanges } from '../components/home/home-more-sections'
 import { useMarketingSignedIn } from '../marketing-session'
 
 /**
@@ -21,22 +21,22 @@ function useSignedInRedirect(to: string): void {
 }
 
 /**
- * `/` for visitors (FR-212), sections in the spec's order: hero with the product preview, Works with, lifecycle, Why
- * Tevrin, feature bento, self-host, latest changes, FAQ and the closing call to action.
+ * `/` for visitors: FR-542's nine sections in order (D-1.0.0-94), with the ids hero, proof, workflow, packs, control,
+ * developers, build, changes and closing (content/home.ts `homeSectionIds`). FR-545: no self-host block.
  */
 export function MarketingHomePage() {
   useSignedInRedirect('/home')
   return (
     <>
       <HomeHero />
-      <WorksWithStrip />
-      <LifecycleSteps />
-      <WhyTevrin />
-      <FeatureBento />
-      <SelfHostTeaser />
+      <ProofStrip />
+      <WorkflowSection />
+      <PacksSection />
+      <ControlSection />
+      <DevelopersSection />
+      <BuildSection />
       <LatestChanges />
-      <HomeFaq />
-      <ClosingCta />
+      <ClosingSection />
     </>
   )
 }

@@ -17,6 +17,8 @@ on:
       - ".github/workflows/docs.yml"
       - "scripts/ci/check-docs-links.rb"
       - "scripts/ci/check-guide-signature.mjs"
+      - "scripts/ci/check-docs-terms.mjs"
+      - "scripts/ci/docs-terms-allow.txt"
   push:
     branches: [main]
     paths:
@@ -25,6 +27,8 @@ on:
       - ".github/workflows/docs.yml"
       - "scripts/ci/check-docs-links.rb"
       - "scripts/ci/check-guide-signature.mjs"
+      - "scripts/ci/check-docs-terms.mjs"
+      - "scripts/ci/docs-terms-allow.txt"
   workflow_dispatch:
 
 concurrency:
@@ -52,6 +56,10 @@ jobs:
       # FR-503: a docs-only change to the integration guide's webhook verifiers is checked here too (ci.yml skips docs).
       - name: Guide signature snippets match the test vector (FR-503)
         run: node ../scripts/ci/check-guide-signature.mjs
+      # FR-550: a current page may not use a retired term ("SDLC project", "Pipeline tab", the removed password
+      # endpoints, an app URL under /projects/, a link to a moved pack guide). Deliberate mentions: docs-terms-allow.txt.
+      - name: No retired terms in the docs (FR-550)
+        run: node ../scripts/ci/check-docs-terms.mjs
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"

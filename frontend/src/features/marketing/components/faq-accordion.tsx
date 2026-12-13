@@ -93,9 +93,15 @@ export function FaqAccordion({
                   {paragraph}
                 </p>
               ))}
-              {item.link && (
-                <p className="mt-3 text-sm">
-                  <SiteLink link={item.link} className="inline-flex min-h-6 items-center font-medium text-primary underline-offset-4 hover:underline" />
+              {item.links && item.links.length > 0 && (
+                <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  {item.links.map((link) => (
+                    <SiteLink
+                      key={`${link.href}#${link.hash ?? ''}`}
+                      link={link}
+                      className="inline-flex min-h-6 items-center font-medium text-primary underline-offset-4 hover:underline"
+                    />
+                  ))}
                 </p>
               )}
             </div>

@@ -1,7 +1,7 @@
 ---
 title: Integrate a workflow
 parent: Guides
-nav_order: 18
+nav_order: 5
 ---
 
 # Integrate a workflow

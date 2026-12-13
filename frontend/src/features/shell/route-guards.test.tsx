@@ -17,9 +17,8 @@ describe('Route guards (FR-1)', () => {
   it('FR-211: a signed-out visitor to / gets the marketing Home, not the sign-in page (it redirected before 0.6.0)', async () => {
     const { router } = await renderRoute('/')
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Ship software with AI agents, under human control.' }),
-    ).toBeInTheDocument()
+    // FR-546: the h1 is the §7.1 headline (it was the 0.6.0 tagline).
+    expect(await screen.findByRole('heading', { level: 1, name: /^AI workflows you can watch, approve and ship\./ })).toBeInTheDocument()
     expect(currentHref(router)).toBe('/')
   })
 

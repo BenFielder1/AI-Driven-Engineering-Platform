@@ -1,6 +1,7 @@
-import { Inbox, Loader2 } from 'lucide-react'
+import { Inbox } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { SegmentLoader } from '../brand/segment-indicator'
 import { EmptyState as SharedEmptyState } from '../shared/empty-state'
 import { PageHeader as SharedPageHeader } from '../shared/page-header'
 import { errorMessage, type ErrorContext } from '../../lib/errors'
@@ -9,11 +10,14 @@ import { cn } from '../../lib/utils'
 import { Alert } from './alert'
 import { Button } from './button'
 
-/** An inline loading line (for sections; whole layouts use the Skeleton* placeholders). */
+/**
+ * An inline loading line (for sections; whole layouts use the Skeleton* placeholders). FR-553: the indicator is the
+ * segment loader (one signal segment stepping clockwise), decorative because the label says it.
+ */
 export function LoadingState({ label = 'Loading…', className }: { label?: string; className?: string }) {
   return (
     <p role="status" aria-live="polite" className={cn('flex items-center gap-2 py-6 text-sm text-muted-foreground', className)}>
-      <Loader2 aria-hidden className="size-4 animate-spin" />
+      <SegmentLoader size={16} decorative />
       {label}
     </p>
   )

@@ -6,6 +6,8 @@ import { cn } from '../../../../lib/utils'
 /**
  * FR-220: the frame around a product preview. The drawing is `aria-hidden` and `inert` (nothing in it is focusable or
  * announced); the visible caption is its text alternative. Previews hold no links or buttons, only look-alikes.
+ * §7.3, D-1.0.0-91: the drawing always uses the dark product values (a `dark` scope), in both site themes; the caption
+ * follows the site's theme.
  */
 export function PreviewFrame({
   caption,
@@ -21,7 +23,7 @@ export function PreviewFrame({
 }) {
   return (
     <figure className={cn('m-0', className)} data-testid="product-preview">
-      <div aria-hidden="true" inert className={cn(panelClass, 'overflow-hidden text-left shadow-lg select-none')}>
+      <div aria-hidden="true" inert data-theme-scope="dark" className={cn('dark', panelClass, 'overflow-hidden text-left shadow-lg select-none')}>
         {chrome && (
           <div className="flex items-center gap-1.5 border-b border-border bg-muted px-3 py-2">
             <span className="size-2.5 rounded-full bg-border" />

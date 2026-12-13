@@ -1,0 +1,128 @@
+/*
+ * FR-559: the hero run, CSS only (no JS animation loop, no graph library). One registered integer, --hero-step, says
+ * how far the run is: 0 nothing started, 1 to 6 the stage of that number is running, 7 (--gate) the run waits at
+ * "Review and send it yourself", 8 Track the application runs, 9 (--end) the run is done. Every stage node carries its
+ * 1-based number in --i and derives its state from the two: pending (i > step), current (i = step) or done (i < step),
+ * drawn with the FR-553 segment states (pending faded ink, current signal, done ink). The header shows the run word and
+ * the segment indicator for the step.
+ *
+ * Static frame: --hero-step is 7, the run waiting at the gate. That is the whole picture under prefers-reduced-motion,
+ * where nothing here animates. With motion, the run starts from step 0 and one 12 s loop plays after a 600 ms delay
+ * (so the h1 paints first): six stages of 0.9 s, the gate held 3.2 s, the Approve press, Track 0.9 s, then done for
+ * 2.1 s. hero-run.tsx sets data-paused while the hero is off-screen or the tab is hidden.
+ */
+@property --hero-step {
+  syntax: '<integer>';
+  inherits: true;
+  initial-value: 7;
+}
+
+.hero-run {
+  --hero-step: 7;
+}
+
+.hero-run [data-hero-stage] {
+  --pending: clamp(0, calc(var(--i) - var(--hero-step)), 1);
+  --done: clamp(0, calc(var(--hero-step) - var(--i)), 1);
+  --current: calc(1 - var(--pending) - var(--done));
+}
+
+.hero-run [data-hero-show='pending'] {
+  opacity: var(--pending);
+}
+
+.hero-run [data-hero-show='current'] {
+  opacity: var(--current);
+}
+
+.hero-run [data-hero-show='done'] {
+  opacity: var(--done);
+}
+
+/* The header: the run word and the indicator. --k is the step an indicator frame belongs to. */
+.hero-run [data-hero-header] {
+  --waiting: clamp(0, calc(1 - (var(--hero-step) - var(--gate)) * (var(--hero-step) - var(--gate))), 1);
+  --finished: clamp(0, calc(var(--hero-step) - var(--end) + 1), 1);
+  --running: calc(1 - var(--waiting) - var(--finished));
+}
+
+.hero-run [data-hero-word='running'] {
+  opacity: var(--running);
+}
+
+.hero-run [data-hero-word='waiting'] {
+  opacity: var(--waiting);
+}
+
+.hero-run [data-hero-word='done'] {
+  opacity: var(--finished);
+}
+
+.hero-run [data-hero-frame] {
+  opacity: clamp(0, calc(1 - (var(--hero-step) - var(--k)) * (var(--hero-step) - var(--k))), 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-run {
+    --hero-step: 0;
+    animation: tevrin-hero-run 12s step-end 600ms infinite;
+  }
+
+  .hero-run [data-hero-approve] {
+    animation: tevrin-hero-approve 12s step-end 600ms infinite;
+  }
+
+  .hero-run[data-paused],
+  .hero-run[data-paused] * {
+    animation-play-state: paused;
+  }
+
+  /* Steps at 0.4 s, then every 0.9 s; the gate (7) at 5.8 s; approved (8) at 9 s; done (9) at 9.9 s. */
+  @keyframes tevrin-hero-run {
+    0% {
+      --hero-step: 0;
+    }
+    3.333% {
+      --hero-step: 1;
+    }
+    10.833% {
+      --hero-step: 2;
+    }
+    18.333% {
+      --hero-step: 3;
+    }
+    25.833% {
+      --hero-step: 4;
+    }
+    33.333% {
+      --hero-step: 5;
+    }
+    40.833% {
+      --hero-step: 6;
+    }
+    48.333% {
+      --hero-step: 7;
+    }
+    75% {
+      --hero-step: 8;
+    }
+    82.5%,
+    100% {
+      --hero-step: 9;
+    }
+  }
+
+  /* The Approve press, the last 0.4 s of the gate's hold. */
+  @keyframes tevrin-hero-approve {
+    0% {
+      transform: none;
+    }
+    71.667% {
+      transform: scale(0.92);
+    }
+    75%,
+    100% {
+      transform: none;
+    }
+  }
+}

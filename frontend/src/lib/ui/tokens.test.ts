@@ -2,7 +2,20 @@ import { describe, expect, it } from 'vitest'
 
 import css from '../../index.css?raw'
 import { compositeOver, contrastOnSrgb, contrastRatio, oklchToSrgb, parseOklch, relativeLuminance, WCAG_AA_NON_TEXT, WCAG_AA_TEXT } from './contrast'
-import { BRAND_COLORS, BRAND_INK_PAIRS, MOTION, NON_TEXT_PAIRS, RADIUS, TEXT_PAIRS, TINTED_TEXT_PAIRS, TOKEN_NAMES, tokens, TYPE_SCALE, type ThemeName } from './tokens'
+import {
+  BRAND_COLORS,
+  BRAND_INK_PAIRS,
+  DISPLAY_TYPE,
+  MOTION,
+  NON_TEXT_PAIRS,
+  RADIUS,
+  TEXT_PAIRS,
+  TINTED_TEXT_PAIRS,
+  TOKEN_NAMES,
+  tokens,
+  TYPE_SCALE,
+  type ThemeName,
+} from './tokens'
 
 const THEMES: ThemeName[] = ['dark', 'light']
 
@@ -33,7 +46,7 @@ describe('oklch colour maths', () => {
   })
 })
 
-describe('FR-202 / NFR-A11Y2: design tokens meet WCAG 2.2 AA in both themes', () => {
+describe('FR-202 / FR-554: design tokens meet WCAG 2.2 AA in both themes', () => {
   for (const theme of THEMES) {
     for (const [fg, bg] of TEXT_PAIRS) {
       const ratio = contrastRatio(tokens[theme][fg], tokens[theme][bg])
@@ -50,7 +63,7 @@ describe('FR-202 / NFR-A11Y2: design tokens meet WCAG 2.2 AA in both themes', ()
     }
     for (const [fg, bg] of NON_TEXT_PAIRS) {
       const ratio = contrastRatio(tokens[theme][fg], tokens[theme][bg])
-      it(`FR202_${theme}: UI ${fg} on ${bg} >= 3:1 (${ratio.toFixed(2)}:1)`, () => {
+      it(`FR554_${theme}: UI ${fg} on ${bg} >= 3:1 (${ratio.toFixed(2)}:1)`, () => {
         expect(ratio).toBeGreaterThanOrEqual(WCAG_AA_NON_TEXT)
       })
     }
@@ -90,7 +103,7 @@ describe('FR-202 (amends FR-53): index.css declares exactly the tokens in tokens
     })
   }
 
-  it('FR202_tokens: light is the pre-script default (:root), the radius is 0.75rem, and every token maps into @theme', () => {
+  it('FR202_tokens: light is the pre-script default (:root), the radius is 0.5rem (§7.3), and every token maps into @theme', () => {
     expect(blocks.light).toContain('color-scheme: light;')
     expect(blocks.dark).toContain('color-scheme: dark;')
     expect(blocks.light).toContain(`--radius: ${RADIUS};`)
@@ -99,15 +112,18 @@ describe('FR-202 (amends FR-53): index.css declares exactly the tokens in tokens
     }
   })
 
-  it('FR202_gradient: the brand gradient stops are the FR-196 colours (light #4F46E5 -> #06B6D4, dark #818CF8 -> #22D3EE)', () => {
-    expect(BRAND_COLORS.light).toMatchObject({ from: '#4F46E5', to: '#06B6D4', ink: '#0F172A' })
-    expect(BRAND_COLORS.dark).toMatchObject({ from: '#818CF8', to: '#22D3EE', ink: '#F8FAFC' })
+  it('FR551_brand_colours: the hex colours of the static files are the tokens (ink = foreground, signal, surface, muted)', () => {
     const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255)
     for (const theme of THEMES) {
+      const t = tokens[theme]
+      const c = BRAND_COLORS[theme]
       const pairs: [string, string][] = [
-        [tokens[theme]['brand-from'], BRAND_COLORS[theme].from],
-        [tokens[theme]['brand-to'], BRAND_COLORS[theme].to],
-        [tokens[theme].foreground, BRAND_COLORS[theme].ink],
+        [t.foreground, c.ink],
+        [t.signal, c.signal],
+        [t.background, c.surface],
+        [t['muted-foreground'], c.muted],
+        [t.success, c.success],
+        [t.destructive, c.destructive],
       ]
       for (const [oklch, hex] of pairs) {
         const actual = oklchToSrgb(parseOklch(oklch))
@@ -147,5 +163,66 @@ describe('FR-202 (amends FR-53): index.css declares exactly the tokens in tokens
 
   it('FR202_no_orbs: the 0.2.0/0.3.0 primary glow utility is gone', () => {
     expect(css).not.toContain('.glow-primary')
+  })
+
+  it('FR555_display: text-4xl and up are weight 500 with -0.02em tracking', () => {
+    for (const step of DISPLAY_TYPE.steps) {
+      expect(css).toContain(`--text-${step}--font-weight: ${String(DISPLAY_TYPE.weight)};`)
+      expect(css).toContain(`--text-${step}--letter-spacing: ${DISPLAY_TYPE.tracking};`)
+    }
+    expect(css).toMatch(/\.label,\s*\.eyebrow\s*\{[^}]*font-family: var\(--font-mono\);[^}]*letter-spacing: 0\.04em;[^}]*text-transform: uppercase;/)
+  })
+})
+
+/** The hue of an oklch() colour, in degrees. */
+const hue = (value: string) => parseOklch(value).h
+
+describe('FR-554: colour roles (§7.3)', () => {
+  it('FR554_retired: no brand-from, brand-to or cyan accent token remains, in tokens.ts or index.css', () => {
+    for (const name of TOKEN_NAMES) {
+      expect(name).not.toMatch(/brand-from|brand-to|cyan/)
+    }
+    expect(css).not.toMatch(/--brand-from|--brand-to|bg-brand-gradient|linear-gradient/)
+    // Cyan (hue 180-240) is only a chart series now: never the ring, the signal, the primary or an accent.
+    for (const theme of THEMES) {
+      for (const name of ['ring', 'sidebar-ring', 'signal', 'primary', 'accent', 'sidebar-primary'] as const) {
+        const h = hue(tokens[theme][name])
+        expect(h >= 180 && h <= 240, `${theme} ${name} hue ${String(h)}`).toBe(false)
+      }
+    }
+  })
+
+  it('FR554_signal: --signal is the indigo primary, and the focus ring is the signal, in both themes', () => {
+    expect(tokens.light.signal).toBe('oklch(0.511 0.23 277)')
+    expect(tokens.dark.signal).toBe('oklch(0.673 0.182 276.9)')
+    for (const theme of THEMES) {
+      expect(tokens[theme].primary).toBe(tokens[theme].signal)
+      expect(tokens[theme].ring).toBe(tokens[theme].signal)
+    }
+  })
+
+  for (const theme of THEMES) {
+    it(`FR554_hue_${theme}: --signal and --warning differ in hue by at least 60 degrees`, () => {
+      const d = Math.abs(hue(tokens[theme].signal) - hue(tokens[theme].warning)) % 360
+      expect(Math.min(d, 360 - d)).toBeGreaterThanOrEqual(60)
+    })
+  }
+
+  it('FR554_warm: the neutrals are warm stone (§7.3 page, card and ink values)', () => {
+    const hex = (value: string) =>
+      `#${oklchToSrgb(parseOklch(value))
+        .map((v) => Math.round(v * 255).toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase()}`
+    expect(hex(tokens.light.background)).toBe('#FAFAF9')
+    expect(hex(tokens.light.card)).toBe('#FFFFFF')
+    expect(hex(tokens.light.foreground)).toBe('#1C1917')
+    expect(hex(tokens.light['muted-foreground'])).toBe('#57534E')
+    expect(hex(tokens.light.border)).toBe('#E7E5E4')
+    expect(hex(tokens.dark.background)).toBe('#0C0A09')
+    expect(hex(tokens.dark.card)).toBe('#161412')
+    expect(hex(tokens.dark.foreground)).toBe('#F5F5F4')
+    expect(hex(tokens.dark['muted-foreground'])).toBe('#A8A29E')
+    expect(hex(tokens.dark.border)).toBe('#292524')
   })
 })

@@ -156,7 +156,7 @@ export function Sidebar({
           aria-label="Tevrin home"
           className={cn('flex min-h-11 items-center rounded-lg px-2', whenCollapsed.center[mode])}
         >
-          <BrandLockup wordmarkClassName={whenCollapsed.srOnly[mode]} />
+          <BrandLockup size={24} wordmarkClassName={whenCollapsed.srOnly[mode]} />
         </Link>
         <SearchButton mode={mode} onClick={onOpenPalette} />
       </div>

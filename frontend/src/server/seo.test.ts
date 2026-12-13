@@ -39,6 +39,16 @@ describe('FR-221 robots.txt, sitemap.xml and noindex', () => {
     expect(locs).toEqual(marketingPathList.map((p) => `http://localhost:3000${p}`))
   })
 
+  it('FR546_sitemap_routes: the sitemap lists the five product pages, /pricing and /demo, and not /self-host (FR-545)', async () => {
+    const body = await getSitemap(request('/sitemap.xml', { host: 'localhost:3000' })).text()
+    const locs = [...body.matchAll(/<loc>http:\/\/localhost:3000([^<]+)<\/loc>/g)].map((m) => m[1])
+
+    expect(locs).toEqual(
+      expect.arrayContaining(['/product/engine', '/product/packs', '/product/marketplace', '/product/developers', '/product/build', '/pricing', '/demo']),
+    )
+    expect(locs).not.toContain('/self-host')
+  })
+
   it('FR221_request_host_validated: a malformed Host never reaches the output', () => {
     expect(requestOrigin('evil.example/<script>', 'https')).toBe('http://localhost')
     expect(requestOrigin(null, null)).toBe('http://localhost')

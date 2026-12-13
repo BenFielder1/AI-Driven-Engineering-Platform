@@ -10,10 +10,10 @@ test('the API is ready behind the same-origin /api proxy', async ({ request }) =
 test('FR-211: a signed-out visitor to / gets the marketing Home, with Sign in and Get started', async ({ page }) => {
   await page.goto('/')
 
-  // 0.6.0: `/` is the marketing Home for visitors (it redirected to /login before 0.6.0).
+  // 0.6.0: `/` is the marketing Home for visitors (it redirected to /login before 0.6.0). FR-546: its h1 is the §7.1 headline.
   await expect(page).toHaveURL(/\/$/)
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Ship software with AI agents, under human control.', exact: true }),
+    page.getByRole('heading', { level: 1, name: /^AI workflows you can watch, approve and ship\./ }),
   ).toBeVisible()
   const header = page.getByTestId('marketing-header')
   await expect(header.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()

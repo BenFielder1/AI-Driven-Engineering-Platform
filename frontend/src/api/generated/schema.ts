@@ -7834,7 +7834,7 @@ export interface components {
         /**
          * @description An in-app notification of the caller (FR-47). `projectId` and `projectName` are `null` for
          *     notifications not tied to a project (or whose project was deleted). `link` is a relative app page path (e.g.
-         *     `/projects/&lt;id&gt;`, `/projects/&lt;id&gt;/runs` or `/projects/&lt;id&gt;/artifacts/&lt;type&gt;`); it never
+         *     `/build/&lt;id&gt;`, `/build/&lt;id&gt;/runs` or `/build/&lt;id&gt;/artifacts/&lt;type&gt;`, FR-528); it never
          *     carries an approval token (one-click approval links go only to project channels). `readAt` is `null` while unread.
          */
         NotificationDto: {

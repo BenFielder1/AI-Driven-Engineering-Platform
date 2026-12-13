@@ -31,8 +31,8 @@ Server settings use Tevrin names since 0.8.0 (for example `ConnectionStrings__Te
 | `App:PublicBaseUrl` | Browser-facing base URL (absolute http(s), validated at start-up): notification links, the GitHub App manifest's callback and setup URLs, PR links back to Tevrin | `http://localhost:8080` (`http://localhost:3000` in Development) | no |
 | `Approvals:SigningKey` | HMAC key for one-click approval links, at least 32 chars | none: no links are created | yes |
 | `Auth:Cookie:SecurePolicy` | Auth cookie `Always`, `SameAsRequest` or `None` | `SameAsRequest` | no |
-| `Auth:RateLimits:LoginPerMinute` | Login attempts per IP per minute | `5` | no |
-| `Auth:RateLimits:RegisterPerMinute` | Registrations per IP per minute | `5` | no |
+| `Auth:RateLimits:LoginPerMinute` | Unused since 1.0.0: password sign-in is on the auth host (`Auth:RateLimits:SignInPerIpPerMinute`, below). Still binds | `5` | no |
+| `Auth:RateLimits:RegisterPerMinute` | Unused since 1.0.0: account creation is on the auth host (`Auth:RateLimits:AccountRegisterPerIpPerMinute`, below). Still binds | `5` | no |
 | `Auth:RateLimits:WebhookPerMinute` | Pipeline webhook calls (`POST /api/hooks/pipelines/{id}`) per IP per minute | `120` | no |
 | `Auth:RateLimits:ToolTestPerMinute` | Pack tool test calls (`POST …/pack/tools/{key}/test`) per user per minute | `10` | no |
 | `Auth:RateLimits:PipelineValidatePerMinute` | Pack pipeline validations (`POST …/pack/pipelines/{key}/validate`) per user per minute | `120` | no |
@@ -113,7 +113,7 @@ Server settings use Tevrin names since 0.8.0 (for example `ConnectionStrings__Te
 
 | Kind | Dev loop | Kubernetes |
 | --- | --- | --- |
-| Secrets (marked "yes") | `dotnet user-secrets set "<Key>" "<value>" --project backend/src/Tevrin.Api` | `deploy/k8s/overlays/local/secrets.env`, as `Key__Sub=value` |
+| Secrets (marked "yes") | `dotnet user-secrets set "<Key>" "<value>" --project backend/src/Tevrin.Api`. The web client secret and the connection string go on `backend/src/Tevrin.Auth` too | `deploy/k8s/overlays/local/secrets.env`, as `Key__Sub=value` |
 | `App:PublicBaseUrl` | `appsettings.Development.json` (`http://localhost:3000`) | `app-config-local.yaml` |
 | `Deployments:*`, `Databases:Provider`, `Trackers:Provider`, `Git:Local:ImportRoot`, `Llm:DefaultProvider` for E2E | environment variables | `deploy/k8s/overlays/local-e2e/app-config-e2e.yaml` (`--e2e` only) |
 | Other non-secrets | `appsettings*.json` or environment variables | `deploy/k8s/base/configmap.yaml` |
@@ -131,12 +131,12 @@ The auth host (`TEVRIN_HOST=auth`) and the consumer host (`TEVRIN_HOST=consumer`
 | Key (env var form) | Purpose | Default | Where | Secret |
 | --- | --- | --- | --- | --- |
 | `TEVRIN_HOST` | Which host the image starts: `api`, `auth` or `consumer` | `api` | Literal on each service | no |
-| `Auth:Issuer` | The issuer URL of the auth host, trailing slash included. The `iss` of every token. Required on `auth` and `consumer-api` | none | `auth`, `consumer-api` (operator-set); Kubernetes overlay | no |
+| `Auth:Issuer` | The issuer URL of the auth host, trailing slash included. The `iss` of every token. Required on `auth`, `consumer-api` and, since 1.0.0, `api` (see [Web sign-in](#web-sign-in-100)) | none | `auth`, `consumer-api` (operator-set); Kubernetes overlay | no |
 | `Auth:ConsumerAudience` | The consumer API's URL, trailing slash included. The `aud` of every token. Required on both | none | `auth`, `consumer-api` (operator-set); Kubernetes overlay | no |
 | `Auth:SigningCertificates:0:Pfx`, `:Password` | Base64 PFX and its password. Signs access tokens | none (Production refuses to start without them) | `auth` only (operator-set); `auth-secrets.env` locally | yes |
 | `Auth:EncryptionCertificates:0:Pfx`, `:Password` | OpenIddict's encryption credential | none (as above) | `auth` only | yes |
 | `Auth:SigningCertificates:1:…`, `Auth:EncryptionCertificates:1:…` | The rotation slot. See [Auth certificates](../operations/auth-certificates.md) | none | `auth` only | yes |
-| `Auth:MetadataAddress` | Where `consumer-api` reads the discovery document and keys | the issuer's public https URL | `consumer-api`; Kubernetes overlay (`http://auth:8081/…`). Unset on Railway | no |
+| `Auth:MetadataAddress` | Where `consumer-api` (and, for web sign-in, `api`) reads the discovery document and keys | the issuer's public https URL | `consumer-api`; Kubernetes overlay (`http://auth:8081/…`). Unset on Railway | no |
 | `Auth:AllowLoopbackHttp`, `Auth:AllowHttpMetadata` | Allow a plain-http issuer or metadata address. Docker Desktop only | `false` | Kubernetes local overlay. Never on Railway | no |
 | `Auth:RateLimits:TokenPerIpPerMinute`, `TokenPerClientPerMinute` | Token requests per IP, and per client and IP | `30`, `30` | `auth` | no |
 | `Auth:RateLimits:RegisterPerIpPerHour`, `RegisterPerTokenPerHour` | Registrations per IP, and per initial access token | `10`, `10` | `auth` | no |
@@ -149,3 +149,30 @@ The auth host (`TEVRIN_HOST=auth`) and the consumer host (`TEVRIN_HOST=consumer`
 | `Tools:Http:AllowPrivateNetworks`, `Tools:Http:DeniedHosts` | User-pack tool and app webhook address rules (see above) | `false`, empty | `api`, `consumer-api` | no |
 | `AUTH_ENABLED`, `CONSUMER_ENABLED` | GitHub environment variables: deploy the `auth` or `consumer-api` service. Not app settings | unset (skipped) | GitHub `preview` and `production` environments | no |
 | `SMOKE_CONSUMER_CLIENT_ID`, `SMOKE_CONSUMER_CLIENT_SECRET`, `SMOKE_CONSUMER_SLUG` | Optional: run the consumer quick start on each deploy | unset | GitHub `preview` environment (the first two are secrets) | yes (the secret) |
+
+## Web sign-in (1.0.0)
+
+Since 1.0.0 the web app signs people in through the auth host (FR-535, FR-540). `api` is the OpenID Connect client `tevrin-web`, and `auth` is the issuer. Both need the same client secret and matching URLs, or sign-in fails. The values for each environment:
+
+| Environment | `Auth__Issuer` | Redirect URI (`Auth__WebClient__RedirectUris__0`) | Post-logout URI |
+| --- | --- | --- | --- |
+| Dev loop | `http://localhost:5081/` | `http://localhost:3000/api/auth/oidc/callback` | `http://localhost:3000/` |
+| Kubernetes | `http://localhost:8081/` | `http://localhost:8080/api/auth/oidc/callback` | `http://localhost:8080/` |
+| Railway `preview` | `https://auth.tevrin.benfielder.com/` | `https://tevrin.benfielder.com/api/auth/oidc/callback` | `https://tevrin.benfielder.com/` |
+| Railway `production` | `https://auth.tevrin.dev/` | `https://www.tevrin.dev/api/auth/oidc/callback` | `https://www.tevrin.dev/` |
+
+| Key (env var form) | Purpose | Default | Where | Secret |
+| --- | --- | --- | --- | --- |
+| `Auth:WebClient:ClientSecret` (`Auth__WebClient__ClientSecret`) | The `tevrin-web` client secret. The same value on `api` and `auth`. Production hosts exit at start-up without it. In Development, `auth` logs a warning, doesn't register the client, and sign-in fails | none | Dev loop: user-secrets on both `Tevrin.Api` and `Tevrin.Auth`. Kubernetes: `secrets.env` (generated by `deploy-local.sh`). Railway: a reference to the shared variable `TEVRIN_WEB_CLIENT_SECRET`, set by hand per environment | yes |
+| `Auth:WebClient:ClientId` | The client id | `tevrin-web` | Keep unset. It must match on both hosts, and ids starting `app_` are refused | no |
+| `Auth:WebClient:RedirectUris:0` (`Auth__WebClient__RedirectUris__0`) | The redirect URI the authorization request may use, matched exactly. https outside loopback | none (Development sets it) | `auth`: `appsettings.Development.json`, `auth-config-local.yaml`, Railway reference to `api`'s `App__PublicBaseUrl` | no |
+| `Auth:WebClient:PostLogoutRedirectUris:0` | Where `/connect/endsession` may send the browser after sign-out | none (Development sets it) | `auth`, as above | no |
+| `Auth:Issuer` (`Auth__Issuer`) | On `api`: the issuer it signs browsers in against. Exactly `auth`'s value, trailing slash included. Required in Production | none (Development: `http://localhost:5081/`) | `api`: `appsettings.Development.json`, `app-config-local.yaml`, Railway operator-set | no |
+| `Auth:MetadataAddress` (`Auth__MetadataAddress`) | On `api`: where it reads the discovery document, if not the issuer's public URL | the issuer's `.well-known/openid-configuration` | Kubernetes only (`http://auth:8081/.well-known/openid-configuration`). Unset on Railway | no |
+| `Auth:AllowLoopbackHttp`, `Auth:AllowHttpMetadata` | Allow a loopback http issuer, and http metadata, outside Development. Docker Desktop only | `false` | Kubernetes local overlay. Never on Railway | no |
+| `App:PublicBaseUrl` on `auth` | The web app the sign-in pages link to, and the `form-action` of their CSP | the origin of the first redirect URI | `auth`, optional | no |
+| `Auth:RateLimits:SignInPerIpPerMinute`, `AccountRegisterPerIpPerMinute` | Sign-ins and account creations per IP per minute on the auth pages | `5`, `5` | `auth`. Keep unset | no |
+| `Auth:RateLimits:WebTokenPerIpPerMinute` | Code exchanges for `tevrin-web` per IP per minute. They all come from `api`'s address, so this is high | `600` | `auth`. Keep unset | no |
+| `Testing:SignInSeam` (`Testing__SignInSeam`) | Turns on `POST /api/testing/sign-in`, the test-only sign-in seam. Mapped in the `Testing` environment, or in Development with this flag. `api` exits at start-up if it is on in any other environment | `false` | CI's E2E job and the `local-e2e` overlay only. Never set it elsewhere | no |
+
+The Git-host OAuth apps keep their callback URLs, because those flows still finish on the web domain.

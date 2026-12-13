@@ -1,7 +1,7 @@
 ---
 title: GitHub App
 parent: Guides
-nav_order: 2
+nav_order: 8
 ---
 
 # GitHub App

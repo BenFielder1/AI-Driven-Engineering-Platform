@@ -6,7 +6,7 @@ namespace Tevrin.Api.Features.Notifications;
 /// <summary>
 /// An in-app notification of the caller (FR-47). <c>projectId</c> and <c>projectName</c> are <c>null</c> for
 /// notifications not tied to a project (or whose project was deleted). <c>link</c> is a relative app page path (e.g.
-/// <c>/projects/&lt;id&gt;</c>, <c>/projects/&lt;id&gt;/runs</c> or <c>/projects/&lt;id&gt;/artifacts/&lt;type&gt;</c>); it never
+/// <c>/build/&lt;id&gt;</c>, <c>/build/&lt;id&gt;/runs</c> or <c>/build/&lt;id&gt;/artifacts/&lt;type&gt;</c>, FR-528); it never
 /// carries an approval token (one-click approval links go only to project channels). <c>readAt</c> is <c>null</c> while unread.
 /// </summary>
 public sealed record NotificationDto(

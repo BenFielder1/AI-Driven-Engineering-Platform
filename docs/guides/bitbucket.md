@@ -1,7 +1,7 @@
 ---
 title: Bitbucket
 parent: Guides
-nav_order: 4
+nav_order: 10
 ---
 
 # Bitbucket Cloud

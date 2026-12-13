@@ -1,7 +1,7 @@
 ---
 title: Notifications
 parent: Guides
-nav_order: 9
+nav_order: 15
 ---
 
 # Notifications

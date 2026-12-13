@@ -68,7 +68,20 @@ describe('FR-197 no AIDE in the rendered app', () => {
     expectNoOldName()
   })
 
-  it.each(['/product', '/how-it-works', '/integrations', '/self-host', '/security'])('FR197_marketing_page %s has no AIDE', async (path) => {
+  // FR-545: /self-host is gone; FR-543, FR-562: the product pages and /pricing are checked instead.
+  it.each([
+    '/product',
+    '/product/engine',
+    '/product/packs',
+    '/product/marketplace',
+    '/product/developers',
+    '/product/build',
+    '/how-it-works',
+    '/integrations',
+    '/security',
+    '/pricing',
+    '/demo',
+  ])('FR197_marketing_page %s has no AIDE', async (path) => {
     await renderRoute(path)
     await settle()
 

@@ -1,4 +1,4 @@
-import { Bell, Mail, MessageSquare, Sparkles, Users, Webhook, type LucideIcon } from 'lucide-react'
+import { Bell, Braces, ChartLine, FlaskConical, KeyRound, Mail, MessageSquare, Sparkles, Users, Webhook, type LucideIcon } from 'lucide-react'
 
 import { cn } from '../../../lib/utils'
 import { brandIcons } from '../content/brand-icons'
@@ -11,6 +11,10 @@ const genericIcons: Record<GenericIcon, LucideIcon> = {
   email: Mail,
   webhook: Webhook,
   'in-app': Bell,
+  market: ChartLine,
+  api: Braces,
+  oauth: KeyRound,
+  fake: FlaskConical,
 }
 
 /**

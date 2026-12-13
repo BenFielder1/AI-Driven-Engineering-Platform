@@ -27,7 +27,7 @@ export function RailPreview() {
             )}
           >
             {s.state === 'done' && <Check className="size-3 text-success" />}
-            {s.state === 'current' && <span className="bg-brand-gradient size-1.5 rounded-full motion-safe:animate-pulse" />}
+            {s.state === 'current' && <span className="bg-signal size-1.5 rounded-full motion-safe:animate-pulse" />}
             {phaseLabels[s.phase]}
           </span>
         </li>

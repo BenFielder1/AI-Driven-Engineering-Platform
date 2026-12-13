@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url'
 
 import { parseServerEnv } from './src/lib/env.ts'
 import { buildRedirectLocation } from './src/lib/build-paths.ts'
+import { retiredMarketingRedirectLocation } from './src/lib/retired-marketing-paths.ts'
 import { isApiPath, isHubPath, proxyHttp, proxyUpgrade } from './src/server/api-proxy.ts'
 import { errorLogLine, requestLogLine, shouldLogRequest } from './src/server/request-log.ts'
 import { createNonce, pageSecurityHeaders } from './src/server/security-headers.ts'
@@ -93,8 +94,9 @@ const server = createServer((req, res) => {
     proxyHttp(req, res, proxyOptions)
     return
   }
-  // 1.0.0 FR-528, SPEC §4.124: `/projects…` pages moved to `/build…`; 308 before Next, query kept.
-  const buildLocation = buildRedirectLocation(url)
+  // 1.0.0 FR-528, SPEC §4.124: `/projects…` pages moved to `/build…`; FR-545: `/self-host` is gone, to `/`. Both 308
+  // before Next, query kept.
+  const buildLocation = buildRedirectLocation(url) ?? retiredMarketingRedirectLocation(url)
   if (buildLocation !== undefined) {
     res.writeHead(308, {
       Location: buildLocation,

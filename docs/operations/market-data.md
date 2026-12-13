@@ -11,8 +11,8 @@ holds funds: there is no order, wallet, position or account code anywhere in Tev
 
 | Pack | Source | Account | Settings |
 | --- | --- | --- | --- |
-| [Market research desk](../guides/market-research-desk-pack.md) | Alpaca market data (daily bars) and Alpaca's paper API (asset lookup) | an Alpaca paper account's API keys | `MarketData:Alpaca:KeyId`, `MarketData:Alpaca:SecretKey`, `MarketData:Alpaca:Feed` |
-| [Forecasting desk](../guides/forecasting-desk-pack.md) | Polymarket's public market data API (Gamma) | none | `MarketData:Polymarket:BaseUrl` (has a default) |
+| [Market research desk](../packs/market-research-desk.md) | Alpaca market data (daily bars) and Alpaca's paper API (asset lookup) | an Alpaca paper account's API keys | `MarketData:Alpaca:KeyId`, `MarketData:Alpaca:SecretKey`, `MarketData:Alpaca:Feed` |
+| [Forecasting desk](../packs/forecasting-desk.md) | Polymarket's public market data API (Gamma) | none | `MarketData:Polymarket:BaseUrl` (has a default) |
 
 Both adapters send only `GET` requests to their configured hosts, with a 10 s timeout per attempt, 2 retries on a 5xx
 answer or a timeout, a 2 MB response cap and no redirects. A failure fails the stage with `MARKET_DATA_NOT_FOUND` or

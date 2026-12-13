@@ -1,5 +1,60 @@
+import { docsUrl, type NavLink } from './site-nav'
+
 /**
- * FR-214, FR-212, FR-222: the walk-through from idea to release. Sources: 0.1.0 SPEC §4.1–§4.5 (phases, gates by approval
+ * FR-544: the Tevrin Engine walk-through (`/how-it-works#engine`): create an engine project, build the pack on the canvas,
+ * add rules, run it and decide gates, publish it, and call it from an app. Sources: SPEC 1.0.0 §3.2–§3.6 and §3.8, and
+ * the docs guides each step links to.
+ */
+export interface EngineStep {
+  id: string
+  title: string
+  body: string
+  link: NavLink
+}
+
+const guide = (label: string, path: string): NavLink => ({ label, href: docsUrl(path), external: true })
+
+export const engineSteps: readonly EngineStep[] = [
+  {
+    id: 'engine-create',
+    title: 'Create an engine project',
+    body: 'Start blank, from one of the five official packs, or from a pack someone exported. No repository needed.',
+    link: guide('Engine projects', 'guides/build-a-pack/'),
+  },
+  {
+    id: 'engine-build',
+    title: 'Build the pack on the canvas',
+    body: 'Write your agents’ prompts, define the artefacts they produce and the HTTP tools they may call, then connect them on the canvas.',
+    link: guide('Build a pack', 'guides/build-a-pack/'),
+  },
+  {
+    id: 'engine-rules',
+    title: 'Add rules',
+    body: 'Add checks that send findings back to an agent, computations that build JSON from formulas, and read-only data sources.',
+    link: guide('Rules and formulas', 'guides/rules-and-formulas/'),
+  },
+  {
+    id: 'engine-run',
+    title: 'Run it and decide the gates',
+    body: 'Start a run, watch each stage live, and approve or reject at the gates. Replay any run afterwards.',
+    link: guide('Run and review', 'guides/build-a-pack/'),
+  },
+  {
+    id: 'engine-publish',
+    title: 'Publish it',
+    body: 'Publish a version to the marketplace, for everyone or privately for the people you invite.',
+    link: guide('Publish and share', 'guides/publish-and-share/'),
+  },
+  {
+    id: 'engine-call',
+    title: 'Call it from your app',
+    body: 'Register a developer app, request access, get a token, and start runs through the consumer API.',
+    link: guide('Integrate a workflow', 'guides/integrate-a-workflow/'),
+  },
+]
+
+/**
+ * FR-214, FR-212, FR-222, FR-544 (`#build`): the Tevrin Build walk-through from idea to release. Sources: 0.1.0 SPEC §4.1–§4.5 (phases, gates by approval
  * mode, artifacts, invalidation, review decision), 0.2.0 §3.2 (release versions and checkpoints), 0.4.0 (specialists),
  * 0.5.0 §3.4 (Analysis), docs/guides. Approval modes are the domain's `ApprovalMode` (strict, advisory, autonomous).
  */

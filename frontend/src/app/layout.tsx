@@ -11,13 +11,17 @@ import '@fontsource/geist-sans/latin-700.css'
 import '@fontsource/geist-mono/latin-400.css'
 import '@fontsource/geist-mono/latin-500.css'
 import '../index.css'
-import { TAGLINE } from '../components/brand-geometry'
+import { HEADLINE } from '../components/brand-geometry'
 import { themeInitScript } from '../lib/theme-init'
+
+/** FR-546: the site's tagline is the §7.1 headline. */
+const TAGLINE = HEADLINE.join(' ')
 
 /**
  * FR-196: favicon (SVG, with a 32 px PNG fallback), the Apple touch icon and the Open Graph image, all from public/.
  * Open Graph needs absolute URLs: they are built from the request's own Host (checked to be a plain host name), since
- * the public origin is not a build-time constant. The title is renamed with the rest of the app copy (FR-197).
+ * the public origin is not a build-time constant. The title is renamed with the rest of the app copy (FR-197). FR-546: the
+ * default Open Graph text is the §7.1 headline.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers()
