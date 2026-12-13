@@ -55,7 +55,7 @@ describe('FR-542 home tabs (D-1.0.0-99, WAI-ARIA tabs pattern)', () => {
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Design panel')
   })
 
-  it('FR542_tabs_click_and_tab_out: a click selects a tab, and Tab leaves the tablist for the panel's first link (the panel itself isn't a tab stop, as it holds focusable content)', async () => {
+  it("FR542_tabs_click_and_tab_out: a click selects a tab, and Tab leaves the tablist for the panel's first link (the panel itself isn't a tab stop, as it holds focusable content)", async () => {
     const { user, tab } = setup()
 
     await user.click(tab('Run'))
