@@ -258,7 +258,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [ ] Build PR 9 (brand, marketing and docs), branch `build/tevrin-1.0.0-site` from `main` 30ea36b6 (widened on 2026-12-13, D-1.0.0-88; agents load the skills of D-1.0.0-96)
   - [ ] M111 Brand system — FR-551–FR-558 (`ai-brand-direction`)
   - [ ] M112 Marketing site — FR-541–FR-547, FR-559–FR-563 (`ai-product-marketing-site`)
-  - [ ] M113 Docs — FR-548–FR-550
+  - [ ] M113 Docs — FR-548–FR-550 (also give `docs/1.0.0/` the research-folder defaults in `docs/_config.yml`: `nav_exclude` and `search_exclude`, so the design research note isn't in the site nav)
 - [ ] Build PR 10 (app UI), branch `build/tevrin-1.0.0-app-ui` from `main` after PR 9 merges (`agent-app-ui`; no `api.json` change)
   - [ ] M114 Shell, status and Home — FR-564–FR-566, FR-573, FR-574
   - [ ] M115 Runs, gates and artefacts — FR-567, FR-568, FR-570–FR-572, FR-575
