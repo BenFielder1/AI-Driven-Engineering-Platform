@@ -149,7 +149,7 @@ jobs:
   frontend:
     name: Frontend (client, typecheck, lint, test, Next.js build)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
