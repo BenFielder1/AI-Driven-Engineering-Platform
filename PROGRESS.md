@@ -152,17 +152,17 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-561 | Sample run at /demo | 3.12 | frontend | M112 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49168830139) |
 | FR-562 | Pricing | 3.12 | frontend | M112 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49168830139) |
 | FR-563 | Copy setup prompt | 3.12 | frontend | M112 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49168830139) |
-| FR-564 | Shell and density | 3.15 | frontend | M114 | todo | |
-| FR-565 | One status vocabulary | 3.15 | frontend | M114 | todo | |
-| FR-566 | Home leads with what needs you | 3.15 | frontend | M114 | todo | |
+| FR-564 | Shell and density | 3.15 | frontend | M114 | partly | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49378271035) (shell and shared components in M114; the rest in M116) |
+| FR-565 | One status vocabulary | 3.15 | frontend | M114 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49378271035) |
+| FR-566 | Home leads with what needs you | 3.15 | frontend | M114 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49378271035) |
 | FR-567 | Gate cards | 3.15 | frontend | M115 | todo | |
 | FR-568 | Why panel | 3.15 | frontend | M115 | todo | |
 | FR-569 | Agent role cards | 3.15 | frontend | M116 | todo | |
 | FR-570 | Activity timeline beside the graph | 3.15 | frontend | M115 | todo | |
 | FR-571 | Failure states say three things | 3.15 | frontend | M115 | todo | |
 | FR-572 | Receipts | 3.15 | frontend | M115 | todo | |
-| FR-573 | Empty states start from something real | 3.15 | frontend | M114 | todo | |
-| FR-574 | Every feature stays | 3.15 | frontend + CI | M114, M116 | todo | |
+| FR-573 | Empty states start from something real | 3.15 | frontend | M114 | done | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49378271035) |
+| FR-574 | Every feature stays | 3.15 | frontend + CI | M114, M116 | partly | [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49378271035) (shell and shared components in M114; the rest in M116) |
 | FR-575 | Run header | 3.15 | frontend | M115 | todo | |
 
 ## Phases
@@ -270,7 +270,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 **PR 10: App UI** (`build/tevrin-1.0.0-app-ui`)
 
-- [x] M114 Shell, status and Home — FR-564–FR-566, FR-573, FR-574 — (a) `scripts/ci/app-routes.txt` (69 app pages) with `fr574-app-routes.test.ts`; `src/lib/status.ts` with every §4.127 row and worked example as tests, read by `engine/labels.ts`, `node-state.ts` and `LIFECYCLE_STATUS_STYLES`; the filled "Waiting for you" badge (primary on primary-foreground with a hand icon); `canAct` from `inboxCanAct` (no app gates), `runCanAct`, `listRunCanAct` for run lists, and `can('decideGates')` for Build gates and blocked execution; (b) cards with a 1 px border and no shadow, `.label` sidebar headings, the shared table on invites; Home opens with "Waiting for you" (`useWaitingForYou` reads the gate inbox, newest first, up to 5 pages of 200, stopping at 100 actionable) and the Gates count (hidden at 0, 99+); empty states with the pending mark and real actions (`/engine/new?source=official`); one "Running" filter option on app runs (D-1.0.0-100). Decisions: D-1.0.0-100, D-1.0.0-101 (the inputs gap is under Decisions; versions, grants and Build agent runs tables, per-page padding and the axe pass move to M116). Reviewed: 1 Critical (a duplicate type failed lint), 1 Major (run lists used the neutral word for Owners), 5 Minor (paging cap, `/engine/new` client navigation, the merged filter's order recorded in D-1.0.0-100, the inputs gap logged; a hypothetical filter duplicate left) — fixed. `api.json` and the generated client are unchanged
+- [x] M114 Shell, status and Home — FR-564–FR-566, FR-573, FR-574 — (a) `scripts/ci/app-routes.txt` (69 app pages) with `fr574-app-routes.test.ts`; `src/lib/status.ts` with every §4.127 row and worked example as tests, read by `engine/labels.ts`, `node-state.ts` and `LIFECYCLE_STATUS_STYLES`; the filled "Waiting for you" badge (primary on primary-foreground with a hand icon); `canAct` from `inboxCanAct` (no app gates), `runCanAct`, `listRunCanAct` for run lists, and `can('decideGates')` for Build gates and blocked execution; (b) cards with a 1 px border and no shadow, `.label` sidebar headings, the shared table on invites; Home opens with "Waiting for you" (`useWaitingForYou` reads the gate inbox, newest first, up to 5 pages of 200, stopping at 100 actionable) and the Gates count (hidden at 0, 99+); empty states with the pending mark and real actions (`/engine/new?source=official`); one "Running" filter option on app runs (D-1.0.0-100). Decisions: D-1.0.0-100, D-1.0.0-101 (the inputs gap is under Decisions; versions, grants and Build agent runs tables, per-page padding and the axe pass move to M116). Reviewed: 1 Critical (a duplicate type failed lint), 1 Major (run lists used the neutral word for Owners), 5 Minor (paging cap, `/engine/new` client navigation, the merged filter's order recorded in D-1.0.0-100, the inputs gap logged; a hypothetical filter duplicate left) — fixed. `api.json` and the generated client are unchanged. CI green on f4c8bbd7: [run 49378271035](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49378271035)
 - [ ] M115 Runs, gates and artefacts — FR-567, FR-568, FR-570–FR-572, FR-575
 - [ ] M116 Builder, apps, marketplace and Build projects — FR-569, FR-564, FR-574
 - [ ] Build PR 10 to `main`, from `main` after PR 9 merges (`agent-app-ui`; no `api.json` change)
