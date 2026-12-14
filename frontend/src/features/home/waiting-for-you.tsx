@@ -1,16 +1,20 @@
+import { GateCard } from '../../components/shared/gate-card'
 import { SkeletonTable } from '../../components/shared/skeletons'
 import { StatusWord } from '../../components/shared/status-badge'
 import { ErrorState } from '../../components/ui/states'
 import { usePipelineDefinition, usePipelineRun } from '../../engine/api/hooks'
 import { PipelineScopeContext } from '../../engine/api/scope-context'
 import type { GateInboxItem } from '../../engine/api/types'
+import { gateCardId } from '../../engine/components/gate-anchor'
+import { gatedArtifactLabel } from '../../engine/components/run-gates'
 import { RunStatusBadge } from '../../engine/components/run-summary'
+import { useGateConsequences } from '../../engine/components/use-gate-consequences'
 import { formatAge } from '../../engine/format'
 import { definitionLabels } from '../../engine/labels'
 import { formatDateTime, formatNumber } from '../../lib/format'
 import { Link } from '../../lib/navigation'
 import { gateStatus } from '../../lib/status'
-import { gateInboxLinks } from '../gates/gate-inbox-page'
+import { gateInboxLinks, sdlcDecisionCopy } from '../gates/gate-inbox-page'
 import { useLatestRuns } from './home-api'
 import { HomePanel, viewAllClass } from './home-panel'
 import { useWaitingForYou, WAITING_SHOWN } from './waiting-api'
@@ -20,39 +24,80 @@ export const NOTHING_WAITING_COPY = 'Nothing needs you right now'
 
 const links = gateInboxLinks()
 
-/** The stage the gate holds, from the definition its run is pinned to (the stage key until that loads). */
-function useStageTitle(item: GateInboxItem): string {
+/**
+ * FR-567: what a waiting row needs from the gate's pinned definition: the stage title, the gated artefact, and Approve's
+ * consequence from the definition graph. The run and definition are the queries the row already made (FR-566); the
+ * graph is fetched once per pinned definition (cached for good, and shared with the gate inbox and the run graph).
+ */
+function useGateContext(item: GateInboxItem) {
   const run = usePipelineRun(item.gate.runId)
-  const definition = usePipelineDefinition(item.pipelineId, run.data?.definitionHash)
-  return definitionLabels(definition.data).stage(item.gate.stageId)
+  const hash = run.data?.definitionHash
+  const definition = usePipelineDefinition(item.pipelineId, hash)
+  // SDLC stage gates read by the lifecycle's rules, as on /gates.
+  const consequences = useGateConsequences(item.gate, item.pipelineId, hash, sdlcDecisionCopy(item))
+  return {
+    stage: definitionLabels(definition.data).stage(item.gate.stageId),
+    decides: gatedArtifactLabel(item.gate, definition.data),
+    // Home's compact card states Approve's consequence only (a variant pick's "Pick" is its approve).
+    approve: consequences?.filter((c) => c.action === 'Approve' || c.action === 'Pick') ?? null,
+  }
 }
 
+/**
+ * FR-567, D-1.0.0-102: the link from Home's compact card to the full card (Reject's consequence, the Why panel and the
+ * actions): the gate's card on its run page for an engine project, else its card in the gate inbox.
+ */
+function FullCardLink({ item }: { item: GateInboxItem }) {
+  const { gate } = item
+  const className = 'text-sm font-medium text-primary underline underline-offset-2'
+  const label = `Open the full gate card for ${gate.title}`
+  return item.projectKind === 'engine' ? (
+    <Link to="/engine/$id/runs/$runId" params={{ id: gate.projectId, runId: gate.runId }} hash={gateCardId(gate.id)} className={className} aria-label={label}>
+      Open the full card
+    </Link>
+  ) : (
+    <Link to="/gates" hash={gateCardId(gate.id)} className={className} aria-label={label}>
+      Open the full card
+    </Link>
+  )
+}
+
+/** FR-566, FR-567: one row as Home's compact gate card: what is decided, Approve's consequence, where and how long. */
 function WaitingRow({ item }: { item: GateInboxItem }) {
-  const stage = useStageTitle(item)
+  const { stage, decides, approve } = useGateContext(item)
   const { gate } = item
   return (
-    <li className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between" data-testid="waiting-item">
-      <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusWord status={gateStatus(gate.status, true)} />
-          <span className="font-medium break-words">{gate.title}</span>
-        </div>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
+    <GateCard
+      compact
+      titleId={`waiting-${gate.id}`}
+      title={<span className="break-words">{gate.title}</span>}
+      testId="waiting-item"
+      className="p-3 first:pt-3 last:pb-3"
+      badges={<StatusWord status={gateStatus(gate.status, true)} />}
+      decides={decides ? <span className="font-medium">{decides}</span> : undefined}
+      facts={
+        <>
           <dt className="text-muted-foreground">Project</dt>
           <dd className="min-w-0 break-words">{item.projectName}</dd>
           <dt className="text-muted-foreground">Run</dt>
           <dd className="min-w-0 break-words">{links.run(item, item.pipelineTitle) ?? item.pipelineTitle}</dd>
           <dt className="text-muted-foreground">Stage</dt>
           <dd className="min-w-0 break-words">{stage}</dd>
-        </dl>
-      </div>
-      <p className="shrink-0 text-sm text-muted-foreground">
-        Waiting{' '}
-        <time dateTime={gate.createdAt} title={formatDateTime(gate.createdAt)}>
-          {formatAge(gate.createdAt)}
-        </time>
-      </p>
-    </li>
+        </>
+      }
+      consequences={approve}
+      actions={
+        <div className="flex flex-col items-start gap-1 sm:items-end">
+          <p className="text-sm text-muted-foreground">
+            Waiting{' '}
+            <time dateTime={gate.createdAt} title={formatDateTime(gate.createdAt)}>
+              {formatAge(gate.createdAt)}
+            </time>
+          </p>
+          <FullCardLink item={item} />
+        </div>
+      }
+    />
   )
 }
 

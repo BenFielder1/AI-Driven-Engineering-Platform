@@ -21,7 +21,7 @@ export function RunReplay({ runId, definition, labels }: { runId: string; defini
   const items = replay.data?.pages.flatMap((page) => page.items) ?? []
   const count = items.length
   // Announce entries that arrive without the user paging (live updates refetch the replay).
-  const { announcement, paging } = useNewEntriesAnnouncement(count, replay.isSuccess)
+  const { announcement, paging } = useNewEntriesAnnouncement(count, replay.isSuccess, undefined, replay.data?.pages.length)
 
   if (replay.isPending) {
     return <LoadingState label="Loading the replay…" />

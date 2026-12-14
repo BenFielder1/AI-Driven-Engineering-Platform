@@ -95,7 +95,8 @@ test('§2: a Contributor can edit drafts but gate, approval and settings control
   await page.goto(`/build/${projectId}`)
   await expect(gatesPanel(page).getByRole('listitem', { name: 'Specification approval' })).toBeVisible()
   await expect(page.getByText('Only project Owners can decide gates.')).toBeVisible()
-  await expect(gatesPanel(page).getByRole('button')).toHaveCount(0)
+  // FR-567: each gate card keeps its Why disclosure; there is no decide control.
+  await expect(gatesPanel(page).getByRole('button', { name: /^(Approve|Reject|Decide)$/ })).toHaveCount(0)
 
   await page.goto(`/build/${projectId}/artifacts/technical_specification`)
   await expect(page.getByRole('button', { name: 'Edit as new draft' })).toBeVisible()

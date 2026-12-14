@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
 
 import { EmptyState as PageEmptyState } from '../../components/shared/empty-state'
 import { Alert } from '../../components/ui/alert'
@@ -6,18 +6,20 @@ import { SelectField } from '../../components/ui/select-field'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useDocumentTitle } from '../../lib/use-document-title'
 import { usePipelineDefinition, usePipelineRun, usePipelineRuns, useRunGates, useRunStages } from '../api/hooks'
-import type { PipelineDefinition, PipelineRun } from '../api/types'
+import type { PipelineDefinition, PipelineRun, RunGate } from '../api/types'
 import { StageFocusProvider } from '../canvas/stage-focus'
 import { PromptComparison } from '../components/prompt-comparison'
-import { listRunCanAct, RunGates, runCanAct } from '../components/run-gates'
+import { ArtifactFocusProvider } from '../components/artifact-focus'
+import { decidableOnRun, listRunCanAct, RunDecidedGates, RunGates, runCanAct } from '../components/run-gates'
+import { RunFailure } from '../components/run-failure'
+import { RunHeader } from '../components/run-header'
 import { PipelineFeedback } from '../feedback/pipeline-feedback'
 import { OutcomesPanel } from '../outcomes/outcomes-panel'
 import { ProjectArtifactsSection } from '../project-artifacts/project-artifacts-section'
-import { canManageTriggers, noAccess, type PipelineAccess } from '../run-control/access'
+import { canDecideGates, canManageTriggers, canStartRuns, noAccess, type PipelineAccess } from '../run-control/access'
 import { canSubmitInput, StartRunAction, SubmitInputAction } from '../run-control/run-control-actions'
 import { TriggersSection } from '../triggers/triggers-section'
 import { RunArtifacts } from '../components/run-artifacts'
-import { RunSummary } from '../components/run-summary'
 import { RunTimeline } from '../components/run-timeline'
 import { StageList } from '../components/stage-list'
 import { formatDateTime } from '../../lib/format'
@@ -46,10 +48,11 @@ export interface PipelineViewProps {
   /** The empty state's sentence when the project has no runs. */
   emptyDescription?: string
   /**
-   * FR-450 slot: what the host draws above the stage table for the run on screen (M88's run graph). The stage table
-   * stays as its keyboard and screen-reader alternative. Nothing is drawn without it.
+   * FR-450 slot: what the host draws for the run on screen (M88's run graph), beside the timeline (FR-570). The stage
+   * table stays as its keyboard and screen-reader alternative. Nothing is drawn without it. `canAct` says which of the
+   * run's gates the viewer may decide here (FR-556, FR-565).
    */
-  runGraph?: (run: PipelineRun, definition: PipelineDefinition | undefined) => ReactNode
+  runGraph?: (run: PipelineRun, definition: PipelineDefinition | undefined, canAct: (gate: RunGate) => boolean) => ReactNode
   /** Leave out sections the host shows on pages of their own (an engine project has Project artifacts and Triggers pages). */
   sections?: { projectArtifacts?: boolean; triggers?: boolean }
 }
@@ -81,58 +84,88 @@ function RunDetail({
   const stages = useRunStages(run.id)
   const gates = useRunGates(run.id)
   const labels = definitionLabels(definition.data, gates.data)
+  // FR-571: only what this viewer can do here (Start run is for Contributors and Owners, FR-362).
+  const restart = canStartRuns(access)
+    ? 'Start a new run with Start run, at the top of the page.'
+    : 'A project Contributor or Owner can start a new run.'
+  const runActs = runCanAct(run, gates.data, definition.data, access, canSubmitInput(run, definition.data, access))
+  // FR-556, FR-565: the gates this viewer may decide on this page (the run graph's "Waiting for you").
+  const gateCanAct = useCallback(
+    (gate: RunGate) => gate.status === 'pending' && canDecideGates(access) && decidableOnRun(gate, definition.data),
+    [access, definition.data],
+  )
+  const graph = runGraph?.(run, definition.data, gateCanAct)
+  const timeline = (
+    <Section id="pipeline-timeline" title="Timeline">
+      <RunTimeline
+        runId={run.id}
+        labels={labels}
+        run={run}
+        canAct={runActs}
+        definition={definition.data}
+        fallbackStep={`Check the stage’s inputs and settings. ${restart}`}
+      />
+    </Section>
+  )
 
   return (
-    // FR-450: a stage picked in the run graph focuses its timeline entries and artifact.
+    // FR-450: a stage picked in the run graph focuses its timeline entries and artifact; FR-568: a Why panel's input
+    // opens that version in the Artifacts section.
     <StageFocusProvider>
-      <div className="flex flex-col gap-4">
-        {definition.isError && (
-          <Alert tone="warning" title="The pipeline definition couldn't load">
-            <p>Stage and artifact names show as keys until it loads.</p>
-          </Alert>
-        )}
-        <Section
-          id="pipeline-run"
-          title="Run"
-          actions={
-            <div className="flex flex-wrap gap-2">
-              <SubmitInputAction run={run} definition={definition.data} access={access} />
-              {replayLink(run.id)}
-            </div>
-          }
-        >
-          <RunSummary
+      <ArtifactFocusProvider>
+        <div className="flex flex-col gap-4">
+          {definition.isError && (
+            <Alert tone="warning" title="The pipeline definition couldn't load">
+              <p>Stage and artifact names show as keys until it loads.</p>
+            </Alert>
+          )}
+          {/* FR-575: the sticky run header with the run's controls. */}
+          <RunHeader
+            id="pipeline-run"
             run={run}
             definition={definition.data}
-            canAct={runCanAct(run, gates.data, definition.data, access, canSubmitInput(run, definition.data, access))}
+            stages={stages.data}
+            canAct={runActs}
+            actions={
+              <>
+                <SubmitInputAction run={run} definition={definition.data} access={access} />
+                {replayLink(run.id)}
+              </>
+            }
           />
-        </Section>
-        {/* FR-446: the run's pending gates, decided here by an Owner. */}
-        <RunGates runId={run.id} definition={definition.data} access={access} />
-        <OutcomesPanel run={run} definition={definition.data} access={access} />
-        {/* FR-450 (M88): the run graph slot, above the stage table. */}
-        {runGraph?.(run, definition.data)}
-        <Section id="pipeline-stages" title="Stages">
-          {stages.isPending ? (
-            <LoadingState label="Loading stages…" />
-          ) : stages.isError ? (
-            <ErrorState error={stages.error} onRetry={() => void stages.refetch()} title="The stages couldn't load" />
+          {/* FR-571: a failed run says what happened, what Tevrin did and what you can do. */}
+          <RunFailure run={run} labels={labels} definition={definition.data} restart={restart} />
+          {/* FR-446: the run's pending gates, decided here by an Owner. */}
+          <RunGates runId={run.id} definition={definition.data} access={access} />
+          {/* FR-567: decided gates with who decided, when and the comment. */}
+          <RunDecidedGates runId={run.id} definition={definition.data} access={access} />
+          <OutcomesPanel run={run} definition={definition.data} access={access} />
+          {/* FR-570: the timeline to the right of the run graph at 1280 px and wider, below it on narrower screens. */}
+          {graph ? (
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] xl:items-start">
+              <div className="min-w-0">{graph}</div>
+              {timeline}
+            </div>
           ) : (
-            <StageList stages={stages.data} definition={definition.data} />
+            timeline
           )}
-        </Section>
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Section id="pipeline-timeline" title="Timeline">
-            <RunTimeline runId={run.id} labels={labels} />
+          <Section id="pipeline-stages" title="Stages">
+            {stages.isPending ? (
+              <LoadingState label="Loading stages…" />
+            ) : stages.isError ? (
+              <ErrorState error={stages.error} onRetry={() => void stages.refetch()} title="The stages couldn't load" />
+            ) : (
+              <StageList stages={stages.data} definition={definition.data} />
+            )}
           </Section>
           <Section id="pipeline-artifacts" title="Artifacts">
             <RunArtifacts runId={run.id} definition={definition.data} />
           </Section>
+          <Section id="pipeline-prompts" title="Prompt versions">
+            <PromptComparison pipelineId={run.pipelineId} projectId={projectId} />
+          </Section>
         </div>
-        <Section id="pipeline-prompts" title="Prompt versions">
-          <PromptComparison pipelineId={run.pipelineId} projectId={projectId} />
-        </Section>
-      </div>
+      </ArtifactFocusProvider>
     </StageFocusProvider>
   )
 }

@@ -56,6 +56,13 @@ export function stageErrorText(error: string | null | undefined): { message: str
   return { message: copy, detail: detail === '' ? null : detail }
 }
 
+/** FR-571: the known errorCode at the front of a recorded error (`CODE: detail`), or null. */
+export function stageErrorCode(error: string | null | undefined): string | null {
+  const at = error?.indexOf(':') ?? -1
+  const code = error && at > 0 ? error.slice(0, at).trim() : null
+  return code && /^[A-Z][A-Z0-9_]*$/.test(code) && copyForCode(code) ? code : null
+}
+
 /** D-0.9.0-25: the timeline's skipped-outcome note prefix (`OUTCOME_TARGET_MISSING: <reason>`). */
 const OUTCOME_TARGET_MISSING = /^OUTCOME_TARGET_MISSING:\s*/
 

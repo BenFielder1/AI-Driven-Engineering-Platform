@@ -17,11 +17,16 @@ import {
 } from "./activity-api";
 import { useReleaseVersionNames } from "../versions/version-label";
 import { describeActivity, type VersionNameLookup } from "./activity-summary";
+import { ActivityReceipts } from "./activity-receipts";
 
-function ActivityRow({ item, names }: { item: ActivityItem; names: VersionNameLookup }) {
+/** FR-50; FR-572: each entry with its receipts (the version and its changes, restore, the gate card). */
+function ActivityRow({ item, names, projectId }: { item: ActivityItem; names: VersionNameLookup; projectId: string }) {
   return (
     <li className="flex flex-col gap-0.5 py-2 text-sm sm:flex-row sm:items-baseline sm:gap-3">
-      <span className="break-words sm:flex-1">{describeActivity(item, names)}</span>
+      <div className="flex min-w-0 flex-col gap-1 sm:flex-1">
+        <span className="break-words">{describeActivity(item, names)}</span>
+        <ActivityReceipts item={item} projectId={projectId} />
+      </div>
       <span className="text-muted-foreground">
         {item.actor.isSystem ? "System" : item.actor.name} ·{" "}
         <RelativeTime iso={item.occurredAt} />
@@ -63,7 +68,7 @@ export function ActivityFeed({ projectId, releaseVersionId }: { projectId: strin
       <>
         <ul aria-label="Activity" className="divide-y divide-border/60">
           {items.map((item) => (
-            <ActivityRow key={item.id} item={item} names={names} />
+            <ActivityRow key={item.id} item={item} names={names} projectId={projectId} />
           ))}
         </ul>
         {activity.isError && (

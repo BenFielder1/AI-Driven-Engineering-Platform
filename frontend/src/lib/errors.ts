@@ -32,6 +32,7 @@ export {
   toolTestErrorMessage,
   toolTestOutcomeMessage,
 } from "./errors/packs";
+export { errorNextSteps, nextStepFor, nextStepForCode, offlineNextStep } from "./errors/next-steps";
 export { copyForCode, jobDetailCodes, platformCopy, platformNames, withJobDetail, withPlatform } from "./errors/platform";
 export {
   isRestoreReason,

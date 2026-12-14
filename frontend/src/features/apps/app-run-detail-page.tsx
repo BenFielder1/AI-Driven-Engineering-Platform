@@ -7,9 +7,11 @@ import { usePipelineDefinition, usePipelineRun, useRunGates, useRunStages } from
 import type { PipelineRun } from '../../engine/api/types'
 import { StageFocusProvider } from '../../engine/canvas/stage-focus'
 import { RunGraph } from '../../engine/canvas/run-graph'
+import { ArtifactFocusProvider } from '../../engine/components/artifact-focus'
 import { RunArtifacts } from '../../engine/components/run-artifacts'
+import { RunFailure } from '../../engine/components/run-failure'
 import { RunGates } from '../../engine/components/run-gates'
-import { RunSummary } from '../../engine/components/run-summary'
+import { RunHeader } from '../../engine/components/run-header'
 import { RunTimeline } from '../../engine/components/run-timeline'
 import { StageList } from '../../engine/components/stage-list'
 import { definitionLabels } from '../../engine/labels'
@@ -54,53 +56,68 @@ function AppRunBody({ appId, run, workspace, access }: { appId: string; run: Pip
 
   return (
     <StageFocusProvider>
-      <div className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">
-          Workflow <span className="font-medium text-foreground">{workspace.workflow}</span> · Subject{' '}
-          <span className="font-mono text-foreground break-all">{workspace.subject}</span>
-        </p>
-        {definition.isError && (
-          <Alert tone="warning" title="The pipeline definition couldn't load">
-            <p>Stage and artifact names show as keys until it loads.</p>
-          </Alert>
-        )}
-        <Section
-          id="app-run"
-          title="Run"
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <SubmitInputAction run={current} definition={definition.data} access={access} />
-              <CancelAppRun appId={appId} run={current} />
-            </div>
-          }
-        >
-          <RunSummary run={current} definition={definition.data} />
-        </Section>
-        <RunGates runId={current.id} definition={definition.data} access={access} />
-        <AppRunGateDecisions runId={current.id} labels={labels} />
-        <OutcomesPanel run={current} definition={definition.data} access={access} />
-        <RunGraph run={current} />
-        <Section id="app-run-stages" title="Stages">
-          {stages.isPending ? (
-            <LoadingState label="Loading stages…" />
-          ) : stages.isError ? (
-            <ErrorState error={stages.error} onRetry={() => void stages.refetch()} title="The stages couldn't load" />
-          ) : (
-            <StageList stages={stages.data} definition={definition.data} />
+      <ArtifactFocusProvider>
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
+            Workflow <span className="font-medium text-foreground">{workspace.workflow}</span> · Subject{' '}
+            <span className="font-mono text-foreground break-all">{workspace.subject}</span>
+          </p>
+          {definition.isError && (
+            <Alert tone="warning" title="The pipeline definition couldn't load">
+              <p>Stage and artifact names show as keys until it loads.</p>
+            </Alert>
           )}
-        </Section>
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Section id="app-run-timeline" title="Timeline">
-            <RunTimeline runId={current.id} labels={labels} />
+          {/* FR-575: the sticky run header. §4.127: an app's gates are the app's to decide, so it never reads "Waiting for you". */}
+          <RunHeader
+            id="app-run"
+            run={current}
+            definition={definition.data}
+            stages={stages.data}
+            canAct={false}
+            actions={
+              <>
+                <SubmitInputAction run={current} definition={definition.data} access={access} />
+                <CancelAppRun appId={appId} run={current} />
+              </>
+            }
+          />
+          {/* FR-571: a failed run says what happened, what Tevrin did and what you can do. */}
+          <RunFailure run={current} labels={labels} definition={definition.data} restart="Your app can start a new run through the API." />
+          <RunGates runId={current.id} definition={definition.data} access={access} />
+          <AppRunGateDecisions runId={current.id} labels={labels} />
+          <OutcomesPanel run={current} definition={definition.data} access={access} />
+          {/* FR-570: the timeline to the right of the run graph at 1280 px and wider, below it on narrower screens. */}
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] xl:items-start">
+            <div className="min-w-0">
+              <RunGraph run={current} />
+            </div>
+            <Section id="app-run-timeline" title="Timeline">
+              <RunTimeline
+                runId={current.id}
+                labels={labels}
+                run={current}
+                definition={definition.data}
+                fallbackStep="Check the run’s inputs; your app can start a new run through the API."
+              />
+            </Section>
+          </div>
+          <Section id="app-run-stages" title="Stages">
+            {stages.isPending ? (
+              <LoadingState label="Loading stages…" />
+            ) : stages.isError ? (
+              <ErrorState error={stages.error} onRetry={() => void stages.refetch()} title="The stages couldn't load" />
+            ) : (
+              <StageList stages={stages.data} definition={definition.data} />
+            )}
           </Section>
           <Section id="app-run-artifacts" title="Artifacts">
             <RunArtifacts runId={current.id} definition={definition.data} />
           </Section>
+          <Section id="app-run-agents" title="Agent input and output">
+            <AppRunAgentContent runId={current.id} stageTitle={labels.stage} />
+          </Section>
         </div>
-        <Section id="app-run-agents" title="Agent input and output">
-          <AppRunAgentContent runId={current.id} stageTitle={labels.stage} />
-        </Section>
-      </div>
+      </ArtifactFocusProvider>
     </StageFocusProvider>
   )
 }

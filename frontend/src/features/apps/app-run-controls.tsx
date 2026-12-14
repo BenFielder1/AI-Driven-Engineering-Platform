@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { useRunGates } from '../../engine/api/hooks'
 import { engineKeys } from '../../engine/api/keys'
+import { gateCardId } from '../../engine/components/gate-anchor'
 import type { PipelineRun } from '../../engine/api/types'
 import type { DefinitionLabels } from '../../engine/labels'
 import { Section } from '../../engine/pages/run-states'
@@ -16,6 +17,15 @@ import { formatDateTime } from '../../lib/format'
 import { gateStatus } from '../../lib/status'
 import { unwrap } from '../projects/projects-api'
 import { appRunKeys } from './app-runs-api'
+
+/**
+ * FR-575: what cancelling does to work in progress, worded from the engine (`EngineRunControl.CancelAsync`,
+ * `EngineRunDriver.CancelPendingAsync`): the run ends cancelled; its pending gates and queued stage jobs are cancelled;
+ * a tool call waiting for approval never runs; a stage job already running isn't interrupted, but the driver treats the
+ * ended run as final, so nothing moves it on; artefact versions already written stay.
+ */
+export const CANCEL_RUN_CONSEQUENCES =
+  'The run ends as cancelled. Its pending gates and queued stages are cancelled, and a tool call waiting for approval is never run. A stage that is already working isn’t interrupted, but the run doesn’t move on from it. Artifacts made so far are kept, and your app sees the run as cancelled. This can’t be undone.'
 
 const ENDED: readonly PipelineRun['status'][] = ['completed', 'failed', 'cancelled']
 
@@ -92,7 +102,7 @@ export function CancelAppRun({ appId, run }: { appId: string; run: PipelineRun }
           setConfirming(false)
         }}
       >
-        The run stops where it is and its queued work is cancelled. Your app sees it as cancelled. This can’t be undone.
+        {CANCEL_RUN_CONSEQUENCES}
       </ConfirmDialog>
     </>
   )
@@ -113,7 +123,14 @@ export function AppRunGateDecisions({ runId, labels }: { runId: string; labels: 
     <Section id="app-run-gate-decisions" title="Gate decisions">
       <ul aria-label="Gate decisions" className="flex flex-col divide-y divide-border/60">
         {decided.map((gate) => (
-          <li key={gate.id} className="flex flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0" data-testid="app-run-gate-decision">
+          // FR-572: the anchor a timeline gate entry opens.
+          <li
+            key={gate.id}
+            id={gateCardId(gate.id)}
+            tabIndex={-1}
+            className="flex scroll-mt-56 flex-col gap-1 rounded-md py-2 text-sm outline-none first:pt-0 last:pb-0 focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="app-run-gate-decision"
+          >
             <p className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{labels.gate(gate.id, gate.type)}</span>
               <StatusWord status={gateStatus(gate.status)} />

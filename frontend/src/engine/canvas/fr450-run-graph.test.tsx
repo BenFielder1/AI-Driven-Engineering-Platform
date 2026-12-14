@@ -57,8 +57,9 @@ describe('FR-450: the run graph on the Runs page', ROUTE_TESTS, () => {
     }
     const summarise = within(canvas).getByRole('button', { name: /^Summarise, / , hidden: true })
     // FR-565 (§4.127): Running and Done (were Active and Completed).
-    expect(summarise).toHaveAccessibleName(/Running, Entered once, gate pending: /)
-    expect(within(summarise).getByText(/^Gate pending: /)).toBeInTheDocument()
+    // FR-556, FR-565: the stage's gate reads with its §4.127 word (was "gate pending: …", warning-toned).
+    expect(summarise).toHaveAccessibleName(/Running, Entered once, gate .+: Waiting for /)
+    expect(within(summarise).getByTestId('node-gate')).toHaveTextContent(/Waiting for /)
     expect(within(canvas).getByRole('button', { name: /^Draft, Agent · drafter, Done/, hidden: true })).toBeInTheDocument()
   })
 
@@ -79,7 +80,8 @@ describe('FR-450: the run graph on the Runs page', ROUTE_TESTS, () => {
       expect(within(list).getByRole('button', { name: new RegExp(`^${title}, Agent · \\w+, ${state}`) })).toBeInTheDocument()
     }
     // The pending gate shows as a badge on the stage it guards.
-    expect(within(list).getByRole('button', { name: /^Summarise,/ })).toHaveTextContent(/Gate pending: /)
+    // FR-556, FR-565: with its gate's §4.127 word (was "Gate pending: …").
+    expect(within(list).getByRole('button', { name: /^Summarise,/ })).toHaveTextContent(/Gate: .+Waiting for /)
   })
 
   // FR-565 (§4.127): the word is "Not started" (it was "Pending").

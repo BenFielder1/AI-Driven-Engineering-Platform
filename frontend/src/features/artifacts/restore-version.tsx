@@ -92,11 +92,17 @@ export function RestoreVersionAction({
   shown,
   latest,
   onRestored,
+  quiet = false,
+  buttonLabel,
 }: {
   type: ArtifactType
   shown: Pick<ArtifactSummary, 'version' | 'integrity' | 'releaseVersion'>
   latest: number
   onRestored: (version: number) => void
+  /** FR-572: in the activity feed, a version that can't be restored shows nothing (its page says why). */
+  quiet?: boolean
+  /** The button's accessible name where "this version" isn't clear (an activity entry). */
+  buttonLabel?: string
 }) {
   const { project, readOnly, role } = useProjectAccess()
   const [open, setOpen] = useState(false)
@@ -109,7 +115,7 @@ export function RestoreVersionAction({
   return (
     <>
       {/* An open dialog stays up even if a refetch now blocks the restore, so the server's reason stays readable. */}
-      {blocked && !open ? (
+      {blocked && !open && quiet ? null : blocked && !open ? (
         <Alert tone="info" title="This version can't be restored">
           <p>{restoreBlockMessage(blocked, type)}</p>
         </Alert>
@@ -118,6 +124,7 @@ export function RestoreVersionAction({
           <Button
             ref={buttonRef}
             variant="secondary"
+            aria-label={buttonLabel}
             onClick={() => {
               setOpen(true)
             }}

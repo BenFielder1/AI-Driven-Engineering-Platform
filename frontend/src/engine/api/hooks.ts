@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 
-import { api } from '../../api/client'
+import { api, type Schemas } from '../../api/client'
 import { toApiError } from '../../lib/errors'
 import { engineKeys } from './keys'
 import { usePipelineProjectId } from './scope-context'
@@ -127,6 +127,39 @@ export function useRunTimeline(runId: string) {
       ),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next ?? undefined,
+  })
+}
+
+/** How many timeline pages the whole-timeline query reads at most (50 each: 2,000 entries). */
+export const WHOLE_TIMELINE_MAX_PAGES = 40
+
+/**
+ * FR-568, FR-571: every entry of a run's timeline, read page by page into one query of its own (`timelineAll`), so the
+ * paged list (`useRunTimeline`) never grows, announces or refetches because of it. `complete` is false when the run has
+ * more than `WHOLE_TIMELINE_MAX_PAGES` pages (callers then claim nothing that needs the rest). Off when `enabled` is false.
+ */
+export function useWholeRunTimeline(runId: string, enabled = true) {
+  return useQuery({
+    queryKey: engineKeys.timelineAll(runId),
+    enabled,
+    queryFn: async ({ signal }) => {
+      const items: Schemas['PipelineTimelineItemDto'][] = []
+      let cursor: string | null = null
+      for (let page = 0; page < WHOLE_TIMELINE_MAX_PAGES; page += 1) {
+        const data: Schemas['PipelineTimelinePageDto'] = unwrap(
+          await api.GET('/api/pipeline-runs/{runId}/timeline', {
+            params: { path: { runId }, query: { limit: TIMELINE_PAGE_SIZE, ...(cursor ? { cursor } : {}) } },
+            signal,
+          }),
+        )
+        items.push(...data.items)
+        cursor = data.next ?? null
+        if (!cursor) {
+          return { items, complete: true }
+        }
+      }
+      return { items, complete: false }
+    },
   })
 }
 

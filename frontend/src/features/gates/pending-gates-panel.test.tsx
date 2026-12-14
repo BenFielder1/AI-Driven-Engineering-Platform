@@ -129,7 +129,8 @@ describe('Overview → Pending gates (FR-13, FR-15)', () => {
     const list = screen.getByRole('list', { name: 'Pending gates' })
     expect(within(list).getByRole('heading', { name: 'Specification approval' })).toBeInTheDocument()
     expect(within(list).getByRole('heading', { name: 'Escalation' })).toBeInTheDocument()
-    expect(within(list).queryAllByRole('button')).toHaveLength(0)
+    // FR-567: each card keeps its Why disclosure; there is no decide control.
+    expect(within(list).queryAllByRole('button').filter((b) => !b.textContent.startsWith('Why'))).toHaveLength(0)
     expect(screen.getByText('Only project Owners can decide gates.')).toBeInTheDocument()
   })
 

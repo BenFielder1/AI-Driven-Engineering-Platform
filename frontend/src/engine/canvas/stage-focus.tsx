@@ -3,15 +3,16 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 /**
  * FR-450: the stage picked in the run graph (or its list). The run view's timeline scrolls to and marks that stage's
  * entries, and its artifacts open the stage's output. `seq` changes on every pick, so picking the same stage again
- * scrolls again.
+ * scrolls again. FR-570: the timeline shows only the picked stage's entries until `clearStage` (its **Clear**).
  */
 export interface StageFocus {
   stageId: string | null
   seq: number
   focusStage: (stageId: string) => void
+  clearStage: () => void
 }
 
-const noFocus: StageFocus = { stageId: null, seq: 0, focusStage: () => undefined }
+const noFocus: StageFocus = { stageId: null, seq: 0, focusStage: () => undefined, clearStage: () => undefined }
 
 const StageFocusContext = createContext<StageFocus>(noFocus)
 
@@ -20,7 +21,10 @@ export function StageFocusProvider({ children }: { children: ReactNode }) {
   const focusStage = useCallback((stageId: string) => {
     setState((s) => ({ stageId, seq: s.seq + 1 }))
   }, [])
-  const value = useMemo(() => ({ ...state, focusStage }), [state, focusStage])
+  const clearStage = useCallback(() => {
+    setState((s) => ({ stageId: null, seq: s.seq }))
+  }, [])
+  const value = useMemo(() => ({ ...state, focusStage, clearStage }), [state, focusStage, clearStage])
   return <StageFocusContext.Provider value={value}>{children}</StageFocusContext.Provider>
 }
 

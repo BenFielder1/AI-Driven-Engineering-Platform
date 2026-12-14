@@ -22,7 +22,8 @@ describe('§6 stage errors on the timeline (FR-408)', ROUTE_TESTS, () => {
   it('FR408_market_data_not_found_shows_the_copy_and_the_detail', async () => {
     const timeline = await openWithStageError('MARKET_DATA_NOT_FOUND: Polymarket has no market "will-it-rain".')
     const block = timeline.getByRole('group', { name: 'Stage error' })
-    expect(within(block).getByText('Error')).toBeInTheDocument()
+    // FR-571: the stage error is a FailureCallout (what happened, what you can do), not an "Error" badge.
+    expect(within(block).getByText('What happened')).toBeInTheDocument()
     expect(within(block).getByText("That market or symbol wasn't found.")).toBeInTheDocument()
     expect(within(block).getByText('Polymarket has no market "will-it-rain".')).toBeInTheDocument()
     expect(block).not.toHaveTextContent('MARKET_DATA_NOT_FOUND')

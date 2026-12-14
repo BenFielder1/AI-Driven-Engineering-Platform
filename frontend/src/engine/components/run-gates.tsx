@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { GateCard } from '../../components/shared/gate-card'
 import { StatusWord } from '../../components/shared/status-badge'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
@@ -12,8 +13,12 @@ import { GatePayloadView, knownPayload, PAYLOAD_KINDS, payloadKindLabel } from '
 import { definitionLabels } from '../labels'
 import { Section } from '../pages/run-states'
 import { canDecideGates, canStartRuns, type PipelineAccess } from '../run-control/access'
+import { useArtifactFocus } from './artifact-focus'
 import { GateDecision } from './gate-decision'
 import { GateDescription } from './gate-description'
+import { gateCardId, useGateCardFromHash } from './gate-anchor'
+import { EngineGateWhy } from './run-why-panel'
+import { useGateConsequences } from './use-gate-consequences'
 
 /** Shown instead of the decide controls to members who may not decide (SPEC §2: Owners decide gates). */
 export const CANNOT_DECIDE_ON_RUN = 'Only project Owners decide gates.'
@@ -54,106 +59,159 @@ export function listRunCanAct(status: string, access: PipelineAccess): boolean {
 
 type Open = { gate: RunGate; action: 'approve' | 'reject'; choice?: string } | null
 
+/** "Report v2", from the definition's artefact title. */
+export function gatedArtifactLabel(gate: RunGate, definition: PipelineDefinition | undefined): string | null {
+  if (!gate.artifactKey) {
+    return null
+  }
+  return `${definitionLabels(definition).artifact(gate.artifactKey)}${gate.artifactVersion === null ? '' : ` v${String(gate.artifactVersion)}`}`
+}
+
+/** FR-567: the gated artefact, opening it in the run's Artifacts section when the page has one. */
+function DecidesOn({ gate, definition }: { gate: RunGate; definition: PipelineDefinition | undefined }) {
+  const focus = useArtifactFocus()
+  const label = gatedArtifactLabel(gate, definition)
+  if (!label) {
+    return null
+  }
+  const open = focus.openArtifact
+  const { artifactKey, artifactVersion } = gate
+  return open && artifactKey && artifactVersion !== null ? (
+    <button
+      type="button"
+      className="font-medium text-primary underline"
+      onClick={() => {
+        open(artifactKey, artifactVersion)
+      }}
+    >
+      {label}
+    </button>
+  ) : (
+    <span className="font-medium">{label}</span>
+  )
+}
+
+function PendingRunGate({
+  gate,
+  definition,
+  labels,
+  access,
+  onOpen,
+}: {
+  gate: RunGate
+  definition: PipelineDefinition | undefined
+  labels: ReturnType<typeof definitionLabels>
+  access: PipelineAccess
+  onOpen: (open: NonNullable<Open>) => void
+}) {
+  const titleId = `run-gate-${gate.id}`
+  const payload = knownPayload(gate)
+  const picks = payload?.kind === PAYLOAD_KINDS.variantSelect
+  const decider = canDecideGates(access)
+  const decidable = decider && decidableOnRun(gate, definition)
+  const kind = payloadKindLabel(gate)
+  const title = labels.gate(gate.id, gate.type)
+  const consequences = useGateConsequences(gate, definition?.pipelineId, definition?.hash)
+  return (
+    <GateCard
+      titleId={titleId}
+      title={title}
+      headingLevel={4}
+      testId="run-gate"
+      anchorId={gateCardId(gate.id)}
+      className="py-3"
+      badges={
+        <>
+          {/* FR-565: "Waiting for you" only when this viewer can decide it here. */}
+          <StatusWord status={gateStatus(gate.status, decidable)} />
+          {kind && <Badge tone="info">{kind}</Badge>}
+          {gate.overdue && <Badge tone="warning">Overdue</Badge>}
+        </>
+      }
+      decides={gate.artifactKey ? <DecidesOn gate={gate} definition={definition} /> : undefined}
+      description={gate.description ? <GateDescription text={gate.description} /> : undefined}
+      facts={
+        <>
+          <dt className="text-muted-foreground">Waiting since</dt>
+          <dd>
+            <time dateTime={gate.createdAt}>{formatDateTime(gate.createdAt)}</time>
+          </dd>
+        </>
+      }
+      consequences={consequences}
+      payload={
+        payload && (
+          <GatePayloadView
+            gate={gate}
+            definition={definition}
+            onPick={
+              decidable && picks
+                ? (choice) => {
+                    onOpen({ gate, action: 'approve', choice })
+                  }
+                : undefined
+            }
+          />
+        )
+      }
+      why={<EngineGateWhy gate={gate} definition={definition} label={title} />}
+      actions={
+        !decider ? (
+          <p className="max-w-56 text-sm text-muted-foreground">{CANNOT_DECIDE_ON_RUN}</p>
+        ) : !decidable ? (
+          <p className="max-w-56 text-sm text-muted-foreground">This gate is decided from the gate inbox.</p>
+        ) : (
+          <>
+            {!picks && (
+              <Button
+                aria-describedby={titleId}
+                onClick={() => {
+                  onOpen({ gate, action: 'approve' })
+                }}
+              >
+                Approve
+              </Button>
+            )}
+            <Button
+              variant="danger"
+              aria-describedby={titleId}
+              onClick={() => {
+                onOpen({ gate, action: 'reject' })
+              }}
+            >
+              Reject
+            </Button>
+          </>
+        )
+      }
+    />
+  )
+}
+
 /**
- * FR-446: the run's pending gates on its own page, each with its description and payload, decided here by an Owner
- * (approve, reject, or a variant pick) with the inbox's dialog. Viewers and Contributors see the gate without a decide
- * control. Renders nothing while no gate is pending; decided gates are on the timeline.
+ * FR-446, FR-567: the run's pending gates on its own page as gate cards: what is decided (the artefact and version),
+ * what each choice does (from the definition graph), the Why panel, and the decide controls for an Owner (approve,
+ * reject, or a variant pick, each through the inbox's confirming dialog). Viewers and Contributors see the card without
+ * a decide control. Renders nothing while no gate is pending.
  */
 export function RunGates({ runId, definition, access }: { runId: string; definition: PipelineDefinition | undefined; access: PipelineAccess }) {
   const gates = useRunGates(runId)
   const [open, setOpen] = useState<Open>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  // FR-567: Home's "Open the full gate card" links here with `#gate-card-<id>`.
+  useGateCardFromHash(gates.isSuccess)
   const pending = (gates.data ?? []).filter((g) => g.status === 'pending')
   if (pending.length === 0) {
     return null
   }
   const labels = definitionLabels(definition, gates.data)
-  const decider = canDecideGates(access)
 
   return (
     <Section id="pipeline-gates" title="Pending gates">
       <ul ref={listRef} tabIndex={-1} aria-label="Pending gates" className="flex flex-col divide-y divide-border/60 focus:outline-none">
-        {pending.map((gate) => {
-          const titleId = `run-gate-${gate.id}`
-          const payload = knownPayload(gate)
-          const picks = payload?.kind === PAYLOAD_KINDS.variantSelect
-          const decidable = decider && decidableOnRun(gate, definition)
-          const kind = payloadKindLabel(gate)
-          return (
-            <li
-              key={gate.id}
-              aria-labelledby={titleId}
-              data-testid="run-gate"
-              className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
-            >
-              <div className="flex min-w-0 flex-col gap-1 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 id={titleId} className="text-sm font-semibold">
-                    {labels.gate(gate.id, gate.type)}
-                  </h4>
-                  {/* FR-565: "Waiting for you" only when this viewer can decide it here. */}
-                  <StatusWord status={gateStatus(gate.status, decidable)} />
-                  {kind && <Badge tone="info">{kind}</Badge>}
-                  {gate.overdue && <Badge tone="warning">Overdue</Badge>}
-                </div>
-                {gate.description && <GateDescription text={gate.description} />}
-                {gate.artifactKey && (
-                  <p className="text-muted-foreground">
-                    Approves {labels.artifact(gate.artifactKey)}
-                    {gate.artifactVersion === null ? '' : ` v${String(gate.artifactVersion)}`}
-                  </p>
-                )}
-                <p className="text-muted-foreground">
-                  Waiting since <time dateTime={gate.createdAt}>{formatDateTime(gate.createdAt)}</time>
-                </p>
-                {payload && (
-                  <div className="mt-2">
-                    <GatePayloadView
-                      gate={gate}
-                      definition={definition}
-                      onPick={
-                        decidable && picks
-                          ? (choice) => {
-                              setOpen({ gate, action: 'approve', choice })
-                            }
-                          : undefined
-                      }
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="flex shrink-0 flex-wrap items-start gap-2 sm:justify-end">
-                {!decider ? (
-                  <p className="max-w-56 text-sm text-muted-foreground">{CANNOT_DECIDE_ON_RUN}</p>
-                ) : !decidable ? (
-                  <p className="max-w-56 text-sm text-muted-foreground">This gate is decided from the gate inbox.</p>
-                ) : (
-                  <>
-                    {!picks && (
-                      <Button
-                        aria-describedby={titleId}
-                        onClick={() => {
-                          setOpen({ gate, action: 'approve' })
-                        }}
-                      >
-                        Approve
-                      </Button>
-                    )}
-                    <Button
-                      variant="danger"
-                      aria-describedby={titleId}
-                      onClick={() => {
-                        setOpen({ gate, action: 'reject' })
-                      }}
-                    >
-                      Reject
-                    </Button>
-                  </>
-                )}
-              </div>
-            </li>
-          )
-        })}
+        {pending.map((gate) => (
+          <PendingRunGate key={gate.id} gate={gate} definition={definition} labels={labels} access={access} onOpen={setOpen} />
+        ))}
       </ul>
       {open && (
         <GateDecision
@@ -172,6 +230,59 @@ export function RunGates({ runId, definition, access }: { runId: string; definit
           }}
         />
       )}
+    </Section>
+  )
+}
+
+/**
+ * FR-567: who decided a run's gate. An app's decision names its actor and label; a member's, "you" when it was the
+ * viewer (the gate DTO carries only the user id, logged for 1.1.0), else "a project member".
+ */
+export function decidedByText(gate: RunGate, userId: string | null): string {
+  if (gate.decidedByActor) {
+    return gate.decidedByLabel ? `${gate.decidedByActor} for ${gate.decidedByLabel}` : gate.decidedByActor
+  }
+  if (gate.decidedByUserId && gate.decidedByUserId === userId) {
+    return 'you'
+  }
+  return gate.decidedByUserId ? 'a project member' : 'Tevrin'
+}
+
+/**
+ * FR-567: the run's decided gates (approved or rejected) as cards with who decided, when and the comment, newest first.
+ * A cancelled gate wasn't decided (it ended with its run), so it isn't listed. Renders nothing until one is decided.
+ */
+export function RunDecidedGates({ runId, definition, access }: { runId: string; definition: PipelineDefinition | undefined; access: PipelineAccess }) {
+  const gates = useRunGates(runId)
+  const decided = (gates.data ?? [])
+    .filter((g) => g.status === 'approved' || g.status === 'rejected')
+    .sort((a, b) => (b.decidedAt ?? '').localeCompare(a.decidedAt ?? ''))
+  if (decided.length === 0) {
+    return null
+  }
+  const labels = definitionLabels(definition, gates.data)
+  return (
+    <Section id="pipeline-decided-gates" title="Decided gates">
+      <ul aria-label="Decided gates" className="flex flex-col divide-y divide-border/60">
+        {decided.map((gate) => {
+          const title = labels.gate(gate.id, gate.type)
+          return (
+            <GateCard
+              key={gate.id}
+              titleId={`run-decided-gate-${gate.id}`}
+              title={title}
+              headingLevel={4}
+              testId="run-decided-gate"
+              anchorId={gateCardId(gate.id)}
+              className="py-3"
+              badges={<StatusWord status={gateStatus(gate.status)} />}
+              decides={gate.artifactKey ? <DecidesOn gate={gate} definition={definition} /> : undefined}
+              decision={{ by: decidedByText(gate, access.userId), at: gate.decidedAt, comment: gate.comment }}
+              why={<EngineGateWhy gate={gate} definition={definition} label={title} />}
+            />
+          )
+        })}
+      </ul>
     </Section>
   )
 }

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 
+import { GateCard } from '../../components/shared/gate-card'
+import { gateCardId } from './gate-anchor'
 import { StatusWord } from '../../components/shared/status-badge'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
@@ -10,7 +12,10 @@ import { formatAge } from '../format'
 import { formatDateTime } from '../../lib/format'
 import { gateStatus } from '../../lib/status'
 import { definitionLabels } from '../labels'
+import type { GateDecisionCopy } from './gate-decision'
 import { GateDescription } from './gate-description'
+import { EngineGateWhy } from './run-why-panel'
+import { useGateConsequences } from './use-gate-consequences'
 
 /** The host's routing for the inbox (FR-304: the engine has no routes of its own). */
 export interface GateInboxLinks {
@@ -64,14 +69,20 @@ function useRowDefinition(item: GateInboxItem, pipelines: readonly PipelineSumma
   const current = pipelines?.find((p) => p.id === item.pipelineId)?.hash
   const hash = run.data?.definitionHash ?? (run.isError ? current : undefined)
   const definition = usePipelineDefinition(item.pipelineId, hash)
-  return { definition: definition.data, pending: !definition.data && !definition.isError && !(run.isError && !current) }
+  return { definition: definition.data, hash, pending: !definition.data && !definition.isError && !(run.isError && !current) }
 }
 
+/**
+ * FR-307, FR-567: one gate in the inbox as a gate card: its title and status, what it decides on (the artefact and
+ * version, linked where the host has a page for it), its project, pipeline, run and waiting time, what each choice does
+ * (the host's lifecycle words for SDLC gates, else the definition graph), the Why panel, and the decide controls.
+ */
 export function GateInboxRow({
   item,
   pipelines,
   links,
   cannotDecideNote,
+  copy,
   onDecide,
 }: {
   item: GateInboxItem
@@ -79,11 +90,13 @@ export function GateInboxRow({
   links: GateInboxLinks
   /** Shown instead of the actions on a stage gate the user may not decide (`canDecide` false). */
   cannotDecideNote: string
+  /** The host's words for what approving and rejecting do (the SDLC lifecycle's), if it has any. */
+  copy?: GateDecisionCopy
   /** `choice` is the picked variant of a variant_select gate (FR-364). */
   onDecide: (action: 'approve' | 'reject', definition: PipelineDefinition | undefined, choice?: string) => void
 }) {
   const { gate } = item
-  const { definition, pending } = useRowDefinition(item, pipelines)
+  const { definition, hash, pending } = useRowDefinition(item, pipelines)
   const title = gateTitle(item, definition)
   const titleId = `gate-inbox-${gate.id}`
   const artifactLabel = gate.artifactKey
@@ -91,6 +104,7 @@ export function GateInboxRow({
     : null
   const artifactLink = artifactLabel ? links.artifact(item, artifactLabel) : null
   const runLink = links.run(item, 'Open run')
+  const consequences = useGateConsequences(gate, item.pipelineId, hash, copy)
 
   const payload = knownPayload(gate)
   const kindLabel = payloadKindLabel(gate)
@@ -132,23 +146,24 @@ export function GateInboxRow({
   }
 
   return (
-    <li
-      aria-labelledby={titleId}
-      data-testid="gate-inbox-row"
-      className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
-    >
-      <div className="flex min-w-0 flex-col gap-1 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id={titleId} className="text-base font-semibold">
-            {title}
-          </h2>
+    <GateCard
+      titleId={titleId}
+      title={title}
+      headingLevel={2}
+      testId="gate-inbox-row"
+      anchorId={gateCardId(gate.id)}
+      badges={
+        <>
           <StatusWord status={gateStatus(gate.status, inboxCanAct(item))} />
           {kindLabel && <Badge tone="info">{kindLabel}</Badge>}
           {gate.overdue && <Badge tone="warning">Overdue</Badge>}
-        </div>
-        {/* §7, FR-405: the gate's reviewer copy from its definition, as plain text. */}
-        {gate.description && <GateDescription text={gate.description} />}
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        </>
+      }
+      decides={artifactLabel ? (artifactLink ?? <span className="font-medium">{artifactLabel}</span>) : undefined}
+      // §7, FR-405: the gate's reviewer copy from its definition, as plain text.
+      description={gate.description ? <GateDescription text={gate.description} /> : undefined}
+      facts={
+        <>
           <dt className="text-muted-foreground">Project</dt>
           <dd className="min-w-0 break-words">{item.projectName}</dd>
           <dt className="text-muted-foreground">Pipeline</dt>
@@ -159,37 +174,33 @@ export function GateInboxRow({
               <dd className="min-w-0">{runLink}</dd>
             </>
           )}
-          {artifactLabel && (
-            <>
-              <dt className="text-muted-foreground">Artifact</dt>
-              <dd className="min-w-0 break-words">{artifactLink ?? artifactLabel}</dd>
-            </>
-          )}
           <dt className="text-muted-foreground">Waiting</dt>
           <dd>
             <time dateTime={gate.createdAt} title={formatDateTime(gate.createdAt)}>
               {formatAge(gate.createdAt)}
             </time>
           </dd>
-        </dl>
-        {payload && (
-          <div className="mt-2">
-            <GatePayloadView
-              gate={gate}
-              definition={definition}
-              onPick={
-                decidable && picks
-                  ? (choice) => {
-                      onDecide('approve', definition, choice)
-                    }
-                  : undefined
-              }
-            />
-          </div>
-        )}
-      </div>
-      {/* The action area keeps its size while the definition loads, so the row doesn't jump. */}
-      <div className="flex min-h-9 shrink-0 flex-wrap items-start gap-2 sm:min-w-44 sm:justify-end">{actions}</div>
-    </li>
+        </>
+      }
+      consequences={consequences}
+      payload={
+        payload && (
+          <GatePayloadView
+            gate={gate}
+            definition={definition}
+            onPick={
+              decidable && picks
+                ? (choice) => {
+                    onDecide('approve', definition, choice)
+                  }
+                : undefined
+            }
+          />
+        )
+      }
+      why={<EngineGateWhy gate={gate} definition={definition} label={title} />}
+      // The action area keeps its size while the definition loads, so the row doesn't jump.
+      actions={actions}
+    />
   )
 }

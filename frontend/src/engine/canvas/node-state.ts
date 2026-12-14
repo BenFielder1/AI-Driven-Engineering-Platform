@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 
 import { badgeToneOf, type BadgeTone } from '../../components/ui/badge'
-import { stageStatus, type GraphNodeStatus } from '../../lib/status'
+import { gateStatus, stageStatus, type GateStatus, type GraphNodeStatus, type Status } from '../../lib/status'
 import type { DefinitionGraph, GraphEdge, GraphNode, PipelineRun, RunGate, RunStage } from '../api/types'
 import { humanise } from '../format'
 import type { GraphLayout } from './graph-layout'
@@ -23,18 +23,28 @@ export const nodeStateTones: Record<NodeRunState, BadgeTone> = Object.fromEntrie
 /** FR-565: whether a node state pulses (Running). */
 export const nodeStatePulses = (state: NodeRunState) => stageStatus(state).pulse
 
-/** One node's run data: its state, how often its stage was entered, and the title of its pending gate. */
+/**
+ * One node's run data: its state, how often its stage was entered, and the title of its pending gate. FR-556, FR-565:
+ * `gate` is the stage's gate in this run (the pending one, else the latest), with whether the viewer can decide it;
+ * absent when the run has no gate on the stage.
+ */
 export interface NodeRunData {
   state: NodeRunState
   iterations: number
   pendingGate: string | null
+  gate?: { title: string; status: GateStatus; canAct: boolean }
 }
 
 export interface RunData {
   run: PipelineRun
   stages: readonly RunStage[]
   gates: readonly RunGate[]
+  /** FR-565 "can act": the viewer may decide this gate on this page (default: no one can). */
+  canAct?: (gate: RunGate) => boolean
 }
+
+/** FR-556, FR-565: a node's gate state as the §4.127 word and style ("Waiting for you" only when the viewer can act). */
+export const nodeGateStatus = (gate: NonNullable<NodeRunData['gate']>): Status => gateStatus(gate.status, gate.status === 'pending' && gate.canAct)
 
 /**
  * FR-450: each node's state from the run, its stages and its gates (the queries the stage table reads, so both show the
@@ -57,10 +67,16 @@ export function nodeRunData(graph: DefinitionGraph, data: RunData): Map<string, 
     const stage = stages.get(stageId)
     const member = node.groupId != null && node.stageId === node.groupId
     const pending = member ? undefined : data.gates.find((g) => g.status === 'pending' && g.stageId === stageId)
+    const latest = member
+      ? undefined
+      : (pending ?? [...data.gates].filter((g) => g.stageId === stageId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0])
     result.set(node.id, {
       state: stateOf(graph, node, stage, run),
       iterations: stage?.iterations ?? 0,
       pendingGate: pending ? pending.title || humanise(pending.type) : null,
+      ...(latest
+        ? { gate: { title: latest.title || humanise(latest.type), status: latest.status, canAct: data.canAct?.(latest) ?? false } }
+        : {}),
     })
   }
   return result
@@ -149,6 +165,23 @@ export function nodeKindText(node: GraphNode): string {
     default:
       return humanise(node.kind)
   }
+}
+
+/**
+ * FR-556: the gate on an edge: a forward edge (success or follow-up) into a stage with an entry gate is drawn with a gap,
+ * and names the gate and, in a run, its §4.127 state. Null for other edges.
+ */
+export function edgeGate(
+  edge: Pick<GraphEdge, 'kind' | 'target'>,
+  nodes: ReadonlyMap<string, GraphNode>,
+  runData: ReadonlyMap<string, NodeRunData> | null,
+): { name: string; status: Status | null } | null {
+  const target = nodes.get(edge.target)
+  if (!target?.gate || (edge.kind !== 'success' && edge.kind !== 'follow_up')) {
+    return null
+  }
+  const gate = runData?.get(target.id)?.gate
+  return gate ? { name: gate.title, status: nodeGateStatus(gate) } : { name: humanise(target.gate.type), status: null }
 }
 
 /** The gate badge text of a node that guards one ("Gate: Spec approval"). */

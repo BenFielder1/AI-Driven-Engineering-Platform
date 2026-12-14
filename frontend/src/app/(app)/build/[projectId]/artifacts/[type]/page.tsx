@@ -7,10 +7,10 @@ import { artifactTypes } from '../../../../../../features/projects/labels'
 import { oneOf } from '../../../../../../features/projects/projects-search'
 import { useParams, useSearch, useSetSearch } from '../../../../../../lib/navigation'
 
-/** /build/:id/artifacts/:type: one artifact's versions; `?version=N` picks the version shown. */
+/** /build/:id/artifacts/:type: one artifact's versions; `?version=N` picks the version shown, `&compare=M` compares vM with it. */
 export default function ArtifactRoute() {
   const params = useParams<{ projectId: string; type: string }>()
-  const { version } = useSearch(validateArtifactVersionSearch)
+  const { version, compare } = useSearch(validateArtifactVersionSearch)
   const setSearch = useSetSearch()
   const type = oneOf(artifactTypes, params.type)
   if (!type) {
@@ -21,6 +21,7 @@ export default function ArtifactRoute() {
       key={type}
       type={type}
       version={version}
+      compare={compare}
       onVersionChange={(next) => {
         void setSearch({ version: next })
       }}

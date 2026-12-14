@@ -10,7 +10,10 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states
 import { artifactTypeLabels, escalationReasonLabels, gateTypeLabels } from '../projects/labels'
 import { formatDateTime } from '../../lib/format'
 import { RelativeTime } from '../projects/relative-time'
+import { GateConsequenceList } from '../../components/shared/gate-card'
+import { BuildGateWhy } from '../artifacts/build-artifact-why'
 import { EscalationDialog, GateCommentDialog } from './gate-dialogs'
+import { buildGateConsequences } from './gate-effects'
 import { useGates, type Gate } from './gates-api'
 
 type OpenDialog = { kind: 'approve' | 'reject' | 'escalation'; gate: Gate } | null
@@ -82,6 +85,9 @@ function PendingGateItem({
         <GateStepRef projectId={projectId} gate={gate} />
         {gate.escalationReason && <span>Reason: {escalationReasonLabels[gate.escalationReason]}</span>}
         {gate.reason && <span className="text-muted-foreground">{gate.reason}</span>}
+        {/* FR-567: what each choice does (the lifecycle's rules) and the Why panel, collapsed. */}
+        <GateConsequenceList consequences={buildGateConsequences(gate)} />
+        <BuildGateWhy projectId={projectId} gate={gate} label={gateTypeLabels[gate.type]} />
       </div>
       {canDecide && (
         <div className="flex flex-wrap gap-2">

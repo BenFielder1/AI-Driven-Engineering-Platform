@@ -8,6 +8,7 @@ import { useGateInbox } from '../api/gate-hooks'
 import { usePipelines } from '../api/hooks'
 import type { GateInboxItem, PipelineDefinition } from '../api/types'
 import { GateDecision, type GateDecisionCopy } from './gate-decision'
+import { useGateCardFromHash } from './gate-anchor'
 import { gateTitle, GateInboxRow, type GateInboxLinks } from './gate-inbox-row'
 
 export type { GateInboxLinks } from './gate-inbox-row'
@@ -45,6 +46,8 @@ export function GateInbox({ links, decisionCopy, cannotDecideNote, onDecided }: 
 
   const items = useMemo(() => inbox.data?.pages.flatMap((p) => p.items) ?? [], [inbox.data])
   const settled = !inbox.isFetching
+  // FR-567: Home's "Open the full gate card" links here with `#gate-card-<id>`.
+  useGateCardFromHash(inbox.isSuccess)
 
   useEffect(() => {
     if (focusPending.current && settled) {
@@ -76,6 +79,7 @@ export function GateInbox({ links, decisionCopy, cannotDecideNote, onDecided }: 
               pipelines={pipelines.data}
               links={links}
               cannotDecideNote={cannotDecideNote}
+              copy={decisionCopy?.(item)}
               onDecide={(action, definition, choice) => {
                 setOpen({ item, action, definition, ...(choice ? { choice } : {}) })
               }}

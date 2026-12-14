@@ -108,7 +108,8 @@ describe('FR-446: engine project pages', () => {
 
     const gates = within(await screen.findByRole('region', { name: 'Pending gates' }))
     const row = gates.getByRole('listitem', { name: 'Plan approval' })
-    expect(row).toHaveTextContent('Approves Plan draft v2')
+    // FR-567: the gate card says what it decides on.
+    expect(row).toHaveTextContent('Decides on Plan draft v2')
     await user.click(within(row).getByRole('button', { name: 'Approve' }))
     const dialog = await screen.findByRole('dialog', { name: 'Approve plan approval?' })
     await user.click(within(dialog).getByRole('button', { name: 'Approve' }))
