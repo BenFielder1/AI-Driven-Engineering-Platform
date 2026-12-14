@@ -13,7 +13,8 @@ import { signInViaSeam } from './support/api.ts'
 /**
  * NFR-A11Y: automated WCAG 2.2 AA checks (axe-core) on the core flows, in the light and the dark theme (the app
  * follows `prefers-color-scheme` by default), plus §8 "usable at 375 px width" (no horizontal page scroll).
- * One user and one released Fake + Local project (strict mode), created by a11y.setup.ts, give every page real content.
+ * One user and one released Fake + Local project (strict mode), created by a11y.setup.ts, give every page real content;
+ * FR-564 (1.0.0 M116) adds the app pages restyled in PR 10, on an engine project the setup also creates.
  */
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -190,7 +191,51 @@ const targets: Target[] = [
     name: 'agent runs',
     path: () => `/build/${fixture().projectId}/runs`,
     signedIn: true,
-    ready: (p) => p.getByRole('table', { name: /^Agent runs, newest first/ }),
+    // FR-564: the shared table from 768 px, stacked rows (a list with the same name) below it, as at 375 px.
+    ready: (p) => p.getByRole('table', { name: /^Agent runs, newest first/ }).or(p.getByRole('list', { name: /^Agent runs, newest first/ })),
+  },
+  // FR-564, FR-574 (1.0.0 M116): the restyled app pages, each in both themes: the gate inbox, the engine project's
+  // overview, a run page (run header, graph, timeline, gate and failure states, agent role cards and artefacts), the
+  // official pack page's role cards (FR-569), the apps list and the marketplace. a11y.setup.ts seeds the engine project.
+  {
+    name: 'gate inbox',
+    path: () => '/gates',
+    signedIn: true,
+    ready: (p) => p.getByRole('heading', { level: 1, name: 'Gates', exact: true }),
+  },
+  {
+    name: 'engine project overview',
+    path: () => `/engine/${fixture().engineProjectId}`,
+    signedIn: true,
+    ready: (p) => p.getByRole('heading', { level: 1, name: /^E2E Accessibility engine/ }),
+  },
+  {
+    name: 'engine run page',
+    path: () => `/engine/${fixture().engineProjectId}/runs/${fixture().engineRunId}`,
+    signedIn: true,
+    ready: (p) => p.getByRole('list', { name: 'Agents in this run' }),
+    prepare: async (p) => {
+      await expect(p.getByRole('region', { name: 'Timeline', exact: true })).toBeVisible()
+      await expect(p.getByRole('region', { name: 'Artifacts', exact: true })).toBeVisible()
+    },
+  },
+  {
+    name: 'engine pack page with role cards',
+    path: () => `/engine/${fixture().engineProjectId}/pack`,
+    signedIn: true,
+    ready: (p) => p.getByRole('list', { name: 'Impulse coaching agents' }),
+  },
+  {
+    name: 'apps list',
+    path: () => '/apps',
+    signedIn: true,
+    ready: (p) => p.getByRole('heading', { level: 1, name: 'Apps', exact: true }),
+  },
+  {
+    name: 'marketplace',
+    path: () => '/marketplace',
+    signedIn: true,
+    ready: (p) => p.getByRole('heading', { level: 1, name: 'Marketplace', exact: true }),
   },
   ...lifecycleTargets(fixture),
   ...stackTargets(fixture),

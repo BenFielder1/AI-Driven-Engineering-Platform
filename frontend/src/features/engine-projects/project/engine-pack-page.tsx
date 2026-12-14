@@ -5,7 +5,9 @@ import { useScopedPipelines } from '../../../engine/api/pipeline-scope'
 import { usePipelineDefinitions } from '../../../engine/api/run-control-hooks'
 import type { PipelineDefinition } from '../../../engine/api/types'
 import { DefinitionGraphView } from '../../../engine/canvas/run-graph'
+import { rolesFromDefinitions } from '../../../engine/components/agent-roles'
 import { GateDescription } from '../../../engine/components/gate-description'
+import { RoleCard, RoleCardGrid, RoleCardItem } from '../../../engine/components/role-card'
 import { JsonBlock } from '../../../engine/constructs/json-block'
 import { humanise } from '../../../engine/format'
 import { definitionLabels } from '../../../engine/labels'
@@ -78,6 +80,27 @@ function ArtifactSchemas({ definition }: { definition: PipelineDefinition }) {
   )
 }
 
+/**
+ * FR-569: a role card per agent the pipeline runs, from its definition: stages, reads, writes, the gates that check it
+ * and its handoffs. The API returns no purpose, model or tools for an official pack's agents, so the cards leave those
+ * rows out (logged for 1.1.0).
+ */
+function Agents({ definition }: { definition: PipelineDefinition }) {
+  const roles = rolesFromDefinitions([definition])
+  if (roles.length === 0) {
+    return <p className="text-sm text-muted-foreground">This pipeline runs no agents.</p>
+  }
+  return (
+    <RoleCardGrid label={`${definition.title} agents`}>
+      {roles.map((role) => (
+        <RoleCardItem key={role.key}>
+          <RoleCard role={role} headingLevel={5} />
+        </RoleCardItem>
+      ))}
+    </RoleCardGrid>
+  )
+}
+
 function PipelineCard({ definition }: { definition: PipelineDefinition }) {
   const id = `pack-pipeline-${definition.pipelineId}`
   return (
@@ -89,21 +112,27 @@ function PipelineCard({ definition }: { definition: PipelineDefinition }) {
       <div className="mb-6">
         <DefinitionGraphView pipelineId={definition.pipelineId} hash={definition.hash} title={definition.title} />
       </div>
+      <section aria-labelledby={`${id}-agents`} className="mb-6 min-w-0">
+        <h4 id={`${id}-agents`} className="label mb-2 text-muted-foreground">
+          Agents
+        </h4>
+        <Agents definition={definition} />
+      </section>
       <div className="grid gap-6 lg:grid-cols-3">
         <section aria-labelledby={`${id}-stages`} className="min-w-0">
-          <h4 id={`${id}-stages`} className="mb-2 text-sm font-semibold">
+          <h4 id={`${id}-stages`} className="label mb-2 text-muted-foreground">
             Stages
           </h4>
           <Stages definition={definition} />
         </section>
         <section aria-labelledby={`${id}-gates`} className="min-w-0">
-          <h4 id={`${id}-gates`} className="mb-2 text-sm font-semibold">
+          <h4 id={`${id}-gates`} className="label mb-2 text-muted-foreground">
             Gates
           </h4>
           <Gates definition={definition} />
         </section>
         <section aria-labelledby={`${id}-artifacts`} className="min-w-0">
-          <h4 id={`${id}-artifacts`} className="mb-2 text-sm font-semibold">
+          <h4 id={`${id}-artifacts`} className="label mb-2 text-muted-foreground">
             Artifact schemas
           </h4>
           <ArtifactSchemas definition={definition} />

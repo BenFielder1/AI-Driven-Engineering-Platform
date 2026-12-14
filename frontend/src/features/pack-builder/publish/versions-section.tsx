@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { DataTable, type DataTableColumn } from '../../../components/shared/data-table'
 import { Badge } from '../../../components/ui/badge'
 import { Button } from '../../../components/ui/button'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
@@ -14,39 +15,73 @@ import { Loading } from '../builder-common'
 import { usePackVersions, useWithdrawVersion, type PackVersion } from './publish-api'
 import { PublishForm } from './publish-form'
 
-function VersionItem({ version, owner, onWithdraw }: { version: PackVersion; owner: boolean; onWithdraw: () => void }) {
-  return (
-    // Focusable (not tabbable) so focus can land here once its Withdraw button has gone.
-    <li tabIndex={-1} data-focus-key={`version:${version.version}`} className="flex flex-col gap-2 p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium">{version.version}</span>
-        {version.state === 'withdrawn' ? <Badge tone="warning">Withdrawn</Badge> : <Badge tone="success">Published</Badge>}
-        {version.publishedAt && (
+/**
+ * FR-564: the versions as the shared table (stacked rows below 768 px). Release notes stay a disclosure in their cell,
+ * and the state cell is focusable (not tabbable) so focus can land there once a version's Withdraw button has gone.
+ */
+function versionColumns(owner: boolean, onWithdraw: (version: string) => void): DataTableColumn<PackVersion>[] {
+  return [
+    { key: 'version', header: 'Version', primary: true, cell: (v) => <span className="font-medium">{v.version}</span> },
+    {
+      key: 'state',
+      header: 'State',
+      cell: (v) => (
+        <span tabIndex={-1} data-focus-key={`version:${v.version}`} className="inline-flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {v.state === 'withdrawn' ? <Badge tone="warning">Withdrawn</Badge> : <Badge tone="success">Published</Badge>}
+        </span>
+      ),
+    },
+    {
+      key: 'published',
+      header: 'Published',
+      cell: (v) =>
+        v.publishedAt ? (
           <span className="text-muted-foreground">
-            <time dateTime={version.publishedAt}>{formatDateTime(version.publishedAt)}</time>
-            {version.publishedByName && ` by ${version.publishedByName}`}
+            <time dateTime={v.publishedAt}>{formatDateTime(v.publishedAt)}</time>
+            {v.publishedByName && ` by ${v.publishedByName}`}
           </span>
-        )}
-      </div>
-      {version.notes ? (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted-foreground">Release notes</summary>
-          <div className="mt-2">
-            <MarkdownView content={version.notes} label={`Release notes for ${version.version}`} />
-          </div>
-        </details>
-      ) : (
-        <p className="text-sm text-muted-foreground">No release notes.</p>
-      )}
-      {owner && version.state === 'published' && (
-        <div>
-          <Button variant="secondary" aria-label={`Withdraw version ${version.version}`} onClick={onWithdraw}>
-            Withdraw version
-          </Button>
-        </div>
-      )}
-    </li>
-  )
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    {
+      key: 'notes',
+      header: 'Release notes',
+      className: 'whitespace-normal text-left',
+      cell: (v) =>
+        v.notes ? (
+          <details className="text-left text-sm">
+            <summary className="cursor-pointer text-muted-foreground">Release notes</summary>
+            <div className="mt-2 max-w-prose">
+              <MarkdownView content={v.notes} label={`Release notes for ${v.version}`} />
+            </div>
+          </details>
+        ) : (
+          <span className="text-muted-foreground">No release notes.</span>
+        ),
+    },
+    ...(owner
+      ? [
+          {
+            key: 'actions',
+            header: 'Actions',
+            align: 'right' as const,
+            cell: (v: PackVersion) =>
+              v.state === 'published' ? (
+                <Button
+                  variant="secondary"
+                  aria-label={`Withdraw version ${v.version}`}
+                  onClick={() => {
+                    onWithdraw(v.version)
+                  }}
+                >
+                  Withdraw version
+                </Button>
+              ) : null,
+          },
+        ]
+      : []),
+  ]
 }
 
 /**
@@ -72,18 +107,14 @@ export function VersionsSection({ projectId, packTitle, slug, owner }: { project
         {versions.data.length === 0 ? (
           <p className="text-sm text-muted-foreground">Not published yet. {owner ? 'Publish the first version below.' : 'Only project Owners publish.'}</p>
         ) : (
-          <ol aria-label="Versions" className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
-            {versions.data.map((v) => (
-              <VersionItem
-                key={v.id}
-                version={v}
-                owner={owner}
-                onWithdraw={() => {
-                  setConfirming(v.version)
-                }}
-              />
-            ))}
-          </ol>
+          <DataTable
+            caption="Versions"
+            rows={versions.data}
+            rowKey={(v) => v.id}
+            columns={versionColumns(owner, (version) => {
+              setConfirming(version)
+            })}
+          />
         )}
         {owner && <PublishForm projectId={projectId} packTitle={packTitle} slug={slug} versions={versions.data} />}
       </div>

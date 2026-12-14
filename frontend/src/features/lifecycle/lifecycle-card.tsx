@@ -104,7 +104,7 @@ export function LifecycleCard({
   }
 
   return (
-    <section aria-labelledby="lifecycle-title" className={cn(panelClass, 'relative overflow-hidden p-5')}>
+    <section aria-labelledby="lifecycle-title" className={cn(panelClass, 'relative overflow-hidden p-4')}>
       <div aria-hidden data-slot="lifecycle-accent" className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-signal" />
       <div className="relative flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-1">

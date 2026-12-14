@@ -85,7 +85,7 @@ export function AppWorkspacesSection({ appId }: { appId: string }) {
   }
 
   return (
-    <section aria-labelledby="app-workspaces-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+    <section aria-labelledby="app-workspaces-title" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
       <h2 id="app-workspaces-title" ref={headingRef} tabIndex={-1} className="text-lg">
         Workspaces
       </h2>

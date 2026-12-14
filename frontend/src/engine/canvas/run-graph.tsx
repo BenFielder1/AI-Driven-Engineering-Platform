@@ -199,7 +199,7 @@ export function DefinitionGraphView({ pipelineId, hash, title }: { pipelineId: s
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold">Graph</h4>
+        <h4 className="label text-muted-foreground">Graph</h4>
         <ViewToggle mode={mode} onChange={setMode} />
       </div>
       <GraphBody query={graph} runData={null} mode={mode} pickable={false} title={`${title} graph`} />

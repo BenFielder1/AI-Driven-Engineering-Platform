@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 
+import { DataTable, type DataTableColumn } from '../../components/shared/data-table'
 import { Button } from '../../components/ui/button'
 import { DetailSheet } from '../../components/ui/modal-dialog'
 import { Pagination } from '../../components/ui/pagination'
@@ -23,8 +24,6 @@ import { isUnfinished } from './run-format'
 import { checkpointLabel, useReleaseVersionNames } from '../versions/version-label'
 import { useRun, useRuns, type AgentRun } from './runs-api'
 import type { RunsSearch } from './runs-search'
-import { panelClass } from '../../components/shared/panel-class'
-import { cn } from '../../lib/utils'
 
 interface RunsPageProps {
   search: RunsSearch
@@ -44,106 +43,59 @@ function runVersion(run: AgentRun, versionName: string | undefined): string {
   return versionName ?? '—'
 }
 
-function RunRow({ run, onOpen, versionName }: { run: AgentRun; onOpen: () => void; versionName: string | undefined }) {
-  const unfinished = isUnfinished(run)
-  return (
-    <tr className="border-b border-border last:border-b-0">
-      <th scope="row" className="px-3 py-2 text-left font-medium">
+/**
+ * FR-23, FR-564: the runs as the shared table from 768 px (stacked rows below), newest first as the API pages them. The
+ * agent cell opens the detail drawer; every other field is in the drawer too.
+ */
+function RunsTable({ projectId, runs, onOpen }: { projectId: string; runs: AgentRun[]; onOpen: (run: AgentRun) => void }) {
+  const versionName = useReleaseVersionNames(projectId)
+  const done = (run: AgentRun) => !isUnfinished(run)
+  const columns: DataTableColumn<AgentRun>[] = [
+    {
+      key: 'agent',
+      header: 'Agent',
+      primary: true,
+      cell: (run) => (
         <button
           type="button"
-          onClick={onOpen}
+          onClick={() => {
+            onOpen(run)
+          }}
           aria-label={`${agentKindLabels[run.agent]} run, started ${formatDateTime(run.createdAt)}`}
-          className="min-h-8 text-left text-primary underline underline-offset-4"
+          className="min-h-8 text-left font-medium text-primary underline underline-offset-4"
         >
           {agentKindLabels[run.agent]}
         </button>
-      </th>
-      <td className="px-3 py-2">{specialistText(run.agentKey, run.legacyAgentKey) ?? '—'}</td>
-      <td className="px-3 py-2">
-        <code className="text-xs">{run.model}</code>
-      </td>
-      <td className="px-3 py-2">{llmProviderLabels[run.provider]}</td>
-      <td className="px-3 py-2">{run.credentialLabel ?? '—'}</td>
-      <td className="px-3 py-2 whitespace-nowrap" data-testid="run-version">
-        {runVersion(run, versionName)}
-      </td>
-      <td className="px-3 py-2 text-right tabular-nums">
-        {unfinished ? '—' : `${formatNumber(run.inputTokens)} / ${formatNumber(run.outputTokens)}`}
-      </td>
-      <td className="px-3 py-2 text-right tabular-nums">{formatNumber(run.toolCallCount)}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{unfinished ? '—' : formatCost(run.costEstimate)}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{unfinished ? 'Running…' : formatDuration(run.durationMs)}</td>
-      <td className="px-3 py-2">
-        <RunStatusBadge status={run.status} />
-      </td>
-      <td className="py-2">
-        <RelativeTime iso={run.createdAt} />
-      </td>
-    </tr>
-  )
-}
-
-function RunsTable({ projectId, runs, onOpen }: { projectId: string; runs: AgentRun[]; onOpen: (run: AgentRun) => void }) {
-  const head = 'px-3 py-2 font-medium'
-  const versionName = useReleaseVersionNames(projectId)
+      ),
+    },
+    { key: 'specialist', header: 'Specialist', cell: (run) => specialistText(run.agentKey, run.legacyAgentKey) ?? '—' },
+    { key: 'model', header: 'Model', cell: (run) => <code className="text-xs">{run.model}</code> },
+    { key: 'provider', header: 'Provider', cell: (run) => llmProviderLabels[run.provider] },
+    { key: 'credential', header: 'Credential', cell: (run) => run.credentialLabel ?? '—' },
+    {
+      key: 'version',
+      header: 'Version',
+      cell: (run) => <span data-testid="run-version">{runVersion(run, versionName(run.releaseVersionId))}</span>,
+    },
+    {
+      key: 'tokens',
+      header: 'Tokens in / out',
+      numeric: true,
+      cell: (run) => (done(run) ? `${formatNumber(run.inputTokens)} / ${formatNumber(run.outputTokens)}` : '—'),
+    },
+    { key: 'tools', header: 'Tool calls', numeric: true, cell: (run) => formatNumber(run.toolCallCount) },
+    { key: 'cost', header: 'Est. cost', numeric: true, cell: (run) => (done(run) ? formatCost(run.costEstimate) : '—') },
+    { key: 'duration', header: 'Duration', numeric: true, cell: (run) => (done(run) ? formatDuration(run.durationMs) : 'Running…') },
+    { key: 'status', header: 'Status', cell: (run) => <RunStatusBadge status={run.status} /> },
+    { key: 'started', header: 'Started', cell: (run) => <RelativeTime iso={run.createdAt} /> },
+  ]
   return (
-    <div className={cn(panelClass, 'overflow-x-auto')}>
-      <table className="w-full min-w-[70rem] border-collapse text-sm">
-        <caption className="sr-only">Agent runs, newest first. Open a run to see all its details.</caption>
-        <thead>
-          <tr className="border-b border-border/60 text-left text-xs text-muted-foreground">
-            <th scope="col" className={head}>
-              Agent
-            </th>
-            <th scope="col" className={head}>
-              Specialist
-            </th>
-            <th scope="col" className={head}>
-              Model
-            </th>
-            <th scope="col" className={head}>
-              Provider
-            </th>
-            <th scope="col" className={head}>
-              Credential
-            </th>
-            <th scope="col" className={head}>
-              Version
-            </th>
-            <th scope="col" className={`${head} text-right`}>
-              Tokens in / out
-            </th>
-            <th scope="col" className={`${head} text-right`}>
-              Tool calls
-            </th>
-            <th scope="col" className={`${head} text-right`}>
-              Est. cost
-            </th>
-            <th scope="col" className={`${head} text-right`}>
-              Duration
-            </th>
-            <th scope="col" className={head}>
-              Status
-            </th>
-            <th scope="col" className="px-3 py-2 font-medium">
-              Started
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((run) => (
-            <RunRow
-              key={run.id}
-              run={run}
-              versionName={versionName(run.releaseVersionId)}
-              onOpen={() => {
-                onOpen(run)
-              }}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      caption="Agent runs, newest first. Open a run to see all its details."
+      rows={runs}
+      rowKey={(run) => run.id}
+      columns={columns}
+    />
   )
 }
 

@@ -16,7 +16,7 @@ export function CommitCreditPreference({ user }: { user: User }) {
   const hintId = `${id}-hint`
 
   return (
-    <section aria-labelledby={`${id}-title`} className={cn(panelClass, 'p-5')}>
+    <section aria-labelledby={`${id}-title`} className={cn(panelClass, 'p-4')}>
       <h2 id={`${id}-title`} className="mb-2 text-lg">
         Commit credit
       </h2>

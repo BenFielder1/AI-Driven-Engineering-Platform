@@ -321,7 +321,7 @@ export function GitLabConnectionSection({
   }
 
   return (
-    <section aria-labelledby="gitlab-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-5')}>
+    <section aria-labelledby="gitlab-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <div>
         <h3 id="gitlab-connection-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-lg outline-none">
           <GitLabLogo className="size-5" />

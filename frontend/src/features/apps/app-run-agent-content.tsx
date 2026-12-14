@@ -20,7 +20,7 @@ export const isPackContentHidden = (item: TimelineItem) =>
 function TextOrHidden({ label, text, hidden }: { label: string; text: string | null | undefined; hidden: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <h4 className="text-sm font-semibold">{label}</h4>
+      <h4 className="label text-muted-foreground">{label}</h4>
       {hidden ? (
         <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground" data-testid="pack-content-hidden">
           {HIDDEN_PACK_CONTENT}

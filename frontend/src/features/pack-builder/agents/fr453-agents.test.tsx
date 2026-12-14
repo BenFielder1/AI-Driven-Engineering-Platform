@@ -23,7 +23,8 @@ describe('FR-453: agents', ROUTE_TESTS, () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Agents' })).toBeInTheDocument()
     const list = await screen.findByRole('list', { name: 'Agents' })
     expect(within(list).getByRole('link', { name: 'Writer' })).toHaveAttribute('href', `/engine/${project.id}/agents/writer`)
-    expect(list).toHaveTextContent('prompt version 3')
+    // FR-569: the agents are role cards, so the prompt version reads "Prompt version v3" (was "prompt version 3").
+    expect(list).toHaveTextContent(/Prompt version\s*v3/)
     expect(screen.getByRole('link', { name: 'New agent' })).toHaveAttribute('href', `/engine/${project.id}/agents?new=1`)
     expect(screen.getByRole('button', { name: 'Upload an agent' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Engine project sections' })

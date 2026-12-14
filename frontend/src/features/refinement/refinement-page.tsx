@@ -137,13 +137,13 @@ function RoundStatus({ projectId, round }: { projectId: string; round: Refinemen
 
       {round.feedback && (
         <div className="flex flex-col gap-1">
-          <h4 className="text-sm font-semibold">Feedback given to the agent</h4>
+          <h4 className="label text-muted-foreground">Feedback given to the agent</h4>
           <p className="text-sm whitespace-pre-wrap break-words">{round.feedback}</p>
         </div>
       )}
       {round.answers.length > 0 && (
         <div className="flex flex-col gap-1">
-          <h4 className="text-sm font-semibold">Answers sent with this round</h4>
+          <h4 className="label text-muted-foreground">Answers sent with this round</h4>
           <AnswerList answers={round.answers} />
         </div>
       )}
@@ -208,19 +208,19 @@ function RoundHistory({ projectId, rounds }: { projectId: string; rounds: Refine
                 )}
                 {r.feedback && (
                   <div className="flex flex-col gap-1">
-                    <h4 className="text-sm font-semibold">Feedback given to the agent</h4>
+                    <h4 className="label text-muted-foreground">Feedback given to the agent</h4>
                     <p className="text-sm whitespace-pre-wrap break-words">{r.feedback}</p>
                   </div>
                 )}
                 {r.answers.length > 0 && (
                   <div className="flex flex-col gap-1">
-                    <h4 className="text-sm font-semibold">Answers sent with this round</h4>
+                    <h4 className="label text-muted-foreground">Answers sent with this round</h4>
                     <AnswerList answers={r.answers} />
                   </div>
                 )}
                 {r.questions.length > 0 ? (
                   <div className="flex flex-col gap-1">
-                    <h4 className="text-sm font-semibold">Clarifying questions it asked</h4>
+                    <h4 className="label text-muted-foreground">Clarifying questions it asked</h4>
                     <QuestionList questions={r.questions} />
                   </div>
                 ) : (

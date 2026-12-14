@@ -28,7 +28,7 @@ export function SetupChecklist({ user }: { user: User }) {
   )
 
   return (
-    <section aria-labelledby={headingId} data-testid="setup-checklist" className={cn(panelClass, 'p-5')}>
+    <section aria-labelledby={headingId} data-testid="setup-checklist" className={cn(panelClass, 'p-4')}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id={headingId} className="text-lg">

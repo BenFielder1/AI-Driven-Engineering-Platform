@@ -19,6 +19,7 @@ import { ProjectArtifactsSection } from '../project-artifacts/project-artifacts-
 import { canDecideGates, canManageTriggers, canStartRuns, noAccess, type PipelineAccess } from '../run-control/access'
 import { canSubmitInput, StartRunAction, SubmitInputAction } from '../run-control/run-control-actions'
 import { TriggersSection } from '../triggers/triggers-section'
+import { RunAgents } from '../components/run-agents'
 import { RunArtifacts } from '../components/run-artifacts'
 import { RunTimeline } from '../components/run-timeline'
 import { StageList } from '../components/stage-list'
@@ -157,6 +158,10 @@ function RunDetail({
             ) : (
               <StageList stages={stages.data} definition={definition.data} />
             )}
+          </Section>
+          {/* FR-569: a role card per agent, marked Working or Waiting while its stage is active. */}
+          <Section id="pipeline-agents" title="Agents">
+            <RunAgents runId={run.id} definition={definition.data} stages={stages.data} gates={gates.data} canAct={gateCanAct} />
           </Section>
           <Section id="pipeline-artifacts" title="Artifacts">
             <RunArtifacts runId={run.id} definition={definition.data} />

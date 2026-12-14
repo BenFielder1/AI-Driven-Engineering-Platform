@@ -20,7 +20,8 @@ import {
 /**
  * NFR-A11Y fixture: one user with a Fake Vercel connection and a released strict-mode project (Fake + Local + Fake
  * deployments, so the deployment pages have preview and production rows: NFR-A11Y2), and a second project whose project
- * request has two versions (for the diff view). Runs once per test run, before the a11y project.
+ * request has two versions (for the diff view), and an engine project on the coach pack with one run (1.0.0 M116). Runs
+ * once per test run, before the a11y project.
  */
 setup('a11y fixture: a released project and a two-version project request', async ({ browser }) => {
   setup.setTimeout(14 * 60_000)
@@ -61,6 +62,22 @@ setup('a11y fixture: a released project and a two-version project request', asyn
   const draft = await saveRailwayProfileViaApi(context, approvedProject.id, await waitForProfileDraft(context, approvedProject.id))
   await approveProfileViaApi(context, approvedProject.id, draft)
 
+  // FR-564, FR-574 (1.0.0 M116): an engine project on the official coach pack (FR-441) with a locked athlete profile and
+  // one run (FR-362), as CoachPackTests starts it. Under the Fake LLM the run goes as far as the fake's output allows;
+  // any state gives the run page its header, graph, timeline, agents and artefacts to check.
+  const engine = await apiJson<{ id: string }>(context, 'POST', '/api/engine-projects', {
+    name: `E2E Accessibility engine ${stamp}`,
+    source: { type: 'official', packId: 'coach' },
+  })
+  const profilePath = `/api/projects/${engine.id}/pipelines/impulse-coach/artifacts/athlete_profile/versions`
+  const profile = await apiJson<{ version: number }>(context, 'POST', profilePath, { content: { name: 'Sam', baselineWeeklyKm: 45 } })
+  await apiJson(context, 'POST', `${profilePath}/${String(profile.version)}/lock`)
+  const engineRun = await apiJson<{ id: string }>(context, 'POST', `/api/projects/${engine.id}/pipeline-runs`, {
+    pipelineId: 'impulse-coach',
+    approvalMode: 'strict',
+    inputs: { session_log: { sessions: [{ date: '2026-11-17', type: 'intervals', intensity: 'hard', distanceKm: 10 }] } },
+  })
+
   const fixture: A11yFixture = {
     storageState: await context.storageState(),
     projectId: project.id,
@@ -68,6 +85,8 @@ setup('a11y fixture: a released project and a two-version project request', asyn
     stackProjectId: stackProject.id,
     analysisInputProjectId: inputProject.id,
     analysisApprovedProjectId: approvedProject.id,
+    engineProjectId: engine.id,
+    engineRunId: engineRun.id,
   }
   mkdirSync(dirname(A11Y_FIXTURE), { recursive: true })
   writeFileSync(A11Y_FIXTURE, JSON.stringify(fixture))

@@ -97,7 +97,7 @@ function PreferencesForm({ preferences }: { preferences: NotificationPreferences
 export function NotificationPreferencesSection() {
   const preferences = useNotificationPreferences()
   return (
-    <section aria-labelledby="notification-prefs-title" className={cn(panelClass, 'p-5')}>
+    <section aria-labelledby="notification-prefs-title" className={cn(panelClass, 'p-4')}>
       <h2 id="notification-prefs-title" className="text-lg">
         Notification preferences
       </h2>

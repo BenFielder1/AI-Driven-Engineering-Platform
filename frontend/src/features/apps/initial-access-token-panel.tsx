@@ -40,7 +40,7 @@ export function InitialAccessTokenPanel({ className }: { className?: string }) {
   }
 
   return (
-    <section aria-labelledby="iat-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6', className)}>
+    <section aria-labelledby="iat-title" className={cn(panelClass, 'flex flex-col gap-3 p-4', className)}>
       <h2 id="iat-title" className="text-lg">
         Register apps from code
       </h2>

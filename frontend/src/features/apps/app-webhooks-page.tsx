@@ -168,7 +168,7 @@ function WebhooksSection({ appId }: { appId: string }) {
           }}
         />
       )}
-      <section aria-labelledby="app-webhooks-title" className={cn(panelClass, 'flex flex-col gap-2 p-4 sm:p-6')}>
+      <section aria-labelledby="app-webhooks-title" className={cn(panelClass, 'flex flex-col gap-2 p-4')}>
         <h2 id="app-webhooks-title" ref={headingRef} tabIndex={-1} className="text-lg outline-none focus-visible:ring-2">
           Webhooks
         </h2>
@@ -186,7 +186,7 @@ function WebhooksSection({ appId }: { appId: string }) {
       </section>
 
       {webhooks.isSuccess && (
-        <section aria-labelledby="app-webhook-add-title" className={cn(panelClass, 'flex flex-col gap-4 p-4 sm:p-6')}>
+        <section aria-labelledby="app-webhook-add-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
           <h2 id="app-webhook-add-title" className="text-lg">
             Add a webhook
           </h2>

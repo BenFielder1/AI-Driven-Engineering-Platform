@@ -73,7 +73,7 @@ function ConnectedView({ connection, onDisconnect }: { connection: GitHubConnect
       </div>
 
       <div>
-        <h4 className="mb-2 text-sm font-semibold">Where Tevrin is installed</h4>
+        <h4 className="label mb-2 text-muted-foreground">Where Tevrin is installed</h4>
         {connection.installations.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             The Tevrin GitHub App isn&apos;t installed on any account you can access yet. Install it to pick repositories.
@@ -218,7 +218,7 @@ export function GitHubConnectionSection({
   }
 
   return (
-    <section aria-labelledby="github-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-5')}>
+    <section aria-labelledby="github-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <div>
         <h3 id="github-connection-title" ref={headingRef} tabIndex={-1} className="text-lg outline-none">
           GitHub

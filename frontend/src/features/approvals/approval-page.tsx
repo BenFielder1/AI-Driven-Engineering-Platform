@@ -279,7 +279,7 @@ export function ApprovalPage({ token }: { token: string }) {
     content = (
       <>
         <PageHeader title={`${approvalDecisionLabels[view.decision]} ${gateTypeLabels[view.gateType].toLowerCase()}?`} />
-        <section aria-label="Approval summary" className={cn(panelClass, 'p-5')}>
+        <section aria-label="Approval summary" className={cn(panelClass, 'p-4')}>
           <Summary view={view} />
         </section>
         <ConfirmForm token={token} view={view} onDone={setResult} />

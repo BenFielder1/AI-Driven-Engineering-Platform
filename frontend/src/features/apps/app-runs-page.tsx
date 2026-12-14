@@ -56,7 +56,7 @@ function RunsSection({ appId, filters }: { appId: string; filters: AppRunFilters
   const filtered = hasFilters(filters)
 
   return (
-    <section aria-labelledby="app-runs-title" className={cn(panelClass, 'flex flex-col gap-4 p-4 sm:p-6')}>
+    <section aria-labelledby="app-runs-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <h2 id="app-runs-title" className="text-lg">
         Runs
       </h2>

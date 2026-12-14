@@ -177,7 +177,7 @@ export function NewEngineProjectPage({ initialSource = 'blank' }: { initialSourc
           void handleSubmit(onValid)(e)
         }}
         aria-label="New engine project"
-        className={cn(panelClass, 'flex max-w-2xl flex-col gap-5 p-4 sm:p-6')}
+        className={cn(panelClass, 'flex max-w-2xl flex-col gap-5 p-4')}
       >
         <ErrorSummary title="We couldn't create the engine project" errors={summary} />
         <TextField

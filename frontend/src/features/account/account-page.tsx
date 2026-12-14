@@ -31,7 +31,7 @@ export function AccountPage({ githubError }: { githubError?: { reason?: string }
         </Alert>
       )}
 
-      <section aria-labelledby="profile-title" className={cn(panelClass, 'p-5')}>
+      <section aria-labelledby="profile-title" className={cn(panelClass, 'p-4')}>
         <h2 id="profile-title" className="mb-4 text-lg">
           Profile
         </h2>
@@ -50,7 +50,7 @@ export function AccountPage({ githubError }: { githubError?: { reason?: string }
 
       <EmailVerificationSection user={user} />
 
-      <section aria-labelledby="github-title" className={cn(panelClass, 'p-5')}>
+      <section aria-labelledby="github-title" className={cn(panelClass, 'p-4')}>
         <h2 id="github-title" className="mb-2 text-lg">
           GitHub
         </h2>

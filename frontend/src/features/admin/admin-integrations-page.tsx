@@ -51,7 +51,7 @@ function LlmSystemKeysPanel() {
     )
   }
   return (
-    <section aria-labelledby="admin-llm-keys-title" className={cn(panelClass, 'flex flex-col gap-3 p-5')}>
+    <section aria-labelledby="admin-llm-keys-title" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
       <h3 id="admin-llm-keys-title" className="text-lg">
         LLM system keys
       </h3>

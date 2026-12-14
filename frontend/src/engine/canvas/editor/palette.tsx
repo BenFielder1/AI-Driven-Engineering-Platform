@@ -3,6 +3,7 @@ import type { DragEvent } from 'react'
 import { cn } from '../../../lib/utils'
 import { nodeTypeLabels, nodeTypes, PALETTE_MIME, type CanvasNodeData, type CanvasNodeType, type PalettePayload } from './canvas-document'
 import type { EditorAction } from './canvas-history'
+import type { AgentRole } from '../../components/agent-roles'
 
 /** A pack component the palette offers (FR-461: the pack's agents, flows and artefact templates). */
 export interface CatalogItem {
@@ -21,9 +22,13 @@ export interface CatalogRule extends CatalogItem {
   type: CatalogRuleType
   link: { to: string; params: Readonly<Record<string, string>> }
 }
+/** FR-569: an agent, with its role card's data when the host has it (the inspector shows the card). */
+export interface CatalogAgent extends CatalogItem {
+  role?: AgentRole
+}
 /** What the host pack has, for the palette and the inspector's choices. Pack-agnostic: the host fills it. */
 export interface CanvasCatalog {
-  agents: CatalogItem[]
+  agents: CatalogAgent[]
   artifacts: CatalogItem[]
   flows: CatalogFlow[]
   /**
@@ -87,7 +92,7 @@ export function Palette({ catalog, dispatch }: { catalog: CanvasCatalog; dispatc
   }
   return (
     <nav aria-label="Palette" className="flex flex-col gap-3">
-      <h3 className="text-sm font-semibold">Palette</h3>
+      <h3 className="label text-muted-foreground">Palette</h3>
       {groups
         .filter((g) => g.entries.length > 0)
         .map((g) => (

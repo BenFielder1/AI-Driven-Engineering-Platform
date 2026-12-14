@@ -112,7 +112,7 @@ function ConfiguredApp({ app }: { app: AdminGitHubApp }) {
         </Row>
       </dl>
       <div>
-        <h4 className="mb-2 text-sm font-semibold">Permissions</h4>
+        <h4 className="label mb-2 text-muted-foreground">Permissions</h4>
         <PermissionList permissions={app.permissions} label="GitHub App permissions" />
       </div>
       {app.pagesPermission === 'missing' && (
@@ -306,7 +306,7 @@ export function GitHubAppPanel({ callback }: { callback?: 'configured' | 'failed
     )
   }
   return (
-    <section aria-labelledby="admin-github-app-title" className={cn(panelClass, 'flex flex-col gap-4 p-5')}>
+    <section aria-labelledby="admin-github-app-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <h3 id="admin-github-app-title" className="text-lg">
         GitHub App
       </h3>

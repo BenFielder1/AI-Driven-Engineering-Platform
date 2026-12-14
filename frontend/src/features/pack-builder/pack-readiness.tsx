@@ -68,7 +68,7 @@ export function PackReadiness({ projectId, readiness }: { projectId: string; rea
   const items = readinessItems(readiness)
   return (
     <section aria-labelledby="pack-readiness-title" className="flex flex-col gap-2">
-      <h3 id="pack-readiness-title" className="text-sm font-semibold">
+      <h3 id="pack-readiness-title" className="label text-muted-foreground">
         Readiness
       </h3>
       <ul aria-label="Pack status" className="flex flex-wrap gap-2">

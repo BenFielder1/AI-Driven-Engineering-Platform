@@ -17,7 +17,7 @@ export function AppLlmStatus({ appId }: { appId: string }) {
   const set = binding.isSuccess && hasBinding(binding.data)
   const reason = binding.isSuccess ? unusableReason(binding.data) : null
   return (
-    <section aria-labelledby="app-llm-status-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+    <section aria-labelledby="app-llm-status-title" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
       <h2 id="app-llm-status-title" className="text-lg">
         LLM
       </h2>
