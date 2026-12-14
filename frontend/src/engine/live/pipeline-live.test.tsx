@@ -49,7 +49,8 @@ describe('FR-304: live pipeline messages', ROUTE_TESTS, () => {
     Object.assign(stored.run, { status: 'completed', packStatus: 'published' })
     live.latest.emitPipeline({ type: 'pipelineRunUpdated', run: { ...stored.run } })
     await waitFor(() => {
-      expect(within(screen.getByTestId('run-summary')).getByText('Completed')).toBeInTheDocument()
+      // FR-565 (§4.127): a completed run reads "Done".
+      expect(within(screen.getByTestId('run-summary')).getByText('Done')).toBeInTheDocument()
     })
   })
 
@@ -59,12 +60,13 @@ describe('FR-304: live pipeline messages', ROUTE_TESTS, () => {
     const other = seedEngineProject('fixture', { name: 'Other' })
     const stored = seedFixtureRun(project)
     const { live } = await renderRoute(runsPath(project.id))
-    await within(await screen.findByTestId('run-summary')).findByText('Waiting on a gate')
+    // FR-565 (§4.127): the signed-in Owner can decide the gate, so the run reads "Waiting for you".
+    await within(await screen.findByTestId('run-summary')).findByText('Waiting for you')
     await waitFor(() => {
       expect(liveJoins(live, project.id)).toBe(1)
     })
     live.latest.emitPipeline({ type: 'pipelineRunUpdated', run: { ...stored.run, projectId: other.id, status: 'failed' } })
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(within(screen.getByTestId('run-summary')).getByText('Waiting on a gate')).toBeInTheDocument()
+    expect(within(screen.getByTestId('run-summary')).getByText('Waiting for you')).toBeInTheDocument()
   })
 })

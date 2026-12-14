@@ -61,7 +61,8 @@ export function GateInbox({ links, decisionCopy, cannotDecideNote, onDecided }: 
   } else if (items.length === 0) {
     body = (
       <div ref={emptyRef} tabIndex={-1} className="focus:outline-none" data-testid="gate-inbox-empty">
-        <EmptyState title="No gates waiting for you" />
+        {/* FR-573: the pending mark and one sentence. */}
+        <EmptyState title="Nothing needs you right now" />
       </div>
     )
   } else {

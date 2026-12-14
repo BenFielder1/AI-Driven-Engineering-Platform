@@ -64,6 +64,16 @@ export function submitLabel(inputs: readonly ArtifactDefinition[], artifacts: re
   return missing.length === 1 && missing[0] ? missing[0].title : 'Submit input'
 }
 
+/**
+ * FR-362: whether this viewer may submit the input the run waits for (Contributor and up, engine-controlled, with an
+ * input artifact). A host-controlled pipeline (the SDLC) takes input from its own pages: the API answers 409
+ * RUN_CONTROLLED_BY_HOST. FR-565 reads it as "can act" on a run waiting on input.
+ */
+export function canSubmitInput(run: PipelineRun, definition: PipelineDefinition | undefined, access: PipelineAccess): boolean {
+  const hasInputs = definition?.artifacts.some((a) => a.input === true) ?? false
+  return run.status === 'waiting_on_input' && definition?.runControl === 'engine' && canStartRuns(access) && hasInputs
+}
+
 /** FR-362: Submit input on an engine-controlled run waiting on input (Contributor and up), with the same editor as Start run. */
 export function SubmitInputAction({
   run,
@@ -75,8 +85,7 @@ export function SubmitInputAction({
   access: PipelineAccess
 }) {
   const inputs = definition?.artifacts.filter((a) => a.input === true) ?? []
-  // A host-controlled pipeline (the SDLC) takes input from its own pages: the API answers 409 RUN_CONTROLLED_BY_HOST.
-  if (run.status !== 'waiting_on_input' || definition?.runControl !== 'engine' || !canStartRuns(access) || inputs.length === 0) {
+  if (!canSubmitInput(run, definition, access)) {
     return null
   }
   return <SubmitInputButton run={run} inputs={inputs} />

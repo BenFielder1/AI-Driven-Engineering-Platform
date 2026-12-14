@@ -2,26 +2,21 @@ import { useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import type { Schemas } from '../../api/client'
-import { Badge, type BadgeTone } from '../../components/ui/badge'
+import { StatusWord } from '../../components/shared/status-badge'
+import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import { EscalationDialog, GateCommentDialog } from '../gates/gate-dialogs'
 import { useGates, type Gate } from '../gates/gates-api'
 import { GateArtifactRef, GateStepRef } from '../gates/pending-gates-panel'
-import { escalationReasonLabels, gateStatusLabels, gateTypeLabels } from '../projects/labels'
+import { escalationReasonLabels, gateTypeLabels } from '../projects/labels'
 import { useProjectAccess } from '../projects/project-context'
+import { gateStatus } from '../../lib/status'
 import { RelativeTime } from '../projects/relative-time'
 import { StageSection } from './stage-section'
 
 type GateType = Schemas['GateType']
 type OpenDialog = { kind: 'approve' | 'reject' | 'escalation'; gate: Gate } | null
-
-const statusTones: Record<Gate['status'], BadgeTone> = {
-  pending: 'info',
-  approved: 'success',
-  rejected: 'danger',
-  cancelled: 'neutral',
-}
 
 /** Decided gates shown per stage (the overview keeps the full history). */
 const RECENT_DECIDED = 5
@@ -82,7 +77,8 @@ export function StageGates({
                 <div className="flex flex-col gap-1 text-sm">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{gateTypeLabels[gate.type]}</span>
-                    <Badge tone="info">Pending</Badge>
+                    {/* FR-565: "Waiting for you" when this viewer decides gates here (Owners). */}
+                    <StatusWord status={gateStatus(gate.status, canDecide)} />
                     {gate.overdue && <Badge tone="warning">Overdue</Badge>}
                   </span>
                   <span className="text-muted-foreground">
@@ -138,7 +134,7 @@ export function StageGates({
             {decided.map((gate) => (
               <li key={gate.id} className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{gateTypeLabels[gate.type]}</span>
-                <Badge tone={statusTones[gate.status]}>{gateStatusLabels[gate.status]}</Badge>
+                <StatusWord status={gateStatus(gate.status)} />
                 {versionOf(gate) && (
                   <span className="font-mono text-xs text-muted-foreground" data-testid="gate-release-version">
                     {versionOf(gate)?.version}

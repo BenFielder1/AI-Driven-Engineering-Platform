@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { Alert } from '../../components/ui/alert'
-import { Badge, type BadgeTone } from '../../components/ui/badge'
+import { StatusWord } from '../../components/shared/status-badge'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { errorMessage, errorReasons } from '../../lib/errors'
@@ -14,7 +14,8 @@ import { stageGates } from '../stages/stage-model'
 import { StageRuns } from '../stages/stage-runs'
 import { useGates } from '../gates/gates-api'
 import type { ArtifactType } from '../artifacts/artifacts-api'
-import { executionRunStatusLabels, phaseLabels } from '../projects/labels'
+import { phaseLabels } from '../projects/labels'
+import { executionStatus } from '../../lib/status'
 import { useProjectAccess } from '../projects/project-context'
 import { useProjectState, type ProjectState } from '../projects/projects-api'
 import {
@@ -30,14 +31,6 @@ import { ExecutionRuns, RunsState, StepRunExtras } from './execution-runs'
 import { ExecutionStepItem } from './execution-steps'
 import { panelClass } from '../../components/shared/panel-class'
 import { cn } from '../../lib/utils'
-
-const runTones: Record<ExecutionRunStatus, BadgeTone> = {
-  idle: 'neutral',
-  running: 'info',
-  paused: 'warning',
-  completed: 'success',
-  blocked: 'danger',
-}
 
 const actionLabels: Record<ExecutionAction, { label: string; pending: string }> = {
   start: { label: 'Start execution', pending: 'Starting…' },
@@ -122,10 +115,13 @@ function ProgressSummary({
   status,
   state,
   current,
+  canAct,
 }: {
   status: ExecutionRunStatus
   state: ProjectState
   current: ExecutionStep | undefined
+  /** FR-565: the viewer decides the blocked step's escalation gate (Owners), so Blocked reads "Waiting for you". */
+  canAct: boolean
 }) {
   const c = state.execution
   return (
@@ -134,7 +130,7 @@ function ProgressSummary({
         <h3 id="execution-progress" className="text-lg">
           Progress
         </h3>
-        <Badge tone={runTones[status]}>{executionRunStatusLabels[status]}</Badge>
+        <StatusWord status={executionStatus(status, canAct)} />
       </div>
       <div aria-live="polite" className="text-sm">
         {current && status === 'paused' ? (
@@ -323,7 +319,7 @@ export function ExecutionPage() {
           )}
         </div>
 
-        {!readOnly && <ProgressSummary status={status} state={s} current={current} />}
+        {!readOnly && <ProgressSummary status={status} state={s} current={current} canAct={can('decideGates')} />}
 
         {!readOnly && <PullRequestSection projectId={project.id} state={s} writer={writer} />}
 

@@ -31,7 +31,7 @@ export function nextDayStart(day: string): string {
   return `${next.toISOString().slice(0, 10)}T00:00:00Z`
 }
 
-/** FR-500: runs per page ("Load more" follows `nextCursor`). */
+/** FR-500: runs per page, per status asked for ("Load more" follows each `nextCursor`). */
 export const APP_RUNS_PAGE_SIZE = 25
 
 export const appRunKeys = {
@@ -55,32 +55,63 @@ export function useOwnsApp(appId: string): { pending: boolean; owns: boolean; er
   }
 }
 
-/** FR-500: GET /api/apps/{appId}/runs, newest first, filtered, cursor-paged (owner). */
+/**
+ * A page's cursor per status the page asks for: one (the filter's, or none), or two when "Running" asks for `running`
+ * and `active` (D-1.0.0-100). `null` is a status's first page; a status that has no more pages is left out.
+ */
+type RunCursors = Partial<Record<AppRunStatus | 'any', string | null>>
+
+/** D-1.0.0-100: the API statuses a filter asks for; "Running" (`running`) matches `active` too. */
+export function statusesFor(status: AppRunStatus | undefined): (AppRunStatus | 'any')[] {
+  return status === undefined ? ['any'] : status === 'running' ? ['running', 'active'] : [status]
+}
+
+/** Each status's first page. */
+function firstPages(status: AppRunStatus | undefined): RunCursors {
+  return Object.fromEntries(statusesFor(status).map((s) => [s, null]))
+}
+
+async function fetchRuns(appId: string, filters: AppRunFilters, status: AppRunStatus | 'any', cursor: string | null, signal: AbortSignal) {
+  return unwrap(
+    await api.GET('/api/apps/{appId}/runs', {
+      params: {
+        path: { appId },
+        query: {
+          limit: APP_RUNS_PAGE_SIZE,
+          ...(filters.workflow ? { workflow: filters.workflow } : {}),
+          ...(filters.subject ? { subject: filters.subject } : {}),
+          ...(status !== 'any' ? { status } : {}),
+          ...(filters.version ? { version: filters.version } : {}),
+          // Whole UTC days: `from` at its start; `to` is exclusive (StartedAt < to), so the start of the next day.
+          ...(filters.from ? { from: `${filters.from}T00:00:00Z` } : {}),
+          ...(filters.to ? { to: nextDayStart(filters.to) } : {}),
+          ...(cursor ? { cursor } : {}),
+        },
+      },
+      signal,
+    }),
+  )
+}
+
+/**
+ * FR-500: GET /api/apps/{appId}/runs, newest first, filtered, cursor-paged (owner). D-1.0.0-100: the "Running" filter
+ * asks for `running` and `active` (the API takes one status) and merges each page's runs newest first.
+ */
 export function useAppRuns(appId: string, filters: AppRunFilters, enabled = true) {
   return useInfiniteQuery({
     queryKey: appRunKeys.runs(appId, filters),
-    queryFn: async ({ pageParam, signal }) =>
-      unwrap(
-        await api.GET('/api/apps/{appId}/runs', {
-          params: {
-            path: { appId },
-            query: {
-              limit: APP_RUNS_PAGE_SIZE,
-              ...(filters.workflow ? { workflow: filters.workflow } : {}),
-              ...(filters.subject ? { subject: filters.subject } : {}),
-              ...(filters.status ? { status: filters.status } : {}),
-              ...(filters.version ? { version: filters.version } : {}),
-              // Whole UTC days: `from` at its start; `to` is exclusive (StartedAt < to), so the start of the next day.
-              ...(filters.from ? { from: `${filters.from}T00:00:00Z` } : {}),
-              ...(filters.to ? { to: nextDayStart(filters.to) } : {}),
-              ...(pageParam ? { cursor: pageParam } : {}),
-            },
-          },
-          signal,
-        }),
-      ),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const wanted = Object.entries(pageParam) as [AppRunStatus | 'any', string | null][]
+      const pages = await Promise.all(wanted.map(async ([status, cursor]) => [status, await fetchRuns(appId, filters, status, cursor, signal)] as const))
+      const items = pages.flatMap(([, page]) => page.items)
+      if (pages.length > 1) {
+        items.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
+      }
+      const next: RunCursors = Object.fromEntries(pages.flatMap(([status, page]) => (page.nextCursor ? [[status, page.nextCursor]] : [])))
+      return { items, next: Object.keys(next).length > 0 ? next : null }
+    },
+    initialPageParam: firstPages(filters.status),
+    getNextPageParam: (last) => last.next ?? undefined,
     enabled,
   })
 }

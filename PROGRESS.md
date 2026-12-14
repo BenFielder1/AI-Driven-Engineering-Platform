@@ -270,7 +270,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 **PR 10: App UI** (`build/tevrin-1.0.0-app-ui`)
 
-- [ ] M114 Shell, status and Home — FR-564–FR-566, FR-573, FR-574
+- [x] M114 Shell, status and Home — FR-564–FR-566, FR-573, FR-574 — (a) `scripts/ci/app-routes.txt` (69 app pages) with `fr574-app-routes.test.ts`; `src/lib/status.ts` with every §4.127 row and worked example as tests, read by `engine/labels.ts`, `node-state.ts` and `LIFECYCLE_STATUS_STYLES`; the filled "Waiting for you" badge (primary on primary-foreground with a hand icon); `canAct` from `inboxCanAct` (no app gates), `runCanAct`, `listRunCanAct` for run lists, and `can('decideGates')` for Build gates and blocked execution; (b) cards with a 1 px border and no shadow, `.label` sidebar headings, the shared table on invites; Home opens with "Waiting for you" (`useWaitingForYou` reads the gate inbox, newest first, up to 5 pages of 200, stopping at 100 actionable) and the Gates count (hidden at 0, 99+); empty states with the pending mark and real actions (`/engine/new?source=official`); one "Running" filter option on app runs (D-1.0.0-100). Decisions: D-1.0.0-100, D-1.0.0-101 (the inputs gap is under Decisions; versions, grants and Build agent runs tables, per-page padding and the axe pass move to M116). Reviewed: 1 Critical (a duplicate type failed lint), 1 Major (run lists used the neutral word for Owners), 5 Minor (paging cap, `/engine/new` client navigation, the merged filter's order recorded in D-1.0.0-100, the inputs gap logged; a hypothetical filter duplicate left) — fixed. `api.json` and the generated client are unchanged
 - [ ] M115 Runs, gates and artefacts — FR-567, FR-568, FR-570–FR-572, FR-575
 - [ ] M116 Builder, apps, marketplace and Build projects — FR-569, FR-564, FR-574
 - [ ] Build PR 10 to `main`, from `main` after PR 9 merges (`agent-app-ui`; no `api.json` change)
@@ -278,6 +278,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 **Release:** M117 (SPEC §12), on Ben's confirmation, after PR 10.
 
 ## Decisions
+- 2026-12-14 — **Gap for 1.1.0 (FR-566, D-1.0.0-101):** Home's "Waiting for you" and the Gates count cover gates only. The API has no list of pending run inputs, so a run waiting on an input the viewer could supply isn't counted. 1.1.0 needs an inputs inbox (or pending inputs in the gate inbox) — Claude — SPEC updated: yes
 - 2026-12-13 — D-1.0.0-88 to D-1.0.0-97 are in SPEC §10 (two interview rounds on Ben's design research: PR 9 widened, PR 10 added, release M117; Q17 open) — Ben and Claude — SPEC updated: yes
 - 2026-12-03 — D-1.0.0-1 to D-1.0.0-54 are in SPEC §10 (three interviews and Ben's answers to the open questions) — Ben and Claude — SPEC updated: yes
 - 2026-12-10 — Ben's additions (Markdown input fix, Build projects, web sign-in through the IdP, the marketing site, the docs) are SPEC §3.10–§3.13, §4.123–§4.125 and D-1.0.0-70 to D-1.0.0-83, planned as PR 7–PR 9 — Ben and Claude — SPEC updated: yes

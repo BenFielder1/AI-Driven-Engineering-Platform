@@ -67,7 +67,8 @@ describe('FR-363: new constructs in the stage list and timeline', ROUTE_TESTS, (
     const bull = within(nth(laneItems, 0))
     expect(bull.getByText('Bull analyst')).toBeInTheDocument()
     expect(bull.getByText('Bull risks')).toBeInTheDocument()
-    expect(await bull.findByText('Active')).toBeInTheDocument()
+    // FR-565 (§4.127): a running lane stage reads "Running".
+    expect(await bull.findByText('Running')).toBeInTheDocument()
     expect(within(nth(laneItems, 1)).getByText('Completed')).toBeInTheDocument()
     first.unmount()
 

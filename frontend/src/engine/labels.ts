@@ -1,5 +1,6 @@
 import type { Schemas } from '../api/client'
-import type { BadgeTone } from '../components/ui/badge'
+import { badgeToneOf, type BadgeTone } from '../components/ui/badge'
+import { agentRunStatus, engineRunStatus, gateStatus, stageStatus, type Status } from '../lib/status'
 import type { GenericRunStatus, MapItemStatus, PipelineDefinition, RunGate, StageState, TimelineKind } from './api/types'
 import { humanise } from './format'
 
@@ -9,39 +10,29 @@ import { humanise } from './format'
  * timeline kinds), which is the same for every pipeline.
  */
 
-export const runStatusLabels: Record<GenericRunStatus, string> = {
-  active: 'Active',
-  running: 'Running',
-  waiting_on_gate: 'Waiting on a gate',
-  waiting_on_input: 'Waiting on an input',
-  completed: 'Completed',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
+const runStatuses = ['active', 'running', 'waiting_on_gate', 'waiting_on_input', 'completed', 'failed', 'cancelled'] as const satisfies readonly GenericRunStatus[]
+const stageStates = ['pending', 'active', 'completed', 'skipped'] as const satisfies readonly StageState[]
+const agentRunStatuses = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const satisfies readonly Schemas['AgentRunStatus'][]
+const gateStatuses = ['pending', 'approved', 'rejected', 'cancelled'] as const satisfies readonly RunGate['status'][]
+
+/** A §4.127 status per value: its word and its tone, for the maps below (FR-565: one vocabulary, in src/lib/status.ts). */
+function wordsOf<K extends string>(keys: readonly K[], status: (key: K) => Status): Record<K, string> {
+  return Object.fromEntries(keys.map((k) => [k, status(k).word])) as Record<K, string>
+}
+function tonesOf<K extends string>(keys: readonly K[], status: (key: K) => Status): Record<K, BadgeTone> {
+  return Object.fromEntries(keys.map((k) => [k, badgeToneOf(status(k).style)])) as Record<K, BadgeTone>
 }
 
-export const runStatusTones: Record<GenericRunStatus, BadgeTone> = {
-  active: 'info',
-  running: 'info',
-  waiting_on_gate: 'warning',
-  waiting_on_input: 'warning',
-  completed: 'success',
-  failed: 'danger',
-  cancelled: 'neutral',
-}
+/**
+ * FR-565: the run, stage, agent-run and gate words and tones, from §4.127 for a viewer who can't act (the neutral
+ * "Waiting for approval" / "Waiting for input"). Where the viewer's ability is known, call `engineRunStatus(status,
+ * canAct)` or `gateStatus(status, canAct)` from src/lib/status.ts instead.
+ */
+export const runStatusLabels: Record<GenericRunStatus, string> = wordsOf(runStatuses, (s) => engineRunStatus(s))
+export const runStatusTones: Record<GenericRunStatus, BadgeTone> = tonesOf(runStatuses, (s) => engineRunStatus(s))
 
-export const stageStateLabels: Record<StageState, string> = {
-  pending: 'Pending',
-  active: 'Active',
-  completed: 'Completed',
-  skipped: 'Skipped',
-}
-
-export const stageStateTones: Record<StageState, BadgeTone> = {
-  pending: 'neutral',
-  active: 'info',
-  completed: 'success',
-  skipped: 'neutral',
-}
+export const stageStateLabels: Record<StageState, string> = wordsOf(stageStates, stageStatus)
+export const stageStateTones: Record<StageState, BadgeTone> = tonesOf(stageStates, stageStatus)
 
 export const timelineKindLabels: Record<TimelineKind, string> = {
   transition: 'Transition',
@@ -52,29 +43,12 @@ export const timelineKindLabels: Record<TimelineKind, string> = {
   artifact_version: 'Artifact version',
 }
 
-export const agentRunStatusLabels: Record<Schemas['AgentRunStatus'], string> = {
-  queued: 'Queued',
-  running: 'Running',
-  succeeded: 'Succeeded',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
-}
+export const agentRunStatusLabels: Record<Schemas['AgentRunStatus'], string> = wordsOf(agentRunStatuses, agentRunStatus)
+export const agentRunStatusTones: Record<Schemas['AgentRunStatus'], BadgeTone> = tonesOf(agentRunStatuses, agentRunStatus)
 
-export const agentRunStatusTones: Record<Schemas['AgentRunStatus'], BadgeTone> = {
-  queued: 'neutral',
-  running: 'info',
-  succeeded: 'success',
-  failed: 'danger',
-  cancelled: 'warning',
-}
+export const gateStatusLabels: Record<RunGate['status'], string> = wordsOf(gateStatuses, (s) => gateStatus(s))
 
-export const gateStatusLabels: Record<RunGate['status'], string> = {
-  pending: 'Pending',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  cancelled: 'Cancelled',
-}
-
+/** FR-565: §4.127 "Not changed": artefact states keep their words. */
 export const artifactStatusLabels: Record<NonNullable<Schemas['ArtifactStatus']>, string> = {
   draft: 'Draft',
   locked: 'Locked',

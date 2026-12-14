@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { StatusWord } from '../../components/shared/status-badge'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { usePipelineDefinition, usePipelineRun } from '../api/hooks'
@@ -7,6 +8,7 @@ import type { GateInboxItem, PipelineDefinition, PipelineSummary } from '../api/
 import { GatePayloadView, knownPayload, PAYLOAD_KINDS, payloadKindLabel } from '../constructs/gate-payload'
 import { formatAge } from '../format'
 import { formatDateTime } from '../../lib/format'
+import { gateStatus } from '../../lib/status'
 import { definitionLabels } from '../labels'
 import { GateDescription } from './gate-description'
 
@@ -38,6 +40,14 @@ export function isStageGate(item: GateInboxItem, definition: PipelineDefinition 
  */
 export function isDecidableHere(item: GateInboxItem, definition: PipelineDefinition | undefined): boolean {
   return isStageGate(item, definition) || knownPayload(item.gate) !== null
+}
+
+/**
+ * FR-565, §4.127 "can act": the viewer's role may decide the gate (`canDecide`, the decision endpoints' rule). An app's
+ * gate is decided by the app through the consumer API, not in the UI, so it never reads "Waiting for you" here.
+ */
+export function inboxCanAct(item: GateInboxItem): boolean {
+  return item.canDecide && item.projectKind !== 'app'
 }
 
 /** The gate's title (from the run, which takes it from the definition), with the definition's fallback. */
@@ -132,6 +142,7 @@ export function GateInboxRow({
           <h2 id={titleId} className="text-base font-semibold">
             {title}
           </h2>
+          <StatusWord status={gateStatus(gate.status, inboxCanAct(item))} />
           {kindLabel && <Badge tone="info">{kindLabel}</Badge>}
           {gate.overdue && <Badge tone="warning">Overdue</Badge>}
         </div>

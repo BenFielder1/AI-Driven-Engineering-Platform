@@ -3,16 +3,17 @@ import { useEffect, useRef, useState } from 'react'
 
 import { api } from '../../api/client'
 import { Alert } from '../../components/ui/alert'
-import { Badge } from '../../components/ui/badge'
+import { StatusWord } from '../../components/shared/status-badge'
 import { Button } from '../../components/ui/button'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { useRunGates } from '../../engine/api/hooks'
 import { engineKeys } from '../../engine/api/keys'
 import type { PipelineRun } from '../../engine/api/types'
-import { gateStatusLabels, type DefinitionLabels } from '../../engine/labels'
+import type { DefinitionLabels } from '../../engine/labels'
 import { Section } from '../../engine/pages/run-states'
 import { errorMessage } from '../../lib/errors'
 import { formatDateTime } from '../../lib/format'
+import { gateStatus } from '../../lib/status'
 import { unwrap } from '../projects/projects-api'
 import { appRunKeys } from './app-runs-api'
 
@@ -115,9 +116,7 @@ export function AppRunGateDecisions({ runId, labels }: { runId: string; labels: 
           <li key={gate.id} className="flex flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0" data-testid="app-run-gate-decision">
             <p className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{labels.gate(gate.id, gate.type)}</span>
-              <Badge tone={gate.status === 'approved' ? 'success' : 'danger'}>
-                {gateStatusLabels[gate.status]}
-              </Badge>
+              <StatusWord status={gateStatus(gate.status)} />
             </p>
             <p className="text-muted-foreground">
               {gate.decidedByActor ? (

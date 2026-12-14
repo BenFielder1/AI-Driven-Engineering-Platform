@@ -3,6 +3,7 @@ import { useId } from 'react'
 
 import { Link } from '../../lib/navigation'
 import { cn } from '../../lib/utils'
+import { useWaitingForYou, waitingCountText } from '../home/waiting-api'
 import { useUnreadCount } from '../notifications/notifications-api'
 import { hrefFor, matchesHref, type NavItem, type NavSection } from './nav-config'
 import type { StageStatus } from './stage-states'
@@ -29,6 +30,34 @@ function UnreadBadge({ mode }: { mode: SidebarMode }) {
     >
       {count > 99 ? '99+' : count}
     </span>
+  )
+}
+
+/**
+ * FR-566: the Gates item's count of what waits for the viewer (the gates they can act on), hidden at 0 and "99+" above
+ * 99. The count is part of the link's accessible name ("Gates, 3 waiting for you").
+ */
+function GatesBadge({ mode }: { mode: SidebarMode }) {
+  const waiting = useWaitingForYou()
+  const count = waiting.data?.count ?? 0
+  if (count === 0) {
+    return null
+  }
+  const text = waitingCountText(count)
+  return (
+    <>
+      <span
+        aria-hidden
+        data-testid="nav-gates-badge"
+        className={cn(
+          'flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-mono text-xs leading-none font-semibold text-primary-foreground',
+          whenCollapsed.corner[mode],
+        )}
+      >
+        {text}
+      </span>
+      <span className="sr-only">, {count > 99 ? 'more than 99' : text} waiting for you</span>
+    </>
   )
 }
 
@@ -113,6 +142,7 @@ function ItemLink({
       <Icon aria-hidden className={cn('size-4 shrink-0', active && 'text-primary')} />
       <span className={cn('min-w-0 flex-1 truncate', whenCollapsed.srOnly[mode])}>{item.label}</span>
       {item.badge === 'unread' && <UnreadBadge mode={mode} />}
+      {item.badge === 'gates' && <GatesBadge mode={mode} />}
       {stage && <StageMarkers status={stage} mode={mode} />}
     </Link>
   )
@@ -192,7 +222,7 @@ function SectionBlock({
     <div className="flex flex-col gap-1" data-section={section.key}>
       <p
         id={labelId}
-        className={cn('px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase', whenCollapsed.srOnly[mode])}
+        className={cn('label px-3 text-muted-foreground', whenCollapsed.srOnly[mode])}
       >
         {section.label}
       </p>

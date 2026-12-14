@@ -1,8 +1,7 @@
-import { Inbox } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { SegmentLoader } from '../brand/segment-indicator'
-import { EmptyState as SharedEmptyState } from '../shared/empty-state'
+import { PendingMark, EmptyState as SharedEmptyState } from '../shared/empty-state'
 import { PageHeader as SharedPageHeader } from '../shared/page-header'
 import { errorMessage, type ErrorContext } from '../../lib/errors'
 import { useDocumentTitle } from '../../lib/use-document-title'
@@ -42,13 +41,14 @@ export function ErrorState({ error, onRetry, title = "Something went wrong", con
   )
 }
 
-/** A compact "nothing here yet" block for sections inside a panel (pages use the shared EmptyState). */
+/**
+ * A compact "nothing here yet" block for sections inside a panel (pages use the shared EmptyState), with the pending
+ * mark (FR-556, FR-573).
+ */
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div data-testid="empty-state-inline" className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-8 text-center">
-      <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Inbox className="size-5" aria-hidden />
-      </span>
+      <PendingMark size={24} />
       <p className="font-medium">{title}</p>
       {children && <div className="text-sm text-muted-foreground">{children}</div>}
     </div>

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { DataTable } from '../../../components/shared/data-table'
 import { Alert } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
@@ -113,30 +114,43 @@ export function InvitesSection({ projectId, isPublic }: { projectId: string; isP
         <p role="status" aria-live="polite" className="text-sm">
           {formatNumber(count)} of {formatNumber(INVITES_MAX)} addresses invited
         </p>
+        {/* FR-564: a table from 768 px, stacked rows below. */}
         {count > 0 && (
-          <ul aria-label="Invited addresses" className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
-            {invites.data.map((invite) => (
-              <li key={invite.email} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-                <div className="min-w-0">
-                  <p className="font-medium break-all">{invite.email}</p>
-                  <p className="text-muted-foreground">
-                    Added <time dateTime={invite.addedAt}>{formatDateTime(invite.addedAt)}</time>
+          <DataTable
+            caption="Invited addresses"
+            rows={invites.data}
+            rowKey={(invite) => invite.email}
+            columns={[
+              { key: 'email', header: 'Email', primary: true, cell: (invite) => <span className="font-medium break-all whitespace-normal">{invite.email}</span> },
+              {
+                key: 'added',
+                header: 'Added',
+                cell: (invite) => (
+                  <span className="text-muted-foreground">
+                    <time dateTime={invite.addedAt}>{formatDateTime(invite.addedAt)}</time>
                     {invite.addedByName && ` by ${invite.addedByName}`}
-                  </p>
-                </div>
-                <Button
-                  variant="ghost"
-                  aria-label={`Remove ${invite.email}`}
-                  data-focus-key={`remove:${invite.email}`}
-                  onClick={() => {
-                    setConfirming(invite.email)
-                  }}
-                >
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
+                  </span>
+                ),
+              },
+              {
+                key: 'remove',
+                header: 'Actions',
+                align: 'right',
+                cell: (invite) => (
+                  <Button
+                    variant="ghost"
+                    aria-label={`Remove ${invite.email}`}
+                    data-focus-key={`remove:${invite.email}`}
+                    onClick={() => {
+                      setConfirming(invite.email)
+                    }}
+                  >
+                    Remove
+                  </Button>
+                ),
+              },
+            ]}
+          />
         )}
         <AddInvitesForm projectId={projectId} count={count} />
       </div>

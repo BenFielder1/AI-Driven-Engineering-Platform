@@ -1,30 +1,27 @@
 import type { CSSProperties } from 'react'
 
-import type { BadgeTone } from '../../components/ui/badge'
+import { badgeToneOf, type BadgeTone } from '../../components/ui/badge'
+import { stageStatus, type GraphNodeStatus } from '../../lib/status'
 import type { DefinitionGraph, GraphEdge, GraphNode, PipelineRun, RunGate, RunStage } from '../api/types'
 import { humanise } from '../format'
 import type { GraphLayout } from './graph-layout'
 
 /** FR-450: the states a node of the run graph shows (the stage table's states and words, plus failed and vetoed from the run). */
-export type NodeRunState = 'pending' | 'active' | 'completed' | 'failed' | 'vetoed' | 'skipped'
+export type NodeRunState = GraphNodeStatus
 
-export const nodeStateLabels: Record<NodeRunState, string> = {
-  pending: 'Pending',
-  active: 'Active',
-  completed: 'Completed',
-  failed: 'Failed',
-  vetoed: 'Vetoed',
-  skipped: 'Skipped',
-}
+const nodeStates = ['pending', 'active', 'completed', 'failed', 'vetoed', 'skipped'] as const satisfies readonly NodeRunState[]
 
-export const nodeStateTones: Record<NodeRunState, BadgeTone> = {
-  pending: 'neutral',
-  active: 'info',
-  completed: 'success',
-  failed: 'danger',
-  vetoed: 'danger',
-  skipped: 'neutral',
-}
+/** FR-565: each node state's §4.127 word and tone (from src/lib/status.ts). */
+export const nodeStateLabels: Record<NodeRunState, string> = Object.fromEntries(
+  nodeStates.map((s) => [s, stageStatus(s).word]),
+) as Record<NodeRunState, string>
+
+export const nodeStateTones: Record<NodeRunState, BadgeTone> = Object.fromEntries(
+  nodeStates.map((s) => [s, badgeToneOf(stageStatus(s).style)]),
+) as Record<NodeRunState, BadgeTone>
+
+/** FR-565: whether a node state pulses (Running). */
+export const nodeStatePulses = (state: NodeRunState) => stageStatus(state).pulse
 
 /** One node's run data: its state, how often its stage was entered, and the title of its pending gate. */
 export interface NodeRunData {

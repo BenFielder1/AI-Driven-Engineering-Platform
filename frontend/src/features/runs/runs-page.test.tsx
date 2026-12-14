@@ -90,13 +90,16 @@ describe('Agent runs page (FR-23)', () => {
     expect(within(spec).getByText('3,412 / 9,876')).toBeInTheDocument()
     expect(within(spec).getByText('$0.211')).toBeInTheDocument()
     expect(within(spec).getByText('48.3 s')).toBeInTheDocument()
-    expect(within(spec).getByText('Succeeded')).toBeInTheDocument()
+    // FR-565 (§4.127): a succeeded agent run reads "Done".
+    expect(within(spec).getByText('Done')).toBeInTheDocument()
 
     expect(within(rowFor('Idea refinement')).getByText('$0.0169')).toBeInTheDocument()
 
     // §11 Q3: nothing streams; a running run just says so, with no partial counts.
     const running = rowFor('Plan generator')
-    expect(within(running).getAllByText('Running…')).toHaveLength(2)
+    // FR-565 (§4.127): the status badge reads "Running"; the duration cell still says "Running…".
+    expect(within(running).getByText('Running…')).toBeInTheDocument()
+    expect(within(running).getByText('Running')).toBeInTheDocument()
     expect(within(running).getByText('Fake (testing)')).toBeInTheDocument()
     // Tokens and cost, plus the empty specialist and credential cells of a base-agent run with no recorded key.
     expect(within(running).getAllByText('—')).toHaveLength(4)
@@ -356,7 +359,8 @@ describe('Agent runs page (FR-23)', () => {
     await waitFor(() => {
       expect(live.latest.joined(project.id)).toBe(1)
     })
-    expect(within(rowFor('Spec generator')).getByText('Running…', { selector: 'span' })).toBeInTheDocument()
+    // FR-565 (§4.127): the status badge reads "Running" and then "Done".
+    expect(within(rowFor('Spec generator')).getByText('Running', { selector: 'span' })).toBeInTheDocument()
 
     const run = project.runs[0]
     if (run) {
@@ -365,7 +369,7 @@ describe('Agent runs page (FR-23)', () => {
     live.latest.emit(projectEvent(project.id, 'run', { type: 'RUN_COMPLETED' }))
 
     await waitFor(() => {
-      expect(within(rowFor('Spec generator')).getByText('Succeeded')).toBeInTheDocument()
+      expect(within(rowFor('Spec generator')).getByText('Done')).toBeInTheDocument()
     })
   })
 })

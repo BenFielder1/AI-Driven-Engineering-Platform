@@ -1,8 +1,10 @@
 'use client'
 
 import { NewEngineProjectPage } from '../../../../features/engine-projects/create/new-engine-project-page'
+import { useSearch } from '../../../../lib/navigation'
 
-/** /engine/new (FR-441): create an engine project from an official pack. */
+/** /engine/new (FR-441): create an engine project. `?source=official` opens with the official pack choice (FR-573). */
 export default function NewEngineProjectRoute() {
-  return <NewEngineProjectPage />
+  const { source } = useSearch((raw) => ({ source: raw.source === 'official' ? ('official' as const) : undefined }))
+  return <NewEngineProjectPage initialSource={source} />
 }

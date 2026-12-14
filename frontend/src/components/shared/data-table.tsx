@@ -249,7 +249,7 @@ export function DataTable<T>({
       ) : (
         <ul className="space-y-2" data-testid="data-table-cards" aria-label={caption} aria-busy={busy || undefined}>
           {visible.map((row) => (
-            <li key={rowKey(row)} className={cn(panelClass, 'p-3')}>
+            <li key={rowKey(row)} className={cn(panelClass, 'p-4')}>
               <div className="min-w-0 truncate text-sm font-medium">{columns[primaryIndex]?.cell(row)}</div>
               <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
                 {columns.map((col, i) =>

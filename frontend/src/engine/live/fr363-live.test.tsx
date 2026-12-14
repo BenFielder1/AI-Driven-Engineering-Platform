@@ -94,7 +94,8 @@ describe('FR-363: live branch and map updates', ROUTE_TESTS, () => {
     const { live, stages } = await openPipeline(project.id, parallel.run.id)
     const lanes = await stages.findByRole('list', { name: 'Lanes of Analysts' })
     const bull = within(within(lanes).getByRole('listitem', { name: 'Branch 1' }))
-    expect(await bull.findByText('Active')).toBeInTheDocument()
+    // FR-565 (§4.127): a running lane stage reads "Running".
+    expect(await bull.findByText('Running')).toBeInTheDocument()
 
     // The server's state changes first (a refetch racing the message then reads the same), then the message arrives.
     const review = parallel.timeline.find((i) => i.kind === 'stage_entered' && i.stageId === 'bull_review')
@@ -116,7 +117,7 @@ describe('FR-363: live branch and map updates', ROUTE_TESTS, () => {
       },
     })
     await waitFor(() => {
-      expect(bull.queryByText('Active')).not.toBeInTheDocument()
+      expect(bull.queryByText('Running')).not.toBeInTheDocument()
     })
     expect(bull.getAllByText('Completed')).toHaveLength(2)
   })

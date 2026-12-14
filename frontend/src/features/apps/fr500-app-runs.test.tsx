@@ -53,7 +53,8 @@ describe('FR-500: an app’s runs and workspaces', () => {
     expect(firstRow.getByRole('link', { name: /^impulse-coach-2/ })).toHaveAttribute('href', `/apps/${app.id}/runs/${newest.id}`)
     expect(firstRow.getByText('coach 1.0.0')).toBeInTheDocument()
     expect(firstRow.getByText('u-17')).toBeInTheDocument()
-    expect(firstRow.getByText('Completed')).toBeInTheDocument()
+    // FR-565 (§4.127): a completed run reads "Done".
+    expect(firstRow.getByText('Done')).toBeInTheDocument()
     expect(firstRow.getByRole('time')).toBeInTheDocument()
 
     await user.click(within(region).getByRole('button', { name: 'Load more' }))

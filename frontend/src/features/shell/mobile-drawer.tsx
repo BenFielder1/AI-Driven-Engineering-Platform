@@ -35,7 +35,7 @@ export function MobileDrawer({
         <SheetHeader className="gap-3 border-b border-sidebar-border p-4 pr-14">
           <SheetTitle asChild>
             <div>
-              <BrandLockup />
+              <BrandLockup size={24} />
               <span className="sr-only">Navigation</span>
             </div>
           </SheetTitle>

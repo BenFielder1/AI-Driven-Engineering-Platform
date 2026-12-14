@@ -1,6 +1,8 @@
 import { Badge } from '../../components/ui/badge'
 import type { GraphNode } from '../api/types'
-import { gateText, nodeKindText, nodeStateLabels, nodeStateTones, type NodeRunData } from './node-state'
+import { StatusWord } from '../../components/shared/status-badge'
+import { stageStatus } from '../../lib/status'
+import { gateText, nodeKindText, nodeStateLabels, type NodeRunData } from './node-state'
 
 const entries = (n: number) => (n === 1 ? 'Entered once' : `Entered ${String(n)} times`)
 
@@ -36,7 +38,8 @@ export function NodeContent({ node, data, compact = false }: { node: GraphNode; 
       </span>
       {(data !== null || gate !== null) && (
         <span className="flex flex-wrap items-center gap-1">
-          {data && <Badge tone={nodeStateTones[data.state]}>{nodeStateLabels[data.state]}</Badge>}
+          {/* FR-565: the §4.127 word and style (Running pulses). */}
+          {data && <StatusWord status={stageStatus(data.state)} />}
           {data && data.iterations > (compact ? 1 : 0) && (
             <span className="text-xs tabular-nums text-muted-foreground" title={entries(data.iterations)}>
               {compact ? `×${String(data.iterations)}` : entries(data.iterations)}

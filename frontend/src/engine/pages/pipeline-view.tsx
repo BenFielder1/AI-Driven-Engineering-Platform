@@ -9,19 +9,20 @@ import { usePipelineDefinition, usePipelineRun, usePipelineRuns, useRunGates, us
 import type { PipelineDefinition, PipelineRun } from '../api/types'
 import { StageFocusProvider } from '../canvas/stage-focus'
 import { PromptComparison } from '../components/prompt-comparison'
-import { RunGates } from '../components/run-gates'
+import { listRunCanAct, RunGates, runCanAct } from '../components/run-gates'
 import { PipelineFeedback } from '../feedback/pipeline-feedback'
 import { OutcomesPanel } from '../outcomes/outcomes-panel'
 import { ProjectArtifactsSection } from '../project-artifacts/project-artifacts-section'
 import { canManageTriggers, noAccess, type PipelineAccess } from '../run-control/access'
-import { StartRunAction, SubmitInputAction } from '../run-control/run-control-actions'
+import { canSubmitInput, StartRunAction, SubmitInputAction } from '../run-control/run-control-actions'
 import { TriggersSection } from '../triggers/triggers-section'
 import { RunArtifacts } from '../components/run-artifacts'
 import { RunSummary } from '../components/run-summary'
 import { RunTimeline } from '../components/run-timeline'
 import { StageList } from '../components/stage-list'
 import { formatDateTime } from '../../lib/format'
-import { definitionLabels, runStatusLabels } from '../labels'
+import { definitionLabels } from '../labels'
+import { engineRunStatus } from '../../lib/status'
 import { usePipelineLive } from '../live/live-bus'
 import { LoadFailure, RunNotFound, Section } from './run-states'
 
@@ -56,8 +57,9 @@ export interface PipelineViewProps {
 const defaultEmptyDescription =
   "A run starts when the project's pipeline does, or with Start run. Its stages, timeline and artifacts show here."
 
-const runOption = (run: PipelineRun) =>
-  `${run.pipelineTitle} · started ${formatDateTime(run.startedAt)} · ${runStatusLabels[run.status]}`
+/** FR-565: the picker's word follows the viewer's project-level "can act" (the run's own page refines it below). */
+const runOption = (run: PipelineRun, access: PipelineAccess) =>
+  `${run.pipelineTitle} · started ${formatDateTime(run.startedAt)} · ${engineRunStatus(run.status, listRunCanAct(run.status, access)).word}`
 
 function RunDetail({
   projectId,
@@ -99,7 +101,11 @@ function RunDetail({
             </div>
           }
         >
-          <RunSummary run={run} definition={definition.data} />
+          <RunSummary
+            run={run}
+            definition={definition.data}
+            canAct={runCanAct(run, gates.data, definition.data, access, canSubmitInput(run, definition.data, access))}
+          />
         </Section>
         {/* FR-446: the run's pending gates, decided here by an Owner. */}
         <RunGates runId={run.id} definition={definition.data} access={access} />
@@ -168,6 +174,8 @@ export function PipelineView({
         headingLevel={3}
         title="No runs yet"
         description={emptyDescription}
+        // FR-573: the empty state starts something real, so Start run sits here while there are no runs.
+        action={<StartRunAction projectId={projectId} access={access} onStarted={onRunChange} />}
       />
     )
   } else if (runId !== undefined && !runs.data.some((r) => r.id === runId)) {
@@ -189,7 +197,7 @@ export function PipelineView({
         >
           {runs.data.map((run) => (
             <option key={run.id} value={run.id}>
-              {runOption(run)}
+              {runOption(run, access)}
             </option>
           ))}
         </SelectField>
@@ -211,7 +219,10 @@ export function PipelineView({
         <h2 id="pipeline-title" className="text-xl">
           {title}
         </h2>
-        <StartRunAction projectId={projectId} access={access} onStarted={onRunChange} />
+        {/* FR-573: one Start run at a time: in the empty state without runs, here once they've loaded (or failed to). */}
+        {!runs.isPending && !(runs.isSuccess && runs.data.length === 0) && (
+          <StartRunAction projectId={projectId} access={access} onStarted={onRunChange} />
+        )}
       </div>
       {body}
       {sections.projectArtifacts !== false && <ProjectArtifactsSection projectId={projectId} access={access} />}

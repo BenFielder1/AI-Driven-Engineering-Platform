@@ -1,16 +1,10 @@
-import { Badge, type BadgeTone } from '../../components/ui/badge'
+import { StatusWord } from '../../components/shared/status-badge'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
-import { escalationDecisionLabels, escalationReasonLabels, gateStatusLabels, gateTypeLabels } from '../projects/labels'
+import { escalationDecisionLabels, escalationReasonLabels, gateTypeLabels } from '../projects/labels'
+import { gateStatus } from '../../lib/status'
 import { RelativeTime } from '../projects/relative-time'
 import { GateArtifactRef, GateStepRef } from './pending-gates-panel'
 import { useGates, type Gate } from './gates-api'
-
-const statusTones: Record<Gate['status'], BadgeTone> = {
-  pending: 'info',
-  approved: 'success',
-  rejected: 'danger',
-  cancelled: 'neutral',
-}
 
 function decisionText(gate: Gate): string | null {
   if (!gate.decision) {
@@ -44,7 +38,7 @@ export function GateHistory({ projectId }: { projectId: string }) {
           <li key={gate.id} className="flex flex-col gap-1 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{gateTypeLabels[gate.type]}</span>
-              <Badge tone={statusTones[gate.status]}>{gateStatusLabels[gate.status]}</Badge>
+              <StatusWord status={gateStatus(gate.status)} />
               {decision && <span>Decision: {decision}</span>}
             </div>
             <span className="text-muted-foreground">

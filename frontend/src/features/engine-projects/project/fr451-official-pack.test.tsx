@@ -88,8 +88,9 @@ describe('FR-451: official packs in engine projects', () => {
     await user.click(within(application).getByRole('button', { name: 'List' }))
     const list = await within(application).findByRole('list', { name: 'Job application graph, in order' })
     expect(within(list).getByText('Scout the posting')).toBeInTheDocument()
-    // Definition only: no run states, and nothing to pick.
-    expect(within(list).queryByText(/^(Pending|Waiting|Active|Completed)$/)).not.toBeInTheDocument()
+    // Definition only: no run states, and nothing to pick. FR-565 (§4.127): the state words are now Not started, Running
+    // and Done (the old words stay in the pattern).
+    expect(within(list).queryByText(/^(Pending|Waiting|Active|Completed|Not started|Running|Done)$/)).not.toBeInTheDocument()
     expect(within(list).queryAllByRole('button')).toEqual([])
   })
 
