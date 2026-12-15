@@ -300,6 +300,7 @@ export default function FlowCanvas({ layout, runData, pickedStageId, onPick, lab
         zoomOnDoubleClick={false}
         preventScrolling={false}
         disableKeyboardA11y
+        attributionPosition="bottom-left"
       >
         <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>

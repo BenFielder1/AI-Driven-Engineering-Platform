@@ -210,6 +210,7 @@ function Flow({ doc, selection, diagnostics, readOnly, dispatch }: EditorFlowPro
         selectionKeyCode={null}
         multiSelectionKeyCode={null}
         disableKeyboardA11y
+        attributionPosition="top-right"
         preventScrolling={false}
         onNodesChange={onNodesChange}
         onNodeDragStop={(_, node) => {
