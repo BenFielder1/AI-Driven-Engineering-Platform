@@ -97,7 +97,7 @@ frontend/   src/app, src/features, src/api/generated (generated) · server.ts ·
 deploy/     k8s/ (Kustomize) · scripts/ · railway/ (ops docs)
 .railway/   Railway infrastructure as code
 .github/    workflows: ci.yml, deploy.yml, docs.yml
-docs/       the docs site, and the specs of each version in docs/0.1.0 to docs/0.9.0
+docs/       the docs site, and the specs of each version in docs/0.1.0 to docs/1.0.0
 examples/   consumer-app: a sample app for the consumer API
 STACK.md · CLAUDE.md
 ```
@@ -118,10 +118,10 @@ STACK.md · CLAUDE.md
 | [Official packs](docs/packs/index.md) | The five ready-made workflows: Impulse coaching, job applications, content studio, forecasting desk and market research desk |
 | [Operations](docs/operations/index.md) | Local Kubernetes, Railway, the auth and consumer hosts, upgrading to 1.0.0, CI |
 | [Reference](docs/reference/index.md) | Configuration, API, consumer API, OAuth, architecture, testing, error codes, repo layout, the retired CLI |
-| [History](docs/history/index.md) | Specs and build logs for versions 0.1.0 to 0.9.0 |
+| [History](docs/history/index.md) | Specs and build logs for versions 0.1.0 to 1.0.0 |
 | [Brand](docs/brand.md) | Logo files, colours, usage rules |
 
-The spec is the source of truth for behaviour: the latest is [`docs/0.9.0/SPEC.md`](docs/0.9.0/SPEC.md), with its build log in [`docs/0.9.0/PROGRESS.md`](docs/0.9.0/PROGRESS.md), and a version in development has a root `SPEC.md` and `PROGRESS.md`. [`CLAUDE.md`](CLAUDE.md) holds the conventions.
+The spec is the source of truth for behaviour: the latest is [`docs/1.0.0/SPEC.md`](docs/1.0.0/SPEC.md), with its build log in [`docs/1.0.0/PROGRESS.md`](docs/1.0.0/PROGRESS.md), and a version in development has a root `SPEC.md` and `PROGRESS.md`. [`CLAUDE.md`](CLAUDE.md) holds the conventions.
 
 ## Licence
 

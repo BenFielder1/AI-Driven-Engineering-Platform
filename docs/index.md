@@ -57,4 +57,4 @@ Agents write artifacts. People approve them at gates. Every state change is logg
 
 ## Source of truth
 
-The spec is the source of truth for behaviour. While 1.0.0 is being built, it is the [`SPEC.md`](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/blob/main/SPEC.md) at the root of the repository, with its build log `PROGRESS.md`. The latest released spec and build log are [0.9.0 SPEC](0.9.0/SPEC.md) and [PROGRESS](0.9.0/PROGRESS.md). Every version is under [History](history/index.md).
+The spec is the source of truth for behaviour. The latest spec and build log are [1.0.0 SPEC](1.0.0/SPEC.md) and [PROGRESS](1.0.0/PROGRESS.md). A version in development has a root `SPEC.md` and `PROGRESS.md`; there is none between versions. Every version is under [History](history/index.md).

@@ -48,11 +48,11 @@ deploy/
 .railway/                   Railway infrastructure as code (railway.ts)
 .github/workflows/          ci.yml, deploy.yml (+ reusable deploy-environment.yml), docs.yml (GitHub Pages)
 docs/                       this site: index, getting-started, guides, operations, reference, history, brand;
-                            plus the frozen docs/0.1.0 ... docs/0.9.0 specs and build logs
+                            plus the frozen docs/0.1.0 ... docs/1.0.0 specs and build logs
 scripts/ci, scripts/perf    generated-file check, gen-consumer-api-docs.mjs (the consumer API reference), E2E seed for CI, perf scripts
 examples/consumer-app/      a no-dependency Node script that runs the integration guide's flow
 docker-compose.yml          dev-loop database only
-SPEC.md, PROGRESS.md        the spec and build log of the version in development (none between versions; the latest are in docs/0.9.0)
+SPEC.md, PROGRESS.md        the spec and build log of the version in development (none between versions; the latest are in docs/1.0.0)
 STACK.md, CLAUDE.md         stack packs and conventions
 ```
 

@@ -2,8 +2,8 @@
 //
 // Usage (from the repo root):  node scripts/ci/check-docs-terms.mjs
 //
-// Current pages are every docs/**/*.md except the frozen version folders (docs/0.*), the 1.0.0 research folder
-// (docs/1.0.0), the history pages (docs/history) and the upgrading pages (docs/operations/upgrading-*.md), which
+// Current pages are every docs/**/*.md except the frozen version folders (docs/0.*), the frozen 1.0.0 folder
+// (docs/1.0.0, which also holds the design research note), the history pages (docs/history) and the upgrading pages (docs/operations/upgrading-*.md), which
 // name the old terms on purpose. A deliberate mention elsewhere goes in scripts/ci/docs-terms-allow.txt.
 //
 // No dependencies: Node only.
