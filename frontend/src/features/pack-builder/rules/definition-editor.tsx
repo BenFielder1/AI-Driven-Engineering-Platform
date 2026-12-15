@@ -169,7 +169,7 @@ export function DefinitionEditor({ id, value, onChange, catalogue, onRetryCatalo
       </div>
       <div className="flex min-w-0 flex-col gap-3">
         <section aria-labelledby={`${id}-help`} className="rounded-lg border border-border p-3">
-          <h3 id={`${id}-help`} className="mb-1 text-sm font-semibold">
+          <h3 id={`${id}-help`} className="label mb-1 text-muted-foreground">
             Help
           </h3>
           {!catalogue && onRetryCatalogue ? (

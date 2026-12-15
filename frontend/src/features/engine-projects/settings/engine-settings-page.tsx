@@ -112,7 +112,7 @@ function EngineSettingsSections({ section }: { section: EngineSettingsSection })
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
       <EngineSettingsNav projectId={project.id} sections={visible} selected={section} />
-      <div className={cn(panelClass, 'min-w-0 flex-1 p-4 sm:p-6')}>{panel}</div>
+      <div className={cn(panelClass, 'min-w-0 flex-1 p-4')}>{panel}</div>
     </div>
   )
 }

@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '../../../components/ui/states'
 import { usePipelineRuns, useRunGates } from '../../../engine/api/hooks'
 import { useScopedPipelines } from '../../../engine/api/pipeline-scope'
 import type { PipelineRun } from '../../../engine/api/types'
+import { listRunCanAct } from '../../../engine/components/run-gates'
 import { RunStatusBadge } from '../../../engine/components/run-summary'
 import { usePipelineLive } from '../../../engine/live/live-bus'
 import { Section } from '../../../engine/pages/run-states'
@@ -106,7 +107,7 @@ function PackCard() {
 }
 
 function LatestRuns({ runs }: { runs: readonly PipelineRun[] }) {
-  const { project } = useEngineProject()
+  const { project, access } = useEngineProject()
   return (
     <Section
       id="engine-latest-runs"
@@ -128,7 +129,8 @@ function LatestRuns({ runs }: { runs: readonly PipelineRun[] }) {
               <Link to={engineRoutes.run} params={{ id: project.id, runId: run.id }} className="font-medium underline-offset-4 hover:underline">
                 {run.pipelineTitle}
               </Link>
-              <RunStatusBadge status={run.status} />
+              {/* FR-565: "Waiting for you" when the viewer's role can act on what the run waits for. */}
+              <RunStatusBadge status={run.status} canAct={listRunCanAct(run.status, access)} />
               <span className="text-muted-foreground">
                 started <time dateTime={run.startedAt}>{formatDateTime(run.startedAt)}</time>
               </span>

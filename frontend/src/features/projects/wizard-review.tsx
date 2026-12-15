@@ -29,7 +29,7 @@ import { selectionOfValues, separatePartsOf } from './wizard-stack'
 /** §7: the project was created, but part of its hosts' setup wasn't: what failed, and where to finish it. */
 export function HostSetupOutcome({ projectId, failures }: { projectId: string; failures: readonly HostSetupFailure[] }) {
   return (
-    <div className={cn(panelClass, 'flex max-w-2xl flex-col gap-4 p-4 sm:p-6')}>
+    <div className={cn(panelClass, 'flex max-w-2xl flex-col gap-4 p-4')}>
       <Alert tone="warning" role="alert" title="The build project is created, but part of its deployment setup isn't">
         <p>Nothing else is affected. Finish these in Settings → Deployment:</p>
         <ul aria-label="Setup that didn't finish" data-testid="host-setup-failures" className="mt-2 list-disc pl-5">

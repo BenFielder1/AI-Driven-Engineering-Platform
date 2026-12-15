@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Package, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { DataTable, type DataTableColumn, type TableSort } from '../../../components/shared/data-table'
@@ -38,12 +38,19 @@ const sortByLabels: Record<EngineSortBy, string> = { updated: 'Last updated', cr
 /** The copy of SPEC §7's empty state for /engine. */
 export const ENGINE_EMPTY_COPY = 'Create an engine project to build or run a pack'
 
-function NewEngineProjectLink({ label = 'New engine project' }: { label?: string }) {
+/** FR-573: the empty state's real starts: an official pack (/engine/new with the pack choice open) or a blank pack. */
+function StartLinks() {
   return (
-    <Link to="/engine/new" className={buttonClasses('primary')}>
-      <Plus className="size-4" aria-hidden />
-      {label}
-    </Link>
+    <>
+      <Link to="/engine/new" search={{ source: 'official' }} className={buttonClasses('primary')}>
+        <Package className="size-4" aria-hidden />
+        Start from an official pack
+      </Link>
+      <Link to="/engine/new" className={buttonClasses('secondary')}>
+        <Plus className="size-4" aria-hidden />
+        Start blank
+      </Link>
+    </>
   )
 }
 
@@ -146,7 +153,7 @@ export function EngineProjectsListPage({
         <ErrorState error={projects.error} onRetry={() => void projects.refetch()} title="Your engine projects couldn't load" />
       )}
       {projects.isSuccess && projects.data.total === 0 && !filtered && (
-        <EmptyState variant="no_data" title="No engine projects yet" description={`${ENGINE_EMPTY_COPY}.`} action={<NewEngineProjectLink />} />
+        <EmptyState variant="no_data" title="No engine projects yet" description={`${ENGINE_EMPTY_COPY}.`} action={<StartLinks />} />
       )}
       {projects.isSuccess && rows.length === 0 && (projects.data.total > 0 || filtered) && (
         <EmptyState

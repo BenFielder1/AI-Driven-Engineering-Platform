@@ -465,3 +465,20 @@
     border-color: var(--border);
   }
 }
+
+/* FR-574: React Flow's attribution link (the graph canvases) defaults to #999 at 10 px on a translucent white box,
+   which fails WCAG 2.2 AA contrast and target size. Keep the credit, in the theme's muted ink at 12 px with a 24 px
+   target. Unlayered and two classes deep, so it beats @xyflow/react/dist/style.css. */
+.react-flow .react-flow__attribution {
+  background: var(--card);
+  padding: 0 4px;
+  font-size: var(--text-xs);
+}
+
+.react-flow .react-flow__attribution a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  min-width: 24px;
+  color: var(--muted-foreground);
+}

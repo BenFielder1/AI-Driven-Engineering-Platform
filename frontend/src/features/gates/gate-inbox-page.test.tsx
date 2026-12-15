@@ -103,11 +103,12 @@ describe('Gate inbox (FR-307)', () => {
     expect(await within(await row('Escalation')).findByRole('link', { name: /^Open project/ })).toBeInTheDocument()
   })
 
-  it('FR307_empty: "No gates waiting for you"', async () => {
+  // FR-573: the empty inbox's copy is now "Nothing needs you right now" (copy only).
+  it('FR307_empty: "Nothing needs you right now"', async () => {
     signInAs({ systemRole: 'user' })
     seedProject({ name: 'Quiet project' })
     await openInbox()
-    expect(await screen.findByText('No gates waiting for you')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing needs you right now')).toBeInTheDocument()
   })
 
   it('FR307_error: a load error shows the shared error state with a retry', async () => {
@@ -186,7 +187,7 @@ describe('Gate inbox (FR-307)', () => {
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Approve' }))
     const empty = await screen.findByTestId('gate-inbox-empty')
-    expect(empty).toHaveTextContent('No gates waiting for you')
+    expect(empty).toHaveTextContent('Nothing needs you right now') // FR-573 copy
     await waitFor(() => {
       expect(empty).toHaveFocus()
     })

@@ -1,15 +1,22 @@
 import type { ReactNode } from 'react'
 
 import { buttonClasses } from '../../../components/ui/button-classes'
-import type { PipelineDefinition, PipelineRun } from '../../../engine/api/types'
+import type { PipelineDefinition, PipelineRun, RunGate } from '../../../engine/api/types'
 import { RunGraph } from '../../../engine/canvas/run-graph'
 import { PipelineView } from '../../../engine/pages/pipeline-view'
 import { ReplayView } from '../../../engine/pages/replay-view'
 import { Link, useNavigate } from '../../../lib/navigation'
 import { engineRoutes, useEngineProject } from './engine-project-access'
 
-/** FR-450: the run graph above the stage table, which stays as its keyboard and screen-reader alternative. */
-const runGraphSlot: (run: PipelineRun, definition: PipelineDefinition | undefined) => ReactNode = (run) => <RunGraph run={run} />
+/**
+ * FR-450: the run graph beside the timeline (FR-570); the stage table stays as its keyboard and screen-reader
+ * alternative. FR-556: its gated edges show "Waiting for you" for the gates the viewer may decide.
+ */
+const runGraphSlot: (run: PipelineRun, definition: PipelineDefinition | undefined, canAct: (gate: RunGate) => boolean) => ReactNode = (
+  run,
+  _definition,
+  canAct,
+) => <RunGraph run={run} canAct={canAct} />
 
 /**
  * /engine/:id/runs and /engine/:id/runs/:runId (FR-446): the engine's run view for this project, with the current run

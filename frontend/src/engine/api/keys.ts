@@ -21,6 +21,8 @@ export const engineKeys = {
   runDetail: (runId: string) => [...engineKeys.run(runId), 'detail'] as const,
   stages: (runId: string) => [...engineKeys.run(runId), 'stages'] as const,
   timeline: (runId: string) => [...engineKeys.run(runId), 'timeline'] as const,
+  /** FR-568, FR-571: the whole timeline in one query (the Why panel, a failed run), apart from the paged list's. */
+  timelineAll: (runId: string) => [...engineKeys.run(runId), 'timeline-all'] as const,
   replay: (runId: string) => [...engineKeys.run(runId), 'replay'] as const,
   artifacts: (runId: string) => [...engineKeys.run(runId), 'artifacts'] as const,
   artifactVersion: (runId: string, key: string, version: number) =>

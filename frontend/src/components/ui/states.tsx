@@ -1,13 +1,12 @@
-import { Inbox } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { SegmentLoader } from '../brand/segment-indicator'
-import { EmptyState as SharedEmptyState } from '../shared/empty-state'
+import { PendingMark, EmptyState as SharedEmptyState } from '../shared/empty-state'
 import { PageHeader as SharedPageHeader } from '../shared/page-header'
-import { errorMessage, type ErrorContext } from '../../lib/errors'
+import { FailureCallout } from '../shared/failure-callout'
+import { errorMessage, nextStepFor, type ErrorContext } from '../../lib/errors'
 import { useDocumentTitle } from '../../lib/use-document-title'
 import { cn } from '../../lib/utils'
-import { Alert } from './alert'
 import { Button } from './button'
 
 /**
@@ -23,6 +22,10 @@ export function LoadingState({ label = 'Loading…', className }: { label?: stri
   )
 }
 
+/**
+ * The shared page-level load error (FR-571): a `FailureCallout` saying what happened (the code's copy), what Tevrin did
+ * (a load changes nothing) and what you can do (the code's "what you can do" line, and Try again where it can help).
+ */
 export function ErrorState({ error, onRetry, title = "Something went wrong", context }: {
   error: unknown
   onRetry?: () => void
@@ -31,24 +34,31 @@ export function ErrorState({ error, onRetry, title = "Something went wrong", con
   context?: ErrorContext
 }) {
   return (
-    <Alert tone="error" role="alert" title={title}>
-      <p>{errorMessage(error, context)}</p>
-      {onRetry && (
-        <Button variant="secondary" className="mt-2" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
-    </Alert>
+    <FailureCallout
+      role="alert"
+      title={title}
+      happened={errorMessage(error, context)}
+      did="Nothing was changed."
+      canDo={nextStepFor(error)}
+      actions={
+        onRetry && (
+          <Button variant="secondary" onClick={onRetry}>
+            Try again
+          </Button>
+        )
+      }
+    />
   )
 }
 
-/** A compact "nothing here yet" block for sections inside a panel (pages use the shared EmptyState). */
+/**
+ * A compact "nothing here yet" block for sections inside a panel (pages use the shared EmptyState), with the pending
+ * mark (FR-556, FR-573).
+ */
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div data-testid="empty-state-inline" className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-8 text-center">
-      <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Inbox className="size-5" aria-hidden />
-      </span>
+      <PendingMark size={24} />
       <p className="font-medium">{title}</p>
       {children && <div className="text-sm text-muted-foreground">{children}</div>}
     </div>

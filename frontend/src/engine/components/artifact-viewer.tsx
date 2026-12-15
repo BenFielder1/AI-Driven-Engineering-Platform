@@ -2,11 +2,12 @@ import { Alert } from '../../components/ui/alert'
 import { Badge } from '../../components/ui/badge'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useRunArtifactDiff, useRunArtifactVersion } from '../api/hooks'
-import type { ArtifactDefinition } from '../api/types'
+import type { ArtifactDefinition, PipelineDefinition } from '../api/types'
 import { DiffView } from '../diff/diff-view'
 import { formatDateTime } from '../../lib/format'
 import { artifactStatusLabels } from '../labels'
 import { MarkdownView } from '../markdown/markdown-view'
+import { EngineArtifactWhy } from './run-why-panel'
 
 /** JSON content, pretty-printed when it parses (shown as stored otherwise). The one definition (FR-435). */
 export function prettyJson(content: string): string {
@@ -19,7 +20,8 @@ export function prettyJson(content: string): string {
 
 /**
  * FR-301, FR-306: one version of a run's artifact, rendered in its definition format (Markdown, or JSON as a
- * scrolling monospace block). A version whose content no longer matches its hash says so (FR-20).
+ * scrolling monospace block). A version whose content no longer matches its hash says so (FR-20). FR-568: the Why
+ * panel (collapsed) says what made it; `pipeline` (the run's definition) adds the inputs its stage read.
  */
 export function ArtifactViewer({
   runId,
@@ -27,10 +29,13 @@ export function ArtifactViewer({
   version,
   definition,
   title,
+  pipeline,
 }: {
   runId: string
   artifactKey: string
   version: number
+  /** FR-568: the run's definition, for the Why panel's inputs (the stage that writes this artefact and what it reads). */
+  pipeline?: PipelineDefinition | undefined
   /** The artifact's definition entry (title and format); absent when the definition doesn't list the key. */
   definition: ArtifactDefinition | undefined
   /** The label to use (the definition title, or the API's title). */
@@ -62,6 +67,7 @@ export function ArtifactViewer({
           <p>It may have been changed outside Tevrin. Treat it with care.</p>
         </Alert>
       )}
+      <EngineArtifactWhy runId={runId} version={v} definition={pipeline} label={label} />
       <ArtifactContent content={v.content} format={format} label={label} />
     </div>
   )

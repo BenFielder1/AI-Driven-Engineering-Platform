@@ -150,7 +150,8 @@ describe('FR-481: withdraw', () => {
     expect(await region('Versions').findByText('Withdrawn')).toBeInTheDocument()
     // Its Withdraw button has gone: focus stays on the version's row.
     await waitFor(() => {
-      expect(region('Versions').getByText('Withdrawn').closest('li')).toHaveFocus()
+      // FR-564: versions are the shared table, so focus lands on the version's state cell (was its list item).
+      expect(region('Versions').getByText('Withdrawn').closest('[data-focus-key]')).toHaveFocus()
     })
   })
 

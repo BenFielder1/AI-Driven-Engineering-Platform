@@ -154,9 +154,15 @@ export function ProjectsListPage({ search, onSearchChange }: ProjectsListPagePro
           title="No build projects yet"
           description="Turn an idea into released software: start with a build project."
           action={
-            <Link to="/build/new" className={buttonClasses('primary')}>
-              New build project
-            </Link>
+            // FR-573: an existing repository, or a new build project.
+            <>
+              <Link to="/build/new" search={{ source: 'import' }} className={buttonClasses('primary')}>
+                Import a repository
+              </Link>
+              <Link to="/build/new" className={buttonClasses('secondary')}>
+                New build project
+              </Link>
+            </>
           }
         />
       )}

@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { ExternalLink, Plus } from 'lucide-react'
 
 import { DataTable, type DataTableColumn } from '../../components/shared/data-table'
 import { EmptyState } from '../../components/shared/empty-state'
@@ -9,6 +9,7 @@ import { buttonClasses } from '../../components/ui/button-classes'
 import { ErrorState } from '../../components/ui/states'
 import { formatDateTime, formatNumber } from '../../lib/format'
 import { Link } from '../../lib/navigation'
+import { DOCS_URL } from '../../lib/site'
 import { HeaderAction } from '../shell/header-actions'
 import { APPS_EMPTY_COPY, appStatusLabels, appStatusTones } from './app-rules'
 import { useApps, type DeveloperApp } from './apps-api'
@@ -17,12 +18,23 @@ import { InitialAccessTokenPanel } from './initial-access-token-panel'
 /** FR-472: a user has at most 20 apps; at the limit the create button gives way to a note. */
 export const MAX_APPS = 20
 
-function NewAppLink() {
+/** FR-573: the integration guide on the docs site (docs/guides/integrate-a-workflow.md). */
+export const INTEGRATION_GUIDE_URL = `${DOCS_URL}guides/integrate-a-workflow/`
+
+/** FR-573: the empty state's real starts: register an app, and the guide to calling a workflow from your software. */
+function EmptyActions() {
   return (
-    <Link to="/apps/new" className={buttonClasses('primary')}>
-      <Plus className="size-4" aria-hidden />
-      New app
-    </Link>
+    <>
+      <Link to="/apps/new" className={buttonClasses('primary')}>
+        <Plus className="size-4" aria-hidden />
+        Register an app
+      </Link>
+      <a href={INTEGRATION_GUIDE_URL} target="_blank" rel="noreferrer" className={buttonClasses('secondary')}>
+        Read the integration guide
+        <span className="sr-only"> (opens in a new tab)</span>
+        <ExternalLink className="size-4" aria-hidden />
+      </a>
+    </>
   )
 }
 
@@ -91,7 +103,7 @@ export function AppsListPage() {
       {apps.isPending && <SkeletonTable />}
       {apps.isError && <ErrorState error={apps.error} onRetry={() => void apps.refetch()} title="Your apps couldn't load" />}
       {apps.isSuccess && apps.data.length === 0 && (
-        <EmptyState variant="no_data" title="No apps yet" description={`${APPS_EMPTY_COPY}.`} action={<NewAppLink />} />
+        <EmptyState variant="no_data" title="No apps yet" description={`${APPS_EMPTY_COPY}.`} action={<EmptyActions />} />
       )}
       {apps.isSuccess && apps.data.length > 0 && (
         <>

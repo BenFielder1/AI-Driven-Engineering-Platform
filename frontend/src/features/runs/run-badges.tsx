@@ -1,16 +1,8 @@
-import { Badge, type BadgeTone } from '../../components/ui/badge'
-import { runStatusLabels } from '../projects/labels'
+import { StatusWord } from '../../components/shared/status-badge'
+import { agentRunStatus } from '../../lib/status'
 import type { AgentRunStatus } from './runs-api'
 
-const tones: Record<AgentRunStatus, BadgeTone> = {
-  queued: 'neutral',
-  running: 'info',
-  succeeded: 'success',
-  failed: 'danger',
-  cancelled: 'warning',
-}
-
-/** FR-23: run status as text (colour is decorative). A running run shows "Running…": nothing streams in 0.1.0. */
+/** FR-23: run status as text (colour is decorative). FR-565: the §4.127 agent-run word (a running run pulses). */
 export function RunStatusBadge({ status }: { status: AgentRunStatus }) {
-  return <Badge tone={tones[status]}>{runStatusLabels[status]}</Badge>
+  return <StatusWord status={agentRunStatus(status)} />
 }

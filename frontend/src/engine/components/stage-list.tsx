@@ -1,8 +1,9 @@
-import { Badge } from '../../components/ui/badge'
+import { StatusWord } from '../../components/shared/status-badge'
 import type { PipelineDefinition, RunStage } from '../api/types'
 import { StageConstructs } from '../constructs/stage-constructs'
 import { formatDateTime, formatDuration } from '../../lib/format'
-import { definitionLabels, stageStateLabels, stageStateTones } from '../labels'
+import { stageStatus } from '../../lib/status'
+import { definitionLabels } from '../labels'
 
 const head = 'px-3 py-2 font-medium'
 const cell = 'px-3 py-2'
@@ -58,7 +59,7 @@ export function StageList({ stages, definition }: { stages: readonly RunStage[];
                   {stage.title || labels.stage(stage.id)}
                 </th>
                 <td className={cell}>
-                  <Badge tone={stageStateTones[stage.state]}>{stageStateLabels[stage.state]}</Badge>
+                  <StatusWord status={stageStatus(stage.state)} />
                 </td>
                 <td className={`${cell} text-right tabular-nums`}>{stage.iterations}</td>
                 <td className={`${cell} whitespace-nowrap`}>

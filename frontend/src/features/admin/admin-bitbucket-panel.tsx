@@ -274,7 +274,7 @@ export function AdminBitbucketPanel() {
   }
 
   return (
-    <section aria-labelledby="admin-bitbucket-title" className={cn(panelClass, 'flex flex-col gap-4 p-5')}>
+    <section aria-labelledby="admin-bitbucket-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <div>
         <h3 id="admin-bitbucket-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-lg outline-none">
           <BitbucketLogo className="size-5" />

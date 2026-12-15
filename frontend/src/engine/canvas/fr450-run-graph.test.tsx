@@ -29,7 +29,8 @@ async function openList(user: ReturnType<typeof userEvent.setup>) {
   const graph = await screen.findByRole('region', { name: 'Run graph' })
   await user.click(within(graph).getByRole('button', { name: 'List' }))
   const list = await within(graph).findByRole('list', { name: 'Run graph, in order' })
-  await within(list).findByRole('button', { name: /^Summarise, .*Active/ })
+  // FR-565 (§4.127): an active stage reads "Running".
+  await within(list).findByRole('button', { name: /^Summarise, .*Running/ })
   return list
 }
 
@@ -55,9 +56,11 @@ describe('FR-450: the run graph on the Runs page', ROUTE_TESTS, () => {
       expect(within(canvas).getByText(title)).toBeInTheDocument()
     }
     const summarise = within(canvas).getByRole('button', { name: /^Summarise, / , hidden: true })
-    expect(summarise).toHaveAccessibleName(/Active, Entered once, gate pending: /)
-    expect(within(summarise).getByText(/^Gate pending: /)).toBeInTheDocument()
-    expect(within(canvas).getByRole('button', { name: /^Draft, Agent · drafter, Completed/, hidden: true })).toBeInTheDocument()
+    // FR-565 (§4.127): Running and Done (were Active and Completed).
+    // FR-556, FR-565: the stage's gate reads with its §4.127 word (was "gate pending: …", warning-toned).
+    expect(summarise).toHaveAccessibleName(/Running, Entered once, gate .+: Waiting for /)
+    expect(within(summarise).getByTestId('node-gate')).toHaveTextContent(/Waiting for /)
+    expect(within(canvas).getByRole('button', { name: /^Draft, Agent · drafter, Done/, hidden: true })).toBeInTheDocument()
   })
 
   it('FR450_same_data_as_stage_table: the list names the stage table\'s stages with the same states, in layout order', async () => {
@@ -72,14 +75,17 @@ describe('FR-450: the run graph on the Runs page', ROUTE_TESTS, () => {
     const rows = within(table).getAllByRole('row').slice(1)
     const tableStates = rows.map((r) => `${within(r).getByRole('rowheader').textContent}: ${r.getAttribute('data-state') ?? ''}`)
     expect(tableStates).toEqual(['Draft: completed', 'Check: completed', 'Summarise: active'])
-    for (const [title, state] of [['Draft', 'Completed'], ['Check', 'Completed'], ['Summarise', 'Active']] as const) {
+    // FR-565 (§4.127): stage words are Done and Running.
+    for (const [title, state] of [['Draft', 'Done'], ['Check', 'Done'], ['Summarise', 'Running']] as const) {
       expect(within(list).getByRole('button', { name: new RegExp(`^${title}, Agent · \\w+, ${state}`) })).toBeInTheDocument()
     }
     // The pending gate shows as a badge on the stage it guards.
-    expect(within(list).getByRole('button', { name: /^Summarise,/ })).toHaveTextContent(/Gate pending: /)
+    // FR-556, FR-565: with its gate's §4.127 word (was "Gate pending: …").
+    expect(within(list).getByRole('button', { name: /^Summarise,/ })).toHaveTextContent(/Gate: .+Waiting for /)
   })
 
-  it('FR450_pending_word: a stage not yet entered reads "Pending", the same word as the stage table', async () => {
+  // FR-565 (§4.127): the word is "Not started" (it was "Pending").
+  it('FR450_pending_word: a stage not yet entered reads "Not started", the same word as the stage table', async () => {
     signInAs()
     const project = seedEngineProject('fixture')
     const stored = seedFixtureRun(project)
@@ -92,10 +98,10 @@ describe('FR-450: the run graph on the Runs page', ROUTE_TESTS, () => {
     const graph = await screen.findByRole('region', { name: 'Run graph' })
     await user.click(within(graph).getByRole('button', { name: 'List' }))
     const list = await within(graph).findByRole('list', { name: 'Run graph, in order' })
-    const node = await within(list).findByRole('button', { name: /^Summarise, Agent · summariser, Pending/ })
-    expect(within(node).getByText('Pending')).toBeInTheDocument()
+    const node = await within(list).findByRole('button', { name: /^Summarise, Agent · summariser, Not started/ })
+    expect(within(node).getByText('Not started')).toBeInTheDocument()
     const row = within(await within(region('Stages')).findByRole('table')).getByRole('rowheader', { name: 'Summarise' }).closest('tr')
-    expect(row).toHaveTextContent('Pending')
+    expect(row).toHaveTextContent('Not started')
   })
 
   it('FR450_list_keyboard: every stage is a button; Enter picks it, focusing its newest timeline entry and opening its artifact', async () => {
@@ -145,7 +151,8 @@ describe('FR-450: the run graph on the Runs page', ROUTE_TESTS, () => {
     Object.assign(summarise, { state: 'completed', exitedAt: '2026-12-01T10:00:00.000Z' })
     live.latest.emitPipeline({ type: 'stageUpdated', stage: { ...summarise } })
     await waitFor(() => {
-      expect(within(list).getByRole('button', { name: /^Summarise,/ })).toHaveAccessibleName(/Completed/)
+      // FR-565 (§4.127): completed reads "Done".
+      expect(within(list).getByRole('button', { name: /^Summarise,/ })).toHaveAccessibleName(/Done/)
     })
   })
 

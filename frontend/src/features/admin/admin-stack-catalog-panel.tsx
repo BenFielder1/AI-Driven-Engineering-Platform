@@ -115,7 +115,7 @@ export function AdminStackCatalogPanel() {
     )
   }
   return (
-    <section aria-labelledby="admin-stack-catalog-title" className={cn(panelClass, 'flex flex-col gap-3 p-5')}>
+    <section aria-labelledby="admin-stack-catalog-title" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
       <h3 id="admin-stack-catalog-title" className="text-lg">
         Stack catalog
       </h3>

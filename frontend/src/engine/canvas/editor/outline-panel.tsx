@@ -30,7 +30,7 @@ export function OutlinePanel({
   const withProblems = (text: string, n: number) => (n > 0 ? `${text}, ${problemCount(n)}` : text)
   return (
     <section aria-labelledby="canvas-outline-title" className="flex flex-col gap-2">
-      <h3 id="canvas-outline-title" className="text-sm font-semibold">
+      <h3 id="canvas-outline-title" className="label text-muted-foreground">
         Outline
       </h3>
       <h4 className="text-xs font-medium text-muted-foreground">Nodes</h4>
@@ -142,7 +142,7 @@ export function DiagnosticsList({
   }
   return (
     <section aria-labelledby="canvas-problems-title" className="flex flex-col gap-2">
-      <h3 id="canvas-problems-title" className="text-sm font-semibold">
+      <h3 id="canvas-problems-title" className="label text-muted-foreground">
         Problems
       </h3>
       <p role="status" className="text-sm text-muted-foreground">

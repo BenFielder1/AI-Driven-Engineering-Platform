@@ -35,7 +35,7 @@ export function TriggersSection({ projectId }: { projectId: string }) {
         </p>
       )}
       <section aria-labelledby="triggers-schedules" className="flex flex-col gap-3">
-        <h4 id="triggers-schedules" className="text-sm font-semibold">
+        <h4 id="triggers-schedules" className="label text-muted-foreground">
           Schedules
         </h4>
         <SchedulesPanel
@@ -45,7 +45,7 @@ export function TriggersSection({ projectId }: { projectId: string }) {
         />
       </section>
       <section aria-labelledby="triggers-webhooks" className="flex flex-col gap-3">
-        <h4 id="triggers-webhooks" className="text-sm font-semibold">
+        <h4 id="triggers-webhooks" className="label text-muted-foreground">
           Webhooks
         </h4>
         <WebhooksPanel

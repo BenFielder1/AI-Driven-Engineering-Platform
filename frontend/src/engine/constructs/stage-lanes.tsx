@@ -1,4 +1,5 @@
-import { Badge, type BadgeTone } from '../../components/ui/badge'
+import { Badge, badgeToneOf, type BadgeTone } from '../../components/ui/badge'
+import { stageStatus } from '../../lib/status'
 import { useRunTimeline } from '../api/hooks'
 import type { StageDefinition, TimelineItem } from '../api/types'
 import { humanise } from '../format'
@@ -32,6 +33,7 @@ export function lanesOf(stage: StageDefinition): Lane[] {
 interface LaneState {
   label: string
   tone: BadgeTone
+  pulse?: boolean
 }
 
 /** The newest entry of `stageId` in `branch`, as a state; `null` when the loaded timeline has none. */
@@ -41,7 +43,9 @@ function laneStageState(entries: readonly TimelineItem[], stageId: string, branc
     return null
   }
   if (!entry.exitedAt) {
-    return { label: 'Active', tone: 'info' }
+    // FR-565 (§4.127): a stage that is still running.
+    const running = stageStatus('active')
+    return { label: running.word, tone: badgeToneOf(running.style), pulse: running.pulse }
   }
   if (!entry.outcome) {
     return { label: 'Ended', tone: 'neutral' }
@@ -78,7 +82,9 @@ export function StageLanes({ runId, stage, labels }: { runId: string; stage: Sta
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
                     <span className="min-w-0 break-words">{s.title || labels.stage(s.id)}</span>
                     {state ? (
-                      <Badge tone={state.tone}>{state.label}</Badge>
+                      <Badge tone={state.tone} pulse={state.pulse}>
+                        {state.label}
+                      </Badge>
                     ) : complete ? (
                       <Badge>Not started</Badge>
                     ) : (

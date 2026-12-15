@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 
 import { MD_QUERY, useMediaQuery } from '../../lib/use-media-query'
 import { cn } from '../../lib/utils'
@@ -51,6 +51,16 @@ export interface DataTableProps<T> {
   busy?: boolean
   /** Test id on the table / card list (defaults to `data-table` / `data-table-cards`). */
   className?: string
+  /**
+   * FR-564: a row's forms or details, drawn under it: a full-width row below the row from md up, and inside the
+   * stacked card below md.
+   */
+  expand?: (row: T) => ReactNode
+  /**
+   * The id of an element in the row that names it (a heading in a cell). Below md each card is then a region with that
+   * name, holding the row and its `expand` part; from md up the row and its expanded row carry it.
+   */
+  rowLabelledBy?: (row: T) => string
 }
 
 const alignClass = {
@@ -99,6 +109,8 @@ export function DataTable<T>({
   empty,
   busy = false,
   className,
+  expand,
+  rowLabelledBy,
 }: DataTableProps<T>) {
   // One layout at a time (not both hidden by CSS), so assistive tech and tests see a single table or card list.
   const desktop = useMediaQuery(MD_QUERY)
@@ -227,44 +239,70 @@ export function DataTable<T>({
               </tr>
             </thead>
             <tbody>
-              {visible.map((row) => (
-                <tr
-                  key={rowKey(row)}
-                  className="border-b border-border/40 transition-colors last:border-0 hover:bg-muted/40"
-                >
-                  {columns.map((col) => (
-                    <td
-                      key={col.key}
-                      data-numeric={col.numeric ? '' : undefined}
-                      className={cn('px-3 py-2 whitespace-nowrap', alignClass[alignOf(col)], col.className)}
+              {visible.map((row) => {
+                const extra = expand?.(row)
+                const labelledBy = rowLabelledBy?.(row)
+                return (
+                  <Fragment key={rowKey(row)}>
+                    <tr
+                      aria-labelledby={labelledBy}
+                      className={cn(
+                        'border-border/40 transition-colors hover:bg-muted/40',
+                        extra ? 'border-0' : 'border-b last:border-0',
+                      )}
                     >
-                      {col.cell(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+                      {columns.map((col) => (
+                        <td
+                          key={col.key}
+                          data-numeric={col.numeric ? '' : undefined}
+                          className={cn('px-3 py-2 whitespace-nowrap', alignClass[alignOf(col)], col.className)}
+                        >
+                          {col.cell(row)}
+                        </td>
+                      ))}
+                    </tr>
+                    {extra && (
+                      <tr data-expanded="" aria-labelledby={labelledBy} className="border-b border-border/40 last:border-0">
+                        <td colSpan={columns.length} className="px-3 pb-4">
+                          {extra}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                )
+              })}
             </tbody>
           </table>
         </div>
       ) : (
         <ul className="space-y-2" data-testid="data-table-cards" aria-label={caption} aria-busy={busy || undefined}>
-          {visible.map((row) => (
-            <li key={rowKey(row)} className={cn(panelClass, 'p-3')}>
-              <div className="min-w-0 truncate text-sm font-medium">{columns[primaryIndex]?.cell(row)}</div>
-              <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
-                {columns.map((col, i) =>
-                  i === primaryIndex || col.hideOnMobile ? null : (
-                    <div key={col.key} className="contents">
-                      <dt className="text-muted-foreground">{col.mobileLabel ?? col.header}</dt>
-                      <dd className={cn('min-w-0 text-right break-words', col.numeric && 'tabular')}>
-                        {col.cell(row)}
-                      </dd>
-                    </div>
-                  ),
-                )}
-              </dl>
-            </li>
-          ))}
+          {visible.map((row) => {
+            const extra = expand?.(row)
+            const labelledBy = rowLabelledBy?.(row)
+            const content = (
+              <>
+                <div className="min-w-0 truncate text-sm font-medium">{columns[primaryIndex]?.cell(row)}</div>
+                <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+                  {columns.map((col, i) =>
+                    i === primaryIndex || col.hideOnMobile ? null : (
+                      <div key={col.key} className="contents">
+                        <dt className="text-muted-foreground">{col.mobileLabel ?? col.header}</dt>
+                        <dd className={cn('min-w-0 text-right break-words', col.numeric && 'tabular')}>
+                          {col.cell(row)}
+                        </dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+                {extra && <div className="mt-3 border-t border-border/60 pt-3">{extra}</div>}
+              </>
+            )
+            return (
+              <li key={rowKey(row)} className={cn(panelClass, 'p-4')}>
+                {labelledBy ? <section aria-labelledby={labelledBy}>{content}</section> : content}
+              </li>
+            )
+          })}
         </ul>
       )}
 

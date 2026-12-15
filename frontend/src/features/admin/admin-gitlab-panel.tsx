@@ -523,7 +523,7 @@ export function AdminGitLabPanel() {
   }
 
   return (
-    <section aria-labelledby="admin-gitlab-title" className={cn(panelClass, 'flex flex-col gap-4 p-5')}>
+    <section aria-labelledby="admin-gitlab-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3 id="admin-gitlab-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-lg outline-none">

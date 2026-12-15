@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 
@@ -72,8 +72,9 @@ function OfficialPacks({ form }: { form: ReturnType<typeof useForm<NewEngineProj
  * /engine/new (FR-441, SPEC §7): name, description, and how to start: a blank pack of the project's own, an official
  * pack, or a pack file. A pack file creates the project with an empty pack, then imports the upload into it (FR-462); if
  * the upload has problems the project exists, and the page lists them with a retry. On success the Overview opens.
+ * FR-573: `?source=official` (the engine projects empty state's "Start from an official pack") opens with the pack choice.
  */
-export function NewEngineProjectPage() {
+export function NewEngineProjectPage({ initialSource = 'blank' }: { initialSource?: 'blank' | 'official' } = {}) {
   const create = useCreateEngineProject()
   const navigate = useNavigate()
   const [serverErrors, setServerErrors] = useState<string[]>([])
@@ -81,7 +82,7 @@ export function NewEngineProjectPage() {
   const [fileError, setFileError] = useState<string | undefined>(undefined)
   const form = useForm<NewEngineProjectValues>({
     resolver: zodResolver(newEngineProjectSchema),
-    defaultValues: { name: '', description: '', source: 'blank', packId: '' },
+    defaultValues: { name: '', description: '', source: initialSource, packId: '' },
   })
   const {
     register,
@@ -90,6 +91,13 @@ export function NewEngineProjectPage() {
     formState: { errors, isSubmitted },
   } = form
   const source = useWatch({ control: form.control, name: 'source' })
+  // FR-573: a client navigation to `?source=official` (the form is already mounted) switches the choice too.
+  const { getValues, setValue } = form
+  useEffect(() => {
+    if (initialSource === 'official' && getValues('source') !== 'official') {
+      setValue('source', 'official')
+    }
+  }, [initialSource, getValues, setValue])
   const open = (project: Project) => {
     toast.success(`${project.name} created.`)
     void navigate({ to: '/engine/$id', params: { id: project.id } })
@@ -169,7 +177,7 @@ export function NewEngineProjectPage() {
           void handleSubmit(onValid)(e)
         }}
         aria-label="New engine project"
-        className={cn(panelClass, 'flex max-w-2xl flex-col gap-5 p-4 sm:p-6')}
+        className={cn(panelClass, 'flex max-w-2xl flex-col gap-5 p-4')}
       >
         <ErrorSummary title="We couldn't create the engine project" errors={summary} />
         <TextField

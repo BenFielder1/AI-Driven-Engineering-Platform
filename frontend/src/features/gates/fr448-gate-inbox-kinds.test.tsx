@@ -69,9 +69,10 @@ describe('FR-448: the gate inbox for every kind', { timeout: 40_000 }, () => {
 
     const spec = links['Spec approval'] ?? []
     // An SDLC project's run is its Overview (it has no Pipeline tab since FR-447); its artifact keeps its page.
+    // FR-567: the gate card leads with what it decides on, so the artifact link comes first.
     expect(spec).toEqual([
-      `Open run in Inventory tracker -> /build/${sdlcProject.id}`,
       `Technical specification v2 -> /build/${sdlcProject.id}/artifacts/technical_specification?version=2`,
+      `Open run in Inventory tracker -> /build/${sdlcProject.id}`,
     ])
     expect(within(await row('Spec approval')).getByText('Inventory tracker')).toBeInTheDocument()
 

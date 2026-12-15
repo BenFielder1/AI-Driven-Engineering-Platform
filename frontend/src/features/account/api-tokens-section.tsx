@@ -211,7 +211,7 @@ export function ApiTokensSection() {
   }
 
   return (
-    <section aria-labelledby="tokens-title" className={cn(panelClass, 'p-5')}>
+    <section aria-labelledby="tokens-title" className={cn(panelClass, 'p-4')}>
       <h2 id="tokens-title" className="text-lg">
         API tokens
       </h2>

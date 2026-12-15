@@ -30,7 +30,8 @@ describe('Runs page (FR-306, FR-446)', ROUTE_TESTS, () => {
 
     const summary = await screen.findByTestId('run-summary')
     expect(within(summary).getByRole('heading', { name: 'Software delivery' })).toBeInTheDocument()
-    expect(within(summary).getByText('Waiting on a gate')).toBeInTheDocument()
+    // FR-565 (§4.127): the Owner can decide the run's gate, so it reads "Waiting for you".
+    expect(within(summary).getByText('Waiting for you')).toBeInTheDocument()
     expect(within(summary).getByText('Specification')).toBeInTheDocument()
     expect(within(summary).getByText('a1b2c3d4e5f6')).toBeInTheDocument()
     expect(within(summary).getByText('$0.48')).toBeInTheDocument()
@@ -47,8 +48,9 @@ describe('Runs page (FR-306, FR-446)', ROUTE_TESTS, () => {
       'Release',
     ])
     expect(rows[2]).toHaveAttribute('aria-current', 'step')
-    expect(rows[1]).toHaveTextContent('Completed')
-    expect(rows[3]).toHaveTextContent('Pending')
+    // FR-565 (§4.127): stage words Done and Not started.
+    expect(rows[1]).toHaveTextContent('Done')
+    expect(rows[3]).toHaveTextContent('Not started')
 
     const timeline = within(region('Timeline'))
     expect(await timeline.findByText('Refinement → Specification')).toBeInTheDocument()

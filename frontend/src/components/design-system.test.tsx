@@ -136,8 +136,9 @@ describe('FR-205: component rules', () => {
         ))}
       </div>,
     )
+    // FR-565 (§4.127): In review reads "Waiting for approval" (neutral) for a viewer who can't act.
     const tones = Object.fromEntries(
-      ['Locked', 'In review', 'Approved', 'Failed', 'Running'].map((label) => {
+      ['Locked', 'Waiting for approval', 'Approved', 'Failed', 'Running'].map((label) => {
         const badge = screen.getByText(label)
         // The dot is decorative; the label carries the meaning.
         const dot = badge.querySelector('[aria-hidden]')
@@ -146,7 +147,16 @@ describe('FR-205: component rules', () => {
         return [label, badge.getAttribute('data-tone')]
       }),
     )
-    expect(tones).toEqual({ Locked: 'neutral', 'In review': 'warning', Approved: 'success', Failed: 'destructive', Running: 'info' })
+    expect(tones).toEqual({ Locked: 'neutral', 'Waiting for approval': 'neutral', Approved: 'success', Failed: 'destructive', Running: 'info' })
+  })
+
+  it('FR565_filled: "Waiting for you" is the signal colour with a hand icon and the label', () => {
+    render(<LifecycleStatusBadge status="in_review" canAct />)
+    const badge = screen.getByText('Waiting for you')
+    expect(badge).toHaveAttribute('data-tone', 'filled')
+    expect(badge).toHaveClass('bg-primary', 'text-primary-foreground')
+    expect(badge.querySelector('[data-icon="hand"]')).toHaveAttribute('aria-hidden', 'true')
+    expect(badge.querySelector('.rounded-full[aria-hidden]')).toBeNull()
   })
 
   it('FR205_running_pulse: only Running pulses, and only when motion is allowed (motion-safe)', () => {

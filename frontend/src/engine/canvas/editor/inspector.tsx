@@ -5,6 +5,7 @@ import { SelectField } from '../../../components/ui/select-field'
 import { TextAreaField } from '../../../components/ui/textarea-field'
 import { TextField } from '../../../components/ui/text-field'
 import { Link } from '../../../lib/navigation'
+import { RoleCard } from '../../components/role-card'
 import {
   approvalModes,
   checkAgents,
@@ -164,9 +165,16 @@ function NodeFields({ node, catalog, diagnostics, set }: { node: CanvasNode; cat
   switch (node.type) {
     case 'agent': {
       const retry = d.onInvalid?.retry ?? 0
+      // FR-569: the chosen agent's role card (title, purpose, model, prompt version, tools with tiers).
+      const role = catalog.agents.find((a) => a.key === d.agent)?.role
       return (
         <>
           <KeySelect label="Agent" options={catalog.agents} value={d.agent ?? ''} diagnostics={fieldDiagnostics(diagnostics, 'agent')} onChange={(v) => { patch('agent', v) }} />
+          {role && (
+            <div className="rounded-lg border border-border p-3">
+              <RoleCard role={role} headingLevel={4} compact />
+            </div>
+          )}
           <CheckList legend="Inputs" options={catalog.artifacts} value={d.inputs ?? []} diagnostics={fieldDiagnostics(diagnostics, 'inputs')} onChange={(v) => { patch('inputs', v) }} />
           <KeySelect label="Output artefact" options={catalog.artifacts} value={d.output ?? ''} diagnostics={fieldDiagnostics(diagnostics, 'output')} onChange={(v) => { patch('output', v) }} />
           <RulePicker
@@ -325,7 +333,7 @@ function EdgeFields({ edge, doc, dispatch }: { edge: CanvasEdge; doc: CanvasDocu
 /**
  * FR-461: the inspector edits the selected node (agent, inputs, output artefact, validator agents and retry policy, veto,
  * gate type, approval modes and description, tool policy) or edge (kind, loop cap), and connects the selected node by
- * keyboard. FR-513 (M95, D-1.0.0-57): an agent node also picks the pack's check rules for its validation, requirements and
+ * keyboard. FR-569: an agent node shows its agent's role card. FR-513 (M95, D-1.0.0-57): an agent node also picks the pack's check rules for its validation, requirements and
  * veto, and a Compute or Data source node its rule (FR-515, FR-516); the API's problems at those fields show under them. Read-only for a Viewer (the fields are disabled; the outline still lists everything).
  */
 export function Inspector({

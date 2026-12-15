@@ -136,7 +136,8 @@ describe('Execution page (FR-31–FR-34, FR-37)', () => {
     // Violations of a blocked step are open by default.
     expect(within(item).getByText('A secret was found.')).toBeVisible()
 
-    expect(within(progress()).getByText('Blocked', { selector: 'span' })).toBeInTheDocument()
+    // FR-565 (§4.127): a Contributor can't decide the escalation, so blocked execution reads "Waiting for a decision".
+    expect(within(progress()).getByText('Waiting for a decision', { selector: 'span' })).toBeInTheDocument()
     const start = screen.getByRole('button', { name: 'Start execution' })
     expect(start).toBeDisabled()
     expect(start).toHaveAccessibleDescription(/A step is blocked/)
@@ -167,7 +168,8 @@ describe('Execution page (FR-31–FR-34, FR-37)', () => {
     const project = seedWithSteps('contributor', 2)
     const { user, live } = await openExecution(project)
 
-    expect(within(progress()).getByText('Not running')).toBeInTheDocument()
+    // FR-565 (§4.127): an idle runner reads "Not started".
+    expect(within(progress()).getByText('Not started')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Start execution' }))
 
     expect(await within(progress()).findByText('Waiting for the next step to start…')).toBeInTheDocument()
@@ -209,7 +211,8 @@ describe('Execution page (FR-31–FR-34, FR-37)', () => {
     })
     const { user } = await openExecution(project)
 
-    expect(within(progress()).getByText('Not running')).toBeInTheDocument()
+    // FR-565 (§4.127): an idle runner reads "Not started".
+    expect(within(progress()).getByText('Not started')).toBeInTheDocument()
     const start = screen.getByRole('button', { name: 'Start execution' })
     expect(start).toBeEnabled()
     expect(start).not.toHaveAccessibleDescription()

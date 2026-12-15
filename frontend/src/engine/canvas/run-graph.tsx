@@ -3,7 +3,7 @@ import { lazy, Suspense, useId, useMemo, useState } from 'react'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { cn } from '../../lib/utils'
 import { useDefinitionGraph, useRunGates, useRunStages } from '../api/hooks'
-import type { DefinitionGraph, PipelineRun } from '../api/types'
+import type { DefinitionGraph, PipelineRun, RunGate } from '../api/types'
 import { Section } from '../pages/run-states'
 import { layoutGraph } from './graph-layout'
 import { NodeContent, nodeLabel } from './node-content'
@@ -156,7 +156,7 @@ function GraphBody({
     <div className="flex flex-col gap-2">
       <p id={hintId} className="text-xs text-muted-foreground">
         {pickable
-          ? 'Select a stage to show its timeline entries and artifacts. List shows the same stages as text.'
+          ? 'Select a stage to show only its timeline entries and open its artifact. List shows the same stages as text.'
           : 'List shows the same stages as text.'}
       </p>
       <Suspense fallback={<LoadingState label="Loading the graph…" />}>
@@ -169,16 +169,21 @@ function GraphBody({
 /**
  * FR-450: the Runs page's run graph: the run's pinned definition as a FR-449 graph, each node showing its stage's state,
  * entries and pending gate from the run, stage and gate queries the stage table reads (so live updates reach both).
- * Picking a stage scrolls the timeline to its entries and opens its artifact. Graph or List, remembered per browser.
+ * Picking a stage filters the timeline to its entries (FR-570) and opens its artifact. Graph or List, remembered per
+ * browser. FR-556: an edge into a gated stage shows the gate's gap and §4.127 state; `canAct` says which gates the viewer
+ * may decide here ("Waiting for you"; default none).
  */
-export function RunGraph({ run }: { run: PipelineRun }) {
+export function RunGraph({ run, canAct }: { run: PipelineRun; canAct?: (gate: RunGate) => boolean }) {
   const [mode, setMode] = useViewMode()
   const graph = useDefinitionGraph(run.pipelineId, run.definitionHash)
   const stages = useRunStages(run.id)
   const gates = useRunGates(run.id)
   const runData = useMemo(
-    () => (graph.data && stages.data ? nodeRunData(graph.data, { run, stages: stages.data, gates: gates.data ?? [] }) : null),
-    [graph.data, stages.data, gates.data, run],
+    () =>
+      graph.data && stages.data
+        ? nodeRunData(graph.data, { run, stages: stages.data, gates: gates.data ?? [], ...(canAct ? { canAct } : {}) })
+        : null,
+    [graph.data, stages.data, gates.data, run, canAct],
   )
   return (
     <Section id="pipeline-graph" title="Run graph" actions={<ViewToggle mode={mode} onChange={setMode} />}>
@@ -194,7 +199,7 @@ export function DefinitionGraphView({ pipelineId, hash, title }: { pipelineId: s
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold">Graph</h4>
+        <h4 className="label text-muted-foreground">Graph</h4>
         <ViewToggle mode={mode} onChange={setMode} />
       </div>
       <GraphBody query={graph} runData={null} mode={mode} pickable={false} title={`${title} graph`} />

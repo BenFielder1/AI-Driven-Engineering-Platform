@@ -389,7 +389,7 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
       <form
         noValidate
         aria-labelledby="wizard-step-title"
-        className={cn(panelClass, 'max-w-2xl p-4 sm:p-6')}
+        className={cn(panelClass, 'max-w-2xl p-4')}
         onSubmit={(e) => {
           if (step < LAST_STEP) {
             e.preventDefault()

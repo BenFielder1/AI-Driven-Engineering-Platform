@@ -2,9 +2,9 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { DataTable, type DataTableColumn } from '../../components/shared/data-table'
 import { EmptyState } from '../../components/shared/empty-state'
 import { PageHeader } from '../../components/shared/page-header'
-import { panelClass } from '../../components/shared/panel-class'
 import { SkeletonPage } from '../../components/shared/skeletons'
 import { Alert } from '../../components/ui/alert'
 import { Badge } from '../../components/ui/badge'
@@ -16,7 +16,6 @@ import { errorMessage, isApiError } from '../../lib/errors'
 import { keyedElement } from '../../lib/focus-target'
 import { formatDateTime, formatNumber } from '../../lib/format'
 import { Link } from '../../lib/navigation'
-import { cn } from '../../lib/utils'
 import {
   useAppAccess,
   useAppPackSecretsFor,
@@ -54,37 +53,56 @@ function SecretsNeeded({ grants, secrets }: { grants: AppGrant[]; secrets: UseQu
   )
 }
 
-/** FR-486, FR-487: one workflow the app has (or had) access to, with its state, remove or request again, and its secrets. */
-function GrantItem({
+const grantHeadingId = (slug: string) => `grant-${slug}-title`
+
+/**
+ * FR-486, FR-487, FR-564: the workflows the app has (or had) access to, as the shared table (stacked rows below 768 px):
+ * title, state, scope, when, and Remove or Request again with a marketplace link. What the state means and the
+ * workflow's secrets (with their forms) sit under each row; each row is named by its title.
+ */
+function GrantsTable({
   appId,
-  grant,
+  grants,
   secrets,
   onRemove,
   onRequest,
-  requesting,
+  requestingSlug,
 }: {
   appId: string
-  grant: AppGrant
-  secrets: UseQueryResult<AppPackSecret[]> | undefined
+  grants: AppGrant[]
+  secrets: UseQueryResult<AppPackSecret[]>[]
   onRemove: (grant: AppGrant) => void
   onRequest: (grant: AppGrant) => void
-  requesting: boolean
+  requestingSlug: string | null
 }) {
-  const state = grantStateCopy[grant.state]
-  const headingId = `grant-${grant.slug}-title`
-  const again = canRequestAgain(grant.state)
-  return (
-    <li>
-      <section aria-labelledby={headingId} className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+  const columns: DataTableColumn<AppGrant>[] = [
+    {
+      key: 'workflow',
+      header: 'Workflow',
+      primary: true,
+      cell: (grant) => (
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id={headingId} className="text-lg">
+          <h2 id={grantHeadingId(grant.slug)} className="text-base">
             {grant.title}
           </h2>
-          <Badge tone={state.tone}>{state.label}</Badge>
           {grant.official && <Badge tone="info">Official</Badge>}
         </div>
-        <p className="text-sm text-muted-foreground">
-          Scope <code className="font-mono text-foreground">{grant.scope}</code> · Granted{' '}
+      ),
+    },
+    {
+      key: 'state',
+      header: 'State',
+      cell: (grant) => {
+        const state = grantStateCopy[grant.state]
+        return <Badge tone={state.tone}>{state.label}</Badge>
+      },
+    },
+    { key: 'scope', header: 'Scope', cell: (grant) => <code className="font-mono text-xs">{grant.scope}</code> },
+    {
+      key: 'changed',
+      header: 'Granted',
+      cell: (grant) => (
+        <span className="text-muted-foreground">
           <time dateTime={grant.grantedAt}>{formatDateTime(grant.grantedAt)}</time>
           {grant.changedAt !== grant.grantedAt && (
             <>
@@ -92,35 +110,58 @@ function GrantItem({
               · Changed <time dateTime={grant.changedAt}>{formatDateTime(grant.changedAt)}</time>
             </>
           )}
-        </p>
-        <p className="text-sm">{state.text}</p>
-        <div className="flex flex-wrap gap-2">
-          {grant.state !== 'blocked' && (
-            // One button whose action follows the state, so focus stays on it after Remove or Request again.
-            <Button
-              variant="secondary"
-              data-focus-key={grantKey(grant.slug)}
-              aria-label={again ? `Request access to ${grant.title} again` : `Remove access to ${grant.title}`}
-              pending={again && requesting}
-              pendingLabel="Requesting…"
-              onClick={() => {
-                if (again) {
-                  onRequest(grant)
-                } else {
-                  onRemove(grant)
-                }
-              }}
-            >
-              {again ? 'Request again' : 'Remove'}
-            </Button>
-          )}
-          <Link to="/marketplace/$slug" params={{ slug: grant.slug }} className={buttonClasses('ghost')}>
-            View in the marketplace<span className="sr-only">: {grant.title}</span>
-          </Link>
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      cell: (grant) => {
+        const again = canRequestAgain(grant.state)
+        return (
+          <span className="inline-flex flex-wrap justify-end gap-2">
+            {grant.state !== 'blocked' && (
+              // One button whose action follows the state, so focus stays on it after Remove or Request again.
+              <Button
+                variant="secondary"
+                data-focus-key={grantKey(grant.slug)}
+                aria-label={again ? `Request access to ${grant.title} again` : `Remove access to ${grant.title}`}
+                pending={again && requestingSlug === grant.slug}
+                pendingLabel="Requesting…"
+                onClick={() => {
+                  if (again) {
+                    onRequest(grant)
+                  } else {
+                    onRemove(grant)
+                  }
+                }}
+              >
+                {again ? 'Request again' : 'Remove'}
+              </Button>
+            )}
+            <Link to="/marketplace/$slug" params={{ slug: grant.slug }} className={buttonClasses('ghost')}>
+              View in the marketplace<span className="sr-only">: {grant.title}</span>
+            </Link>
+          </span>
+        )
+      },
+    },
+  ]
+  return (
+    <DataTable
+      caption="Workflows"
+      rows={grants}
+      rowKey={(grant) => grant.slug}
+      columns={columns}
+      rowLabelledBy={(grant) => grantHeadingId(grant.slug)}
+      expand={(grant) => (
+        <div className="flex flex-col gap-3 whitespace-normal">
+          <p className="text-sm">{grantStateCopy[grant.state].text}</p>
+          <GrantSecrets appId={appId} slug={grant.slug} title={grant.title} secrets={secrets[grants.indexOf(grant)]} />
         </div>
-        <GrantSecrets appId={appId} slug={grant.slug} title={grant.title} secrets={secrets} />
-      </section>
-    </li>
+      )}
+    />
   )
 }
 
@@ -138,7 +179,7 @@ export function AppAccessPage({ appId }: { appId: string }) {
   const request = useRequestAppAccess(appId)
   const [removing, setRemoving] = useState<AppGrant | null>(null)
   const [requestingSlug, setRequestingSlug] = useState<string | null>(null)
-  const list = useRef<HTMLUListElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const fallback = useRef<HTMLElement | null>(null)
 
   if (app.isPending) {
@@ -200,19 +241,16 @@ export function AppAccessPage({ appId }: { appId: string }) {
             Find more in the marketplace
           </Link>
         </p>
-        <ul ref={list} aria-label="Workflows" className="flex flex-col gap-4">
-          {grants.data.map((g, i) => (
-            <GrantItem
-              key={g.slug}
-              appId={appId}
-              grant={g}
-              secrets={secrets[i]}
-              onRemove={setRemoving}
-              onRequest={requestAgain}
-              requesting={requestingSlug === g.slug}
-            />
-          ))}
-        </ul>
+        <div ref={list}>
+          <GrantsTable
+            appId={appId}
+            grants={grants.data}
+            secrets={secrets}
+            onRemove={setRemoving}
+            onRequest={requestAgain}
+            requestingSlug={requestingSlug}
+          />
+        </div>
       </>
     )
   }
@@ -233,7 +271,7 @@ export function AppAccessPage({ appId }: { appId: string }) {
         }
         className="mb-6"
       />
-      <div className="flex max-w-3xl flex-col gap-4">{body}</div>
+      <div className="flex max-w-5xl flex-col gap-4">{body}</div>
       <ConfirmDialog
         open={removing !== null}
         fallbackFocusRef={fallback}

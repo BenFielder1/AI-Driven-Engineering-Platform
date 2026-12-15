@@ -60,7 +60,7 @@ export function AdminOfficialPacksPanel() {
     )
   }
   return (
-    <section aria-labelledby="admin-official-packs-title" className={cn(panelClass, 'flex flex-col gap-3 p-5')}>
+    <section aria-labelledby="admin-official-packs-title" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
       <h3 id="admin-official-packs-title" className="text-lg">
         Official packs in the marketplace
       </h3>

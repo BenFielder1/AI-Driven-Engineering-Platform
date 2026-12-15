@@ -197,7 +197,7 @@ export function BitbucketConnectionSection({
   }
 
   return (
-    <section aria-labelledby="bitbucket-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-5')}>
+    <section aria-labelledby="bitbucket-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3

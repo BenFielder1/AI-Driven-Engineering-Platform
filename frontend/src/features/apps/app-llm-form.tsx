@@ -168,7 +168,7 @@ function LlmBindingForm({ appId, binding, providers }: { appId: string; binding:
         noValidate
         onSubmit={(e) => void handleSubmit(onValid)(e)}
         aria-labelledby="app-llm-title"
-        className={cn(panelClass, 'flex flex-col gap-5 p-4 sm:p-6')}
+        className={cn(panelClass, 'flex flex-col gap-5 p-4')}
       >
         <div className="flex flex-col gap-1">
           <h2 id="app-llm-title" className="text-lg">

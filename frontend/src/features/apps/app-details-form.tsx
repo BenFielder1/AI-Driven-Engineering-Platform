@@ -62,7 +62,7 @@ export function AppDetailsForm({ app }: { app: DeveloperAppDetail }) {
       noValidate
       onSubmit={(e) => void handleSubmit(onValid)(e)}
       aria-labelledby="app-details-title"
-      className={cn(panelClass, 'flex flex-col gap-5 p-4 sm:p-6')}
+      className={cn(panelClass, 'flex flex-col gap-5 p-4')}
     >
       <h2 id="app-details-title" className="text-lg">
         Details

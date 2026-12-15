@@ -8,7 +8,8 @@ import { Button } from '../../components/ui/button'
 import { fieldErrorSummary } from '../../components/ui/form-errors'
 import { ModalDialog } from '../../components/ui/modal-dialog'
 import { TextAreaField } from '../../components/ui/textarea-field'
-import { applyFieldErrors, errorMessage } from '../../lib/errors'
+import { FailureCallout } from '../../components/shared/failure-callout'
+import { applyFieldErrors, errorMessage, nextStepFor } from '../../lib/errors'
 import { useDecidePipelineGate } from '../api/gate-hooks'
 import type { PipelineDefinition, RunGate } from '../api/types'
 import { GatePayloadView } from '../constructs/gate-payload'
@@ -66,7 +67,7 @@ export interface GateDecisionProps {
  */
 export function GateDecision({ gate, action, gateLabel, copy, onClose, onDecided, fallbackFocusRef, choice, definition }: GateDecisionProps) {
   const decide = useDecidePipelineGate()
-  const [serverError, setServerError] = useState<string | null>(null)
+  const [serverError, setServerError] = useState<{ message: string; step: string } | null>(null)
   const {
     register,
     handleSubmit,
@@ -88,7 +89,10 @@ export function GateDecision({ gate, action, gateLabel, copy, onClose, onDecided
         },
         onError: (error) => {
           const unmatched = applyFieldErrors(error, setError, ['comment'])
-          setServerError(unmatched.length > 0 ? unmatched.join(' ') : errorMessage(error, 'pipelineGateDecision'))
+          setServerError({
+            message: unmatched.length > 0 ? unmatched.join(' ') : errorMessage(error, 'pipelineGateDecision'),
+            step: nextStepFor(error),
+          })
         },
       },
     )
@@ -112,12 +116,19 @@ export function GateDecision({ gate, action, gateLabel, copy, onClose, onDecided
       onClose={onClose}
     >
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
+        {/* FR-571: the refused decision in three parts; field errors stay in the summary that links to them. */}
+        {serverError && (
+          <FailureCallout
+            role="alert"
+            title={`We couldn't ${action} the gate`}
+            happened={serverError.message}
+            did="Your decision wasn’t recorded."
+            canDo={serverError.step}
+          />
+        )}
         <ErrorSummary
           title={`We couldn't ${action} the gate`}
-          errors={[
-            ...(serverError ? [{ message: serverError }] : []),
-            ...(isSubmitted ? fieldErrorSummary(errors, { comment: commentId }) : []),
-          ]}
+          errors={isSubmitted ? fieldErrorSummary(errors, { comment: commentId }) : []}
         />
         {gate.description && <GateDescription text={gate.description} />}
         <GatePayloadView gate={gate} definition={definition} variants={false} />

@@ -1,12 +1,13 @@
 import { isAgentLockedType } from '../stages/stage-model'
 import { Link } from '../../lib/navigation'
-import { useRef, useState, type SyntheticEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type SyntheticEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { Alert } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { SelectField } from '../../components/ui/select-field'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
+import { scrollBehavior } from '../../engine/canvas/stage-focus'
 import { isApiError } from '../../lib/errors'
 import { useDocumentTitle } from '../../lib/use-document-title'
 import { artifactStatusLabels, artifactTypeLabels } from '../projects/labels'
@@ -18,6 +19,7 @@ import { ArtifactStatusBadge, IntegrityBadge } from './artifact-badges'
 import { ArtifactDecisionDialog, type ArtifactDecision } from './artifact-decision-dialog'
 import { ArtifactEditor } from './artifact-editor'
 import { ArtifactVersionDetails } from './artifact-version-details'
+import { BuildArtifactWhy } from './build-artifact-why'
 import { corruptedCopy, isCurrentVersion } from './artifact-integrity'
 import {
   useAllArtifactHistory,
@@ -115,14 +117,35 @@ function HistoryTable({
 }
 
 /** FR-21, FR-59: pick any two versions, across release versions, and see the side-by-side diff. */
-function ComparePanel({ projectId, type, scoped }: { projectId: string; type: ArtifactType; scoped: ArtifactSummary[] }) {
+function ComparePanel({
+  projectId,
+  type,
+  scoped,
+  initialPair = null,
+}: {
+  projectId: string
+  type: ArtifactType
+  scoped: ArtifactSummary[]
+  /** FR-572: the pair an activity receipt asked for (`?version=N&compare=M`), compared on arrival. */
+  initialPair?: { from: number; to: number } | null
+}) {
   const all = useAllArtifactHistory(projectId, type)
   // Until (or unless) the cross-version history loads, the release version's own history is offered.
   const history = all.data && all.data.length >= scoped.length ? all.data : scoped
   const newest = history[0]?.version ?? 1
-  const [from, setFrom] = useState(String(history[1]?.version ?? newest))
-  const [to, setTo] = useState(String(newest))
-  const [pair, setPair] = useState<{ from: number; to: number } | null>(null)
+  const [from, setFrom] = useState(String(initialPair?.from ?? history[1]?.version ?? newest))
+  const [to, setTo] = useState(String(initialPair?.to ?? newest))
+  const [pair, setPair] = useState<{ from: number; to: number } | null>(initialPair)
+  // FR-572: arriving from an activity receipt's "Changes" link, scroll to the comparison and move focus to its heading.
+  const arrived = initialPair !== null
+  useEffect(() => {
+    const heading = arrived ? document.getElementById('artifact-compare') : null
+    if (heading) {
+      heading.tabIndex = -1
+      heading.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
+      heading.focus({ preventScroll: true })
+    }
+  }, [arrived])
   const [error, setError] = useState<string | null>(null)
   const diff = useArtifactDiff(projectId, type, pair)
 
@@ -251,11 +274,14 @@ export function EditLatest({
 export function ArtifactDetailPage({
   type,
   version,
+  compare,
   onVersionChange,
 }: {
   type: ArtifactType
   /** The version picked in the URL; the newest version when absent. */
   version: number | undefined
+  /** FR-572: `?compare=M` opens the comparison of vM with the picked version. */
+  compare?: number | undefined
   onVersionChange: (version: number | undefined) => void
 }) {
   const { project, can, releaseVersionId, view } = useProjectAccess()
@@ -463,6 +489,8 @@ export function ArtifactDetailPage({
               />
             )}
             <ArtifactVersionDetails projectId={project.id} artifact={shown.data} />
+            {/* FR-568: what made this version (collapsed). */}
+            <BuildArtifactWhy projectId={project.id} artifact={shown.data} label={`${label} v${String(shown.data.version)}`} />
             {isPlanType(type) && (
               <Section id="plan-steps" title="Steps">
                 <PlanSteps projectId={project.id} artifact={shown.data} />
@@ -477,7 +505,12 @@ export function ArtifactDetailPage({
         </Section>
 
         <Section id="artifact-compare" title="Compare versions">
-          <ComparePanel projectId={project.id} type={type} scoped={versions} />
+          <ComparePanel
+            projectId={project.id}
+            type={type}
+            scoped={versions}
+            initialPair={compare !== undefined && version !== undefined ? { from: compare, to: version } : null}
+          />
         </Section>
       </div>
 

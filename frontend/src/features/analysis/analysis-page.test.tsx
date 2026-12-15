@@ -54,7 +54,8 @@ describe('Analysis page (FR-182)', () => {
     await openAnalysis(project)
 
     const run = screen.getByRole('region', { name: 'Stack Analyst' })
-    expect(within(run).getByText('Succeeded')).toBeInTheDocument()
+    // FR-565 (§4.127): a succeeded agent run reads "Done".
+    expect(within(run).getByText('Done')).toBeInTheDocument()
     expect(within(run).getByRole('link', { name: 'View the Stack Analyst run' })).toBeInTheDocument()
 
     const findings = screen.getByRole('region', { name: 'Findings' })
@@ -132,7 +133,8 @@ describe('Analysis page (FR-182)', () => {
     live.latest.emit(projectEvent(project.id, 'run', { type: 'RUN_COMPLETED' }))
 
     expect(await screen.findByRole('region', { name: 'Findings' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Stack Analyst' })).getByText('Succeeded')).toBeInTheDocument()
+    // FR-565 (§4.127): a succeeded agent run reads "Done".
+    expect(within(screen.getByRole('region', { name: 'Stack Analyst' })).getByText('Done')).toBeInTheDocument()
     // A Contributor can't approve: the reason is visible.
     expect(approveButton()).toBeDisabled()
     expect(screen.getByTestId('approve-reason')).toHaveTextContent('Only project Owners can approve or reject the stack profile.')
@@ -440,7 +442,8 @@ describe('Past release versions (FR-182, FR-62)', () => {
     await screen.findByRole('heading', { level: 2, name: 'Analysis' })
 
     expect(await screen.findByRole('region', { name: 'Findings' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Stack Analyst' })).getByText('Succeeded')).toBeInTheDocument()
+    // FR-565 (§4.127): a succeeded agent run reads "Done".
+    expect(within(screen.getByRole('region', { name: 'Stack Analyst' })).getByText('Done')).toBeInTheDocument()
     expect(await within(screen.getByRole('region', { name: 'Codebase summary' })).findByRole('article', { name: 'Codebase summary v1' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Decide' })).toHaveTextContent('Approved and locked')
     // Read-only: no actions, and the hosts say why.

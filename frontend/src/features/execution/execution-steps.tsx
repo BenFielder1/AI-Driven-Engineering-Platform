@@ -62,7 +62,7 @@ export function Commit({ sha, url }: { sha: string; url: string | null }) {
 export function ViolationList({ title, violations }: { title: string; violations: StepViolation[] }) {
   return (
     <div className="flex flex-col gap-1">
-      <h5 className="text-sm font-semibold">{title}</h5>
+      <h5 className="label text-muted-foreground">{title}</h5>
       <ul className="flex flex-col gap-1">
         {violations.map((v) => (
           <li key={`${v.check}:${v.code}:${v.path ?? ''}:${v.message}`} className="rounded border border-border p-2 text-sm">

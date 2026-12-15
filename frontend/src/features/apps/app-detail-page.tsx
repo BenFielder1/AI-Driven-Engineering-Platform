@@ -45,7 +45,7 @@ export function AppNotFound() {
 /** FR-476: the client id, the endpoints and a ready-to-run token request whose secret comes from the environment. */
 function ConnectSection({ app }: { app: DeveloperAppDetail }) {
   return (
-    <section aria-labelledby="app-connect-title" className={cn(panelClass, 'flex flex-col gap-4 p-4 sm:p-6')}>
+    <section aria-labelledby="app-connect-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <h2 id="app-connect-title" className="text-lg">
         Credentials and endpoints
       </h2>
@@ -226,7 +226,7 @@ export function AppDetailPage({ appId }: { appId: string }) {
         {ownsApp && <AppLlmStatus appId={appId} />}
         {ownsApp && (
           // FR-500: the runs and workspaces are the owner's (the API answers 404 to anyone else, an admin included).
-          <section aria-labelledby="app-runs-link-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+          <section aria-labelledby="app-runs-link-title" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
             <h2 id="app-runs-link-title" className="text-lg">
               Runs
             </h2>
@@ -242,7 +242,7 @@ export function AppDetailPage({ appId }: { appId: string }) {
         )}
         {ownsApp && (
           // FR-498: webhooks are the owner's too.
-          <section aria-labelledby="app-webhooks-link-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+          <section aria-labelledby="app-webhooks-link-title" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
             <h2 id="app-webhooks-link-title" className="text-lg">
               Webhooks
             </h2>
@@ -256,7 +256,7 @@ export function AppDetailPage({ appId }: { appId: string }) {
             </div>
           </section>
         )}
-        <section aria-labelledby="app-workflows-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+        <section aria-labelledby="app-workflows-title" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
           <h2 id="app-workflows-title" className="text-lg">
             Workflows
           </h2>
@@ -276,7 +276,7 @@ export function AppDetailPage({ appId }: { appId: string }) {
         <AppDetailsForm app={current} />
         <InitialAccessTokenPanel />
 
-        <section aria-labelledby="app-manage-title" className={cn(panelClass, 'flex flex-col gap-3 p-4 sm:p-6')}>
+        <section aria-labelledby="app-manage-title" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
           <h2 id="app-manage-title" className="text-lg">
             Manage
           </h2>

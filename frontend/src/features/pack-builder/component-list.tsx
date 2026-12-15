@@ -23,6 +23,8 @@ export interface ComponentListProps<K extends ComponentKind> {
   upload: { label: string; accept: string; description: string }
   /** A row's second line (its kind, format, prompt version…). */
   meta: (item: ComponentDto<K>) => ReactNode
+  /** FR-569: draws the loaded items in place of the plain list (the Agents page's role cards). */
+  renderItems?: (items: ComponentDto<K>[]) => ReactNode
   /** The editor in create mode (`?new=1`). */
   renderCreate: () => ReactNode
   /** More of the page after the list (FR-455: the Tools page's secrets). */
@@ -71,6 +73,8 @@ export function ComponentList<K extends ComponentKind>(props: ComponentListProps
         action={newLink}
       />
     )
+  } else if (props.renderItems) {
+    body = props.renderItems(list.data)
   } else {
     body = (
       <ul aria-label={props.title} className={cn(panelClass, 'flex flex-col divide-y divide-border/60')}>

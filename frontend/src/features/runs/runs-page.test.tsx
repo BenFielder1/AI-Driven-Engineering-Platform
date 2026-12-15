@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { ProjectRole } from '../../lib/permissions'
 import { seedUser, signInAs } from '../../mocks/handlers/auth'
@@ -53,6 +53,22 @@ function rowFor(agentLabel: string, index = 0) {
   return row
 }
 
+/**
+ * FR-564: the runs are the shared table from 768 px up and stacked rows below (jsdom's default). These tests read the
+ * table, so they run at desktop width; `FR564_runs_stacked` checks the stacked rows.
+ */
+const narrowMatchMedia = globalThis.matchMedia
+beforeEach(() => {
+  globalThis.matchMedia = (query: string) => {
+    const list = narrowMatchMedia(query)
+    Object.defineProperty(list, 'matches', { value: query.includes('48rem') })
+    return list
+  }
+})
+afterEach(() => {
+  globalThis.matchMedia = narrowMatchMedia
+})
+
 describe('Agent runs page (FR-23)', () => {
   it('FR23_ table: lists runs newest first with agent, model, provider, tokens, cost, duration and status', async () => {
     const project = seedProjectAs('viewer', (p) => {
@@ -90,13 +106,16 @@ describe('Agent runs page (FR-23)', () => {
     expect(within(spec).getByText('3,412 / 9,876')).toBeInTheDocument()
     expect(within(spec).getByText('$0.211')).toBeInTheDocument()
     expect(within(spec).getByText('48.3 s')).toBeInTheDocument()
-    expect(within(spec).getByText('Succeeded')).toBeInTheDocument()
+    // FR-565 (§4.127): a succeeded agent run reads "Done".
+    expect(within(spec).getByText('Done')).toBeInTheDocument()
 
     expect(within(rowFor('Idea refinement')).getByText('$0.0169')).toBeInTheDocument()
 
     // §11 Q3: nothing streams; a running run just says so, with no partial counts.
     const running = rowFor('Plan generator')
-    expect(within(running).getAllByText('Running…')).toHaveLength(2)
+    // FR-565 (§4.127): the status badge reads "Running"; the duration cell still says "Running…".
+    expect(within(running).getByText('Running…')).toBeInTheDocument()
+    expect(within(running).getByText('Running')).toBeInTheDocument()
     expect(within(running).getByText('Fake (testing)')).toBeInTheDocument()
     // Tokens and cost, plus the empty specialist and credential cells of a base-agent run with no recorded key.
     expect(within(running).getAllByText('—')).toHaveLength(4)
@@ -356,7 +375,8 @@ describe('Agent runs page (FR-23)', () => {
     await waitFor(() => {
       expect(live.latest.joined(project.id)).toBe(1)
     })
-    expect(within(rowFor('Spec generator')).getByText('Running…', { selector: 'span' })).toBeInTheDocument()
+    // FR-565 (§4.127): the status badge reads "Running" and then "Done".
+    expect(within(rowFor('Spec generator')).getByText('Running', { selector: 'span' })).toBeInTheDocument()
 
     const run = project.runs[0]
     if (run) {
@@ -365,7 +385,7 @@ describe('Agent runs page (FR-23)', () => {
     live.latest.emit(projectEvent(project.id, 'run', { type: 'RUN_COMPLETED' }))
 
     await waitFor(() => {
-      expect(within(rowFor('Spec generator')).getByText('Succeeded')).toBeInTheDocument()
+      expect(within(rowFor('Spec generator')).getByText('Done')).toBeInTheDocument()
     })
   })
 })
@@ -481,5 +501,25 @@ describe('Agent runs page (SPEC §7.2, 0.2.0 columns)', () => {
     await within(sheet).findByRole('heading', { name: /Repository tool calls/ })
     expect(within(sheet).queryByText('Continuations')).not.toBeInTheDocument()
     expect(within(sheet).queryByText('Max output tokens')).not.toBeInTheDocument()
+  })
+})
+
+describe('Agent runs page (FR-564)', () => {
+  it('FR564_runs_stacked: below 768 px each run is a stacked row whose agent opens the drawer', async () => {
+    globalThis.matchMedia = narrowMatchMedia
+    const project = seedProjectAs('viewer', (p) => {
+      seedRun(p, { agent: 'spec_generator', model: 'claude-opus-5-5' })
+    })
+    const { user } = await openRuns(project)
+    expect(screen.queryByRole('table', { name: /Agent runs, newest first/ })).not.toBeInTheDocument()
+    const list = screen.getByRole('list', { name: /Agent runs, newest first/ })
+    const card = within(list).getAllByRole('listitem')[0]
+    if (!card) {
+      throw new Error('No stacked row')
+    }
+    expect(card).toHaveTextContent('claude-opus-5-5')
+    expect(card).toHaveTextContent('Done')
+    await user.click(within(card).getByRole('button', { name: /^Spec generator run/ }))
+    expect(await screen.findByRole('dialog', { name: 'Spec generator run' })).toBeInTheDocument()
   })
 })

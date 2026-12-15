@@ -321,7 +321,7 @@ export function PlatformConnectionSection({
   }
 
   return (
-    <section aria-labelledby={titleId} className={cn(panelClass, 'flex flex-col gap-4 p-5')}>
+    <section aria-labelledby={titleId} className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <div>
         <h2 id={titleId} ref={headingRef} tabIndex={-1} className="text-lg outline-none">
           {title}

@@ -148,7 +148,7 @@ function LlmReadOnly({ llm }: { llm: LlmSettings }) {
         })}
       </dl>
       <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold">Connection</h3>
+        <h3 className="label text-muted-foreground">Connection</h3>
         {llm.binding ? <BindingSummary binding={llm.binding} /> : !isKeyed(llm.provider) && <p className="text-sm">{llmProviderLabels[llm.provider]} needs no key.</p>}
         <KeyWarning llm={llm} provider={llm.provider} binding={llm.binding} />
       </div>

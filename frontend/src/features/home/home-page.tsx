@@ -1,9 +1,6 @@
 import { FolderGit2, Plus } from 'lucide-react'
-import { useId, type ReactNode } from 'react'
-
 import { EmptyState } from '../../components/shared/empty-state'
 import { PageHeader } from '../../components/shared/page-header'
-import { panelClass } from '../../components/shared/panel-class'
 import { SkeletonTable } from '../../components/shared/skeletons'
 import { ProjectVersionBadges } from '../../components/shared/version-badge'
 import { Button } from '../../components/ui/button'
@@ -11,31 +8,15 @@ import { buttonClasses } from '../../components/ui/button-classes'
 import { ErrorState } from '../../components/ui/states'
 import { formatNumber } from '../../lib/format'
 import { Link } from '../../lib/navigation'
-import { cn } from '../../lib/utils'
 import type { User } from '../auth/auth-api'
 import { NotificationItem } from '../notifications/notification-item'
 import { PhaseBadge, StatusBadge } from '../projects/project-badges'
 import { RelativeTime } from '../projects/relative-time'
 import { setChecklistDismissed, useChecklistDismissed } from './checklist-dismissed'
 import { useRecentEngineProjects, useRecentProjects, useUnreadNotifications } from './home-api'
+import { HomePanel, viewAllClass } from './home-panel'
 import { SetupChecklist } from './setup-checklist'
-
-function HomePanel({ title, viewAll, children }: { title: string; viewAll?: ReactNode; children: ReactNode }) {
-  const headingId = useId()
-  return (
-    <section aria-labelledby={headingId} className={cn(panelClass, 'flex flex-col gap-4 p-5')}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 id={headingId} className="text-lg">
-          {title}
-        </h2>
-        {viewAll}
-      </div>
-      {children}
-    </section>
-  )
-}
-
-const viewAllClass = 'inline-flex min-h-6 items-center text-sm font-medium text-primary underline-offset-4 hover:underline'
+import { WaitingForYou } from './waiting-for-you'
 
 function RecentProjects() {
   const projects = useRecentProjects()
@@ -76,7 +57,7 @@ function RecentProjects() {
       {projects.isSuccess && projects.data.items.length > 0 && (
         <ul aria-label="Recent build projects" className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {projects.data.items.map((p) => (
-            <li key={p.id} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
+            <li key={p.id} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-4">
               <Link
                 to="/build/$projectId"
                 params={{ projectId: p.id }}
@@ -137,7 +118,7 @@ function RecentEngineProjects() {
       {projects.isSuccess && projects.data.items.length > 0 && (
         <ul aria-label="Recent engine projects" className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {projects.data.items.map((p) => (
-            <li key={p.id} className="flex flex-col gap-1 rounded-lg border border-border bg-background p-3">
+            <li key={p.id} className="flex flex-col gap-1 rounded-lg border border-border bg-background p-4">
               <Link
                 to="/engine/$id"
                 params={{ id: p.id }}
@@ -194,7 +175,7 @@ function UnreadNotifications() {
 }
 
 /**
- * /home (FR-207): the signed-in landing page. A greeting, the "Get set up" checklist (§4.30; dismissable, stored in
+ * /home (FR-207, FR-566): the signed-in landing page. A greeting, "Waiting for you" first, the "Get set up" checklist (§4.30; dismissable, stored in
  * `tevrin.home.checklist-dismissed`; the pre-0.8.0 key is no longer read: FR-368), Recent engine projects (FR-445, up
  * to 4), then Recent build projects (SDLC, up to 6, last updated first; FR-527, FR-529) and Unread notifications (up to 5).
  * Each panel loads, fails and retries on its own.
@@ -223,6 +204,8 @@ export function HomePage({ user }: { user: User }) {
         }
       />
       <div className="flex flex-col gap-6">
+        {/* FR-566: what needs the viewer comes first. */}
+        <WaitingForYou />
         {!dismissed && <SetupChecklist user={user} />}
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[3fr_2fr]">
           <div className="flex min-w-0 flex-col gap-6">

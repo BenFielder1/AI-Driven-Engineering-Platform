@@ -99,7 +99,7 @@ export function PackImportRecovery({ recovery, onRetry, pending }: { recovery: I
       <form
         noValidate
         aria-label="Import a pack file"
-        className={cn(panelClass, 'flex max-w-2xl flex-col gap-5 p-4 sm:p-6')}
+        className={cn(panelClass, 'flex max-w-2xl flex-col gap-5 p-4')}
         onSubmit={(e) => {
           e.preventDefault()
           if (!file) {

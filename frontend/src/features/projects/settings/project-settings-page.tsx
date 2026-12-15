@@ -127,7 +127,7 @@ export function ProjectSettingsPage({ section }: { section: SettingsTab | undefi
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
       <SettingsNav projectId={project.id} sections={visible} selected={section} />
-      <div className={cn(panelClass, 'min-w-0 flex-1 p-4 sm:p-6')}>
+      <div className={cn(panelClass, 'min-w-0 flex-1 p-4')}>
         {panel}
       </div>
     </div>

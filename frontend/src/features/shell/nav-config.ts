@@ -70,15 +70,15 @@ export interface NavItem {
   exact?: boolean
   /** Extra search terms for the command palette. */
   keywords?: readonly string[]
-  /** A live count shown next to the label (the unread notifications count). */
-  badge?: 'unread'
+  /** A live count next to the label: unread notifications, or the gates waiting for the viewer (FR-566). */
+  badge?: 'unread' | 'gates'
   /** Lifecycle items: the stage they show (FR-54). */
   stage?: Phase
 }
 
 export interface NavSection {
   key: 'workspace' | 'admin' | 'lifecycle' | 'project' | 'engine-project' | 'pack-builder'
-  /** Section label (11 px uppercase); the palette uses it as the group name. */
+  /** Section label (the FR-555 `.label` style); the palette uses it as the group name. */
   label: string
   items: readonly NavItem[]
 }
@@ -101,7 +101,7 @@ const WORKSPACE: NavSection = {
     { key: 'apps', label: 'Apps', to: '/apps', icon: KeyRound, keywords: ['developer', 'oauth', 'client', 'credentials', 'api', 'secret'] },
     { key: 'notifications', label: 'Notifications', to: '/notifications', icon: Bell, badge: 'unread', keywords: ['inbox', 'unread'] },
     // 0.7.0 FR-307: the Gate inbox, pending gates across the projects the user can see.
-    { key: 'gates', label: 'Gates', to: '/gates', icon: ShieldCheck, keywords: ['approvals', 'approve', 'reject', 'pending', 'inbox', 'review'] },
+    { key: 'gates', label: 'Gates', to: '/gates', icon: ShieldCheck, badge: 'gates', keywords: ['approvals', 'approve', 'reject', 'pending', 'inbox', 'review'] },
     {
       key: 'connections',
       label: 'Connections',

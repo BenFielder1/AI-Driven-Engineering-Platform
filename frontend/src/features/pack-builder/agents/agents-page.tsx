@@ -3,6 +3,7 @@ import { ComponentList } from '../component-list'
 import { ComponentEditorPage } from '../editor-kit'
 import { packFileTypes } from '../import-dialog'
 import { AgentEditor } from './agent-editor'
+import { AgentRoleCards } from './agent-role-cards'
 
 const upload = {
   label: 'Upload an agent',
@@ -10,7 +11,7 @@ const upload = {
   description: 'An agents/<key>.md file: front matter (title, description, model, tools) between --- lines, then the prompt. An agent with the same key is replaced after you confirm.',
 }
 
-/** /engine/:id/agents (FR-453): the pack's agents, New (`?new=1`) and Upload. */
+/** /engine/:id/agents (FR-453): the pack's agents as role cards (FR-569), New (`?new=1`) and Upload. */
 export function AgentsPage() {
   return (
     <ComponentList
@@ -22,6 +23,7 @@ export function AgentsPage() {
       emptyDescription="An agent is a prompt a pipeline stage runs. Create one, or upload an agent file."
       upload={upload}
       meta={(agent) => `prompt version ${String(agent.promptVersion)}${agent.model ? ` · ${agent.model}` : ''}`}
+      renderItems={(agents) => <AgentRoleCards agents={agents} />}
       renderCreate={() => <AgentEditor item={undefined} editable onReload={() => Promise.resolve()} reloading={false} />}
     />
   )

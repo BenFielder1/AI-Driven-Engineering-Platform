@@ -57,7 +57,7 @@ function AdvisorFindings({ findings }: { findings: readonly AdvisorFinding[] }) 
   }
   return (
     <div className="flex flex-col gap-2">
-      <h4 className="text-sm font-semibold">Security advisor findings</h4>
+      <h4 className="label text-muted-foreground">Security advisor findings</h4>
       <ul aria-label="Security advisor findings" className="flex flex-col gap-2">
         {findings.map((f, i) => (
           <li key={`${f.name}-${String(i)}`} data-testid="advisor-finding" className="flex flex-col gap-1 rounded-lg border border-border/60 p-3 text-sm">

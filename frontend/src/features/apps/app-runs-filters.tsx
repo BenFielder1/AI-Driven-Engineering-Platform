@@ -10,7 +10,13 @@ import type { AppRunFilters, AppRunStatus } from './app-runs-api'
 /** §4.112: a subject is 1–128 of letters, digits and `._:@-` (the API answers 400 otherwise). */
 export const SUBJECT_PATTERN = /^[A-Za-z0-9._:@-]{1,128}$/
 
-const statuses = Object.keys(runStatusLabels) as AppRunStatus[]
+/**
+ * D-1.0.0-100: `active` and `running` both read "Running" (§4.127), so the filter offers one "Running" option, the value
+ * `running`, which matches both (`useAppRuns` asks for each). An old `?status=active` link reads as Running too.
+ */
+const statuses = (Object.keys(runStatusLabels) as AppRunStatus[]).filter((s) => s !== 'active')
+const isAnyStatus = (value: string | undefined): value is AppRunStatus =>
+  value !== undefined && Object.keys(runStatusLabels).includes(value)
 
 /** A calendar day as `<input type="date">` gives it. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -24,7 +30,7 @@ export function filtersFromSearch(search: RawSearch): AppRunFilters {
   return {
     ...(search.workflow ? { workflow: search.workflow } : {}),
     ...(subject && SUBJECT_PATTERN.test(subject) ? { subject } : {}),
-    ...(isStatus(search.status) ? { status: search.status } : {}),
+    ...(isAnyStatus(search.status) ? { status: search.status === 'active' ? 'running' : search.status } : {}),
     ...(search.version?.trim() ? { version: search.version.trim() } : {}),
     ...(isDay(search.from) ? { from: search.from } : {}),
     ...(isDay(search.to) ? { to: search.to } : {}),

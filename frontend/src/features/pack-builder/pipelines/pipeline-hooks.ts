@@ -9,6 +9,7 @@ import { errorMessage, isStaleWrite } from '../../../lib/errors'
 import { engineRoutes } from '../../engine-projects/project/engine-project-access'
 import { settingsOf } from '../flows/flow-model'
 import { packKeys, updatePackPipeline, usePackComponents, useRefreshPack, type PackPipeline } from '../pack-api'
+import { withPackAgents } from '../../../engine/components/agent-roles'
 
 /** How long the editor waits after the last change before it saves (FR-461 autosave) and validates (FR-460). */
 export const AUTOSAVE_MS = 800
@@ -56,14 +57,17 @@ export function usePipelineDiagnostics(projectId: string, key: string, body: Val
 export const diagnosticsState = (q: ReturnType<typeof usePipelineDiagnostics>) =>
   q.isError ? ('failed' as const) : q.isFetching || q.isPending ? ('checking' as const) : ('checked' as const)
 
-/** FR-461: what the palette and inspector offer: the pack's agents, flows (with a debate's sides), templates and rules. */
+/** FR-461: what the palette and inspector offer: the pack's agents (FR-569: with their role cards), flows (with a debate's sides), templates and rules. */
 export function useCanvasCatalog(projectId: string): CanvasCatalog {
   const agents = usePackComponents(projectId, 'agents')
   const artifacts = usePackComponents(projectId, 'artifacts')
   const flows = usePackComponents(projectId, 'flows')
   const rules = usePackComponents(projectId, 'rules')
+  const tools = usePackComponents(projectId, 'tools')
+  // FR-569: each agent's role card for the inspector (the canvas being edited shows its own inputs and output).
+  const roles = withPackAgents([], agents.data ?? [], tools.data ?? [])
   return {
-    agents: (agents.data ?? []).map((a) => ({ key: a.key, title: a.title })),
+    agents: (agents.data ?? []).map((a) => ({ key: a.key, title: a.title, role: roles.find((r) => r.key === a.key) })),
     artifacts: (artifacts.data ?? []).map((t) => ({ key: t.key, title: t.title })),
     flows: (flows.data ?? []).map((f) => ({
       key: f.key,

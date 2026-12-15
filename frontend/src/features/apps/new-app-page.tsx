@@ -102,7 +102,7 @@ export function NewAppPage() {
           noValidate
           onSubmit={(e) => void handleSubmit(onValid)(e)}
           aria-label="New app"
-          className={cn(panelClass, 'flex max-w-2xl flex-col gap-5 p-4 sm:p-6')}
+          className={cn(panelClass, 'flex max-w-2xl flex-col gap-5 p-4')}
         >
           <ErrorSummary title="We couldn't register the app" errors={summary} />
           <AppFormFields register={register} errors={errors} />

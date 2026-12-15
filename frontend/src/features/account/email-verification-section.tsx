@@ -22,7 +22,7 @@ export function EmailVerificationSection({ user }: { user: User }) {
   const canSend = providers.data?.emailVerification === true
 
   return (
-    <section aria-labelledby="email-title" className={cn(panelClass, 'flex flex-col gap-3 p-5')}>
+    <section aria-labelledby="email-title" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="email-title" className="text-lg">
           Email
