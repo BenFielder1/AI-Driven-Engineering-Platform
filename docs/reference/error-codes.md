@@ -68,7 +68,31 @@ These codes aren't HTTP errors. They are the `errorCode` of a failed stage execu
 
 New validator codes are `DEF_OUTCOME_TARGET`, `DEF_OUTCOME_KIND`, `DEF_OUTCOME_METRIC` and `DEF_FOLLOWUP_REPEAT`. Guard and veto findings aren't error codes.
 
-## Codes added in 1.0.0 (rules, formulas and data sources)
+## Codes added in 1.0.0
+
+HTTP errors of engine projects, user packs, the marketplace, apps and the consumer API. The [Integrate a workflow](../guides/integrate-a-workflow.md) guide shows where the consumer API ones appear.
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `PROJECT_KIND_MISMATCH` | 409 | The pipeline or endpoint doesn't apply to this kind of project |
+| `LIMIT_EXCEEDED` | 409 | A count or size limit was reached. `detail` names it |
+| `IMPORT_INVALID` | 400 | An uploaded pack failed one or more checks. `problems[]` lists them |
+| `PACK_INVALID` | 409 | The pack has validation errors, so it can't run or be published |
+| `PACK_SLUG_TAKEN` | 409 | The slug is in use or reserved |
+| `PACK_NOT_LISTED` | 409 | The listing is unlisted, so it gives no new access |
+| `PACK_VERSION_UNAVAILABLE` | 409 | The pack or version is withdrawn or doesn't exist |
+| `ACCESS_BLOCKED` | 403 | The publisher blocked this app |
+| `ACCESS_REVOKED` | 403 | The app's access to the workflow has ended |
+| `SECRET_REQUIRED` | 409 | The workflow needs a secret the app hasn't provided, or hasn't confirmed for the hosts it is sent to. `secrets[]` names them |
+| `INSUFFICIENT_SCOPE` | 403 | The token lacks the workflow's scope |
+| `APP_DISABLED` | 403 | The app is disabled or deleted |
+| `IDEMPOTENCY_CONFLICT` | 409 | The idempotency key was used with a different request |
+| `QUOTA_EXCEEDED` | 429 | A run or workspace quota was reached. `detail` names it |
+| `TOOL_CALL_BLOCKED` | 400 or stage error | A tool call targeted an address that isn't allowed |
+
+`TOOL_RESPONSE_TOO_LARGE` is a tool result (the response was over 256 KB), not an HTTP error. `SIGN_IN_FAILED` is the `error` query value on `/login` after a failed OIDC callback or Git host link, not an HTTP error. The password sign-in and registration endpoints on `api` were removed: sign-in goes through `auth`. OAuth errors such as `invalid_scope` are protocol values, listed in [OAuth](oauth.md), and aren't `errorCode`s.
+
+### Rules, formulas and data sources
 
 These codes aren't HTTP errors. They are the `errorCode` of a failed stage execution, shown in the timeline:
 
@@ -109,3 +133,4 @@ The retired command-line tool mapped some of these to exit codes: see [Retired C
 | 0.7.0 | New code `DEFINITION_UNAVAILABLE` (409). Every other error keeps its code and status ([0.7.0](../0.7.0/SPEC.md)) |
 | 0.8.0 | Section 6, Error codes, in [0.8.0](../0.8.0/SPEC.md): run control, schedule and webhook codes, and the engine run failure codes. Definition validator codes are in section 4.49 |
 | 0.9.0 | Section 6, Error codes, in [0.9.0](../0.9.0/SPEC.md): `OUTCOME_TARGET_MISSING`, the two market data stage errors, and the outcome and follow-up validator codes |
+| 1.0.0 | Section 6, Error codes, in [1.0.0](../1.0.0/SPEC.md): the pack, marketplace, app and consumer API codes, the data source stage errors, and the canvas, user pack and formula diagnostics |

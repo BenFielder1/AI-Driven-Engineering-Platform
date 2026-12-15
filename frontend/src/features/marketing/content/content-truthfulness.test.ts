@@ -132,7 +132,7 @@ describe('FR-541 names', () => {
     const text = [entry?.title, ...(entry?.highlights ?? [])].join(' ')
 
     expect(entry?.version).toBe('1.0.0')
-    expect(entry?.date).toBeNull()
+    expect(entry?.date).toBe('2026-12-15')
     expect(text).toContain('Tevrin Engine')
     expect(text).toContain('Tevrin Build')
     expect(pages.marketingPages['/product'].description).toMatch(/Tevrin Engine.*Tevrin Build/)
@@ -230,12 +230,12 @@ describe('FR-560 proof strip', () => {
     expect(texts).toContain(`${String(packs.officialPacks.length)} official packs`)
   })
 
-  it('FR560_releases: the release count and the first release’s month come from changelog.ts (the undated version in preview is not a release)', () => {
+  it('FR560_releases: the release count and the first release’s month come from changelog.ts (an undated version in preview is not a release)', () => {
     const dated = changelog.changelog.filter((e) => e.date !== null)
     const first = dated.map((e) => e.date ?? '').sort()[0] ?? ''
     const month = new Date(`${first}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-    expect(changelog.changelog.filter((e) => e.date === null).map((e) => e.version)).toEqual(['1.0.0'])
+    expect(changelog.changelog.filter((e) => e.date === null)).toEqual([])
     expect(texts).toContain(`${String(dated.length)} releases since ${month}`)
   })
 

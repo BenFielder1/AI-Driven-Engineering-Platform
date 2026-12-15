@@ -25,16 +25,16 @@ export const IN_PREVIEW = 'In preview'
 export const changelog: readonly ChangelogEntry[] = [
   {
     version: '1.0.0',
-    date: null,
+    date: '2026-12-15',
     title: 'Tevrin Engine and Tevrin Build',
     asAide: false,
     highlights: [
       'Tevrin Engine runs workflows in engine projects, with no repository needed. Tevrin Build runs the software development lifecycle in build projects, now at /build.',
       'The workflow builder lets you create agents, artefact templates, HTTP tools and rules without writing code, and wire them into a pipeline on a drag-and-drop canvas.',
-      'Each run is drawn as its pipeline, with live stage status, so you can read the artefacts and decide gates without leaving the project.',
-      'Publish a pack to the marketplace, for everyone or privately for the people you invite.',
-      'Developer apps get OAuth client credentials and a scope for each workflow they may use, and start and read runs through the consumer API. You sign in through Tevrin’s own identity provider.',
-      'Breaking: the Pipeline tab moves out of build projects into engine projects, and existing runs of other packs move to engine projects of their own.',
+      'The app has a new look. Home opens with what is waiting for you, gate cards say what Approve and Reject will do, and each run is drawn as its pipeline with live stage status.',
+      'Publish a pack to the marketplace, for everyone or privately for the people you invite. Developer apps get OAuth client credentials and a scope for each workflow, and run workflows through the consumer API.',
+      'A new mark and brand, a new Tevrin site with a sample run on /demo and /pricing (free while in preview), and the docs brought up to date. You sign in through Tevrin’s own identity provider.',
+      'Breaking: the Pipeline tab moves out of build projects into engine projects, runs of other packs move to engine projects of their own, and /projects is now /build.',
     ],
     specHref: docsUrl('history/1.0.0/'),
   },

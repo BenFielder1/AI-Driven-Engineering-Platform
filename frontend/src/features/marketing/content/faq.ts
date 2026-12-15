@@ -2,7 +2,7 @@ import { docsUrl, type NavLink } from './site-nav'
 
 /**
  * FR-218, FR-212, FR-222, FR-545, FR-547: the FAQ. Every answer is true of 1.0.0 and comes from the specs
- * (docs/0.1.0–0.9.0/SPEC.md and the root SPEC.md) and the docs site. FR-545: "Is it free?" says it is free while in
+ * (docs/0.1.0–1.0.0/SPEC.md) and the docs site. FR-545: "Is it free?" says it is free while in
  * preview and links only to /pricing and the docs; there is no self-hosting question and no repository link. FR-547
  * adds the Engine and Build, apps, private workflows, repositories, providers and LLM-cost questions. The home page shows
  * the first five (FR-542 §9), so "Is it free?" stays among them. "Was it called AIDE?" is the one marketing answer that
