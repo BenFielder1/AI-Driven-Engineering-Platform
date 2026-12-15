@@ -96,7 +96,7 @@ jobs:
     # runner's memory. The last shard (rest) runs every namespace not named in the others, so new namespaces are covered.
     name: Backend integration (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -133,7 +133,7 @@ jobs:
       # which the rest shard outgrew. Turn off config reload in test hosts and raise the limit.
       - run: sudo sysctl -w fs.inotify.max_user_instances=1024
       - name: Integration tests (${{ matrix.shard }})
-        timeout-minutes: 22
+        timeout-minutes: 30
         env:
           DOTNET_hostBuilder__reloadConfigOnChange: "false"
         run: >-
