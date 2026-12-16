@@ -128,7 +128,7 @@ describe('D-1.0.0-98 no Fake provider offer', () => {
 
 describe('FR-541 names', () => {
   it('FR541_engine_and_build: page metadata and the changelog’s 1.0.0 entry name Tevrin Engine and Tevrin Build', () => {
-    const entry = changelog.changelog[0]
+    const entry = changelog.changelog.find((e) => e.version === '1.0.0')
     const text = [entry?.title, ...(entry?.highlights ?? [])].join(' ')
 
     expect(entry?.version).toBe('1.0.0')
@@ -230,12 +230,13 @@ describe('FR-560 proof strip', () => {
     expect(texts).toContain(`${String(packs.officialPacks.length)} official packs`)
   })
 
-  it('FR560_releases: the release count and the first release’s month come from changelog.ts (an undated version in preview is not a release)', () => {
+  it('FR560_FR576_releases: the release count and the first release’s month come from changelog.ts (an undated version in preview is not a release)', () => {
     const dated = changelog.changelog.filter((e) => e.date !== null)
     const first = dated.map((e) => e.date ?? '').sort()[0] ?? ''
     const month = new Date(`${first}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-    expect(changelog.changelog.filter((e) => e.date === null)).toEqual([])
+    // FR-576: while 1.1.0 is being built its entry is undated and not counted; the release PR dates it.
+    expect(changelog.changelog.filter((e) => e.date === null).map((e) => e.version)).toEqual(['1.1.0'])
     expect(texts).toContain(`${String(dated.length)} releases since ${month}`)
   })
 
