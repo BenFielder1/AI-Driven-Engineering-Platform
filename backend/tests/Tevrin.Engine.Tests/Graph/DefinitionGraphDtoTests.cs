@@ -1,7 +1,7 @@
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Graph;
 using Tevrin.Engine.Domain.Pipelines;
-using Tevrin.Pack.Forecasting;
+using Tevrin.Packs.Forecasting;
 using static Tevrin.Engine.Tests.Graph.GraphTestSupport;
 
 namespace Tevrin.Engine.Tests.Graph;

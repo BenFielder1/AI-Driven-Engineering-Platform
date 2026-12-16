@@ -2,8 +2,8 @@ using System.Globalization;
 using Tevrin.Domain.Databases;
 using Tevrin.Domain.Deployments;
 using Tevrin.Domain.GitHosts;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Gates;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Domain.Notifications;
 

@@ -190,7 +190,7 @@ The sum is 60 + 45.5 = 105.5. The discount is 10.55, and the total 94.95. A deci
   output: order_total
 ```
 
-In the canvas, use the **Palette** entry **Add Compute node**, then choose the rule in the inspector's **Compute rule** field. For a real one, see the `fit-score` rule in `backend/src/Tevrin.Pack.Careers/Rules/fit-score.rule.yaml`.
+In the canvas, use the **Palette** entry **Add Compute node**, then choose the rule in the inspector's **Compute rule** field. For a real one, see the `fit-score` rule in `backend/src/Tevrin.Packs/Packs/careers/Rules/fit-score.rule.yaml`.
 
 ## Walkthrough 3: a data source
 

@@ -5,7 +5,7 @@ namespace Tevrin.IntegrationTests.Pipelines;
 
 /// <summary>
 /// FR-398–FR-405: the content studio's samples and scripted Fake replies, shared by the end-to-end tests
-/// (<c>StudioPackTests</c>, CI only) and the pack's unit tests (<c>Tevrin.Pack.Studio.Tests</c>, which link this file and
+/// (<c>StudioPackTests</c>, CI only) and the pack's unit tests (<c>Tevrin.Packs.Tests</c>, which link this file and
 /// check every sample against the schemas and the §4.89–§4.92 rules). The brief targets 1 minute, so a script passes S5
 /// with 120–180 words at the channel's 150 words per minute.
 /// </summary>

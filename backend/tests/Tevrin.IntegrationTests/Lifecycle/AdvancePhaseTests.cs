@@ -3,8 +3,8 @@ using Npgsql;
 using Tevrin.Api.Features.Lifecycle;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Lifecycle;
 

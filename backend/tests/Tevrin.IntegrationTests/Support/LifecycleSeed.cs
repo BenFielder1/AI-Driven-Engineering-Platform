@@ -7,7 +7,7 @@ using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Review;
-using Tevrin.Pack.Sdlc;
+using Tevrin.Domain.Sdlc;
 
 namespace Tevrin.IntegrationTests.Support;
 
@@ -178,12 +178,12 @@ public static class LifecycleSeed
     /// <summary>The project's jobs, oldest first, without <c>notification</c> jobs (FR-47 outbox; see <see cref="NotificationJobsAsync"/>).</summary>
     public static Task<List<Job>> JobsAsync(WebApplicationFactory<Program> factory, Guid projectId) =>
         ProjectApi.WithDbAsync(factory, db => db.Jobs.AsNoTracking()
-            .Where(j => j.ProjectId == projectId && j.Type != SdlcJobTypes.Notification).OrderBy(j => j.CreatedAt).ToListAsync(Ct));
+            .Where(j => j.ProjectId == projectId && j.Type != EngineJobTypes.Notification).OrderBy(j => j.CreatedAt).ToListAsync(Ct));
 
     /// <summary>The project's <c>notification</c> jobs (FR-47), oldest first.</summary>
     public static Task<List<Job>> NotificationJobsAsync(WebApplicationFactory<Program> factory, Guid projectId) =>
         ProjectApi.WithDbAsync(factory, db => db.Jobs.AsNoTracking()
-            .Where(j => j.ProjectId == projectId && j.Type == SdlcJobTypes.Notification).OrderBy(j => j.CreatedAt).ToListAsync(Ct));
+            .Where(j => j.ProjectId == projectId && j.Type == EngineJobTypes.Notification).OrderBy(j => j.CreatedAt).ToListAsync(Ct));
 
     public static Task<List<AuditEvent>> EventsAsync(WebApplicationFactory<Program> factory, Guid projectId, string type) =>
         ProjectApi.WithDbAsync(factory, db => db.Events.AsNoTracking()

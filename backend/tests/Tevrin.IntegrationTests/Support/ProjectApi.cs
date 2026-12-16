@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Projects;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Support;
 

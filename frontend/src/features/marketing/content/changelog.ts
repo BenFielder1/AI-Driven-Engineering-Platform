@@ -24,6 +24,21 @@ export const IN_PREVIEW = 'In preview'
 
 export const changelog: readonly ChangelogEntry[] = [
   {
+    version: '1.1.0',
+    date: null,
+    title: 'Packs you can change, and more models',
+    asAide: false,
+    highlights: [
+      'Edit an official pack in your own engine project, and reuse marketplace packs as far as their publishers allow.',
+      'Choose a model for each agent from Anthropic, OpenAI, Google Gemini, xAI Grok, Mistral or OpenRouter. Agents with no choice use the project default.',
+      'Tevrin Build uses less context and caches prompts, keeps a step\u2019s work when it reaches a limit, can run independent steps in parallel, and can recommend a stack.',
+      'Pause runs, set budgets, retry or rerun them, take over at a gate, and let agents call tools on remote MCP servers.',
+      'A Settings area with your profile, notifications and connections; publisher pages; Sign in with Tevrin for apps; and an integration skill and MCP server for coding agents.',
+      'Breaking: the build project routes /api/projects/{id}/gates and /api/projects/{id}/runs are removed in favour of the pipeline run routes.',
+    ],
+    specHref: docsUrl('history/1.1.0/'),
+  },
+  {
     version: '1.0.0',
     date: '2026-12-15',
     title: 'Tevrin Engine and Tevrin Build',

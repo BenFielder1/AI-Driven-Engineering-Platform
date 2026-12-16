@@ -10,11 +10,11 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Security;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Git;
 

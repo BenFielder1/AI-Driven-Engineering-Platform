@@ -9,9 +9,9 @@ docs/operations/upgrading-to-0\.9\.0\.md	.*	never	the 0.9.0 upgrade page lists t
 docs/operations/rename-to-tevrin\.md	.*	never	Ben's runbook for renaming the aide deployments
 docs/operations/postgres-18-upgrade\.md	.*	never	0.5.0 runbook for clusters from before 0.8.0, which use the aide names
 docs/reference/retired-cli\.md	.*	never	archived source and docs of the aide CLI, retired in 0.7.0
-backend/src/Tevrin\.Infrastructure/Migrations/.*	.*	never	committed migrations are never edited (CLAUDE.md rule 5; D-0.8.0-9 renamed only namespaces and types)
-scripts/ci/check-(migrations-renamed|snapshots-rebaseline)(\.test)?\.sh|scripts/ci/check-aide-names\.py	.*	never	the rename checks map between the old and new names
+scripts/ci/check-snapshots-rebaseline(\.test)?\.sh|scripts/ci/check-aide-names\.py	.*	never	the rename checks map between the old and new names
 CLAUDE\.md|STACK\.md|README\.md|docs/index\.md|frontend/src/features/marketing/.*	AIDE|AS_AIDE|(entry\.)?asAide|aide|build/aide-v5	never	the product was called AIDE for 0.1.0-0.5.0 (FR-219 changelog, FAQ, history lines)
+\.claude/skills/.*	(check-|scripts/ci/)?(aide|Aide)(-names\.py|-allowlist\.txt)?|asAide	never	the agent skills name the leftover-name check, its allowlist and the changelog's asAide field (the product was AIDE for 0.1.0-0.5.0)
 
 # --- Tests (FR-370: narrowed to the kept names, the refused names and the product-name rules) ---
 backend/tests/Tevrin\.UnitTests/Common/Fr198To201RenameTests\.cs|frontend/src/test/fr197-no-aide\.test\.tsx|frontend/src/features/marketing/content/content-truthfulness\.test\.ts	.*	never	tests of the product-name rules (FR-197-FR-201): they name the old forms to check they are not shown

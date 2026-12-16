@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- FR-579 (1.1.0): the official packs, one folder each under Packs/<pack id>/ (definitions, schemas, prompts, rules and
+       any compiled guards and handlers), and AddOfficialPacks(), which registers every folder (PackFolders, by resource
+       prefix: a new pack is a new folder). It references the engine runtime only, never a product project
+       (Tevrin.{Api,Domain,Infrastructure}, Tevrin.Platform*, the hosts); no engine project references it, and no pack folder
+       uses another pack's namespace (architecture tests, FR-582). The packs make no network calls (SPEC §8): market data
+       comes through the engine's IPredictionMarketSource and IPriceHistorySource, which Tevrin.Infrastructure implements. -->
+  <PropertyGroup>
+    <RootNamespace>Tevrin.Packs</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tevrin.Engine.Runtime\Tevrin.Engine.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- FR-579: each pack folder's files, embedded as Packs/<pack id>/<kind>/<file> (EmbeddedPack.FolderOf). -->
+    <EmbeddedResource Include="Packs/**/Definitions/*.yaml;Packs/**/Schemas/*.json;Packs/**/Prompts/*.md;Packs/**/Rules/*.rule.yaml"
+                      LogicalName="Packs/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Tevrin.Api.Agents;
 using Tevrin.Api.Pipelines;
 using Tevrin.Domain.Agents;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Specs;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Jobs;
@@ -13,7 +14,6 @@ using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.UnitTests.Agents;
 

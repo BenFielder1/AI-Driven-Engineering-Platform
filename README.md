@@ -92,7 +92,7 @@ flowchart LR
 ## Repo layout
 
 ```
-backend/    src/Tevrin.Api, Tevrin.Auth, Tevrin.ConsumerApi, Tevrin.Domain, Tevrin.Engine.*, Tevrin.Platform*, Tevrin.Pack.* · tests/ · openapi/*.json (generated)
+backend/    src/Tevrin.Api, Tevrin.Auth, Tevrin.ConsumerApi, Tevrin.Domain, Tevrin.Engine.*, Tevrin.Platform*, Tevrin.Packs · tests/ · openapi/*.json (generated)
 frontend/   src/app, src/features, src/api/generated (generated) · server.ts · e2e/
 deploy/     k8s/ (Kustomize) · scripts/ · railway/ (ops docs)
 .railway/   Railway infrastructure as code

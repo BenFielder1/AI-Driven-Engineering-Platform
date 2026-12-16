@@ -6,7 +6,6 @@ using Tevrin.Domain.Notifications;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Infrastructure.Persistence.Conversion;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Infrastructure.Persistence;
 
@@ -50,7 +49,7 @@ public sealed class NotificationOutboxInterceptor(TimeProvider time) : SaveChang
         }
 
         var queued = context.ChangeTracker.Entries<Job>()
-            .Where(e => e.State == EntityState.Added && e.Entity.Type == SdlcJobTypes.Notification)
+            .Where(e => e.State == EntityState.Added && e.Entity.Type == EngineJobTypes.Notification)
             .Select(e => e.Entity.Payload)
             .ToList();
         var now = time.GetUtcNow();
@@ -79,7 +78,7 @@ public sealed class NotificationOutboxInterceptor(TimeProvider time) : SaveChang
             queued.Add(payload);
             context.Set<Job>().Add(new Job
             {
-                Type = SdlcJobTypes.Notification,
+                Type = EngineJobTypes.Notification,
                 Payload = payload,
                 ProjectId = entry.ProjectId,
                 Status = JobStatus.Queued,

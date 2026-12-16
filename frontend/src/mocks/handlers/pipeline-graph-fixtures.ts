@@ -38,7 +38,7 @@ const forecasterTitles: Record<(typeof forecasters)[number], string> = {
 
 /**
  * FR-449: `DefinitionGraph.From` of the forecasting desk's `forecast` pipeline (backend
- * Tevrin.Pack.Forecasting/Definitions/forecast.pipeline.yaml), as GET /graph returns it: a vetoing snapshot, a fan-out
+ * Tevrin.Packs/Packs/forecasting/Definitions/forecast.pipeline.yaml), as GET /graph returns it: a vetoing snapshot, a fan-out
  * of three forecasters into `combine`, an `on_invalid: then: fail` edge to the failed end, and the daily `resolve`
  * follow-up after the completed end. The layout and graph tests use it.
  */

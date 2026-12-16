@@ -26,7 +26,7 @@
 | Release version consistent (FR-229) | `check-version.sh` | `Directory.Build.props`, `package.json` + lock and the newest changelog entry disagree → bump all three (`npm install` in `frontend` refreshes the lock) |
 | No leftover aide names (FR-329) | `check-aide-names.py` | a new `aide`/`Aide` identifier → rename it; a deliberate one goes in `scripts/ci/aide-allowlist.txt` |
 | Snapshots and golden prompts frozen (FR-261, FR-328) | `check-snapshots-frozen.sh`, `check-snapshots-rebaseline.sh` | SDLC behaviour or a prompt changed → **fix the code.** See the `characterisation-snapshot` skill |
-| Committed migrations unchanged (FR-324) | `check-migrations-renamed.sh` | a committed migration was edited → revert it and add a new migration |
+| Baseline migration equals 1.0.0 (FR-578) | `check-migration-baseline.sh` (job `migration-baseline`) | the baseline's schema or seeded rows differ from the 1.0.0 migrations' → fix the baseline (the diff names the table); a deliberate schema change is a new migration, never an edit to the baseline |
 | First-load JS budgets | `check-js-budget.mjs` | `/` over 200 KB or `/demo` over 250 KB gzipped → keep heavy imports (`@xyflow/react`, Radix) off the marketing routes, lazy-load |
 | Guide signature snippets (FR-503) | `check-guide-signature.mjs` | the webhook verifier snippets in `docs/guides/integrate-a-workflow.md` changed → keep them matching the test vector |
 

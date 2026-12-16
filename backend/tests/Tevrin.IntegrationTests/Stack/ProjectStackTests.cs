@@ -10,10 +10,10 @@ using Tevrin.Api.Features.Versions;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
 using Tevrin.Infrastructure.Stack;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Stack;
 

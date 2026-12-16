@@ -11,6 +11,7 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Releases;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Artifacts;
@@ -20,7 +21,6 @@ using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.Analysis;
 

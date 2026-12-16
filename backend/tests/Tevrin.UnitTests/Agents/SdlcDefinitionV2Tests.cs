@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Agents;
 using Tevrin.Domain.Agents;
 using Tevrin.Domain.Execution;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
@@ -9,7 +10,6 @@ using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Pack.Sdlc;
 using static Tevrin.UnitTests.Lifecycle.SdlcPipelineFixture;
 
 namespace Tevrin.UnitTests.Agents;

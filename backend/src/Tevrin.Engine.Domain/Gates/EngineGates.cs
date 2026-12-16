@@ -2,7 +2,7 @@ namespace Tevrin.Engine.Domain.Gates;
 
 /// <summary>
 /// FR-271, D-0.7.0-23: the gate keys the engine owns. Every pipeline can escalate, so <c>escalation</c> is the engine's;
-/// a pack defines its own approval gates (the SDLC's are <c>Tevrin.Pack.Sdlc.SdlcGates</c>). Keys are the stored and wire
+/// a pack defines its own approval gates (the SDLC's are <c>Tevrin.Domain.Sdlc.SdlcGates</c>). Keys are the stored and wire
 /// values.
 /// </summary>
 public static class EngineGates

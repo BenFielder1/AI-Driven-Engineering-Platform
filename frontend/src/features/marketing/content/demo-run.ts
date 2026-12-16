@@ -5,9 +5,9 @@ import { jobApplicationStages, type JobStage } from './hero-run'
  * FR-561 (D-1.0.0-92, D-1.0.0-97): the sample run on `/demo`, a recorded-style replay of one job-application run with
  * example data. Everything here is made up (the candidate, the company, the posting) and labelled as a sample; nothing
  * is fetched. The stages are the careers pack's (hero-run.ts), and every JSON artefact validates against its schema in
- * backend/src/Tevrin.Pack.Careers/Schemas/ (demo-run.test.ts). The fit is what the pack's fit-score rule computes from
+ * backend/src/Tevrin.Packs/Packs/careers/Schemas/ (demo-run.test.ts). The fit is what the pack's fit-score rule computes from
  * the job and the fit assessment, and the record is what its track rule writes. The Markdown application pack follows
- * the render step's layout (Tevrin.Pack.Careers.Tests/Golden/application_pack.md).
+ * the render step's layout (Tevrin.Packs.Tests/Careers/Golden/application_pack.md).
  */
 
 export const DEMO_RUN_ID = '0193f2a4-7c1e-7b3a-9f4e-2d6c8a1b5e90'

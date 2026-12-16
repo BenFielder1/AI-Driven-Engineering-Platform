@@ -8,8 +8,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Runtime.Llm;
+using Tevrin.Engine.Runtime.MarketData;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Markets;
+using Tevrin.Packs.Markets;
 using S = Tevrin.IntegrationTests.Pipelines.MarketsFlowSamples;
 
 namespace Tevrin.IntegrationTests.Pipelines;

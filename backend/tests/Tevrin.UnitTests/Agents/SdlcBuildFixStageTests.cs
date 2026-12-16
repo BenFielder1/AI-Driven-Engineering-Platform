@@ -2,6 +2,7 @@ using System.Globalization;
 using Tevrin.Api.Agents;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.RepoTools;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
@@ -9,7 +10,6 @@ using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Infrastructure.Agents;
 using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Infrastructure.RepoTools;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.UnitTests.Agents;
 

@@ -7,13 +7,13 @@ using Tevrin.Domain.Execution;
 using Tevrin.Domain.Gates;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Rollback;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.Lifecycle;
 
@@ -64,7 +64,7 @@ public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, B
         var activeJobs = await db.Jobs
             .FromSql($"""
                 SELECT * FROM jobs
-                WHERE project_id = {id} AND status IN ('queued', 'running') AND type <> {SdlcJobTypes.Notification}
+                WHERE project_id = {id} AND status IN ('queued', 'running') AND type <> {EngineJobTypes.Notification}
                   AND type <> ALL({engineRunJobs})
                 ORDER BY id
                 FOR UPDATE

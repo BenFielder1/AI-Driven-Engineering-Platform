@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Studio;
+using Tevrin.Packs.Studio;
 using S = Tevrin.IntegrationTests.Pipelines.StudioFlowSamples;
 
 namespace Tevrin.IntegrationTests.Pipelines;

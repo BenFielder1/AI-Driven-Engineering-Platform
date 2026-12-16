@@ -11,9 +11,9 @@ using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Deployments;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Notifications;
 

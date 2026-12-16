@@ -6,7 +6,7 @@ using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Graph;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Forecasting;
+using Tevrin.Packs.Forecasting;
 
 namespace Tevrin.IntegrationTests.Pipelines;
 

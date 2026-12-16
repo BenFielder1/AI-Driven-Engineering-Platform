@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- FR-262: the engine's generic endpoints and SignalR contract (added in M60). Never references Tevrin.{Api,Domain,Infrastructure} or
-       Tevrin.Pack.* (FR-263). -->
+       Tevrin.Packs (FR-263, FR-582). -->
   <PropertyGroup>
     <RootNamespace>Tevrin.Engine.Api</RootNamespace>
   </PropertyGroup>

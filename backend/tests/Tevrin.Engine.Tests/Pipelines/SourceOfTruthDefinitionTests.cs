@@ -1,7 +1,7 @@
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Pipelines;
-using Tevrin.Pack.Sdlc;
 using static Tevrin.Engine.Tests.Pipelines.DefinitionYaml;
 
 namespace Tevrin.Engine.Tests.Pipelines;
@@ -122,13 +122,13 @@ public class SourceOfTruthDefinitionTests
     public void FR352_the_shipped_packs_and_fixture_cv_register_together_with_no_project_scope_clash()
     {
         var registry = new PipelineRegistry(
-            [new SdlcPack(), new Tevrin.Pack.Coach.CoachPack(), new Tevrin.Pack.Careers.CareersPack(), new Tevrin.Pack.Studio.StudioPack(), new Tevrin.Pack.Forecasting.ForecastingPack(), new Tevrin.Pack.Markets.MarketsPack(), new FixtureCvPack()], [], Array.Empty<JobHandlerRegistration>());
+            [new SdlcPack(), new Tevrin.Packs.Coach.CoachPack(), new Tevrin.Packs.Careers.CareersPack(), new Tevrin.Packs.Studio.StudioPack(), new Tevrin.Packs.Forecasting.ForecastingPack(), new Tevrin.Packs.Markets.MarketsPack(), new FixtureCvPack()], [], Array.Empty<JobHandlerRegistration>());
 
         Assert.Empty(registry.Errors.Select(e => e.Error.ToString()));
         Assert.Empty(registry.Definitions.SelectMany(d => d.Errors).Select(e => e.ToString()));
-        foreach (var pipeline in new[] { FixtureCvPack.PipelineId, Tevrin.Pack.Careers.CareersPack.ApplicationPipelineId, Tevrin.Pack.Coach.CoachPack.PipelineId, Tevrin.Pack.Studio.StudioPack.PipelineId,
-            Tevrin.Pack.Forecasting.ForecastingPack.ForecastPipelineId, Tevrin.Pack.Forecasting.ForecastingPack.CalibrationPipelineId,
-            Tevrin.Pack.Markets.MarketsPack.PipelineId })
+        foreach (var pipeline in new[] { FixtureCvPack.PipelineId, Tevrin.Packs.Careers.CareersPack.ApplicationPipelineId, Tevrin.Packs.Coach.CoachPack.PipelineId, Tevrin.Packs.Studio.StudioPack.PipelineId,
+            Tevrin.Packs.Forecasting.ForecastingPack.ForecastPipelineId, Tevrin.Packs.Forecasting.ForecastingPack.CalibrationPipelineId,
+            Tevrin.Packs.Markets.MarketsPack.PipelineId })
         {
             Assert.True(registry.TryGet(pipeline, out _), pipeline);
         }

@@ -17,7 +17,7 @@
     <!-- SPEC §9.2: CON → HOSTING & PLAT & PACKS & EAPI. Tevrin.Infrastructure (Persistence, Security) comes through Platform. -->
     <ProjectReference Include="..\Tevrin.Hosting\Tevrin.Hosting.csproj" />
     <ProjectReference Include="..\Tevrin.Platform\Tevrin.Platform.csproj" />
-    <ProjectReference Include="..\Tevrin.Packs.Hosting\Tevrin.Packs.Hosting.csproj" />
+    <ProjectReference Include="..\Tevrin.Packs\Tevrin.Packs.csproj" />
     <ProjectReference Include="..\Tevrin.Engine.Api\Tevrin.Engine.Api.csproj" />
   </ItemGroup>
 

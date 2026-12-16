@@ -2,7 +2,7 @@ namespace Tevrin.IntegrationTests.Pipelines;
 
 /// <summary>
 /// FR-378–FR-390: the artifacts and scripted Fake agent replies of the careers end-to-end tests (CareersPackTests), from the
-/// §4.78–§4.84 worked examples. Plain strings only: <c>Tevrin.Pack.Careers.Tests</c> links this file and checks every
+/// §4.78–§4.84 worked examples. Plain strings only: <c>Tevrin.Packs.Tests</c> links this file and checks every
 /// reply against its schema and the pack's rules (CareersFlowSampleTests), so the end-to-end scripts are known to pass or
 /// fail exactly where the examples say before they run on CI.
 /// </summary>

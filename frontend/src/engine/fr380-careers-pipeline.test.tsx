@@ -10,7 +10,7 @@ import { ReplayView } from './pages/replay-view'
 import { installRunControlMocks, memberOf, renderPipeline } from './run-control/pipeline-harness.test-utils'
 
 const engineDir = import.meta.dirname
-const packDir = join(engineDir, '..', '..', '..', 'backend', 'src', 'Tevrin.Pack.Careers')
+const packDir = join(engineDir, '..', '..', '..', 'backend', 'src', 'Tevrin.Packs', 'Packs', 'careers')
 const mockSchemas = join(engineDir, '..', 'mocks', 'handlers', 'careers-schemas')
 
 /** The engine's non-test sources (tests and mocks may name a pack; the UI code may not). */

@@ -10,6 +10,7 @@ using Tevrin.Domain.GitHosts;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Projects;
 using Tevrin.Domain.Releases;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
@@ -19,7 +20,6 @@ using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.GitHub;
 using Tevrin.Infrastructure.Llm;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.Projects;
 

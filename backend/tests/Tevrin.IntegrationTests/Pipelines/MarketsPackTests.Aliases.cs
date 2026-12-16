@@ -4,7 +4,7 @@ using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.MarketData.Alpaca;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Markets;
+using Tevrin.Packs.Markets;
 using S = Tevrin.IntegrationTests.Pipelines.MarketsFlowSamples;
 
 namespace Tevrin.IntegrationTests.Pipelines;

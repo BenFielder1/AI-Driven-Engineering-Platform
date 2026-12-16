@@ -14,10 +14,10 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.RepoTools;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Infrastructure.Agents;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Projects;
 

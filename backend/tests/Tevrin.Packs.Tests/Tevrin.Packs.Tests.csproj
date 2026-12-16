@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- FR-580 (1.1.0): the official packs' tests, one folder per pack (Coach/, Careers/, Studio/, Forecasting/, Markets/),
+       each pack's tests unchanged: definition load and validation, registration, prompts, and every guard, handler and
+       rule from the §4 worked examples. PackFolderTests loads every pack folder of Tevrin.Packs and checks its
+       definitions, schemas and rule examples, so a new pack is covered with no new test code; Packs/sample/ is a
+       test-only pack folder the loader registers by folder (FR-579). Pure unit tests: no database, no Docker, no network. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Tevrin.Packs.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- As the other test projects (Directory.Build.props): requirement-ID test names, public xUnit types. -->
+    <NoWarn>$(NoWarn);CA1707;CA1515</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Tevrin.Engine.Domain/Tevrin.Engine.Domain.csproj" />
+    <ProjectReference Include="../../src/Tevrin.Engine.Runtime/Tevrin.Engine.Runtime.csproj" />
+    <ProjectReference Include="../../src/Tevrin.Packs/Tevrin.Packs.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- FR-378–FR-427: the end-to-end tests' samples and scripted replies, checked here against the schemas and rules (the
+         end-to-end tests themselves run on CI only). -->
+    <Compile Include="../Tevrin.IntegrationTests/Pipelines/CareersFlowSamples.cs" Link="Linked/CareersFlowSamples.cs" />
+    <Compile Include="../Tevrin.IntegrationTests/Pipelines/StudioFlowSamples.cs" Link="Linked/StudioFlowSamples.cs" />
+    <Compile Include="../Tevrin.IntegrationTests/Pipelines/ForecastFlowSamples.cs" Link="Linked/ForecastFlowSamples.cs" />
+    <Compile Include="../Tevrin.IntegrationTests/Pipelines/MarketsFlowSamples.cs" Link="Linked/MarketsFlowSamples.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- FR-387, FR-405: the golden application pack and production pack, copied to Golden/ as before. -->
+    <None Include="Careers/Golden/*.md;Studio/Golden/*.md" Link="Golden/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- FR-509, FR-519 (1.0.0): each pack's 0.9.0 definitions, as runs pinned to them stored them, copied to Fixtures/. -->
+    <None Include="*/Fixtures/*.yaml" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- FR-579: the test-only pack folder, embedded as Tevrin.Packs embeds its folders (Packs/<pack id>/<kind>/<file>). -->
+    <EmbeddedResource Include="Packs/**/Definitions/*.yaml;Packs/**/Schemas/*.json;Packs/**/Prompts/*.md;Packs/**/Rules/*.rule.yaml"
+                      LogicalName="Packs/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

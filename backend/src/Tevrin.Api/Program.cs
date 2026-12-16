@@ -51,7 +51,7 @@ using Tevrin.Infrastructure;
 using Tevrin.Infrastructure.Configuration;
 using Tevrin.Infrastructure.MarketData.Alpaca;
 using Tevrin.Infrastructure.MarketData.Polymarket;
-using Tevrin.Packs.Hosting;
+using Tevrin.Packs;
 using Tevrin.Platform.Access;
 using Tevrin.Platform.Json;
 using Tevrin.Platform.Packs;
@@ -151,7 +151,7 @@ builder.Services.AddSdlcJobHandlers();
 // Pipeline definitions (FR-275–FR-278, FR-290): the SDLC pack, its guards and providers. Loaded, validated and
 // health-checked only; lifecycle decisions still go through the SDLC state machine (M58).
 builder.Services.AddSdlcPipeline();
-builder.Services.AddOfficialPacks(); // FR-433: the coach, careers, studio, forecasting and markets packs (Tevrin.Packs.Hosting)
+builder.Services.AddOfficialPacks(); // FR-433: the coach, careers, studio, forecasting and markets packs (Tevrin.Packs)
 builder.Services.AddPolymarketMarketData(); // FR-408: the forecasting desk's read-only Polymarket adapter
 builder.Services.AddAlpacaMarketData(); // FR-419: the market research desk's read-only Alpaca adapter
 

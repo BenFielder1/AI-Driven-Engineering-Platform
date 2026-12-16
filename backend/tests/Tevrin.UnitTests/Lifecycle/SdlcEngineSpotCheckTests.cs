@@ -3,10 +3,10 @@ using Tevrin.Domain.Artifacts;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Review;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Pipelines;
-using Tevrin.Pack.Sdlc;
 using static Tevrin.UnitTests.Lifecycle.SdlcPipelineFixture;
 
 namespace Tevrin.UnitTests.Lifecycle;

@@ -1,10 +1,11 @@
-using Tevrin.Pack.Markets;
+using Tevrin.Engine.Runtime.MarketData;
+using Tevrin.Packs.Markets;
 
 namespace Tevrin.IntegrationTests.Pipelines;
 
 /// <summary>
 /// FR-418–FR-427 (M81): the market research samples the end-to-end tests drive and the pack's unit tests check against the
-/// schemas and rules (this file is linked into <c>Tevrin.Pack.Markets.Tests</c>, so it uses pack types only). The history
+/// schemas and rules (this file is linked into <c>Tevrin.Packs.Tests</c>, so it uses pack types only). The history
 /// is 59 closes of 93.15 and a last close of 100.00 on Monday 2030-12-02, so the snapshot has <c>pctFromSma50</c> 7.2
 /// (§4.98's example) and an entry close of 100.00 (§4.100's example). After it, one bar per weekday: bar 1 closes 101.50,
 /// bar 5 97.20 and bar 20 108.00.

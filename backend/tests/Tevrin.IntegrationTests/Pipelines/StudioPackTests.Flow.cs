@@ -3,7 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Domain.Common;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Studio;
+using Tevrin.Packs.Studio;
 using S = Tevrin.IntegrationTests.Pipelines.StudioFlowSamples;
 
 namespace Tevrin.IntegrationTests.Pipelines;

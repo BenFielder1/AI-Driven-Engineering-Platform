@@ -12,7 +12,7 @@ using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Careers;
+using Tevrin.Packs.Careers;
 using static Tevrin.IntegrationTests.Pipelines.CareersFlowSamples;
 
 namespace Tevrin.IntegrationTests.Pipelines;

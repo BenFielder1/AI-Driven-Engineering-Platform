@@ -15,6 +15,7 @@ using Tevrin.Domain.Entities;
 using Tevrin.Domain.Gates;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Review;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Specs;
 using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Agents;
@@ -27,7 +28,6 @@ using Tevrin.Infrastructure.Deployments;
 using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Conversion;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.Review;
 

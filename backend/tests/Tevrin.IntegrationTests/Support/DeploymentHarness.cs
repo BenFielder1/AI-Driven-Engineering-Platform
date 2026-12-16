@@ -6,9 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Deployments;
 using Tevrin.Domain.Deployments;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Deployments;
 using Tevrin.Infrastructure.Security;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Support;
 

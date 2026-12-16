@@ -14,7 +14,7 @@ The snapshots record, end to end, what each SDLC scenario leaves in the database
 | `backend/tests/Tevrin.IntegrationTests/Characterisation/Snapshots/*.json` | **yes**, byte for byte since `4865d264` | `scripts/ci/check-snapshots-frozen.sh` (Backend job), the `characterisation` integration shard |
 | `backend/tests/Tevrin.UnitTests/Agents/Golden/*.txt` (SDLC agent prompts) | **yes**, same commit | `check-snapshots-frozen.sh`, `GoldenPromptTests` |
 | both of the above, compared with their pre-rename copies with `tevrin`→`aide` and hashes dropped | **yes** | `scripts/ci/check-snapshots-rebaseline.sh` (bases: M54 for snapshots, M59 for prompts) |
-| `backend/tests/Tevrin.Pack.Careers.Tests/Golden/`, `Tevrin.Pack.Studio.Tests/Golden/` (pack renders) | no: ordinary golden files | their own tests; rewrite with the test's env var (e.g. `CAREERS_WRITE_GOLDEN=<dir>`) when the pack's render changes on purpose, and say why in the commit |
+| `backend/tests/Tevrin.Packs.Tests/Careers/Golden/`, `Tevrin.Packs.Tests/Studio/Golden/` (pack renders) | no: ordinary golden files | their own tests; rewrite with the test's env var (e.g. `CAREERS_WRITE_GOLDEN=<dir>`) when the pack's render changes on purpose, and say why in the commit |
 
 Snapshots are generated. **Never edit one by hand**, never reformat one, never delete one to make a test pass (a missing snapshot fails anyway).
 
@@ -27,7 +27,7 @@ The default answer is **the code changed SDLC behaviour: fix the code.**
    gh run download <run id> -n backend-integration-characterisation -D <scratch dir>
    ```
    The actual snapshot is under `characterisation/<scenario>.json`. Diff it against the committed file.
-2. Read the diff as behaviour: an extra or missing transition, gate, artifact version, job, agent run or event; a changed status, checkpoint, actor or prompt version. Trace it to the change in this branch (`git diff <base>..HEAD` over `Tevrin.Domain`, `Tevrin.Api/Agents`, `Tevrin.Pack.Sdlc`, `sdlc.pipeline.yaml`, `Tevrin.Engine.*`, `Agents/Prompts/*.md`).
+2. Read the diff as behaviour: an extra or missing transition, gate, artifact version, job, agent run or event; a changed status, checkpoint, actor or prompt version. Trace it to the change in this branch (`git diff <base>..HEAD` over `Tevrin.Domain` (incl. `Sdlc/`), `Tevrin.Api/Agents`, `sdlc.pipeline.yaml`, `Tevrin.Engine.*`, `Agents/Prompts/*.md`).
 3. Decide:
    - **Unintended** (the usual case: a refactor, a shared engine change, a reordering): send it to the owning agent to restore the old behaviour, with the diff. Go round the `ci-gate-loop` until the `characterisation` shard is green with the committed files unchanged.
    - **Only ordering or normalisation** (ids numbered differently, an unsorted set): the normaliser may be missing a rule. That's still a change to a frozen check. Treat it as deliberate (below), because the fix changes `SnapshotNormaliser.cs` and possibly the files.

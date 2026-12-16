@@ -9,13 +9,7 @@
     <Project Path="src/Tevrin.Engine.Api/Tevrin.Engine.Api.csproj" />
     <Project Path="src/Tevrin.Engine.Domain/Tevrin.Engine.Domain.csproj" />
     <Project Path="src/Tevrin.Engine.Runtime/Tevrin.Engine.Runtime.csproj" />
-    <Project Path="src/Tevrin.Pack.Careers/Tevrin.Pack.Careers.csproj" />
-    <Project Path="src/Tevrin.Pack.Coach/Tevrin.Pack.Coach.csproj" />
-    <Project Path="src/Tevrin.Pack.Forecasting/Tevrin.Pack.Forecasting.csproj" />
-    <Project Path="src/Tevrin.Pack.Markets/Tevrin.Pack.Markets.csproj" />
-    <Project Path="src/Tevrin.Pack.Sdlc/Tevrin.Pack.Sdlc.csproj" />
-    <Project Path="src/Tevrin.Pack.Studio/Tevrin.Pack.Studio.csproj" />
-    <Project Path="src/Tevrin.Packs.Hosting/Tevrin.Packs.Hosting.csproj" />
+    <Project Path="src/Tevrin.Packs/Tevrin.Packs.csproj" />
     <Project Path="src/Tevrin.Platform/Tevrin.Platform.csproj" />
     <Project Path="src/Tevrin.Platform.Domain/Tevrin.Platform.Domain.csproj" />
   </Folder>
@@ -23,10 +17,6 @@
     <Project Path="tests/Tevrin.IntegrationTests/Tevrin.IntegrationTests.csproj" />
     <Project Path="tests/Tevrin.UnitTests/Tevrin.UnitTests.csproj" />
     <Project Path="tests/Tevrin.Engine.Tests/Tevrin.Engine.Tests.csproj" />
-    <Project Path="tests/Tevrin.Pack.Coach.Tests/Tevrin.Pack.Coach.Tests.csproj" />
-    <Project Path="tests/Tevrin.Pack.Careers.Tests/Tevrin.Pack.Careers.Tests.csproj" />
-    <Project Path="tests/Tevrin.Pack.Studio.Tests/Tevrin.Pack.Studio.Tests.csproj" />
-    <Project Path="tests/Tevrin.Pack.Forecasting.Tests/Tevrin.Pack.Forecasting.Tests.csproj" />
-    <Project Path="tests/Tevrin.Pack.Markets.Tests/Tevrin.Pack.Markets.Tests.csproj" />
+    <Project Path="tests/Tevrin.Packs.Tests/Tevrin.Packs.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Tevrin.Pack.Careers;
+using Tevrin.Packs.Careers;
 
 namespace Tevrin.Engine.Tests.Rules;
 

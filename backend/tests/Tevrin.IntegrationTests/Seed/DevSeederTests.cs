@@ -9,11 +9,11 @@ using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure;
 using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Identity;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Seed;
 
@@ -281,7 +281,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
             Assert.Contains("FAKE-1", snapshot.Content, StringComparison.Ordinal);
 
             // Seeded quietly: no agent job and no notification.
-            Assert.False(await db.Jobs.AnyAsync(j => j.ProjectId == project.Id && j.Type != SdlcJobTypes.Notification, Ct));
+            Assert.False(await db.Jobs.AnyAsync(j => j.ProjectId == project.Id && j.Type != EngineJobTypes.Notification, Ct));
             Assert.False(await db.Notifications.AnyAsync(n => n.ProjectId == project.Id, Ct));
             Assert.Single(await db.Events.Where(e => e.Type == EventTypes.DemoAnalysisProjectSeeded).ToListAsync(Ct));
         });

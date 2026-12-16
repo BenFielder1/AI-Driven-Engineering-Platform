@@ -1,4 +1,5 @@
-# Mirrors the CLAUDE.md gate, plus contract/client freshness, Railway IaC typecheck + actionlint, EF model drift, manifest validation of both
+# Mirrors the CLAUDE.md gate, plus contract/client freshness, Railway IaC typecheck + actionlint, EF model drift, the baseline migration
+# compared with the 1.0.0 migrations (FR-578), manifest validation of both
 # overlays (local, local-e2e; kubeconform), shell script checks, image builds with container smoke checks (web: read-only
 # root FS, /healthz, CSP nonce, 502 when the API is absent; api: setpriv drop to uid 1654, efbundle as non-root) and
 # Playwright E2E against the API + a production Next.js server (`next build && npm start`) in E2E mode (core specs, flows specs and a11y as parallel shards).
@@ -50,9 +51,6 @@ jobs:
       - name: Characterisation snapshots and golden prompts frozen (FR-261, FR-328)
         working-directory: .
         run: bash scripts/ci/check-snapshots-frozen.sh
-      - name: Committed migrations changed only by the Tevrin rename (FR-324)
-        working-directory: .
-        run: bash scripts/ci/check-migrations-renamed.sh
       - name: Snapshots and golden prompts changed only by the Tevrin rename (FR-328)
         working-directory: .
         run: bash scripts/ci/check-snapshots-rebaseline.sh
@@ -76,11 +74,7 @@ jobs:
         run: |
           dotnet test --project tests/Tevrin.UnitTests -c Release --no-build --results-directory "${{ github.workspace }}/backend/TestResults" --report-xunit-trx
           dotnet test --project tests/Tevrin.Engine.Tests -c Release --no-build --results-directory "${{ github.workspace }}/backend/TestResults" --report-xunit-trx
-          dotnet test --project tests/Tevrin.Pack.Coach.Tests -c Release --no-build --results-directory "${{ github.workspace }}/backend/TestResults" --report-xunit-trx
-          dotnet test --project tests/Tevrin.Pack.Careers.Tests -c Release --no-build --results-directory "${{ github.workspace }}/backend/TestResults" --report-xunit-trx
-          dotnet test --project tests/Tevrin.Pack.Studio.Tests -c Release --no-build --results-directory "${{ github.workspace }}/backend/TestResults" --report-xunit-trx
-          dotnet test --project tests/Tevrin.Pack.Forecasting.Tests -c Release --no-build --results-directory "${{ github.workspace }}/backend/TestResults" --report-xunit-trx
-          dotnet test --project tests/Tevrin.Pack.Markets.Tests -c Release --no-build --results-directory "${{ github.workspace }}/backend/TestResults" --report-xunit-trx
+          dotnet test --project tests/Tevrin.Packs.Tests -c Release --no-build --results-directory "${{ github.workspace }}/backend/TestResults" --report-xunit-trx
       - name: Format
         run: dotnet format --verify-no-changes --no-restore
       - uses: actions/upload-artifact@v7
@@ -145,6 +139,46 @@ jobs:
           name: backend-integration-${{ matrix.shard }}
           path: backend/TestResults
           if-no-files-found: ignore
+
+  # FR-578 (SPEC §4.128): the 1.1.0 baseline migration builds the same database as the 1.0.0 migrations. One database is
+  # migrated from a worktree of the 1.0.0 tag (its own tools and migrations), one with this checkout's baseline; the
+  # normalised pg_dump --schema-only output and every row are compared, and a difference names the table. psql and
+  # pg_dump run inside the service container, so they match the server's major version.
+  migration-baseline:
+    name: Baseline migration equals 1.0.0 (FR-578)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: tevrin
+          POSTGRES_DB: tevrin
+          # Throwaway CI-only database: trust auth, so there is no password anywhere.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tevrin -d tevrin"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: tevrin
+      # Neither build needs the contract; don't run the API at build time to write it.
+      OpenApiGenerateDocuments: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: backend/global.json
+      - name: Compare the baseline with the 1.0.0 migrations (schema, rows, history)
+        env:
+          # The job context isn't available in a job-level env, only in steps.
+          PG_CONTAINER: ${{ job.services.db.id }}
+        run: bash scripts/ci/check-migration-baseline.sh
 
   frontend:
     name: Frontend (client, typecheck, lint, test, Next.js build)
@@ -241,8 +275,8 @@ jobs:
         run: |
           bash scripts/ci/check-file-size.test.sh
           bash scripts/ci/check-file-size.sh
-      - name: Migration rename check works (FR-324)
-        run: bash scripts/ci/check-migrations-renamed.test.sh
+      - name: Migration baseline check works (FR-578)
+        run: bash scripts/ci/check-migration-baseline.test.sh
       - name: Snapshot re-baseline check works (FR-328)
         run: bash scripts/ci/check-snapshots-rebaseline.test.sh
       - name: No leftover aide names (FR-329)

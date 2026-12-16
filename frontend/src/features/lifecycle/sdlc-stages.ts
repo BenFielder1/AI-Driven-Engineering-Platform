@@ -3,7 +3,7 @@ import type { PipelineDefinition } from '../../engine/api/types'
 import { allPhases, phaseLabels } from '../projects/labels'
 import type { Phase } from '../shell/nav-config'
 
-/** The SDLC pack's pipeline id (backend src/Tevrin.Pack.Sdlc/Definitions/sdlc.pipeline.yaml). */
+/** The SDLC pack's pipeline id (backend src/Tevrin.Domain/Sdlc/Definitions/sdlc.pipeline.yaml). */
 export const SDLC_PIPELINE_ID = 'sdlc'
 
 /** One lifecycle stage as the stepper and stage navigation show it: its phase (and route) and its title. */

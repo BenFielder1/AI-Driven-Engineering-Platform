@@ -7,10 +7,10 @@ using Npgsql;
 using Tevrin.Api.Features.Lifecycle;
 using Tevrin.Domain.Agents;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Agents;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Agents;
 

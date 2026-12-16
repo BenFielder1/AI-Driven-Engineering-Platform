@@ -1,0 +1,161 @@
+# Build progress (1.1.0)
+
+Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875) · Started: 2026-12-16 · Base: 865ae875
+
+1.1.0 ships as ten build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
+
+**Gate:** GitHub Actions CI on the pushed head commit, after a static `stack-reviewer` pass (CLAUDE.md "Commit gate").
+Agents never run the full gate, Docker, Testcontainers or E2E locally.
+
+**Invariant for PR 1:** no behaviour change (FR-582). `openapi/api.json` and `openapi/consumer-api.json` are unchanged; definition hashes, characterisation snapshots and golden files are unedited; and the baseline migration gives the same schema as the 1.0.0 migrations (FR-578).
+
+## Environment
+- Windows 11, Git Bash and PowerShell; .NET SDK 10.0.402; Node 24.14.1; `gh` signed in as BenFielder1.
+- No local Docker, Testcontainers or Playwright (CLAUDE.md "Commit gate"). CI is the gate.
+- Agents are denied edits to the snapshots, golden prompts and generated contract and client files (`.claude/settings.json`).
+
+## Requirements
+| ID | Summary | Spec § | Layer(s) | Phase | Status | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| FR-576 | Start 1.1.0 | 3.1 | docs + backend + frontend | M118 | done | aa8d014c + 9d414cc8, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074) |
+| FR-577 | One baseline migration | 3.1 | data | M119 | done | ee11697c + a9bc22ea, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074) |
+| FR-578 | Proof of the baseline | 3.1 | data + CI | M119 | done | ee11697c + a9bc22ea, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074) |
+| FR-579 | One packs project | 3.1 | backend | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
+| FR-580 | One packs test project | 3.1 | backend + CI | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
+| FR-581 | The SDLC pack joins the SDLC code | 3.1 | backend | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
+| FR-582 | Proof of no behaviour change | 3.1 | backend + CI | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
+| FR-583 | Softer shapes | 3.2 | frontend + backend | M121 | todo | |
+| FR-584 | Collapsible app navigation | 3.2 | frontend | M121 | todo | |
+| FR-585 | Marketing navigation | 3.2 | frontend | M121 | todo | |
+| FR-586 | Settings area | 3.2 | frontend | M122 | todo | |
+| FR-587 | Profile | 3.2 | backend + frontend | M122 | todo | |
+| FR-588 | Password | 3.2 | backend + frontend | M122 | todo | |
+| FR-589 | Profile picture | 3.2 | backend + frontend + data | M122 | todo | |
+| FR-590 | Appearance and preferences | 3.2 | backend + frontend + data | M122 | todo | |
+| FR-591 | Notification rules | 3.2 | backend + frontend + data | M123 | todo | |
+| FR-592 | Personal channels | 3.2 | backend + frontend + data | M123 | todo | |
+| FR-593 | Connections page | 3.2 | frontend | M122 | todo | |
+| FR-594 | One icon set | 3.2 | frontend | M121 | todo | |
+| FR-595 | System role hidden | 3.2 | frontend | M122 | todo | |
+| FR-596 | No Ollama on the marketing site | 3.2 | frontend + docs | M121 | todo | |
+| FR-597 | UI skill | 3.2 | docs | M121 | todo | |
+| FR-598 | Provider layer | 3.3 | backend | M124 | todo | |
+| FR-599 | OpenAI on the Responses API | 3.3 | backend | M124 | todo | |
+| FR-600 | Gemini | 3.3 | backend | M124 | todo | |
+| FR-601 | Grok, Mistral and OpenRouter | 3.3 | backend | M124 | todo | |
+| FR-602 | Model catalog | 3.3 | backend | M124 | todo | |
+| FR-603 | Keeping models current | 3.3 | backend + frontend + CI | M124 | todo | |
+| FR-604 | Prompt caching | 3.3 | backend | M125 | todo | |
+| FR-605 | Usage and cost | 3.3 | backend + frontend + data | M125 | todo | |
+| FR-606 | One default | 3.3 | backend + data | M126 | todo | |
+| FR-607 | A model per Build agent, from any provider | 3.3 | backend + frontend + data | M126 | todo | |
+| FR-608 | Engine project LLM settings | 3.3 | frontend + backend | M126 | todo | |
+| FR-609 | A model per pack agent | 3.3 | backend + frontend + data | M126 | todo | |
+| FR-610 | Checked before a run starts | 3.3 | backend + frontend | M126 | todo | |
+| FR-611 | One set of gate routes | 3.4 | backend + frontend | M127 | todo | |
+| FR-612 | One set of run routes | 3.4 | backend + frontend | M127 | todo | |
+| FR-613 | Gate reminders for every gate | 3.4 | backend | M127 | todo | |
+| FR-614 | The pipeline run is the only state | 3.4 | backend + data | M128 | todo | |
+| FR-615 | Removing the columns safely | 3.4 | data | M128 | todo | |
+| FR-616 | What is left is named | 3.4 | backend | M128 | todo | |
+| FR-617 | Proof | 3.4 | backend + CI | M128 | todo | |
+| FR-618 | Template rules | 3.5 | backend + frontend | M129 | todo | |
+| FR-619 | Rule additions | 3.5 | backend + frontend | M129 | todo | |
+| FR-620 | Fetch and compute in one stage | 3.5 | backend | M129 | todo | |
+| FR-621 | Convert the official packs | 3.5 | backend | M130 | todo | |
+| FR-622 | Built-ins | 3.5 | backend + frontend | M130 | todo | |
+| FR-623 | Official packs in the pack format | 3.5 | backend | M130 | todo | |
+| FR-624 | Edit an official pack in your project | 3.5 | backend + frontend + data | M131 | todo | |
+| FR-625 | Copies can't be published | 3.5 | backend + frontend | M131 | todo | |
+| FR-626 | Pack page for every pack | 3.5 | backend + frontend | M131 | todo | |
+| FR-627 | Old runs still finish | 3.5 | backend | M130 | todo | |
+| FR-628 | Step packs | 3.6 | backend | M132 | todo | |
+| FR-629 | Read more on demand | 3.6 | backend | M132 | todo | |
+| FR-630 | Edits are tool calls | 3.6 | backend | M132 | todo | |
+| FR-631 | Higher, visible limits | 3.6 | backend + frontend | M132 | todo | |
+| FR-632 | Carry on instead of starting again | 3.6 | backend + data | M132 | todo | |
+| FR-633 | Retries keep the work | 3.6 | backend | M132 | todo | |
+| FR-634 | Trim old tool results | 3.6 | backend | M132 | todo | |
+| FR-635 | Plans made for small steps | 3.6 | backend + frontend | M133 | todo | |
+| FR-636 | Parallel steps (off by default) | 3.6 | backend + frontend + data | M133 | todo | |
+| FR-637 | Joining parallel work | 3.6 | backend | M133 | todo | |
+| FR-638 | Seeing it | 3.6 | backend + frontend | M133 | todo | |
+| FR-639 | Measure it | 3.6 | docs + backend | M132 | todo | |
+| FR-640 | Re-recording, kept apart | 3.6 | backend + CI | M132 | todo | |
+| FR-641 | Recommend a stack | 3.6 | frontend + backend | M134 | todo | |
+| FR-642 | The Stack Advisor | 3.6 | backend | M134 | todo | |
+| FR-643 | It knows your connections | 3.6 | backend | M134 | todo | |
+| FR-644 | Agree before continuing | 3.6 | backend + frontend | M134 | todo | |
+| FR-645 | Same path as inference | 3.6 | backend | M134 | todo | |
+| FR-646 | Facts on runs and gates | 3.7 | backend + frontend | M135 | todo | |
+| FR-647 | A true Why panel | 3.7 | backend + frontend + data | M135 | todo | |
+| FR-648 | Role data | 3.7 | backend + frontend | M135 | todo | |
+| FR-649 | Retry a failed run | 3.7 | backend + frontend | M135 | todo | |
+| FR-650 | Run again with the same inputs | 3.7 | backend + frontend | M135 | todo | |
+| FR-651 | Everything waiting on you | 3.7 | backend + frontend | M135 | todo | |
+| FR-652 | Approval dial | 3.7 | backend + frontend + data | M136 | todo | |
+| FR-653 | Run budgets | 3.7 | backend + frontend + data | M136 | todo | |
+| FR-654 | Pause and resume | 3.7 | backend + frontend + data | M136 | todo | |
+| FR-655 | Take over | 3.7 | backend + frontend | M136 | todo | |
+| FR-656 | Build gates know their stage | 3.7 | backend + frontend | M136 | todo | |
+| FR-657 | MCP servers in a pack | 3.8 | backend + frontend + data | M137 | todo | |
+| FR-658 | Choosing and pinning tools | 3.8 | backend + frontend + data | M137 | todo | |
+| FR-659 | Calling MCP tools | 3.8 | backend | M137 | todo | |
+| FR-660 | No outside code | 3.8 | backend | M137 | todo | |
+| FR-661 | In the builder | 3.8 | frontend + backend | M137 | todo | |
+| FR-662 | Reuse policy | 3.8 | backend + frontend + data | M138 | todo | |
+| FR-663 | Use a marketplace pack in an engine project | 3.8 | backend + frontend + data | M138 | todo | |
+| FR-664 | Editing it | 3.8 | backend + frontend | M138 | todo | |
+| FR-665 | Publishing changes | 3.8 | backend + frontend + data | M138 | todo | |
+| FR-666 | Publisher profile | 3.8 | backend + frontend + data | M139 | todo | |
+| FR-667 | Publisher page | 3.8 | backend + frontend | M139 | todo | |
+| FR-668 | Reports and admin actions | 3.8 | backend + frontend + data | M139 | todo | |
+| FR-669 | Sign in with Tevrin | 3.9 | backend + frontend + data | M140 | todo | |
+| FR-670 | Consent | 3.9 | backend | M140 | todo | |
+| FR-671 | Refresh tokens | 3.9 | backend + data | M140 | todo | |
+| FR-672 | Connected apps | 3.9 | backend + frontend | M140 | todo | |
+| FR-673 | Manage a registration (RFC 7592) | 3.9 | backend + data | M141 | todo | |
+| FR-674 | Key-pair authentication (`private_key_jwt`) | 3.9 | backend + frontend + data | M141 | todo | |
+| FR-675 | Discovery and hardening | 3.9 | backend | M140 | todo | |
+| FR-676 | The integration skill | 3.10 | docs | M142 | todo | |
+| FR-677 | Where to get it | 3.10 | docs + frontend + CI | M142 | todo | |
+| FR-678 | Tevrin MCP server: docs | 3.10 | backend + deploy | M142 | todo | |
+| FR-679 | Tevrin MCP server: account | 3.10 | backend | M142 | todo | |
+| FR-680 | Signing in a coding agent | 3.10 | backend + deploy | M142 | todo | |
+| FR-681 | Copy setup prompt | 3.10 | frontend | M142 | todo | |
+| FR-682 | Link a Build project to an app | 3.10 | backend + frontend + data | M143 | todo | |
+| FR-683 | Workflow contract | 3.10 | backend | M143 | todo | |
+| FR-684 | Build uses it | 3.10 | backend | M143 | todo | |
+| FR-685 | Credentials on the host | 3.10 | backend + frontend | M143 | todo | |
+| FR-686 | When the workflow changes | 3.10 | backend + frontend | M143 | todo | |
+| FR-687 | Docs with each PR | 3.11 | docs | M144 | todo | |
+| FR-688 | Marketing site | 3.11 | frontend | M144 | todo | |
+| FR-689 | Upgrading to 1.1.0 | 3.11 | docs | M144 | todo | |
+| FR-690 | Release 1.1.0 | 3.11 | docs + deploy | M145 | todo | |
+
+## Phases
+**PR 1: Foundations** (`build/tevrin-1.1.0-foundations`)
+- [x] M118 Start 1.1.0 — FR-576 — aa8d014c. Reviewed: 0 Critical, 0 Major, 2 Minor (test names without FR576; the changelog links to a history page that comes with the release PR) — the first fixed, the second under Manual checks. CI failed on aa8d014c: the leftover-name check scanned the agent skills merged in #105 for the first time, and the FR498_D64 webhook test held a session advisory lock on a pooled connection. Fixed in 9d414cc8. CI green on a9bc22ea, together with M119: [run 49877854074](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074)
+- [x] M119 Baseline migration — FR-577, FR-578 — ee11697c. 104 migration files became `20261212115240_Baseline` (id `20261212115240_M109SignInTickets`), and the CI job `migration-baseline` compares it with the 1.0.0 tag. Reviewed: 1 Critical (`job` context in a job-level env), 1 Major (the check would apply later migrations), 2 Minor (a stale comment; NOT NULL names ignored too widely) — all fixed before the commit. CI on ee11697c failed: dotnet ef needed a build first, and the test migration lacked its `[Migration]` id. Fixed in a9bc22ea. CI green on a9bc22ea: [run 49877854074](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074). Not run locally: PostgreSQL, so the schema comparison ran first on CI
+- [x] M120 One packs project — FR-579–FR-582 — 0fc87253. Seven projects became `Tevrin.Packs` (folders `Packs/<id>/`) plus `Tevrin.Domain/Sdlc/`, and five test projects became `Tevrin.Packs.Tests` (363 tests: the 336 existing ones unchanged, plus 27 new). Resources moved byte for byte, and both contracts are unchanged. Reviewed: 0 Critical, 0 Major, 2 Minor (a binding with no folder was skipped silently; a stale comment) — fixed. CI green on 0fc87253: [run 49882441047](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047)
+
+**PR 2: Settings and look** — M121–M123
+**PR 3: Models** — M124–M126
+**PR 4: One state store** — M127–M128
+**PR 5: Packs** — M129–M131
+**PR 6: Tevrin Build** — M132–M134
+**PR 7: Run controls** — M135–M136
+**PR 8: Marketplace and MCP tools** — M137–M139
+**PR 9: Sign-in for apps** — M140–M141
+**PR 10: Developers** — M142–M144
+**Release** — M145
+
+## Decisions
+- 2026-12-16 — M120: `OfficialPacks.RegistrationSequence` keeps the 1.0.0 order of the five packs, because the pipeline list returns registry order. Discovery is still by folder, and an unlisted folder follows them, by id. The `notification` job type is `EngineJobTypes.Notification` but stays out of `EngineJobTypes.All`, which tests pin to the engine's four types; `SdlcJobTypes.All` still includes it — Claude — SPEC updated: no (detail below the spec)
+- 2026-12-16 — M119: the baseline check compares rows as JSON, timestamps only as null or not null, and ignores the names of PostgreSQL 18's NOT NULL constraints (`*_not_null`), since renamed columns keep their old names — Claude — SPEC updated: no (detail below the spec)
+- 2026-12-16 — D-1.1.0-1 to D-1.1.0-23 are in SPEC §10 (Ben's brief, two interview rounds, and Claude's assumptions) — Ben and Claude — SPEC updated: yes
+
+## Manual checks (Ben)
+- Before PR 1 deploys to preview: back up the preview database. After it deploys, confirm the migration step ran no migration (the baseline reuses the last 1.0.0 id, SPEC §4.128).
+- Docker Desktop redeploy and smoke test after PR 1. The local database is on 1.0.0, so the baseline runs nothing; a `--wipe-data` deploy builds the schema from the baseline.
+- From PR 1's merge until the release PR: the 1.1.0 changelog entry links to `history/1.1.0/` on docs.tevrin.dev, which 404s until the release PR adds it (1.0.0 did the same).

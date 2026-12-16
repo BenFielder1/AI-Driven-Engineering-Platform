@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Notifications;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Support;
 
@@ -107,7 +106,7 @@ public static class NotificationJobs
     public static async Task<List<Job>> RunQueuedAsync(WebApplicationFactory<Program> app, Guid projectId)
     {
         var queued = await ProjectApi.WithDbAsync(app, db => db.Jobs.AsNoTracking()
-            .Where(j => j.ProjectId == projectId && j.Type == SdlcJobTypes.Notification && j.Status == JobStatus.Queued)
+            .Where(j => j.ProjectId == projectId && j.Type == EngineJobTypes.Notification && j.Status == JobStatus.Queued)
             .OrderBy(j => j.CreatedAt)
             .ToListAsync(Ct));
         foreach (var job in queued)

@@ -1,5 +1,5 @@
 # A test-only copy of the SPEC §4.51 SDLC sketch, completed with the keys §4.49 requires, to show the model can
-# express it. The real definition is Tevrin.Pack.Sdlc/Definitions/sdlc.pipeline.yaml (M57b).
+# express it. The real definition is Tevrin.Domain/Sdlc/Definitions/sdlc.pipeline.yaml (M57b).
 pipeline: sdlc-sketch
 version: 1
 title: Software delivery (sketch)

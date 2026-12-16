@@ -10,7 +10,7 @@ using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Coach;
+using Tevrin.Packs.Coach;
 
 namespace Tevrin.IntegrationTests.Pipelines;
 

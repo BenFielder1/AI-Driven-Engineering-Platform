@@ -1,12 +1,12 @@
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Graph;
 using Tevrin.Engine.Domain.Pipelines;
-using Tevrin.Pack.Careers;
-using Tevrin.Pack.Coach;
-using Tevrin.Pack.Forecasting;
-using Tevrin.Pack.Markets;
-using Tevrin.Pack.Sdlc;
-using Tevrin.Pack.Studio;
+using Tevrin.Packs.Careers;
+using Tevrin.Packs.Coach;
+using Tevrin.Packs.Forecasting;
+using Tevrin.Packs.Markets;
+using Tevrin.Packs.Studio;
 using static Tevrin.Engine.Tests.Graph.GraphTestSupport;
 
 namespace Tevrin.Engine.Tests.Graph;

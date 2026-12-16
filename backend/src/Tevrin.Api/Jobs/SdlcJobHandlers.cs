@@ -7,10 +7,11 @@ using Tevrin.Api.Features.Notifications;
 using Tevrin.Api.Features.Release;
 using Tevrin.Api.Features.Review;
 using Tevrin.Api.Features.Trackers;
+using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Engine.Runtime.Stages;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Jobs;
 
@@ -44,7 +45,7 @@ public static class SdlcJobHandlers
 
         // Trackers (FR-170) and notifications (FR-47).
         services.AddJobHandler<TrackerImportJobHandler>(SdlcJobTypes.TrackerImport);
-        services.AddJobHandler<NotificationJobHandler>(SdlcJobTypes.Notification);
+        services.AddJobHandler<NotificationJobHandler>(EngineJobTypes.Notification);
 
         // Deployments and managed databases (FR-90, FR-91, FR-144, FR-147–FR-149, FR-152, FR-155).
         services.AddJobHandler<DeploymentSetupJobHandler>(SdlcJobTypes.DeploymentSetup);

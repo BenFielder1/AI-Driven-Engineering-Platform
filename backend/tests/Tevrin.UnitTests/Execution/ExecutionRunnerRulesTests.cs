@@ -2,10 +2,10 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Infrastructure.Agents;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.UnitTests.Execution;
 

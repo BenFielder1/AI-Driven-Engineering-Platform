@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Domain.Execution;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Support;
 
@@ -23,7 +23,7 @@ public static class AgentJobs
     {
         ArgumentNullException.ThrowIfNull(app);
         // Notification jobs (FR-47 outbox) are left queued: notification tests run them explicitly.
-        var types = app.Services.GetServices<JobHandlerRegistration>().Select(r => r.JobType).Where(t => t != SdlcJobTypes.Notification).ToArray();
+        var types = app.Services.GetServices<JobHandlerRegistration>().Select(r => r.JobType).Where(t => t != EngineJobTypes.Notification).ToArray();
         // A job that deferred itself (FR-70: waiting for the codebase summary) stays queued and isn't run again here.
         var deferred = new HashSet<Guid>();
         for (var round = 0; round < 25; round++)

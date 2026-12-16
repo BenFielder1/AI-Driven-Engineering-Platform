@@ -6,9 +6,10 @@ using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Review;
+using Tevrin.Domain.Sdlc;
+using Tevrin.Infrastructure.Migrations;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Identity;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Persistence;
 
@@ -27,7 +28,8 @@ public sealed class CoreSchemaTests(TevrinApiFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
 
         Assert.Empty(await db.Database.GetPendingMigrationsAsync(Ct));
-        Assert.Contains(await db.Database.GetAppliedMigrationsAsync(Ct), m => m.EndsWith("_CoreSchema", StringComparison.Ordinal));
+        // FR-577 (1.1.0): the CoreSchema migration is part of the baseline, which reuses the last 1.0.0 id.
+        Assert.Contains(Baseline.MigrationId, await db.Database.GetAppliedMigrationsAsync(Ct));
 
         var citext = await db.Database
             .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_extension WHERE extname = 'citext'")

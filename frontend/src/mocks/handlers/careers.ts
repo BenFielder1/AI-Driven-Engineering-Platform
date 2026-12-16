@@ -19,7 +19,7 @@ type Stage = Schemas['PipelineStageDefinitionDto']
 type Item = Omit<Schemas['PipelineTimelineItemDto'], 'id' | 'at'>
 
 /**
- * The careers pack (backend src/Tevrin.Pack.Careers) as GET /definitions/{hash} returns it: the DTO
+ * The careers pack (backend src/Tevrin.Packs/Packs/careers) as GET /definitions/{hash} returns it: the DTO
  * `PipelineDtoMapper.ToDefinitionDto` builds from Definitions/*.pipeline.yaml, with each artifact's schema from Schemas/
  * (copied verbatim into careers-schemas/; fr380-careers-pipeline.test.tsx checks the copies and the stage order against
  * the backend files). Hashes are stand-ins.

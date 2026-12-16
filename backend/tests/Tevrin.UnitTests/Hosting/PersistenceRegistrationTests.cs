@@ -35,7 +35,8 @@ public class PersistenceRegistrationTests
         "Tevrin.Infrastructure.Trackers",
         "Tevrin.Infrastructure.RepoTools",
         "Tevrin.Engine.Runtime.Llm",
-        "Tevrin.Pack.",
+        "Tevrin.Engine.Runtime.MarketData",
+        "Tevrin.Packs",
     ];
 
     private static (IServiceCollection Services, IConfiguration Configuration) PersistenceOnly()

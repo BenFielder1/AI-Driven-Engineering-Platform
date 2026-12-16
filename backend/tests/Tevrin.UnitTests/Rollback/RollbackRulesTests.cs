@@ -3,8 +3,8 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Rollback;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Artifacts;
-using Tevrin.Pack.Sdlc;
 using Tevrin.UnitTests.Lifecycle;
 
 namespace Tevrin.UnitTests.Rollback;

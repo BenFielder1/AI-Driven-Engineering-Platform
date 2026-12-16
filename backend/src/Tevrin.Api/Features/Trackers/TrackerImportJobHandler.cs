@@ -3,6 +3,7 @@ using Npgsql;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Trackers;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Common;
@@ -13,7 +14,6 @@ using Tevrin.Infrastructure.Llm;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Infrastructure.Trackers;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.Trackers;
 

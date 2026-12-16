@@ -9,28 +9,24 @@ nav_order: 6
 ```
 backend/
   src/Tevrin.Api/             endpoints, auth, ProblemDetails, OpenAPI, hosted workers
-  src/Tevrin.Domain/          pure business rules: state machine, gates, versioning, guardian, review scoring
+  src/Tevrin.Domain/          pure business rules: state machine, gates, versioning, guardian, review scoring; Sdlc/: the
+                            SDLC pack (sdlc.pipeline.yaml, key constants, SdlcPack)
   src/Tevrin.Infrastructure/  EF Core (Persistence, Migrations), LLM, Git hosts (GitHub, GitLab, Bitbucket), deployment
                             platforms, databases, notifications, Agents/Prompts and Agents/Stack (embedded catalog)
   src/Tevrin.Engine.Domain/   pure engine: definition model, validator, hash, state machine, cascade
-  src/Tevrin.Engine.Runtime/  YAML loader, registry, job queue, LLM, artifact store, gates, run log, AgentStageRunner
+  src/Tevrin.Engine.Runtime/  YAML loader, registry, job queue, LLM, artifact store, gates, run log, AgentStageRunner,
+                            MarketData/ (the market data interfaces the Infrastructure adapters implement)
   src/Tevrin.Engine.Api/      generic endpoints and hub events
   src/Tevrin.Hosting/         shared host setup: logging, telemetry, ProblemDetails, health, security headers
-  src/Tevrin.Packs.Hosting/   AddOfficialPacks(): registers the five official packs (not SDLC)
+  src/Tevrin.Packs/           the official packs, one folder each (Packs/coach, careers, studio, forecasting, markets):
+                            definitions, schemas, prompts, rules, guards and handlers; AddOfficialPacks() registers
+                            every folder (not SDLC), so a new pack is a new folder
   src/Tevrin.Auth/            the auth host (1.0.0): OpenIddict, /connect/token, /connect/register, discovery and keys
   src/Tevrin.ConsumerApi/     the consumer API host (1.0.0): /v1/* for developer apps; contract openapi/consumer-api.json
   src/Tevrin.Platform.Domain/ pure rules of packs, the marketplace, apps and access (no EF, no ASP.NET)
   src/Tevrin.Platform/        platform services shared by the hosts: apps, access, webhooks, publishing
-  src/Tevrin.Pack.Sdlc/       the SDLC pack: sdlc.pipeline.yaml, key constants, SdlcPack
-  src/Tevrin.Pack.Coach/      the Impulse coaching pack: definition, schemas, prompts, Velocity guard, CoachPack
-  src/Tevrin.Pack.Careers/    the job applications pack (0.9.0): two pipelines, schemas, prompts, guards and handlers
-  src/Tevrin.Pack.Studio/     the content studio pack (0.9.0): content-studio pipeline, schemas, prompts, guards, render
-  src/Tevrin.Pack.Forecasting/ the forecasting desk pack (0.9.0): forecast and forecast-calibration pipelines
-  src/Tevrin.Pack.Markets/    the market research desk pack (0.9.0): market-research pipeline, risk limits, grading
-  tests/                    Tevrin.UnitTests, Tevrin.Engine.Tests (with fixture pipelines), Tevrin.Pack.Coach.Tests,
-                            Tevrin.Pack.Careers.Tests, Tevrin.Pack.Studio.Tests, Tevrin.Pack.Forecasting.Tests,
-                            Tevrin.Pack.Markets.Tests,
-                            Tevrin.IntegrationTests (Testcontainers)
+  tests/                    Tevrin.UnitTests, Tevrin.Engine.Tests (with fixture pipelines), Tevrin.Packs.Tests (one
+                            folder per pack), Tevrin.IntegrationTests (Testcontainers)
   openapi/api.json          GENERATED contract (committed)
   openapi/consumer-api.json GENERATED consumer API contract (committed)
 frontend/

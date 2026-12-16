@@ -7,7 +7,7 @@ namespace Tevrin.UnitTests.Architecture;
 
 /// <summary>
 /// FR-468, FR-477, FR-502 (the auth host's part), SPEC §9.2: <c>Tevrin.Auth</c> doesn't reference <c>Tevrin.Api</c>, any
-/// <c>Tevrin.Engine.*</c> or <c>Tevrin.Pack.*</c> assembly; it uses only the <c>Persistence</c> and <c>Security</c>
+/// <c>Tevrin.Engine.*</c> or packs (<c>Tevrin.Packs</c>) assembly; it uses only the <c>Persistence</c> and <c>Security</c>
 /// namespaces of <c>Tevrin.Infrastructure</c>; it never uses <c>api</c>'s key ring or secret protector (FR-534: its own ring
 /// and cookie are allowed); and <c>Tevrin.Api</c> maps no
 /// <c>/connect</c> or <c>/.well-known</c> route. Checks the compiled references, the type references in the IL and the project files.
@@ -25,8 +25,7 @@ public partial class AuthDependencyTests
             .Select(a => a.Name ?? string.Empty)
             .Where(name => name.Equals("Tevrin.Api", StringComparison.OrdinalIgnoreCase)
                 || name.StartsWith("Tevrin.Engine.", StringComparison.OrdinalIgnoreCase)
-                || name.StartsWith("Tevrin.Pack.", StringComparison.OrdinalIgnoreCase)
-                || name.StartsWith("Tevrin.Packs.", StringComparison.OrdinalIgnoreCase))
+                || name.StartsWith("Tevrin.Pack", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         Assert.Empty(offending);
