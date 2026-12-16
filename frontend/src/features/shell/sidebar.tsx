@@ -19,23 +19,37 @@ const widthClass: Record<SidebarMode, string> = {
   expanded: 'w-60',
 }
 
-/** The search trigger (⌘K). Shared by the sidebar and the drawer. */
+/**
+ * The search trigger (⌘K). Shared by the sidebar and the drawer. The ⌘K hint sits over the button, not inside it: the
+ * shortcut is exposed by aria-keyshortcuts, and visible text inside the button must be part of its name "Search pages"
+ * (WCAG 2.5.3, axe label-content-name-mismatch).
+ */
 export function SearchButton({ mode, onClick }: { mode: SidebarMode; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label="Search pages"
-      aria-keyshortcuts="Meta+K Control+K"
-      className={cn(
-        'flex min-h-11 w-full items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted-foreground transition-colors hover:text-foreground',
-        whenCollapsed.center[mode],
-      )}
-    >
-      <Search className="size-4 shrink-0" aria-hidden />
-      <span className={cn('flex-1 text-left', whenCollapsed.srOnly[mode])}>Search…</span>
-      <kbd className={cn('rounded border border-border/60 px-1.5 text-xs', whenCollapsed.hidden[mode])}>⌘K</kbd>
-    </button>
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label="Search pages"
+        aria-keyshortcuts="Meta+K Control+K"
+        className={cn(
+          'peer flex min-h-11 w-full items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted-foreground transition-colors hover:text-foreground',
+          whenCollapsed.center[mode],
+        )}
+      >
+        <Search className="size-4 shrink-0" aria-hidden />
+        <span className={cn('flex-1 text-left', whenCollapsed.srOnly[mode])}>Search…</span>
+      </button>
+      <kbd
+        aria-hidden
+        className={cn(
+          'pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border border-border/60 px-1.5 text-xs text-muted-foreground transition-colors peer-hover:text-foreground',
+          whenCollapsed.hidden[mode],
+        )}
+      >
+        ⌘K
+      </kbd>
+    </div>
   )
 }
 

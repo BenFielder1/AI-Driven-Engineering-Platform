@@ -8,6 +8,11 @@ updates:
       dotnet:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # SPEC D-0.7.0-48: JsonSchema.Net 9.x ships under the OSMF EULA (a commercial maintenance fee); stay on 8.x, the
+      # last MIT release.
+      - dependency-name: JsonSchema.Net
+        versions: [">= 9"]
 
   - package-ecosystem: dotnet-sdk
     directory: /backend
@@ -26,6 +31,14 @@ updates:
       npm:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # axe-core 4.14 runs label-content-name-mismatch (WCAG 2.5.3) by default, and several controls still fail it
+      # (user menu and project switcher triggers, deployment "Change setup", activity receipt links). Held at 4.13 until
+      # the 1.1.0 a11y fix lands; remove this then.
+      - dependency-name: axe-core
+        versions: [">= 4.14"]
+      - dependency-name: "@axe-core/playwright"
+        versions: [">= 4.14"]
 
   # Railway IaC (FR-107): the `railway` SDK and TypeScript, typechecked by CI's railway-workflows job.
   - package-ecosystem: npm

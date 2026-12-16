@@ -68,7 +68,10 @@ if (typeof win.matchMedia !== 'function') {
     onchange: null,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
+    // MediaQueryList still declares the deprecated listener methods, so the stub must define them.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     addListener: () => undefined,
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     removeListener: () => undefined,
     dispatchEvent: () => false,
   })

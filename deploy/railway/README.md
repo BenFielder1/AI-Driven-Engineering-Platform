@@ -83,7 +83,7 @@ railway config plan && railway config apply
 
 Run these from `.railway/`: `railway link` is stored per directory, and that's where the IaC lives.
 
-**Windows (npm-installed CLI).** `railway/iac` 3.16 checks the CLI version by running `process.env._` (or plain `railway`)
+**Windows (npm-installed CLI).** `railway/iac` (3.16 to at least 3.23) checks the CLI version by running `process.env._` (or plain `railway`)
 with `execFileSync`. On Windows that only finds the npm shims (`railway.cmd`/`.ps1`), which it can't run, so the plan
 fails with "requires Railway CLI 5.42.1 or newer" even on 5.71. In PowerShell, point `_` at the real binary first:
 
@@ -119,7 +119,7 @@ file for both environments, `railway.ts` lists `App__PublicBaseUrl` (required, t
 `Bitbucket__OAuth__*`, `Notifications__DatabaseExpirySweepInterval`, `Smtp__*`, 41 names) in
 `operatorSetApiVariables`, which is the project-level `variables.ignore`. IaC never touches an ignored name, whether it
 is set or not, so setting any of them in either environment needs no code change. An ignored name may be set or unset,
-which is why it is used instead of `preserve()`. `variables.ignore` is a CLI 5.71 feature that the `railway` 3.16 package doesn't type yet, hence a cast in `railway.ts`.
+which is why it is used instead of `preserve()`. `variables.ignore` is a CLI 5.71 feature, typed from the `railway` package 3.23.
 
 While a name is unset, `railway config plan` prints one warning per name:
 `variables.ignore pattern "<name>" matches no variable`. That is expected and harmless. A variable set in Railway that is

@@ -648,7 +648,7 @@ The five official packs are in the marketplace too, with the scopes `pack:coach`
 
 ## Packages
 
-The loader uses YamlDotNet 18.1.0 and the schema check uses JsonSchema.Net, pinned at 8.0.5 because later releases use a commercial licence. Both are referenced by `Tevrin.Engine.Runtime` only.
+The loader uses YamlDotNet 18.1.1 and the schema check uses JsonSchema.Net, pinned at 8.0.5 because later releases use a commercial licence. Both are referenced by `Tevrin.Engine.Runtime` only.
 
 See also [Architecture](../reference/architecture.md) and [Pipeline definitions](../operations/pipeline-definitions.md).
 
