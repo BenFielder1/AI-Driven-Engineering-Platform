@@ -2,15 +2,15 @@
  * Tevrin on Railway (SPEC FR-107, FR-108, FR-109; STACK.md "Deploy"). One file for the whole project and both
  * environments (`preview`, `production`): `railway config plan` / `railway config apply` evaluate it against the
  * environment the CLI is linked to (or the one the project token is scoped to). Field names follow the `railway`
- * package's IaC types (`railway/iac`, 3.16.0) and https://docs.railway.com/infrastructure-as-code/reference.
+ * package's IaC types (`railway/iac`, 3.23.1) and https://docs.railway.com/infrastructure-as-code/reference.
  *
  * - No secret values here. Secrets and optional settings are set per environment in Railway (deploy/railway/variables.md)
  *   and listed in the project's `variables.ignore` (`operatorSetApiVariables` below). IaC owns every variable it isn't
  *   told to ignore, so without this list a variable set in Railway would be planned for deletion (and CI's
  *   `railway config plan --detailed-exit-code` would fail). `variables.ignore` rather than `preserve()`: an ignored name
  *   may be set or unset, and plan warns (harmlessly) while it is unset. What apply does with `preserve()` for a variable
- *   that doesn't exist was never established: the early applies on preview failed on the volume size, not the variables. `variables` on `project()` is supported by the CLI's IaC engine (CLI 5.71) but not yet typed in the
- *   `railway` 3.16 package, hence the cast.
+ *   that doesn't exist was never established: the early applies on preview failed on the volume size, not the variables. `variables` on `project()` needs CLI 5.71 or newer
+ *   (typed from the `railway` package 3.23).
  * - `${{service.VAR}}` inside a plain string is Railway's own reference syntax, resolved by Railway at deploy time.
  *   Ordinary (non-template) string literals are used for those values so TypeScript doesn't interpolate them.
  * - Not expressible here (one-time dashboard/CLI steps in deploy/railway/README.md): the `web` domains (custom
@@ -316,9 +316,8 @@ export default defineRailway(() => {
     },
   })
 
-  // `variables` isn't in the railway 3.16 types yet; project() passes unknown fields through to the CLI engine.
   return project('tevrin', {
     resources: [db, apiData, api, ...(authEnabled ? [auth] : []), web, ...(consumerEnabled ? [consumerApi] : [])],
     variables: { managed: true, ignore: [...operatorSetApiVariables, ...operatorSetAuthVariables, ...operatorSetConsumerVariables] },
-  } as Parameters<typeof project>[1])
+  })
 })

@@ -8,6 +8,11 @@ updates:
       dotnet:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # SPEC D-0.7.0-48: JsonSchema.Net 9.x ships under the OSMF EULA (a commercial maintenance fee); stay on 8.x, the
+      # last MIT release.
+      - dependency-name: JsonSchema.Net
+        versions: [">= 9"]
 
   - package-ecosystem: dotnet-sdk
     directory: /backend
