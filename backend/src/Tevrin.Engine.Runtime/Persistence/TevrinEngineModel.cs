@@ -481,7 +481,7 @@ public static class TevrinEngineModel
 
             // FR-396 (0.9.0): one current declared score per run, metric and fan-out branch. The unique index is on an
             // expression, (pipeline_run_id, metric, coalesce(branch, '')) where metric_declared and superseded_at is null,
-            // which EF can't model: the M78OutcomeBranches migration creates it as SQL
+            // which EF can't model: the baseline migration (Baseline.PortedSql) creates it as SQL
             // (ux_outcome_scores_run_metric_branch_current), so it isn't declared here.
             b.Property(o => o.Branch).HasMaxLength(Tevrin.Engine.Domain.Outcomes.DeclaredOutcomeTargets.BranchMaxLength);
         });

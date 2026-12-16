@@ -240,7 +240,7 @@ never deploy. Promoting a pre-release to a full release doesn't deploy either (G
 2. The frontend calls the backend only through the generated client, at same-origin `/api`. No hard-coded hosts.
 3. Business rules live in `Tevrin.Domain` (SDLC) and `Tevrin.Engine.Domain` (engine), pure and unit-tested. Endpoints stay thin.
 4. Errors are ProblemDetails with an `errorCode` from the spec's error table. The frontend maps those codes to copy in one place.
-5. Every schema change is an EF Core migration. Never edit a committed migration (one exception, SPEC D-0.8.0-9: the 0.8.0 rename's namespace and type-name substitutions, checked by `scripts/ci/check-migrations-renamed.sh`), and never use `EnsureCreated` outside tests.
+5. Every schema change is an EF Core migration. Never edit a committed migration (one exception: the 1.1.0 baseline replaced every migration up to 1.0.0 and reuses the last 1.0.0 id, SPEC §4.128, D-1.1.0-7; CI's `migration-baseline` job, `scripts/ci/check-migration-baseline.sh`, proves it equals the 1.0.0 migrations), and never use `EnsureCreated` outside tests.
 6. Secrets are never committed: user-secrets for the dev loop, `deploy/k8s/overlays/local/secrets.env` (git-ignored) for Kubernetes. This includes LLM provider keys and GitHub credentials.
 7. Deploy scripts target only the `docker-desktop` Kubernetes context.
 8. Project lifecycle changes go only through the engine state machine running the SDLC definition (`sdlc.pipeline.yaml`). Every allowed and forbidden SDLC phase/status transition has a unit test (`SdlcLifecycleTransitionTests`).
