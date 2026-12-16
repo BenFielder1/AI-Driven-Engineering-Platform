@@ -359,6 +359,13 @@ public sealed class AppWebhookTests(TevrinApiFactory api)
             // A busy job extends the queue lease, so the sweeper adds no duplicate while it waits.
             await QueueDueAsync(app);
             Assert.Equal(2, (await JobsForAsync(app, ping.Id)).Count);
+
+            // Release the lock explicitly: a pooled connection is only reset when it's next used, so disposing it can
+            // leave the session lock held and make the next attempt Busy as well.
+            await using var release = new Npgsql.NpgsqlCommand("SELECT pg_advisory_unlock(@kind, @key)", holder);
+            release.Parameters.AddWithValue("kind", kind);
+            release.Parameters.AddWithValue("key", key);
+            await release.ExecuteNonQueryAsync(Ct);
         }
 
         Assert.Equal(AppWebhookAttemptOutcome.Attempted, await AttemptAsync(app, ping.Id, attempt: 1));
