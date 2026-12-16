@@ -9,11 +9,29 @@
     "local-docker-desktop-k8s@bens-claude-kits": true
   },
   "permissions": {
-    "additionalDirectories": [
-      "../stack-packs"
-    ],
     "deny": [
-      "Edit(//**/stack-packs/**)"
+      "Edit(/backend/openapi/*.json)",
+      "Edit(/frontend/src/api/generated/**)",
+      "Edit(/docs/reference/consumer-api.md)",
+      "Edit(/backend/tests/Tevrin.IntegrationTests/Characterisation/Snapshots/**)",
+      "Edit(/backend/tests/Tevrin.UnitTests/Agents/Golden/**)"
+    ],
+    "ask": [
+      "Edit(/docs/0.*/**)",
+      "Edit(/docs/1.0.0/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-committed-migrations.mjs\""
+          }
+        ]
+      }
     ]
   }
 }
