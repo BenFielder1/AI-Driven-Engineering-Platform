@@ -17,13 +17,13 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 ## Requirements
 | ID | Summary | Spec § | Layer(s) | Phase | Status | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-576 | Start 1.1.0 | 3.1 | docs + backend + frontend | M118 | todo | |
-| FR-577 | One baseline migration | 3.1 | data | M119 | todo | |
-| FR-578 | Proof of the baseline | 3.1 | data + CI | M119 | todo | |
-| FR-579 | One packs project | 3.1 | backend | M120 | todo | |
-| FR-580 | One packs test project | 3.1 | backend + CI | M120 | todo | |
-| FR-581 | The SDLC pack joins the SDLC code | 3.1 | backend | M120 | todo | |
-| FR-582 | Proof of no behaviour change | 3.1 | backend + CI | M120 | todo | |
+| FR-576 | Start 1.1.0 | 3.1 | docs + backend + frontend | M118 | done | aa8d014c + 9d414cc8, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074) |
+| FR-577 | One baseline migration | 3.1 | data | M119 | done | ee11697c + a9bc22ea, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074) |
+| FR-578 | Proof of the baseline | 3.1 | data + CI | M119 | done | ee11697c + a9bc22ea, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074) |
+| FR-579 | One packs project | 3.1 | backend | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
+| FR-580 | One packs test project | 3.1 | backend + CI | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
+| FR-581 | The SDLC pack joins the SDLC code | 3.1 | backend | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
+| FR-582 | Proof of no behaviour change | 3.1 | backend + CI | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
 | FR-583 | Softer shapes | 3.2 | frontend + backend | M121 | todo | |
 | FR-584 | Collapsible app navigation | 3.2 | frontend | M121 | todo | |
 | FR-585 | Marketing navigation | 3.2 | frontend | M121 | todo | |
@@ -135,9 +135,9 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 ## Phases
 **PR 1: Foundations** (`build/tevrin-1.1.0-foundations`)
-- [ ] M118 Start 1.1.0 — FR-576
-- [ ] M119 Baseline migration — FR-577, FR-578
-- [ ] M120 One packs project — FR-579–FR-582
+- [x] M118 Start 1.1.0 — FR-576 — aa8d014c. Reviewed: 0 Critical, 0 Major, 2 Minor (test names without FR576; the changelog links to a history page that comes with the release PR) — the first fixed, the second under Manual checks. CI failed on aa8d014c: the leftover-name check scanned the agent skills merged in #105 for the first time, and the FR498_D64 webhook test held a session advisory lock on a pooled connection. Fixed in 9d414cc8. CI green on a9bc22ea, together with M119: [run 49877854074](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074)
+- [x] M119 Baseline migration — FR-577, FR-578 — ee11697c. 104 migration files became `20261212115240_Baseline` (id `20261212115240_M109SignInTickets`), and the CI job `migration-baseline` compares it with the 1.0.0 tag. Reviewed: 1 Critical (`job` context in a job-level env), 1 Major (the check would apply later migrations), 2 Minor (a stale comment; NOT NULL names ignored too widely) — all fixed before the commit. CI on ee11697c failed: dotnet ef needed a build first, and the test migration lacked its `[Migration]` id. Fixed in a9bc22ea. CI green on a9bc22ea: [run 49877854074](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074). Not run locally: PostgreSQL, so the schema comparison ran first on CI
+- [x] M120 One packs project — FR-579–FR-582 — 0fc87253. Seven projects became `Tevrin.Packs` (folders `Packs/<id>/`) plus `Tevrin.Domain/Sdlc/`, and five test projects became `Tevrin.Packs.Tests` (363 tests: the 336 existing ones unchanged, plus 27 new). Resources moved byte for byte, and both contracts are unchanged. Reviewed: 0 Critical, 0 Major, 2 Minor (a binding with no folder was skipped silently; a stale comment) — fixed. CI green on 0fc87253: [run 49882441047](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047)
 
 **PR 2: Settings and look** — M121–M123
 **PR 3: Models** — M124–M126
@@ -151,6 +151,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 **Release** — M145
 
 ## Decisions
+- 2026-12-16 — M120: `OfficialPacks.RegistrationSequence` keeps the 1.0.0 order of the five packs, because the pipeline list returns registry order. Discovery is still by folder, and an unlisted folder follows them, by id. The `notification` job type is `EngineJobTypes.Notification` but stays out of `EngineJobTypes.All`, which tests pin to the engine's four types; `SdlcJobTypes.All` still includes it — Claude — SPEC updated: no (detail below the spec)
+- 2026-12-16 — M119: the baseline check compares rows as JSON, timestamps only as null or not null, and ignores the names of PostgreSQL 18's NOT NULL constraints (`*_not_null`), since renamed columns keep their old names — Claude — SPEC updated: no (detail below the spec)
 - 2026-12-16 — D-1.1.0-1 to D-1.1.0-23 are in SPEC §10 (Ben's brief, two interview rounds, and Claude's assumptions) — Ben and Claude — SPEC updated: yes
 
 ## Manual checks (Ben)
