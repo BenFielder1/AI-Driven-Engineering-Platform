@@ -232,7 +232,9 @@ public sealed class BaselineMigrationTests(TevrinApiFactory factory)
         await command.ExecuteNonQueryAsync(Ct);
     }
 
-    /// <summary>A stand-in for the first 1.1.0 migration, added after the baseline (test only).</summary>
+    /// <summary>A stand-in for the first 1.1.0 migration, added after the baseline (test only). EF reads the id from
+    /// the attribute, so it must have one.</summary>
+    [Migration(Id)]
     public sealed class LaterMigration : Migration
     {
         public const string Id = "20261216000000_FR577Later";

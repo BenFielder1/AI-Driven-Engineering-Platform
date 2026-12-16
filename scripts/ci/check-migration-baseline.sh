@@ -148,8 +148,10 @@ echo "::group::Migrate $new_db with the baseline"
 (
   cd backend
   dotnet tool restore
+  # dotnet ef needs the project's restore output before it can read the project, as the tag's build gives it above.
+  dotnet build src/Tevrin.Api
   # Stop at the baseline: later 1.1.0 migrations are compared by nothing here, so they must not fail this check.
-  dotnet ef database update "$migration_id" --project src/Tevrin.Infrastructure --startup-project src/Tevrin.Api --connection "$(connection "$new_db")"
+  dotnet ef database update "$migration_id" --no-build --project src/Tevrin.Infrastructure --startup-project src/Tevrin.Api --connection "$(connection "$new_db")"
 )
 echo "::endgroup::"
 
