@@ -6,9 +6,9 @@ using Microsoft.AspNetCore.SignalR.Client;
 using Tevrin.Api.Features.Lifecycle;
 using Tevrin.Api.Features.Live;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.IntegrationTests.Pipelines;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Live;
 

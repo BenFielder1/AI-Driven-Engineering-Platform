@@ -6,11 +6,11 @@ using Tevrin.Domain.Entities;
 using Tevrin.Domain.GitHub;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Security;
 using Tevrin.Infrastructure.GitHub;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Security;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.GitHub;
 
@@ -274,7 +274,7 @@ public sealed partial class GitHubConnections(
             }
 
             // ...and the owner's connection_invalid notification job the outbox queued with it (FR-92).
-            foreach (var entry in db.ChangeTracker.Entries<Job>().Where(e => e.State == EntityState.Added && e.Entity.Type == SdlcJobTypes.Notification).ToList())
+            foreach (var entry in db.ChangeTracker.Entries<Job>().Where(e => e.State == EntityState.Added && e.Entity.Type == EngineJobTypes.Notification).ToList())
             {
                 entry.State = EntityState.Detached;
             }

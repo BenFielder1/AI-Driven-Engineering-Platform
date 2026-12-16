@@ -1,8 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Runtime.Llm;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Infrastructure.Agents;
 

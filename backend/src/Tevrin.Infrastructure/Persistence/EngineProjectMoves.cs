@@ -6,9 +6,10 @@ using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Projects;
+using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Pipelines;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Infrastructure.Persistence;
 
@@ -223,11 +224,11 @@ public static class EngineProjectMoveRunner
         await db.Database.ExecuteSqlAsync(
             $"""
             UPDATE jobs SET project_id = {engineId},
-                payload = CASE WHEN type = {SdlcJobTypes.Notification} AND payload ? 'projectId'
+                payload = CASE WHEN type = {EngineJobTypes.Notification} AND payload ? 'projectId'
                     THEN jsonb_set(payload, {ProjectIdPath}, to_jsonb({engineId}::text)) ELSE payload END
             WHERE project_id = {sourceId}
               AND (payload->>'runId' = ANY({runs}) OR payload->>'scheduleId' = ANY({schedules}) OR payload->>'gateId' = ANY({gates})
-                OR (type = {SdlcJobTypes.Notification} AND (payload->>'sourceId' = ANY({gates})
+                OR (type = {EngineJobTypes.Notification} AND (payload->>'sourceId' = ANY({gates})
                     OR payload->>'sourceId' IN (SELECT e.id::text FROM events e WHERE e.project_id = {engineId}))))
             """,
             cancellationToken);

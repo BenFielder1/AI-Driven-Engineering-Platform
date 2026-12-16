@@ -11,8 +11,8 @@ using Tevrin.Api.Features.Runs;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Sdlc;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Connections;
 
@@ -195,7 +195,7 @@ public sealed class LlmBindingTests(TevrinApiFactory factory) : IDisposable
 
         // The owner is notified: the run failure queues an Owner notification (the dedicated "connection invalid" type is FR-92).
         var notifications = await ProjectApi.WithDbAsync(app, db => db.Jobs.AsNoTracking()
-            .Where(j => j.Type == SdlcJobTypes.Notification && j.ProjectId == fixture.Project.Id)
+            .Where(j => j.Type == EngineJobTypes.Notification && j.ProjectId == fixture.Project.Id)
             .Select(j => j.Payload)
             .ToListAsync(Ct));
         Assert.Contains(notifications, p => p.Contains("run_failed", StringComparison.Ordinal));

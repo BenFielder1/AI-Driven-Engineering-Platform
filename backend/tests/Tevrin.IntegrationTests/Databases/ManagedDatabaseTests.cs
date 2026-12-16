@@ -6,8 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Databases;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Sdlc;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Databases;
 

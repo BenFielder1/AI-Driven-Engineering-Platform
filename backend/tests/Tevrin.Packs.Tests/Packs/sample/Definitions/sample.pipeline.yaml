@@ -1,0 +1,23 @@
+# FR-579 (1.1.0): a test-only pack folder. The registry registers it from this folder alone: no pack class, no list of
+# packs, no other code (SamplePackFolderTests).
+pipeline: sample
+version: 1
+title: Sample
+trigger: { kind: manual }
+approval_modes: [strict]
+default_approval_mode: strict
+start: [write]
+
+artifacts:
+  note: { title: Note, format: markdown, approval: auto_lock, cascade: none }
+
+statuses:
+  writing: { generic: active }
+  written: { generic: completed }
+
+stages:
+  - id: write
+    title: Write
+    status: writing
+    agent: { key: writer, prompt: sample.writer }
+    output: note

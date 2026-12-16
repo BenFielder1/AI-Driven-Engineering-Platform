@@ -6,11 +6,11 @@ using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Projects;
 using Tevrin.Domain.Review;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Jobs;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.UnitTests.Common;
 

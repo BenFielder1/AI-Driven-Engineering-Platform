@@ -10,6 +10,7 @@ using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Projects;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Jobs;
@@ -18,7 +19,6 @@ using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Conversion;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.Git;
 

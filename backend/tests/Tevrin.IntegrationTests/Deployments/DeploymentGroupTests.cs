@@ -8,8 +8,8 @@ using Tevrin.Api.Features.Stack;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Deployments;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Sdlc;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Deployments;
 

@@ -10,9 +10,9 @@ using Tevrin.Api.Features.Deployments;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Deployments;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Deployments;
 

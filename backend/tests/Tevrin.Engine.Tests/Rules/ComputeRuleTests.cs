@@ -5,7 +5,7 @@ using Tevrin.Engine.Domain.Rules;
 using Tevrin.Engine.Runtime.Packs;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Engine.Runtime.Rules;
-using Tevrin.Pack.Careers;
+using Tevrin.Packs.Careers;
 
 namespace Tevrin.Engine.Tests.Rules;
 

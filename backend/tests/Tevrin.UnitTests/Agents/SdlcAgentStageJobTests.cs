@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Agents;
 using Tevrin.Api.Logging;
 using Tevrin.Domain.RepoTools;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Runtime.Jobs;
@@ -10,7 +11,6 @@ using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Infrastructure.RepoTools;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.UnitTests.Agents;
 

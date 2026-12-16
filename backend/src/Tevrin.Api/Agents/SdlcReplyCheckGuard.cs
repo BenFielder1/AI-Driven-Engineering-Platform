@@ -3,7 +3,7 @@ using Tevrin.Engine.Domain.Pipelines;
 namespace Tevrin.Api.Agents;
 
 /// <summary>
-/// FR-314, D-0.7.0-44: an SDLC output guard (<see cref="Tevrin.Pack.Sdlc.SdlcGuardNames.ReplyChecks"/>), declared as the
+/// FR-314, D-0.7.0-44: an SDLC output guard (<see cref="Tevrin.Domain.Sdlc.SdlcGuardNames.ReplyChecks"/>), declared as the
 /// <c>validate:</c> of its agent's stage or binding. It applies exactly the reply check the job gave that attempt
 /// (<see cref="ArtifactAgentSpec.ToContent"/> of the attempt's <see cref="SdlcAgentStageCall"/>, carried as the
 /// <see cref="StageAttemptFact"/>'s host state) to the reply as the provider sent it, with the error's message as its one

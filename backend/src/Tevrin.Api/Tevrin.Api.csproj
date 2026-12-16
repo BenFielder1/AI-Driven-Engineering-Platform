@@ -13,11 +13,11 @@
     <ProjectReference Include="..\Tevrin.Infrastructure\Tevrin.Infrastructure.csproj" />
     <!-- FR-431: logging, telemetry, ProblemDetails, forwarded headers and health endpoints shared by every host. -->
     <ProjectReference Include="..\Tevrin.Hosting\Tevrin.Hosting.csproj" />
-    <!-- FR-262: Tevrin.{Api,Domain,Infrastructure} is the SDLC implementation and host, on the engine and the SDLC pack. -->
+    <!-- FR-262, FR-581: Tevrin.{Api,Domain,Infrastructure} is the SDLC implementation and host, on the engine (the SDLC
+         definition and keys are in Tevrin.Domain/Sdlc). -->
     <ProjectReference Include="..\Tevrin.Engine.Api\Tevrin.Engine.Api.csproj" />
-    <ProjectReference Include="..\Tevrin.Pack.Sdlc\Tevrin.Pack.Sdlc.csproj" />
-    <!-- FR-433: the official packs (coach, careers, studio, forecasting, markets) with their guards, handlers and inputs sources. -->
-    <ProjectReference Include="..\Tevrin.Packs.Hosting\Tevrin.Packs.Hosting.csproj" />
+    <!-- FR-579: the official packs (coach, careers, studio, forecasting, markets) with their guards, handlers and inputs sources. -->
+    <ProjectReference Include="..\Tevrin.Packs\Tevrin.Packs.csproj" />
     <!-- SPEC §9.2 (1.0.0): the platform services (developer apps) shared with the auth host. -->
     <ProjectReference Include="..\Tevrin.Platform\Tevrin.Platform.csproj" />
   </ItemGroup>

@@ -5,15 +5,15 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Domain.Access;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Domain.Triggers;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Careers;
-using Tevrin.Pack.Coach;
-using Tevrin.Pack.Sdlc;
+using Tevrin.Packs.Careers;
+using Tevrin.Packs.Coach;
 
 namespace Tevrin.IntegrationTests.Projects;
 
@@ -173,7 +173,7 @@ public sealed class EngineProjectMoveTests(TevrinApiFactory factory)
             {
                 Id = reminderId!.Value,
                 ProjectId = projectId,
-                Type = SdlcJobTypes.Notification,
+                Type = EngineJobTypes.Notification,
                 Payload = $$"""{"projectId":"{{projectId}}","type":"gate_reminder","sourceId":"{{gate}}"}""",
                 RunAfter = now.AddHours(1),
                 CreatedAt = now,

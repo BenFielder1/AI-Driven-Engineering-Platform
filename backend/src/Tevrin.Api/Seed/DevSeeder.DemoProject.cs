@@ -14,12 +14,12 @@ using Tevrin.Domain.Releases;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Infrastructure.Databases;
 using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.Llm;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Identity;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Seed;
 
@@ -137,7 +137,7 @@ public sealed partial class DevSeeder
             && !await db.Releases.AnyAsync(r => r.ProjectId == id, cancellationToken)
             && !await db.RollbackEvents.AnyAsync(r => r.ProjectId == id, cancellationToken)
             && !await db.Deployments.AnyAsync(d => d.ProjectId == id, cancellationToken)
-            && !await db.Jobs.AnyAsync(j => j.ProjectId == id && j.Type != SdlcJobTypes.Notification, cancellationToken)
+            && !await db.Jobs.AnyAsync(j => j.ProjectId == id && j.Type != EngineJobTypes.Notification, cancellationToken)
             && !await db.StateTransitions.AnyAsync(t => t.ProjectId == id && t.FromPhase != null, cancellationToken)
             && !await db.Events.AnyAsync(e => e.ProjectId == id && e.Type != EventTypes.ProjectCreated, cancellationToken);
     }

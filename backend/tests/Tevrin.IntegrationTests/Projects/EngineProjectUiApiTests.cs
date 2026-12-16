@@ -6,14 +6,14 @@ using Tevrin.Api.Features.Admin;
 using Tevrin.Api.Features.Packs;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Common;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Careers;
-using Tevrin.Pack.Coach;
-using Tevrin.Pack.Sdlc;
+using Tevrin.Packs.Careers;
+using Tevrin.Packs.Coach;
 
 namespace Tevrin.IntegrationTests.Projects;
 

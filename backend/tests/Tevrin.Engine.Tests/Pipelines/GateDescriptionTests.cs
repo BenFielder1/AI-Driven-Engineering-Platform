@@ -1,8 +1,8 @@
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Pipelines;
-using Tevrin.Pack.Careers;
-using Tevrin.Pack.Coach;
-using Tevrin.Pack.Sdlc;
+using Tevrin.Packs.Careers;
+using Tevrin.Packs.Coach;
 using static Tevrin.Engine.Tests.Pipelines.DefinitionYaml;
 
 namespace Tevrin.Engine.Tests.Pipelines;

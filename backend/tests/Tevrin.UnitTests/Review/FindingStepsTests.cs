@@ -4,10 +4,10 @@ using Tevrin.Domain.Deployments;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Review;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
 using Tevrin.Infrastructure.Agents;
 using Tevrin.Infrastructure.Persistence.Conversion;
-using Tevrin.Pack.Sdlc;
 using Tevrin.UnitTests.Stack;
 using static Tevrin.UnitTests.Stack.StackTestCatalog;
 

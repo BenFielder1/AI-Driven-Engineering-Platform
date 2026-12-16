@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Features.Artifacts;
 using Tevrin.Api.Features.Gates;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.IntegrationTests.Artifacts;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Pipelines;
 

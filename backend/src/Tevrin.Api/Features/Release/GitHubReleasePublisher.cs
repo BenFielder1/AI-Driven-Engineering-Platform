@@ -7,12 +7,12 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Projects;
 using Tevrin.Domain.Releases;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Notifications;
 using Tevrin.Infrastructure.GitHub;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Pack.Sdlc;
 using ReleaseEntity = Tevrin.Domain.Entities.Release;
 
 namespace Tevrin.Api.Features.Release;

@@ -183,7 +183,7 @@ public class AgentBindingValidatorTests
         string yaml;
         if (name == "sdlc")
         {
-            using var reader = new StreamReader(Tevrin.Pack.Sdlc.SdlcPack.OpenDefinition());
+            using var reader = new StreamReader(Tevrin.Domain.Sdlc.SdlcPack.OpenDefinition());
             yaml = reader.ReadToEnd();
         }
         else

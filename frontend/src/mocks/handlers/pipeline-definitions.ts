@@ -13,7 +13,7 @@ const stage = (s: Partial<Stage> & Pick<Stage, 'id' | 'title' | 'status'>): Stag
   ...s,
 })
 
-/** The SDLC pack's definition (backend src/Tevrin.Pack.Sdlc/Definitions/sdlc.pipeline.yaml), as GET /definitions/{hash} returns it. */
+/** The SDLC pack's definition (backend src/Tevrin.Domain/Sdlc/Definitions/sdlc.pipeline.yaml), as GET /definitions/{hash} returns it. */
 export const sdlcDefinition: Definition = {
   pipelineId: 'sdlc',
   title: 'Software delivery',
@@ -128,7 +128,7 @@ export const fixtureReviewDefinition: Definition = {
 const next = (to: string): Stage['transitions'][number] => ({ kind: 'next', to, on: null, title: null, maxIterations: null, maxIterationsSetting: null })
 
 /**
- * FR-339: the Impulse coaching pack's definition (backend src/Tevrin.Pack.Coach/Definitions/impulse-coach.pipeline.yaml),
+ * FR-339: the Impulse coaching pack's definition (backend src/Tevrin.Packs/Packs/coach/Definitions/impulse-coach.pipeline.yaml),
  * as GET /definitions/{hash} returns it (PipelineDtoMapper: implicit `next` transitions, artifact `scope`). analyse →
  * plan (Velocity-guarded, retry then escalate) → review (`plan_approval` gate on the plan draft) → write. The engine UI
  * renders it with no coach-specific code in src/engine.

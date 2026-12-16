@@ -3,9 +3,9 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Tevrin.Domain.Common;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Runtime.Llm;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.UnitTests.Agents;
 

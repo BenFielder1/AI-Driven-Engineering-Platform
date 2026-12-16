@@ -6,13 +6,13 @@ using Tevrin.Api.Pipelines;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Notifications;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Triggers;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.Notifications;
 
@@ -87,7 +87,7 @@ public sealed partial class GateTimerService(TevrinDbContext db, JobEnqueuer job
             return false;
         }
 
-        await jobs.EnqueueAsync(SdlcJobTypes.Notification, new NotificationJobPayload(gate.ProjectId, NotificationType.GateReminder, gate.Id), gate.ProjectId, cancellationToken, now);
+        await jobs.EnqueueAsync(EngineJobTypes.Notification, new NotificationJobPayload(gate.ProjectId, NotificationType.GateReminder, gate.Id), gate.ProjectId, cancellationToken, now);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         LogReminded(logger, gate.ProjectId, gate.Id, gate.Type);

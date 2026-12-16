@@ -28,13 +28,7 @@ COPY src/Tevrin.Hosting/Tevrin.Hosting.csproj src/Tevrin.Hosting/
 COPY src/Tevrin.Engine.Domain/Tevrin.Engine.Domain.csproj src/Tevrin.Engine.Domain/
 COPY src/Tevrin.Engine.Runtime/Tevrin.Engine.Runtime.csproj src/Tevrin.Engine.Runtime/
 COPY src/Tevrin.Engine.Api/Tevrin.Engine.Api.csproj src/Tevrin.Engine.Api/
-COPY src/Tevrin.Pack.Sdlc/Tevrin.Pack.Sdlc.csproj src/Tevrin.Pack.Sdlc/
-COPY src/Tevrin.Pack.Coach/Tevrin.Pack.Coach.csproj src/Tevrin.Pack.Coach/
-COPY src/Tevrin.Pack.Careers/Tevrin.Pack.Careers.csproj src/Tevrin.Pack.Careers/
-COPY src/Tevrin.Pack.Studio/Tevrin.Pack.Studio.csproj src/Tevrin.Pack.Studio/
-COPY src/Tevrin.Pack.Forecasting/Tevrin.Pack.Forecasting.csproj src/Tevrin.Pack.Forecasting/
-COPY src/Tevrin.Pack.Markets/Tevrin.Pack.Markets.csproj src/Tevrin.Pack.Markets/
-COPY src/Tevrin.Packs.Hosting/Tevrin.Packs.Hosting.csproj src/Tevrin.Packs.Hosting/
+COPY src/Tevrin.Packs/Tevrin.Packs.csproj src/Tevrin.Packs/
 COPY src/Tevrin.Platform/Tevrin.Platform.csproj src/Tevrin.Platform/
 COPY src/Tevrin.Platform.Domain/Tevrin.Platform.Domain.csproj src/Tevrin.Platform.Domain/
 RUN dotnet tool restore

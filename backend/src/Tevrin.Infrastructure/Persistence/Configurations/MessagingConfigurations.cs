@@ -3,11 +3,11 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Notifications;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Infrastructure.Persistence.Identity;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Infrastructure.Persistence.Configurations;
 

@@ -1,9 +1,9 @@
 using Tevrin.Domain.Artifacts;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Artifacts;
-using Tevrin.Pack.Sdlc;
 using Tevrin.UnitTests.Lifecycle;
 
 namespace Tevrin.UnitTests.Stack;

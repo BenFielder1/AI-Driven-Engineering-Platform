@@ -5,13 +5,14 @@ using Tevrin.Api.Errors;
 using Tevrin.Api.Features.Gates;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Api.Hosting;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Runs;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.PipelineRuns;
 
@@ -213,7 +214,7 @@ internal sealed class StateTransitionSource(TevrinDbContext db) : IPipelineTrans
 /// rollback's active-job check leaves them out).</summary>
 internal sealed class SdlcRunActivityPolicy : IRunActivityPolicy
 {
-    public IReadOnlyCollection<string> IgnoredJobTypes { get; } = [SdlcJobTypes.Notification];
+    public IReadOnlyCollection<string> IgnoredJobTypes { get; } = [EngineJobTypes.Notification];
 }
 
 /// <summary>The engine endpoints' problems are the host's (<see cref="ApiProblems"/>, CLAUDE.md rule 4).</summary>

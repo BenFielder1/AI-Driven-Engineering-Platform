@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Tevrin.Engine.Domain.Common;
-using Tevrin.Pack.Markets;
+using Tevrin.Engine.Runtime.MarketData;
 
 namespace Tevrin.Infrastructure.MarketData.Alpaca;
 

@@ -2,9 +2,9 @@ using System.Text.Json;
 using Tevrin.Domain.Agents;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Execution;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Infrastructure.Agents;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.UnitTests.Agents;
 

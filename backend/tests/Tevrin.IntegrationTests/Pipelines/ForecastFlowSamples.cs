@@ -1,11 +1,11 @@
 using System.Globalization;
-using Tevrin.Pack.Forecasting;
+using Tevrin.Engine.Runtime.MarketData;
 
 namespace Tevrin.IntegrationTests.Pipelines;
 
 /// <summary>
 /// FR-407–FR-416 (M80): the forecasting desk's samples and scripted agent replies, shared by the end-to-end tests
-/// (<c>ForecastPackTests</c>, CI only) and the pack's unit tests (linked into <c>Tevrin.Pack.Forecasting.Tests</c>, which
+/// (<c>ForecastPackTests</c>, CI only) and the pack's unit tests (linked into <c>Tevrin.Packs.Tests</c>, which
 /// check them against the schemas and the rules). The forecasts are §4.94's examples A and B.
 /// </summary>
 public static class ForecastFlowSamples

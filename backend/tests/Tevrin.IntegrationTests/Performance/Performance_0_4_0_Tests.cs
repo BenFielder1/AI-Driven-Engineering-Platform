@@ -7,8 +7,8 @@ using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Performance;
 

@@ -181,13 +181,13 @@ internal sealed class AgentReplies(string agent, params string?[] replies) : IFa
 
     private static IFakeAgentResponder BuiltIn(string agent) => agent switch
     {
-        Tevrin.Pack.Sdlc.SdlcAgents.IdeaRefinement => new Tevrin.Infrastructure.Agents.FakeIdeaRefinementResponder(),
-        Tevrin.Pack.Sdlc.SdlcAgents.StackAnalyst => new Tevrin.Infrastructure.Agents.FakeStackAnalystResponder(),
-        Tevrin.Pack.Sdlc.SdlcAgents.CodeReview => new Tevrin.Infrastructure.Agents.FakeCodeReviewResponder(),
-        Tevrin.Pack.Sdlc.SdlcAgents.PlanGenerator => new Tevrin.Infrastructure.Agents.FakePlanGeneratorResponder(),
-        Tevrin.Pack.Sdlc.SdlcAgents.RepositoryAnalyst => new Tevrin.Infrastructure.Agents.FakeRepositoryAnalystResponder(),
-        Tevrin.Pack.Sdlc.SdlcAgents.BuildFix => new Tevrin.Infrastructure.Agents.FakeBuildFixResponder(),
-        Tevrin.Pack.Sdlc.SdlcAgents.CodeGenerator => new Tevrin.Infrastructure.Agents.FakeCodeGeneratorResponder(),
+        Tevrin.Domain.Sdlc.SdlcAgents.IdeaRefinement => new Tevrin.Infrastructure.Agents.FakeIdeaRefinementResponder(),
+        Tevrin.Domain.Sdlc.SdlcAgents.StackAnalyst => new Tevrin.Infrastructure.Agents.FakeStackAnalystResponder(),
+        Tevrin.Domain.Sdlc.SdlcAgents.CodeReview => new Tevrin.Infrastructure.Agents.FakeCodeReviewResponder(),
+        Tevrin.Domain.Sdlc.SdlcAgents.PlanGenerator => new Tevrin.Infrastructure.Agents.FakePlanGeneratorResponder(),
+        Tevrin.Domain.Sdlc.SdlcAgents.RepositoryAnalyst => new Tevrin.Infrastructure.Agents.FakeRepositoryAnalystResponder(),
+        Tevrin.Domain.Sdlc.SdlcAgents.BuildFix => new Tevrin.Infrastructure.Agents.FakeBuildFixResponder(),
+        Tevrin.Domain.Sdlc.SdlcAgents.CodeGenerator => new Tevrin.Infrastructure.Agents.FakeCodeGeneratorResponder(),
         _ => new Tevrin.Infrastructure.Agents.FakeSpecGeneratorResponder(),
     };
 }

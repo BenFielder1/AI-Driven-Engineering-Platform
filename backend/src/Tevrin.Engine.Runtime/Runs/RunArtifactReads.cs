@@ -9,7 +9,7 @@ namespace Tevrin.Engine.Runtime.Runs;
 
 /// <summary>
 /// FR-509 (1.0.0): the reads behind declared inputs, shared with the official packs' inputs sources
-/// (<c>PackInputsSource</c> in <c>Tevrin.Packs.Hosting</c>) so "current" and "pinned" mean one thing. Every version
+/// (<c>PackInputsSource</c> in <c>Tevrin.Packs</c>) so "current" and "pinned" mean one thing. Every version
 /// returned passes its integrity check (FR-20: not corrupted, content matching its hash).
 /// </summary>
 public static class RunArtifactReads

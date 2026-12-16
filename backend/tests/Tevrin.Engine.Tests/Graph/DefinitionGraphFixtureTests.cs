@@ -150,7 +150,7 @@ public class DefinitionGraphFixtureTests
     [Fact]
     public void FR449_edges_are_sorted_by_source_then_kind_then_target()
     {
-        var graph = DefinitionGraph.From(Official(Tevrin.Pack.Markets.MarketsPack.PipelineId));
+        var graph = DefinitionGraph.From(Official(Tevrin.Packs.Markets.MarketsPack.PipelineId));
         var index = graph.Nodes.Select((n, i) => (n.Id, i)).ToDictionary(p => p.Id, p => p.i, StringComparer.Ordinal);
 
         var keys = graph.Edges.Select(e => (index[e.Source], (int)e.Kind, index[e.Target])).ToList();

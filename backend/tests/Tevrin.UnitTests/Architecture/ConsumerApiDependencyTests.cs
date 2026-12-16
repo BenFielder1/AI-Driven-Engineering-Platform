@@ -8,7 +8,7 @@ namespace Tevrin.UnitTests.Architecture;
 /// <summary>
 /// FR-502 (the consumer API's part), SPEC §9.2: <c>Tevrin.ConsumerApi</c> doesn't reference <c>Tevrin.Api</c>; it uses only
 /// the <c>Persistence</c> and <c>Security</c> namespaces of <c>Tevrin.Infrastructure</c>; it uses no Data Protection and no
-/// cookies; its project references are exactly CON → HOSTING, PLAT, PACKS and ENGINE.API; and <c>Tevrin.Api</c> maps no
+/// cookies; its project references are exactly CON → HOSTING, PLAT, PACKS (<c>Tevrin.Packs</c>, FR-579) and ENGINE.API; and <c>Tevrin.Api</c> maps no
 /// <c>/v1</c> route. Checks the compiled references, the type references in the IL and the project files.
 /// </summary>
 public partial class ConsumerApiDependencyTests
@@ -20,21 +20,23 @@ public partial class ConsumerApiDependencyTests
     [Fact]
     public void FR502_consumer_api_references_no_api_or_auth_assembly()
     {
+        // FR-579 (1.1.0): the official packs are one project, Tevrin.Packs, which the host references (it calls
+        // AddOfficialPacks()); no other pack assembly.
         var offending = typeof(ConsumerAuthOptions).Assembly.GetReferencedAssemblies()
             .Select(a => a.Name ?? string.Empty)
-            .Where(name => name is "Tevrin.Api" or "Tevrin.Auth" || name.StartsWith("Tevrin.Pack.", StringComparison.OrdinalIgnoreCase))
+            .Where(name => name is "Tevrin.Api" or "Tevrin.Auth" || (name.StartsWith("Tevrin.Pack", StringComparison.OrdinalIgnoreCase) && name != "Tevrin.Packs"))
             .ToList();
 
         Assert.Empty(offending);
     }
 
     [Fact]
-    public void FR502_consumer_api_project_references_only_hosting_platform_packs_hosting_and_engine_api()
+    public void FR502_FR579_consumer_api_project_references_only_hosting_platform_packs_and_engine_api()
     {
         var project = XDocument.Load(Path.Combine(SourceRoot(), "Tevrin.ConsumerApi", "Tevrin.ConsumerApi.csproj"));
 
         Assert.Equal(
-            ["Tevrin.Engine.Api", "Tevrin.Hosting", "Tevrin.Packs.Hosting", "Tevrin.Platform"],
+            ["Tevrin.Engine.Api", "Tevrin.Hosting", "Tevrin.Packs", "Tevrin.Platform"],
             project.Descendants("ProjectReference")
                 .Select(e => Path.GetFileNameWithoutExtension(((string?)e.Attribute("Include") ?? string.Empty).Replace((char)92, '/')))
                 .Order(StringComparer.Ordinal));

@@ -11,10 +11,10 @@ using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Releases;
 using Tevrin.Domain.Review;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Agents;
 using Tevrin.IntegrationTests.Releases;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Bitbucket;
 

@@ -5,8 +5,8 @@ using Tevrin.Api.Features.GitHub;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Sdlc;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.GitHub;
 

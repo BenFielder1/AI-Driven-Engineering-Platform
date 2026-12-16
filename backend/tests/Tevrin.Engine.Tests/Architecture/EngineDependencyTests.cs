@@ -1,20 +1,15 @@
 using System.Reflection;
 using System.Xml.Linq;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain;
 using Tevrin.Engine.Runtime;
-using Tevrin.Pack.Careers;
-using Tevrin.Pack.Coach;
-using Tevrin.Pack.Forecasting;
-using Tevrin.Pack.Markets;
-using Tevrin.Pack.Sdlc;
-using Tevrin.Pack.Studio;
 
 namespace Tevrin.Engine.Tests.Architecture;
 
 /// <summary>
-/// FR-263: the engine never depends on the SDLC implementation or a pack (Pack → Engine; Tevrin.{Api,Domain,Infrastructure} → Engine and Pack;
-/// Engine → nothing of ours), its domain stays pure, and its runtime stays free of ASP.NET Core. Each rule checks the
+/// FR-263: the engine never depends on the SDLC implementation or a pack (Packs → Engine; Tevrin.{Api,Domain,Infrastructure} → Engine,
+/// and the hosts → Packs; Engine → nothing of ours), its domain stays pure, and its runtime stays free of ASP.NET Core. Each rule checks the
 /// compiled references (<see cref="Assembly.GetReferencedAssemblies"/>, which lists only assemblies the code uses) and the
 /// project file's ProjectReference, PackageReference and FrameworkReference items, so an unused reference fails too.
 /// The Tevrin.Domain rule (d) stays in Tevrin.UnitTests (DomainDependencyTests).
@@ -28,8 +23,9 @@ public partial class EngineDependencyTests
     /// engine too.</summary>
     private static readonly string[] HostAssemblies = ["Tevrin.Api", "Tevrin.Domain", "Tevrin.Infrastructure"];
 
-    /// <summary>Pack assemblies share this prefix (<c>Tevrin.Pack.Sdlc</c>).</summary>
-    private const string PackPrefix = "Tevrin.Pack.";
+    /// <summary>FR-579 (1.1.0): the packs project (<c>Tevrin.Packs</c>); the prefix also covers the 0.7.0–1.0.0 pack
+    /// project names, so none can come back unnoticed.</summary>
+    private const string PackPrefix = "Tevrin.Pack";
 
     private static readonly (string Project, Assembly Assembly)[] EngineProjects =
     [
@@ -78,110 +74,14 @@ public partial class EngineDependencyTests
     }
 
     [Fact]
-    public void D_0_7_0_23_the_sdlc_pack_references_only_the_engine_domain()
+    public void FR581_the_sdlc_definition_and_keys_live_in_the_pure_domain()
     {
-        // The pack is the bottom of the SDLC side: it references only the engine domain, and the host references it.
-        var offending = References("Tevrin.Pack.Sdlc", typeof(SdlcPack).Assembly)
-            .Where(name => IsHost(name) || name.Equals("tevrin", StringComparison.Ordinal))
-            .ToList();
-
-        Assert.Empty(offending);
-        Assert.Equal(["project:Tevrin.Engine.Domain"], ProjectItems("Tevrin.Pack.Sdlc"));
-    }
-
-    /// <summary>FR-338: every pack assembly, by project name.</summary>
-    private static readonly (string Project, Assembly Assembly)[] PackProjects =
-    [
-        ("Tevrin.Pack.Sdlc", typeof(SdlcPack).Assembly),
-        ("Tevrin.Pack.Coach", typeof(CoachPack).Assembly),
-
-        // FR-378 (0.9.0): the careers pack.
-        ("Tevrin.Pack.Careers", typeof(CareersPack).Assembly),
-
-        // FR-398 (0.9.0): the content studio pack.
-        ("Tevrin.Pack.Studio", typeof(StudioPack).Assembly),
-
-        // FR-407 (0.9.0): the forecasting desk pack.
-        ("Tevrin.Pack.Forecasting", typeof(ForecastingPack).Assembly),
-
-        // FR-418 (0.9.0): the market research desk pack.
-        ("Tevrin.Pack.Markets", typeof(MarketsPack).Assembly),
-    ];
-
-    [Fact]
-    public void FR338_every_pack_references_only_the_engine_domain_never_another_pack_or_a_host()
-    {
-        var offending = PackProjects
-            .SelectMany(p => References(p.Project, p.Assembly)
-                .Where(r => IsOursButNotEngine(r) || (r.StartsWith("Tevrin.Engine.", StringComparison.OrdinalIgnoreCase) && r != "Tevrin.Engine.Domain"))
-                .Select(r => $"{p.Project} → {r}"))
-            .ToList();
-
-        Assert.Empty(offending);
-        Assert.All(PackProjects, p => Assert.Equal(["project:Tevrin.Engine.Domain"], ProjectItems(p.Project)));
-    }
-
-    [Fact]
-    public void FR338_every_pack_project_under_src_is_checked()
-    {
-        var packs = Directory.EnumerateDirectories(SourceRoot(), PackPrefix + "*").Select(Path.GetFileName).Order(StringComparer.Ordinal);
-
-        Assert.Equal(PackProjects.Select(p => p.Project).Order(StringComparer.Ordinal), packs);
-    }
-
-    [Fact]
-    public void FR338_no_engine_assembly_references_the_coach_pack()
-    {
-        var offending = EngineProjects
-            .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Coach", StringComparer.OrdinalIgnoreCase))
-            .Select(p => p.Project)
-            .ToList();
-
-        Assert.Empty(offending);
-    }
-
-    [Fact]
-    public void FR378_no_engine_assembly_references_the_careers_pack()
-    {
-        var offending = EngineProjects
-            .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Careers", StringComparer.OrdinalIgnoreCase))
-            .Select(p => p.Project)
-            .ToList();
-
-        Assert.Empty(offending);
-    }
-
-    [Fact]
-    public void FR398_no_engine_assembly_references_the_studio_pack()
-    {
-        var offending = EngineProjects
-            .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Studio", StringComparer.OrdinalIgnoreCase))
-            .Select(p => p.Project)
-            .ToList();
-
-        Assert.Empty(offending);
-    }
-
-    [Fact]
-    public void FR407_no_engine_assembly_references_the_forecasting_pack()
-    {
-        var offending = EngineProjects
-            .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Forecasting", StringComparer.OrdinalIgnoreCase))
-            .Select(p => p.Project)
-            .ToList();
-
-        Assert.Empty(offending);
-    }
-
-    [Fact]
-    public void FR418_no_engine_assembly_references_the_markets_pack()
-    {
-        var offending = EngineProjects
-            .Where(p => References(p.Project, p.Assembly).Contains("Tevrin.Pack.Markets", StringComparer.OrdinalIgnoreCase))
-            .Select(p => p.Project)
-            .ToList();
-
-        Assert.Empty(offending);
+        // FR-581 (1.1.0): the SDLC pack joined the SDLC code in Tevrin.Domain/Sdlc/; Tevrin.Domain references only the
+        // engine domain (and DomainDependencyTests keeps it free of EF Core, ASP.NET Core and the hosts).
+        Assert.Equal(("Tevrin.Domain", "Tevrin.Domain.Sdlc"), (typeof(SdlcPack).Assembly.GetName().Name, typeof(SdlcPack).Namespace));
+        Assert.Equal(["project:Tevrin.Engine.Domain"], ProjectItems("Tevrin.Domain"));
+        using var definition = SdlcPack.OpenDefinition();
+        Assert.True(definition.Length > 0);
     }
 
     /// <summary>SPEC §8 (0.9.0): the packs make no HTTP calls; market data and the like come through interfaces the host
@@ -189,9 +89,8 @@ public partial class EngineDependencyTests
     [Fact]
     public void Section_8_no_pack_references_System_Net_Http()
     {
-        var offending = PackProjects
-            .Where(p => References(p.Project, p.Assembly).Any(r => r.StartsWith("System.Net.Http", StringComparison.OrdinalIgnoreCase)))
-            .Select(p => p.Project)
+        var offending = References(PacksProject, PacksAssembly)
+            .Where(r => r.StartsWith("System.Net.Http", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         Assert.Empty(offending);
@@ -200,7 +99,7 @@ public partial class EngineDependencyTests
     [Fact]
     public void D_0_7_0_23_engine_sources_hold_no_sdlc_key_value()
     {
-        // SDLC keys live in the pack (SdlcAgents, SdlcArtifacts, SdlcGates, SdlcJobTypes); an engine source that spells one
+        // SDLC keys live in Tevrin.Domain/Sdlc (SdlcAgents, SdlcArtifacts, SdlcGates, SdlcJobTypes); an engine source that spells one
         // as a string literal has taken an SDLC rule into the engine.
         var keys = new[] { typeof(SdlcAgents), typeof(SdlcArtifacts), typeof(SdlcGates), typeof(SdlcJobTypes) }
             .SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.Static))

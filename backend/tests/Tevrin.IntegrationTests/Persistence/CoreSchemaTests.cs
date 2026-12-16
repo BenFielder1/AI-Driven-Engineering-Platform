@@ -6,10 +6,10 @@ using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Review;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Migrations;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Identity;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Persistence;
 

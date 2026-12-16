@@ -12,7 +12,7 @@ public enum PackKind
 
 /// <summary>
 /// §5 <c>packs</c> (1.0.0, PR 2 decision): a pack an engine or app project runs (named <c>PackRecord</c> because
-/// <c>Pack</c> is the <c>Tevrin.Pack.*</c> namespace). PR 2 has one <see cref="PackKind.Official"/> row per
+/// <c>Pack</c> was the 0.7.0–1.0.0 pack projects' namespace). PR 2 has one <see cref="PackKind.Official"/> row per
 /// official pack, seeded by the M86 migration, whose <see cref="Slug"/> is the engine pack id the pack registers (e.g.
 /// <c>coach</c>). PR 3 adds user packs, each authored in one engine project (<see cref="ProjectId"/>).
 /// </summary>

@@ -8,8 +8,11 @@
   <ItemGroup>
     <!-- FR-262: the engine's generic rules (jobs, gates, artifacts, run log); pure as well. -->
     <ProjectReference Include="..\Tevrin.Engine.Domain\Tevrin.Engine.Domain.csproj" />
-    <!-- D-0.7.0-23: the SDLC pack's key constants (SdlcAgents, SdlcArtifacts, SdlcGates). -->
-    <ProjectReference Include="..\Tevrin.Pack.Sdlc\Tevrin.Pack.Sdlc.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- FR-581 (1.1.0): the SDLC pipeline definition (Sdlc/, the SDLC pack until 1.1.0), registered by SdlcPack. -->
+    <EmbeddedResource Include="Sdlc/Definitions/*.yaml" LogicalName="Sdlc/Definitions/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

@@ -9,6 +9,7 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Common;
@@ -21,7 +22,6 @@ using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.Infrastructure.Stack;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Agents;
 

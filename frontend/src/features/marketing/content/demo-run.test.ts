@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { DEMO_RUN_ID, demoArtefacts, demoStages, demoSteps, GATE_STEP_INDEX, type DemoArtefactKey } from './demo-run'
 
 /** Vitest runs from frontend/. */
-const packDir = path.resolve(process.cwd(), '../backend/src/Tevrin.Pack.Careers')
+const packDir = path.resolve(process.cwd(), '../backend/src/Tevrin.Packs/Packs/careers')
 const read = (...parts: string[]) => readFileSync(path.join(packDir, ...parts), 'utf8')
 
 /** Draft 2020-12, as the schemas declare. The formats the careers schemas use, checked as RFC 3339 and RFC 4122 forms. */

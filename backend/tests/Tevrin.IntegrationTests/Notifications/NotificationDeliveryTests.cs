@@ -12,10 +12,10 @@ using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Notifications;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Notifications;
 

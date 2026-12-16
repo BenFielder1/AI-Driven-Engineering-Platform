@@ -13,9 +13,9 @@ using Tevrin.Api.Features.Projects;
 using Tevrin.Api.Features.Runs;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Agents;
 

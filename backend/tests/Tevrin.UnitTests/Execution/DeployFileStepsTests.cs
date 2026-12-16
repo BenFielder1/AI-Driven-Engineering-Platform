@@ -2,9 +2,9 @@ using System.Text.Json;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Deployments;
 using Tevrin.Domain.Execution;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Common;
-using Tevrin.Pack.Sdlc;
 using Tevrin.UnitTests.Stack;
 using static Tevrin.UnitTests.Stack.StackTestCatalog;
 

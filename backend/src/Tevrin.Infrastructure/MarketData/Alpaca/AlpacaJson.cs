@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using Tevrin.Pack.Markets;
+using Tevrin.Engine.Runtime.MarketData;
 
 namespace Tevrin.Infrastructure.MarketData.Alpaca;
 

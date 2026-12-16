@@ -8,10 +8,10 @@ using Tevrin.Api.Features.Tokens;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.IntegrationTests.Artifacts;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Live;
 

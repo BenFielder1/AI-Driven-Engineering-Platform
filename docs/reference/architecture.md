@@ -99,30 +99,24 @@ flowchart TB
   HOSTING[Tevrin.Hosting]
   PLAT["Tevrin.Platform<br/>packs · marketplace · apps · access services"]
   PLATD["Tevrin.Platform.Domain<br/>pure rules of packs, access and apps"]
-  PACKS["Tevrin.Packs.Hosting<br/>AddOfficialPacks()"]
-  subgraph packs [Official packs]
-    P1[Coach] --- P2[Careers] --- P3[Studio] --- P4[Forecasting] --- P5[Markets]
-  end
-  SDLC[Tevrin.Pack.Sdlc]
+  PACKS["Tevrin.Packs<br/>one folder per official pack · AddOfficialPacks()"]
   subgraph engine [Engine]
     EAPI[Tevrin.Engine.Api] --> ERT[Tevrin.Engine.Runtime] --> ED[Tevrin.Engine.Domain]
   end
-  DOM[Tevrin.Domain]
+  DOM["Tevrin.Domain<br/>incl. Sdlc/"]
   INF["Tevrin.Infrastructure<br/>Persistence · Security · Git · LLM · MarketData"]
 
-  API --> HOSTING & PLAT & PACKS & SDLC & EAPI & DOM & INF
+  API --> HOSTING & PLAT & PACKS & EAPI & DOM & INF
   AUTH --> HOSTING & PLAT
   CON --> HOSTING & PLAT & PACKS & EAPI
   PLAT --> PLATD & ERT & INF
   PLATD --> ED
-  PACKS --> packs & ERT
-  packs --> ED
-  SDLC --> ED
-  DOM --> ED & SDLC
+  PACKS --> ERT
+  DOM --> ED
   INF --> DOM & ERT
 ```
 
-Rules kept: no `Tevrin.Engine.*` assembly references a product project or a pack, and no pack references another pack or a product project. Added in 1.0.0: `Tevrin.Auth` and `Tevrin.ConsumerApi` don't reference `Tevrin.Api`. `Tevrin.Auth` references no engine or pack project. Both use only the `Persistence` and `Security` namespaces of `Tevrin.Infrastructure`. `Tevrin.ConsumerApi` uses no Data Protection. `Tevrin.Auth` has its own key ring for its cookie and antiforgery only, stored in the database table `auth_data_protection_keys`. `Tevrin.Api` maps no `/v1` or `/connect` route. Architecture tests check each.
+Rules kept: no `Tevrin.Engine.*` assembly references a product project or `Tevrin.Packs`, and `Tevrin.Packs` references no product project. Since 1.1.0 (FR-579–FR-582) the official packs are one project with one folder each (`Packs/<pack id>/`, found by folder), no pack folder uses another pack's namespace, the SDLC pack's definition and keys live in `Tevrin.Domain/Sdlc/`, and the market data interfaces the `Tevrin.Infrastructure` adapters implement are the engine runtime's. Added in 1.0.0: `Tevrin.Auth` and `Tevrin.ConsumerApi` don't reference `Tevrin.Api`. `Tevrin.Auth` references no engine or pack project. Both use only the `Persistence` and `Security` namespaces of `Tevrin.Infrastructure`. `Tevrin.ConsumerApi` uses no Data Protection. `Tevrin.Auth` has its own key ring for its cookie and antiforgery only, stored in the database table `auth_data_protection_keys`. `Tevrin.Api` maps no `/v1` or `/connect` route. Architecture tests check each.
 
 ### Web sign-in
 

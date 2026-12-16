@@ -11,7 +11,6 @@ using Tevrin.Domain.Notifications;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Conversion;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.IntegrationTests.Notifications;
 
@@ -221,7 +220,7 @@ public sealed class Fr193NotificationTests(TevrinApiFactory factory)
         var warning = Assert.Single(await ExpiringEventsAsync(app, connectionId));
         Assert.DoesNotContain("Work", warning.Payload, StringComparison.Ordinal);
         var job = Assert.Single(await ProjectApi.WithDbAsync(app, db => db.Jobs.AsNoTracking()
-            .Where(j => j.ProjectId == null && j.Type == SdlcJobTypes.Notification && j.Status == JobStatus.Queued)
+            .Where(j => j.ProjectId == null && j.Type == EngineJobTypes.Notification && j.Status == JobStatus.Queued)
             .ToListAsync(Ct)), j => TevrinJson.Deserialize<NotificationJobPayload>(j.Payload).SourceId == warning.Id);
         Assert.Equal(NotificationType.ConnectionInvalid, TevrinJson.Deserialize<NotificationJobPayload>(job.Payload).Type);
 

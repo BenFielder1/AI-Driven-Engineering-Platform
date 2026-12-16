@@ -3,8 +3,8 @@ using System.Text;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Projects;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Git;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.UnitTests.Execution;
 

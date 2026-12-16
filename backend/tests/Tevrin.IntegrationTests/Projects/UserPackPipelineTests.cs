@@ -5,7 +5,7 @@ using Tevrin.Domain.Common;
 using Tevrin.Engine.Api;
 using Tevrin.IntegrationTests.Pipelines;
 using Tevrin.IntegrationTests.Support;
-using Tevrin.Pack.Coach;
+using Tevrin.Packs.Coach;
 
 namespace Tevrin.IntegrationTests.Projects;
 

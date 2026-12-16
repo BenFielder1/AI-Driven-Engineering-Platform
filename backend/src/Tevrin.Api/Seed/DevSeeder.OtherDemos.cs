@@ -10,6 +10,7 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
 using Tevrin.Domain.Trackers;
 using Tevrin.Engine.Domain.Artifacts;
@@ -21,7 +22,6 @@ using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Identity;
 using Tevrin.Infrastructure.Stack;
 using Tevrin.Infrastructure.Trackers;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Seed;
 

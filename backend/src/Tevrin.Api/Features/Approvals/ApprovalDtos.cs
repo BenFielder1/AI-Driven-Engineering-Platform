@@ -2,8 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Tevrin.Api.Features.Gates;
 using Tevrin.Api.Features.Projects;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Entities;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.Approvals;
 

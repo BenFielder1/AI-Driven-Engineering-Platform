@@ -6,8 +6,8 @@ using Tevrin.Api.Features.Projects;
 using Tevrin.Api.Features.Versions;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
+using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Persistence;
-using Tevrin.Pack.Sdlc;
 
 namespace Tevrin.Api.Features.Artifacts;
 

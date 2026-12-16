@@ -16,7 +16,7 @@ The market research desk pack (`markets`) runs on the [pipeline engine](../guide
 
 ## The pipeline
 
-**Rules and compiled code.** In 1.0.0 two items became [rules](../guides/rules-and-formulas.md), files in `backend/src/Tevrin.Pack.Markets/Rules/`. `market-research` is now version 2 and names them directly.
+**Rules and compiled code.** In 1.0.0 two items became [rules](../guides/rules-and-formulas.md), files in `backend/src/Tevrin.Packs/Packs/markets/Rules/`. `market-research` is now version 2 and names them directly.
 
 | Item | Now | Kind | File |
 | --- | --- | --- | --- |
