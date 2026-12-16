@@ -187,7 +187,13 @@ For every phase or fix:
 
 If CI can't run (no `gh` auth, Actions outage), stop and tell Ben. Don't fall back to running the gate locally.
 
+The `ci-gate-loop` skill walks through these steps, with a map of what each CI job and `scripts/ci` check enforces. If
+a characterisation snapshot or golden prompt differs, load `characterisation-snapshot`. For SPEC changes, load
+`spec-amend`.
+
 ## Releases
+
+Starting a version, the build and release PRs, and tagging are in the `tevrin-release` skill, with its hard stops.
 
 A release is a semver tag `x.y.z` (no `v` prefix) on a `main` merge commit plus a GitHub release from it (SPEC FR-230,
 FR-231, D-V6-25). **Publishing the release deploys `production`** (`deploy.yml`, after the `production` environment's
