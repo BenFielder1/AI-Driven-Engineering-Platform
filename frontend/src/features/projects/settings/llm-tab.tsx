@@ -297,7 +297,7 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
           ))}
         </SelectField>
 
-        <fieldset className="flex flex-col gap-3 rounded-lg border border-border/60 p-4">
+        <fieldset className="flex flex-col gap-3 rounded-xl border border-border/60 p-4">
           <legend className="px-1 text-sm font-medium">Connection</legend>
           {binding && <BindingSummary binding={binding} />}
           {provider === '' ? (
@@ -382,7 +382,7 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
                 />
               )}
             />
-            <fieldset className="flex flex-col gap-3 rounded-lg border border-border/60 p-4">
+            <fieldset className="flex flex-col gap-3 rounded-xl border border-border/60 p-4">
               <legend className="px-1 text-sm font-medium">Model per agent (optional)</legend>
               <p className="text-sm text-muted-foreground">Each agent uses the default model unless you pick another.</p>
               {agentKeys.map((agent) => (

@@ -42,7 +42,7 @@ export function WizardLlmSection({
   const [advancedOpen, setAdvancedOpen] = useState(false)
 
   return (
-    <section aria-labelledby="project-llm-title" className="flex flex-col gap-4 rounded-lg border border-border/60 p-4">
+    <section aria-labelledby="project-llm-title" className="flex flex-col gap-4 rounded-xl border border-border/60 p-4">
       <h3 id="project-llm-title" className="font-semibold">
         AI model
       </h3>
@@ -67,7 +67,7 @@ export function WizardLlmSection({
           onToggle={(e) => {
             setAdvancedOpen(e.currentTarget.open)
           }}
-          className="rounded-lg border border-border/60 p-3"
+          className="rounded-md border border-border/60 p-3"
         >
           <summary className="cursor-pointer text-sm font-medium">Advanced: model per agent (optional)</summary>
           <div className="mt-3 flex flex-col gap-3">

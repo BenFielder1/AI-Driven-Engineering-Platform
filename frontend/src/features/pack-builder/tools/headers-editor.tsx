@@ -27,7 +27,7 @@ function HeaderRowFields({
   // The secrets load after the form; until one is picked, the first is.
   const secret = secretNames.includes(picked) ? picked : (secretNames[0] ?? '')
   return (
-    <li className="grid gap-2 rounded-lg border border-border p-3 md:grid-cols-[14rem_1fr_auto] md:items-end">
+    <li className="grid gap-2 rounded-md border border-border p-3 md:grid-cols-[14rem_1fr_auto] md:items-end">
       <TextField
         label={`Name of header ${String(index + 1)}`}
         autoComplete="off"

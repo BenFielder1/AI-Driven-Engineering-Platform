@@ -20,7 +20,7 @@ export function RailPreview() {
           {i > 0 && <span className={cn('h-px w-2 sm:w-4', s.state === 'upcoming' ? 'bg-border' : 'bg-primary/60')} />}
           <span
             className={cn(
-              'relative inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs whitespace-nowrap',
+              'relative inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs whitespace-nowrap',
               s.state === 'current' && 'border-primary/60 bg-primary/10 font-medium text-foreground',
               s.state === 'done' && 'border-border bg-card text-foreground',
               s.state === 'upcoming' && 'border-dashed border-border text-muted-foreground',

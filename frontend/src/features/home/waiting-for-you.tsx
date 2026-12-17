@@ -117,7 +117,7 @@ function LatestRuns() {
   return (
     <div className="flex flex-col gap-2">
       <h3 className="label text-muted-foreground">Latest runs</h3>
-      <ul aria-label="Latest runs" className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+      <ul aria-label="Latest runs" className="divide-y divide-border overflow-hidden rounded-xl border border-border">
         {runs.map(({ run, projectName }) => (
           <li key={run.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
             <span className="min-w-0">
@@ -174,7 +174,7 @@ export function WaitingForYou() {
       )}
       {waiting.isSuccess && waiting.data.items.length > 0 && (
         <>
-          <ul aria-label="Waiting for you" className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+          <ul aria-label="Waiting for you" className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {waiting.data.items.map((item) => (
               <PipelineScopeContext.Provider
                 key={item.gate.id}

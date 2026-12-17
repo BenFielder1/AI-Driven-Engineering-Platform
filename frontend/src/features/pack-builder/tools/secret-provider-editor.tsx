@@ -43,7 +43,7 @@ function ProviderForm({ projectId, secret, onDone }: { projectId: string; secret
     <form
       noValidate
       aria-label={`Who provides ${secret.name}`}
-      className="flex flex-col gap-3 rounded-lg border border-border p-3"
+      className="flex flex-col gap-3 rounded-md border border-border p-3"
       onSubmit={(e) => {
         e.preventDefault()
         submit()

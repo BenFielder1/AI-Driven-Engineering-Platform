@@ -51,7 +51,7 @@ function PermissionList({ permissions, label }: { permissions: Record<string, st
     return <p className="text-sm text-muted-foreground">No permissions reported.</p>
   }
   return (
-    <ul aria-label={label} className="divide-y divide-border/60 rounded-lg border border-border/60 text-sm">
+    <ul aria-label={label} className="divide-y divide-border/60 rounded-xl border border-border/60 text-sm">
       {entries.map(([key, access]) => (
         <li key={key} className="flex flex-col gap-0.5 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
           <span>

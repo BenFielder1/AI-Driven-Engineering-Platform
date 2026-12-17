@@ -255,7 +255,7 @@ function Readiness({ projectId, target: t, canManage }: { projectId: string; tar
           <p>{errorMessage(verify.error, 'deploymentVerify')}</p>
         </Alert>
       )}
-      <ul aria-label={`Readiness checklist (${t.component})`} className="divide-y divide-border/60 rounded-lg border border-border/60">
+      <ul aria-label={`Readiness checklist (${t.component})`} className="divide-y divide-border/60 rounded-xl border border-border/60">
         {t.readiness.map((item) => {
           const label = readinessItemLabels[item.id] ?? item.id
           return (
@@ -454,7 +454,7 @@ function TargetSetupForm({
       noValidate
       aria-label={`Set up the ${t.component} on ${name}`}
       onSubmit={(e) => void onSubmit(e)}
-      className="flex flex-col gap-4 rounded-lg border border-border/60 bg-background p-4"
+      className="flex flex-col gap-4 rounded-xl border border-border/60 bg-background p-4"
     >
       <ErrorSummary title="Check the target's settings" errors={isSubmitted ? fieldErrorSummary(errors, ids) : []} />
       {failure !== null && <SetupError error={failure} target={t} />}

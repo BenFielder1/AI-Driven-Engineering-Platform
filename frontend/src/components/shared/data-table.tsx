@@ -178,7 +178,7 @@ export function DataTable<T>({
                 aria-pressed={dir !== null}
                 className={cn(
                   controlClass,
-                  'rounded-full border px-3 text-xs',
+                  'rounded-lg border px-3 text-xs',
                   dir ? 'border-primary/50 bg-primary/10 text-foreground' : 'border-border text-muted-foreground',
                 )}
               >

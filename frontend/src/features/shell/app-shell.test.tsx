@@ -37,7 +37,8 @@ describe('FR-53: app shell', () => {
     expect(within(nav).getByRole('link', { name: 'Build projects' })).toHaveAttribute('aria-current', 'page')
     // FR-206: Home leads the Workspace items, and the logo goes Home (FR-207).
     // FR529_nav_order: Engine projects, then Build projects (FR-527).
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Home', 'Engine projects', 'Build projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Connections'])
+    // FR584_groups: Account and Connections are in the Settings group.
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Home', 'Engine projects', 'Build projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Account', 'Connections'])
     // FR527_document_title: the tab reads "Build projects · Tevrin".
     expect(document.title).toBe('Build projects · Tevrin')
     expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/home')

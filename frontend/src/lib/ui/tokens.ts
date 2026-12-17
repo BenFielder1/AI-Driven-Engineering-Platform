@@ -174,8 +174,38 @@ export const SCROLLBAR_THUMB: Record<ThemeName, string> = {
   dark: stone600,
 }
 
-/** §7.3: the radius is 0.5rem (from 0.75rem in 0.6.0). */
-export const RADIUS = '0.5rem'
+/** 1.1.0 §7.2, FR-583: the base radius is 10 px, 0.625rem (0.5rem in 1.0.0, 0.75rem in 0.6.0). */
+export const RADIUS = '0.625rem'
+
+/**
+ * 1.1.0 §7.2, FR-583: the shape scale in px. Each step is the Tailwind `rounded-*` utility of the same name (index.css
+ * `--radius-*`, derived from `--radius`) and auth.css's `--radius-*`. Pills (`rounded-full`) only for status and avatars.
+ * Nested corners: inner radius = outer radius − the gap between them, never below 0. Mirrored in
+ * `.claude/skills/tevrin-app-ui/SKILL.md` (FR-597, checked by `fr597-app-ui-skill.test.ts`).
+ */
+export const RADIUS_SCALE = {
+  /** Tags, small chips. */
+  sm: 6,
+  /** Menu items, inner parts. */
+  md: 8,
+  /** Buttons, fields, alerts (the base). */
+  lg: 10,
+  /** Cards, menus, the table container. */
+  xl: 14,
+  /** Dialogs, sheets. */
+  '2xl': 18,
+} as const
+
+export type RadiusStep = keyof typeof RADIUS_SCALE
+
+/** The base radius in px (16 px to the rem). */
+export const RADIUS_PX = Number.parseFloat(RADIUS) * 16
+
+/** A step as CSS relative to `--radius` (`calc(var(--radius) - 4px)`, `var(--radius)`), so the base drives the scale. */
+export function radiusCss(step: RadiusStep): string {
+  const offset = RADIUS_SCALE[step] - RADIUS_PX
+  return offset === 0 ? 'var(--radius)' : `calc(var(--radius) ${offset < 0 ? '-' : '+'} ${String(Math.abs(offset))}px)`
+}
 
 /**
  * FR-203: the type scale (12/14/16/20/24/30/36/48/60 px), defined once; index.css `@theme` maps each step to Tailwind's

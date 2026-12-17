@@ -20,7 +20,7 @@ function AreaCard({ area }: { area: ProductArea }) {
       <p className="mt-2 text-sm text-muted-foreground">{area.body}</p>
       <ul className="mt-4 flex flex-wrap gap-1.5">
         {area.highlights.map((h) => (
-          <li key={h} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-muted-foreground">
+          <li key={h} className="rounded-sm border border-border px-2.5 py-0.5 text-xs text-muted-foreground">
             {h}
           </li>
         ))}

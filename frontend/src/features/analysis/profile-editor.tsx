@@ -171,7 +171,7 @@ export function ProfileEditor({
           value.status === 'unsupported' && value.technology ? `found ${value.technology}` : null,
         ].filter(Boolean)
         return (
-          <fieldset key={layer} className="flex flex-col gap-2 rounded-lg border border-border/60 p-3">
+          <fieldset key={layer} className="flex flex-col gap-2 rounded-md border border-border/60 p-3">
             <legend className="px-1 font-medium">{profileLayerLabels[layer]}</legend>
             <p className="text-sm text-muted-foreground">{facts.join(' · ')}</p>
             <LayerOptionSelect
@@ -217,7 +217,7 @@ export function ProfileEditor({
         <span className="text-muted-foreground">(set by the repository&apos;s host)</span>
       </p>
 
-      <fieldset disabled={!ready} aria-describedby={ready ? undefined : reasonId} className="flex flex-col gap-3 rounded-lg border border-border/60 p-3">
+      <fieldset disabled={!ready} aria-describedby={ready ? undefined : reasonId} className="flex flex-col gap-3 rounded-md border border-border/60 p-3">
         <legend className="px-1 font-medium">Hosts</legend>
         {!ready && (
           <p id={reasonId} className="text-sm text-muted-foreground">

@@ -60,7 +60,7 @@ export function StepIndicator({ current, titles }: { current: number; titles: re
           key={stepKeys[index]}
           aria-current={index === current ? 'step' : undefined}
           className={cn(
-            'flex min-h-9 items-center gap-2 rounded-full border px-3',
+            'flex min-h-9 items-center gap-2 rounded-lg border px-3',
             index === current
               ? 'border-primary/60 bg-primary/10 font-medium text-foreground'
               : index < current
@@ -109,7 +109,7 @@ function SummarySection({ title, step, onEdit, children }: {
   children: ReactNode
 }) {
   return (
-    <section aria-label={title} className="rounded-lg border border-border/60 bg-background p-4">
+    <section aria-label={title} className="rounded-xl border border-border/60 bg-background p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold">{title}</h3>
         <Button

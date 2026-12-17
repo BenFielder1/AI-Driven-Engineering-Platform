@@ -964,7 +964,7 @@ Avoid: gradients, coloured glows, a card around every block, rounded table rows,
 ### 7.3 Collapsible navigation
 
 - A group heading is a button with `aria-expanded`, following the disclosure pattern. It isn't a `menu`.
-- Groups start open, except Admin. A choice is kept in a cookie, so the server draws the right state first time.
+- Groups start open, except Admin. A choice is kept in the `tevrin.nav` cookie, which the shell reads on its first render, so no frame shows the wrong state (D-1.1.0-24).
 - The group with the current page opens on load whatever the cookie says, and the user can close it.
 - A closed group shows the sum of its badges.
 - In the icon rail, groups show dividers, not headings.
@@ -1101,6 +1101,9 @@ As 1.0.0 §9.5, with no new service or domain.
 | D-1.1.0-21 | Passwords are changed on `auth`, as 1.0.0 promises that none reaches the web domain. Email addresses can't be changed yet | Claude | assumed |
 | D-1.1.0-22 | Pictures are kept in the database. 256 px WebP files are small, and the app has no object store | Claude | assumed |
 | D-1.1.0-23 | "No stack (general)" goes for new projects only. Analysis still offers it for an imported repository whose stack isn't supported (0.5.0 FR-178) | Claude | assumed |
+| D-1.1.0-24 | The sidebar's open groups are read from the cookie on the shell's first client render, not drawn by the server. Pages are client components (D-V3-2) and the shell renders only once the user has loaded, so no frame shows the wrong state. An async server layout would break that pattern for no visible gain | Claude (M121) | assumed |
+| D-1.1.0-25 | A password change ends the user's other web sessions and revokes their refresh tokens (FR-588). Personal API tokens, consumer-host access tokens (checked locally, so valid until they expire, at most their lifetime) and open live-update connections are not ended; the user revokes tokens on the API tokens page. There is no self-service password reset, so the notice email tells a user who didn't make the change to contact their instance admin | Claude (M122) | assumed |
+| D-1.1.0-26 | `avatarUrl` is the uploaded picture or null, never a Git host's picture URL. The web CSP (`img-src 'self'`) already blocked those, so nothing visible changes; initials show until a picture is uploaded. Uploads are limited to 10 per user per 10 minutes and two decodes at a time per host | Claude (M122) | assumed |
 
 ## 11. Open questions
 

@@ -44,7 +44,7 @@ export function SkeletonTable({ rows = 6, columns = 5, className }: { rows?: num
       </div>
       <div className="space-y-3 md:hidden">
         {Array.from({ length: Math.min(rows, 4) }, (_, r) => (
-          <div key={r} className="space-y-2 rounded-lg border border-border/60 p-3">
+          <div key={r} className="space-y-2 rounded-md border border-border/60 p-3">
             <Skeleton className="h-5 w-1/2" />
             <Skeleton className="h-4 w-3/4" />
           </div>

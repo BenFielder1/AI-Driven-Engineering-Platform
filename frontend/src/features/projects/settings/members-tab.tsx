@@ -206,7 +206,7 @@ export function MembersTab() {
       {members.isError && <ErrorState error={members.error} onRetry={() => void members.refetch()} />}
       {members.isSuccess && members.data.length === 0 && <EmptyState title="No members" />}
       {members.isSuccess && members.data.length > 0 && (
-        <ul aria-label="Project members" className="divide-y divide-border/60 rounded-lg border border-border/60">
+        <ul aria-label="Project members" className="divide-y divide-border/60 rounded-xl border border-border/60">
           {members.data.map((m) => {
             const isMe = m.userId === user?.id
             return (

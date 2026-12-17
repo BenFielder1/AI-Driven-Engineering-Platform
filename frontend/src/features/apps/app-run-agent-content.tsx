@@ -30,7 +30,7 @@ function TextOrHidden({ label, text, hidden }: { label: string; text: string | n
           role="group"
           tabIndex={0}
           aria-label={label}
-          className="max-h-80 overflow-auto rounded-lg border border-border/60 bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-words"
+          className="max-h-80 overflow-auto rounded-md border border-border/60 bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-words"
         >
           {text}
         </pre>
@@ -46,7 +46,7 @@ function AgentRunEntry({ item, stageTitle }: { item: TimelineItem; stageTitle: s
   const status = item.agentRunStatus
   return (
     <li>
-      <details className="rounded-lg border border-border p-3">
+      <details className="rounded-md border border-border p-3">
         <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2">
           <span className="font-medium">{item.agentKey ?? 'Agent'}</span>
           <span className="text-sm text-muted-foreground">

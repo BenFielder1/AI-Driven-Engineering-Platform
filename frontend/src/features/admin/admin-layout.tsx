@@ -7,7 +7,7 @@ import { useCurrentUser } from '../auth/auth-api'
 import { adminSections } from './admin-sections'
 
 const linkClass =
-  'inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50'
+  'inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50'
 const activeLinkClass = 'border-primary/50 bg-primary/10 text-foreground'
 const inactiveLinkClass = 'border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground'
 
@@ -35,7 +35,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 to={s.to}
                 activeOptions={{ exact: s.exact }}
                 className={linkClass}
-                activeProps={{ className: activeLinkClass }}
+                // FR-584: the sidebar's item is the one aria-current="page"; this tab marks the current one of its set.
+                activeProps={{ className: activeLinkClass, 'aria-current': 'true' }}
                 inactiveProps={{ className: inactiveLinkClass }}
               >
                 {s.label}

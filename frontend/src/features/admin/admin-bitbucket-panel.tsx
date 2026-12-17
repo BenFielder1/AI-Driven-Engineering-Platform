@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { ProviderIcon } from '../../components/brand-icons'
 import { panelClass } from '../../components/shared/panel-class'
 import { StatusBadge } from '../../components/shared/status-badge'
 import { Alert, ErrorSummary } from '../../components/ui/alert'
@@ -20,7 +21,6 @@ import {
   useUpdateBitbucketConsumer,
   type AdminBitbucketIntegration,
 } from '../bitbucket/bitbucket-api'
-import { BitbucketLogo } from '../bitbucket/bitbucket-logo'
 
 /** Backend UpdateBitbucketConsumerRequest limits. */
 const OAUTH_MAX = 500
@@ -46,7 +46,7 @@ function RegistrationHelp({ integration }: { integration: AdminBitbucketIntegrat
     )
   }
   return (
-    <section aria-labelledby="bitbucket-registration-title" className="rounded-lg border border-border/60 bg-background p-4">
+    <section aria-labelledby="bitbucket-registration-title" className="rounded-xl border border-border/60 bg-background p-4">
       <h4 id="bitbucket-registration-title" className="font-semibold">
         Register an OAuth consumer
       </h4>
@@ -277,7 +277,7 @@ export function AdminBitbucketPanel() {
     <section aria-labelledby="admin-bitbucket-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <div>
         <h3 id="admin-bitbucket-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-lg outline-none">
-          <BitbucketLogo className="size-5" />
+          <ProviderIcon icon={{ brand: 'bitbucket' }} className="size-5" />
           Bitbucket
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">

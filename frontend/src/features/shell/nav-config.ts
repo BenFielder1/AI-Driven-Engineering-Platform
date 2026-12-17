@@ -77,7 +77,7 @@ export interface NavItem {
 }
 
 export interface NavSection {
-  key: 'workspace' | 'admin' | 'lifecycle' | 'project' | 'engine-project' | 'pack-builder'
+  key: 'workspace' | 'settings' | 'admin' | 'lifecycle' | 'project' | 'engine-project' | 'pack-builder'
   /** Section label (the FR-555 `.label` style); the palette uses it as the group name. */
   label: string
   items: readonly NavItem[]
@@ -102,13 +102,16 @@ const WORKSPACE: NavSection = {
     { key: 'notifications', label: 'Notifications', to: '/notifications', icon: Bell, badge: 'unread', keywords: ['inbox', 'unread'] },
     // 0.7.0 FR-307: the Gate inbox, pending gates across the projects the user can see.
     { key: 'gates', label: 'Gates', to: '/gates', icon: ShieldCheck, badge: 'gates', keywords: ['approvals', 'approve', 'reject', 'pending', 'inbox', 'review'] },
-    {
-      key: 'connections',
-      label: 'Connections',
-      to: '/connections',
-      icon: Plug,
-      keywords: ['llm', 'github', 'vercel', 'keys', 'providers', 'integrations'],
-    },
+  ],
+}
+
+/** FR-584: the account pages (API tokens are a section of Account), at their 1.0.0 addresses until /settings (FR-586). */
+const SETTINGS: NavSection = {
+  key: 'settings',
+  label: 'Settings',
+  items: [
+    { key: 'account', label: 'Account', to: '/account', icon: User, keywords: ['profile', 'api tokens', 'github', 'settings'] },
+    { key: 'connections', label: 'Connections', to: '/connections', icon: Plug, keywords: ['llm', 'github', 'vercel', 'keys', 'providers', 'integrations'] },
   ],
 }
 
@@ -128,9 +131,9 @@ const ADMIN: NavSection = {
 /** The admin pages in nav order (the admin layout's section nav and the admin overview use these too). */
 export const adminNavItems: readonly NavItem[] = ADMIN.items
 
-/** Sidebar / drawer sections outside a project. Admin only for admins (FR-3). */
+/** Sidebar / drawer sections outside a project: Workspace, Settings (FR-584), and Admin only for admins (FR-3). */
 export function workspaceSections(viewer: NavViewer): NavSection[] {
-  return viewer.isAdmin ? [WORKSPACE, ADMIN] : [WORKSPACE]
+  return viewer.isAdmin ? [WORKSPACE, SETTINGS, ADMIN] : [WORKSPACE, SETTINGS]
 }
 
 // ---- Project mode (FR-54) ----------------------------------------------------------------------------------------
@@ -317,7 +320,6 @@ const EXTRA_ITEMS: readonly NavItem[] = [
   { key: 'new-engine-project', label: 'New engine project', to: '/engine/new', icon: Plus, keywords: ['create', 'engine', 'pack'] },
   { key: 'new-project', label: 'New build project', to: '/build/new', icon: Plus, keywords: ['create', 'start', 'sdlc'] },
   { key: 'new-app', label: 'New app', to: '/apps/new', icon: Plus, keywords: ['create', 'register', 'oauth', 'developer'] },
-  { key: 'account', label: 'Account', to: '/account', icon: User, keywords: ['profile', 'api tokens', 'github'] },
 ]
 
 const APPROVAL_ITEM: NavItem = { key: 'approval', label: 'Approval', to: '/approvals/$token', icon: ShieldAlert }

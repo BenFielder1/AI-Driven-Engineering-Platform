@@ -70,12 +70,14 @@ describe('Admin area access (FR-3, FR-51)', () => {
       'Dead letters',
       'Integrations',
     ])
-    expect(within(sections).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    // FR-584: the sidebar item is the one aria-current="page"; the section tab is the current one of its set.
+    expect(within(sections).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('heading', { level: 3, name: 'Dead letters' })).toBeInTheDocument()
 
     await user.click(within(sections).getByRole('link', { name: 'Users' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument()
-    expect(within(sections).getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page')
+    expect(within(sections).getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'true')
+    expect(document.querySelectorAll('a[aria-current="page"]')).toHaveLength(1)
     expect(within(sections).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
   })
 })

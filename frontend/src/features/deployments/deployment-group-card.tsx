@@ -149,7 +149,7 @@ function GroupSetupForm({ projectId, group, suggestedName }: { projectId: string
       noValidate
       aria-label={`Set up the ${platform} group`}
       onSubmit={(e) => void onSubmit(e)}
-      className="flex flex-col gap-4 rounded-lg border border-border/60 bg-background p-4"
+      className="flex flex-col gap-4 rounded-xl border border-border/60 bg-background p-4"
     >
       <ErrorSummary title="Check the group's settings" errors={isSubmitted ? fieldErrorSummary(errors, ids) : []} />
       {failure !== null && (
@@ -202,7 +202,7 @@ function GroupRebindForm({ projectId, group, onDone }: { projectId: string; grou
     <form
       noValidate
       aria-label={`Rebind the ${platform} group`}
-      className="flex flex-col gap-4 rounded-lg border border-border/60 bg-background p-4"
+      className="flex flex-col gap-4 rounded-xl border border-border/60 bg-background p-4"
       onSubmit={(e) => {
         e.preventDefault()
         if (!connectionId) {
@@ -316,7 +316,7 @@ function GroupFacts({ group }: { group: DeploymentGroup }) {
 /** FR-190: each part's own status, in words; a failed part doesn't hide the others. */
 function PartStatuses({ group }: { group: DeploymentGroup }) {
   return (
-    <ul aria-label={`Parts of the ${deploymentProviderLabels[group.provider]} group`} className="divide-y divide-border/60 rounded-lg border border-border/60">
+    <ul aria-label={`Parts of the ${deploymentProviderLabels[group.provider]} group`} className="divide-y divide-border/60 rounded-xl border border-border/60">
       {group.partStatuses.map((p) => {
         const label = p.environment ? `${deploymentPartLabels[p.part]} (${environmentLabels[p.environment].toLowerCase()})` : deploymentPartLabels[p.part]
         const reason = groupReasonText(p.statusReason, group.provider)

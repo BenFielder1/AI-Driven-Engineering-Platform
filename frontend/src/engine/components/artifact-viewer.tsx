@@ -83,7 +83,7 @@ export function ArtifactContent({ content, format, label }: { content: string; f
       role="group"
       tabIndex={0}
       aria-label={`${label} (JSON)`}
-      className="max-h-[32rem] overflow-auto rounded-lg border border-border/60 bg-muted p-3 font-mono text-xs"
+      className="max-h-[32rem] overflow-auto rounded-md border border-border/60 bg-muted p-3 font-mono text-xs"
     >
       {prettyJson(content)}
     </pre>

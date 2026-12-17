@@ -8,6 +8,8 @@ nav_order: 14
 
 Without keys, Anthropic and OpenAI need a user connection (Connections) or an allowed system key. A new project gets the configured `Llm:DefaultProvider` when it is enabled and usable by its creator, else the first usable provider in the order Anthropic, OpenAI, Ollama, Fake (SPEC §4.24). Providers can be turned off per deployment with `Llm__Providers__<Name>__Enabled=false`; Railway turns off Ollama and Fake (FR-157).
 
+Ollama is a local development option: it runs open models on an Ollama server next to your dev loop or cluster, with no key. The hosted service doesn't offer it, and the marketing site doesn't list it (FR-596).
+
 | Setting | How |
 | --- | --- |
 | Anthropic | `Llm__Providers__Anthropic__ApiKey` |

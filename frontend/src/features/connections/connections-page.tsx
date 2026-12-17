@@ -1,7 +1,7 @@
-import { KeyRound } from 'lucide-react'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 
+import { llmProviderIcons, ProviderIcon } from '../../components/brand-icons'
 import { EmptyState } from '../../components/shared/empty-state'
 import { PageHeader } from '../../components/shared/page-header'
 import { panelClass } from '../../components/shared/panel-class'
@@ -52,7 +52,7 @@ function CredentialRow({
     >
       <div className="flex min-w-0 flex-col gap-1 text-sm">
         <span className="flex flex-wrap items-center gap-2">
-          <KeyRound aria-hidden className="size-4 text-muted-foreground" />
+          <ProviderIcon icon={llmProviderIcons[c.provider]} />
           <span className="font-semibold">{llmProviderLabels[c.provider]}</span>
           <span className="break-words">{c.label}</span>
           <span className="font-mono text-muted-foreground" data-testid="credential-last4">
@@ -174,7 +174,7 @@ function LlmProvidersSection() {
             description="Add an Anthropic or OpenAI key, then bind it to a project you own in its Settings → LLM."
           />
         ) : (
-          <ul aria-label="Your LLM keys" className="divide-y divide-border/60 rounded-lg border border-border/60">
+          <ul aria-label="Your LLM keys" className="divide-y divide-border/60 rounded-md border border-border/60">
             {credentials.map((c) => (
               <CredentialRow
                 key={c.id}
@@ -199,6 +199,7 @@ function LlmProvidersSection() {
             <ul aria-label="Providers without a key" className="flex flex-col gap-2">
               {keylessProviders.map((p) => (
                 <li key={p} className="flex flex-wrap items-center gap-2 text-sm">
+                  <ProviderIcon icon={llmProviderIcons[p]} />
                   <span className="font-medium">{llmProviderLabels[p]}</span>
                   <span className="text-muted-foreground">{keylessDescriptions[p] ?? 'No key needed.'}</span>
                 </li>

@@ -32,7 +32,7 @@ function ChangesInVersion({ content }: { content: string }) {
     ...requirementChanges.map((c) => ({ key: c, label: `${changeLabels[c]} (${String(counts(c))})` })),
   ]
   return (
-    <section aria-labelledby="spec-changes-title" className="flex flex-col gap-2 rounded-lg border border-border/60 p-3">
+    <section aria-labelledby="spec-changes-title" className="flex flex-col gap-2 rounded-md border border-border/60 p-3">
       <h4 id="spec-changes-title" className="text-sm font-semibold">
         Changes in this version
       </h4>
@@ -45,7 +45,7 @@ function ChangesInVersion({ content }: { content: string }) {
             onClick={() => {
               setFilter(o.key)
             }}
-            className={`min-h-9 rounded-full border px-3 text-xs ${filter === o.key ? 'border-primary bg-primary/15 font-medium' : 'border-border'}`}
+            className={`min-h-9 rounded-lg border px-3 text-xs ${filter === o.key ? 'border-primary bg-primary/15 font-medium' : 'border-border'}`}
           >
             {o.label}
           </button>
@@ -57,7 +57,7 @@ function ChangesInVersion({ content }: { content: string }) {
         <ul aria-label="Requirements in this filter" className="flex flex-col gap-1 text-sm">
           {shown.map((e) => (
             <li key={e.id} className="flex flex-wrap items-baseline gap-2">
-              <span className="rounded-full border border-border px-2 text-xs">{changeLabels[e.change]}</span>
+              <span className="rounded-sm border border-border px-2 text-xs">{changeLabels[e.change]}</span>
               <a href={`#${e.id}`} className="text-primary underline">
                 {e.title}
               </a>
@@ -97,7 +97,7 @@ export function SpecPanel({
       )}
     <div className="grid gap-3 md:grid-cols-2">
       {outline.length > 0 && (
-        <nav aria-label="Section outline" className="rounded-lg border border-border/60 p-3">
+        <nav aria-label="Section outline" className="rounded-md border border-border/60 p-3">
           <h4 className="mb-2 text-sm font-semibold">Sections</h4>
           <ol className="flex max-h-72 flex-col gap-1 overflow-y-auto text-sm">
             {outline.map((e) => (

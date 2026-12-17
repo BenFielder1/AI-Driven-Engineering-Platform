@@ -130,7 +130,7 @@ export function WebhookRow({
       )}
 
       {editing ? (
-        <div className="rounded-lg border border-border p-3">
+        <div className="rounded-md border border-border p-3">
           <WebhookForm
             label={`Edit the webhook to ${webhook.url}`}
             initial={{ url: webhook.url, events: webhook.events }}

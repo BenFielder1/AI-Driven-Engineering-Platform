@@ -21,7 +21,7 @@ function TextBlock({ label, text, truncated, missing }: { label: string; text: s
           role="group"
           tabIndex={0}
           aria-label={label}
-          className="max-h-[28rem] overflow-auto rounded-lg border border-border/60 bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-words"
+          className="max-h-[28rem] overflow-auto rounded-md border border-border/60 bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-words"
         >
           {text}
         </pre>

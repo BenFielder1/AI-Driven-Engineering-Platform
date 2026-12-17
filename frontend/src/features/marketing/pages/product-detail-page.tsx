@@ -23,7 +23,7 @@ export function OnThisPage({ sections }: { sections: readonly Pick<FeatureSectio
           <li key={s.id}>
             <a
               href={`#${s.id}`}
-              className="inline-flex min-h-8 items-center rounded-full border border-border px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex min-h-8 items-center rounded-lg border border-border px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               {s.title}
             </a>

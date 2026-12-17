@@ -49,7 +49,7 @@ function PackVersions({ catalog, stack }: { catalog: StackCatalog | undefined; s
   return (
     <ul aria-label="Pack versions" className="flex flex-wrap gap-2 text-xs">
       {items.map((i) => (
-        <li key={i.pack} className="rounded border border-border/60 px-2 py-0.5">
+        <li key={i.pack} className="rounded-sm border border-border/60 px-2 py-0.5">
           {i.name} <span className="font-mono tabular-nums text-muted-foreground">{i.version ?? ''}</span>
         </li>
       ))}
@@ -176,7 +176,7 @@ export function StackSettingsTab({ project, canChange }: { project: Project; can
         />
       ) : (
         <>
-          <section aria-label="Current stack" className="rounded-lg border border-border/60 bg-background p-4">
+          <section aria-label="Current stack" className="rounded-xl border border-border/60 bg-background p-4">
             {s.composition ? (
               <>
                 <dl className="divide-y divide-border/60">

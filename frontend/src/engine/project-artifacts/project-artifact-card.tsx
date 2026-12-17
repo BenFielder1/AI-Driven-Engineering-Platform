@@ -153,7 +153,7 @@ export function ProjectArtifactCard({ projectId, artifact, access }: { projectId
   }
 
   return (
-    <article aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border/60 p-3">
+    <article aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-md border border-border/60 p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <h4 id={headingId} className="break-words text-sm font-semibold">

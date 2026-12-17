@@ -22,7 +22,7 @@ export function ToolChip({ tool }: { tool: RoleTool }) {
     <span
       data-testid="tool-chip"
       data-tier={tool.tier ?? 'unknown'}
-      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2 py-0.5 text-xs"
+      className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-background px-2 py-0.5 text-xs"
     >
       <span className="font-medium">{tool.title}</span>
       <span aria-hidden className="text-muted-foreground">

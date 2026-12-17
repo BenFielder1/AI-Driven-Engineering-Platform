@@ -232,7 +232,7 @@ export function StartVersionDialog({
             </p>
           </div>
         )}
-        <section aria-labelledby={`${base}-summary`} className="rounded-lg border border-border/60 p-3 text-sm">
+        <section aria-labelledby={`${base}-summary`} className="rounded-md border border-border/60 p-3 text-sm">
           <h3 id={`${base}-summary`} className="font-semibold">
             What happens
           </h3>

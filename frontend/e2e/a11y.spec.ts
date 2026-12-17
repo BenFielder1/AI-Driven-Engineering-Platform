@@ -341,14 +341,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }
 }
 
-test('FR54: the stage stepper is keyboard navigable and marks the current stage', async ({ browser }) => {
+test('FR54, FR-584: the stage stepper is keyboard navigable and marks the stage on screen as its step, not the page', async ({ browser }) => {
   const context = await browser.newContext({ storageState: fixture().storageState, viewport: { width: 1440, height: 900 } })
   try {
     const page = await context.newPage()
     await page.goto(`/build/${fixture().projectId}/review`)
     const stepper = page.getByRole('navigation', { name: 'Lifecycle stages' })
     await expect(stepper).toBeVisible({ timeout: 20_000 })
-    await expect(stepper.locator('[aria-current="page"]')).toContainText('Review')
+    await expect(stepper.locator('[aria-current="step"]')).toContainText('Review')
+    await expect(stepper.locator('[aria-current="page"]')).toHaveCount(0)
     const links = stepper.getByRole('link')
     await expect(links).toHaveCount(6)
     await links.first().focus()
@@ -395,9 +396,10 @@ test('NFR-A11Y2, FR-53: sidebar items are reachable by Tab and the active item h
     // FR-54: the stepper comes after the sidebar in Tab order, and its links are focusable.
     expect(await tabTo(page, page.getByRole('navigation', { name: 'Lifecycle stages' }))).toBe(true)
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('navigation', { name: 'Lifecycle stages' }).locator('[aria-current="page"]')).toHaveCount(1)
-    // Navigating moves aria-current in the sidebar too (no stale active item).
+    await expect(page.getByRole('navigation', { name: 'Lifecycle stages' }).locator('[aria-current="step"]')).toHaveCount(1)
+    // Navigating moves aria-current in the sidebar too (no stale active item), and it's the page's only one (FR-584).
     await expect(sidebar.locator('a[aria-current="page"]')).toHaveCount(1)
+    await expect(page.locator('a[aria-current="page"]')).toHaveCount(1)
     await expect(sidebar.locator('a[aria-current="page"]')).not.toContainText('Artifacts')
   } finally {
     await context.close()
@@ -410,7 +412,7 @@ test('FR-54: stepper ArrowLeft moves back, Home goes to the first stage and arro
     const page = await context.newPage()
     await page.goto(`/build/${fixture().projectId}/planning`)
     const stepper = page.getByRole('navigation', { name: 'Lifecycle stages' })
-    await expect(stepper.locator('[aria-current="page"]')).toContainText('Planning', { timeout: 20_000 })
+    await expect(stepper.locator('[aria-current="step"]')).toContainText('Planning', { timeout: 20_000 })
     const links = stepper.getByRole('link')
     await links.nth(2).focus()
     await page.keyboard.press('ArrowLeft')

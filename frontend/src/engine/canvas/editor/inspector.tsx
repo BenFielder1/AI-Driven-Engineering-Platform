@@ -171,7 +171,7 @@ function NodeFields({ node, catalog, diagnostics, set }: { node: CanvasNode; cat
         <>
           <KeySelect label="Agent" options={catalog.agents} value={d.agent ?? ''} diagnostics={fieldDiagnostics(diagnostics, 'agent')} onChange={(v) => { patch('agent', v) }} />
           {role && (
-            <div className="rounded-lg border border-border p-3">
+            <div className="rounded-md border border-border p-3">
               <RoleCard role={role} headingLevel={4} compact />
             </div>
           )}

@@ -242,7 +242,7 @@ export function ApiTokensSection() {
         <EmptyState title="No tokens yet">Create one above to call the API.</EmptyState>
       )}
       {tokens.isSuccess && tokens.data.length > 0 && (
-        <ul className="divide-y divide-border/60 rounded-lg border border-border/60" aria-label="API tokens">
+        <ul className="divide-y divide-border/60 rounded-xl border border-border/60" aria-label="API tokens">
           {tokens.data.map((token) => {
             const status = tokenStatus(token)
             return (
@@ -252,7 +252,7 @@ export function ApiTokensSection() {
                     {token.name}{' '}
                     <span
                       className={
-                        'ml-1 rounded px-1.5 py-0.5 text-xs font-medium ' +
+                        'ml-1 rounded-sm px-1.5 py-0.5 text-xs font-medium' +
                         (status === 'Active' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground')
                       }
                     >

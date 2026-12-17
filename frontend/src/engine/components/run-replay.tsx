@@ -59,7 +59,7 @@ export function RunReplay({ runId, definition, labels }: { runId: string; defini
         <EmptyState title="Nothing to replay yet">Entries appear here as the run moves through its stages.</EmptyState>
       ) : (
         <>
-          <div className="flex flex-col gap-3 rounded-lg border border-border/60 p-3" role="group" aria-label="Replay controls">
+          <div className="flex flex-col gap-3 rounded-md border border-border/60 p-3" role="group" aria-label="Replay controls">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"

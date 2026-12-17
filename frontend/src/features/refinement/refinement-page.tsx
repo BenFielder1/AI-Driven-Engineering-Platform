@@ -62,7 +62,7 @@ function AnswerList({ answers }: { answers: { question: string; answer: string }
   return (
     <dl className="flex flex-col gap-2">
       {answers.map((a) => (
-        <div key={`${a.question}:${a.answer}`} className="rounded-lg border border-border/60 p-2">
+        <div key={`${a.question}:${a.answer}`} className="rounded-md border border-border/60 p-2">
           <dt className="text-sm font-medium break-words">{a.question}</dt>
           <dd className="mt-1 text-sm whitespace-pre-wrap break-words">{a.answer}</dd>
         </div>
@@ -116,7 +116,7 @@ function RoundStatus({ projectId, round }: { projectId: string; round: Refinemen
       </dl>
 
       {isRoundPending(round) && (
-        <p role="status" aria-busy="true" className="rounded-lg border border-border/60 bg-muted/60 p-3 text-sm">
+        <p role="status" aria-busy="true" className="rounded-md border border-border/60 bg-muted/60 p-3 text-sm">
           <span aria-hidden="true" className="mr-2 inline-block size-3 motion-safe:animate-pulse rounded-full bg-primary align-middle" />
           The Idea Refinement agent is {round.status === 'queued' ? 'about to start' : 'working'} on this round. The new draft and
           any clarifying questions appear here when it&apos;s done.
@@ -156,7 +156,7 @@ function QuestionList({ questions }: { questions: RefinementQuestion[] }) {
   return (
     <ol className="flex flex-col gap-3">
       {questions.map((q) => (
-        <li key={q.id} className="rounded-lg border border-border/60 p-3">
+        <li key={q.id} className="rounded-md border border-border/60 p-3">
           <p className="font-medium break-words">{q.question}</p>
           {q.reason && <p className="mt-1 text-sm text-muted-foreground break-words">{q.reason}</p>}
           {q.answer !== null && (
@@ -182,7 +182,7 @@ function RoundHistory({ projectId, rounds }: { projectId: string; rounds: Refine
       <ol aria-label="Refinement rounds, newest first" className="flex flex-col gap-2">
         {rounds.map((r, i) => (
           <li key={r.jobId} data-testid="refinement-round">
-            <details open={i === 0} className="group rounded-lg border border-border/60 p-3">
+            <details open={i === 0} className="group rounded-md border border-border/60 p-3">
               <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium">Round {r.round}</span>
                 <RunStatusBadge status={r.status} />

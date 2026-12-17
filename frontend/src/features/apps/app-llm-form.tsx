@@ -237,7 +237,7 @@ function LlmBindingForm({ appId, binding, providers }: { appId: string; binding:
             )}
 
             {option && needsConnection(option.provider) && (
-              <fieldset className="flex flex-col gap-3 rounded-lg border border-border/60 p-4">
+              <fieldset className="flex flex-col gap-3 rounded-xl border border-border/60 p-4">
                 <legend className="px-1 text-sm font-medium">Connection</legend>
                 {connections.length > 0 ? (
                   <SelectField

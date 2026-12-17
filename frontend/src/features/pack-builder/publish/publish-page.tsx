@@ -57,7 +57,7 @@ function PublishSecrets({ projectId, owner }: { projectId: string; owner: boolea
     body = <p className="text-sm text-muted-foreground">This pack has no secrets.</p>
   } else {
     body = (
-      <ul aria-label="Secrets and who provides them" className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
+      <ul aria-label="Secrets and who provides them" className="flex flex-col divide-y divide-border/60 rounded-xl border border-border">
         {secrets.data.map((s) => (
           <li key={s.name} className="flex flex-col gap-2 p-3">
             <code className="font-mono text-sm">{s.name}</code>

@@ -40,5 +40,5 @@ Start with [Connections and sign-in](connections.md), then create a build projec
 
 | Guide | Use it to |
 | --- | --- |
-| [LLM providers](llm-providers.md) | Add Anthropic, OpenAI or Ollama and choose models |
+| [LLM providers](llm-providers.md) | Add Anthropic or OpenAI (or Ollama in local development) and choose models |
 | [Notifications](notifications.md) | Email, Slack, Teams and signed webhooks |

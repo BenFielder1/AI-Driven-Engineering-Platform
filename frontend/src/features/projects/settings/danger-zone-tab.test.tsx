@@ -60,7 +60,7 @@ describe('Settings → Danger zone (FR-7)', () => {
       expect(router.state.location.pathname).toBe(`/build/${project.id}/settings/general`)
     })
     expect(settingsSectionLinks().map((l) => l.textContent)).toEqual(['General', 'Members', 'Stack', 'LLM', 'Deployment'])
-    expect(screen.getByRole('link', { name: 'General', current: 'page' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'General', current: true })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete project' })).not.toBeInTheDocument()
     expect(await screen.findByText('Only project Owners can change these settings.')).toBeInTheDocument()
   })

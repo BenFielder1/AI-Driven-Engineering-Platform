@@ -257,7 +257,7 @@ export function SourceItemsPanel() {
         {shown.length === 0 ? (
           <p className="text-sm text-muted-foreground">No tracker items were imported for this version.</p>
         ) : (
-          <ul aria-label="Imports" className="divide-y divide-border/60 rounded-lg border border-border/60">
+          <ul aria-label="Imports" className="divide-y divide-border/60 rounded-xl border border-border/60">
             {shown.map((i) => (
               <ImportRow
                 key={i.id}

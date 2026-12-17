@@ -30,7 +30,9 @@ export function stepperStages(
 /**
  * FR-54 horizontal stage stepper: the six stages (seven with Analysis on a version that infers its stack, §4.27) with the sidebar's states (done ✓, current with a pulsing dot,
  * upcoming muted, needs-action count). Every stage is a link (later stages stay navigable); Left/Right, Home and End
- * move between them. The project's current stage is `aria-current="step"`, the page being viewed `aria-current="page"`.
+ * move between them. FR-584: the sidebar item is the page's only `aria-current="page"`, so the stepper marks its one
+ * current stage `aria-current="step"`: the stage on screen, or the project's current stage on other project pages. The
+ * project's current stage always says so in its accessible name ("current stage").
  */
 export function StageStepper({
   projectId,
@@ -75,7 +77,8 @@ export function StageStepper({
       <ol onKeyDown={onKeyDown} className="flex min-w-max items-center gap-1 py-1" data-testid="stage-stepper">
         {stages.map((s, i) => {
           const isViewing = s.stage === viewing
-          const ariaCurrent = isViewing ? 'page' : s.state === 'current' ? 'step' : undefined
+          const isStep = viewing === undefined ? s.state === 'current' : isViewing
+          const ariaCurrent = isStep ? 'step' : undefined
           return (
             <li key={s.stage} className="flex items-center gap-1" data-stage-state={s.state}>
               {i > 0 && (
@@ -92,7 +95,7 @@ export function StageStepper({
                 params={{ projectId }}
                 aria-current={ariaCurrent}
                 className={cn(
-                  'group relative flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm whitespace-nowrap transition-colors',
+                  'group relative flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm whitespace-nowrap transition-colors',
                   'outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                   s.state === 'current' && 'border-primary/60 bg-primary/10 font-medium text-foreground',
                   s.state === 'done' && 'border-border/60 bg-card text-foreground hover:bg-accent',

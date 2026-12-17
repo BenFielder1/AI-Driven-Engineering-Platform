@@ -12,6 +12,7 @@ import { axeViolations, setTheme, THEMES } from '../../test/axe'
 import { fullPageNavigations } from '../../test/full-page'
 import { currentHref, renderRoute } from '../../test/render'
 import { marketingPages, TAGLINE } from './content/pages'
+import { headerGroups } from './content/site-nav'
 
 afterEach(() => {
   setTheme('light')
@@ -37,7 +38,7 @@ describe('FR-210 marketing shell', () => {
     expect(screen.getByTestId('marketing-footer')).toBeInTheDocument()
   })
 
-  it('FR210_FR546_header_links: small-mark logo, Engine, Build, Marketplace, Developers, Pricing, Docs ↗, then Sign in and Get started', async () => {
+  it('FR210_FR546_FR585_header_groups: small-mark logo, Product, Developers and Resources disclosures, Pricing, then Sign in and Get started', async () => {
     await renderMarketing('/product/engine')
     const bar = within(header())
 
@@ -45,23 +46,114 @@ describe('FR-210 marketing shell', () => {
     expect(logo).toHaveAttribute('href', '/')
     // FR-552: the header draws the small mark (24 px).
     expect(logo.querySelector('[data-slot="brand-mark"]')).toHaveAttribute('data-variant', 'small')
-    const nav = within(bar.getByRole('navigation', { name: 'Primary' }))
-    const links = nav.getAllByRole('link')
-    expect(links.map((a) => a.textContent)).toEqual(['Engine', 'Build', 'Marketplace', 'Developers', 'Pricing', 'Docs ↗ (opens in a new tab)'])
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/product/engine', '/product/build', '/product/marketplace', '/product/developers', '/pricing', DOCS_URL])
-    // FR-555: nav labels use the label style.
-    for (const link of links) {
-      expect(link).toHaveClass('label')
+    const navElement = bar.getByRole('navigation', { name: 'Primary' })
+    const nav = within(navElement)
+    // FR-585: the disclosure pattern, not a menu.
+    expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual(['Product', 'Developers', 'Resources'])
+    for (const button of nav.getAllByRole('button')) {
+      expect(button).toHaveAttribute('aria-expanded', 'false')
+      expect(button).toHaveClass('label')
     }
-    expect(nav.getByRole('link', { name: 'Engine' })).toHaveAttribute('aria-current', 'page')
-    const docs = nav.getByRole('link', { name: /^Docs/ })
-    expect(docs).toHaveAttribute('target', '_blank')
-    expect(docs).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(navElement.querySelector('[role="menu"], [role="menuitem"]')).toBeNull()
+    // Closed panels show no links; Pricing is a plain link.
+    expect(nav.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['Pricing', '/pricing']])
+    expect(nav.getByRole('link', { name: 'Pricing' })).toHaveClass('label')
+    // The group holding the current page is drawn as current.
+    expect(nav.getByRole('button', { name: 'Product' })).toHaveAttribute('data-current', 'true')
     // FR-545: no repository link.
     expect(bar.queryByRole('link', { name: /GitHub/ })).not.toBeInTheDocument()
     expect(bar.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
     expect(bar.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/register')
     expect(bar.queryByRole('link', { name: 'Open app' })).not.toBeInTheDocument()
+  })
+
+  it('FR585_panels: each panel lists its pages with a one-line description; internal links are marketing routes', async () => {
+    await renderMarketing('/product/engine')
+    const user = userEvent.setup()
+    const nav = within(within(header()).getByRole('navigation', { name: 'Primary' }))
+    const panelLinks = async (group: string) => {
+      const button = nav.getByRole('button', { name: group })
+      await user.click(button)
+      expect(button).toHaveAttribute('aria-expanded', 'true')
+      const panel = document.getElementById(button.getAttribute('aria-controls') ?? '')
+      if (panel === null) {
+        throw new Error(`no panel for ${group}`)
+      }
+      expect(panel).toBeVisible()
+      const links = within(panel).getAllByRole('link')
+      for (const link of links) {
+        expect(link, link.textContent).toHaveAccessibleDescription(/\w.+\./)
+      }
+      return links.map((a) => [a.textContent.replace(' ↗ (opens in a new tab)', ' ↗'), a.getAttribute('href')])
+    }
+
+    expect(await panelLinks('Product')).toEqual([
+      ['Engine', '/product/engine'],
+      ['Build', '/product/build'],
+      ['Packs', '/product/packs'],
+      ['Marketplace', '/product/marketplace'],
+    ])
+    expect(nav.getByRole('link', { name: 'Engine' })).toHaveAttribute('aria-current', 'page')
+    // Opening another group closes the first: one panel at a time.
+    expect(await panelLinks('Developers')).toEqual([
+      ['Developer apps', '/product/developers'],
+      ['Integrate a workflow ↗', `${DOCS_URL}guides/integrate-a-workflow/`],
+      ['Consumer API reference ↗', `${DOCS_URL}reference/consumer-api/`],
+      ['OAuth reference ↗', `${DOCS_URL}reference/oauth/`],
+    ])
+    expect(nav.getByRole('button', { name: 'Product' })).toHaveAttribute('aria-expanded', 'false')
+    expect(await panelLinks('Resources')).toEqual([
+      ['How it works', '/how-it-works'],
+      ['Integrations', '/integrations'],
+      ['Security', '/security'],
+      ['FAQ', '/faq'],
+      ['Changelog', '/changelog'],
+      ['Docs ↗', DOCS_URL],
+    ])
+    const docs = nav.getByRole('link', { name: /^Docs/ })
+    expect(docs).toHaveAttribute('target', '_blank')
+    expect(docs).toHaveAttribute('rel', 'noopener noreferrer')
+    const internal = headerGroups.flatMap((g) => g.items).filter((i) => i.external !== true)
+    expect(internal.filter((i) => !(marketingPaths as readonly string[]).includes(i.href))).toEqual([])
+  })
+
+  it('FR585_keyboard: Enter opens Product, Escape closes it and returns focus to its button', async () => {
+    await renderMarketing('/')
+    const user = userEvent.setup()
+    const nav = within(within(header()).getByRole('navigation', { name: 'Primary' }))
+    const product = nav.getByRole('button', { name: 'Product' })
+
+    product.focus()
+    await user.keyboard('{Enter}')
+
+    expect(product).toHaveAttribute('aria-expanded', 'true')
+    const engine = nav.getByRole('link', { name: 'Engine' })
+    await user.tab()
+    expect(engine).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+
+    expect(product).toHaveAttribute('aria-expanded', 'false')
+    expect(product).toHaveFocus()
+    expect(nav.queryByRole('link', { name: 'Engine' })).not.toBeInTheDocument()
+  })
+
+  it('FR585_close_outside: a click outside, or choosing a link, closes the open panel', async () => {
+    const { router } = await renderMarketing('/')
+    const user = userEvent.setup()
+    const nav = within(within(header()).getByRole('navigation', { name: 'Primary' }))
+    const resources = nav.getByRole('button', { name: 'Resources' })
+
+    await user.click(resources)
+    await user.click(screen.getByRole('heading', { level: 1 }))
+    expect(resources).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(resources)
+    await user.click(nav.getByRole('link', { name: 'FAQ' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: /question/i })).toBeInTheDocument()
+    expect(currentHref(router)).toBe('/faq')
+    expect(resources).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('FR210_signed_in: the header swaps Sign in and Get started for Open app (→ /home) once me resolves', async () => {
@@ -86,7 +178,7 @@ describe('FR-210 marketing shell', () => {
     })
   })
 
-  it('FR210_FR546_mobile_menu: the menu button opens a sheet with the same links; Escape closes it and focus returns', async () => {
+  it('FR210_FR585_mobile_menu: the menu button opens a sheet with the same groups as accordions; Escape closes it and focus returns', async () => {
     await renderMarketing('/')
     const user = userEvent.setup()
     const button = within(header()).getByRole('button', { name: 'Open menu' })
@@ -94,17 +186,29 @@ describe('FR-210 marketing shell', () => {
     await user.click(button)
 
     const sheet = await screen.findByRole('dialog', { name: 'Menu' })
-    const links = within(within(sheet).getByRole('navigation', { name: 'Menu' })).getAllByRole('link')
-    expect(links.map((a) => a.textContent.replace(' ↗ (opens in a new tab)', ''))).toEqual([
-      'Engine',
-      'Build',
-      'Marketplace',
-      'Developers',
-      'Pricing',
-      'Docs',
+    const menu = within(within(sheet).getByRole('navigation', { name: 'Menu' }))
+    expect(menu.getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-expanded')])).toEqual([
+      ['Product', 'false'],
+      ['Developers', 'false'],
+      ['Resources', 'false'],
     ])
-    expect(within(sheet).getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
-    expect(within(sheet).getByRole('link', { name: 'Get started' })).toBeInTheDocument()
+    expect(menu.getAllByRole('link').map((a) => a.textContent)).toEqual(['Pricing'])
+    // Sign in and Get started sit outside the scrolling list, so they're always visible.
+    expect(within(sheet).getByRole('link', { name: 'Sign in' })).toBeVisible()
+    expect(within(sheet).getByRole('link', { name: 'Get started' })).toBeVisible()
+
+    await user.click(menu.getByRole('button', { name: 'Resources' }))
+
+    expect(menu.getByRole('button', { name: 'Resources' })).toHaveAttribute('aria-expanded', 'true')
+    expect(menu.getAllByRole('link').map((a) => a.textContent.replace(' ↗ (opens in a new tab)', ''))).toEqual([
+      'How it works',
+      'Integrations',
+      'Security',
+      'FAQ',
+      'Changelog',
+      'Docs',
+      'Pricing',
+    ])
 
     await user.keyboard('{Escape}')
 
@@ -112,6 +216,15 @@ describe('FR-210 marketing shell', () => {
       expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument()
     })
     expect(button).toHaveFocus()
+  })
+
+  it('FR585_mobile_current_group_open: the group holding the current page starts open', async () => {
+    await renderMarketing('/product/packs')
+    await userEvent.setup().click(within(header()).getByRole('button', { name: 'Open menu' }))
+
+    const menu = within(within(await screen.findByRole('dialog', { name: 'Menu' })).getByRole('navigation', { name: 'Menu' }))
+    expect(menu.getByRole('button', { name: 'Product' })).toHaveAttribute('aria-expanded', 'true')
+    expect(menu.getByRole('link', { name: 'Packs' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('FR210_mobile_menu_navigates: choosing a link in the sheet navigates and closes it', async () => {
@@ -264,6 +377,14 @@ describe('FR-545 no repository links or self-hosting on any marketing route', ()
       expect(text).not.toMatch(/open[\s-]?source/i)
     },
   )
+})
+
+describe('FR-596 no Ollama on any marketing route', () => {
+  it.each(marketingPaths.map((p) => [p]))('FR596_route_content: %s never mentions Ollama', async (path) => {
+    await renderMarketing(path)
+
+    expect(document.body.innerHTML).not.toMatch(/ollama/i)
+  })
 })
 
 /** D-1.0.0-98: the hosted service has no Fake provider (FR-157), so no sentence offers it as a free way to try Tevrin. */

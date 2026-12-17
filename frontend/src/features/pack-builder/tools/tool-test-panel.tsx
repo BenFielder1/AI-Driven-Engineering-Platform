@@ -39,12 +39,12 @@ function TestResult({ result }: { result: ToolTestResult }) {
       {result.body !== null && (
         <div className="flex flex-col gap-1">
           <p className="font-medium">Response body{result.truncated ? ' (first 4,000 characters)' : ''}</p>
-          <pre aria-label="Response body" className="max-h-80 overflow-auto rounded-lg border border-border p-3 font-mono text-xs break-words whitespace-pre-wrap">
+          <pre aria-label="Response body" className="max-h-80 overflow-auto rounded-md border border-border p-3 font-mono text-xs break-words whitespace-pre-wrap">
             {result.body}
           </pre>
         </div>
       )}
-      <details className="rounded-lg border border-border p-3">
+      <details className="rounded-md border border-border p-3">
         <summary className="cursor-pointer font-medium">Request sent</summary>
         <p className="mt-2 font-mono text-xs break-all">
           {result.request.method} {result.request.url}

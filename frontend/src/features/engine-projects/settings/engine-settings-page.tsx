@@ -44,7 +44,8 @@ function EngineSettingsNav({
               <Link
                 to="/engine/$id/settings/$section"
                 params={{ id: projectId, section: id }}
-                aria-current={active ? 'page' : undefined}
+                // FR-584: the sidebar item is the page's one aria-current="page"; this tab is the current one of its set.
+                aria-current={active ? 'true' : undefined}
                 className={cn(
                   'relative flex min-h-11 items-center rounded-t-lg px-3 text-sm font-medium whitespace-nowrap transition-colors lg:rounded-lg',
                   'outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',

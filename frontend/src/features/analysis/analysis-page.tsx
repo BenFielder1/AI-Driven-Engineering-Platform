@@ -104,7 +104,7 @@ function RunSection({
           )}
         </dl>
         {isAnalysisRunPending(run) && (
-          <p role="status" aria-busy="true" className="rounded-lg border border-border/60 bg-muted/60 p-3 text-sm">
+          <p role="status" aria-busy="true" className="rounded-md border border-border/60 bg-muted/60 p-3 text-sm">
             <span aria-hidden="true" className="mr-2 inline-block size-3 motion-safe:animate-pulse rounded-full bg-primary align-middle" />
             The Stack Analyst is {run.status === 'queued' ? 'about to start' : 'reading the repository'}. Its findings appear
             here when it&apos;s done.
@@ -179,7 +179,7 @@ function FindingsSection({ catalog, doc, narrative }: { catalog: StackCatalog | 
           const value = doc.layers[layer]
           const option = value.option ? optionName(catalog, layer, value.option) : value.status === 'none' ? 'None' : value.technology ?? 'Not decided'
           return (
-            <li key={layer} data-testid={`finding-${layer}`} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border/60 p-3">
+            <li key={layer} data-testid={`finding-${layer}`} className="flex min-w-0 flex-col gap-2 rounded-md border border-border/60 p-3">
               <h4 className="font-medium">{profileLayerLabels[layer]}</h4>
               <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-sm">
                 <dt className="text-muted-foreground">Option</dt>

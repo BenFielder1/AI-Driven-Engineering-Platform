@@ -107,7 +107,7 @@ function RunFields({ projectId, run }: { projectId: string; run: AgentRun }) {
 
       {run.userFeedback && (
         <Section title="Feedback and answers given to the agent">
-          <p className="whitespace-pre-wrap break-words rounded-lg border border-border/60 bg-muted/60 p-3 text-sm">
+          <p className="whitespace-pre-wrap break-words rounded-md border border-border/60 bg-muted/60 p-3 text-sm">
             {run.userFeedback}
           </p>
         </Section>
@@ -209,7 +209,7 @@ function RunOutput({ projectId, runId, run }: { projectId: string; runId: string
       <pre
         tabIndex={0}
         aria-label="Run output"
-        className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border/60 bg-muted/60 p-3 text-xs"
+        className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/60 bg-muted/60 p-3 text-xs"
       >
         {d.output}
       </pre>

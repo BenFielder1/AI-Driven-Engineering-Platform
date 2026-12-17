@@ -44,7 +44,7 @@ function byAgent(stats: readonly PromptStats[]): [string, PromptStats[]][] {
 function AgentTable({ agentKey, rows }: { agentKey: string; rows: readonly PromptStats[] }) {
   const metrics = metricsOf(rows)
   return (
-    <div className="overflow-x-auto rounded-lg border border-border/60" tabIndex={0} role="region" aria-label={`${agentKey} prompt versions (scrolls sideways)`}>
+    <div className="overflow-x-auto rounded-xl border border-border/60" tabIndex={0} role="region" aria-label={`${agentKey} prompt versions (scrolls sideways)`}>
       <table className="w-full min-w-[48rem] border-collapse text-sm">
         <caption className="border-b border-border px-3 py-2 text-left font-mono text-sm">{agentKey}</caption>
         <thead>

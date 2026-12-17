@@ -27,7 +27,7 @@ function RollbackHistory({ projectId }: { projectId: string }) {
   return (
     <ol aria-label="Rollbacks" className="flex flex-col gap-3 text-sm">
       {rollbacks.data.map((r) => (
-        <li key={r.id} className="rounded-lg border border-border/60 p-3">
+        <li key={r.id} className="rounded-md border border-border/60 p-3">
           <p className="font-medium">
             {`${checkpointLabel(nameOf(r.releaseVersionId), r.fromCheckpoint)} → checkpoint ${String(r.toCheckpoint)}`}, restored{' '}
             {phaseLabels[r.restoredPhase]}

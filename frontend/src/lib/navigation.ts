@@ -482,6 +482,12 @@ export interface LinkProps extends AnchorProps {
   activeOptions?: ActiveOptions
   activeProps?: StateProps
   inactiveProps?: StateProps
+  /**
+   * FR-584: a link is `aria-current="page"` only when it points at this exact page (same path, and its hash if it has
+   * one), so a page has one current link. Navigation that marks a section for its nested pages opts in here to follow
+   * the (prefix) active state instead. `activeProps` styling always follows the active state.
+   */
+  currentOnPrefix?: boolean
 }
 
 /** TanStack-compatible `<Link>` over `next/link` (client navigation, prefetch, modified clicks handled by the browser). */
@@ -496,6 +502,7 @@ export function Link({
   activeOptions,
   activeProps,
   inactiveProps,
+  currentOnPrefix = false,
   className,
   onClick,
   ...rest
@@ -503,11 +510,16 @@ export function Link({
   const location = useLocation()
   const currentHash = useHash()
   const href = buildHref({ to, params, search, hash }, location)
-  const active = isActiveHref({ ...location, hash: currentHash }, href, activeOptions)
+  const here = { ...location, hash: currentHash }
+  const active = isActiveHref(here, href, activeOptions)
+  const current =
+    active &&
+    (currentOnPrefix ||
+      isActiveHref(here, href, { ...activeOptions, exact: true, includeHash: activeOptions?.includeHash ?? href.includes('#') }))
   const stateProps = active ? activeProps : inactiveProps
   const classes = [className, stateProps?.className].filter(Boolean).join(' ')
   const props = {
-    'aria-current': active ? 'page' : undefined,
+    'aria-current': current ? 'page' : undefined,
     'data-status': active ? 'active' : undefined,
     ...rest,
     ...stateProps,

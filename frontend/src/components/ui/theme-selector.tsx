@@ -27,8 +27,8 @@ export function ThemeSelector({ className, compact = false, label = 'Theme' }: {
             key={option.value}
             title={compact ? option.label : undefined}
             className={cn(
-              'relative inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors',
-              'hover:text-foreground has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs',
+              'relative inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent px-2 text-sm text-muted-foreground transition-colors',
+              'hover:text-foreground has-checked:border-border has-checked:bg-background has-checked:text-foreground',
               'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
             )}
           >

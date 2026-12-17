@@ -76,7 +76,7 @@ function SecretValueForm({ projectId, secret, onDone }: { projectId: string; sec
     <form
       noValidate
       aria-label={secret ? `${secret.hasValue ? 'Replace' : 'Set'} the value of ${secret.name}` : 'Add a secret'}
-      className="flex flex-col gap-3 rounded-lg border border-border p-3"
+      className="flex flex-col gap-3 rounded-md border border-border p-3"
       onSubmit={(e) => {
         e.preventDefault()
         submit()
@@ -320,7 +320,7 @@ export function SecretsPanel({ projectId, access }: { projectId: string; access:
         {secrets.data.length === 0 ? (
           <p className="text-sm text-muted-foreground">This pack has no secrets yet.</p>
         ) : (
-          <ul aria-label="Pack secrets" className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
+          <ul aria-label="Pack secrets" className="flex flex-col divide-y divide-border/60 rounded-xl border border-border">
             {secrets.data.map((s) => (
               <SecretRow key={s.name} projectId={projectId} secret={s} owner={owner} />
             ))}

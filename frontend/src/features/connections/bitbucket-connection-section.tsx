@@ -18,7 +18,7 @@ import {
   useTestBitbucketConnection,
   type BitbucketConnection,
 } from '../bitbucket/bitbucket-api'
-import { BitbucketLogo } from '../bitbucket/bitbucket-logo'
+import { PlatformLogo } from './platform-logos'
 import { RelativeTime } from '../projects/relative-time'
 import { BitbucketTokenDialog } from './bitbucket-token-dialog'
 import { gitConnectionStatusLabels, gitConnectionStatusTones } from './gitlab-connection-section'
@@ -47,7 +47,7 @@ function ConnectionRow({
     <li aria-label={label} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1 text-sm">
         <span className="flex flex-wrap items-center gap-2">
-          <BitbucketLogo />
+          <PlatformLogo provider="bitbucket" />
           <span className="font-semibold break-words" data-testid="bitbucket-login">
             {c.login}
           </span>
@@ -177,7 +177,7 @@ export function BitbucketConnectionSection({
     body = <p className="text-sm text-muted-foreground">Not connected.</p>
   } else {
     body = (
-      <ul aria-label="Your Bitbucket connections" className="divide-y divide-border/60 rounded-lg border border-border/60">
+      <ul aria-label="Your Bitbucket connections" className="divide-y divide-border/60 rounded-md border border-border/60">
         {connections.data.map((c) => (
           <ConnectionRow
             key={c.id}
@@ -206,7 +206,7 @@ export function BitbucketConnectionSection({
             tabIndex={-1}
             className="flex items-center gap-2 text-lg outline-none"
           >
-            <BitbucketLogo className="size-5" />
+            <PlatformLogo provider="bitbucket" className="size-5" />
             Bitbucket
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">

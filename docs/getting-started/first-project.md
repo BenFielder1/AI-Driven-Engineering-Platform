@@ -34,7 +34,7 @@ This path reaches a completed run with no key, because every artefact is Markdow
 
 ## 4. A first engine project from an official pack (needs a real provider)
 
-An official pack's artefacts are JSON with schemas, and each stage's answer is checked against its schema. Fake's Markdown answers fail that check, so on Fake the first stage fails schema validation and the run doesn't complete. Use a provider with a key (Anthropic or OpenAI) or Ollama.
+An official pack's artefacts are JSON with schemas, and each stage's answer is checked against its schema. Fake's Markdown answers fail that check, so on Fake the first stage fails schema validation and the run doesn't complete. Use a provider with a key (Anthropic or OpenAI), or Ollama in local development.
 
 1. Select **New engine project**, choose **From an official pack**, pick a pack (for example **Impulse coaching**) and name it.
 2. Open **Settings, LLM** and choose the real provider.

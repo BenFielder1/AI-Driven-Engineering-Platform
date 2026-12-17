@@ -146,3 +146,17 @@ describe('FR-210 / FR-208: one h1 on the auth pages', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 })
+
+describe('FR-583: the auth card is a flat surface (§7.2)', () => {
+  it('FR583_auth_card_flat: /login has no glow and its card has a hairline border and no shadow', async () => {
+    const { container } = await renderRoute('/login?error=SIGN_IN_FAILED')
+    const heading = await screen.findByRole('heading', { level: 1 })
+
+    const card = heading.closest('.rounded-xl')
+    expect(card).not.toBeNull()
+    expect(card).toHaveClass('border', 'border-border')
+    expect(card?.className).not.toMatch(/shadow-/)
+    expect(container.querySelector('[data-testid="auth-glow"]')).toBeNull()
+    expect(container.innerHTML).not.toMatch(/blur-|bg-signal|gradient/)
+  })
+})

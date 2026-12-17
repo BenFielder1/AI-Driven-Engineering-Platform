@@ -86,7 +86,7 @@ export const faqs: readonly FaqItem[] = [
     id: 'llm-providers',
     question: 'Which LLM providers work?',
     answer: [
-      'Anthropic, OpenAI and Ollama. Choose the provider and model per project or per app, and override the model per agent.',
+      'Anthropic and OpenAI. Choose the provider and model per project or per app, and override the model per agent.',
       'Keys are your own connections or a system key an admin allows. Tevrin checks a key when you add it, stores it encrypted and never shows it again.',
     ],
     links: [docsLink('LLM providers guide', 'guides/llm-providers/')],

@@ -58,8 +58,9 @@ export function HomeTabs({ tabs, label, className }: { tabs: readonly HomeTab[];
               onKeyDown(event, i)
             }}
             className={cn(
-              'inline-flex min-h-9 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground',
-              i === selected && 'bg-background text-foreground shadow-sm',
+              'inline-flex min-h-9 items-center justify-center rounded-sm border border-transparent px-3 text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground',
+              // §7.2: the selected tab is marked by a hairline border and the page colour, not a shadow.
+              i === selected && 'border-border bg-background text-foreground',
             )}
           >
             {tab.label}

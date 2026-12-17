@@ -55,7 +55,7 @@ function Trace({ trace }: { trace: readonly RuleTraceEntry[] }) {
     return null
   }
   return (
-    <details className="rounded-lg border border-border p-3" open={trace.some((t) => t.error !== null)}>
+    <details className="rounded-md border border-border p-3" open={trace.some((t) => t.error !== null)}>
       <summary className="cursor-pointer font-medium">Formula trace ({plural(trace.length, 'step')})</summary>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left text-xs">
@@ -141,7 +141,7 @@ function TestResult({ result, definition }: { result: RuleTestResult; definition
       {result.output !== null && (
         <div>
           <p className="font-medium">Output</p>
-          <pre aria-label="Output" className="max-h-80 overflow-auto rounded-lg border border-border p-3 font-mono text-xs">
+          <pre aria-label="Output" className="max-h-80 overflow-auto rounded-md border border-border p-3 font-mono text-xs">
             {formatJson(result.output)}
           </pre>
         </div>

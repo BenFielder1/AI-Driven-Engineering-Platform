@@ -25,7 +25,7 @@ import {
   type GitLabConnection,
   type GitLabInstanceSummary,
 } from '../gitlab/gitlab-api'
-import { GitLabLogo } from '../gitlab/gitlab-logo'
+import { PlatformLogo } from './platform-logos'
 import { formatDateTime } from '../../lib/format'
 import { RelativeTime } from '../projects/relative-time'
 import { isPast } from './connection-format'
@@ -80,7 +80,7 @@ function ConnectionRow({
     <li aria-label={label} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1 text-sm">
         <span className="flex flex-wrap items-center gap-2">
-          <GitLabLogo />
+          <PlatformLogo provider="gitlab" />
           <span className="font-semibold break-words" data-testid="gitlab-login">
             {c.login}
           </span>
@@ -208,7 +208,7 @@ export function GitLabConnectionSection({
   }
 
   const renderRows = (list: readonly GitLabConnection[], instance: GitLabInstanceSummary | undefined, label: string) => (
-    <ul aria-label={label} className="divide-y divide-border/60 rounded-lg border border-border/60">
+    <ul aria-label={label} className="divide-y divide-border/60 rounded-md border border-border/60">
       {list.map((c) => (
         <ConnectionRow
           key={c.id}
@@ -270,7 +270,7 @@ export function GitLabConnectionSection({
             <section key={instance.id} aria-labelledby={titleId} className="flex flex-col gap-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <h4 id={titleId} className="flex flex-wrap items-center gap-2 font-semibold">
-                  <GitLabLogo />
+                  <PlatformLogo provider="gitlab" />
                   {instance.name}
                   <span className="font-normal text-muted-foreground">{gitlabHost(instance.baseUrl)}</span>
                 </h4>
@@ -324,7 +324,7 @@ export function GitLabConnectionSection({
     <section aria-labelledby="gitlab-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
       <div>
         <h3 id="gitlab-connection-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-lg outline-none">
-          <GitLabLogo className="size-5" />
+          <PlatformLogo provider="gitlab" className="size-5" />
           GitLab
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">

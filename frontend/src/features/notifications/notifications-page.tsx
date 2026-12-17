@@ -95,7 +95,7 @@ export function NotificationsPage({
         </EmptyState>
       )}
       {items.length > 0 && (
-        <ul aria-label="Notifications" className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
+        <ul aria-label="Notifications" className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
           {items.map((n) => (
             <NotificationItem key={n.id} notification={n} onMarkReadError={setActionError} />
           ))}

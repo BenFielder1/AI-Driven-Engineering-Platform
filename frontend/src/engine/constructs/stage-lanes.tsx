@@ -73,7 +73,7 @@ export function StageLanes({ runId, stage, labels }: { runId: string; stage: Sta
       {lanes.map((lane) => {
         const name = branchLabel(lane.branch)
         return (
-          <li key={lane.branch} aria-label={name} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border/60 p-3">
+          <li key={lane.branch} aria-label={name} className="flex min-w-0 flex-col gap-2 rounded-md border border-border/60 p-3">
             <p className="text-sm font-semibold">{name}</p>
             <ol className="flex flex-col gap-1 text-sm" aria-label={`Stages in ${name}`}>
               {lane.stages.map((s) => {

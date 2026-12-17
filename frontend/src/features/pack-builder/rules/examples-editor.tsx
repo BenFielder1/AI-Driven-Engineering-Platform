@@ -59,7 +59,7 @@ export function ExamplesEditor({
         {rows.map((row, i) => {
           const label = row.name.trim() || `example ${String(i + 1)}`
           return (
-            <li key={row.id} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+            <li key={row.id} className="flex flex-col gap-2 rounded-md border border-border p-3">
               {failing.has(row.name.trim()) && <p className="text-sm font-medium text-destructive">The rule doesn’t give these findings now.</p>}
               <TextField
                 id={exampleNameId(idPrefix, i)}

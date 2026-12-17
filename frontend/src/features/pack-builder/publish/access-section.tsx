@@ -95,7 +95,7 @@ export function AccessSection({ projectId }: { projectId: string }) {
     body = <p className="text-sm text-muted-foreground">No app has requested access yet.</p>
   } else {
     body = (
-      <ul aria-label="Apps with access" className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
+      <ul aria-label="Apps with access" className="flex flex-col divide-y divide-border/60 rounded-xl border border-border">
         {apps.data.map((app) => (
           <AccessRow
             key={app.appId}

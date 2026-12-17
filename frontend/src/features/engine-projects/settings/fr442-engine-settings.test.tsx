@@ -34,7 +34,7 @@ describe('FR-442: engine project settings', () => {
       ['Notifications', `/engine/${project.id}/settings/notifications`],
       ['Danger zone', `/engine/${project.id}/settings/danger`],
     ])
-    expect(within(nav).getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'true')
     expect(await screen.findByLabelText('Name')).toHaveValue('Morning runs')
     expect(screen.getByLabelText('Description (optional)')).toHaveValue('Training plans.')
     expect(screen.getByText('Impulse coaching (official)')).toBeInTheDocument()

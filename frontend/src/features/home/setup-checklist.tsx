@@ -75,7 +75,7 @@ export function SetupChecklist({ user }: { user: User }) {
                 data-done={item.done || undefined}
                 data-highlighted={highlighted || undefined}
                 className={cn(
-                  'flex flex-wrap items-center gap-3 rounded-lg border border-border p-3',
+                  'flex flex-wrap items-center gap-3 rounded-md border border-border p-3',
                   highlighted && 'border-primary bg-primary/10',
                 )}
               >
