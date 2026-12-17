@@ -1,0 +1,10 @@
+data: {"id":"cmpl-2","object":"chat.completion.chunk","created":1765900000,"model":"mistral-large-4-0","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"cmpl-2","object":"chat.completion.chunk","created":1765900000,"model":"mistral-large-4-0","choices":[{"index":0,"delta":{"content":"Listing."},"finish_reason":null}]}
+
+data: {"id":"cmpl-2","object":"chat.completion.chunk","created":1765900000,"model":"mistral-large-4-0","choices":[{"index":0,"delta":{"tool_calls":[{"id":"D681PevKs","type":"function","index":0,"function":{"name":"list_files","arguments":"{\"path\": \".\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"cmpl-2","object":"chat.completion.chunk","created":1765900000,"model":"mistral-large-4-0","choices":[{"index":0,"delta":{"content":""},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":200,"completion_tokens":12,"total_tokens":212,"prompt_tokens_details":{"cached_tokens":0}}}
+
+data: [DONE]
+

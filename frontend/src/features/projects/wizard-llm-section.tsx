@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Controller, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form'
+import { Controller, useWatch, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form'
 
 import { Alert } from '../../components/ui/alert'
 import { SelectField } from '../../components/ui/select-field'
@@ -12,7 +12,7 @@ import type { LlmProviderOption } from '../connections/connections-api'
 import { agentKeys, agentLabels, llmProviderLabels } from './labels'
 import { ModelPicker } from './model-picker'
 import { wizardAgentModelFields, type WizardValues } from './schemas'
-import { llmFieldIds, providerReasonText, showsConnectionPicker } from './wizard-llm'
+import { llmFieldIds, modelsConnectionId, providerReasonText, showsConnectionPicker } from './wizard-llm'
 
 /**
  * FR-159 wizard Configuration step, "AI model": the providers enabled on this server (ones the user can't use yet are
@@ -40,6 +40,10 @@ export function WizardLlmSection({
 }) {
   const agentErrors = agentKeys.some((a) => errors[wizardAgentModelFields[a]])
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const credentialId = useWatch({ control, name: 'llmCredentialId' })
+  const chosen = providers.data?.find((p) => p.provider === provider)
+  // FR-603: the pickers list the models the chosen connection's key can use (else the provider's catalog).
+  const connectionId = chosen ? modelsConnectionId(chosen, credentialId) : null
 
   return (
     <section aria-labelledby="project-llm-title" className="flex flex-col gap-4 rounded-xl border border-border/60 p-4">
@@ -53,6 +57,7 @@ export function WizardLlmSection({
       {providers.isSuccess && (
         <LlmChoice
           options={providers.data}
+          connectionId={connectionId}
           control={control}
           register={register}
           errors={errors}
@@ -84,7 +89,9 @@ export function WizardLlmSection({
                       ref={f.ref}
                       id={llmFieldIds[field]}
                       label={agentLabels[agent]}
-                      catalog={providers.data.find((p) => p.provider === provider)?.catalog ?? []}
+                      catalog={chosen?.catalog ?? []}
+                      connectionId={connectionId}
+                      showListStatus={false}
                       value={f.value}
                       onChange={f.onChange}
                       onBlur={f.onBlur}
@@ -104,6 +111,7 @@ export function WizardLlmSection({
 
 function LlmChoice({
   options,
+  connectionId,
   control,
   register,
   errors,
@@ -112,6 +120,7 @@ function LlmChoice({
   onAddConnection,
 }: {
   options: LlmProviderOption[]
+  connectionId: string | null
   control: Control<WizardValues>
   register: UseFormRegister<WizardValues>
   errors: FieldErrors<WizardValues>
@@ -235,8 +244,13 @@ function LlmChoice({
               ref={field.ref}
               id={llmFieldIds.llmDefaultModel}
               label="Default model"
-              hint={`Every agent uses it unless you pick another under Advanced. ${llmProviderLabels[chosen.provider]}'s system default is ${chosen.defaultModel}.`}
+              hint={
+                chosen.defaultModel
+                  ? `Every agent uses it unless you pick another under Advanced. ${llmProviderLabels[chosen.provider]}'s system default is ${chosen.defaultModel}.`
+                  : 'Every agent uses it unless you pick another under Advanced. Search the models your key can use.'
+              }
               catalog={chosen.catalog}
+              connectionId={connectionId}
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}

@@ -171,7 +171,7 @@ function LlmProvidersSection() {
             headingLevel={3}
             bare
             title="No LLM keys yet"
-            description="Add an Anthropic or OpenAI key, then bind it to a project you own in its Settings → LLM."
+            description="Add a key for Anthropic, OpenAI, Gemini, Grok (xAI), Mistral or OpenRouter, then bind it to a project you own in its Settings → LLM."
           />
         ) : (
           <ul aria-label="Your LLM keys" className="divide-y divide-border/60 rounded-md border border-border/60">

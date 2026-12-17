@@ -69,7 +69,7 @@ export function checklist(
     {
       key: 'llm',
       label: 'Add an AI provider',
-      description: 'Add an Anthropic or OpenAI key for the agents to use.',
+      description: 'Add a key for Anthropic, OpenAI, Gemini, Grok, Mistral or OpenRouter for the agents to use.',
       href: '/settings/connections',
       actionLabel: 'Go to Connections',
       optional: false,

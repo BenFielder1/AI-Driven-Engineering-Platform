@@ -67,7 +67,8 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
     expect(anthropic).toHaveAccessibleDescription('Needs a connection: add your Anthropic API key in Connections to use it.')
     expect(within(section).getByRole('radio', { name: 'OpenAI' })).toBeDisabled()
     const links = within(section).getAllByRole('link', { name: 'Add a connection' })
-    expect(links).toHaveLength(2)
+    // FR-598: the six hosted providers each need a connection.
+    expect(links).toHaveLength(6)
     expect(links[0]).toHaveAttribute('href', '/settings/connections')
     expect(links[0]).toHaveAccessibleDescription('Needs a connection: add your Anthropic API key in Connections to use it.')
 
@@ -101,11 +102,14 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
       'Work key (••••a1b2)',
       'Old key (••••1111)',
     ])
-    const model = within(section).getByLabelText('Default model')
+    const model = within(section).getByRole('combobox', { name: 'Default model' })
     expect(model).toHaveValue('claude-opus-5-5')
-    expect(within(model).getByRole('option', { name: 'Claude Opus 5.5 · max output 128,000 tokens (recommended)' })).toBeInTheDocument()
-    expect(within(model).getByRole('option', { name: 'Claude Haiku 4.5 · max output 64,000 tokens' })).toBeInTheDocument()
-    expect(within(model).getByRole('option', { name: 'Other model id…' })).toBeInTheDocument()
+    // FR-603: the picker lists what the chosen connection's key can use, with prices.
+    await user.click(within(section).getByRole('button', { name: 'Show the Default model models' }))
+    const list = within(section).getByRole('listbox', { name: 'Default model models' })
+    expect(within(list).getByRole('option', { name: /^Claude Opus 5\.5 \(recommended\), claude-opus-5-5, 1M context · \$4\.00 in/ })).toBeInTheDocument()
+    expect(within(list).queryByRole('option', { name: /^Claude Haiku 4\.5/ })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
 
     await next(user)
     await stepHeading(/Step 7 of 8: Deployment/)
@@ -172,22 +176,23 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
     await user.click(within(section).getByRole('radio', { name: 'Fake (testing)' }))
     expect(within(section).getByLabelText('Default model')).toHaveValue('fake-1')
 
-    // "Other model id…" with nothing typed fails validation.
-    await user.selectOptions(within(section).getByLabelText('Default model'), 'Other model id…')
-    const other = within(section).getByLabelText('Default model: model id')
-    await user.clear(other)
+    // An empty model fails validation; any id can be typed.
+    const model = within(section).getByRole('combobox', { name: 'Default model' })
+    await user.clear(model)
     await next(user)
     expect(await screen.findAllByText('Choose the default model, or enter its id.')).not.toHaveLength(0)
     expect(screen.getByRole('heading', { level: 2, name: /Step 6 of 8/ })).toBeInTheDocument()
-    await user.type(within(section).getByLabelText('Default model: model id'), 'fake-2-preview')
+    await user.type(model, 'fake-2-preview')
 
     // Per-agent overrides sit in a collapsed "Advanced" area.
     const advanced = within(section).getByText('Advanced: model per agent (optional)')
     expect(advanced.closest('details')).not.toHaveAttribute('open')
     await user.click(advanced)
-    const codeGen = within(section).getByLabelText('Code generator')
+    const codeGen = within(section).getByRole('combobox', { name: 'Code generator' })
     expect(codeGen).toHaveValue('')
-    await user.selectOptions(codeGen, 'Fake (offline) · max output 128,000 tokens')
+    await user.click(codeGen)
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    expect(codeGen).toHaveValue('fake-1')
 
     await createFromConfiguration(user)
     expect(await screen.findByRole('heading', { level: 1, name: 'Inventory tracker' })).toBeInTheDocument()
@@ -202,7 +207,14 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
     disableLlmProviders('ollama', 'fake')
     const { user, section } = await toConfiguration()
 
-    expect(within(section).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['anthropic', 'openai'])
+    expect(within(section).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual([
+      'anthropic',
+      'openai',
+      'gemini',
+      'xai',
+      'mistral',
+      'openrouter',
+    ])
     for (const radio of within(section).getAllByRole('radio')) {
       expect(radio).toBeDisabled()
       expect(radio).not.toBeChecked()

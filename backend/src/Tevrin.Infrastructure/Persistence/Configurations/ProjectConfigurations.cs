@@ -226,7 +226,7 @@ internal sealed class LlmCredentialConfiguration : IEntityTypeConfiguration<LlmC
     public void Configure(EntityTypeBuilder<LlmCredential> builder)
     {
         builder.ToTable("llm_credentials", t => t.HasCheckConstraint(
-            "ck_llm_credentials_provider", "provider IN ('anthropic', 'openai')"));
+            "ck_llm_credentials_provider", "provider IN ('anthropic', 'openai', 'gemini', 'xai', 'mistral', 'openrouter')"));
         builder.HasKey(c => c.Id);
         builder.Property(c => c.Id).ValueGeneratedNever();
         builder.Property(c => c.Provider).IsRequired();

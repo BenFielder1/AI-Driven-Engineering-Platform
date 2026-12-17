@@ -5,6 +5,7 @@ import { appsDb, ownApp, type StoredApp } from './apps'
 import { antiforgeryFailure, currentUser, unauthenticated } from './auth'
 import { connectionsDb } from './connections'
 import { isLlmProviderEnabled, llmProviderUnavailable } from './llm'
+import { keyedProviders } from '../../features/projects/llm-provider-labels'
 import { problem } from './problem'
 
 type Binding = Schemas['AppLlmBindingDto']
@@ -16,7 +17,7 @@ type LlmProvider = Schemas['LlmProvider']
  * the binding; a provider turned off on this server is 400 LLM_PROVIDER_UNAVAILABLE.
  */
 
-const keyed = (p: LlmProvider) => p === 'anthropic' || p === 'openai'
+const keyed = (p: LlmProvider) => keyedProviders.some((k) => k === p)
 
 const invalid = (field: string, message: string) => problem(400, 'VALIDATION', 'One or more validation errors occurred.', { errors: { [field]: [message] } })
 

@@ -14,8 +14,12 @@ public sealed record LlmToolCall(string Id, string Name, string ArgumentsJson);
 /// <summary>The result sent back for <see cref="CallId"/>: text for the model, and whether the call failed.</summary>
 public sealed record LlmToolResult(string CallId, string Content, bool IsError);
 
-/// <summary>One completed model turn of a tool loop: what the model said, the calls it made and their results.</summary>
-public sealed record LlmToolExchange(string AssistantText, IReadOnlyList<LlmToolCall> Calls, IReadOnlyList<LlmToolResult> Results);
+/// <summary>
+/// One completed model turn of a tool loop: what the model said, the calls it made and their results.
+/// <see cref="ProviderItems"/> (FR-598) is the provider's own record of the turn (<see cref="LlmToolTurn.ProviderItems"/>),
+/// sent back unchanged on later turns; <c>null</c> when the provider needs none or the turn was restored from storage.
+/// </summary>
+public sealed record LlmToolExchange(string AssistantText, IReadOnlyList<LlmToolCall> Calls, IReadOnlyList<LlmToolResult> Results, string? ProviderItems = null);
 
 /// <summary>
 /// A tool-use request: the plain <see cref="Request"/> (system prompt, first messages, model, key), the tools, and the
@@ -39,8 +43,21 @@ public sealed class LlmToolRequest
     public override string ToString() => $"LlmToolRequest {{ {Request}, Tools = {Tools.Count}, Exchanges = {Exchanges.Count}, ForceFinalAnswer = {ForceFinalAnswer}, TrailingMessages = {TrailingMessages.Count} }}";
 }
 
-/// <summary>A model turn: its text, the tool calls it wants (none: this is the final answer), tokens and stop reason.</summary>
-public sealed record LlmToolTurn(string Text, IReadOnlyList<LlmToolCall> Calls, int InputTokens, int OutputTokens, string StopReason);
+/// <summary>
+/// A model turn: its text, the tool calls it wants (none: this is the final answer), tokens and stop reason.
+/// <see cref="InputTokens"/> counts every input token; <see cref="CachedInputTokens"/> and <see cref="CacheWriteTokens"/>
+/// are the parts read from and written to the prompt cache (FR-598). <see cref="ProviderItems"/>: JSON the provider needs
+/// back unchanged on the next turn of the loop (OpenAI and xAI reasoning items, Gemini's parts with thought signatures,
+/// OpenRouter's reasoning details), else <c>null</c>.
+/// </summary>
+public sealed record LlmToolTurn(string Text, IReadOnlyList<LlmToolCall> Calls, int InputTokens, int OutputTokens, string StopReason)
+{
+    public int CachedInputTokens { get; init; }
+
+    public int CacheWriteTokens { get; init; }
+
+    public string? ProviderItems { get; init; }
+}
 
 /// <summary>
 /// The optional tool-use side of a provider (FR-71): Anthropic Messages <c>tools</c>/<c>tool_use</c>/<c>tool_result</c>,
@@ -309,12 +326,12 @@ public static class LlmToolLoop
         }
 
         var exchanges = new List<LlmToolExchange>(resume?.Exchanges ?? []);
-        int input = 0, output = 0;
+        int input = 0, output = 0, cached = 0, written = 0;
         var first = 1;
         if (resume is not null)
         {
             // FR-359: the rest of the stopped turn's calls (a later destructive one stops the loop again), then a new turn.
-            await RunCallsAsync(tools, resume.Current.AssistantText, resume.Current.Calls, [.. resume.Current.Results], exchanges, resume.Turn, new LlmTurnTokens(0, 0), cancellationToken);
+            await RunCallsAsync(tools, resume.Current.AssistantText, resume.Current.Calls, [.. resume.Current.Results], exchanges, resume.Turn, new LlmTurnTokens(0, 0), cancellationToken, resume.Current.ProviderItems);
             first = resume.Turn + 1;
         }
 
@@ -326,6 +343,8 @@ public static class LlmToolLoop
                 cancellationToken);
             input += answer.InputTokens;
             output += answer.OutputTokens;
+            cached += answer.CachedInputTokens;
+            written += answer.CacheWriteTokens;
             if (answer.Calls.Count == 0 || force)
             {
                 var text = answer.Text;
@@ -352,13 +371,15 @@ public static class LlmToolLoop
                         cancellationToken);
                     input += next.InputTokens;
                     output += next.OutputTokens;
+                    cached += next.CachedInputTokens;
+                    written += next.CacheWriteTokens;
                     turn++;
                     text = JoinContinuation(text, next.Text);
                     stopReason = next.StopReason;
                 }
 
                 return new LlmToolLoopResult(
-                    new LlmCompletion(text, input, output, stopReason),
+                    new LlmCompletion(text, input, output, stopReason) { CachedInputTokens = cached, CacheWriteTokens = written },
                     turn,
                     IsLengthStop(stopReason) ? [OutputTruncatedWarning] : [],
                     continuations);
@@ -369,7 +390,7 @@ public static class LlmToolLoop
                 throw new LlmToolLoopStoppedException("The tool loop was stopped between turns.", new LlmTurnTokens(input, output));
             }
 
-            await RunCallsAsync(tools, answer.Text, answer.Calls, new List<LlmToolResult>(answer.Calls.Count), exchanges, turn, new LlmTurnTokens(input, output), cancellationToken);
+            await RunCallsAsync(tools, answer.Text, answer.Calls, new List<LlmToolResult>(answer.Calls.Count), exchanges, turn, new LlmTurnTokens(input, output), cancellationToken, answer.ProviderItems);
         }
     }
 
@@ -385,7 +406,8 @@ public static class LlmToolLoop
         List<LlmToolExchange> exchanges,
         int turn,
         LlmTurnTokens tokens,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? providerItems = null)
     {
         for (var i = results.Count; i < calls.Count; i++)
         {
@@ -397,13 +419,13 @@ public static class LlmToolLoop
             {
                 throw new LlmToolLoopSuspendedException(
                     "The tool loop stopped at a call that waits on approval.",
-                    new LlmToolLoopSnapshot([.. exchanges], new LlmToolExchange(text, calls, [.. results]), turn),
+                    new LlmToolLoopSnapshot([.. exchanges], new LlmToolExchange(text, calls, [.. results], providerItems), turn),
                     tokens,
                     ex);
             }
         }
 
-        exchanges.Add(new LlmToolExchange(text, calls, results));
+        exchanges.Add(new LlmToolExchange(text, calls, results, providerItems));
     }
 
     /// <summary>Whether a provider stopped because the output cap was reached (Anthropic <c>max_tokens</c>; OpenAI and
@@ -459,6 +481,8 @@ public static class LlmToolLoop
                     ContextTokens = request.ContextTokens,
                     Agent = request.Agent,
                     ApiKey = request.ApiKey,
+                    CacheKey = request.CacheKey,
+                    SystemParts = request.SystemParts,
                 },
                 cancellationToken);
             turns++;
@@ -466,7 +490,11 @@ public static class LlmToolLoop
                 JoinContinuation(completion.Text, next.Text),
                 completion.InputTokens + next.InputTokens,
                 completion.OutputTokens + next.OutputTokens,
-                next.StopReason);
+                next.StopReason)
+            {
+                CachedInputTokens = completion.CachedInputTokens + next.CachedInputTokens,
+                CacheWriteTokens = completion.CacheWriteTokens + next.CacheWriteTokens,
+            };
         }
 
         return new LlmToolLoopResult(completion, turns, IsLengthStop(completion.StopReason) ? [.. warnings, OutputTruncatedWarning] : warnings, continuations);
@@ -542,6 +570,8 @@ public static class LlmToolLoop
             ContextTokens = request.ContextTokens,
             Agent = request.Agent,
             ApiKey = request.ApiKey,
+            CacheKey = request.CacheKey,
+            SystemParts = request.SystemParts,
         };
     }
 }

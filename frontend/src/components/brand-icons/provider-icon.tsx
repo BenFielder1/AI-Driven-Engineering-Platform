@@ -1,16 +1,17 @@
-import { Bell, Braces, ChartLine, FlaskConical, KeyRound, Mail, MessageSquare, Sparkles, Users, Webhook, type LucideIcon } from 'lucide-react'
+import { Bell, Bot, Braces, ChartLine, FlaskConical, KeyRound, Mail, MessageSquare, Sparkles, Users, Webhook, type LucideIcon } from 'lucide-react'
 
 import { cn } from '../../lib/utils'
 import { brandIcons, type BrandIconSlug } from './brand-icon-paths'
 
 /**
- * FR-594: neutral icons for brands without a usable official mark (Simple Icons doesn't carry OpenAI, Slack or
- * Microsoft Teams, at their owners' request), and for things that aren't brands. Never a lookalike logo.
+ * FR-594: neutral icons for brands without a usable official mark (Simple Icons doesn't carry OpenAI, xAI, Slack or
+ * Microsoft Teams), and for things that aren't brands. Never a lookalike logo.
  */
-export type NeutralIcon = 'openai' | 'slack' | 'teams' | 'email' | 'webhook' | 'in-app' | 'market' | 'api' | 'oauth' | 'fake'
+export type NeutralIcon = 'openai' | 'xai' | 'slack' | 'teams' | 'email' | 'webhook' | 'in-app' | 'market' | 'api' | 'oauth' | 'fake'
 
 const neutralIcons: Record<NeutralIcon, LucideIcon> = {
   openai: Sparkles,
+  xai: Bot,
   slack: MessageSquare,
   teams: Users,
   email: Mail,
@@ -42,10 +43,14 @@ export function ProviderIcon({ icon, className }: { icon: ProviderIconSpec; clas
   )
 }
 
-/** The mark for an LLM provider the app offers (`LlmProvider`); OpenAI has no usable official mark. */
+/** The mark for an LLM provider the app offers (`LlmProvider`, FR-598); OpenAI and xAI have no usable official mark. */
 export const llmProviderIcons = {
   anthropic: { brand: 'anthropic' },
   openai: { generic: 'openai' },
+  gemini: { brand: 'gemini' },
+  xai: { generic: 'xai' },
+  mistral: { brand: 'mistral' },
+  openrouter: { brand: 'openrouter' },
   ollama: { brand: 'ollama' },
   fake: { generic: 'fake' },
 } as const satisfies Record<string, ProviderIconSpec>

@@ -231,19 +231,14 @@ public sealed partial class ProjectCreator(
 
         if (choice is null)
         {
-            var chosen = llm.DefaultForNewProject([.. connections.Select(c => c.Provider)]);
-            if (chosen.IsFailure)
+            var defaulted = ProjectSettingsRules.DefaultedLlm(llm.DefaultForNewProject([.. connections.Select(c => c.Provider)]), llm.DefaultModel);
+            if (defaulted.IsFailure)
             {
-                return Result.Failure<LlmPlan>(chosen.Error!);
+                return Result.Failure<LlmPlan>(defaulted.Error!);
             }
 
-            var provider = chosen.Value;
-            return Result.Success(new LlmPlan(
-                provider,
-                llm.DefaultModel(provider),
-                llm.DefaultAgentModels(provider),
-                NeedsBinding(provider) ? NewestConnection(provider) : null,
-                Defaulted: true));
+            var (provider, model) = defaulted.Value;
+            return Result.Success(new LlmPlan(provider, model, llm.DefaultAgentModels(provider), NeedsBinding(provider) ? NewestConnection(provider) : null, Defaulted: true));
         }
 
         var enabled = LlmProviderRules.IsEnabled(choice.Provider, llm.IsEnabled(choice.Provider));

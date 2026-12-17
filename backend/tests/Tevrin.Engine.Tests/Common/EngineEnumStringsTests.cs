@@ -32,7 +32,7 @@ public class EngineEnumStringsTests
         Assert.Equal(["queued", "running", "succeeded", "failed", "dead", "cancelled", "retried"], EnumStrings.Values<JobStatus>());
         Assert.Equal(["pending", "approved", "rejected", "cancelled"], EnumStrings.Values<GateStatus>());
         Assert.Equal(["strict", "advisory", "autonomous"], EnumStrings.Values<ApprovalMode>());
-        Assert.Equal(["anthropic", "openai", "ollama", "fake"], EnumStrings.Values<LlmProvider>());
+        Assert.Equal(["anthropic", "openai", "ollama", "fake", "gemini", "xai", "mistral", "openrouter"], EnumStrings.Values<LlmProvider>());
     }
 
     private static void RoundTrip<TEnum>()

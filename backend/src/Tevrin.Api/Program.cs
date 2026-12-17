@@ -136,6 +136,9 @@ builder.Services.AddScoped<DeadLetterService>();
 // GitLab instances, sign-in and connect, connections and the repo picker (FR-130–FR-132).
 builder.Services.AddGitLab();
 
+// FR-603: the models a connection's key can use, kept an hour per connection.
+builder.Services.AddLlmConnectionModels();
+
 // Bitbucket consumer, sign-in and connect, connections and the repo picker (FR-133–FR-135).
 builder.Services.AddBitbucket();
 

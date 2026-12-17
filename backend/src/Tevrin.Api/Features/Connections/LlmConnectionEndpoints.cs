@@ -38,7 +38,7 @@ public static partial class LlmConnectionEndpoints
 
         group.MapPost("/", CreateLlmConnection)
             .WithName("CreateLlmConnection")
-            .WithSummary("Add an Anthropic or OpenAI key. It is checked with the provider first: 400 CREDENTIAL_INVALID if rejected (nothing saved), 502 UPSTREAM_ERROR if the provider can't be reached. Browser session only.")
+            .WithSummary("Add a key for a hosted provider (anthropic, openai, gemini, xai, mistral, openrouter). It is checked with the provider first: 400 CREDENTIAL_INVALID if rejected (nothing saved), 502 UPSTREAM_ERROR if the provider can't be reached. Browser session only.")
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
             .Produces<LlmCredentialDto>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
@@ -71,6 +71,7 @@ public static partial class LlmConnectionEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status502BadGateway);
 
+        LlmConnectionModelEndpoints.Map(group);
         return app;
     }
 

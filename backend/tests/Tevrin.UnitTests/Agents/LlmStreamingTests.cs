@@ -10,10 +10,10 @@ using Tevrin.Engine.Runtime.Llm;
 namespace Tevrin.UnitTests.Agents;
 
 /// <summary>
-/// FR-161: each HTTP provider streams (Anthropic and OpenAI Server-Sent Events, Ollama NDJSON) and assembles the same reply
-/// as before: text, tool calls (arguments split anywhere, parsed as JSON), usage and stop reason. Stalls (idle timeout), the
-/// whole-call timeout and streams that end early are transient provider failures; cancellation aborts the stream. Only
-/// scripted stub streams; no test reaches a real provider (CLAUDE.md rule 10).
+/// FR-161: each HTTP provider streams (Anthropic and Chat Completions SSE, Ollama NDJSON; Responses and Gemini are in
+/// <c>Llm/LlmProviderContractTests</c>) and assembles the same reply as before: text, tool calls (arguments split anywhere,
+/// parsed as JSON), usage and stop reason. Stalls (idle timeout), the whole-call timeout and streams that end early are
+/// transient provider failures; cancellation aborts the stream. Only stub streams; no test reaches a real provider (rule 10).
 /// </summary>
 public sealed class LlmStreamingTests
 {
@@ -279,10 +279,10 @@ public sealed class LlmStreamingTests
         Assert.Null(probe.LatencyMs(TimeProvider.System.GetTimestamp()));
     }
 
-    // ------------------------------------------------------------------ OpenAI (SSE)
+    // ------------------------------------------------------------------ Chat Completions (SSE): Mistral, OpenRouter (FR-601)
 
     [Fact]
-    public async Task FR161_OpenAI_streams_text_and_takes_usage_from_the_final_chunk()
+    public async Task FR161_ChatCompletions_streams_text_and_takes_usage_from_the_final_chunk()
     {
         var handler = new StreamHandler(_ => StreamScript.Sse(Chunks(Sse(
             """{"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","content":"","refusal":null},"finish_reason":null}],"usage":null}""",
@@ -291,19 +291,19 @@ public sealed class LlmStreamingTests
             """{"id":"c1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":null}""",
             """{"id":"c1","object":"chat.completion.chunk","choices":[],"usage":{"prompt_tokens":21,"completion_tokens":5,"total_tokens":26}}""",
             "[DONE]"), 11)));
-        var provider = new OpenAiLlmProvider(new HttpClient(handler), Options());
+        var provider = new MistralLlmProvider(new HttpClient(handler), Options());
 
         var completion = await provider.CompleteAsync(Request(), Ct);
 
         Assert.Equal(new LlmCompletion("Hi there", 21, 5, "stop"), completion);
         var body = JsonDocument.Parse(Assert.Single(handler.Bodies)).RootElement;
         Assert.True(body.GetProperty("stream").GetBoolean());
-        Assert.True(body.GetProperty("stream_options").GetProperty("include_usage").GetBoolean());
-        Assert.Equal(1234, body.GetProperty("max_completion_tokens").GetInt32());
+        Assert.False(body.TryGetProperty("stream_options", out _));
+        Assert.Equal(1234, body.GetProperty("max_tokens").GetInt32());
     }
 
     [Fact]
-    public async Task FR161_OpenAI_tool_call_deltas_by_index_are_assembled_with_arguments_split_mid_token()
+    public async Task FR161_ChatCompletions_tool_call_deltas_by_index_are_assembled_with_arguments_split_mid_token()
     {
         var handler = new StreamHandler(_ => StreamScript.Sse(Sse(
             """{"choices":[{"index":0,"delta":{"role":"assistant","content":null,"tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"search_code","arguments":""}}]},"finish_reason":null}]}""",
@@ -315,7 +315,7 @@ public sealed class LlmStreamingTests
             """{"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}""",
             """{"choices":[],"usage":{"prompt_tokens":40,"completion_tokens":9}}""",
             "[DONE]")));
-        var provider = new OpenAiLlmProvider(new HttpClient(handler), Options());
+        var provider = new MistralLlmProvider(new HttpClient(handler), Options());
 
         var turn = await provider.CompleteTurnAsync(ToolRequest(), Ct);
 
@@ -326,7 +326,7 @@ public sealed class LlmStreamingTests
     }
 
     [Fact]
-    public async Task FR161_OpenAI_length_stop_is_reported()
+    public async Task FR161_ChatCompletions_length_stop_is_reported()
     {
         var handler = new StreamHandler(_ => StreamScript.Sse(Sse(
             """{"choices":[{"index":0,"delta":{"role":"assistant","content":"First half,"},"finish_reason":null}]}""",
@@ -334,63 +334,63 @@ public sealed class LlmStreamingTests
             """{"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5}}""",
             "[DONE]")));
 
-        var completion = await new OpenAiLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct);
+        var completion = await new MistralLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct);
 
         Assert.Equal(new LlmCompletion("First half,", 10, 5, "length"), completion);
     }
 
     [Fact]
-    public async Task FR161_OpenAI_stream_ending_without_a_finish_reason_is_a_transient_failure()
+    public async Task FR161_ChatCompletions_stream_ending_without_a_finish_reason_is_a_transient_failure()
     {
         var handler = new StreamHandler(_ => StreamScript.Sse(Sse(
             """{"choices":[{"index":0,"delta":{"role":"assistant","content":"Half"},"finish_reason":null}]}""")));
 
-        var ex = await Assert.ThrowsAsync<LlmProviderException>(() => new OpenAiLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct));
+        var ex = await Assert.ThrowsAsync<LlmProviderException>(() => new MistralLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct));
 
         Assert.True(ex.Transient);
     }
 
     [Fact]
-    public async Task FR161_OpenAI_stream_dropping_after_finish_reason_without_usage_or_DONE_is_a_transient_failure()
+    public async Task FR161_ChatCompletions_stream_dropping_after_finish_reason_without_usage_or_DONE_is_a_transient_failure()
     {
         var handler = new StreamHandler(_ => StreamScript.Sse(Sse(
             """{"choices":[{"index":0,"delta":{"role":"assistant","content":"Whole answer"},"finish_reason":null}]}""",
             """{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}""")));
 
-        var ex = await Assert.ThrowsAsync<LlmProviderException>(() => new OpenAiLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct));
+        var ex = await Assert.ThrowsAsync<LlmProviderException>(() => new MistralLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct));
 
         Assert.True(ex.Transient);
         Assert.Contains("ended before the reply was complete", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task FR161_OpenAI_finish_reason_then_the_usage_chunk_is_complete_even_if_DONE_never_arrives()
+    public async Task FR161_ChatCompletions_finish_reason_then_the_usage_chunk_is_complete_even_if_DONE_never_arrives()
     {
         var handler = new StreamHandler(_ => StreamScript.Sse(Sse(
             """{"choices":[{"index":0,"delta":{"role":"assistant","content":"Done"},"finish_reason":null}]}""",
             """{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}""",
             """{"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":2}}""")));
 
-        var completion = await new OpenAiLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct);
+        var completion = await new MistralLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct);
 
         Assert.Equal(new LlmCompletion("Done", 7, 2, "stop"), completion);
     }
 
     [Fact]
-    public async Task FR161_OpenAI_error_chunk_mid_stream_is_a_transient_failure()
+    public async Task FR161_ChatCompletions_error_chunk_mid_stream_is_a_transient_failure()
     {
         var handler = new StreamHandler(_ => StreamScript.Sse(Sse(
             """{"choices":[{"index":0,"delta":{"role":"assistant","content":"Half"},"finish_reason":null}]}""",
             """{"error":{"message":"The server had an error while processing your request.","type":"server_error"}}""")));
 
-        var ex = await Assert.ThrowsAsync<LlmProviderException>(() => new OpenAiLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct));
+        var ex = await Assert.ThrowsAsync<LlmProviderException>(() => new MistralLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct));
 
         Assert.True(ex.Transient);
         Assert.Contains("The server had an error", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task FR161_OpenAI_streamed_refusal_is_a_permanent_failure()
+    public async Task FR161_ChatCompletions_streamed_refusal_is_a_permanent_failure()
     {
         var handler = new StreamHandler(_ => StreamScript.Sse(Sse(
             """{"choices":[{"index":0,"delta":{"role":"assistant","content":null,"refusal":"I can't "},"finish_reason":null}]}""",
@@ -398,19 +398,19 @@ public sealed class LlmStreamingTests
             """{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}""",
             "[DONE]")));
 
-        var ex = await Assert.ThrowsAsync<LlmProviderException>(() => new OpenAiLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct));
+        var ex = await Assert.ThrowsAsync<LlmProviderException>(() => new MistralLlmProvider(new HttpClient(handler), Options()).CompleteAsync(Request(), Ct));
 
         Assert.False(ex.Transient);
         Assert.Contains("I can't help with that.", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task FR161_OpenAI_stall_longer_than_the_idle_timeout_is_a_transient_failure()
+    public async Task FR161_ChatCompletions_stall_longer_than_the_idle_timeout_is_a_transient_failure()
     {
         var handler = new StreamHandler(_ => StreamScript.Sse(Sse(
             """{"choices":[{"index":0,"delta":{"role":"assistant","content":"Half"},"finish_reason":null}]}""")) with
         { StallAtEnd = true });
-        var provider = new OpenAiLlmProvider(new HttpClient(handler), Options(idleTimeout: TimeSpan.FromMilliseconds(200)));
+        var provider = new MistralLlmProvider(new HttpClient(handler), Options(idleTimeout: TimeSpan.FromMilliseconds(200)));
 
         var ex = await Assert.ThrowsAsync<LlmProviderException>(() => provider.CompleteAsync(Request(), Ct));
 

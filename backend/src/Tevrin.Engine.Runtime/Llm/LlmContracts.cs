@@ -42,14 +42,38 @@ public sealed class LlmRequest
 
     public string? Agent { get; init; }
 
-    /// <summary>Anthropic/OpenAI credential. Never logged or persisted.</summary>
+    /// <summary>The hosted provider's credential. Never logged or persisted.</summary>
     public string? ApiKey { get; init; }
+
+    /// <summary>
+    /// FR-604, §4.134 (set from M125): a stable prompt-cache key (a hash of project and agent). OpenAI and xAI send it as
+    /// <c>prompt_cache_key</c> (OpenAI always asks <c>prompt_cache_options.ttl: "30m"</c>); other providers ignore it.
+    /// <c>null</c>: nothing is sent.
+    /// </summary>
+    public string? CacheKey { get; init; }
+
+    /// <summary>
+    /// FR-604, §4.134 (set from M125): <see cref="System"/> split into its stable parts (role and rules, project material,
+    /// the step's own material), whose concatenation is <see cref="System"/>. Anthropic sends them as separate system blocks
+    /// with a cache marker after each; other providers send <see cref="System"/>. <c>null</c>: one block, no markers.
+    /// </summary>
+    public IReadOnlyList<string>? SystemParts { get; init; }
 
     public override string ToString() => $"LlmRequest {{ Model = {Model}, Agent = {Agent}, Messages = {Messages.Count}, MaxTokens = {MaxTokens}, ContextTokens = {ContextTokens} }}";
 }
 
-/// <summary>A provider's answer: the text and the token usage it reported.</summary>
-public sealed record LlmCompletion(string Text, int InputTokens, int OutputTokens, string StopReason);
+/// <summary>
+/// A provider's answer: the text and the token usage it reported. <see cref="InputTokens"/> counts every input token
+/// (uncached, read from the cache and written to it, FR-605: budgets count every token); <see cref="CachedInputTokens"/>
+/// and <see cref="CacheWriteTokens"/> are the parts read from and written to the provider's prompt cache (FR-598), 0 when
+/// the provider reports none.
+/// </summary>
+public sealed record LlmCompletion(string Text, int InputTokens, int OutputTokens, string StopReason)
+{
+    public int CachedInputTokens { get; init; }
+
+    public int CacheWriteTokens { get; init; }
+}
 
 /// <summary>
 /// A failed provider call (FR-25). <see cref="Transient"/> failures (timeouts, connection errors, 408/425/429/5xx) are
@@ -93,7 +117,8 @@ public sealed class LlmProviderException : Exception
 }
 
 /// <summary>
-/// The one LLM abstraction (FR-22, CLAUDE.md rule 11). Implementations: Anthropic, OpenAI, Ollama and Fake. Called only
+/// The one LLM abstraction (FR-22, FR-598, CLAUDE.md rule 10). Implementations: Anthropic, OpenAI, Gemini, xAI, Mistral,
+/// OpenRouter, Ollama and Fake. Called only
 /// by the agent runner (background jobs), never from endpoints. Failures throw <see cref="LlmProviderException"/>.
 /// </summary>
 public interface ILlmProvider
@@ -107,7 +132,7 @@ public interface ILlmProvider
 /// connection the key came from (FR-79), <c>null</c> for a system key or a provider without one.</summary>
 public sealed record ResolvedLlm(LlmProvider Provider, string Model, string? ApiKey, Guid? CredentialId = null)
 {
-    /// <summary>Anthropic and OpenAI need a key; without one, or with <see cref="Disabled"/>, the run fails as
+    /// <summary>The hosted providers need a key; without one, or with <see cref="Disabled"/>, the run fails as
     /// <c>PROVIDER_NOT_CONFIGURED</c>.</summary>
     public bool IsConfigured => !Disabled && (!LlmProviderKeys.Required(Provider) || !string.IsNullOrWhiteSpace(ApiKey));
 
@@ -157,11 +182,27 @@ public enum LlmKeyCheckOutcome
 public sealed record LlmKeyCheck(LlmKeyCheckOutcome Outcome, int? StatusCode, string Message);
 
 /// <summary>
-/// FR-78: validates an Anthropic or OpenAI key with a minimal authenticated call (the provider's list-models endpoint)
-/// through the provider's typed HttpClient, at the configured fixed host (never a user-supplied URL). No completion is
+/// FR-78, FR-598: validates a hosted provider's key with a minimal authenticated call (the provider's list-models or key
+/// endpoint) through the provider's typed HttpClient, at its fixed host (never a user-supplied URL). No completion is
 /// requested, so no tokens are spent.
 /// </summary>
 public interface ILlmKeyValidator
 {
     Task<LlmKeyCheck> CheckAsync(LlmProvider provider, string apiKey, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// FR-78, FR-598, FR-603: the key-holding side of a hosted provider: checking a key and listing the models it can use.
+/// Both call the provider's fixed host through its typed HttpClient.
+/// </summary>
+public interface IHostedLlmProvider : ILlmProvider
+{
+    /// <summary>FR-78: a minimal authenticated call; the response body is never relayed.</summary>
+    Task<LlmKeyCheck> CheckKeyAsync(string apiKey, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// FR-603: the models the key can use, from the provider's models endpoint (all pages). Failures throw
+    /// <see cref="LlmProviderException"/>: a rejected key with <see cref="LlmProviderException.StatusCode"/> 401 or 403.
+    /// </summary>
+    Task<IReadOnlyList<Tevrin.Engine.Domain.Llm.ProviderListedModel>> ListModelsAsync(string apiKey, CancellationToken cancellationToken);
 }

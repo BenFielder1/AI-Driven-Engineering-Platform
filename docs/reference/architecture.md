@@ -17,7 +17,7 @@ flowchart LR
   Script["scripts"] -->|"Bearer API token"| Web
   Api --> Db[("PostgreSQL 18<br/>data + job/outbox table")]
   Api --> Vol[/"tevrin-data volume<br/>working copies, Data Protection keys"/]
-  Api -.-> LLM["Anthropic / OpenAI / Ollama (local development)"]
+  Api -.-> LLM["Anthropic / OpenAI / Gemini / xAI / Mistral / OpenRouter / Ollama (local development)"]
   Api -.-> GH["GitHub / GitLab / Bitbucket (Git, API)"]
   Api -.-> Pl["Deployment platforms and Supabase APIs"]
   Api -.-> Out["SMTP, Slack, Teams, webhooks"]

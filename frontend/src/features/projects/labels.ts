@@ -291,12 +291,7 @@ export const pullRequestFileStatusLabels: Record<Schemas['PullRequestFileStatus'
   changed: 'Changed',
 }
 
-export const llmProviderLabels: Record<Schemas['LlmProvider'], string> = {
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
-  ollama: 'Ollama',
-  fake: 'Fake (testing)',
-}
+export { llmProviderLabels, llmProviderValues } from './llm-provider-labels'
 
 export const agentKeys = ['ideaRefinement', 'specGenerator', 'planGenerator', 'codeGenerator', 'codeReview', 'stackAnalyst'] as const satisfies
   readonly (keyof Schemas['AgentModelsDto'])[]

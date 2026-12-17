@@ -2300,7 +2300,7 @@ namespace Tevrin.Infrastructure.Migrations
 
                     b.ToTable("llm_credentials", null, t =>
                         {
-                            t.HasCheckConstraint("ck_llm_credentials_provider", "provider IN ('anthropic', 'openai')");
+                            t.HasCheckConstraint("ck_llm_credentials_provider", "provider IN ('anthropic', 'openai', 'gemini', 'xai', 'mistral', 'openrouter')");
                         });
                 });
 

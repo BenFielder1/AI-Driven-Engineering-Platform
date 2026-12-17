@@ -72,6 +72,38 @@ public static class LlmStubs
         });
     }
 
+    /// <summary>FR-598: the app with any hosted providers answered by the given stubs (the others keep refusing to send).</summary>
+    public static WebApplicationFactory<Program> App(
+        WebApplicationFactory<Program> factory, IReadOnlyDictionary<LlmProvider, LlmStubHandler> stubs, params (string Key, string Value)[] settings)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentNullException.ThrowIfNull(stubs);
+        return factory.WithWebHostBuilder(b =>
+        {
+            foreach (var (key, value) in settings)
+            {
+                b.UseSetting(key, value);
+            }
+
+            b.ConfigureTestServices(services =>
+            {
+                foreach (var (provider, stub) in stubs)
+                {
+                    _ = provider switch
+                    {
+                        LlmProvider.Anthropic => services.AddHttpClient<AnthropicLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => stub),
+                        LlmProvider.Openai => services.AddHttpClient<OpenAiLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => stub),
+                        LlmProvider.Gemini => services.AddHttpClient<GeminiLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => stub),
+                        LlmProvider.Xai => services.AddHttpClient<XaiLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => stub),
+                        LlmProvider.Mistral => services.AddHttpClient<MistralLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => stub),
+                        LlmProvider.Openrouter => services.AddHttpClient<OpenRouterLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => stub),
+                        _ => throw new ArgumentOutOfRangeException(nameof(stubs), provider, "Only hosted providers have stubs."),
+                    };
+                }
+            });
+        });
+    }
+
     /// <summary>Adds a connection through the API (the stub must accept the key) and returns it.</summary>
     public static async Task<LlmCredentialDto> CreateAsync(HttpClient client, string provider, string apiKey, string label = "Work")
     {

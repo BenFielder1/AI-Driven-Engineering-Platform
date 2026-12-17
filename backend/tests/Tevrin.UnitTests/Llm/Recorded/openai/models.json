@@ -1,0 +1,65 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "gpt-image-9",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "system"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "system"
+    },
+    {
+      "id": "gpt-6-astra",
+      "object": "model",
+      "created": 1755000000,
+      "owned_by": "system"
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "object": "model",
+      "created": 1765500000,
+      "owned_by": "system"
+    },
+    {
+      "id": "text-embedding-4-large",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "system"
+    },
+    {
+      "id": "gpt-6-mini-tts",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "system"
+    },
+    {
+      "id": "gpt-6-realtime",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "system"
+    },
+    {
+      "id": "gpt-6-transcribe",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "system"
+    },
+    {
+      "id": "omni-moderation-3",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "system"
+    },
+    {
+      "id": "gpt-6-search-api",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "system"
+    }
+  ]
+}

@@ -12,7 +12,8 @@ export const eventOutcomeLabels: Record<Schemas['EventOutcome'], string> = {
 export const runStatuses = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const satisfies
   readonly Schemas['AgentRunStatus'][]
 
-export const llmProviders = ['anthropic', 'openai', 'ollama', 'fake'] as const satisfies readonly Schemas['LlmProvider'][]
+/** FR-598: every provider, in display order (the runs filter). */
+export { llmProviderValues as llmProviders } from '../projects/llm-provider-labels'
 
 /** Job types of the work queue (backend Tevrin.Domain/Jobs/JobTypes.cs). */
 export const jobTypes = [

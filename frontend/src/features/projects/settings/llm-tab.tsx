@@ -17,7 +17,9 @@ import { bindingSummary, connectionLabel, credentialStatusLabels } from '../../c
 import { keyedProviders, useLlmConnections, useLlmProviders, type LlmCredential } from '../../connections/connections-api'
 import { CredentialStatusBadge } from '../../connections/credential-status-badge'
 import { agentKeys, agentLabels, llmProviderLabels } from '../labels'
-import { ModelPicker } from '../model-picker'
+import { llmProviderValues } from '../llm-provider-labels'
+import { fromCatalog } from '../model-options'
+import { ModelPicker, ModelRetirementBadge } from '../model-picker'
 import { useLlmSettings, useUpdateLlmSettings, type LlmSettings } from '../projects-api'
 import { limits } from '../schemas'
 
@@ -36,7 +38,7 @@ const model = z.string().max(limits.modelMax, { error: `Model ids are at most ${
 const llmSchema = z.object({
   /** '' when the project's provider is turned off on this server (FR-157): the Owner must choose another. */
   provider: z
-    .enum(['anthropic', 'openai', 'ollama', 'fake', ''])
+    .enum([...llmProviderValues, ''])
     .refine((v) => v.length > 0, { error: 'Choose another provider: the current one is turned off on this server.' }),
   defaultModel: model.refine((v) => v.trim() !== '', { error: 'Enter the default model id.' }),
   ideaRefinement: model,
@@ -119,8 +121,21 @@ function KeyWarning({ llm, provider, binding }: { llm: LlmSettings; provider: Ll
   )
 }
 
+/** FR-603: a model id with its "Retires {date}" or "Retired" flag from the provider's catalog. */
+function ModelWithFlag({ id, catalog }: { id: string; catalog: readonly Schemas['LlmModelDto'][] }) {
+  const m = catalog.find((c) => c.id === id)
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <span className="font-mono">{id}</span>
+      <ModelRetirementBadge model={m ? fromCatalog(m) : undefined} />
+    </span>
+  )
+}
+
 /** Read-only LLM settings for members who can't change them (FR-79: they can't bind or unbind). */
 function LlmReadOnly({ llm }: { llm: LlmSettings }) {
+  const catalogs = useLlmProviders()
+  const catalog = catalogs.data?.find((o) => o.provider === llm.provider)?.catalog ?? []
   return (
     <section aria-labelledby="llm-title" className="flex max-w-2xl flex-col gap-4">
       <h2 id="llm-title" className="text-xl">
@@ -136,13 +151,17 @@ function LlmReadOnly({ llm }: { llm: LlmSettings }) {
         <dt className="font-medium">Provider</dt>
         <dd>{llmProviderLabels[llm.provider]}</dd>
         <dt className="font-medium">Default model</dt>
-        <dd className="font-mono">{llm.defaultModel}</dd>
+        <dd>
+          <ModelWithFlag id={llm.defaultModel} catalog={catalog} />
+        </dd>
         {agentKeys.map((agent) => {
           const m = llm.modelsByAgent[agent]
           return m ? (
             <div key={agent} className="contents">
               <dt className="font-medium">{agentLabels[agent]}</dt>
-              <dd className="font-mono">{m}</dd>
+              <dd>
+                <ModelWithFlag id={m} catalog={catalog} />
+              </dd>
             </div>
           ) : null
         })}
@@ -189,6 +208,8 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
   const optionIds = new Set([...own.map((c) => c.id), ...(showCurrent ? [binding.credentialId] : [])])
   const effectiveCredential = optionIds.has(credentialId) ? credentialId : ''
   const selected = own.find((c) => c.id === effectiveCredential)
+  // FR-603: the models list comes from the chosen key when it's the caller's own (the endpoint is the key owner's).
+  const modelsConnection = isKeyed(provider) && selected ? selected.id : null
 
   const onSubmit = handleSubmit((v) => {
     setServerErrors([])
@@ -271,7 +292,7 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
         <SelectField
           id={fieldIds.provider}
           label="Provider"
-          hint="Anthropic and OpenAI use the connection bound below. Ollama and Fake need no key."
+          hint="Hosted providers use the connection bound below. Ollama and Fake need no key."
           error={errors.provider?.message}
           {...providerField}
           onChange={(e) => {
@@ -363,7 +384,7 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
             {catalogs.isError && (
               <p className="text-sm text-muted-foreground">The model catalog couldn&apos;t load, so enter model ids.</p>
             )}
-            {/* FR-159: the catalog picker (with max output tokens) plus "Other model id"; keyed by provider so it resets. */}
+            {/* FR-159, FR-603: the searchable model picker; keyed by provider so it resets. */}
             <Controller
               key={`default-${provider}`}
               control={control}
@@ -373,8 +394,13 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
                   ref={field.ref}
                   id={fieldIds.defaultModel}
                   label="Default model"
-                  hint={current ? `The system default for ${llmProviderLabels[current.provider]} is ${current.defaultModel}.` : undefined}
+                  hint={
+                    current?.defaultModel
+                      ? `The system default for ${llmProviderLabels[current.provider]} is ${current.defaultModel}.`
+                      : undefined
+                  }
                   catalog={catalogOf(provider)}
+                  connectionId={modelsConnection}
                   value={field.value}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
@@ -396,6 +422,8 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
                       id={fieldIds[agent]}
                       label={agentLabels[agent]}
                       catalog={catalogOf(provider)}
+                      connectionId={modelsConnection}
+                      showListStatus={false}
                       value={field.value}
                       onChange={field.onChange}
                       onBlur={field.onBlur}

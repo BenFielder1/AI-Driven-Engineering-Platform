@@ -181,7 +181,13 @@ describe('/connections: providers enabled on this server and the way back to the
     const dialog = await screen.findByRole('dialog', { name: 'Add an LLM key' })
     const provider = within(dialog).getByLabelText('Provider')
     await waitFor(() => {
-      expect(within(provider).getAllByRole('option').map((o) => o.textContent)).toEqual(['Anthropic'])
+      expect(within(provider).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Anthropic',
+        'Gemini',
+        'Grok (xAI)',
+        'Mistral',
+        'OpenRouter',
+      ])
     })
   })
 

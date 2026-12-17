@@ -18,6 +18,7 @@ import { cn } from '../../lib/utils'
 import { connectionLabel } from '../connections/connection-format'
 import { useLlmProviders, type LlmProviderOption } from '../connections/connections-api'
 import { llmProviderLabels } from '../projects/labels'
+import { llmProviderValues } from '../projects/llm-provider-labels'
 import { ModelPicker } from '../projects/model-picker'
 import { initialModel } from '../projects/wizard-llm'
 import { bindingStatus, hasBinding, needsConnection, unusableReason } from './app-llm-model'
@@ -28,7 +29,7 @@ const MODEL_MAX = 200
 const schema = z
   .object({
     /** '' until one is chosen, or when the saved provider is turned off on this server. */
-    provider: z.enum(['anthropic', 'openai', 'ollama', 'fake', '']).refine((v) => v.length > 0, { error: 'Choose a provider.' }),
+    provider: z.enum([...llmProviderValues, '']).refine((v) => v.length > 0, { error: 'Choose a provider.' }),
     model: z
       .string()
       .refine((v) => v.trim() !== '', { error: 'Choose or enter a model.' })
@@ -104,6 +105,9 @@ function LlmBindingForm({ appId, binding, providers }: { appId: string; binding:
   const provider = useWatch({ control, name: 'provider' })
   const option = providers.find((p) => p.provider === provider)
   const connections = option?.connections ?? []
+  const credentialId = useWatch({ control, name: 'credentialId' })
+  // FR-603: the model picker lists what the chosen connection's key can use (the owner's own connection).
+  const modelsConnection = option && needsConnection(option.provider) && connections.some((c) => c.id === credentialId) ? credentialId : null
   const turnedOff = hasBinding(binding) && !providers.some((p) => p.provider === binding.provider)
   const providerField = register('provider')
 
@@ -225,8 +229,9 @@ function LlmBindingForm({ appId, binding, providers }: { appId: string; binding:
                     ref={field.ref}
                     id={appLlmFieldIds.model}
                     label="Model"
-                    hint={`The system default for ${llmProviderLabels[option.provider]} is ${option.defaultModel}.`}
+                    hint={option.defaultModel ? `The system default for ${llmProviderLabels[option.provider]} is ${option.defaultModel}.` : undefined}
                     catalog={option.catalog}
+                    connectionId={modelsConnection}
                     value={field.value}
                     onChange={field.onChange}
                     onBlur={field.onBlur}
@@ -316,7 +321,7 @@ function LlmBindingForm({ appId, binding, providers }: { appId: string; binding:
 
 /**
  * The app's Settings → LLM (FR-497, §4.115): provider (only the ones this server turns on, from GET /api/llm/providers),
- * a model from that provider's catalog, and, for Anthropic and OpenAI, one of the owner's own connections for it. Save
+ * a model from that provider's catalog, and, for a hosted provider, one of the owner's own connections for it. Save
  * and clear; an unusable binding shows why. Errors map through `errorMessage(…, 'appLlmBinding')`.
  */
 export function AppLlmSettings({ appId }: { appId: string }) {

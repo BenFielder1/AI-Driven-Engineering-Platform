@@ -20,8 +20,6 @@ backend/src/Tevrin.Domain/Stack/StackResolver.cs 786
 backend/src/Tevrin.Domain/Stack/StackReviewChecks.cs 901
 backend/src/Tevrin.Engine.Domain/Pipelines/PipelineDefinitionValidator.cs 879
 backend/src/Tevrin.Engine.Runtime/Jobs/JobWorker.cs 672
-backend/src/Tevrin.Engine.Runtime/Llm/HttpLlmProviders.cs 602
-backend/src/Tevrin.Engine.Runtime/Llm/LlmStreaming.cs 747
 backend/src/Tevrin.Engine.Runtime/Pipelines/PipelineDefinitionLoader.cs 934
 backend/src/Tevrin.Engine.Runtime/Runs/EngineRunDriver.cs 675
 backend/src/Tevrin.Infrastructure/Agents/FakeAgentResponders.cs 689
@@ -53,7 +51,7 @@ frontend/src/features/activity/activity-summary.ts 1076
 frontend/src/features/analysis/analysis-page.tsx 681
 frontend/src/features/deployments/deployment-target-card.tsx 629
 frontend/src/features/execution/build-check-panel.test.tsx 650
-frontend/src/features/projects/labels.ts 650
+frontend/src/features/projects/labels.ts 645
 frontend/src/features/trackers/tracker-browse-dialog.tsx 711
 frontend/src/mocks/handlers/analysis.ts 607
 frontend/src/mocks/handlers/execution.ts 793

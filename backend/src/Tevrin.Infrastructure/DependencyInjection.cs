@@ -59,9 +59,17 @@ public static class DependencyInjection
         // No client retries: the job worker retries transient failures (FR-25).
         services.AddHttpClient<AnthropicLlmProvider>(ConfigureLlmClient);
         services.AddHttpClient<OpenAiLlmProvider>(ConfigureLlmClient);
+        services.AddHttpClient<GeminiLlmProvider>(ConfigureLlmClient);
+        services.AddHttpClient<XaiLlmProvider>(ConfigureLlmClient);
+        services.AddHttpClient<MistralLlmProvider>(ConfigureLlmClient);
+        services.AddHttpClient<OpenRouterLlmProvider>(ConfigureLlmClient);
         services.AddHttpClient<OllamaLlmProvider>(ConfigureLlmClient);
         services.AddTransient<ILlmProvider>(sp => sp.GetRequiredService<AnthropicLlmProvider>());
         services.AddTransient<ILlmProvider>(sp => sp.GetRequiredService<OpenAiLlmProvider>());
+        services.AddTransient<ILlmProvider>(sp => sp.GetRequiredService<GeminiLlmProvider>());
+        services.AddTransient<ILlmProvider>(sp => sp.GetRequiredService<XaiLlmProvider>());
+        services.AddTransient<ILlmProvider>(sp => sp.GetRequiredService<MistralLlmProvider>());
+        services.AddTransient<ILlmProvider>(sp => sp.GetRequiredService<OpenRouterLlmProvider>());
         services.AddTransient<ILlmProvider>(sp => sp.GetRequiredService<OllamaLlmProvider>());
         // Built-in Fake replies for every agent (FR-27–FR-31, FR-38): E2E and the dev seed run offline.
         services.AddSingleton<IFakeAgentResponder, FakeIdeaRefinementResponder>();
@@ -88,11 +96,14 @@ public static class DependencyInjection
         services.AddHostedService<StackCatalogStartup>();
         services.AddScoped<ILlmResolver, LlmResolver>();
         services.AddScoped<ILlmKeyValidator, LlmKeyValidator>();
+        services.AddScoped<ILlmModelLister, LlmModelLister>();
 
-        // FR-160: per-model output limits (catalog, Anthropic discovery cached 24 h, ceiling, fallback).
+        // FR-160, §4.133: per-model output limits (catalog, Anthropic, Gemini and OpenRouter discovery cached 24 h,
+        // ceiling, fallback).
         services.AddHttpClient(IAnthropicModelInfo.HttpClientName, ConfigureLlmClient);
         services.AddSingleton<AnthropicModelInfoCache>();
         services.AddScoped<IAnthropicModelInfo, AnthropicModelInfo>();
+        services.AddSingleton<ListedModelLimitCache>();
         services.AddScoped<ILlmOutputLimits, LlmOutputLimitResolver>();
 
         // Git providers (FR-10, FR-35) and working copies.

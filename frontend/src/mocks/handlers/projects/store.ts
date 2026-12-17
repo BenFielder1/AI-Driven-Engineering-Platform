@@ -206,6 +206,10 @@ export interface RecordedRequest {
 const defaultProviders = (): ProviderStatus[] => [
   { provider: 'anthropic', configured: false, defaultModel: 'claude-opus-5-5' },
   { provider: 'openai', configured: false, defaultModel: 'gpt-6-astra' },
+  { provider: 'gemini', configured: false, defaultModel: 'gemini-4-carbon' },
+  { provider: 'xai', configured: false, defaultModel: 'grok-4.7' },
+  { provider: 'mistral', configured: false, defaultModel: 'mistral-large-4-0' },
+  { provider: 'openrouter', configured: false, defaultModel: '' },
   { provider: 'ollama', configured: true, defaultModel: 'qwen2.5-coder' },
   { provider: 'fake', configured: true, defaultModel: 'fake-1' },
 ]

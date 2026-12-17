@@ -3,6 +3,7 @@ import { compareSemVer, parseSemVer } from '../../../features/versions/semver'
 import type { ProjectRole } from '../../../lib/permissions'
 import { authDb, nextId } from '../auth'
 import { bindCredential, connectionsDb } from '../connections'
+import { keyedProviders } from '../../../features/projects/llm-provider-labels'
 import { isLlmProviderEnabled } from '../llm'
 import { pipelinesDb } from '../pipeline-store'
 import { type Channel, emptyState, gitSettings, type LlmSettings, type Member, type Project, projectsDb, type ReleaseVersion, type State, type StoredChannel, type StoredMember, type StoredProject, type Summary } from './store'
@@ -271,7 +272,7 @@ export function applyCreateLlm(project: StoredProject, llm: Schemas['CreateProje
   project.llm.binding = null
   const credential = llm.credentialId
     ? connectionsDb.credentials.find((c) => c.id === llm.credentialId)
-    : llm.provider === 'anthropic' || llm.provider === 'openai'
+    : keyedProviders.some((k) => k === llm.provider)
       ? connectionsDb.credentials.find((c) => c.userId === userId && c.provider === llm.provider)
       : undefined
   if (credential) {

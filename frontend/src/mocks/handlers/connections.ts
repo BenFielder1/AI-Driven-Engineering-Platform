@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import type { Schemas } from '../../api/client'
 import { antiforgeryFailure, authDb, currentUser, nextId, unauthenticated } from './auth'
 import { isLlmProviderEnabled, llmProviderUnavailable } from './llm'
+import { keyedProviders } from '../../features/projects/llm-provider-labels'
 import { problem } from './problem'
 import { access, forbidden, llmDto, ownerMutation, projectsDb, record, type StoredProject } from './projects'
 
@@ -127,7 +128,7 @@ export const connectionHandlers = [
     }
     const body = (await record(request)) as Schemas['CreateLlmCredentialRequest']
     const errors: Record<string, string[]> = {}
-    if (body.provider !== 'anthropic' && body.provider !== 'openai') {
+    if (!keyedProviders.some((k) => k === body.provider)) {
       errors.provider = [`provider: ${body.provider} needs no key; it is always available.`]
     }
     if (!body.label.trim()) {

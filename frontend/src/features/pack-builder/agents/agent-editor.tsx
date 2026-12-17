@@ -4,7 +4,11 @@ import { Badge } from '../../../components/ui/badge'
 import { TextAreaField } from '../../../components/ui/textarea-field'
 import { TextField } from '../../../components/ui/text-field'
 import { Section } from '../../../engine/pages/run-states'
+import { useLlmProviders } from '../../connections/connections-api'
 import { engineRoutes, useEngineProject } from '../../engine-projects/project/engine-project-access'
+import { llmProviderLabels } from '../../projects/labels'
+import { fromCatalog } from '../../projects/model-options'
+import { ModelPicker, ModelRetirementBadge, type GroupedCatalogModel } from '../../projects/model-picker'
 import { keyProblem, TITLE_MAX, titleProblem, UsedBy } from '../builder-common'
 import { BackToList, EditorActions, SaveFeedback, useSaveComponent, type EditorProps } from '../editor-kit'
 import { AgentToolsField } from './agent-tools-field'
@@ -48,6 +52,12 @@ export function AgentEditor({ item, editable, onReload, reloading }: EditorProps
     model: item?.model ?? '',
     prompt: item?.prompt ?? '',
   })
+  // FR-603: the model field searches every enabled provider's catalog and flags retiring models (M126 adds the provider).
+  const providers = useLlmProviders()
+  const catalog: GroupedCatalogModel[] = (providers.data ?? []).flatMap((p) =>
+    p.catalog.map((m) => ({ ...m, group: llmProviderLabels[p.provider] })),
+  )
+  const chosenModel = catalog.find((m) => m.id === draft.model.trim())
   const save = useSaveComponent({ kind: 'agents', item, itemTo: engineRoutes.agent, noun: 'agent', fieldIds: ids })
   const set = (field: keyof Draft) => (e: { target: { value: string } }) => {
     setDraft((d) => ({ ...d, [field]: e.target.value }))
@@ -118,16 +128,32 @@ export function AgentEditor({ item, editable, onReload, reloading }: EditorProps
           error={save.errors.description}
           readOnly={readOnly}
         />
-        <TextField
-          id={ids.model}
-          label="Model (optional)"
-          hint="A model this agent prefers, e.g. claude-sonnet-4-5. Blank uses the project's LLM settings."
-          maxLength={200}
-          value={draft.model}
-          onChange={set('model')}
-          error={save.errors.model}
-          readOnly={readOnly}
-        />
+        {readOnly ? (
+          <div className="flex flex-col gap-1">
+            <TextField id={ids.model} label="Model (optional)" value={draft.model} readOnly placeholder="The project's LLM settings" />
+            <div>
+              <ModelRetirementBadge model={chosenModel ? fromCatalog(chosenModel) : undefined} />
+            </div>
+          </div>
+        ) : (
+          <ModelPicker
+            id={ids.model}
+            label="Model (optional)"
+            hint="A model this agent prefers. Search the catalog or enter any id. Blank uses the project's LLM settings."
+            catalog={catalog}
+            value={draft.model}
+            onChange={(model) => {
+              setDraft((d) => ({ ...d, model }))
+            }}
+            error={save.errors.model}
+            emptyLabel="Use the project's LLM settings"
+          />
+        )}
+        {!readOnly && providers.isError && (
+          <p className="text-sm text-muted-foreground" data-testid="agent-model-catalog-error">
+            The model catalog couldn&apos;t load, so enter a model id.
+          </p>
+        )}
         <TextAreaField
           id={ids.prompt}
           label="Prompt"

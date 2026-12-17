@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { checkRootDirectory, checkVercelProjectName } from '../deployments/vercel-project-rules'
 import { checkNewVersion, DEFAULT_INITIAL_VERSION, normalizeVersion } from '../versions/semver'
 import { approvalModes, type agentKeys } from './labels'
+import { llmProviderValues } from './llm-provider-labels'
 import { hostFieldDefaults, hostFieldNames, type HostFieldName } from './wizard-host-fields'
 import { hostChecks } from './wizard-hosts'
 
@@ -244,7 +245,7 @@ export const wizardShape = z.object({
   hostClearedOrigin: str,
   hostOriginNote: str,
   /** FR-159 AI model section: '' until a usable provider is chosen (an unusable one is never preselected). */
-  llmProvider: z.enum(['anthropic', 'openai', 'ollama', 'fake', '']),
+  llmProvider: z.enum([...llmProviderValues, '']),
   /** One of the caller's own connections for the provider, or '' (system key, keyless, or none shown). */
   llmCredentialId: str,
   llmDefaultModel: str,

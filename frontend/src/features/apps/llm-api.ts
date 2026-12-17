@@ -21,7 +21,7 @@ export function useAppLlmBinding(appId: string) {
 }
 
 /**
- * FR-497: PUT /api/apps/{appId}/llm sets the provider, model and (Anthropic, OpenAI) one of the owner's connections;
+ * FR-497: PUT /api/apps/{appId}/llm sets the provider, model and (hosted providers) one of the owner's connections;
  * all three `null` clears it. The answer replaces the cached binding.
  */
 export function useSetAppLlmBinding(appId: string) {

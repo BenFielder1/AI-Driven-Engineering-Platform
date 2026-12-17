@@ -261,8 +261,8 @@ public sealed record CreateProjectRequest
 
     /// <summary>
     /// FR-159 (wizard Configuration step, AI model section): the project's LLM provider, connection and models. Omitted or
-    /// <c>null</c>: the default for the caller (§4.24: the configured default provider if enabled and usable, else the first
-    /// enabled usable one in the order anthropic, openai, ollama, fake; 400 <c>LLM_PROVIDER_UNAVAILABLE</c> when none is).
+    /// <c>null</c>: the caller's default (§4.24: the configured default provider if usable, else the first usable one with a
+    /// default model: anthropic, openai, gemini, xai, mistral, ollama, fake; 400 <c>LLM_PROVIDER_UNAVAILABLE</c> if none).
     /// </summary>
     public CreateProjectLlmRequest? Llm { get; init; }
 }

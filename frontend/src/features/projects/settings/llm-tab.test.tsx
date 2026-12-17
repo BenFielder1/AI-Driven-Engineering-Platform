@@ -146,9 +146,8 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
     await user.selectOptions(screen.getByLabelText('Provider'), 'ollama')
     expect(screen.getByLabelText('Default model')).toHaveValue('qwen2.5-coder')
     expect(screen.getByText('Ollama needs no key.')).toBeInTheDocument()
-    // FR-159: an id outside the catalog goes through "Other model id…".
-    await user.selectOptions(screen.getByLabelText('Code generator'), 'Other model id…')
-    await user.type(screen.getByLabelText('Code generator: model id'), 'qwen2.5-coder:32b')
+    // FR-159, FR-603: an id outside the catalog is typed into the picker.
+    await user.type(screen.getByRole('combobox', { name: 'Code generator' }), 'qwen2.5-coder:32b')
     await user.click(screen.getByRole('button', { name: 'Save LLM settings' }))
 
     expect(await screen.findByText('LLM settings saved.')).toBeInTheDocument()
@@ -163,8 +162,7 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
   it('FR180_the_stack_analyst_has_its_own_model_setting', async () => {
     const { user, project } = await openLlmAsOwner()
 
-    await user.selectOptions(await screen.findByLabelText('Stack analyst'), 'Other model id…')
-    await user.type(screen.getByLabelText('Stack analyst: model id'), 'claude-haiku-4-5')
+    await user.type(await screen.findByRole('combobox', { name: 'Stack analyst' }), 'claude-haiku-4-5')
     await user.click(screen.getByRole('button', { name: 'Save LLM settings' }))
 
     expect(await screen.findByText('LLM settings saved.')).toBeInTheDocument()
@@ -172,34 +170,38 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
     expect(project.llm.modelsByAgent).toMatchObject({ stackAnalyst: 'claude-haiku-4-5' })
   })
 
-  it('FR159_settings_default_model_uses_the_catalog_picker_with_max_output_tokens', async () => {
+  it('FR159_FR603_settings_default_model_uses_the_catalog_picker: offered catalog models, older ones left out', async () => {
     const { user, project } = await openLlmAsOwner()
 
-    const model = await screen.findByLabelText('Default model')
+    const model = await screen.findByRole('combobox', { name: 'Default model' })
     expect(model).toHaveValue('claude-opus-5-5')
-    expect(within(model).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Claude Opus 5.5 · max output 128,000 tokens (recommended)',
-      'Claude Sonnet 5.5 · max output 128,000 tokens',
-      'Claude Haiku 4.5 · max output 64,000 tokens',
-      'Other model id…',
+    await user.click(screen.getByRole('button', { name: 'Show the Default model models' }))
+    const list = screen.getByRole('listbox', { name: 'Default model models' })
+    expect(within(list).getAllByRole('option').map((o) => o.getAttribute('aria-label')?.split(',')[0])).toEqual([
+      'Claude Opus 5.5 (recommended)',
+      'Claude Fable 5.2',
+      'Claude Sonnet 5.5',
+      'Claude Haiku 5.5',
     ])
-    const spec = screen.getByLabelText('Spec generator')
-    expect(spec).toHaveValue('')
-    expect(within(spec).getAllByRole('option')[0]).toHaveTextContent('Use the default model')
+    await user.click(within(list).getByRole('option', { name: /^Claude Haiku 5\.5/ }))
+    expect(model).toHaveValue('claude-haiku-5-5')
 
-    await user.selectOptions(model, 'Claude Haiku 4.5 · max output 64,000 tokens')
-    await user.selectOptions(spec, 'Claude Sonnet 5.5 · max output 128,000 tokens')
+    const spec = screen.getByRole('combobox', { name: 'Spec generator' })
+    expect(spec).toHaveValue('')
+    await user.click(spec)
+    await user.keyboard('{ArrowDown}')
+    const specList = screen.getByRole('listbox', { name: 'Spec generator models' })
+    expect(within(specList).getAllByRole('option')[0]).toHaveAccessibleName('Use the default model')
+    await user.click(within(specList).getByRole('option', { name: /^Claude Sonnet 5\.5/ }))
     await user.click(screen.getByRole('button', { name: 'Save LLM settings' }))
 
     expect(await screen.findByText('LLM settings saved.')).toBeInTheDocument()
-    expect(project.llm).toMatchObject({ defaultModel: 'claude-haiku-4-5', modelsByAgent: { specGenerator: 'claude-sonnet-5-5' } })
+    expect(project.llm).toMatchObject({ defaultModel: 'claude-haiku-5-5', modelsByAgent: { specGenerator: 'claude-sonnet-5-5' } })
   })
 
-  it('FR159_settings_other_model_id_requires_an_id', async () => {
+  it('FR159_settings_default_model_requires_an_id', async () => {
     const { user } = await openLlmAsOwner()
-    await user.selectOptions(await screen.findByLabelText('Default model'), 'Other model id…')
-    const typed = screen.getByLabelText('Default model: model id')
-    await user.clear(typed)
+    await user.clear(await screen.findByRole('combobox', { name: 'Default model' }))
     await user.click(screen.getByRole('button', { name: 'Save LLM settings' }))
     expect(await screen.findAllByText('Enter the default model id.')).not.toHaveLength(0)
     expect(requestsTo('PATCH', '/settings/llm')).toHaveLength(0)
@@ -218,7 +220,15 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
     expect(screen.getByText(/This provider is turned off on this server\. Choose another provider\./)).toBeInTheDocument()
     const provider = screen.getByLabelText('Provider')
     expect(provider).toHaveValue('')
-    expect(within(provider).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual(['', 'anthropic', 'openai'])
+    expect(within(provider).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual([
+      '',
+      'anthropic',
+      'openai',
+      'gemini',
+      'xai',
+      'mistral',
+      'openrouter',
+    ])
 
     await user.click(screen.getByRole('button', { name: 'Save LLM settings' }))
     expect(

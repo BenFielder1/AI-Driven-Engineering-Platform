@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
 import { ErrorSummary } from '../../components/ui/alert'
@@ -18,6 +18,7 @@ import {
   useRenameLlmConnection,
   type LlmCredential,
 } from './connections-api'
+import { llmKeyHelp } from './llm-key-help'
 
 /** Mirrors LlmConnectionRules (MaxLabelLength, MaxApiKeyLength). */
 const LABEL_MAX = 100
@@ -44,7 +45,8 @@ type AddKeyValues = z.infer<typeof addKeySchema>
 const addIds = { provider: 'llm-connection-provider', label: 'llm-connection-label', apiKey: 'llm-connection-key' } as const
 
 /**
- * FR-78: add an Anthropic or OpenAI key. The API checks it with the provider before saving; a rejected key
+ * FR-78, FR-598: add a key for a hosted provider (Anthropic, OpenAI, Gemini, Grok, Mistral or OpenRouter), with what the
+ * key looks like and a link to where the provider issues it. The API checks it with the provider before saving; a rejected key
  * (CREDENTIAL_INVALID) saves nothing. The key input is a password field and is cleared after every attempt that
  * reached the server, so the key is never shown back.
  */
@@ -58,6 +60,7 @@ export function AddLlmKeyDialog({ open, onClose, onAdded }: { open: boolean; onC
     setValue,
     getValues,
     reset,
+    control,
     formState: { errors, isSubmitted },
   } = useForm<AddKeyValues>({
     resolver: zodResolver(addKeySchema),
@@ -70,6 +73,7 @@ export function AddLlmKeyDialog({ open, onClose, onAdded }: { open: boolean; onC
     ? keyedProviders.filter((p) => llmProviders.data.some((o) => o.provider === p))
     : keyedProviders
   const firstOffered = offered[0]
+  const help = llmKeyHelp[useWatch({ control, name: 'provider' })]
   useEffect(() => {
     if (firstOffered && !offered.some((p) => p === getValues('provider'))) {
       setValue('provider', firstOffered)
@@ -146,10 +150,18 @@ export function AddLlmKeyDialog({ open, onClose, onAdded }: { open: boolean; onC
           autoComplete="new-password"
           spellCheck={false}
           maxLength={API_KEY_MAX}
-          hint="Only its last 4 characters are shown after saving."
+          hint={`${help.hint} Only its last 4 characters are shown after saving.`}
           error={errors.apiKey?.message}
           {...register('apiKey')}
         />
+        <p className="text-sm text-muted-foreground" data-testid="llm-key-source">
+          Create a key in{' '}
+          <a href={help.url} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
+            {help.where}
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+          .
+        </p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={close} disabled={create.isPending}>
             Cancel

@@ -10,15 +10,19 @@ export type LlmCredentialStatus = Schemas['LlmCredentialStatus']
 export type AdminLlmPolicy = Schemas['AdminLlmPolicyDto']
 export type LlmProviderOption = Schemas['LlmProviderDto']
 export type LlmModel = Schemas['LlmModelDto']
+export type LlmConnectionModels = Schemas['LlmConnectionModelsDto']
+export type LlmConnectionModel = Schemas['LlmConnectionModelDto']
+export type LlmModelPrice = Schemas['LlmModelPriceDto']
 
-/** Providers that take a user key (FR-78); Ollama and Fake are keyless. */
-export const keyedProviders = ['anthropic', 'openai'] as const satisfies readonly Schemas['LlmProvider'][]
+export { keyedProviders } from '../projects/llm-provider-labels'
 
 export const connectionKeys = {
   all: ['me', 'connections'] as const,
   llm: () => [...connectionKeys.all, 'llm'] as const,
   /** GET /api/llm/providers (FR-158): under `all`, so a connection change refreshes it. */
   llmProviders: () => [...connectionKeys.all, 'llm-providers'] as const,
+  /** GET /api/me/connections/llm/:id/models (FR-603): under `all`, so a connection change refreshes it. */
+  llmModels: (id: string) => [...connectionKeys.all, 'llm', id, 'models'] as const,
   /** GET /api/me/connections/platforms (FR-142; Vercel connections included, FR-87). */
   platforms: () => [...connectionKeys.all, 'platforms'] as const,
   /** GET /api/me/connections/platforms/:id/resources?type= (FR-142 picker data). */
@@ -44,6 +48,25 @@ export function useLlmProviders(enabled = true) {
     queryKey: connectionKeys.llmProviders(),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/llm/providers', { signal })),
     enabled,
+  })
+}
+
+/** FR-603: the API keeps a connection's model list for an hour, so the browser does too. */
+export const LLM_MODELS_STALE_MS = 60 * 60 * 1000
+
+/**
+ * FR-603: the models one of the caller's connections can use (catalog models first, then the others by id), with
+ * catalog details, price (`null`: cost unknown) and retirement flags. 409 CREDENTIAL_INVALID when the provider rejects
+ * the key, 503 LLM_PROVIDER_UNAVAILABLE when it can't be reached. Off without a connection id.
+ */
+export function useLlmConnectionModels(connectionId: string | null | undefined) {
+  const id = connectionId ?? ''
+  return useQuery({
+    queryKey: connectionKeys.llmModels(id),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/me/connections/llm/{id}/models', { params: { path: { id } }, signal })),
+    enabled: id !== '',
+    staleTime: LLM_MODELS_STALE_MS,
   })
 }
 

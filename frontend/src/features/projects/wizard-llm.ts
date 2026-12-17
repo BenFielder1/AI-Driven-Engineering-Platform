@@ -28,6 +28,13 @@ export const showsConnectionPicker = (p: LlmProviderOption) =>
   p.connections.length > 0 && p.reason !== 'system_key' && p.reason !== 'keyless'
 
 /**
+ * FR-603: the connection whose key lists the models in the pickers: the chosen one of the user's own connections, when
+ * the provider uses it (not a system key or a keyless provider). `null`: the pickers show the provider's catalog.
+ */
+export const modelsConnectionId = (p: LlmProviderOption, credentialId: string): string | null =>
+  showsConnectionPicker(p) && p.connections.some((c) => c.id === credentialId) ? credentialId : null
+
+/**
  * FR-159, SPEC §7: the preselected provider is the one the server marks `isDefault` (its DefaultForNewProject rule for
  * this user). An unusable provider is never preselected: `undefined` when none is the usable default, so the user chooses.
  */

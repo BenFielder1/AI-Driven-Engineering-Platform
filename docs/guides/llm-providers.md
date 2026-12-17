@@ -6,7 +6,18 @@ nav_order: 14
 
 # LLM providers
 
-Without keys, Anthropic and OpenAI need a user connection (Connections) or an allowed system key. A new project gets the configured `Llm:DefaultProvider` when it is enabled and usable by its creator, else the first usable provider in the order Anthropic, OpenAI, Ollama, Fake (SPEC §4.24). Providers can be turned off per deployment with `Llm__Providers__<Name>__Enabled=false`; Railway turns off Ollama and Fake (FR-157).
+Tevrin works with six hosted providers: Anthropic, OpenAI, Google Gemini, xAI Grok, Mistral and OpenRouter (FR-598). Each needs a user connection (Settings → Connections → LLM providers) or an allowed system key. A new project gets the configured `Llm:DefaultProvider` when it is enabled and usable by its creator, else the first usable provider in the order Anthropic, OpenAI, Gemini, xAI, Mistral, OpenRouter, Ollama, Fake (SPEC §4.24). Providers can be turned off per deployment with `Llm__Providers__<Name>__Enabled=false`; Railway turns off Ollama and Fake (FR-157).
+
+| Provider | Where to get a key | Notes |
+| --- | --- | --- |
+| Anthropic | [Claude Console](https://console.anthropic.com/settings/keys) | Key starts with `sk-ant-` |
+| OpenAI | [OpenAI dashboard](https://platform.openai.com/api-keys) | Key starts with `sk-`; runs on the Responses API |
+| Google Gemini | [Google AI Studio](https://aistudio.google.com/apikey) | A Gemini API key, sent in a header, never in the address |
+| xAI Grok | [xAI Console](https://console.x.ai) | Key starts with `xai-` |
+| Mistral | [Mistral console](https://console.mistral.ai/api-keys) | |
+| OpenRouter | [OpenRouter](https://openrouter.ai/settings/keys) | Key starts with `sk-or-`; hundreds of models, no default, so pick one |
+
+**Choosing a model.** The model pickers in project Settings → LLM and the new-project wizard list the models your key can use: Tevrin's catalog first (★ recommended), then the provider's other models by id. Type to search, for example `glm` in an OpenRouter list, or enter any id the provider accepts. Each model shows its context window and price per million tokens, or "Cost unknown" when no price is known. A model retiring within 30 days shows "Retires {date}", and one past its date shows "Retired", in the pickers and next to the project's current model. Tevrin never switches a model for you. The list is kept for an hour. The pack builder's agent editor lists Tevrin's catalog for every provider, with the same flags, rather than the models a key can use.
 
 Ollama is a local development option: it runs open models on an Ollama server next to your dev loop or cluster, with no key. The hosted service doesn't offer it, and the marketing site doesn't list it (FR-596).
 

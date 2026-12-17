@@ -1464,7 +1464,7 @@
         "tags": [
           "Connections"
         ],
-        "summary": "Add an Anthropic or OpenAI key. It is checked with the provider first: 400 CREDENTIAL_INVALID if rejected (nothing saved), 502 UPSTREAM_ERROR if the provider can't be reached. Browser session only.",
+        "summary": "Add a key for a hosted provider (anthropic, openai, gemini, xai, mistral, openrouter). It is checked with the provider first: 400 CREDENTIAL_INVALID if rejected (nothing saved), 502 UPSTREAM_ERROR if the provider can't be reached. Browser session only.",
         "operationId": "CreateLlmConnection",
         "requestBody": {
           "content": {
@@ -1737,12 +1737,84 @@
         }
       }
     },
+    "/api/me/connections/llm/{id}/models": {
+      "get": {
+        "tags": [
+          "Connections"
+        ],
+        "summary": "FR-603: the models one of the caller's LLM connections can use, from the provider's models list (kept an hour): catalog models first, then the others by id, each with its catalog details, price (null: cost unknown) and retirement flags. 409 CREDENTIAL_INVALID if the provider rejects the key; 503 LLM_PROVIDER_UNAVAILABLE if it can't be reached or is turned off.",
+        "operationId": "ListLlmConnectionModels",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmConnectionModelsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/llm/providers": {
       "get": {
         "tags": [
           "LLM"
         ],
-        "summary": "FR-158: the LLM providers enabled on this server (disabled ones are never listed, FR-157), in the order anthropic, openai, ollama, fake, each with whether the caller can use it and why, the caller's connections for it (no keys), its model catalog (max output tokens, context window, recommended), its default model, and whether it is the provider a new project would default to for the caller (isDefault, FR-159).",
+        "summary": "FR-158: the LLM providers enabled on this server (disabled ones are never listed, FR-157), in the order anthropic, openai, gemini, xai, mistral, openrouter, ollama, fake, each with whether the caller can use it and why, the caller's connections for it (no keys), its model catalog (max output tokens, context window, recommended), its default model, and whether it is the provider a new project would default to for the caller (isDefault, FR-159).",
         "operationId": "ListLlmProviders",
         "responses": {
           "401": {
@@ -6438,7 +6510,11 @@
                 "anthropic",
                 "openai",
                 "ollama",
-                "fake"
+                "fake",
+                "gemini",
+                "xai",
+                "mistral",
+                "openrouter"
               ],
               "type": "string"
             }
@@ -29843,7 +29919,7 @@
             "type": "string"
           }
         },
-        "description": "Add an LLM connection (FR-78): `anthropic` or `openai`, a label and the key. The key is checked with\n    the provider before anything is saved."
+        "description": "Add an LLM connection (FR-78, FR-598): a hosted provider (`anthropic`, `openai`, `gemini`,\n    `xai`, `mistral` or `openrouter`), a label and the key. The key is checked with\n    the provider before anything is saved."
       },
       "CreateManagedDatabaseRequest": {
         "type": "object",
@@ -30701,7 +30777,7 @@
                 "type": "null"
               },
               {
-                "description": "FR-159 (wizard Configuration step, AI model section): the project's LLM provider, connection and models. Omitted or\n`null`: the default for the caller (§4.24: the configured default provider if enabled and usable, else the first\nenabled usable one in the order anthropic, openai, ollama, fake; 400 `LLM_PROVIDER_UNAVAILABLE` when none is).",
+                "description": "FR-159 (wizard Configuration step, AI model section): the project's LLM provider, connection and models. Omitted or\n`null`: the caller's default (§4.24: the configured default provider if usable, else the first usable one with a\ndefault model: anthropic, openai, gemini, xai, mistral, ollama, fake; 400 `LLM_PROVIDER_UNAVAILABLE` if none).",
                 "$ref": "#/components/schemas/CreateProjectLlmRequest"
               }
             ]
@@ -35107,6 +35183,111 @@
         },
         "description": "A project that has an LLM connection bound (FR-79)."
       },
+      "LlmConnectionModelDto": {
+        "required": [
+          "id",
+          "name",
+          "inCatalog",
+          "recommended",
+          "inPicker",
+          "contextTokens",
+          "maxOutputTokens",
+          "price",
+          "retiresOn",
+          "retiringSoon",
+          "retired"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "inCatalog": {
+            "type": "boolean"
+          },
+          "recommended": {
+            "type": "boolean"
+          },
+          "inPicker": {
+            "type": "boolean"
+          },
+          "contextTokens": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxOutputTokens": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "price": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LlmModelPriceDto"
+              }
+            ]
+          },
+          "retiresOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "retiringSoon": {
+            "type": "boolean"
+          },
+          "retired": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-603: a model a connection's key can use. `inCatalog`: it is in Tevrin's model catalog (§4.133), which gives the\nname, `recommended`, `inPicker` (false for older models kept for projects that use them) and\n`retiresOn`. `retiringSoon`: retiring within 30 days; `retired`: the date has passed. Limits come from the\nprovider's models endpoint where it gives them, else the catalog (`null`: not stated). `price` `null`:\ncost unknown (never 0)."
+      },
+      "LlmConnectionModelsDto": {
+        "required": [
+          "connectionId",
+          "provider",
+          "models",
+          "fetchedAt",
+          "catalogCheckedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "connectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/LlmProvider"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LlmConnectionModelDto"
+            }
+          },
+          "fetchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "catalogCheckedOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "description": "FR-603: the models a connection's key can use, catalog models first then the others by id; `fetchedAt` is\n    when the provider was asked (the list is kept an hour) and `catalogCheckedOn` when the catalog was checked."
+      },
       "LlmConnectionsDto": {
         "required": [
           "credentials",
@@ -35192,7 +35373,11 @@
           "name",
           "maxOutputTokens",
           "contextTokens",
-          "recommended"
+          "recommended",
+          "inPicker",
+          "retiresOn",
+          "retiringSoon",
+          "retired"
         ],
         "type": "object",
         "properties": {
@@ -35212,18 +35397,131 @@
           },
           "recommended": {
             "type": "boolean"
+          },
+          "inPicker": {
+            "type": "boolean"
+          },
+          "retiresOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "retiringSoon": {
+            "type": "boolean"
+          },
+          "retired": {
+            "type": "boolean"
           }
         },
-        "description": "A model of a provider's catalog (FR-158, §4.24): id, display name, max output tokens per call, context window and\n    whether it's recommended."
+        "description": "A model of a provider's catalog (FR-158, §4.24): id, display name, max output tokens per call, context window and\n    whether it's recommended. FR-602, FR-603: `inPicker` is false for older models kept for projects that use them;\n    `retiresOn` is the announced retirement date, `retiringSoon` within 30 days, `retired` passed."
+      },
+      "LlmModelPriceDto": {
+        "required": [
+          "input",
+          "cachedInput",
+          "output",
+          "cacheWrite",
+          "cacheWriteUnknown",
+          "longPrompt",
+          "changesOn"
+        ],
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "number",
+            "format": "double"
+          },
+          "cachedInput": {
+            "type": "number",
+            "format": "double"
+          },
+          "output": {
+            "type": "number",
+            "format": "double"
+          },
+          "cacheWrite": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "cacheWriteUnknown": {
+            "type": "boolean"
+          },
+          "longPrompt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LlmModelPriceTierDto"
+              }
+            ]
+          },
+          "changesOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        },
+        "description": "FR-602: a model's price in USD per million tokens: `cachedInput` for cache reads, `cacheWrite` for cache writes\n(`null`: written tokens cost the input price; `cacheWriteUnknown`: the provider states no write price),\n`longPrompt` for requests from `fromInputTokens` input tokens, and `changesOn`, the day a known new price\nstarts."
+      },
+      "LlmModelPriceTierDto": {
+        "required": [
+          "fromInputTokens",
+          "input",
+          "cachedInput",
+          "output",
+          "cacheWrite"
+        ],
+        "type": "object",
+        "properties": {
+          "fromInputTokens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "input": {
+            "type": "number",
+            "format": "double"
+          },
+          "cachedInput": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "output": {
+            "type": "number",
+            "format": "double"
+          },
+          "cacheWrite": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "FR-602: a long-prompt tier (§4.133): from `fromInputTokens` input tokens the whole request costs these rates."
       },
       "LlmProvider": {
         "enum": [
           "anthropic",
           "openai",
           "ollama",
-          "fake"
+          "fake",
+          "gemini",
+          "xai",
+          "mistral",
+          "openrouter"
         ],
-        "description": "LLM provider (FR-22). Wire values: `anthropic`, `openai`, `ollama`, `fake`."
+        "description": "LLM provider (FR-22, FR-598). Wire values: `anthropic`, `openai`, `ollama`, `fake`, and from\n            1.1.0 `gemini`, `xai`, `mistral`, `openrouter` (numbers are storage order only; lists use\n            `LlmProviderKeys.DisplayOrder`)."
       },
       "LlmProviderConnectionDto": {
         "required": [

@@ -461,7 +461,7 @@ export interface paths {
         /** The caller's LLM connections (no keys: provider, label, last 4, status, bound projects) and the providers that need no key. */
         get: operations["ListLlmConnections"];
         put?: never;
-        /** Add an Anthropic or OpenAI key. It is checked with the provider first: 400 CREDENTIAL_INVALID if rejected (nothing saved), 502 UPSTREAM_ERROR if the provider can't be reached. Browser session only. */
+        /** Add a key for a hosted provider (anthropic, openai, gemini, xai, mistral, openrouter). It is checked with the provider first: 400 CREDENTIAL_INVALID if rejected (nothing saved), 502 UPSTREAM_ERROR if the provider can't be reached. Browser session only. */
         post: operations["CreateLlmConnection"];
         delete?: never;
         options?: never;
@@ -504,6 +504,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/connections/llm/{id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-603: the models one of the caller's LLM connections can use, from the provider's models list (kept an hour): catalog models first, then the others by id, each with its catalog details, price (null: cost unknown) and retirement flags. 409 CREDENTIAL_INVALID if the provider rejects the key; 503 LLM_PROVIDER_UNAVAILABLE if it can't be reached or is turned off. */
+        get: operations["ListLlmConnectionModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/llm/providers": {
         parameters: {
             query?: never;
@@ -511,7 +528,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-158: the LLM providers enabled on this server (disabled ones are never listed, FR-157), in the order anthropic, openai, ollama, fake, each with whether the caller can use it and why, the caller's connections for it (no keys), its model catalog (max output tokens, context window, recommended), its default model, and whether it is the provider a new project would default to for the caller (isDefault, FR-159). */
+        /** FR-158: the LLM providers enabled on this server (disabled ones are never listed, FR-157), in the order anthropic, openai, gemini, xai, mistral, openrouter, ollama, fake, each with whether the caller can use it and why, the caller's connections for it (no keys), its model catalog (max output tokens, context window, recommended), its default model, and whether it is the provider a new project would default to for the caller (isDefault, FR-159). */
         get: operations["ListLlmProviders"];
         put?: never;
         post?: never;
@@ -5856,7 +5873,8 @@ export interface components {
             token: string;
         };
         /**
-         * @description Add an LLM connection (FR-78): `anthropic` or `openai`, a label and the key. The key is checked with
+         * @description Add an LLM connection (FR-78, FR-598): a hosted provider (`anthropic`, `openai`, `gemini`,
+         *         `xai`, `mistral` or `openrouter`), a label and the key. The key is checked with
          *         the provider before anything is saved.
          */
         CreateLlmCredentialRequest: {
@@ -7669,6 +7687,43 @@ export interface components {
             name: string;
         };
         /**
+         * @description FR-603: a model a connection's key can use. `inCatalog`: it is in Tevrin's model catalog (§4.133), which gives the
+         *     name, `recommended`, `inPicker` (false for older models kept for projects that use them) and
+         *     `retiresOn`. `retiringSoon`: retiring within 30 days; `retired`: the date has passed. Limits come from the
+         *     provider's models endpoint where it gives them, else the catalog (`null`: not stated). `price` `null`:
+         *     cost unknown (never 0).
+         */
+        LlmConnectionModelDto: {
+            id: string;
+            name: string;
+            inCatalog: boolean;
+            recommended: boolean;
+            inPicker: boolean;
+            /** Format: int32 */
+            contextTokens: null | number;
+            /** Format: int32 */
+            maxOutputTokens: null | number;
+            price: null | components["schemas"]["LlmModelPriceDto"];
+            /** Format: date */
+            retiresOn: null | string;
+            retiringSoon: boolean;
+            retired: boolean;
+        };
+        /**
+         * @description FR-603: the models a connection's key can use, catalog models first then the others by id; `fetchedAt` is
+         *         when the provider was asked (the list is kept an hour) and `catalogCheckedOn` when the catalog was checked.
+         */
+        LlmConnectionModelsDto: {
+            /** Format: uuid */
+            connectionId: string;
+            provider: components["schemas"]["LlmProvider"];
+            models: components["schemas"]["LlmConnectionModelDto"][];
+            /** Format: date-time */
+            fetchedAt: string;
+            /** Format: date */
+            catalogCheckedOn: string;
+        };
+        /**
          * @description The caller's LLM connections, newest first (FR-78), and `keylessProviders`: the providers that need no key and
          *     are always available (Ollama at the system base URL, and Fake), when enabled on this deployment (FR-157).
          */
@@ -7701,7 +7756,8 @@ export interface components {
         LlmCredentialStatus: "valid" | "invalid" | "unchecked";
         /**
          * @description A model of a provider's catalog (FR-158, §4.24): id, display name, max output tokens per call, context window and
-         *         whether it's recommended.
+         *         whether it's recommended. FR-602, FR-603: `inPicker` is false for older models kept for projects that use them;
+         *         `retiresOn` is the announced retirement date, `retiringSoon` within 30 days, `retired` passed.
          */
         LlmModelDto: {
             id: string;
@@ -7711,12 +7767,52 @@ export interface components {
             /** Format: int32 */
             contextTokens: number;
             recommended: boolean;
+            inPicker: boolean;
+            /** Format: date */
+            retiresOn: null | string;
+            retiringSoon: boolean;
+            retired: boolean;
         };
         /**
-         * @description LLM provider (FR-22). Wire values: `anthropic`, `openai`, `ollama`, `fake`.
+         * @description FR-602: a model's price in USD per million tokens: `cachedInput` for cache reads, `cacheWrite` for cache writes
+         *     (`null`: written tokens cost the input price; `cacheWriteUnknown`: the provider states no write price),
+         *     `longPrompt` for requests from `fromInputTokens` input tokens, and `changesOn`, the day a known new price
+         *     starts.
+         */
+        LlmModelPriceDto: {
+            /** Format: double */
+            input: number;
+            /** Format: double */
+            cachedInput: number;
+            /** Format: double */
+            output: number;
+            /** Format: double */
+            cacheWrite: null | number;
+            cacheWriteUnknown: boolean;
+            longPrompt: null | components["schemas"]["LlmModelPriceTierDto"];
+            /** Format: date */
+            changesOn: null | string;
+        };
+        /** @description FR-602: a long-prompt tier (§4.133): from `fromInputTokens` input tokens the whole request costs these rates. */
+        LlmModelPriceTierDto: {
+            /** Format: int64 */
+            fromInputTokens: number;
+            /** Format: double */
+            input: number;
+            /** Format: double */
+            cachedInput: null | number;
+            /** Format: double */
+            output: number;
+            /** Format: double */
+            cacheWrite: null | number;
+        };
+        /**
+         * @description LLM provider (FR-22, FR-598). Wire values: `anthropic`, `openai`, `ollama`, `fake`, and from
+         *                 1.1.0 `gemini`, `xai`, `mistral`, `openrouter` (numbers are storage order only; lists use
+         *                 `LlmProviderKeys.DisplayOrder`).
          * @enum {unknown}
          */
-        LlmProvider: "anthropic" | "openai" | "ollama" | "fake";
+        LlmProvider: "anthropic" | "openai" | "ollama" | "fake" | "gemini" | "xai" | "mistral" | "openrouter";
         /** @description One of the caller's LLM connections for a provider (FR-78, FR-158): never the key, only its last 4 characters. */
         LlmProviderConnectionDto: {
             /** Format: uuid */
@@ -13278,6 +13374,64 @@ export interface operations {
             };
         };
     };
+    ListLlmConnectionModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmConnectionModelsDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListLlmProviders: {
         parameters: {
             query?: never;
@@ -16863,7 +17017,7 @@ export interface operations {
                 projectId?: string;
                 agent?: "idea_refinement" | "spec_generator" | "plan_generator" | "code_generator" | "code_review" | "repository_analyst" | "stack_analyst" | "build_fix";
                 status?: "queued" | "running" | "succeeded" | "failed" | "cancelled";
-                provider?: "anthropic" | "openai" | "ollama" | "fake";
+                provider?: "anthropic" | "openai" | "ollama" | "fake" | "gemini" | "xai" | "mistral" | "openrouter";
                 model?: string;
                 page?: number;
                 limit?: number;

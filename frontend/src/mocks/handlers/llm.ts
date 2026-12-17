@@ -3,38 +3,18 @@ import { http, HttpResponse } from 'msw'
 import type { Schemas } from '../../api/client'
 import { currentUser, unauthenticated } from './auth'
 import { connectionsDb } from './connections'
+import { llmProviderValues } from '../../features/projects/llm-provider-labels'
+import { connectionModelsFor, defaultCatalogs, defaultModels } from './llm-catalog'
 import { problem } from './problem'
 
 type LlmProvider = Schemas['LlmProvider']
 type LlmProviderDto = Schemas['LlmProviderDto']
-type LlmModel = Schemas['LlmModelDto']
+type ConnectionModel = Schemas['LlmConnectionModelDto']
 
-/** Server order (FR-158): anthropic, openai, ollama, fake. */
-export const llmProviderOrder: readonly LlmProvider[] = ['anthropic', 'openai', 'ollama', 'fake']
+/** Server order (FR-158, FR-598: `LlmProviderKeys.DisplayOrder`). */
+export const llmProviderOrder: readonly LlmProvider[] = llmProviderValues
 
 const keyless = (p: LlmProvider) => p === 'ollama' || p === 'fake'
-
-/** Mirrors the shipped catalog (backend appsettings.json `Llm:Providers:<P>:Catalog`, §4.24). */
-const defaultCatalogs = (): Record<LlmProvider, LlmModel[]> => ({
-  anthropic: [
-    { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', maxOutputTokens: 128_000, contextTokens: 1_000_000, recommended: true },
-    { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', maxOutputTokens: 128_000, contextTokens: 1_000_000, recommended: false },
-    { id: 'claude-haiku-4-5', name: 'Claude Haiku 4.5', maxOutputTokens: 64_000, contextTokens: 200_000, recommended: false },
-  ],
-  openai: [
-    { id: 'gpt-6-astra', name: 'GPT-6 Astra', maxOutputTokens: 16_000, contextTokens: 400_000, recommended: false },
-    { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol', maxOutputTokens: 16_000, contextTokens: 400_000, recommended: false },
-  ],
-  ollama: [{ id: 'qwen2.5-coder', name: 'Qwen2.5 Coder', maxOutputTokens: 16_000, contextTokens: 32_768, recommended: false }],
-  fake: [{ id: 'fake-1', name: 'Fake (offline)', maxOutputTokens: 128_000, contextTokens: 1_000_000, recommended: false }],
-})
-
-const defaultModels: Record<LlmProvider, string> = {
-  anthropic: 'claude-opus-5-5',
-  openai: 'gpt-6-astra',
-  ollama: 'qwen2.5-coder',
-  fake: 'fake-1',
-}
 
 /** In-memory LLM provider config for tests (reset after each test by src/test/setup.ts). */
 export const llmDb = {
@@ -43,12 +23,26 @@ export const llmDb = {
   catalogs: defaultCatalogs(),
   /** `Llm:DefaultProvider` (appsettings.json: anthropic; CI sets fake). */
   defaultProvider: 'anthropic' as LlmProvider,
+  /** FR-603: a connection's model list, by connection id (default: `connectionModelsFor` its provider). */
+  connectionModels: new Map<string, ConnectionModel[]>(),
+  /** FR-603: connection ids whose provider rejects the key (409) or can't be reached (503). */
+  modelsFailure: new Map<string, 'invalid' | 'unavailable'>(),
+  /** FR-603: how many times each connection's list was asked for, by anyone (the picker keeps it an hour). */
+  modelRequests: new Map<string, number>(),
 }
 
 export function resetLlmDb() {
   llmDb.enabled = new Set(llmProviderOrder)
   llmDb.catalogs = defaultCatalogs()
   llmDb.defaultProvider = 'anthropic'
+  llmDb.connectionModels = new Map()
+  llmDb.modelsFailure = new Map()
+  llmDb.modelRequests = new Map()
+}
+
+/** FR-603: the models a connection's key lists (tests override per connection). */
+export function setConnectionModels(connectionId: string, models: ConnectionModel[]) {
+  llmDb.connectionModels.set(connectionId, models)
 }
 
 /** FR-157: turns providers off on this "server". */
@@ -137,6 +131,34 @@ export function checkCreateLlm(llm: Schemas['CreateProjectLlmRequest'], userId: 
 export const llmProviderUnavailable = unavailable
 
 export const llmHandlers = [
+  // FR-603: the models one of the caller's connections can use; 404 for someone else's, 409/503 as the provider answers.
+  http.get('*/api/me/connections/llm/:id/models', ({ params }) => {
+    const user = currentUser()
+    if (!user) {
+      return unauthenticated()
+    }
+    const id = String(params.id)
+    llmDb.modelRequests.set(id, (llmDb.modelRequests.get(id) ?? 0) + 1)
+    const credential = connectionsDb.credentials.find((c) => c.id === id && c.userId === user.id)
+    if (!credential) {
+      return problem(404, 'NOT_FOUND', 'The connection was not found.')
+    }
+    const failure = llmDb.modelsFailure.get(id)
+    if (failure === 'invalid') {
+      return problem(409, 'CREDENTIAL_INVALID', 'The provider rejected the key.')
+    }
+    if (failure === 'unavailable' || !llmDb.enabled.has(credential.provider)) {
+      return problem(503, 'LLM_PROVIDER_UNAVAILABLE', 'The provider could not be reached.')
+    }
+    return HttpResponse.json<Schemas['LlmConnectionModelsDto']>({
+      connectionId: id,
+      provider: credential.provider,
+      models: llmDb.connectionModels.get(id) ?? connectionModelsFor(credential.provider),
+      fetchedAt: new Date().toISOString(),
+      catalogCheckedOn: '2026-12-17',
+    })
+  }),
+
   http.get('*/api/llm/providers', () => {
     const user = currentUser()
     if (!user) {

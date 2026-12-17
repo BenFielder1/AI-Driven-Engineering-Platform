@@ -1,0 +1,2 @@
+data: {"candidates":[{"content":{"parts":[{"text":"Done."}],"role":"model"},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":260,"candidatesTokenCount":4,"totalTokenCount":264,"cachedContentTokenCount":200},"modelVersion":"gemini-4-carbon","responseId":"r-1"}
+

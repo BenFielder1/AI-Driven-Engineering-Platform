@@ -29,14 +29,24 @@ public sealed record LlmProviderAvailability(bool Usable, LlmProviderReason Reas
 /// <summary>FR-157, FR-158, FR-159, §4.24: LLM provider enablement and availability.</summary>
 public static class LlmProviderRules
 {
-    /// <summary>§4.24: the order in which a new project's default provider is looked for after the configured default.</summary>
+    /// <summary>§4.24, FR-598: the order in which a new project's default provider is looked for after the configured
+    /// default: Anthropic, OpenAI, Gemini, xAI, Mistral, Ollama, Fake. OpenRouter is never a default: it has no default
+    /// model (§4.133, the user picks).</summary>
     public static IReadOnlyList<LlmProvider> PreferenceOrder { get; } =
-        [LlmProvider.Anthropic, LlmProvider.Openai, LlmProvider.Ollama, LlmProvider.Fake];
+    [
+        LlmProvider.Anthropic,
+        LlmProvider.Openai,
+        LlmProvider.Gemini,
+        LlmProvider.Xai,
+        LlmProvider.Mistral,
+        LlmProvider.Ollama,
+        LlmProvider.Fake,
+    ];
 
     /// <summary>
     /// §4.24 <c>LlmProviderRules.Available(enabled, configured, userConnections, allowSystemKeys)</c>: <c>null</c> for a
-    /// disabled provider (it's absent from every list and can't be chosen). Ollama and Fake are <c>keyless</c>. Anthropic and
-    /// OpenAI are <c>system_key</c> when a system key is <paramref name="configured"/> and <paramref name="allowSystemKeys"/>
+    /// disabled provider (it's absent from every list and can't be chosen). Ollama and Fake are <c>keyless</c>. The hosted
+    /// providers are <c>system_key</c> when a system key is <paramref name="configured"/> and <paramref name="allowSystemKeys"/>
     /// is on, else <c>own_connection</c> when the user has a connection, else <c>needs_connection</c> (not usable).
     /// </summary>
     /// <param name="provider">The provider.</param>
