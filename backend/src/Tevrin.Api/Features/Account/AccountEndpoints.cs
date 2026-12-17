@@ -43,6 +43,18 @@ public sealed record AvatarUploadForm
     public IFormFile File { get; init; } = null!;
 }
 
+/// <summary>FR-589: the avatar upload's accepts metadata. Routing reads it and takes any content type, so a body that
+/// isn't a multipart form reaches the handler (400 AVATAR_INVALID, reason empty) instead of the framework's 415; the
+/// contract documents only <c>multipart/form-data</c> (<see cref="AccountEndpoints.AnyContentType"/> is removed there).</summary>
+internal sealed class AvatarUploadAccepts : Microsoft.AspNetCore.Http.Metadata.IAcceptsMetadata
+{
+    public IReadOnlyList<string> ContentTypes { get; } = [AccountEndpoints.MultipartFormData, AccountEndpoints.AnyContentType];
+
+    public Type? RequestType => typeof(AvatarUploadForm);
+
+    public bool IsOptional => false;
+}
+
 /// <summary>
 /// FR-589, FR-590 (1.1.0), §6: the account settings the web app's Settings → Profile and Appearance pages use, beside
 /// <c>PATCH /api/auth/me</c> (name, commit credit). <c>/api/me/avatar</c> and <c>/api/me/preferences</c> need a browser
@@ -59,6 +71,10 @@ public static class AccountEndpoints
 
     /// <summary>The multipart part that holds the picture.</summary>
     public const string AvatarFilePart = "file";
+
+    internal const string MultipartFormData = "multipart/form-data";
+
+    internal const string AnyContentType = "*/*";
 
     public static IEndpointRouteBuilder MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
@@ -79,7 +95,12 @@ public static class AccountEndpoints
             .RequireRateLimiting(AuthConstants.AvatarUploadRateLimit)
             .WithMetadata(new RequestSizeLimitAttribute(MaxAvatarRequestBytes))
             .WithFormOptions(multipartBodyLengthLimit: MaxAvatarRequestBytes)
-            .Accepts<AvatarUploadForm>("multipart/form-data")
+            .WithMetadata(new AvatarUploadAccepts())
+            .AddOpenApiOperationTransformer((operation, _, _) =>
+            {
+                operation.RequestBody?.Content?.Remove(AnyContentType);
+                return Task.CompletedTask;
+            })
             .Produces<UserDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);

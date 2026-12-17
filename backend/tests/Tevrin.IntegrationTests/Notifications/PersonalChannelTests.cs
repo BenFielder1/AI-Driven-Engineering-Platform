@@ -90,7 +90,8 @@ public sealed class PersonalChannelTests(TevrinApiFactory factory)
         var created = await CreateAsync(user, new { type = "webhook", target = "https://hooks.example.test/a", secret = "signing-secret", events = NotificationScenario.Ev("gate_required") });
 
         var updated = await ProjectApi.ReadAsync<PersonalNotificationChannelDto>(await ProjectApi.PatchAsync(user.Client, $"{Channels}/{created.Id}", new { target = "https://hooks.example.test/b", events = NotificationScenario.Ev("release_failed") }));
-        Assert.Equal(("https://hooks.example.test/b", true, [NotificationRuleEvent.ReleaseFailed]), (updated.Target, updated.HasSecret, updated.Events));
+        Assert.Equal(("https://hooks.example.test/b", true), (updated.Target, updated.HasSecret));
+        Assert.Equal([NotificationRuleEvent.ReleaseFailed], updated.Events);
 
         await Problems.AssertAsync(await ProjectApi.PatchAsync(user.Client, $"{Channels}/{created.Id}", new { clearSecret = true }), HttpStatusCode.BadRequest, ErrorCodes.Validation);
 

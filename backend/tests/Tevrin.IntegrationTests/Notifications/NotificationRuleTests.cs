@@ -79,8 +79,8 @@ public sealed class NotificationRuleTests(TevrinApiFactory factory)
 
         Assert.Equal(EmailDelivery.Now, Rule(saved, NotificationRuleEvent.RunFinished).Email);
         Assert.False(Rule(saved, NotificationRuleEvent.PreviewReady).InApp);
-        var stored = await ProjectApi.WithDbAsync(Test.Factory, db => db.UserNotificationRules.AsNoTracking().Where(r => r.UserId == userId).OrderBy(r => r.Event).ToListAsync(Ct));
-        Assert.Equal([NotificationRuleEvent.RunFinished, NotificationRuleEvent.PreviewReady], stored.Select(r => r.Event));
+        var stored = await ProjectApi.WithDbAsync(Test.Factory, db => db.UserNotificationRules.AsNoTracking().Where(r => r.UserId == userId).ToListAsync(Ct));
+        Assert.Equal([NotificationRuleEvent.PreviewReady, NotificationRuleEvent.RunFinished], stored.Select(r => r.Event).Order()); // the database orders by the stored text
 
         var read = await ProjectApi.ReadAsync<NotificationRulesDto>(await user.Client.GetAsync(Rules, Ct));
         Assert.Equal(EmailDelivery.Now, Rule(read, NotificationRuleEvent.RunFinished).Email);
