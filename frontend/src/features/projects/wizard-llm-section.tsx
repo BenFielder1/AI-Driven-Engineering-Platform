@@ -182,7 +182,7 @@ function LlmChoice({
                 {!option.usable && (
                   <p>
                     <Link
-                      to="/connections"
+                      to="/settings/connections"
                       aria-describedby={reasonId}
                       className="text-sm text-primary underline"
                       onClick={() => {

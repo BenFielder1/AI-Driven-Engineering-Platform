@@ -111,7 +111,8 @@ describe('FR-92: 0.2.0 notification types in the UI', () => {
 
     await user.click(anchor)
     await waitFor(() => {
-      expect(currentHref(router)).toBe(link)
+      // FR-586: the API's `/connections` link now redirects to Settings → Connections.
+      expect(currentHref(router)).toBe(link === '/connections' ? '/settings/connections' : link)
     })
   })
 
@@ -138,13 +139,14 @@ describe('FR-92: 0.2.0 notification types in the UI', () => {
     expect(item).not.toHaveTextContent('Inventory tracker')
     await user.click(within(item).getByRole('link', { name: 'Your GitHub connection is invalid' }))
     await waitFor(() => {
-      expect(currentHref(router)).toBe('/connections')
+      // FR-586: the backend's /connections link redirects to Settings → Connections.
+      expect(currentHref(router)).toBe('/settings/connections')
     })
   })
 
   it('FR92_preferences_list_the_new_types_on_by_default_and_muting_connection_invalid_notes_the_email', async () => {
     const me = signInUser()
-    await renderRoute('/account')
+    await renderRoute('/settings/profile')
     const user = userEvent.setup()
 
     const section = await screen.findByRole('region', { name: 'Notification preferences' })

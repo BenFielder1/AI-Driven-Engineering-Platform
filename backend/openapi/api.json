@@ -172,7 +172,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "The signed-in user with their system role.",
+        "summary": "The signed-in user with their system role. FR-587–FR-589: email verification, commit credit, whether a password is set, and the uploaded picture's URL (null: initials).",
         "operationId": "GetCurrentUser",
         "responses": {
           "200": {
@@ -201,7 +201,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "FR-177: change the signed-in user's own preferences: commitCreditOptOut (\"Credit me on commits made by Tevrin\"). Browser session only.",
+        "summary": "FR-177, FR-587: change the signed-in user's own profile: name (trimmed, 1–80 characters, no control characters) and/or commitCreditOptOut (\"Credit me on commits made by Tevrin\"). At least one is required; 400 VALIDATION otherwise. The email can't be changed. Browser session only.",
         "operationId": "UpdateCurrentUser",
         "requestBody": {
           "content": {
@@ -262,7 +262,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering \"Continue with GitLab\" (FR-131), and whether verification emails can be sent (emailVerification, FR-483).",
+        "summary": "Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering \"Continue with GitLab\" (FR-131), whether verification emails can be sent (emailVerification, FR-483), and the auth host's Change password page (passwordUrl, FR-588).",
         "operationId": "GetAuthProviders",
         "responses": {
           "200": {
@@ -498,6 +498,769 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/avatar": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "FR-589: upload a profile picture (multipart/form-data, one part named file): JPEG, PNG or WebP by its bytes, up to 2 MB and 4096 × 4096 px, one frame. It is turned by its EXIF orientation, cropped to a centred square and stored as a 256 × 256 WebP without metadata; the answer is the user with avatarUrl /api/avatars/{hash}. Anything else is 400 AVATAR_INVALID (reason: empty when no file part was sent, too_large, unsupported_type, animated, too_many_pixels or unreadable) and nothing is stored. At most 10 uploads per 10 minutes per user (429 RATE_LIMITED). Browser session only.",
+        "operationId": "UploadMyAvatar",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarUploadForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "FR-589: remove the uploaded profile picture (repeating it changes nothing). The answer is the user, with avatarUrl null (the UI shows initials). Browser session only.",
+        "operationId": "DeleteMyAvatar",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/preferences": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "FR-590: the signed-in user's theme (light, dark, system), timeline verbosity (summary, detailed) and time zone (IANA id or null); defaults system, detailed, null. Browser session only.",
+        "operationId": "GetMyPreferences",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreferencesDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "FR-590: replace the signed-in user's preferences, so they follow the user between browsers. theme and timelineVerbosity are required; timeZone is an IANA id (null or empty clears it). 400 VALIDATION otherwise. Browser session only.",
+        "operationId": "UpdateMyPreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserPreferencesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreferencesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/avatars/{hash}": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "FR-589: a stored profile picture by its content hash (64 lowercase hex): image/webp with X-Content-Type-Options: nosniff and Cache-Control: private, max-age=31536000, immutable. 404 NOT_FOUND for any other hash. Signed in.",
+        "operationId": "GetAvatar",
+        "parameters": [
+          {
+            "name": "hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects": {
+      "post": {
+        "tags": [
+          "Engine projects"
+        ],
+        "summary": "FR-441: create an engine project (any signed-in user; the caller becomes its Owner). source is { type: official, packId } (an official pack's id, e.g. coach) or { type: blank } (a new user pack titled after the project, FR-452); import comes with pack uploads and gives 400 VALIDATION until then. No idea, repository or SDLC run is created. 400 VALIDATION; 404 NOT_FOUND for an unknown official pack.",
+        "operationId": "CreateEngineProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEngineProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/packs": {
+      "get": {
+        "tags": [
+          "Engine projects"
+        ],
+        "summary": "FR-441, FR-451: the packs an engine project can be bound to (any signed-in user). kind=official (default) lists the official packs, ordered by title, each with the pipelines it registers (id and title; never the SDLC pipeline); slug is the packId POST /api/engine-projects takes. kind=user lists nothing until user packs (PR 3). 400 VALIDATION for an unknown kind.",
+        "operationId": "ListPacks",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "user",
+                "official"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rules/catalogue": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-520: every check kind and formula function (and list macro) with its parameters, description and an example, from the engine's own metadata (any signed-in user).",
+        "operationId": "GetRuleCatalogue",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleCatalogueDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/stack": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Admin → Stack catalog (§6): the catalog version, content hash and load status, every load error, and each pack with its stack-packs source, version, content hash and load status.",
+        "operationId": "GetAdminStackCatalog",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStackCatalogDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pipeline-gates": {
+      "get": {
+        "tags": [
+          "Pipelines"
+        ],
+        "summary": "FR-302: gates (default pending) on every project the caller can see, newest first, cursor-paged (limit 1-200, default 50), filterable by pipelineId and gateType. 400 VALIDATION for a bad status, cursor or limit.",
+        "operationId": "ListPipelineGateInbox",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pipelineId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "gateType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineGateInboxPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/pipeline-runs": {
+      "get": {
+        "tags": [
+          "Pipeline runs"
+        ],
+        "summary": "FR-300: the project's pipeline runs, newest first (project viewer).",
+        "operationId": "ListPipelineRuns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PipelineRunDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Pipeline runs"
+        ],
+        "summary": "FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 PROJECT_KIND_MISMATCH (FR-443: the pipeline isn't the project's pack's, or the SDLC pipeline on an engine project), RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths).",
+        "operationId": "StartPipelineRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StartPipelineRunRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineRunDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hooks/pipelines/{webhookId}": {
+      "post": {
+        "tags": [
+          "Pipeline triggers"
+        ],
+        "summary": "FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY, RUN_ALREADY_ACTIVE or PROJECT_KIND_MISMATCH (FR-443: the project no longer runs the pipeline; the delivery is logged rejected); 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB).",
+        "operationId": "ReceivePipelineWebhook",
+        "parameters": [
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineWebhookAcceptedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6948,507 +7711,6 @@
           },
           "404": {
             "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/engine-projects": {
-      "post": {
-        "tags": [
-          "Engine projects"
-        ],
-        "summary": "FR-441: create an engine project (any signed-in user; the caller becomes its Owner). source is { type: official, packId } (an official pack's id, e.g. coach) or { type: blank } (a new user pack titled after the project, FR-452); import comes with pack uploads and gives 400 VALIDATION until then. No idea, repository or SDLC run is created. 400 VALIDATION; 404 NOT_FOUND for an unknown official pack.",
-        "operationId": "CreateEngineProject",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateEngineProjectRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/packs": {
-      "get": {
-        "tags": [
-          "Engine projects"
-        ],
-        "summary": "FR-441, FR-451: the packs an engine project can be bound to (any signed-in user). kind=official (default) lists the official packs, ordered by title, each with the pipelines it registers (id and title; never the SDLC pipeline); slug is the packId POST /api/engine-projects takes. kind=user lists nothing until user packs (PR 3). 400 VALIDATION for an unknown kind.",
-        "operationId": "ListPacks",
-        "parameters": [
-          {
-            "name": "kind",
-            "in": "query",
-            "schema": {
-              "enum": [
-                "user",
-                "official"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PackSummaryDto"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/rules/catalogue": {
-      "get": {
-        "tags": [
-          "User packs"
-        ],
-        "summary": "FR-520: every check kind and formula function (and list macro) with its parameters, description and an example, from the engine's own metadata (any signed-in user).",
-        "operationId": "GetRuleCatalogue",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RuleCatalogueDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/admin/stack": {
-      "get": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Admin → Stack catalog (§6): the catalog version, content hash and load status, every load error, and each pack with its stack-packs source, version, content hash and load status.",
-        "operationId": "GetAdminStackCatalog",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminStackCatalogDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/pipeline-gates": {
-      "get": {
-        "tags": [
-          "Pipelines"
-        ],
-        "summary": "FR-302: gates (default pending) on every project the caller can see, newest first, cursor-paged (limit 1-200, default 50), filterable by pipelineId and gateType. 400 VALIDATION for a bad status, cursor or limit.",
-        "operationId": "ListPipelineGateInbox",
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "pipelineId",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "gateType",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PipelineGateInboxPageDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/projects/{id}/pipeline-runs": {
-      "get": {
-        "tags": [
-          "Pipeline runs"
-        ],
-        "summary": "FR-300: the project's pipeline runs, newest first (project viewer).",
-        "operationId": "ListPipelineRuns",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PipelineRunDto"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Pipeline runs"
-        ],
-        "summary": "FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 PROJECT_KIND_MISMATCH (FR-443: the pipeline isn't the project's pack's, or the SDLC pipeline on an engine project), RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths).",
-        "operationId": "StartPipelineRun",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/StartPipelineRunRequest"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PipelineRunDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/hooks/pipelines/{webhookId}": {
-      "post": {
-        "tags": [
-          "Pipeline triggers"
-        ],
-        "summary": "FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY, RUN_ALREADY_ACTIVE or PROJECT_KIND_MISMATCH (FR-443: the project no longer runs the pipeline; the delivery is logged rejected); 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB).",
-        "operationId": "ReceivePipelineWebhook",
-        "parameters": [
-          {
-            "name": "webhookId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JsonElement"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Accepted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PipelineWebhookAcceptedDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Payload Too Large",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21842,7 +22104,7 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "The caller's in-app notification preferences (muted types). Project channels are project settings.",
+        "summary": "The caller's muted notification types: those whose in-app notice is off in the notification rules (FR-591 replaces this list with /api/me/notification-rules). Project channels are project settings.",
         "operationId": "GetNotificationPreferences",
         "responses": {
           "401": {
@@ -21871,7 +22133,7 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Replace the caller's muted notification types. Muted types are not added to the caller's notification centre; already created notifications are kept.",
+        "summary": "Replace the caller's muted notification types, mapped onto the notification rules (FR-591): a muted type is off in app and by email; a type no longer muted is on in app again. Already created notifications are kept. Browser session only (403 FORBIDDEN for an API token), like the rules.",
         "operationId": "UpdateNotificationPreferences",
         "requestBody": {
           "content": {
@@ -21910,6 +22172,423 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/notification-rules": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "FR-591: the caller's notification table: every event of §4.142 by group (waiting for you, runs, releases and deployments, connections and account, security), with its default and the caller's choice (in app on or off; email off, now or digest), whether email can reach the caller, the digest hour and the personal channel limit.",
+        "operationId": "GetMyNotificationRules",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationRulesDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "FR-591: replace the caller's notification table. An event left out goes back to its default; only choices that differ from the default are stored. Security events are always on (in app and by email); digest needs the in-app notice on. 400 VALIDATION for a repeated event, a changed Security event or in-app off with digest. Answers the new table. Browser session only (403 FORBIDDEN for an API token).",
+        "operationId": "UpdateMyNotificationRules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationRulesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationRulesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/notification-channels": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "FR-592: the caller's personal channels, oldest first, and the limit (5). Secrets are never returned. Browser session only.",
+        "operationId": "ListMyNotificationChannels",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalNotificationChannelsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "FR-592: add a personal channel (email, slack, teams or webhook) with the events it receives. Addresses are checked as a project channel's: an email address, or https URLs; a webhook needs a signing secret, and a Slack or Teams incoming-webhook URL is sent as secret and stored encrypted. 400 VALIDATION; 409 LIMIT_EXCEEDED for a sixth channel. Browser session only.",
+        "operationId": "CreateMyNotificationChannel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePersonalNotificationChannelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalNotificationChannelDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/notification-channels/{id}": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "FR-592: change a personal channel's address, secret or events; the type stays and omitted fields are kept. 400 VALIDATION; 404 NOT_FOUND. Browser session only.",
+        "operationId": "UpdateMyNotificationChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePersonalNotificationChannelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalNotificationChannelDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "FR-592: remove a personal channel; deliveries still waiting for it are skipped. 404 NOT_FOUND. Browser session only.",
+        "operationId": "DeleteMyNotificationChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/notification-channels/{id}/test": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "FR-592: send one test message to a personal channel now. The answer says whether it was sent, and why not. At most 5 a minute per user (429 RATE_LIMITED). 404 NOT_FOUND. Browser session only.",
+        "operationId": "TestMyNotificationChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalNotificationChannelTestDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -27358,9 +28037,26 @@
           "emailVerification": {
             "type": "boolean",
             "description": "FR-483: SMTP is configured, so an account can ask for a verification link\n    (`POST /api/auth/verify-email`); when false the Account page offers the other ways (a Git host sign-in, or an\n    admin)."
+          },
+          "passwordUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-588 (1.1.0): the auth host's Change password page (`{issuer}account/password`); Settings → Security\n    links to it, so no password reaches the web domain."
           }
         },
         "description": "Which sign-in providers are available (the frontend hides \"Continue with GitHub\" when `github` is false).\n`githubMode` (D-V2-7) says how GitHub sign-in works: `app` (the Tevrin GitHub App's user authorization flow\nwith PKCE), `oauth` (the 0.1.0 OAuth App, only while no App is registered) or `none`; `github` is\n`githubMode != none`. `gitlab` (FR-131) lists the enabled GitLab instances with an OAuth application: one\n\"Continue with GitLab\" button each (`GET /api/auth/gitlab/start` with `instanceId` and `mode=signin`).\n`bitbucket` (FR-134) is true when a Bitbucket OAuth consumer is configured: \"Continue with Bitbucket\"\n(`GET /api/auth/bitbucket/start?mode=signin`) and OAuth connect are offered."
+      },
+      "AvatarUploadForm": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "description": "The picture: JPEG, PNG or WebP, up to 2 MB.",
+            "$ref": "#/components/schemas/IFormFile"
+          }
+        },
+        "description": "FR-589: the body of `PUT /api/me/avatar` (multipart/form-data), one part named `file`. It\n    describes the contract only: the endpoint reads the form itself."
       },
       "BitbucketConnectionDto": {
         "required": [
@@ -29562,6 +30258,40 @@
           }
         },
         "description": "FR-455: a new tool (key: lower-case kebab, 3–40 characters). `tier` defaults to the method's minimum\n    (`read` for GET, `destructive` for DELETE, else `write`) and may be raised, never lowered."
+      },
+      "CreatePersonalNotificationChannelRequest": {
+        "required": [
+          "type",
+          "events"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/NotificationChannelType"
+          },
+          "target": {
+            "maxLength": 2048,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "secret": {
+            "maxLength": 2048,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "events": {
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationRuleEvent"
+            }
+          }
+        },
+        "description": "FR-592: a new personal channel. As a project channel: `target` is the email address (email) or https URL\n(webhook); `secret` is the webhook's signing secret, or the https incoming-webhook URL of a Slack or Teams channel."
       },
       "CreatePipelineScheduleRequest": {
         "type": "object",
@@ -31942,6 +32672,14 @@
           "severe",
           null
         ]
+      },
+      "EmailDelivery": {
+        "enum": [
+          "off",
+          "now",
+          "digest"
+        ],
+        "description": "§4.142, §5 `user_notification_rules.email`: no email, one at once, or a line in the daily digest."
       },
       "EngineProjectSource": {
         "enum": [
@@ -35217,6 +35955,14 @@
         },
         "description": "An in-app notification of the caller (FR-47). `projectId` and `projectName` are `null` for\nnotifications not tied to a project (or whose project was deleted). `link` is a relative app page path (e.g.\n`/build/&lt;id&gt;`, `/build/&lt;id&gt;/runs` or `/build/&lt;id&gt;/artifacts/&lt;type&gt;`, FR-528); it never\ncarries an approval token (one-click approval links go only to project channels). `readAt` is `null` while unread."
       },
+      "NotificationEmailStatus": {
+        "enum": [
+          "ready",
+          "smtp_not_configured",
+          "address_not_verified"
+        ],
+        "description": "Whether a user can get notification email, or what is missing (§4.142: \"its column says what is missing\")."
+      },
       "NotificationEvent": {
         "enum": [
           "gate_required",
@@ -35284,6 +36030,169 @@
           }
         },
         "description": "The caller's in-app notification preferences (§2): notification types they don't want in their notification centre.\nProject channels (email, Slack, Teams, webhook) are configured per project by Owners, not here."
+      },
+      "NotificationRuleDto": {
+        "required": [
+          "event",
+          "inApp",
+          "email",
+          "defaultInApp",
+          "defaultEmail",
+          "locked",
+          "actionable",
+          "requiredRole"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/NotificationRuleEvent"
+          },
+          "inApp": {
+            "type": "boolean"
+          },
+          "email": {
+            "$ref": "#/components/schemas/EmailDelivery"
+          },
+          "defaultInApp": {
+            "type": "boolean"
+          },
+          "defaultEmail": {
+            "$ref": "#/components/schemas/EmailDelivery"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "actionable": {
+            "type": "boolean"
+          },
+          "requiredRole": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectRole"
+              }
+            ]
+          }
+        },
+        "description": "FR-591: one event of the caller's notification table: the current choice (`inApp`, `email`: off, now or\ndigest), §4.142's default, and `locked` for Security events, which are always on in app and by email.\n`actionable` events ask for a decision (approve or reject, answer, merge): they reach only members with\n`requiredRole` (e.g. `owner`: \"Owners only\"), on every channel, personal channels included; other events reach\na personal channel from every project its owner belongs to."
+      },
+      "NotificationRuleEvent": {
+        "enum": [
+          "gate_required",
+          "gate_reminder",
+          "gate_overdue",
+          "artifact_ready",
+          "stack_profile_ready",
+          "release_awaiting_merge",
+          "input_required",
+          "budget_exceeded",
+          "tool_approval",
+          "run_failed",
+          "tracker_import_failed",
+          "step_blocked",
+          "run_finished",
+          "run_paused_reminder",
+          "review_completed",
+          "release_completed",
+          "release_failed",
+          "rollback",
+          "deployment_failed",
+          "preview_ready",
+          "database_provisioning_failed",
+          "database_expiring",
+          "migration_failed",
+          "deployment_target_attention",
+          "connection_invalid",
+          "llm_binding_cleared",
+          "git_binding_cleared",
+          "model_retiring",
+          "contract_version_published",
+          "report_outcome",
+          "password_changed",
+          "app_connected",
+          "registration_changed"
+        ],
+        "description": "FR-591 (1.1.0), §4.142: an event a user sets notification rules for. Wire values are snake_case. Every\nNotificationType is a rule event with the same wire value (NotificationRuleEvent NotificationRuleCatalog.ForType(NotificationType type)),\nso the mutes of 1.0.0 convert one to one; the others name events of §4.142 that later work raises (input needed, tool\napproval, a finished or paused run, a retiring model, a new contract version, a report's outcome, and the Security group)."
+      },
+      "NotificationRuleGroup": {
+        "enum": [
+          "waiting_for_you",
+          "runs",
+          "releases_and_deployments",
+          "connections_and_account",
+          "security"
+        ],
+        "description": "§4.142: the groups of the Settings → Notifications table, in display order."
+      },
+      "NotificationRuleGroupDto": {
+        "required": [
+          "group",
+          "events"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/NotificationRuleGroup"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationRuleDto"
+            }
+          }
+        },
+        "description": "FR-591: a group of the table (waiting_for_you, runs, releases_and_deployments, connections_and_account, security), in display order."
+      },
+      "NotificationRuleInput": {
+        "required": [
+          "event",
+          "inApp",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/NotificationRuleEvent"
+          },
+          "inApp": {
+            "type": "boolean"
+          },
+          "email": {
+            "$ref": "#/components/schemas/EmailDelivery"
+          }
+        },
+        "description": "One choice of a rules update."
+      },
+      "NotificationRulesDto": {
+        "required": [
+          "groups",
+          "emailStatus",
+          "digestHour",
+          "maxPersonalChannels"
+        ],
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationRuleGroupDto"
+            }
+          },
+          "emailStatus": {
+            "$ref": "#/components/schemas/NotificationEmailStatus"
+          },
+          "digestHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxPersonalChannels": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-591, §4.142: the caller's whole notification table, so the page needs no list of its own. `emailStatus` says\nwhether email can reach the caller (`ready`) or what is missing (`smtp_not_configured`,\n`address_not_verified`); choices are kept either way. `digestHour` is the local hour of the daily digest (in\nthe time zone of the caller's preferences, else UTC). `maxPersonalChannels` is FR-592's limit."
       },
       "NotificationSettingsDto": {
         "required": [
@@ -36787,6 +37696,82 @@
           }
         },
         "description": "One page of results. int PagedResult&lt;T&gt;.Page is 1-based."
+      },
+      "PersonalNotificationChannelDto": {
+        "required": [
+          "id",
+          "type",
+          "target",
+          "hasSecret",
+          "events",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "$ref": "#/components/schemas/NotificationChannelType"
+          },
+          "target": {
+            "type": "string"
+          },
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationRuleEvent"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "FR-592: a personal channel. Secrets are never returned, only `hasSecret`. For `email` and `webhook`,\n`target` is the address or URL; for `slack` and `teams`, the incoming-webhook URL is the secret and\n`target` is its masked form (`hooks.slack.com/…`). `events` are the rule events it receives from every\nproject the caller belongs to."
+      },
+      "PersonalNotificationChannelTestDto": {
+        "required": [
+          "sent",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-592: the outcome of a test message. `error` is a short reason when it wasn't sent (never a URL or secret)."
+      },
+      "PersonalNotificationChannelsDto": {
+        "required": [
+          "channels",
+          "maxChannels"
+        ],
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonalNotificationChannelDto"
+            }
+          },
+          "maxChannels": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-592: the caller's personal channels, oldest first, and how many they may have."
       },
       "Phase": {
         "enum": [
@@ -44841,6 +45826,21 @@
         },
         "description": "FR-457: a test call with sample `arguments` (a JSON object). A `destructive` tool's test needs\n    `confirm: true`."
       },
+      "ThemePreference": {
+        "enum": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "description": "FR-590: the colour theme a user picks in Settings → Appearance (wire `light`, `dark`,\n            `system`; the values the web app already kept in `tevrin.theme`)."
+      },
+      "TimelineVerbosity": {
+        "enum": [
+          "detailed",
+          "summary"
+        ],
+        "description": "FR-590, FR-570: how much a run's timeline shows (wire `summary`, `detailed`; the values the web app\n            kept in local storage)."
+      },
       "ToolCallDto": {
         "required": [
           "tool",
@@ -45337,9 +46337,16 @@
               "boolean"
             ],
             "description": "`true`: commit credit skips this person, and moves on to the next one (§4.25)."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-587: the display name."
           }
         },
-        "description": "FR-177: `PATCH /api/auth/me`. `commitCreditOptOut` is required (else 400 `VALIDATION`)."
+        "description": "FR-177, FR-587 (1.1.0): `PATCH /api/auth/me` changes what is given: `name` (trimmed, 1–80 characters, no\ncontrol characters) and `commitCreditOptOut`. Neither given is 400 `VALIDATION`. The email can't be changed\n(D-1.1.0-21)."
       },
       "UpdateDeveloperAppRequest": {
         "type": "object",
@@ -45577,6 +46584,22 @@
           }
         },
         "description": "Replaces the caller's muted notification types. An empty list mutes nothing."
+      },
+      "UpdateNotificationRulesRequest": {
+        "required": [
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "rules": {
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationRuleInput"
+            }
+          }
+        },
+        "description": "FR-591: replaces the caller's table. An event left out goes back to its default; Security events only accept their default."
       },
       "UpdateNotificationSettingsRequest": {
         "required": [
@@ -45987,6 +47010,39 @@
         },
         "description": "FR-455: replace a tool's fields; the key is the route's."
       },
+      "UpdatePersonalNotificationChannelRequest": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "maxLength": 2048,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "secret": {
+            "maxLength": 2048,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clearSecret": {
+            "type": "boolean"
+          },
+          "events": {
+            "maxItems": 64,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NotificationRuleEvent"
+            }
+          }
+        },
+        "description": "FR-592: a change to a personal channel; the type stays. Omitted fields are kept: `target`, the saved secret\n(unless `secret` or `clearSecret` is sent) and `events`."
+      },
       "UpdatePipelineScheduleRequest": {
         "type": "object",
         "properties": {
@@ -46150,6 +47206,39 @@
         },
         "description": "FR-452: rename the pack (1–200 characters); `version` is the pack's token."
       },
+      "UpdateUserPreferencesRequest": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThemePreference"
+              }
+            ]
+          },
+          "timelineVerbosity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimelineVerbosity"
+              }
+            ]
+          },
+          "timeZone": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-590: `PUT /api/me/preferences` replaces all three. `theme` and `timelineVerbosity` are\n    required; `timeZone` is an IANA id, and null or empty clears it."
+      },
       "UserDto": {
         "required": [
           "id",
@@ -46190,9 +47279,17 @@
           "emailVerified": {
             "type": "boolean",
             "description": "FR-483: the account's email is verified (signed in through GitHub, GitLab or Bitbucket, confirmed a link,\n    or marked by an admin). Only verified emails match a private pack's invite (§4.108)."
+          },
+          "avatarUploaded": {
+            "type": "boolean",
+            "description": "FR-589 (1.1.0): the user uploaded a picture (Settings → Profile offers \"Remove\")."
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "FR-588 (1.1.0): the account has a password. Settings → Security offers \"Change password\" when it has one and\n    \"Set a password\" when it signs in only through a Git host; both open the auth host's `/account/password`\n    (string? AuthProvidersDto.PasswordUrl)."
           }
         },
-        "description": "The signed-in user (or a user, for admins)."
+        "description": "The signed-in user (or a user, for admins). FR-589 (1.1.0): `avatarUrl` is the uploaded picture\n    (`/api/avatars/{hash}`), else `null` (the UI shows initials). A Git host's picture URL, which the\n    web app's CSP (`img-src 'self'`) never let load, is no longer given."
       },
       "UserPackArtifactFormat": {
         "enum": [
@@ -46401,6 +47498,37 @@
         ],
         "description": "FR-513 (PR 4): what a rule is."
       },
+      "UserPreferencesDto": {
+        "required": [
+          "theme",
+          "timelineVerbosity",
+          "timeZone",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "theme": {
+            "$ref": "#/components/schemas/ThemePreference"
+          },
+          "timelineVerbosity": {
+            "$ref": "#/components/schemas/TimelineVerbosity"
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-590 (1.1.0): the signed-in user's preferences (defaults when none were saved). `updatedAt` is when they were\nlast saved, or `null` when the user never saved any, so a client can tell \"never saved\" (keep a\nchoice made in this browser) from \"saved as the default\"."
+      },
       "ValidatePackPipelineRequest": {
         "required": [
           "canvas",
@@ -46513,6 +47641,24 @@
       "name": "Account"
     },
     {
+      "name": "Engine projects"
+    },
+    {
+      "name": "User packs"
+    },
+    {
+      "name": "Admin"
+    },
+    {
+      "name": "Pipelines"
+    },
+    {
+      "name": "Pipeline runs"
+    },
+    {
+      "name": "Pipeline triggers"
+    },
+    {
       "name": "Connections"
     },
     {
@@ -46528,9 +47674,6 @@
       "name": "GitHub"
     },
     {
-      "name": "Admin"
-    },
-    {
       "name": "GitLab"
     },
     {
@@ -46538,21 +47681,6 @@
     },
     {
       "name": "Projects"
-    },
-    {
-      "name": "Engine projects"
-    },
-    {
-      "name": "User packs"
-    },
-    {
-      "name": "Pipelines"
-    },
-    {
-      "name": "Pipeline runs"
-    },
-    {
-      "name": "Pipeline triggers"
     },
     {
       "name": "Marketplace"

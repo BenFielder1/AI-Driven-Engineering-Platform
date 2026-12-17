@@ -122,7 +122,7 @@ export const faqs: readonly FaqItem[] = [
     id: 'api',
     question: 'Is there an API?',
     answer: [
-      'Two. Your scripts can call the same REST API the web app uses, with a personal access token from your Account page.',
+      'Two. Your scripts can call the same REST API the web app uses, with a personal access token from Settings → API tokens.',
       'Developer apps call the consumer API with OAuth client credentials. Both are described by OpenAPI contracts.',
     ],
     links: [docsLink('API reference', 'reference/api-and-contract/'), docsLink('Consumer API reference', 'reference/consumer-api/')],

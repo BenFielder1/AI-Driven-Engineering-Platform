@@ -13,7 +13,7 @@ import {
 } from '../../mocks/handlers/bitbucket'
 import { renderRoute } from '../../test/render'
 
-async function openSection(path = '/connections') {
+async function openSection(path = '/settings/connections') {
   await renderRoute(path)
   const section = await screen.findByRole('region', { name: 'Bitbucket' })
   return { section, user: userEvent.setup() }
@@ -35,7 +35,7 @@ describe('Connections → Bitbucket (FR-134)', () => {
     const link = await within(section).findByRole('link', { name: 'Connect with Bitbucket' })
     const href = new URL(link.getAttribute('href') ?? '', 'http://localhost')
     expect(href.pathname).toBe('/api/auth/bitbucket/start')
-    expect(Object.fromEntries(href.searchParams)).toEqual({ mode: 'connect', returnUrl: '/connections?bitbucket=connected' })
+    expect(Object.fromEntries(href.searchParams)).toEqual({ mode: 'connect', returnUrl: '/settings/connections?bitbucket=connected' })
   })
 
   it('FR134_token_only: without a consumer only the API token is offered, and it says why', async () => {
@@ -123,14 +123,14 @@ describe('Connections → Bitbucket (FR-134)', () => {
 
   it('FR134_connected_toast: ?bitbucket=connected announces the connection', async () => {
     signInAs()
-    await openSection('/connections?bitbucket=connected')
+    await openSection('/settings/connections?bitbucket=connected')
     expect(await screen.findByText('Bitbucket connected.')).toBeInTheDocument()
   })
 
   it('FR134_connect_failed_real_url: a failure appended to the connected returnUrl shows only the error', async () => {
     signInAs()
     const success = vi.spyOn(toast, 'success')
-    await openSection('/connections?bitbucket=connected&error=GIT_AUTH_FAILED&reason=access_denied&provider=bitbucket')
+    await openSection('/settings/connections?bitbucket=connected&error=GIT_AUTH_FAILED&reason=access_denied&provider=bitbucket')
 
     expect(await screen.findByText('Bitbucket authorization was cancelled.')).toBeInTheDocument()
     expect(success).not.toHaveBeenCalledWith('Bitbucket connected.')
@@ -181,7 +181,7 @@ describe('Connections → Bitbucket (FR-134)', () => {
     expect(within(row).getByTestId('bitbucket-connection-status')).toHaveTextContent('Invalid')
     expect(within(row).getByRole('link', { name: 'Reconnect' })).toHaveAttribute(
       'href',
-      '/api/auth/bitbucket/start?mode=connect&returnUrl=%2Fconnections%3Fbitbucket%3Dconnected',
+      '/api/auth/bitbucket/start?mode=connect&returnUrl=%2Fsettings%2Fconnections%3Fbitbucket%3Dconnected',
     )
 
     await user.click(within(row).getByRole('button', { name: 'Test old on Bitbucket' }))
@@ -199,7 +199,7 @@ describe('Connections → Bitbucket (FR-134)', () => {
 
   it('FR134_connect_failed: GIT_AUTH_FAILED with provider=bitbucket shows the reason in the Bitbucket section', async () => {
     signInAs()
-    await openSection('/connections?error=GIT_AUTH_FAILED&reason=access_denied&provider=bitbucket')
+    await openSection('/settings/connections?error=GIT_AUTH_FAILED&reason=access_denied&provider=bitbucket')
 
     expect(await screen.findByText('Bitbucket authorization was cancelled.')).toBeInTheDocument()
     expect(screen.getByText('Bitbucket authorization was cancelled.').closest('[role="alert"]')).toHaveTextContent(

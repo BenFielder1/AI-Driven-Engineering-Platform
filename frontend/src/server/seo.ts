@@ -21,6 +21,8 @@ export const APP_ROUTE_PREFIXES = [
   '/verify-email',
   '/account',
   '/connections',
+  // 1.1.0 FR-586: the Settings area.
+  '/settings',
   '/notifications',
   // 0.7.0 FR-307: the Gate inbox.
   '/gates',

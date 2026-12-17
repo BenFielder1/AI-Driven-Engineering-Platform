@@ -43,7 +43,7 @@ describe('FR-594 one set of provider icons', () => {
   it('FR594_connections_marks: Source control names GitHub, GitLab and Bitbucket with their marks, and LLM keys show the provider’s', async () => {
     const me = signInAs({ email: 'ada@example.com', name: 'Ada Lovelace', systemRole: 'user' })
     seedCredential({ userId: me.id, label: 'Work key', apiKey: 'sk-ant-xxxxa1b2' })
-    await renderRoute('/connections')
+    await renderRoute('/settings/connections')
     await screen.findByRole('heading', { level: 1, name: 'Connections' })
 
     const source = screen.getByRole('region', { name: 'Source control' })

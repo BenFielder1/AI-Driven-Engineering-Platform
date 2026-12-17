@@ -3,6 +3,7 @@ using Npgsql;
 using Tevrin.Api.Agents;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
+using Tevrin.Api.Features.Account;
 using Tevrin.Api.Features.Activity;
 using Tevrin.Api.Features.Admin;
 using Tevrin.Api.Features.Analysis;
@@ -118,6 +119,7 @@ builder.Services.AddSingleton<Tevrin.Api.Features.Packs.DataSourceTestLimiter>()
 builder.Services.AddDeveloperApps(); // FR-472–FR-475: developer apps, their OpenIddict clients and initial access tokens
 builder.Services.AddTevrinPackPublishing(); // FR-479–FR-481, FR-484: publishing, listings and the official pack sync
 builder.Services.AddTevrinMarketplace(); // FR-482, FR-483, FR-485: invites, email verification, the marketplace
+builder.Services.AddSingleton<IAvatarImageProcessor>(_ => new SkiaAvatarImageProcessor()); // FR-589: profile pictures
 builder.Services.AddTevrinAppAccess(); // FR-486–FR-488, FR-523: access grants, blocking, the publisher's view, apps' secret values
 builder.Services.AddTevrinAppRuns(); // FR-497, FR-500: app runs, workspaces, the LLM binding, the idempotency sweep
 builder.Services.AddTevrinAppWebhooks(); // FR-498: app webhooks, their deliveries and the paused notice
@@ -268,6 +270,7 @@ if (testingSeam == TestingSeamDecision.Mapped)
 }
 
 app.MapEmailVerificationEndpoints(); // FR-483
+app.MapAccountEndpoints(); // FR-589, FR-590: profile picture and preferences
 app.MapApiTokenEndpoints();
 app.MapLlmConnectionEndpoints();
 app.MapLlmProviderEndpoints();
@@ -310,6 +313,8 @@ app.MapRollbackEndpoints();
 app.MapVersionEndpoints();
 app.MapStackEndpoints();
 app.MapNotificationEndpoints();
+app.MapNotificationRuleEndpoints(); // FR-591: the notification table
+app.MapPersonalChannelEndpoints(); // FR-592: personal channels
 app.MapApprovalEndpoints();
 app.MapPipelineEndpoints();
 app.MapPipelineRunEndpoints();

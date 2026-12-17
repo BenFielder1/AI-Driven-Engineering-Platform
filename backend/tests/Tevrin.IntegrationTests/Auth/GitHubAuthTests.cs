@@ -71,7 +71,7 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
         Assert.Equal(email, me!.Email);
         Assert.Equal("Grace Hopper", me.Name);
         Assert.True(me.GithubLinked);
-        Assert.Equal(github.Profile.AvatarUrl, me.AvatarUrl);
+        Assert.Null(me.AvatarUrl); // FR-589 (1.1.0): only an uploaded picture; the GitHub avatar isn't shown (img-src 'self')
         Assert.Equal(SystemRole.User, me.SystemRole);
     }
 
@@ -105,7 +105,7 @@ public sealed class GitHubAuthTests(TevrinApiFactory factory)
         Assert.Equal("/account", callback.Headers.Location?.OriginalString);
         var me = await owner.Client.GetFromJsonAsync<UserDto>("/api/auth/me", ApiSession.Json, Ct);
         Assert.True(me!.GithubLinked);
-        Assert.Equal(github.Profile.AvatarUrl, me.AvatarUrl);
+        Assert.Null(me.AvatarUrl); // FR-589 (1.1.0): only an uploaded picture; the GitHub avatar isn't shown (img-src 'self')
 
         using var fresh = new ApiSession(app);
         await IdpTickets.SignInAsync(app, fresh, (await RunFlowAsync(fresh, "/api/auth/github")).Headers.Location!.OriginalString);

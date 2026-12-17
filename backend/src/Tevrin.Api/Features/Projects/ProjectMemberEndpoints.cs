@@ -5,6 +5,7 @@ using Npgsql;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Domain.Access;
+using Tevrin.Domain.Accounts;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Infrastructure.Persistence;
@@ -128,7 +129,7 @@ public static partial class ProjectMemberEndpoints
         LogMemberAdded(logger, id, user.Id, request.Role);
         return TypedResults.Created(
             $"/api/projects/{id}/members/{user.Id}",
-            new MemberDto(user.Id, user.Email!, user.Name, user.AvatarUrl, membership.Role, membership.CreatedAt));
+            new MemberDto(user.Id, user.Email!, user.Name, await AvatarUrlAsync(db, user.Id, cancellationToken), membership.Role, membership.CreatedAt));
     }
 
     private static async Task<Results<Ok<MemberDto>, ValidationProblem, ProblemHttpResult>> UpdateMemberRole(
@@ -239,7 +240,17 @@ public static partial class ProjectMemberEndpoints
         from m in db.ProjectMembers.AsNoTracking()
         join u in db.Users.AsNoTracking() on m.UserId equals u.Id
         where m.ProjectId == projectId && (userId == null || m.UserId == userId)
-        select new MemberDto(u.Id, u.Email!, u.Name, u.AvatarUrl, m.Role, m.CreatedAt);
+        select new MemberDto(
+            u.Id,
+            u.Email!,
+            u.Name,
+            db.UserAvatars.Where(a => a.UserId == u.Id).Select(a => AvatarRules.UrlPrefix + a.ContentHash).FirstOrDefault(),
+            m.Role,
+            m.CreatedAt);
+
+    /// <summary>FR-589: the user's uploaded picture's URL, or <see langword="null"/> (initials).</summary>
+    private static async Task<string?> AvatarUrlAsync(TevrinDbContext db, Guid userId, CancellationToken cancellationToken) =>
+        AvatarRules.Url(await db.UserAvatars.AsNoTracking().Where(a => a.UserId == userId).Select(a => a.ContentHash).FirstOrDefaultAsync(cancellationToken));
 
     private static async Task<IReadOnlyList<ProjectMember>> CurrentMembersAsync(TevrinDbContext db, Guid projectId, CancellationToken cancellationToken) =>
         await db.ProjectMembers.AsNoTracking()

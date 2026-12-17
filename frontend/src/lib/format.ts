@@ -1,3 +1,5 @@
+import { readDisplayTimeZone } from './user-preferences'
+
 /**
  * FR-437: the shared number, money, time and duration formatters. Defined once here and used by both the SDLC pages
  * (`src/features`) and the engine views (`src/engine`).
@@ -16,9 +18,33 @@ const costFormat = new Intl.NumberFormat('en-US', {
 /** Estimated USD cost of a run (D15: an estimate from configured prices; unpriced models cost $0.00). */
 export const formatCost = (usd: number) => costFormat.format(usd)
 
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-/** A medium date and short time in the viewer's locale. */
-export const formatDateTime = (iso: string) => dateTimeFormat.format(new Date(iso))
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>()
+
+function dateTimeFormatFor(timeZone: string | null): Intl.DateTimeFormat {
+  const key = timeZone ?? ''
+  let format = dateTimeFormats.get(key)
+  if (!format) {
+    try {
+      format = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', ...(timeZone ? { timeZone } : {}) })
+    } catch {
+      // An id this runtime doesn't know: the browser's own zone.
+      format = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    }
+    dateTimeFormats.set(key, format)
+  }
+  return format
+}
+
+/**
+ * A medium date and short time in the viewer's locale, in the time zone they chose (FR-590: Settings → Appearance,
+ * cached in this browser; `readDisplayTimeZone`), or `timeZone` when given. Components that must re-render when the
+ * zone changes read it with `useDisplayTimeZone()` or render `<DateTime>` (src/components/shared/date-time.tsx).
+ */
+export const formatDateTime = (iso: string, timeZone: string | null = readDisplayTimeZone()) =>
+  dateTimeFormatFor(timeZone).format(new Date(iso))
+
+/** FR-590: re-exported for the formatters' callers; the store lives in src/lib/user-preferences.ts. */
+export { setDisplayTimeZone, useDisplayTimeZone } from './user-preferences'
 
 export interface FormatDurationOptions {
   /**

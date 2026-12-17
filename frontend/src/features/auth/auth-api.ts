@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 
 import { api, type Schemas } from '../../api/client'
 import { isApiError, toApiError } from '../../lib/errors'
+import { resetUserPreferenceCache } from '../../lib/user-preferences'
 
 export type User = Schemas['UserDto']
 
@@ -73,7 +74,8 @@ export function useUpdateMe() {
 /**
  * FR-1, FR-536 sign-out: `POST /api/auth/logout` clears `tevrin.auth` and returns the auth host's end-session URL, which
  * the caller navigates to (full page) so the auth host's session ends too. Clears every cached query so no previous
- * user's data survives. Resolves to `null` when the session had already ended (401): there is no URL to go to then.
+ * user's data survives, and resets the per-user preferences cached in this browser (FR-590). Resolves to `null` when
+ * the session had already ended (401): there is no URL to go to then.
  */
 export function useLogout() {
   const queryClient = useQueryClient()
@@ -92,12 +94,15 @@ export function useLogout() {
     onSuccess: () => {
       queryClient.clear()
       queryClient.setQueryData(authKeys.me(), null)
+      // FR-590: the next person in this browser doesn't get this user's time zone or timeline verbosity (the theme
+      // stays: it is also the browser's own choice).
+      resetUserPreferenceCache()
     },
   })
 }
 
-/** Full-page navigation target for linking GitHub from Account (FR-2); handled by the API, not the SPA router. */
-export function githubLinkHref(returnUrl = '/account'): string {
+/** Full-page navigation target for linking GitHub from Settings → Security (FR-2); handled by the API, not the SPA router. */
+export function githubLinkHref(returnUrl = '/settings/security'): string {
   return `/api/auth/github/link?returnUrl=${encodeURIComponent(returnUrl)}`
 }
 

@@ -76,7 +76,7 @@ export function WizardGitLabRepository({
   }, [current, onConnection])
 
   const addLink = (
-    <Link to="/connections" className="text-primary underline underline-offset-2" onClick={onAddConnection}>
+    <Link to="/settings/connections" className="text-primary underline underline-offset-2" onClick={onAddConnection}>
       Connect GitLab under Connections
     </Link>
   )

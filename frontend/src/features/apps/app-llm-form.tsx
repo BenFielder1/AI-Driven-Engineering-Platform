@@ -267,7 +267,7 @@ function LlmBindingForm({ appId, binding, providers }: { appId: string; binding:
                   </div>
                 )}
                 <div>
-                  <Link to="/connections" className={buttonClasses('secondary')}>
+                  <Link to="/settings/connections" className={buttonClasses('secondary')}>
                     Add a connection
                   </Link>
                 </div>

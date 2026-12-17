@@ -16,7 +16,7 @@ On a fresh install, Home shows a checklist: connect a Git host, add an AI provid
 
 ## 2. Pick an LLM
 
-An engine project uses the LLM set in its **Settings, LLM** tab. The deterministic **Fake** provider needs no key, and it is on by default in the dev loop (`Llm:Providers:Fake:Enabled`). Its answers are canned. It gives Markdown answers, and Fake doesn't know the official packs. So use Fake with your own pack (step 3), and use a real provider for an official pack (step 4). Add a key under **Account, Connections**: see [LLM providers](../guides/llm-providers.md).
+An engine project uses the LLM set in its **Settings, LLM** tab. The deterministic **Fake** provider needs no key, and it is on by default in the dev loop (`Llm:Providers:Fake:Enabled`). Its answers are canned. It gives Markdown answers, and Fake doesn't know the official packs. So use Fake with your own pack (step 3), and use a real provider for an official pack (step 4). Add a key under **Settings, Connections**: see [LLM providers](../guides/llm-providers.md).
 
 ## 3. A first engine project, blank on the canvas (works on Fake)
 
@@ -51,7 +51,7 @@ An official pack's artefacts are JSON with schemas, and each stage's answer is c
 
 A build project moves through Refinement, Specification, Planning, Execution, Review and Release. A project that infers its stack starts in Analysis first.
 
-1. Under **Account, Connections**, add a Git host and an LLM key. For a quick try with no keys, create the project with the **Fake** LLM and **Local Git** in the wizard (the dev loop allows both), or open a seeded demo build project. See [Connections and sign-in](../guides/connections.md).
+1. Under **Settings, Connections**, add a Git host and an LLM key. For a quick try with no keys, create the project with the **Fake** LLM and **Local Git** in the wizard (the dev loop allows both), or open a seeded demo build project. See [Connections and sign-in](../guides/connections.md).
 2. Open **Build projects** and select **New build project**. Describe the idea, pick a stack (or infer it from an existing repo), choose the Git host and LLM, and decide how gates work. To import an existing repo, pick it and its released tag. The project's address is under `/build/`.
 3. Start the lifecycle. On Fake the agents write canned versioned artifacts, and the project stops at its first **gate** for your approval. Approve it to move on.
 

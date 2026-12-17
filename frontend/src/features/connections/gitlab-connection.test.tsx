@@ -14,7 +14,7 @@ import {
 } from '../../mocks/handlers/gitlab'
 import { renderRoute } from '../../test/render'
 
-async function openSection(path = '/connections') {
+async function openSection(path = '/settings/connections') {
   await renderRoute(path)
   const section = await screen.findByRole('region', { name: 'GitLab' })
   await within(section).findByRole('region', { name: /GitLab\.com/ })
@@ -34,7 +34,7 @@ describe('Connections → GitLab (FR-131)', () => {
     expect(Object.fromEntries(href.searchParams)).toEqual({
       mode: 'connect',
       instanceId: GITLAB_COM_ID,
-      returnUrl: '/connections?gitlab=connected',
+      returnUrl: '/settings/connections?gitlab=connected',
     })
     const acmeLink = within(section).getByRole('link', { name: 'Connect with GitLab (Acme GitLab)' })
     expect(acmeLink.getAttribute('href')).toContain(`instanceId=${acme.id}`)
@@ -157,13 +157,13 @@ describe('Connections → GitLab (FR-131)', () => {
 
   it('FR131_callback_failed: ?error=GIT_AUTH_FAILED&provider=gitlab shows the reason', async () => {
     signInAs()
-    const { section } = await openSection('/connections?error=GIT_AUTH_FAILED&reason=access_denied&provider=gitlab')
+    const { section } = await openSection('/settings/connections?error=GIT_AUTH_FAILED&reason=access_denied&provider=gitlab')
     expect(within(section).getByRole('alert')).toHaveTextContent('GitLab authorization was cancelled.')
   })
   it('FR131_connect_failed_real_url: a failure appended to the connected returnUrl shows only the error', async () => {
     signInAs()
     const success = vi.spyOn(toast, 'success')
-    await renderRoute('/connections?gitlab=connected&error=GIT_AUTH_FAILED&reason=access_denied&provider=gitlab')
+    await renderRoute('/settings/connections?gitlab=connected&error=GIT_AUTH_FAILED&reason=access_denied&provider=gitlab')
 
     expect(await screen.findByText('GitLab authorization was cancelled.')).toBeInTheDocument()
     expect(success).not.toHaveBeenCalledWith('GitLab connected.')

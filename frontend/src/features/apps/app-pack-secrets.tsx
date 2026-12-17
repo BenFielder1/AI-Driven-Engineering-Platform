@@ -10,9 +10,9 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import { TextField } from '../../components/ui/text-field'
 import { errorMessage, isApiError } from '../../lib/errors'
 import { keyedElement } from '../../lib/focus-target'
-import { formatDateTime } from '../../lib/format'
 import { useRemoveAppPackSecret, useSaveAppPackSecret, type AppPackSecret } from './access-api'
 import { newHosts, SECRET_VALUE_MAX, SECRET_VALUE_MIN, secretStateLabel, secretStateTones, secretValueProblem } from './access-model'
+import { DateTime } from '../../components/shared/date-time'
 
 const providerCopy: Record<'either' | 'consumer', string> = {
   consumer: 'Required: your app must give its own value. Runs are refused until it is set.',
@@ -214,7 +214,7 @@ function SecretRow({
         {secret.updatedAt && (
           <>
             {' '}
-            Saved <time dateTime={secret.updatedAt}>{formatDateTime(secret.updatedAt)}</time>.
+            Saved <DateTime iso={secret.updatedAt} />.
           </>
         )}
       </p>

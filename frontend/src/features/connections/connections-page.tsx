@@ -110,7 +110,7 @@ function CredentialRow({
   )
 }
 
-/** /connections → LLM providers (FR-78): the caller's keys (never the keys themselves) and the keyless providers. */
+/** Connections → LLM providers (FR-78): the caller's keys (never the keys themselves) and the keyless providers. */
 function LlmProvidersSection() {
   const connections = useLlmConnections()
   const test = useTestLlmConnection()
@@ -315,9 +315,9 @@ function WizardReturnNotice() {
 }
 
 /**
- * /connections (alias /account/connections; SPEC §7): five sections (FR-142, FR-165): LLM providers (FR-78), Source control
- * (GitHub FR-81, GitLab FR-131, Bitbucket FR-134), Deployment platforms and Databases (pasted platform tokens; Vercel
- * from FR-87 migrated). `githubError` is a failed Connect GitHub coming back as `?error=GITHUB_AUTH_FAILED&reason=…`.
+ * /settings/connections (FR-586; `/connections` and `/account/connections` redirect here; SPEC §7): five cards in the
+ * same layout (FR-142, FR-165, FR-593): LLM providers (FR-78), Source control (one card with GitHub FR-81, GitLab FR-131
+ * and Bitbucket FR-134 as rows), Deployment platforms, Databases (pasted platform tokens) and Issue trackers. `githubError` is a failed Connect GitHub coming back as `?error=GITHUB_AUTH_FAILED&reason=…`.
  */
 export function ConnectionsPage({
   githubError,
@@ -347,16 +347,19 @@ export function ConnectionsPage({
       />
       <WizardReturnNotice />
       <LlmProvidersSection />
-      <section aria-labelledby="source-control-title" className="flex flex-col gap-4">
-        <div>
+      {/* FR-593: one card, with GitHub, GitLab and Bitbucket as its rows. */}
+      <section aria-labelledby="source-control-title" className={cn(panelClass, 'flex flex-col')}>
+        <div className="p-4 pb-0">
           <h2 id="source-control-title" className="text-lg">
             Source control
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">GitHub, GitLab and Bitbucket, for picking, creating and working on repositories.</p>
         </div>
-        <GitHubConnectionSection callbackError={githubError} installed={githubInstalled} />
-        <GitLabConnectionSection callbackError={gitlabError} connected={gitlabConnected} />
-        <BitbucketConnectionSection callbackError={bitbucketError} connected={bitbucketConnected} />
+        <div className="flex flex-col divide-y divide-border/60" data-testid="source-control-rows">
+          <GitHubConnectionSection callbackError={githubError} installed={githubInstalled} />
+          <GitLabConnectionSection callbackError={gitlabError} connected={gitlabConnected} />
+          <BitbucketConnectionSection callbackError={bitbucketError} connected={bitbucketConnected} />
+        </div>
       </section>
       <PlatformConnectionSection
         id="deployment-platforms"

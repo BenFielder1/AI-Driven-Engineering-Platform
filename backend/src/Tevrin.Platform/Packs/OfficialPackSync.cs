@@ -127,6 +127,7 @@ public static class PackPublishingServices
         services.AddScoped<Accounts.EmailVerification>();
         services.AddJobHandler<EmailVerificationJobHandler>(PlatformJobTypes.EmailVerification);
         services.AddJobHandler<PackInviteNoticeJobHandler>(PlatformJobTypes.PackInviteNotice);
+        services.AddJobHandler<PasswordChangedNoticeJobHandler>(PlatformJobTypes.PasswordChangedNotice); // FR-588: queued by auth
         return services;
     }
 }

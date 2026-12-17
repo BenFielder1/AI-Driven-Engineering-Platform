@@ -21,6 +21,7 @@ public static class AccountSetup
 
         services.AddTevrinIdentity();
         services.AddTevrinSignInTickets(); // FR-537: tickets, the "Continue with …" providers and the login linker
+        services.AddTevrinPasswordChanges(); // FR-588: /account/password; the notice email is queued for api's worker
         services.AddAuthentication(options =>
             {
                 options.DefaultScheme = IdpSession.Scheme;

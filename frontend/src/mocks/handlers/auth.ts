@@ -10,6 +10,9 @@ interface StoredUser extends User {
   password: string
 }
 
+/** FR-588: the auth host's Change password page. */
+export const PASSWORD_URL = 'https://auth.tevrin.example/account/password'
+
 /** In-memory auth backend for tests (reset after each test by src/test/setup.ts). */
 export const authDb = {
   users: [] as StoredUser[],
@@ -30,7 +33,37 @@ export const authDb = {
   verificationRequests: new Map<string, number>(),
   /** FR-483, D-1.0.0-61: verification tokens a test hands out: who they verify and whether they're still usable. */
   verificationTokens: new Map<string, { userId: string; state: 'valid' | 'used' | 'expired' }>(),
+  /** FR-588: the auth host's Change password page (`AuthProvidersDto.passwordUrl`); null hides the link. */
+  passwordUrl: PASSWORD_URL as string | null,
+  /** FR-590: saved preferences per user id (absent: the defaults). */
+  preferences: new Map<string, StoredPreferences>(),
+  /** FR-589: uploads per user id in the current window (10, then 429 RATE_LIMITED). */
+  avatarUploads: new Map<string, number>(),
+  /**
+   * FR-589: what the "server" finds in the next upload. Under jsdom the multipart parts arrive empty (see user-packs.ts
+   * `uploadsOf`), so the bytes can't be sniffed: a test stages the rejection reason instead (null: a good picture).
+   */
+  nextAvatarRejection: null as null | 'empty' | 'too_large' | 'unsupported_type' | 'animated' | 'too_many_pixels' | 'unreadable',
+  /** Every PUT /api/me/preferences body, in order. */
+  preferenceWrites: [] as Schemas['UpdateUserPreferencesRequest'][],
 }
+
+/** FR-589: uploads per user before PUT /api/me/avatar answers 429 (D-1.1.0-26: 10 per 10 minutes). */
+export const AVATAR_UPLOADS_PER_WINDOW = 10
+
+/** FR-590: what GET /api/me/preferences answers before the user saves any (`updatedAt` null). */
+export const DEFAULT_PREFERENCES: Schemas['UserPreferencesDto'] = {
+  theme: 'system',
+  timelineVerbosity: 'detailed',
+  timeZone: null,
+  updatedAt: null,
+}
+
+/** FR-590: when fixtures' saved preferences were saved, unless they say. */
+export const PREFERENCES_SAVED_AT = '2026-12-01T09:00:00Z'
+
+/** A user's saved preferences; a fixture may leave out `updatedAt` (saved at PREFERENCES_SAVED_AT). */
+export type StoredPreferences = Omit<Schemas['UserPreferencesDto'], 'updatedAt'> & { updatedAt?: string | null }
 
 /** FR-536: the end-session URL `POST /api/auth/logout` returns (the auth host's, with the registered post-logout URI). */
 export const END_SESSION_URL =
@@ -57,12 +90,47 @@ export function resetAuthDb() {
   authDb.emailVerification = false
   authDb.verificationRequests = new Map()
   authDb.verificationTokens = new Map()
+  authDb.passwordUrl = PASSWORD_URL
+  authDb.preferences = new Map()
+  authDb.avatarUploads = new Map()
+  authDb.nextAvatarRejection = null
+  authDb.preferenceWrites = []
   document.cookie = `${XSRF_COOKIE}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
 }
 
 function toDto(stored: StoredUser): User {
-  const { id, email, name, systemRole, avatarUrl, githubLinked, commitCreditOptOut, emailVerified } = stored
-  return { id, email, name, systemRole, avatarUrl, githubLinked, commitCreditOptOut, emailVerified: emailVerified === true }
+  const { id, email, name, systemRole, avatarUrl, githubLinked, commitCreditOptOut, emailVerified, hasPassword } = stored
+  return {
+    id,
+    email,
+    name,
+    systemRole,
+    avatarUrl,
+    githubLinked,
+    commitCreditOptOut,
+    emailVerified: emailVerified === true,
+    avatarUploaded: avatarUrl !== null,
+    hasPassword: hasPassword ?? true,
+  }
+}
+
+/** FR-587: the server's display-name rule (ProfileRules.DisplayName): trimmed, 1–80 code points, no control characters. */
+function displayNameError(name: string): string | null {
+  const trimmed = name.trim()
+  if (trimmed === '') {
+    return 'Enter your name.'
+  }
+  if (/[\p{Cc}\u2028\u2029]/u.test(trimmed)) {
+    return "Your name can't contain control characters."
+  }
+  return Array.from(trimmed).length > 80 ? 'Your name can be at most 80 characters.' : null
+}
+
+const TIME_ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)*$/
+
+/** A stable 64-hex "content hash" for the n-th mock upload. */
+function mockHash(n: number): string {
+  return (Math.imul(n + 1, 2654435761) >>> 0).toString(16).padStart(8, '0').repeat(8)
 }
 
 export function seedUser(overrides: Partial<StoredUser> = {}): User {
@@ -135,6 +203,7 @@ export const authHandlers = [
       gitlab: authDb.gitlabSignIn,
       bitbucket: authDb.bitbucketSignIn,
       emailVerification: authDb.emailVerification,
+      passwordUrl: authDb.passwordUrl,
     })),
 
   // FR-483: ask for a verification link (202), as AuthEndpoints answers it.
@@ -194,11 +263,101 @@ export const authHandlers = [
       return unauthenticated()
     }
     const body = (await request.json()) as Schemas['UpdateCurrentUserRequest']
-    if (typeof body.commitCreditOptOut !== 'boolean') {
-      return problem(400, 'VALIDATION', 'Say whether to credit you on commits.')
+    const name = body.name ?? null
+    const optOut = body.commitCreditOptOut ?? null
+    if (name === null && optOut === null) {
+      return problem(400, 'VALIDATION', 'Give a name or say whether to credit you on commits.')
     }
-    user.commitCreditOptOut = body.commitCreditOptOut
+    if (name !== null) {
+      const error = displayNameError(name)
+      if (error) {
+        return problem(400, 'VALIDATION', error, { errors: { name: [error] } })
+      }
+      user.name = name.trim()
+    }
+    if (optOut !== null) {
+      user.commitCreditOptOut = optOut
+    }
     return HttpResponse.json<User>(toDto(user))
+  }),
+
+  // FR-589: upload a picture (multipart, part `file`); 10 per window. The outcome is staged by the test
+  // (`nextAvatarRejection`): jsdom sends the parts empty, so the bytes can't be checked here.
+  http.put('*/api/me/avatar', ({ request }) => {
+    const rejected = antiforgeryFailure(request)
+    if (rejected) {
+      return rejected
+    }
+    const user = currentUser()
+    if (!user) {
+      return unauthenticated()
+    }
+    const uploads = authDb.avatarUploads.get(user.id) ?? 0
+    if (uploads >= AVATAR_UPLOADS_PER_WINDOW) {
+      return problem(429, 'RATE_LIMITED', 'Too many picture uploads. Try again later.')
+    }
+    authDb.avatarUploads.set(user.id, uploads + 1)
+    const contentType = request.headers.get('Content-Type') ?? ''
+    if (!contentType.startsWith('multipart/form-data')) {
+      return problem(400, 'AVATAR_INVALID', 'Choose a picture to upload.', { reason: 'empty' })
+    }
+    const rejection = authDb.nextAvatarRejection
+    if (rejection) {
+      authDb.nextAvatarRejection = null
+      return problem(400, 'AVATAR_INVALID', 'The picture was refused.', { reason: rejection })
+    }
+    user.avatarUrl = `/api/avatars/${mockHash(uploads)}`
+    return HttpResponse.json<User>(toDto(user))
+  }),
+
+  http.delete('*/api/me/avatar', ({ request }) => {
+    const rejected = antiforgeryFailure(request)
+    if (rejected) {
+      return rejected
+    }
+    const user = currentUser()
+    if (!user) {
+      return unauthenticated()
+    }
+    user.avatarUrl = null
+    return HttpResponse.json<User>(toDto(user))
+  }),
+
+  // FR-590: the signed-in user's preferences (defaults until saved).
+  http.get('*/api/me/preferences', () => {
+    const user = currentUser()
+    if (!user) {
+      return unauthenticated()
+    }
+    const stored = authDb.preferences.get(user.id)
+    return HttpResponse.json<Schemas['UserPreferencesDto']>(
+      stored ? { ...stored, updatedAt: stored.updatedAt ?? PREFERENCES_SAVED_AT } : DEFAULT_PREFERENCES,
+    )
+  }),
+
+  http.put('*/api/me/preferences', async ({ request }) => {
+    const rejected = antiforgeryFailure(request)
+    if (rejected) {
+      return rejected
+    }
+    const user = currentUser()
+    if (!user) {
+      return unauthenticated()
+    }
+    const body = (await request.json()) as Schemas['UpdateUserPreferencesRequest']
+    authDb.preferenceWrites.push(body)
+    const zone = body.timeZone ?? null
+    if (!body.theme || !body.timelineVerbosity || (zone !== null && zone !== '' && !TIME_ZONE.test(zone))) {
+      return problem(400, 'VALIDATION', 'One or more preferences are invalid.')
+    }
+    const saved = {
+      theme: body.theme,
+      timelineVerbosity: body.timelineVerbosity,
+      timeZone: zone === '' ? null : zone,
+      updatedAt: new Date().toISOString(),
+    }
+    authDb.preferences.set(user.id, saved)
+    return HttpResponse.json<Schemas['UserPreferencesDto']>(saved)
   }),
 
   http.post('*/api/auth/logout', ({ request }) => {

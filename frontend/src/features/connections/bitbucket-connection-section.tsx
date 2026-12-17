@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { panelClass } from '../../components/shared/panel-class'
 import { StatusBadge } from '../../components/shared/status-badge'
 import { Alert } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
@@ -9,7 +8,6 @@ import { buttonClasses } from '../../components/ui/button-classes'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import { errorMessage, gitHostFailureMessage } from '../../lib/errors'
-import { cn } from '../../lib/utils'
 import { useAuthProviders } from '../auth/auth-api'
 import {
   bitbucketStartHref,
@@ -24,7 +22,7 @@ import { BitbucketTokenDialog } from './bitbucket-token-dialog'
 import { gitConnectionStatusLabels, gitConnectionStatusTones } from './gitlab-connection-section'
 
 /** OAuth connect comes back here; `bitbucket=connected` announces it. */
-const CONNECT_RETURN_URL = '/connections?bitbucket=connected'
+const CONNECT_RETURN_URL = '/settings/connections?bitbucket=connected'
 
 function ConnectionRow({
   connection,
@@ -197,14 +195,14 @@ export function BitbucketConnectionSection({
   }
 
   return (
-    <section aria-labelledby="bitbucket-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
+    <section aria-labelledby="bitbucket-connection-title" className="flex flex-col gap-4 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3
             id="bitbucket-connection-title"
             ref={headingRef}
             tabIndex={-1}
-            className="flex items-center gap-2 text-lg outline-none"
+            className="flex items-center gap-2 font-semibold outline-none"
           >
             <PlatformLogo provider="bitbucket" className="size-5" />
             Bitbucket

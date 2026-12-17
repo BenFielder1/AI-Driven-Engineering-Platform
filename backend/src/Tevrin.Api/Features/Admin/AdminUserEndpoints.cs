@@ -5,6 +5,7 @@ using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Api.Features.Auth;
 using Tevrin.Domain.Access;
+using Tevrin.Infrastructure.Accounts;
 using Tevrin.Infrastructure.Persistence;
 
 namespace Tevrin.Api.Features.Admin;
@@ -67,10 +68,12 @@ public static partial class AdminUserEndpoints
     }
 
     private static async Task<Results<Ok<UserDto>, ProblemHttpResult>> VerifyEmail(
-        Guid id, ICurrentUser currentUser, Platform.Accounts.EmailVerification verification, CancellationToken cancellationToken)
+        Guid id, ICurrentUser currentUser, Platform.Accounts.EmailVerification verification, IAvatarStore avatars, CancellationToken cancellationToken)
     {
         var result = await verification.MarkVerifiedAsync(id, currentUser.Actor, cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(UserDto.From(result.Value)) : ApiProblems.FromError(result.Error!);
+        return result.IsSuccess
+            ? TypedResults.Ok(UserDto.From(result.Value, await avatars.FindHashAsync(result.Value.Id, cancellationToken)))
+            : ApiProblems.FromError(result.Error!);
     }
 
     private static async Task<Ok<PagedResult<AdminUserDto>>> ListUsers(
@@ -93,7 +96,17 @@ public static partial class AdminUserEndpoints
             .ThenByDescending(u => u.Id)
             .Skip((page - 1) * limit)
             .Take(limit)
-            .Select(u => new AdminUserDto(u.Id, u.Email!, u.Name, u.SystemRole, u.AvatarUrl, u.GithubId != null, u.CreatedAt) { EmailVerified = u.EmailConfirmed })
+            .Select(u => new AdminUserDto(
+                u.Id,
+                u.Email!,
+                u.Name,
+                u.SystemRole,
+                db.UserAvatars.Where(a => a.UserId == u.Id).Select(a => Domain.Accounts.AvatarRules.UrlPrefix + a.ContentHash).FirstOrDefault(),
+                u.GithubId != null,
+                u.CreatedAt)
+            {
+                EmailVerified = u.EmailConfirmed,
+            })
             .ToListAsync(cancellationToken);
         return TypedResults.Ok(new PagedResult<AdminUserDto>(items, page, limit, total));
     }
@@ -103,6 +116,7 @@ public static partial class AdminUserEndpoints
         ChangeSystemRoleRequest request,
         TevrinDbContext db,
         AccountService accounts,
+        IAvatarStore avatars,
         ILoggerFactory loggers,
         CancellationToken cancellationToken)
     {
@@ -135,7 +149,7 @@ public static partial class AdminUserEndpoints
 
         await transaction.CommitAsync(cancellationToken);
         // Roles are read per request (SystemRoleLookup), so the change applies to the user's next request.
-        return TypedResults.Ok(UserDto.From(user));
+        return TypedResults.Ok(UserDto.From(user, await avatars.FindHashAsync(user.Id, cancellationToken)));
     }
 
     private static string EscapeLike(string value) =>

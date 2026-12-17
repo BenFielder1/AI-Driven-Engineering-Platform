@@ -25,7 +25,7 @@ export interface ChecklistItem {
   label: string
   description: string
   /** Where the item's action goes. */
-  href: '/connections' | '/build/new'
+  href: '/settings/connections' | '/build/new'
   actionLabel: string
   optional: boolean
   done: boolean
@@ -61,7 +61,7 @@ export function checklist(
       key: 'git',
       label: 'Connect a Git host',
       description: 'Link GitHub, GitLab or Bitbucket so agents can read and write your repositories.',
-      href: '/connections',
+      href: '/settings/connections',
       actionLabel: 'Go to Connections',
       optional: false,
       done: hasGitConnection(connections),
@@ -70,7 +70,7 @@ export function checklist(
       key: 'llm',
       label: 'Add an AI provider',
       description: 'Add an Anthropic or OpenAI key for the agents to use.',
-      href: '/connections',
+      href: '/settings/connections',
       actionLabel: 'Go to Connections',
       optional: false,
       done: llmConnections.credentials.length > 0,
@@ -88,7 +88,7 @@ export function checklist(
       key: 'platform',
       label: 'Connect a deployment platform',
       description: 'Optional: deploy previews and releases to Vercel, Netlify, Cloudflare, Render or Railway.',
-      href: '/connections',
+      href: '/settings/connections',
       actionLabel: 'Go to Connections',
       optional: true,
       done: platformConnections.some((c) => c.provider !== 'jira' && c.provider !== 'linear'),

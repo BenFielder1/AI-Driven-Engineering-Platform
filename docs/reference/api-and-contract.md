@@ -47,4 +47,4 @@ flowchart LR
 
 ## Create an API token
 
-Open **Account** in the app and create a token. It is shown once. Send it as a bearer token (`Authorization: Bearer tevrin_pat_...`) from scripts. The command-line tool that used it is retired: see [Retired CLI](retired-cli.md).
+Open **Settings → API tokens** (`/settings/tokens`) in the app and create a token. It is shown once. Send it as a bearer token (`Authorization: Bearer tevrin_pat_...`) from scripts. The command-line tool that used it is retired: see [Retired CLI](retired-cli.md).

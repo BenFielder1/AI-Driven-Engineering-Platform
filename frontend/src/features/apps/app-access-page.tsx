@@ -14,7 +14,7 @@ import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { ErrorState } from '../../components/ui/states'
 import { errorMessage, isApiError } from '../../lib/errors'
 import { keyedElement } from '../../lib/focus-target'
-import { formatDateTime, formatNumber } from '../../lib/format'
+import { formatNumber } from '../../lib/format'
 import { Link } from '../../lib/navigation'
 import {
   useAppAccess,
@@ -28,6 +28,7 @@ import { ACCESS_EMPTY_COPY, blocksRuns, canRequestAgain, GRANTS_MAX, grantStateC
 import { AppNotFound } from './app-detail-page'
 import { GrantSecrets } from './app-pack-secrets'
 import { useApp } from './apps-api'
+import { DateTime } from '../../components/shared/date-time'
 
 const grantKey = (slug: string) => `grant:${slug}`
 
@@ -103,11 +104,11 @@ function GrantsTable({
       header: 'Granted',
       cell: (grant) => (
         <span className="text-muted-foreground">
-          <time dateTime={grant.grantedAt}>{formatDateTime(grant.grantedAt)}</time>
+          <DateTime iso={grant.grantedAt} />
           {grant.changedAt !== grant.grantedAt && (
             <>
               {' '}
-              · Changed <time dateTime={grant.changedAt}>{formatDateTime(grant.changedAt)}</time>
+              · Changed <DateTime iso={grant.changedAt} />
             </>
           )}
         </span>

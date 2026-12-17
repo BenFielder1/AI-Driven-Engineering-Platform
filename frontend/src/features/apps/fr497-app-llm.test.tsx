@@ -100,7 +100,7 @@ describe('FR-497: the app’s LLM binding', () => {
     const { form, user } = await openSettings()
     await user.selectOptions(within(form).getByLabelText('Provider'), 'openai')
     expect(within(form).getByText('You have no OpenAI connections yet.')).toBeInTheDocument()
-    expect(within(form).getByRole('link', { name: 'Add a connection' })).toHaveAttribute('href', '/connections')
+    expect(within(form).getByRole('link', { name: 'Add a connection' })).toHaveAttribute('href', '/settings/connections')
     await user.click(within(form).getByRole('button', { name: 'Save LLM binding' }))
     expect(await within(form).findAllByText('Choose one of your connections for this provider.')).not.toHaveLength(0)
     expect(appsDb.llmBodies).toEqual([])

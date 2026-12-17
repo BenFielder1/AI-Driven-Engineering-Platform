@@ -109,7 +109,7 @@ describe('Settings → Git for a GitLab project (FR-136)', () => {
         contextualErrorMessages.gitBinding[code],
       )
       if (code === 'GIT_NOT_CONNECTED') {
-        expect(within(rebind).getByRole('link', { name: 'Go to Connections' })).toHaveAttribute('href', '/connections')
+        expect(within(rebind).getByRole('link', { name: 'Go to Connections' })).toHaveAttribute('href', '/settings/connections')
       }
     },
   )
@@ -145,6 +145,6 @@ describe('Settings → Git for a GitLab project (FR-136)', () => {
 
     const rebind = screen.getByRole('region', { name: 'Rebind' })
     expect(await within(rebind).findByText(/You have no other usable GitLab connection on GitLab.com/)).toBeInTheDocument()
-    expect(within(rebind).getByRole('link', { name: 'Go to Connections' })).toHaveAttribute('href', '/connections')
+    expect(within(rebind).getByRole('link', { name: 'Go to Connections' })).toHaveAttribute('href', '/settings/connections')
   })
 })

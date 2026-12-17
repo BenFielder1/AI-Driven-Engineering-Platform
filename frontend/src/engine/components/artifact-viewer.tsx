@@ -4,10 +4,10 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useRunArtifactDiff, useRunArtifactVersion } from '../api/hooks'
 import type { ArtifactDefinition, PipelineDefinition } from '../api/types'
 import { DiffView } from '../diff/diff-view'
-import { formatDateTime } from '../../lib/format'
 import { artifactStatusLabels } from '../labels'
 import { MarkdownView } from '../markdown/markdown-view'
 import { EngineArtifactWhy } from './run-why-panel'
+import { DateTime } from '../../components/shared/date-time'
 
 /** JSON content, pretty-printed when it parses (shown as stored otherwise). The one definition (FR-435). */
 export function prettyJson(content: string): string {
@@ -56,7 +56,7 @@ export function ArtifactViewer({
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {v.status && <Badge>{artifactStatusLabels[v.status]}</Badge>}
         <span>
-          Created <time dateTime={v.createdAt}>{formatDateTime(v.createdAt)}</time>
+          Created <DateTime iso={v.createdAt} />
         </span>
         <code className="font-mono text-xs" title={v.hash}>
           {v.hash.slice(0, 12)}

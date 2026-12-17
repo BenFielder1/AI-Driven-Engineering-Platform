@@ -186,7 +186,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: CreatedApiToken) =>
   )
 }
 
-/** /account → API tokens (FR-4): create (plain token shown once), list, revoke with confirmation. */
+/** /settings/tokens (FR-4, FR-586; was a section of /account): create (plain token shown once), list, revoke with confirmation. */
 export function ApiTokensSection() {
   const tokens = useApiTokens()
   const revoke = useRevokeApiToken()
@@ -213,7 +213,7 @@ export function ApiTokensSection() {
   return (
     <section aria-labelledby="tokens-title" className={cn(panelClass, 'p-4')}>
       <h2 id="tokens-title" className="text-lg">
-        API tokens
+        Personal access tokens
       </h2>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">
         Personal tokens let scripts and other tools call the Tevrin API as you. Treat them like passwords.

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
+using Tevrin.Domain.Accounts;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.GitHub;
 using Tevrin.Engine.Domain.Common;
@@ -65,13 +66,13 @@ public static partial class AuthEndpoints
 
         group.MapGet("/me", GetCurrentUser)
             .WithName("GetCurrentUser")
-            .WithSummary("The signed-in user with their system role.")
+            .WithSummary("The signed-in user with their system role. FR-587–FR-589: email verification, commit credit, whether a password is set, and the uploaded picture's URL (null: initials).")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         group.MapPatch("/me", UpdateCurrentUser)
             .WithName("UpdateCurrentUser")
-            .WithSummary("FR-177: change the signed-in user's own preferences: commitCreditOptOut (\"Credit me on commits made by Tevrin\"). Browser session only.")
+            .WithSummary("FR-177, FR-587: change the signed-in user's own profile: name (trimmed, 1–80 characters, no control characters) and/or commitCreditOptOut (\"Credit me on commits made by Tevrin\"). At least one is required; 400 VALIDATION otherwise. The email can't be changed. Browser session only.")
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -79,7 +80,7 @@ public static partial class AuthEndpoints
 
         group.MapGet("/providers", GetProviders)
             .WithName("GetAuthProviders")
-            .WithSummary("Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering \"Continue with GitLab\" (FR-131), and whether verification emails can be sent (emailVerification, FR-483).")
+            .WithSummary("Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering \"Continue with GitLab\" (FR-131), whether verification emails can be sent (emailVerification, FR-483), and the auth host's Change password page (passwordUrl, FR-588).")
             .AllowAnonymous();
 
         group.MapGet("/antiforgery", GetAntiforgeryToken)
@@ -165,21 +166,41 @@ public static partial class AuthEndpoints
     private static partial void LogLinkNotCompleted(ILogger logger, string host);
 
     private static async Task<Results<Ok<UserDto>, ProblemHttpResult>> GetCurrentUser(
-        ClaimsPrincipal principal, TevrinDbContext db, CancellationToken cancellationToken)
+        ClaimsPrincipal principal, TevrinDbContext db, Infrastructure.Accounts.IAvatarStore avatars, CancellationToken cancellationToken)
     {
         var userId = principal.GetUserId();
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         return user is null
             ? ApiProblems.Of(ErrorCodes.Unauthenticated, "Sign in to continue.")
-            : TypedResults.Ok(UserDto.From(user));
+            : TypedResults.Ok(UserDto.From(user, await avatars.FindHashAsync(user.Id, cancellationToken)));
     }
 
     private static async Task<Results<Ok<UserDto>, ValidationProblem, ProblemHttpResult>> UpdateCurrentUser(
-        UpdateCurrentUserRequest request, ClaimsPrincipal principal, TevrinDbContext db, CancellationToken cancellationToken)
+        UpdateCurrentUserRequest request,
+        ClaimsPrincipal principal,
+        TevrinDbContext db,
+        Infrastructure.Accounts.IAvatarStore avatars,
+        CancellationToken cancellationToken)
     {
-        if (request.CommitCreditOptOut is not { } optOut)
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.CommitCreditOptOut is null && request.Name is null)
         {
-            return ApiProblems.Validation(new DomainError(ErrorCodes.Validation, "Say whether to credit you on commits.") { Details = ["commitCreditOptOut: Required."] });
+            return ApiProblems.Validation(new DomainError(ErrorCodes.Validation, "Give a name or say whether to credit you on commits.")
+            {
+                Details = ["name: Give name or commitCreditOptOut.", "commitCreditOptOut: Give name or commitCreditOptOut."],
+            });
+        }
+
+        string? name = null;
+        if (request.Name is not null)
+        {
+            var checkedName = ProfileRules.DisplayName(request.Name);
+            if (checkedName.IsFailure)
+            {
+                return ApiProblems.Validation(checkedName.Error!);
+            }
+
+            name = checkedName.Value;
         }
 
         var userId = principal.GetUserId();
@@ -189,12 +210,22 @@ public static partial class AuthEndpoints
             return ApiProblems.Of(ErrorCodes.Unauthenticated, "Sign in to continue.");
         }
 
-        user.CommitCreditOptOut = optOut;
+        if (request.CommitCreditOptOut is { } optOut)
+        {
+            user.CommitCreditOptOut = optOut;
+        }
+
+        if (name is not null)
+        {
+            user.Name = name;
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(UserDto.From(user));
+        return TypedResults.Ok(UserDto.From(user, await avatars.FindHashAsync(user.Id, cancellationToken)));
     }
 
     private static async Task<Ok<AuthProvidersDto>> GetProviders(
+        WebSignInSettings web,
         Platform.Accounts.EmailVerification verification,
         GitHubSignInResolver github,
         Infrastructure.GitLab.IGitLabInstances gitlab,
@@ -207,6 +238,7 @@ public static partial class AuthEndpoints
         return TypedResults.Ok(new AuthProvidersDto(mode != GitHubSignInMode.None, mode, gitlabInstances, bitbucketConsumer.OAuthConfigured)
         {
             EmailVerification = verification.CanSendLinks,
+            PasswordUrl = WebSignInUrls.AccountPassword(web.Issuer),
         });
     }
 
@@ -239,7 +271,7 @@ public static partial class AuthEndpoints
             var handoff = new AuthenticationProperties { RedirectUri = ReturnUrls.Default };
             handoff.Items[GitHubAuth.ModeItem] = GitHubAuth.IdpMode;
             handoff.Items[GitHubAuth.IdpBindingItem] = binding;
-            handoff.Items[GitHubAuth.IdpReturnItem] = SignInTicketRules.IsAuthorizeReturnUrl(returnUrl) ? returnUrl : string.Empty;
+            handoff.Items[GitHubAuth.IdpReturnItem] = SignInTicketRules.IsReturnUrl(returnUrl) ? returnUrl : string.Empty;
             return TypedResults.Challenge(handoff, [AuthConstants.GitHubScheme]);
         }
 

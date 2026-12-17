@@ -6,10 +6,10 @@ import { useDocumentTitle } from '../../lib/use-document-title'
 import { usePipelineDefinition, usePipelineRun, useRunGates } from '../api/hooks'
 import { RunReplay } from '../components/run-replay'
 import { RunStatusBadge } from '../components/run-summary'
-import { formatDateTime } from '../../lib/format'
 import { definitionLabels } from '../labels'
 import { usePipelineLive } from '../live/live-bus'
 import { LoadFailure, RunNotFound } from './run-states'
+import { DateTime } from '../../components/shared/date-time'
 
 export interface ReplayViewProps {
   projectId: string
@@ -50,7 +50,7 @@ export function ReplayView({ projectId, runId, backLink, documentTitle }: Replay
           <span className="font-medium text-foreground">{definition.data?.title ?? run.data.pipelineTitle}</span>
           <RunStatusBadge status={run.data.status} />
           <span>
-            started <time dateTime={run.data.startedAt}>{formatDateTime(run.data.startedAt)}</time>
+            started <DateTime iso={run.data.startedAt} />
           </span>
         </div>
         <RunReplay runId={run.data.id} definition={definition.data} labels={labels} />

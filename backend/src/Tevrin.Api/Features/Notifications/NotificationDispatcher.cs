@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Tevrin.Domain.Access;
+using Tevrin.Domain.Entities;
 using Tevrin.Domain.Notifications;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
@@ -35,7 +37,10 @@ public sealed partial class NotificationDispatcher(
     /// <summary>FR-92: the <c>channel</c> column value of a personal notification's email to the user's account address.</summary>
     public const string AccountEmailPrefix = "account_email:";
 
-    public static string AccountEmailChannel(Guid userId) => $"{AccountEmailPrefix}{userId:D}";
+    public static string AccountEmailChannel(Guid userId) => NotificationDeliveryPlanner.AccountEmailChannel(userId);
+
+    /// <summary>FR-592: the <c>channel</c> column value prefix of a delivery to a personal channel (<c>personal:&lt;channel id&gt;</c>).</summary>
+    public const string PersonalPrefix = "personal:";
 
     /// <summary>Attempts up to <paramref name="max"/> due deliveries (of <paramref name="key"/> only, if given); returns how many were attempted.</summary>
     public async Task<int> DeliverDueAsync(string? key, int max, CancellationToken cancellationToken)
@@ -98,6 +103,7 @@ public sealed partial class NotificationDispatcher(
         }
 
         NotificationChannelConfig? channel;
+        Guid? userId = null;
         if (delivery.Channel.StartsWith(AccountEmailPrefix, StringComparison.Ordinal))
         {
             channel = await AccountEmailAsync(delivery.Channel, cancellationToken);
@@ -105,6 +111,19 @@ public sealed partial class NotificationDispatcher(
             {
                 return new ChannelSendResult(DeliveryAttemptResult.Skipped, "The user has no email address.");
             }
+
+            userId = channel.Id;
+        }
+        else if (delivery.Channel.StartsWith(PersonalPrefix, StringComparison.Ordinal))
+        {
+            var personal = await PersonalChannelAsync(delivery.Channel, cancellationToken);
+            if (personal is null)
+            {
+                return new ChannelSendResult(DeliveryAttemptResult.Skipped, "The personal channel was removed.");
+            }
+
+            channel = personal.ToConfig();
+            userId = personal.UserId;
         }
         else
         {
@@ -126,6 +145,22 @@ public sealed partial class NotificationDispatcher(
             if (channel is null)
             {
                 return new ChannelSendResult(DeliveryAttemptResult.Skipped, "The channel was removed from the project settings.");
+            }
+        }
+
+        // FR-592: a user's own delivery (account email, personal channel) is checked again at every attempt: they must
+        // still be a member of the project, and still allowed to act on an actionable event.
+        if (userId is { } recipient && delivery.ProjectId is { } deliveryProject && !NotificationRules.IsPersonal(type))
+        {
+            var role = await db.ProjectMembers.AsNoTracking()
+                .Where(m => m.ProjectId == deliveryProject && m.UserId == recipient)
+                .Select(m => (ProjectRole?)m.Role)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (!NotificationDeliveryPlanner.MayStillReceive(type, role))
+            {
+                return new ChannelSendResult(DeliveryAttemptResult.Skipped, role is null
+                    ? "The user is no longer a member of the project."
+                    : "The user can no longer act on this notification.");
             }
         }
 
@@ -198,6 +233,12 @@ public sealed partial class NotificationDispatcher(
             ? null
             : new NotificationChannelConfig(userId, NotificationChannelType.Email, email, null, []);
     }
+
+    /// <summary>FR-592: the personal channel of a delivery, or <c>null</c> when it was removed.</summary>
+    private async Task<UserNotificationChannel?> PersonalChannelAsync(string channelName, CancellationToken cancellationToken) =>
+        Guid.TryParseExact(channelName[PersonalPrefix.Length..], "D", out var channelId)
+            ? await db.UserNotificationChannels.AsNoTracking().FirstOrDefaultAsync(c => c.Id == channelId, cancellationToken)
+            : null;
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Notification {NotificationKey} via {Channel}: attempt {Attempt} {Result} → {Status} {Error}")]
     private static partial void LogAttempt(ILogger logger, string notificationKey, string channel, int attempt, DeliveryAttemptResult result, NotificationDeliveryStatus status, string? error);

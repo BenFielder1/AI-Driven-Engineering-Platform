@@ -17,6 +17,7 @@ import { AppRunsFilters, filtersFromSearch, hasFilters } from './app-runs-filter
 import { useAppRuns, useAppWorkspaces, useOwnsApp, type AppRun, type AppRunFilters } from './app-runs-api'
 import { AppWorkspacesSection } from './app-workspaces-section'
 import { useApp } from './apps-api'
+import { DateTime } from '../../components/shared/date-time'
 
 /** FR-500: the copy for an app with no runs at all. */
 export const APP_RUNS_EMPTY_COPY =
@@ -42,7 +43,7 @@ function runColumns(appId: string): DataTableColumn<AppRun>[] {
     { key: 'workflow', header: 'Workflow', cell: (r) => (r.version ? `${r.workflow} ${r.version}` : r.workflow) },
     { key: 'subject', header: 'Subject', cell: (r) => <span className="font-mono break-all">{r.subject}</span> },
     { key: 'status', header: 'Status', cell: (r) => <RunStatusBadge status={r.status} /> },
-    { key: 'started', header: 'Started', cell: (r) => <time dateTime={r.startedAt}>{formatDateTime(r.startedAt)}</time> },
+    { key: 'started', header: 'Started', cell: (r) => <DateTime iso={r.startedAt} /> },
   ]
 }
 

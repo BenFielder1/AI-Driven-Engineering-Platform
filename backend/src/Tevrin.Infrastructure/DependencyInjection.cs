@@ -35,6 +35,9 @@ public static class DependencyInjection
         services.AddTevrinPersistence(configuration);
         services.AddScoped<RunLogQueries>();
 
+        // FR-589 (1.1.0): profile pictures, in the database behind IAvatarStore (D-1.1.0-22).
+        services.AddScoped<Accounts.IAvatarStore, Accounts.DatabaseAvatarStore>();
+
         // FR-321, D-0.7.0-41: runs pinned to the earlier 0.7.0 SDLC definition move to the current one, before the job
         // worker (registered later). FR-435 removed the 0.1.0 last4 and 0.6.1 pipeline-run start-up backfills (D-1.0.0-48).
         services.AddHostedService<SdlcRunRepinService>();

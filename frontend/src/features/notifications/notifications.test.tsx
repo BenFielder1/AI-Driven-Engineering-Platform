@@ -138,7 +138,7 @@ describe('Notifications (FR-47)', () => {
   it('FR-47 (§2): preferences save the unchecked types as muted', async () => {
     const me = signInUser()
     notificationsDb.muted.set(me.id, ['run_failed'])
-    await renderRoute('/account')
+    await renderRoute('/settings/profile')
     const user = userEvent.setup()
 
     const section = await screen.findByRole('region', { name: 'Notification preferences' })

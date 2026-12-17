@@ -3,7 +3,7 @@ using Tevrin.Engine.Runtime.Notifications;
 
 namespace Tevrin.Api.Features.Notifications;
 
-/// <summary>Notification sweep settings (section <c>Notifications</c>, FR-49, FR-15, FR-155, FR-165). The channel settings
+/// <summary>Notification sweep settings (section <c>Notifications</c>, FR-49, FR-15, FR-155, FR-165, FR-591). The channel settings
 /// of the same section (<c>AllowPrivateTargets</c>, <c>RequestTimeout</c>) are the engine's
 /// <see cref="NotificationChannelOptions"/>.</summary>
 public sealed class NotificationOptions
@@ -25,6 +25,9 @@ public sealed class NotificationOptions
     /// <summary>How often Jira and Linear connections are checked for a user-entered expiry within 14 days (FR-165: hourly; no provider calls).</summary>
     public TimeSpan ConnectionExpirySweepInterval { get; set; } = TimeSpan.FromHours(1);
 
+    /// <summary>How often the daily email digest is checked (FR-591, §4.142: each user's goes out once a day from 08:00 local time).</summary>
+    public TimeSpan DigestSweepInterval { get; set; } = TimeSpan.FromMinutes(15);
+
     /// <summary>Deliveries retried per sweep.</summary>
     public int SweepBatchSize { get; set; } = 50;
 }
@@ -37,7 +40,7 @@ public static class NotificationServiceCollectionExtensions
         services.AddOptions<NotificationOptions>()
             .BindConfiguration(NotificationOptions.SectionName)
             .Validate(
-                o => o.DeliverySweepInterval > TimeSpan.Zero && o.GateSweepInterval > TimeSpan.Zero && o.DatabaseExpirySweepInterval > TimeSpan.Zero && o.ConnectionExpirySweepInterval > TimeSpan.Zero,
+                o => o.DeliverySweepInterval > TimeSpan.Zero && o.GateSweepInterval > TimeSpan.Zero && o.DatabaseExpirySweepInterval > TimeSpan.Zero && o.ConnectionExpirySweepInterval > TimeSpan.Zero && o.DigestSweepInterval > TimeSpan.Zero,
                 "Notifications sweep intervals must be positive.")
             .Validate(o => o.SweepBatchSize >= 1, "Notifications:SweepBatchSize must be at least 1.")
             .ValidateOnStart();
@@ -67,6 +70,7 @@ public static class NotificationServiceCollectionExtensions
         services.AddScoped<NotificationComposer>();
         services.AddScoped<NotificationDispatcher>();
         services.AddScoped<GateTimerService>();
+        services.AddScoped<NotificationDigestService>();
         services.AddScoped<Trackers.TrackerConnectionExpirySweepService>();
         services.AddSingleton<NotificationSweeper>();
         services.AddHostedService(sp => sp.GetRequiredService<NotificationSweeper>());

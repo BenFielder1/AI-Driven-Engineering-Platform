@@ -11,13 +11,14 @@ import {
   llmProviderLabels,
   phaseLabels,
 } from '../projects/labels'
-import { formatCost, formatDateTime, formatDuration, formatNumber } from '../../lib/format'
+import { formatCost, formatDuration, formatNumber } from '../../lib/format'
 import { checkpointLabel, useReleaseVersionNames } from '../versions/version-label'
 import { legacyPresetLabel, specialistText } from '../stack/legacy-preset'
 import { RunStatusBadge } from './run-badges'
 import { describeRunError, formatPromptVersion, isUnfinished, runWarningText } from './run-format'
 import { useRun, type AgentRun } from './runs-api'
 import { ToolCallsTable } from './tool-calls'
+import { DateTime } from '../../components/shared/date-time'
 
 type AgentRunDetail = Schemas['AgentRunDetailDto']
 
@@ -77,10 +78,10 @@ function RunFields({ projectId, run }: { projectId: string; run: AgentRun }) {
         <Row term="Estimated cost">{unfinished ? 'Not known yet' : formatCost(run.costEstimate)}</Row>
         <Row term="Duration">{unfinished ? 'Running…' : formatDuration(run.durationMs)}</Row>
         <Row term="Started">
-          <time dateTime={run.createdAt}>{formatDateTime(run.createdAt)}</time>
+          <DateTime iso={run.createdAt} />
         </Row>
         <Row term="Completed">
-          {run.completedAt ? <time dateTime={run.completedAt}>{formatDateTime(run.completedAt)}</time> : 'Not yet'}
+          {run.completedAt ? <DateTime iso={run.completedAt} /> : 'Not yet'}
         </Row>
       </dl>
 

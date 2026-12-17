@@ -14,18 +14,18 @@ import {
   FileStack,
   FileText,
   Package,
-  FolderGit2,
+  Palette,
   FolderKanban,
   Gauge,
   History,
   House,
   Inbox,
+  Key,
   KeyRound,
   LayoutDashboard,
   ListChecks,
   ListTree,
-  Monitor,
-  Moon,
+  LockKeyhole,
   Plug,
   Plus,
   Rocket,
@@ -33,9 +33,7 @@ import {
   ScrollText,
   Settings,
   ShieldAlert,
-  SquareArrowOutUpRight,
   Store,
-  Sun,
   User,
   Users,
   ShieldCheck,
@@ -46,8 +44,6 @@ import {
 
 import type { Schemas } from '../../api/client'
 import type { AppPath } from '../../lib/app-paths'
-import { DOCS_URL } from '../../lib/site'
-import type { ThemePreference } from '../../lib/theme'
 import { artifactTypeLabels, phaseLabels, phases, type StagePhase } from '../projects/labels'
 import { parseSettingsTab, settingsTabLabels } from '../projects/settings/settings-tabs'
 
@@ -105,15 +101,27 @@ const WORKSPACE: NavSection = {
   ],
 }
 
-/** FR-584: the account pages (API tokens are a section of Account), at their 1.0.0 addresses until /settings (FR-586). */
+/**
+ * FR-584, FR-586 (1.1.0): the Settings area. Profile, Security and Appearance are its Account pages, then Connections
+ * and API tokens (Notifications arrives in M123). The settings layout's own section nav is built from these too.
+ */
 const SETTINGS: NavSection = {
   key: 'settings',
   label: 'Settings',
   items: [
-    { key: 'account', label: 'Account', to: '/account', icon: User, keywords: ['profile', 'api tokens', 'github', 'settings'] },
-    { key: 'connections', label: 'Connections', to: '/connections', icon: Plug, keywords: ['llm', 'github', 'vercel', 'keys', 'providers', 'integrations'] },
+    { key: 'settings-profile', label: 'Profile', to: '/settings/profile', icon: User, keywords: ['account', 'name', 'picture', 'avatar', 'email', 'commit credit'] },
+    { key: 'settings-security', label: 'Security', to: '/settings/security', icon: LockKeyhole, keywords: ['account', 'password', 'github', 'sign in'] },
+    { key: 'settings-appearance', label: 'Appearance', to: '/settings/appearance', icon: Palette, keywords: ['theme', 'dark', 'light', 'time zone', 'timeline'] },
+    { key: 'connections', label: 'Connections', to: '/settings/connections', icon: Plug, keywords: ['llm', 'github', 'gitlab', 'bitbucket', 'vercel', 'keys', 'providers', 'integrations'] },
+    { key: 'settings-tokens', label: 'API tokens', to: '/settings/tokens', icon: Key, keywords: ['personal access token', 'pat', 'api', 'scripts'] },
   ],
 }
+
+/** FR-586: the Settings pages in nav order (the settings layout's section nav uses these). */
+export const settingsNavItems: readonly NavItem[] = SETTINGS.items
+
+/** FR-586: the Settings pages grouped under Account. */
+export const settingsAccountKeys: ReadonlySet<string> = new Set(['settings-profile', 'settings-security', 'settings-appearance'])
 
 const ADMIN: NavSection = {
   key: 'admin',
@@ -445,6 +453,9 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
         }
       }
     }
+  } else if (found?.section?.key === 'settings') {
+    // FR-586: Settings › Profile (or Connections, API tokens…).
+    crumbs.push({ label: 'Settings', href: '/settings/profile' }, { label: found.item.label })
   } else if (found?.section?.key === 'admin') {
     crumbs.push({ label: 'Admin', href: '/admin' })
     if (found.item.key !== 'admin-overview') {
@@ -548,51 +559,5 @@ export function paletteEntries(
   return entries
 }
 
-/** What a palette action does: go to an app path, switch the theme (FR-204), or open an external page in a new tab. */
-export type PaletteActionKind =
-  | { type: 'navigate'; href: string }
-  | { type: 'theme'; theme: ThemePreference }
-  | { type: 'external'; href: string }
-
-export interface PaletteAction {
-  key: string
-  label: string
-  icon: LucideIcon
-  keywords: readonly string[]
-  run: PaletteActionKind
-}
-
-/** FR-207, FR-209: the new-project wizard with "Import an existing repository" chosen. */
-export const IMPORT_REPOSITORY_HREF = '/build/new?source=import'
-
-/** FR-209: the palette's actions, in order (FR-529: New engine project before New build project). */
-export function paletteActions(): PaletteAction[] {
-  return [
-    { key: 'go-home', label: 'Go to Home', icon: House, keywords: ['dashboard', 'start', 'setup'], run: { type: 'navigate', href: '/home' } },
-    { key: 'new-engine-project', label: 'New engine project', icon: Plus, keywords: ['create', 'engine', 'pack'], run: { type: 'navigate', href: '/engine/new' } },
-    { key: 'new-project', label: 'New build project', icon: Plus, keywords: ['create', 'start', 'sdlc'], run: { type: 'navigate', href: '/build/new' } },
-    {
-      key: 'import-repository',
-      label: 'Import repository',
-      icon: FolderGit2,
-      keywords: ['import', 'existing', 'github', 'gitlab', 'bitbucket', 'project'],
-      run: { type: 'navigate', href: IMPORT_REPOSITORY_HREF },
-    },
-    { key: 'theme-light', label: 'Switch theme: Light', icon: Sun, keywords: ['theme', 'appearance'], run: { type: 'theme', theme: 'light' } },
-    { key: 'theme-dark', label: 'Switch theme: Dark', icon: Moon, keywords: ['theme', 'appearance'], run: { type: 'theme', theme: 'dark' } },
-    {
-      key: 'theme-system',
-      label: 'Switch theme: System',
-      icon: Monitor,
-      keywords: ['theme', 'appearance', 'os'],
-      run: { type: 'theme', theme: 'system' },
-    },
-    {
-      key: 'open-docs',
-      label: 'Open docs',
-      icon: SquareArrowOutUpRight,
-      keywords: ['documentation', 'help', 'guide'],
-      run: { type: 'external', href: DOCS_URL },
-    },
-  ]
-}
+// FR-209: the palette's actions (Go to Home, New project, Switch theme, Open docs) live in palette-actions.ts.
+export { IMPORT_REPOSITORY_HREF, paletteActions, type PaletteAction, type PaletteActionKind } from './palette-actions'

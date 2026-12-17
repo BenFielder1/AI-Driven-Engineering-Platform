@@ -219,7 +219,7 @@ describe('Settings → Git: mode and GitHub App (FR-83)', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Switch to GitHub App' }))
 
     expect(await screen.findByText(/Connect your GitHub account first \(under Connections\)/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to Connections' })).toHaveAttribute('href', '/connections')
+    expect(screen.getByRole('link', { name: 'Go to Connections' })).toHaveAttribute('href', '/settings/connections')
   })
 
   it('FR83_switch_requires_push: FORBIDDEN explains that write access to the repository is needed', async () => {

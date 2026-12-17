@@ -5,7 +5,7 @@ import { useRunReplay } from '../../engine/api/hooks'
 import type { TimelineItem } from '../../engine/api/types'
 import { StatusWord } from '../../components/shared/status-badge'
 import { agentRunStatus } from '../../lib/status'
-import { formatDateTime } from '../../lib/format'
+import { DateTime } from '../../components/shared/date-time'
 
 /** FR-500, §8: the placeholder where the API leaves out a pack's content for an app owner who didn't publish the pack. */
 export const HIDDEN_PACK_CONTENT = 'Hidden: this pack’s content belongs to its publisher.'
@@ -50,7 +50,7 @@ function AgentRunEntry({ item, stageTitle }: { item: TimelineItem; stageTitle: s
         <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2">
           <span className="font-medium">{item.agentKey ?? 'Agent'}</span>
           <span className="text-sm text-muted-foreground">
-            {stageTitle} · <time dateTime={item.at}>{formatDateTime(item.at)}</time>
+            {stageTitle} · <DateTime iso={item.at} />
           </span>
           {status && <StatusWord status={agentRunStatus(status)} />}
           {hidden && <Badge tone="neutral">Hidden</Badge>}

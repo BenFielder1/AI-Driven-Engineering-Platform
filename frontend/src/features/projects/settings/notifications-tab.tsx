@@ -216,7 +216,7 @@ export function NotificationsTab({ projectId, notifications }: { projectId: stri
       <p className="mb-4 text-sm text-muted-foreground">
         Send this project&apos;s events to email, Slack, Microsoft Teams or a generic webhook. Webhook bodies are always
         signed with HMAC using the channel&apos;s signing key. Failed deliveries are retried per channel. Your own
-        in-app notifications are set on your Account page.
+        in-app notifications are set in Settings → Profile.
       </p>
       <ErrorSummary
         title="We couldn't save the notification settings"

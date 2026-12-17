@@ -9,10 +9,11 @@ import { Button } from '../../components/ui/button'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import { errorMessage, isApiError } from '../../lib/errors'
-import { formatDateTime, formatNumber } from '../../lib/format'
+import { formatNumber } from '../../lib/format'
 import { Link } from '../../lib/navigation'
 import { cn } from '../../lib/utils'
 import { useAppWorkspaces, useDeleteAppWorkspace, type AppWorkspace } from './app-runs-api'
+import { DateTime } from '../../components/shared/date-time'
 
 const runsText = (n: number) => `${formatNumber(n)} ${n === 1 ? 'run' : 'runs'}`
 
@@ -32,7 +33,7 @@ export function AppWorkspacesSection({ appId }: { appId: string }) {
     { key: 'subject', header: 'Subject', primary: true, cell: (w) => <span className="font-mono break-all">{w.subject}</span> },
     { key: 'workflow', header: 'Workflow', cell: (w) => w.workflow },
     { key: 'runs', header: 'Runs', numeric: true, cell: (w) => formatNumber(w.runs) },
-    { key: 'created', header: 'Created', cell: (w) => <time dateTime={w.createdAt}>{formatDateTime(w.createdAt)}</time> },
+    { key: 'created', header: 'Created', cell: (w) => <DateTime iso={w.createdAt} /> },
     {
       key: 'actions',
       header: 'Actions',

@@ -4,9 +4,10 @@ import { SegmentIndicator } from '../../components/brand/segment-indicator'
 import type { RunWord } from '../../components/brand/segment-states'
 import { StatusWord } from '../../components/shared/status-badge'
 import type { DefinitionGraph, PipelineDefinition, PipelineRun, RunStage } from '../api/types'
-import { formatCost, formatDateTime, formatDuration, formatNumber } from '../../lib/format'
+import { formatCost, formatDuration, formatNumber } from '../../lib/format'
 import { engineRunStatus } from '../../lib/status'
 import { definitionLabels } from '../labels'
+import { DateTime } from '../../components/shared/date-time'
 
 /**
  * FR-300: a run's generic status as text (colour is decorative). FR-565: the §4.127 word; `canAct` (the viewer may
@@ -116,7 +117,7 @@ export function RunSummary({
           </>
         )}
         <Fact term="Started">
-          <time dateTime={run.startedAt}>{formatDateTime(run.startedAt)}</time>
+          <DateTime iso={run.startedAt} />
         </Fact>
         <Fact term="Checkpoint">{run.checkpoint}</Fact>
         <Fact term="Definition">

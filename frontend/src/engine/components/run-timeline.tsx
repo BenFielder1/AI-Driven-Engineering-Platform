@@ -7,7 +7,6 @@ import { Button } from '../../components/ui/button'
 import { SelectField } from '../../components/ui/select-field'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { nextStepForCode } from '../../lib/errors'
-import { formatDateTime } from '../../lib/format'
 import { engineRunStatus } from '../../lib/status'
 import { cn } from '../../lib/utils'
 import { useRunTimeline } from '../api/hooks'
@@ -32,6 +31,7 @@ import {
 } from './timeline-model'
 import { useNewEntriesAnnouncement } from './use-new-entries'
 import { VALIDATION_REJECTED_PREFIX } from './run-why'
+import { DateTime } from '../../components/shared/date-time'
 
 /** FR-363: route and veto transitions are labelled entries. */
 const flagLabels = { routed: 'Routed back', vetoed: 'Vetoed' } as const
@@ -68,7 +68,7 @@ export function TimelineEntry({
     <div className="min-w-0" data-kind={item.kind}>
       <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
         <span className="font-medium uppercase tracking-wide">{timelineKindLabels[item.kind]}</span>
-        <time dateTime={item.at}>{formatDateTime(item.at)}</time>
+        <DateTime iso={item.at} />
       </p>
       <p className="mt-0.5 flex flex-wrap items-center gap-2 break-words font-medium">
         <span>{text.title}</span>
@@ -224,7 +224,7 @@ function CurrentStep({ run, items, labels, canAct }: { run: PipelineRun; items: 
       {latest && (
         <p className="break-words text-xs text-muted-foreground">
           {`Last event: ${timelineKindLabels[latest.kind].toLowerCase()}, `}
-          <time dateTime={latest.at}>{formatDateTime(latest.at)}</time>
+          <DateTime iso={latest.at} />
         </p>
       )}
     </div>

@@ -25,6 +25,10 @@ public sealed record ComposedNotification(
 {
     public Guid? RecipientUserId { get; init; }
 
+    /// <summary>§4.142: the user whose action raised the event (its audit actor), who isn't told about it; <c>null</c> for
+    /// background work and gate notifications.</summary>
+    public Guid? ActorUserId { get; init; }
+
     /// <summary>FR-155: <c>false</c> when the event is recorded without a notification (<see cref="NotificationRules.Notifies"/>).</summary>
     public bool Notifies { get; init; } = true;
 
@@ -84,7 +88,7 @@ public sealed class NotificationComposer(TevrinDbContext db)
 
         var source = await db.Events.AsNoTracking()
             .Where(e => e.Id == sourceId && e.ProjectId == projectId)
-            .Select(e => new { e.Type, e.Payload })
+            .Select(e => new { e.Type, e.Payload, e.Actor })
             .FirstOrDefaultAsync(cancellationToken);
         if (source is null)
         {
@@ -104,6 +108,7 @@ public sealed class NotificationComposer(TevrinDbContext db)
             null)
         {
             RecipientUserId = NotificationRules.RecipientField(type) is { } field ? UserId(payload, field) : null,
+            ActorUserId = Guid.TryParse(source.Actor, out var actorId) ? actorId : null,
             Notifies = NotificationRules.Notifies(read),
         };
     }

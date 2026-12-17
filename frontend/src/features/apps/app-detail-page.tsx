@@ -13,7 +13,7 @@ import { buttonClasses } from '../../components/ui/button-classes'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { ErrorState } from '../../components/ui/states'
 import { errorMessage, isApiError, messageFor } from '../../lib/errors'
-import { formatDateTime, formatNumber } from '../../lib/format'
+import { formatNumber } from '../../lib/format'
 import { Link, useNavigate } from '../../lib/navigation'
 import { useDocumentTitle } from '../../lib/use-document-title'
 import { cn } from '../../lib/utils'
@@ -23,6 +23,7 @@ import { appKeys, useApp, useApps, useDeleteApp, useRotateAppSecret, useSetAppSt
 import { CopyField, ShownOnce } from './copy-field'
 import { AppLlmStatus } from './app-llm-status'
 import { InitialAccessTokenPanel } from './initial-access-token-panel'
+import { DateTime } from '../../components/shared/date-time'
 
 export function AppNotFound() {
   useDocumentTitle('App not found')
@@ -184,8 +185,8 @@ export function AppDetailPage({ appId }: { appId: string }) {
       />
       <p className="mb-6 text-sm text-muted-foreground">
         {formatNumber(current.workflowCount)} {current.workflowCount === 1 ? 'workflow' : 'workflows'} · Last used{' '}
-        {current.lastUsedAt ? <time dateTime={current.lastUsedAt}>{formatDateTime(current.lastUsedAt)}</time> : 'never'} · Registered{' '}
-        <time dateTime={current.createdAt}>{formatDateTime(current.createdAt)}</time>
+        {current.lastUsedAt ? <DateTime iso={current.lastUsedAt} /> : 'never'} · Registered{' '}
+        <DateTime iso={current.createdAt} />
         {current.websiteUrl && (
           <>
             {' '}

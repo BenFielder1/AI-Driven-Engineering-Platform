@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 
 import type { Schemas } from '../../api/client'
 import { EmptyState } from '../../components/shared/empty-state'
-import { panelClass } from '../../components/shared/panel-class'
 import { StatusBadge, type StatusTone } from '../../components/shared/status-badge'
 import { Alert } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
@@ -32,7 +31,7 @@ import { isPast } from './connection-format'
 import { GitLabTokenDialog } from './gitlab-token-dialog'
 
 /** OAuth connect comes back here; `gitlab=connected` announces it. */
-const CONNECT_RETURN_URL = '/connections?gitlab=connected'
+const CONNECT_RETURN_URL = '/settings/connections?gitlab=connected'
 
 type Status = Schemas['GitConnectionStatus']
 /** FR-131, FR-136: a Git connection's status in words and as a badge tone (Connections, Settings → Git binding). */
@@ -321,9 +320,9 @@ export function GitLabConnectionSection({
   }
 
   return (
-    <section aria-labelledby="gitlab-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
+    <section aria-labelledby="gitlab-connection-title" className="flex flex-col gap-4 p-4">
       <div>
-        <h3 id="gitlab-connection-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-lg outline-none">
+        <h3 id="gitlab-connection-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 font-semibold outline-none">
           <PlatformLogo provider="gitlab" className="size-5" />
           GitLab
         </h3>

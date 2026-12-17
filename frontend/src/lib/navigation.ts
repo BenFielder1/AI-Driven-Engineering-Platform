@@ -547,3 +547,20 @@ export function Navigate(props: NavigateOptions): null {
   }, [navigate, target, replace])
   return null
 }
+
+/**
+ * FR-586: replaces the current page with `to`, keeping every query parameter (repeated keys too, in order)
+ * and the hash, e.g. `/connections?return=/build/new#x` → `/settings/connections?return=%2Fbuild%2Fnew#x`. The hash is
+ * read when the effect runs, as it isn't known during hydration.
+ */
+export function RedirectKeepingQuery({ to }: { to: string }): null {
+  // The router directly: `buildHref` parses the query (last value wins), which would drop repeated keys.
+  const router = useNextRouter()
+  const { searchStr } = useLocation()
+  useEffect(() => {
+    router.replace(`${to}${searchStr}${window.location.hash}`)
+    recheckHashSoon()
+  }, [router, to, searchStr])
+  return null
+}
+

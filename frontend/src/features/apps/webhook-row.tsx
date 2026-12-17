@@ -5,11 +5,11 @@ import { StatusBadge } from '../../components/shared/status-badge'
 import { Alert } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { errorMessage } from '../../lib/errors'
-import { formatDateTime } from '../../lib/format'
 import { WebhookDeliveries } from './webhook-deliveries'
 import { WebhookForm } from './webhook-form'
 import { failureStreakCopy, webhookState } from './webhook-model'
 import { useTestAppWebhook, useUpdateAppWebhook, type AppWebhook } from './webhooks-api'
+import { DateTime } from '../../components/shared/date-time'
 
 /** What the last Send test did, shown beside the button. */
 type TestResult = { ok: true } | { ok: false; message: string }
@@ -101,7 +101,7 @@ export function WebhookRow({
         </dd>
         <dt className="font-medium">Created</dt>
         <dd>
-          <time dateTime={webhook.createdAt}>{formatDateTime(webhook.createdAt)}</time>
+          <DateTime iso={webhook.createdAt} />
         </dd>
         {streak && (
           <>
@@ -113,7 +113,7 @@ export function WebhookRow({
           <>
             <dt className="font-medium">Previous secret</dt>
             <dd>
-              Also signs until <time dateTime={webhook.previousSecretExpiresAt}>{formatDateTime(webhook.previousSecretExpiresAt)}</time>
+              Also signs until <DateTime iso={webhook.previousSecretExpiresAt} />
             </dd>
           </>
         )}

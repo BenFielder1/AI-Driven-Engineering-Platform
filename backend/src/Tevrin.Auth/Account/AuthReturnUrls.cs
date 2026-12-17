@@ -19,6 +19,8 @@ public static class AuthReturnUrls
     public static bool IsAuthorizeRequest(string? returnUrl) =>
         Tevrin.Platform.Domain.Accounts.SignInTicketRules.IsAuthorizeReturnUrl(returnUrl);
 
-    /// <summary><paramref name="returnUrl"/> when it may be followed, else <see langword="null"/>.</summary>
-    public static string? Followable(string? returnUrl) => IsAuthorizeRequest(returnUrl) ? returnUrl : null;
+    /// <summary><paramref name="returnUrl"/> when it may be followed (an authorization request or, FR-588, the Change
+    /// password page), else <see langword="null"/>.</summary>
+    public static string? Followable(string? returnUrl) =>
+        Tevrin.Platform.Domain.Accounts.SignInTicketRules.IsReturnUrl(returnUrl) ? returnUrl : null;
 }

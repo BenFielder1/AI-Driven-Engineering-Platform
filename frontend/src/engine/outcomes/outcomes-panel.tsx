@@ -12,10 +12,10 @@ import { TextField } from '../../components/ui/text-field'
 import { errorMessage } from '../../lib/errors'
 import { OUTCOME_NOTE_MAX, useRecordOutcome, useRunOutcomes } from '../api/outcome-hooks'
 import type { OutcomeDefinition, OutcomeScore, PipelineDefinition, PipelineRun } from '../api/types'
-import { formatDateTime } from '../../lib/format'
 import { branchLabel } from '../labels'
 import { Section } from '../pages/run-states'
 import { canRecordOutcomes, type PipelineAccess } from '../run-control/access'
+import { DateTime } from '../../components/shared/date-time'
 
 /** A score or probability for display: at most four decimals, no trailing zeros (0.09, 0.49, 0.7). */
 export const formatOutcomeNumber = (n: number) => String(Number(n.toFixed(4)))
@@ -175,7 +175,7 @@ function ScoreDetails({ outcome, recorded }: { outcome: OutcomeDefinition; recor
         <>
           <dt className="text-muted-foreground">Observed</dt>
           <dd>
-            <time dateTime={recorded.observedAt}>{formatDateTime(recorded.observedAt)}</time>
+            <DateTime iso={recorded.observedAt} />
           </dd>
         </>
       )}

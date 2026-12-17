@@ -269,6 +269,15 @@ public static class SignInTicketRules
         && returnUrl.StartsWith(AuthorizePrefix, StringComparison.Ordinal)
         && !returnUrl.Contains('\\', StringComparison.Ordinal)
         && !returnUrl.Any(char.IsControl);
+
+    /// <summary>FR-588 (1.1.0): <c>auth</c>'s Change password page, where a sign-in that is too old (<see cref="PasswordChangeRules"/>)
+    /// returns after signing in again.</summary>
+    public const string AccountPasswordPath = "/account/password";
+
+    /// <summary>FR-532, FR-588: a return URL <c>auth</c>'s pages follow and a ticket keeps: an authorization request
+    /// (<see cref="IsAuthorizeReturnUrl"/>), or exactly <see cref="AccountPasswordPath"/>.</summary>
+    public static bool IsReturnUrl(string? returnUrl) =>
+        IsAuthorizeReturnUrl(returnUrl) || string.Equals(returnUrl, AccountPasswordPath, StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -307,12 +316,21 @@ public static class WebSignInUrls
 
     /// <summary>
     /// FR-537 link completion: where the browser continues, the ticket's interrupted authorization request on the issuer
-    /// (<c>{issuer}connect/authorize?…</c>), or <see langword="null"/> when the ticket kept none.
+    /// (<c>{issuer}connect/authorize?…</c>) or, FR-588, its Change password page, or <see langword="null"/> when the ticket
+    /// kept none.
     /// </summary>
     public static string? AuthorizeContinuation(Uri issuer, string? ticketReturnUrl)
     {
         ArgumentNullException.ThrowIfNull(issuer);
-        return SignInTicketRules.IsAuthorizeReturnUrl(ticketReturnUrl) ? Base(issuer) + ticketReturnUrl![1..] : null;
+        return SignInTicketRules.IsReturnUrl(ticketReturnUrl) ? Base(issuer) + ticketReturnUrl![1..] : null;
+    }
+
+    /// <summary>FR-588 (1.1.0): <c>{issuer}account/password</c>, the page where a password is changed or first set, so no
+    /// password reaches the web domain (D-1.1.0-21).</summary>
+    public static string AccountPassword(Uri issuer)
+    {
+        ArgumentNullException.ThrowIfNull(issuer);
+        return Base(issuer) + SignInTicketRules.AccountPasswordPath[1..];
     }
 
     /// <summary>FR-536: the web app's home, <c>{App:PublicBaseUrl}/</c>.</summary>

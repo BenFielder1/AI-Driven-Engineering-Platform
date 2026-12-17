@@ -1,13 +1,13 @@
 import type { RunFollowUp, RunFollowUpCheck } from '../api/types'
 import { humanise } from '../format'
-import { formatDateTime } from '../../lib/format'
 import { followUpLabel, readCheckLabel, type DefinitionLabels } from '../labels'
+import { DateTime } from '../../components/shared/date-time'
 
 const head = 'px-3 py-2 font-medium'
 const cell = 'px-3 py-2'
 
 function Time({ iso }: { iso: string | null }) {
-  return iso ? <time dateTime={iso}>{formatDateTime(iso)}</time> : <>—</>
+  return iso ? <DateTime iso={iso} /> : <>—</>
 }
 
 /** FR-394: how a repeating follow-up stopped (`endState`), in words. */

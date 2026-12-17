@@ -32,7 +32,7 @@ export const retryAfterContexts: ReadonlySet<ErrorContext> = new Set<ErrorContex
 ]);
 
 /** Contexts whose RATE_LIMITED copy is followed by the Retry-After wait when the API sends one (FR-498 test pings). */
-export const rateLimitWaitContexts: ReadonlySet<ErrorContext> = new Set<ErrorContext>(["appWebhookTest"]);
+export const rateLimitWaitContexts: ReadonlySet<ErrorContext> = new Set<ErrorContext>(["appWebhookTest", "avatarUpload"]);
 
 /** Copy for a code, preferring the context's override. */
 export function messageFor(code: ErrorCode, context?: ErrorContext): string {

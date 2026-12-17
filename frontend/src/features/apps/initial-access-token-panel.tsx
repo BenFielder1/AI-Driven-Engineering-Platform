@@ -4,11 +4,11 @@ import { panelClass } from '../../components/shared/panel-class'
 import { Alert } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { errorMessage, isApiError, limitExceededMessage } from '../../lib/errors'
-import { formatDateTime } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { registrationRequestSnippet } from './app-rules'
 import { useCreateInitialAccessToken, type CreatedInitialAccessToken } from './apps-api'
 import { CopyField, ShownOnce } from './copy-field'
+import { DateTime } from '../../components/shared/date-time'
 
 /** Copy for a refused token: the §6 limit line naming "5 unexpired initial access tokens", or the code's usual copy. */
 function tokenErrorMessage(error: unknown): string {
@@ -64,7 +64,7 @@ export function InitialAccessTokenPanel({ className }: { className?: string }) {
         >
           <CopyField label="Initial access token" value={token.token} copyLabel="Copy initial access token" />
           <p className="text-sm">
-            It expires at <time dateTime={token.expiresAt}>{formatDateTime(token.expiresAt)}</time> and works for one
+            It expires at <DateTime iso={token.expiresAt} /> and works for one
             registration. The response holds the new app&apos;s client id and secret.
           </p>
           <CopyField

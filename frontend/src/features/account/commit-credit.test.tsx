@@ -15,7 +15,7 @@ const LABEL = 'Credit me on commits made by Tevrin'
 describe('Account: commit credit (FR-177)', () => {
   it('FR177_account_default_on: on by default, with the Bitbucket warning', async () => {
     signInAs()
-    await renderRoute('/account')
+    await renderRoute('/settings/profile')
 
     expect(await screen.findByRole('checkbox', { name: LABEL })).toBeChecked()
     expect(screen.getByText(bitbucketCommitEmailWarning)).toBeInTheDocument()
@@ -23,7 +23,7 @@ describe('Account: commit credit (FR-177)', () => {
 
   it('FR177_account_opt_out: unticking saves the opt-out', async () => {
     const user = signInAs()
-    await renderRoute('/account')
+    await renderRoute('/settings/profile')
 
     await userEvent.setup().click(await screen.findByRole('checkbox', { name: LABEL }))
 
@@ -37,7 +37,7 @@ describe('Account: commit credit (FR-177)', () => {
 
   it('FR177_account_opted_out: an opted-out user sees it off and can turn it back on', async () => {
     const user = signInAs({ commitCreditOptOut: true })
-    await renderRoute('/account')
+    await renderRoute('/settings/profile')
 
     const box = await screen.findByRole('checkbox', { name: LABEL })
     expect(box).not.toBeChecked()
@@ -51,7 +51,7 @@ describe('Account: commit credit (FR-177)', () => {
   it('FR177_account_error: a failed save says so and leaves the setting as it was', async () => {
     signInAs()
     server.use(http.patch('*/api/auth/me', () => problem(400, 'VALIDATION', 'Say whether to credit you on commits.')))
-    await renderRoute('/account')
+    await renderRoute('/settings/profile')
 
     await userEvent.setup().click(await screen.findByRole('checkbox', { name: LABEL }))
 

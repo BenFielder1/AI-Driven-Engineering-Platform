@@ -153,7 +153,8 @@ public static partial class AuthSetup
                 context.Response.StatusCode = StatusCodes.Status204NoContent;
                 return Task.CompletedTask;
             },
-            OnValidatePrincipal = SecurityStampValidator.ValidatePrincipalAsync,
+            // FR-588: the account's security stamp is checked on every request (then Identity's 30-minute validator).
+            OnValidatePrincipal = SessionStampCheck.ValidatePrincipalAsync,
         };
     }
 
@@ -177,6 +178,12 @@ public static partial class AuthSetup
             PerIpPerMinute(context, o => o.VerifyEmailConfirmPerMinute, AuthConstants.VerifyEmailConfirmRateLimit));
         options.AddPolicy(AuthConstants.PackInviteRateLimit, context =>
             PerUserPerMinute(context, o => o.PackInvitePerMinute, AuthConstants.PackInviteRateLimit));
+        // FR-589: each upload decodes a picture (up to 4096 × 4096 px), so a user gets a few per 10 minutes.
+        options.AddPolicy(AuthConstants.AvatarUploadRateLimit, context =>
+            PerUser(context, o => o.AvatarUploadsPer10Minutes, TimeSpan.FromMinutes(10), AuthConstants.AvatarUploadRateLimit));
+        // FR-592: each test sends one real message to the channel's address.
+        options.AddPolicy(AuthConstants.NotificationChannelTestRateLimit, context =>
+            PerUserPerMinute(context, o => o.NotificationChannelTestPerMinute, AuthConstants.NotificationChannelTestRateLimit));
         options.OnRejected = async (context, _) =>
         {
             var http = context.HttpContext;
@@ -204,11 +211,22 @@ public static partial class AuthSetup
 
     /// <summary>Fixed 1-minute window per signed-in user (by IP when the request has none).</summary>
     private static RateLimitPartition<string> PerUserPerMinute(
-        HttpContext context, Func<TevrinAuthOptions.RateLimitSettings, int> limit, string policy)
+        HttpContext context, Func<TevrinAuthOptions.RateLimitSettings, int> limit, string policy) =>
+        PerUser(context, limit, TimeSpan.FromMinutes(1), policy);
+
+    /// <summary>A fixed <paramref name="window"/> per signed-in user (by IP when the request has none), with no queue.</summary>
+    private static RateLimitPartition<string> PerUser(
+        HttpContext context, Func<TevrinAuthOptions.RateLimitSettings, int> limit, TimeSpan window, string policy)
     {
         var settings = context.RequestServices.GetRequiredService<IOptions<TevrinAuthOptions>>().Value.RateLimits;
         var caller = context.User.GetUserId()?.ToString() ?? $"ip:{context.Connection.RemoteIpAddress}";
-        return RateLimitPartition.GetFixedWindowLimiter($"{policy}:{caller}", _ => PerMinute(limit(settings)));
+        return RateLimitPartition.GetFixedWindowLimiter($"{policy}:{caller}", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limit(settings),
+            Window = window,
+            QueueLimit = 0,
+            AutoReplenishment = true,
+        });
     }
 
     /// <summary>A fixed one-minute window of <paramref name="permits"/> requests, with no queue.</summary>

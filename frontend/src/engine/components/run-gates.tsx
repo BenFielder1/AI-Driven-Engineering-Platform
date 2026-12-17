@@ -5,7 +5,6 @@ import { GateCard } from '../../components/shared/gate-card'
 import { StatusWord } from '../../components/shared/status-badge'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
-import { formatDateTime } from '../../lib/format'
 import { gateStatus } from '../../lib/status'
 import { useRunGates } from '../api/hooks'
 import type { PipelineDefinition, RunGate } from '../api/types'
@@ -19,6 +18,7 @@ import { GateDescription } from './gate-description'
 import { gateCardId, useGateCardFromHash } from './gate-anchor'
 import { EngineGateWhy } from './run-why-panel'
 import { useGateConsequences } from './use-gate-consequences'
+import { DateTime } from '../../components/shared/date-time'
 
 /** Shown instead of the decide controls to members who may not decide (SPEC §2: Owners decide gates). */
 export const CANNOT_DECIDE_ON_RUN = 'Only project Owners decide gates.'
@@ -134,7 +134,7 @@ function PendingRunGate({
         <>
           <dt className="text-muted-foreground">Waiting since</dt>
           <dd>
-            <time dateTime={gate.createdAt}>{formatDateTime(gate.createdAt)}</time>
+            <DateTime iso={gate.createdAt} />
           </dd>
         </>
       }

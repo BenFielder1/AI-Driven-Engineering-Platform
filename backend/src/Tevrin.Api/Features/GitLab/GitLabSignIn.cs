@@ -63,7 +63,7 @@ public sealed partial class GitLabSignIn(
 
         var userId = mode == GitOAuthMode.Connect ? http.User.GetUserId() : null;
         var safeReturnUrl = idpBinding is not null
-            ? (Platform.Domain.Accounts.SignInTicketRules.IsAuthorizeReturnUrl(returnUrl) ? returnUrl! : string.Empty)
+            ? (Platform.Domain.Accounts.SignInTicketRules.IsReturnUrl(returnUrl) ? returnUrl! : string.Empty)
             : ReturnUrls.Sanitize(returnUrl);
         if (states.Issue(instance.Id, mode, safeReturnUrl, userId, idpBinding) is not { } issued)
         {

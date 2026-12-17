@@ -28,7 +28,7 @@ describe('Sign in with Bitbucket (FR-134)', () => {
     const { router } = await renderRoute('/login?error=GIT_AUTH_FAILED&reason=access_denied&provider=bitbucket')
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/connections')
+      expect(router.state.location.pathname).toBe('/settings/connections')
     })
     const section = await screen.findByRole('region', { name: 'Bitbucket' })
     expect(await within(section).findByText('Bitbucket authorization was cancelled.')).toBeInTheDocument()
@@ -102,7 +102,8 @@ describe('Sign in with Bitbucket (FR-134)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
     await waitFor(() => {
-      expect(currentHref(router)).toBe('/account')
+      // FR-586: /account now redirects to Settings → Profile.
+      expect(currentHref(router)).toBe('/settings/profile')
     })
   })
 })

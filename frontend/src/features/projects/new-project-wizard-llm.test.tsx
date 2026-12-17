@@ -68,7 +68,7 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
     expect(within(section).getByRole('radio', { name: 'OpenAI' })).toBeDisabled()
     const links = within(section).getAllByRole('link', { name: 'Add a connection' })
     expect(links).toHaveLength(2)
-    expect(links[0]).toHaveAttribute('href', '/connections')
+    expect(links[0]).toHaveAttribute('href', '/settings/connections')
     expect(links[0]).toHaveAccessibleDescription('Needs a connection: add your Anthropic API key in Connections to use it.')
 
     // The server's default (Anthropic) isn't usable, so it marks the first usable one (keyless Ollama) isDefault.
@@ -224,7 +224,7 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
 
     await user.click(within(section).getByRole('link', { name: 'Add a connection', description: /Anthropic/ }))
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/connections')
+      expect(router.state.location.pathname).toBe('/settings/connections')
     })
     const saved = JSON.parse(sessionStorage.getItem(WIZARD_DRAFT_KEY) ?? '{}') as { values?: Record<string, unknown>; step?: number }
     expect(saved.step).toBe(5)

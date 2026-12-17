@@ -40,12 +40,16 @@ export const marketplaceContextMessages = {
     CONFLICT: "Your email is already verified, or this server can't send email. Reload the page to see which.",
     RATE_LIMITED: "You've asked for several links recently. Use the latest one, or try again tomorrow.",
   },
+  /** PUT and DELETE /api/me/avatar (FR-589): at most 10 uploads per 10 minutes (D-1.1.0-26). */
+  avatarUpload: {
+    RATE_LIMITED: "You've changed your picture several times recently. Wait a few minutes, then try again.",
+  },
   /** POST /api/auth/verify-email/confirm (FR-483, D-1.0.0-61): the /verify-email page. */
   verifyEmailLink: {
     LINK_USED: "This verification link has already been used. If it was you, your email is already verified.",
-    LINK_EXPIRED: "This verification link has expired. Ask for a new one on your Account page.",
+    LINK_EXPIRED: "This verification link has expired. Ask for a new one in Settings → Profile.",
     NOT_FOUND:
-      "This verification link isn't valid. Open the newest link from the email, or ask for a new one on your Account page.",
+      "This verification link isn't valid. Open the newest link from the email, or ask for a new one in Settings → Profile.",
     RATE_LIMITED: "Too many attempts from this network. Wait a few minutes, then open the link again.",
   },
   /** POST /api/admin/users/{id}/verify-email (FR-483). */

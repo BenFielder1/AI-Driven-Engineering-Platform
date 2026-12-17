@@ -46,7 +46,7 @@ You don't write the technical part. The listing page shows, from the latest vers
 A private listing is visible only to people you invite, to members of the pack's engine project, and to admins. On the Publish page add up to 200 email addresses. Matching rules:
 
 - The comparison is on the whole address, case-insensitive, after trimming. `raj+dev@acme.test` doesn't match `raj@acme.test`.
-- The person's account email must be **verified**. GitHub, GitLab and Bitbucket sign-in verifies it. Otherwise the person confirms a link from **Account** (needs SMTP), or an admin marks it verified.
+- The person's account email must be **verified**. GitHub, GitLab and Bitbucket sign-in verifies it. Otherwise the person confirms a link from **Settings, Profile** (needs SMTP), or an admin marks it verified.
 - A listing someone can't see is 404 everywhere, including access requests.
 - Removing an address takes effect at once. Their apps lose access to the pack (`ACCESS_REVOKED`).
 - A notification email goes out once per address when SMTP is configured, and only once the pack has a slug. Only Owners see the invited addresses.

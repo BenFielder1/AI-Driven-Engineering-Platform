@@ -340,7 +340,7 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
                 <p className="text-sm text-destructive">The provider rejected this key; runs with it will fail.</p>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <Link to="/connections" className={buttonClasses('secondary')}>
+                <Link to="/settings/connections" className={buttonClasses('secondary')}>
                   Add a key in Connections
                 </Link>
                 {binding && (

@@ -175,6 +175,18 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
 
     public DbSet<UserNotificationPreferences> UserNotificationPreferences => Set<UserNotificationPreferences>();
 
+    /// <summary>FR-590 (1.1.0): theme, timeline verbosity and time zone per user.</summary>
+    public DbSet<UserPreferences> UserPreferences => Set<UserPreferences>();
+
+    /// <summary>FR-589 (1.1.0): profile pictures (reached through <c>IAvatarStore</c>).</summary>
+    public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
+
+    /// <summary>FR-591 (1.1.0): a user's notification choices that differ from §4.142's defaults.</summary>
+    public DbSet<UserNotificationRule> UserNotificationRules => Set<UserNotificationRule>();
+
+    /// <summary>FR-592 (1.1.0): personal notification channels (at most 5 per user).</summary>
+    public DbSet<UserNotificationChannel> UserNotificationChannels => Set<UserNotificationChannel>();
+
     /// <summary>FR-534 (1.0.0): the auth host's Data Protection key ring (<c>tevrin-auth</c>); read and written by <c>auth</c> only.</summary>
     public DbSet<AuthDataProtectionKey> AuthDataProtectionKeys => Set<AuthDataProtectionKey>();
 
@@ -248,6 +260,11 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
         MapEnum<NotificationType>(configurationBuilder);
         MapEnum<Domain.Trackers.TrackerProvider>(configurationBuilder);
         MapEnum<Domain.Trackers.TrackerImportStatus>(configurationBuilder);
+        MapEnum<Domain.Accounts.ThemePreference>(configurationBuilder);
+        MapEnum<Domain.Accounts.TimelineVerbosity>(configurationBuilder);
+        MapEnum<NotificationRuleEvent>(configurationBuilder);
+        MapEnum<EmailDelivery>(configurationBuilder);
+        MapEnum<NotificationChannelType>(configurationBuilder);
 
         // UTC timestamptz everywhere.
         configurationBuilder.Properties<DateTimeOffset>().HaveColumnType("timestamp with time zone");

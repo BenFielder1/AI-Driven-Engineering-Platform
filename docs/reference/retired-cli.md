@@ -260,7 +260,7 @@ All paths are `api/projects/{id}/sources`. Items change only in analysis and ref
 | Format | JSON with `apiUrl`, `token` and `tokenApiUrl` (the normalised URL the token was saved for) |
 | Permissions | On Unix the folder is 0700 and the file 0600. It is written to a temp file and swapped in |
 | Default API URL | `http://localhost:8080` (the local Kubernetes URL) |
-| Token | A personal API token, `aide_pat_…`, created on the Account page and sent as `Authorization: Bearer` |
+| Token | A personal API token, `aide_pat_…`, created under Settings → API tokens (the Account page before 1.1.0) and sent as `Authorization: Bearer` |
 
 | Variable | Purpose | Fallback |
 | --- | --- | --- |
@@ -365,4 +365,4 @@ The test step ran `dotnet test --project tests/Aide.Cli.Tests` beside the unit t
 
 ## What stays
 
-Personal API tokens remain. Create one on the **Account** page (`/api/me/tokens`) for scripts and the API. They keep the `aide_pat_` prefix and are sent as `Authorization: Bearer`. See [API and contract](api-and-contract.md#create-an-api-token).
+Personal API tokens remain. Create one under **Settings → API tokens** (`/settings/tokens`, API `/api/me/tokens`) for scripts and the API. They keep the `aide_pat_` prefix and are sent as `Authorization: Bearer`. See [API and contract](api-and-contract.md#create-an-api-token).

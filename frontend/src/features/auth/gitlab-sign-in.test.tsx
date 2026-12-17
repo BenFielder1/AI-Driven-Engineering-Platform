@@ -98,7 +98,8 @@ describe('Sign in with GitLab (FR-131)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
     await waitFor(() => {
-      expect(currentHref(router)).toBe('/account')
+      // FR-586: /account now redirects to Settings → Profile.
+      expect(currentHref(router)).toBe('/settings/profile')
     })
   })
 })

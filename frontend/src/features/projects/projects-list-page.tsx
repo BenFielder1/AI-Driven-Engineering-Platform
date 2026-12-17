@@ -18,7 +18,7 @@ import { SelectField } from '../../components/ui/select-field'
 import { TextField } from '../../components/ui/text-field'
 import { cn } from '../../lib/utils'
 import { allPhases, phaseLabels, roleLabels, statusLabels, statuses } from './labels'
-import { formatDateTime, formatNumber } from '../../lib/format'
+import { formatNumber } from '../../lib/format'
 import { HeaderAction } from '../shell/header-actions'
 import { useStackCatalog } from '../stack/stack-api'
 import { catalogPacks, StackChips } from '../stack/stack-chips'
@@ -33,6 +33,7 @@ import {
   type SortOrder,
 } from './projects-api'
 import { oneOf, SEARCH_DEBOUNCE_MS, type ProjectsSearch } from './projects-search'
+import { DateTime } from '../../components/shared/date-time'
 
 const sortByOptions: Record<ProjectSortBy, string> = { updated: 'Last updated', created: 'Created', name: 'Name' }
 const sortOrderOptions: Record<SortOrder, string> = { desc: 'Descending', asc: 'Ascending' }
@@ -96,7 +97,7 @@ const columns: DataTableColumn<ProjectSummary>[] = [
     key: 'updated',
     header: 'Updated',
     sortValue: (p) => p.updatedAt,
-    cell: (p) => <time dateTime={p.updatedAt}>{formatDateTime(p.updatedAt)}</time>,
+    cell: (p) => <DateTime iso={p.updatedAt} />,
   },
 ]
 

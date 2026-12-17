@@ -27,7 +27,7 @@ const isTerminal = (code: string | null | undefined): code is Terminal => code =
 
 function AccountLink({ label = 'Go to your account' }: { label?: string }) {
   return (
-    <Link to="/account" className={buttonClasses('secondary')}>
+    <Link to="/settings/profile" className={buttonClasses('secondary')}>
       {label}
     </Link>
   )
@@ -71,7 +71,7 @@ export function VerifyEmailPage() {
         variant="error"
         headingLevel={1}
         title={title}
-        description="Open the whole link from the verification email, or ask for a new one on your Account page."
+        description="Open the whole link from the verification email, or ask for a new one in Settings → Profile."
         action={<AccountLink />}
         className="my-6"
       />

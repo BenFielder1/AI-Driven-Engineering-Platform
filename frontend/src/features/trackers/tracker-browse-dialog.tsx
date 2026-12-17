@@ -74,7 +74,7 @@ function Checkbox({ label, hint, ...props }: { label: ReactNode; hint?: string }
 
 function ConnectionsLink({ onOpenConnections }: { onOpenConnections?: () => void }) {
   return (
-    <Link to="/connections" onClick={onOpenConnections} className="text-primary underline underline-offset-2">
+    <Link to="/settings/connections" onClick={onOpenConnections} className="text-primary underline underline-offset-2">
       Go to Connections
     </Link>
   )

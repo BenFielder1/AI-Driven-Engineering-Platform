@@ -239,7 +239,7 @@ export function RebindConnection({ projectId, git }: { projectId: string; git: G
               : isBitbucket
                 ? 'Connect Bitbucket first. '
                 : 'Connect GitLab on this instance first. '}
-            <Link to="/connections" className="text-primary underline underline-offset-2">
+            <Link to="/settings/connections" className="text-primary underline underline-offset-2">
               Go to Connections
             </Link>
           </p>
@@ -269,7 +269,7 @@ export function RebindConnection({ projectId, git }: { projectId: string; git: G
           )}
           {isApiError(error, 'GIT_NOT_CONNECTED') && (
             <p className="text-sm">
-              <Link to="/connections" className="text-primary underline underline-offset-2">
+              <Link to="/settings/connections" className="text-primary underline underline-offset-2">
                 Go to Connections
               </Link>
             </p>

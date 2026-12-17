@@ -1,12 +1,12 @@
 import { Link } from '../../lib/navigation'
 import type { ReactNode } from 'react'
 
-import { formatDateTime } from '../../lib/format'
 import { RelativeTime } from '../projects/relative-time'
 import { checkpointLabel } from '../versions/version-label'
 import { authorName } from './artifact-author'
 import { ArtifactStatusBadge, IntegrityBadge } from './artifact-badges'
 import type { Artifact } from './artifacts-api'
+import { DateTime } from '../../components/shared/date-time'
 
 function Meta({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -51,7 +51,7 @@ export function ArtifactVersionDetails({ projectId, artifact }: { projectId: str
       {artifact.approvedAt && (
         <Meta term="Approved">
           {artifact.approvedBy ? `${artifact.approvedBy.name}, ` : ''}
-          <time dateTime={artifact.approvedAt}>{formatDateTime(artifact.approvedAt)}</time>
+          <DateTime iso={artifact.approvedAt} />
         </Meta>
       )}
       <Meta term="Content hash (SHA-256)">

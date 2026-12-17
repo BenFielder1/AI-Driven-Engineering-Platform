@@ -63,7 +63,7 @@ describe('Bitbucket repo picker (FR-135)', () => {
     )
     renderPicker()
     expect(await screen.findByText(/This Bitbucket connection no longer works/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to Connections' })).toHaveAttribute('href', '/connections')
+    expect(screen.getByRole('link', { name: 'Go to Connections' })).toHaveAttribute('href', '/settings/connections')
   })
 
   it('FR135_no_create_when_off: allowCreate=false hides Create, so no orphan repository can be made', async () => {

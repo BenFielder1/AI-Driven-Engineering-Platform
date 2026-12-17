@@ -1,4 +1,5 @@
 using Tevrin.Domain.Access;
+using Tevrin.Domain.Accounts;
 using Tevrin.Domain.GitHub;
 using Tevrin.Infrastructure.Persistence.Identity;
 
@@ -9,7 +10,9 @@ namespace Tevrin.Api.Features.Auth;
 /// navigates to it so the auth host's session ends too.</summary>
 public sealed record LogoutResponse(string EndSessionUrl);
 
-/// <summary>The signed-in user (or a user, for admins).</summary>
+/// <summary>The signed-in user (or a user, for admins). FR-589 (1.1.0): <c>avatarUrl</c> is the uploaded picture
+/// (<c>/api/avatars/{hash}</c>), else <see langword="null"/> (the UI shows initials). A Git host's picture URL, which the
+/// web app's CSP (<c>img-src 'self'</c>) never let load, is no longer given.</summary>
 public sealed record UserDto(
     Guid Id,
     string Email,
@@ -25,22 +28,42 @@ public sealed record UserDto(
     /// or marked by an admin). Only verified emails match a private pack's invite (§4.108).</summary>
     public bool EmailVerified { get; init; }
 
-    public static UserDto From(AppUser user)
+    /// <summary>FR-589 (1.1.0): the user uploaded a picture (Settings → Profile offers "Remove").</summary>
+    public bool AvatarUploaded { get; init; }
+
+    /// <summary>FR-588 (1.1.0): the account has a password. Settings → Security offers "Change password" when it has one and
+    /// "Set a password" when it signs in only through a Git host; both open the auth host's <c>/account/password</c>
+    /// (<see cref="AuthProvidersDto.PasswordUrl"/>).</summary>
+    public bool HasPassword { get; init; }
+
+    /// <param name="user">The account.</param>
+    /// <param name="avatarHash">FR-589: the content hash of the user's uploaded picture, if any.</param>
+    public static UserDto From(AppUser user, string? avatarHash = null)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return new UserDto(user.Id, user.Email ?? string.Empty, user.Name, user.SystemRole, user.AvatarUrl, user.GithubId is not null)
+        return new UserDto(
+            user.Id, user.Email ?? string.Empty, user.Name, user.SystemRole, AvatarRules.Url(avatarHash), user.GithubId is not null)
         {
             CommitCreditOptOut = user.CommitCreditOptOut,
             EmailVerified = user.EmailConfirmed,
+            AvatarUploaded = avatarHash is not null,
+            HasPassword = user.PasswordHash is not null,
         };
     }
 }
 
-/// <summary>FR-177: <c>PATCH /api/auth/me</c>. <c>commitCreditOptOut</c> is required (else 400 <c>VALIDATION</c>).</summary>
+/// <summary>
+/// FR-177, FR-587 (1.1.0): <c>PATCH /api/auth/me</c> changes what is given: <c>name</c> (trimmed, 1–80 characters, no
+/// control characters) and <c>commitCreditOptOut</c>. Neither given is 400 <c>VALIDATION</c>. The email can't be changed
+/// (D-1.1.0-21).
+/// </summary>
 public sealed record UpdateCurrentUserRequest
 {
     /// <summary><c>true</c>: commit credit skips this person, and moves on to the next one (§4.25).</summary>
     public bool? CommitCreditOptOut { get; init; }
+
+    /// <summary>FR-587: the display name.</summary>
+    public string? Name { get; init; }
 }
 
 /// <summary>
@@ -58,4 +81,8 @@ public sealed record AuthProvidersDto(bool Github, GitHubSignInMode GithubMode, 
     /// (<c>POST /api/auth/verify-email</c>); when false the Account page offers the other ways (a Git host sign-in, or an
     /// admin).</summary>
     public bool EmailVerification { get; init; }
+
+    /// <summary>FR-588 (1.1.0): the auth host's Change password page (<c>{issuer}account/password</c>); Settings → Security
+    /// links to it, so no password reaches the web domain.</summary>
+    public string? PasswordUrl { get; init; }
 }

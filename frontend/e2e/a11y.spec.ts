@@ -6,6 +6,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 
 import { A11Y_FIXTURE, type A11yFixture } from './support/a11y-fixture.ts'
 import { lifecycleTargets, wizardTo } from './support/a11y-lifecycle-targets.ts'
+import { settingsTargets } from './support/a11y-settings-targets.ts'
 import { stackTargets } from './support/a11y-stack-targets.ts'
 import { importTargets } from './support/a11y-import-targets.ts'
 import { signInViaSeam } from './support/api.ts'
@@ -182,12 +183,6 @@ const targets: Target[] = [
     ready: (p) => p.getByRole('list', { name: 'Notifications' }),
   },
   {
-    name: 'account',
-    path: () => '/account',
-    signedIn: true,
-    ready: (p) => p.getByRole('region', { name: 'Profile' }),
-  },
-  {
     name: 'agent runs',
     path: () => `/build/${fixture().projectId}/runs`,
     signedIn: true,
@@ -238,6 +233,7 @@ const targets: Target[] = [
     ready: (p) => p.getByRole('heading', { level: 1, name: 'Marketplace', exact: true }),
   },
   ...lifecycleTargets(fixture),
+  ...settingsTargets(),
   ...stackTargets(fixture),
   ...importTargets(fixture),
 ]

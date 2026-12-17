@@ -16,6 +16,7 @@ export const errorNextSteps = {
   ANTIFORGERY: "Reload the page, then try again.",
   // Accounts and members
   EMAIL_TAKEN: "Sign in with that email, or use another one.",
+  AVATAR_INVALID: "Save the picture as a still JPEG, PNG or WebP under 2 MB, then upload it again.",
   INVALID_CREDENTIALS: "Check the email and password, or reset the password from the sign-in page.",
   GITHUB_AUTH_FAILED: "Try signing in with GitHub again, or sign in with your email and password.",
   SIGN_IN_FAILED: "Go back to the sign-in page and try again.",

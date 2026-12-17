@@ -32,6 +32,14 @@ export {
   toolTestErrorMessage,
   toolTestOutcomeMessage,
 } from "./errors/packs";
+export {
+  AVATAR_MAX_BYTES,
+  AVATAR_TYPES,
+  avatarErrorMessage,
+  avatarRejectionMessage,
+  avatarRejectionReasons,
+  type AvatarRejectionReason,
+} from "./errors/account";
 export { errorNextSteps, nextStepFor, nextStepForCode, offlineNextStep } from "./errors/next-steps";
 export { copyForCode, jobDetailCodes, platformCopy, platformNames, withJobDetail, withPlatform } from "./errors/platform";
 export {

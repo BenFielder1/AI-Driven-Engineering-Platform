@@ -13,6 +13,11 @@
 else
 {
     <h1>Sign in to Tevrin <span class="heading-second">Agents do the work. You decide at the gates.</span></h1>
+    @* FR-588: the Change password page sends a sign-in older than 10 minutes here first. *@
+    @if (Model.FollowableReturnUrl == Tevrin.Platform.Domain.Accounts.SignInTicketRules.AccountPasswordPath)
+    {
+        <p class="muted center">To change your password, sign in again.</p>
+    }
     @if (Model.FormError is not null)
     {
         <p id="form-error" class="form-error" role="alert">@Model.FormError</p>

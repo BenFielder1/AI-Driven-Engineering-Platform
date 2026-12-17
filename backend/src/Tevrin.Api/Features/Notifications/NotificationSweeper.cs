@@ -105,7 +105,8 @@ public sealed partial class GateTimerService(TevrinDbContext db, JobEnqueuer job
 /// The notification background loop: every <see cref="NotificationOptions.DeliverySweepInterval"/> it retries due channel
 /// deliveries (FR-49), every <see cref="NotificationOptions.GateSweepInterval"/> it runs the gate timers (FR-15), and every
 /// <see cref="NotificationOptions.DatabaseExpirySweepInterval"/> it queues the database expiry sweep job (FR-155), and every
-/// <see cref="NotificationOptions.ConnectionExpirySweepInterval"/> it warns of Jira and Linear tokens about to expire (FR-165).
+/// <see cref="NotificationOptions.ConnectionExpirySweepInterval"/> it warns of Jira and Linear tokens about to expire (FR-165), and every
+/// <see cref="NotificationOptions.DigestSweepInterval"/> it sends the daily email digests that are due (FR-591).
 /// Every pass it also queues due pipeline schedule fires (FR-336) and retries due app webhook deliveries (FR-498), hourly it
 /// deletes expired webhook deliveries (FR-337, and FR-498's after 30 days),
 /// and daily app idempotency keys past their 24 hours (FR-492).
@@ -184,6 +185,13 @@ public sealed partial class NotificationSweeper(
         return await scope.ServiceProvider.GetRequiredService<Trackers.TrackerConnectionExpirySweepService>().RunAsync(cancellationToken);
     }
 
+    /// <summary>FR-591, §4.142: sends the daily email digests that are due; returns how many.</summary>
+    public async Task<int> RunDigestSweepAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<NotificationDigestService>().RunAsync(cancellationToken);
+    }
+
     /// <summary>
     /// FR-155: queues the <c>database_expiry_sweep</c> job unless one is already waiting or running. Provider calls happen in
     /// the job, on the worker's queue, so a slow platform never holds up this loop. Returns whether one was queued.
@@ -213,6 +221,7 @@ public sealed partial class NotificationSweeper(
         DateTimeOffset? lastGateSweep = null;
         DateTimeOffset? lastDatabaseSweep = null;
         DateTimeOffset? lastConnectionSweep = null;
+        DateTimeOffset? lastDigestSweep = null;
         DateTimeOffset? lastDeliveryPrune = null;
         DateTimeOffset? lastKeyPrune = null;
         while (!stoppingToken.IsCancellationRequested)
@@ -252,6 +261,12 @@ public sealed partial class NotificationSweeper(
                 {
                     await RunConnectionExpirySweepAsync(stoppingToken);
                     lastConnectionSweep = now;
+                }
+
+                if (lastDigestSweep is null || now - lastDigestSweep >= _options.DigestSweepInterval)
+                {
+                    await RunDigestSweepAsync(stoppingToken);
+                    lastDigestSweep = now;
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

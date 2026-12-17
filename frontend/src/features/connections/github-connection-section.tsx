@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { EmptyState } from '../../components/shared/empty-state'
-import { panelClass } from '../../components/shared/panel-class'
 import { StatusBadge } from '../../components/shared/status-badge'
 import { Alert } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
@@ -13,7 +12,6 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import { errorMessage, githubFailureMessage } from '../../lib/errors'
 import { Link } from '../../lib/navigation'
 import { isAdmin } from '../../lib/permissions'
-import { cn } from '../../lib/utils'
 import { useAuthProviders, useCurrentUser } from '../auth/auth-api'
 import {
   connectGitHubHref,
@@ -27,7 +25,7 @@ import { GitHubLink } from '../github/github-error-alert'
 import { RelativeTime } from '../projects/relative-time'
 import { PlatformLogo } from './platform-logos'
 
-const RETURN_URL = '/connections'
+const RETURN_URL = '/settings/connections'
 
 function PagesPermissionMissing() {
   return (
@@ -219,9 +217,9 @@ export function GitHubConnectionSection({
   }
 
   return (
-    <section aria-labelledby="github-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
+    <section aria-labelledby="github-connection-title" className="flex flex-col gap-4 p-4">
       <div>
-        <h3 id="github-connection-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-lg outline-none">
+        <h3 id="github-connection-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 font-semibold outline-none">
           <PlatformLogo provider="github" className="size-5" />
           GitHub
         </h3>

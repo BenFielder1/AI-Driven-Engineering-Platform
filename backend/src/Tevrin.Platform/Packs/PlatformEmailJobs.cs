@@ -26,6 +26,9 @@ public static class PlatformJobTypes
 
     /// <summary>FR-498, §4.114: tell an app's owner that one of its webhooks was paused after 20 failed deliveries.</summary>
     public const string AppWebhookPausedNotice = "app_webhook_paused_notice";
+
+    /// <summary>FR-588 (1.1.0): tell an account that its password was changed or first set (queued by <c>auth</c>).</summary>
+    public const string PasswordChangedNotice = "password_changed_notice";
 }
 
 /// <summary>
@@ -206,6 +209,47 @@ public sealed class PackInviteNoticeJobHandler(TevrinDbContext db, IEmailTranspo
             To see it, sign in to Tevrin with {payload.Email} and verify that address on your account page.
             """;
         var (result, error) = await email.SendAsync(new EmailMessage(payload.Email, $"You're invited to {pack.Title} on Tevrin", body), cancellationToken);
+        EmailJobOutcome.Throw(result, error);
+    }
+}
+
+/// <summary>
+/// FR-588 (1.1.0): tells an account that its password was changed (or first set) and that its other sessions were signed
+/// out, so a change the owner didn't make is noticed. Queued by <c>auth</c>, sent by <c>api</c>'s worker; nothing happens
+/// when SMTP isn't configured or the account is gone. The email holds no link and no password. Tevrin has no
+/// forgot-password flow (and changing the password needs the current one), so if the change wasn't the owner's, the email
+/// sends them to the instance's admin.
+/// </summary>
+public sealed class PasswordChangedNoticeJobHandler(TevrinDbContext db, IEmailTransport email) : IJobHandler
+{
+    public async Task HandleAsync(JobExecution job, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var payload = TevrinJson.Deserialize<Accounts.PasswordChangedNoticeJob>(job.Payload);
+        if (!email.IsConfigured)
+        {
+            return;
+        }
+
+        var user = await db.Users.AsNoTracking()
+            .Where(u => u.Id == payload.UserId)
+            .Select(u => new { u.Email, u.Name })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (user is null || string.IsNullOrWhiteSpace(user.Email))
+        {
+            return;
+        }
+
+        var what = payload.Method == Accounts.PasswordChangeMethods.Set ? "A password was set for" : "The password was changed for";
+        var body = $"""
+            Hello {user.Name},
+
+            {what} your Tevrin account ({user.Email}). Every other session of the account was signed out.
+
+            If this wasn't you, contact the admin of your Tevrin instance straight away: someone else may have your account,
+            and there is no self-service password reset.
+            """;
+        var (result, error) = await email.SendAsync(new EmailMessage(user.Email, "Your Tevrin password was changed", body), cancellationToken);
         EmailJobOutcome.Throw(result, error);
     }
 }

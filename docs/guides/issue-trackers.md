@@ -10,7 +10,7 @@ Tevrin can import work items from **Jira**, **Linear**, **GitHub Issues** and **
 
 ## Connect a tracker
 
-Issue trackers sit in their own section under **Account, Connections, Issue trackers**.
+Issue trackers sit in their own section under **Settings, Connections, Issue trackers**.
 
 - **Jira** takes a site (`*.atlassian.net`), your account email and a scoped read-only token.
 - **Linear** takes a read-only API key.

@@ -31,9 +31,9 @@ function hasPage(to: string): boolean {
 }
 
 describe('FR-53: workspace navigation', () => {
-  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav / FR476_nav / FR485_nav / FR529_nav_order / FR584_groups: Home, Engine projects, Build projects, Marketplace, Apps, Notifications and Gates, then Settings (Account, Connections) for everyone; Admin with its six pages for admins only', () => {
+  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav / FR476_nav / FR485_nav / FR529_nav_order / FR584_groups: Home, Engine projects, Build projects, Marketplace, Apps, Notifications and Gates, then Settings (FR-586: Profile, Security, Appearance, Connections, API tokens) for everyone; Admin with its six pages for admins only', () => {
     const workspace = ['Home', 'Engine projects', 'Build projects', 'Marketplace', 'Apps', 'Notifications', 'Gates']
-    const settings = { label: 'Settings', items: ['Account', 'Connections'] }
+    const settings = { label: 'Settings', items: ['Profile', 'Security', 'Appearance', 'Connections', 'API tokens'] }
     expect(labels(workspaceSections(user))).toEqual([{ label: 'Workspace', items: workspace }, settings])
     expect(labels(workspaceSections(admin))).toEqual([
       { label: 'Workspace', items: workspace },
@@ -100,7 +100,9 @@ describe('FR-53: breadcrumbs come from nav-config', () => {
     expect(crumbsFor('/build', user)).toEqual([{ label: 'Build projects' }])
     expect(crumbsFor('/home', user)).toEqual([{ label: 'Home' }])
     expect(crumbsFor('/build/new', user)).toEqual([{ label: 'Build projects', href: '/build' }, { label: 'New build project' }])
-    expect(crumbsFor('/connections', user)).toEqual([{ label: 'Connections' }])
+    // FR-586: Settings › page.
+    expect(crumbsFor('/settings/connections', user)).toEqual([{ label: 'Settings', href: '/settings/profile' }, { label: 'Connections' }])
+    expect(crumbsFor('/settings/appearance', user)).toEqual([{ label: 'Settings', href: '/settings/profile' }, { label: 'Appearance' }])
     expect(crumbsFor('/admin', admin)).toEqual([{ label: 'Admin' }])
     expect(crumbsFor('/admin/dead-letters', admin)).toEqual([{ label: 'Admin', href: '/admin' }, { label: 'Dead letters' }])
   })
@@ -129,9 +131,30 @@ describe('FR-53: breadcrumbs come from nav-config', () => {
 })
 
 describe('FR-53: the command palette lists the same pages', () => {
-  it('FR53_palette / FR-209 / FR-307 / FR529_palette: workspace pages (with Gates) plus Account (Home, New engine project and New build project are actions); admin pages for admins only', () => {
+  it('FR53_palette / FR-209 / FR-307 / FR529_palette: workspace pages (with Gates) plus the Settings pages (Home, New engine project and New build project are actions); admin pages for admins only', () => {
     const forUser = paletteEntries(user).map((e) => e.label)
-    expect(forUser).toEqual(['Engine projects', 'Build projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Account', 'Connections', 'New app'])
+    expect(forUser).toEqual([
+      'Engine projects',
+      'Build projects',
+      'Marketplace',
+      'Apps',
+      'Notifications',
+      'Gates',
+      'Profile',
+      'Security',
+      'Appearance',
+      'Connections',
+      'API tokens',
+      'New app',
+    ])
+    // FR-586: the palette reaches every Settings page at its /settings address.
+    expect(paletteEntries(user).filter((e) => e.group === 'Settings').map((e) => e.href)).toEqual([
+      '/settings/profile',
+      '/settings/security',
+      '/settings/appearance',
+      '/settings/connections',
+      '/settings/tokens',
+    ])
     expect(paletteEntries(admin).map((e) => e.href)).toContain('/admin/integrations')
   })
 

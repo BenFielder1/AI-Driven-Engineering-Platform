@@ -6,6 +6,7 @@ import { SkipLink } from '../../components/shared/skip-link'
 import { ThemeSelector } from '../../components/ui/theme-selector'
 import { cn } from '../../lib/utils'
 import type { User } from '../auth/auth-api'
+import { PreferenceSync } from '../settings/preference-sync'
 import { Header } from './header'
 import { HeaderActionSlotProvider } from './header-actions'
 import { HealthIndicator } from './health-indicator'
@@ -120,6 +121,8 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
     <NavGroupsContext value={navGroups}>
       <div className="relative isolate min-h-dvh overflow-x-clip">
         <SkipLink />
+        {/* FR-590: the account's theme, timeline verbosity and time zone win over this browser's cached copy. */}
+        <PreferenceSync />
         <Sidebar
           user={user}
           nav={nav}
