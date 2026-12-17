@@ -318,7 +318,7 @@ public sealed class AdminOperationsTests(TevrinApiFactory factory)
     [Theory]
     [InlineData("agent=nope")]
     [InlineData("status=dead")]
-    [InlineData("provider=gemini")]
+    [InlineData("provider=cohere")]
     [InlineData("limit=0")]
     public async Task FR51_Run_log_with_invalid_filters_returns_400_VALIDATION(string query)
     {

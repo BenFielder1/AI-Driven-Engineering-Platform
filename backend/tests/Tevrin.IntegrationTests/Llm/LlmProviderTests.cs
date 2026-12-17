@@ -152,7 +152,7 @@ public sealed class LlmProviderTests(TevrinApiFactory factory) : IDisposable
         var connections = await ProjectApi.ReadAsync<LlmConnectionsDto>(await user.Client.GetAsync(new Uri("/api/me/connections/llm", UriKind.Relative), Ct));
 
         Assert.DoesNotContain(providers, p => p.Provider == LlmProvider.Fake);
-        Assert.Equal(3, providers.Count);
+        Assert.Equal(7, providers.Count); // six hosted providers and ollama (FR-598)
         await Problems.AssertAsync(refused, HttpStatusCode.BadRequest, ErrorCodes.LlmProviderUnavailable);
         Assert.Equal(LlmProvider.Ollama, settings.Provider);
         Assert.DoesNotContain(settings.Providers, p => p.Provider == LlmProvider.Fake);
