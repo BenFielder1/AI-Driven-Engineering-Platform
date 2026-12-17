@@ -3,12 +3,13 @@ import { SkeletonTable } from '../../components/shared/skeletons'
 import { StatusBadge } from '../../components/shared/status-badge'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState } from '../../components/ui/states'
-import { formatDateTime, formatNumber } from '../../lib/format'
+import { formatNumber } from '../../lib/format'
 import { deliveryStatusLabels, deliveryStatusTones } from './webhook-model'
 import { useAppWebhookDeliveries, type AppWebhookDelivery } from './webhooks-api'
+import { DateTime } from '../../components/shared/date-time'
 
 const when = (value: string | null, none: string) =>
-  value ? <time dateTime={value}>{formatDateTime(value)}</time> : <span className="text-muted-foreground">{none}</span>
+  value ? <DateTime iso={value} /> : <span className="text-muted-foreground">{none}</span>
 
 /** The last answer: the HTTP status and, when there is one, the error (a timeout, a blocked address, superseded). */
 function lastResponse(d: AppWebhookDelivery) {

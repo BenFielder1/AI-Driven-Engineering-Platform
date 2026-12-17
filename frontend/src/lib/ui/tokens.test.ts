@@ -103,7 +103,7 @@ describe('FR-202 (amends FR-53): index.css declares exactly the tokens in tokens
     })
   }
 
-  it('FR202_tokens: light is the pre-script default (:root), the radius is 0.5rem (§7.3), and every token maps into @theme', () => {
+  it('FR202_tokens: light is the pre-script default (:root), the radius is 0.625rem (1.1.0 §7.2, FR-583), and every token maps into @theme', () => {
     expect(blocks.light).toContain('color-scheme: light;')
     expect(blocks.dark).toContain('color-scheme: dark;')
     expect(blocks.light).toContain(`--radius: ${RADIUS};`)

@@ -50,7 +50,7 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
     expect(screen.getByText(/PROVIDER_NOT_CONFIGURED/)).toBeInTheDocument()
     const picker = await screen.findByLabelText('Anthropic connection')
     expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['No connection', 'Work key (••••a1b2)'])
-    expect(screen.getByRole('link', { name: 'Add a key in Connections' })).toHaveAttribute('href', '/connections')
+    expect(screen.getByRole('link', { name: 'Add a key in Connections' })).toHaveAttribute('href', '/settings/connections')
 
     await user.selectOptions(picker, 'Work key (••••a1b2)')
     await user.click(screen.getByRole('button', { name: 'Save LLM settings' }))

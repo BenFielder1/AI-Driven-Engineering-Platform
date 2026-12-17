@@ -7,13 +7,13 @@ import { buttonClasses } from '../../components/ui/button-classes'
 import { ErrorState } from '../../components/ui/states'
 import { MarkdownView } from '../../engine/markdown/markdown-view'
 import { isApiError } from '../../lib/errors'
-import { formatDateTime } from '../../lib/format'
 import { Link } from '../../lib/navigation'
 import { useDocumentTitle } from '../../lib/use-document-title'
 import { ListingDetailView } from './listing-detail'
 import { useMarketplaceListing, type MarketplaceListingDetail } from './marketplace-api'
 import { seenAsLabels } from './marketplace-model'
 import { UseInAppPanel } from './use-in-app-panel'
+import { DateTime } from '../../components/shared/date-time'
 
 function ListingNotFound() {
   useDocumentTitle('Workflow not found')
@@ -49,7 +49,7 @@ function VersionsSection({ listing }: { listing: MarketplaceListingDetail }) {
               : 'An official pack: it ships with Tevrin.'}
         </p>
       ) : (
-        <ol aria-label="Versions" className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
+        <ol aria-label="Versions" className="flex flex-col divide-y divide-border/60 rounded-xl border border-border">
           {listing.versions.map((v) => (
             <li key={v.version} className="flex flex-col gap-2 p-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -57,7 +57,7 @@ function VersionsSection({ listing }: { listing: MarketplaceListingDetail }) {
                 {v.state === 'withdrawn' && <Badge tone="warning">Withdrawn</Badge>}
                 {v.publishedAt && (
                   <span className="text-muted-foreground">
-                    Published <time dateTime={v.publishedAt}>{formatDateTime(v.publishedAt)}</time>
+                    Published <DateTime iso={v.publishedAt} />
                   </span>
                 )}
               </div>

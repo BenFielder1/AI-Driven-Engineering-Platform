@@ -13,10 +13,10 @@ import type { PipelineRun } from '../../engine/api/types'
 import type { DefinitionLabels } from '../../engine/labels'
 import { Section } from '../../engine/pages/run-states'
 import { errorMessage } from '../../lib/errors'
-import { formatDateTime } from '../../lib/format'
 import { gateStatus } from '../../lib/status'
 import { unwrap } from '../projects/projects-api'
 import { appRunKeys } from './app-runs-api'
+import { DateTime } from '../../components/shared/date-time'
 
 /**
  * FR-575: what cancelling does to work in progress, worded from the engine (`EngineRunControl.CancelAsync`,
@@ -152,7 +152,7 @@ export function AppRunGateDecisions({ runId, labels }: { runId: string; labels: 
               {gate.decidedAt && (
                 <>
                   {' · '}
-                  <time dateTime={gate.decidedAt}>{formatDateTime(gate.decidedAt)}</time>
+                  <DateTime iso={gate.decidedAt} />
                 </>
               )}
             </p>

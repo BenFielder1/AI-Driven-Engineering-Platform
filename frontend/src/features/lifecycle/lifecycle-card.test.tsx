@@ -40,14 +40,18 @@ describe('Overview → next action and stage stepper (FR-11, FR-12, FR-54)', () 
     expect(within(lifecycle).getByText('Status').nextElementSibling).toHaveTextContent('Active')
   })
 
-  it('FR54_stepper: other project sections show the same stepper, the viewed stage as the page, and Previous / Next stage', async () => {
+  it('FR54_stepper, FR584_one_current_page: other project sections show the same stepper, the viewed stage as the step, and Previous / Next stage', async () => {
     signInAs({ email: 'ada@example.com', systemRole: 'user' })
     const project = seedProject({ currentPhase: 'execution' })
     const { router } = await renderRoute(`/build/${project.id}/review`)
 
     const stepper = await screen.findByRole('navigation', { name: 'Lifecycle stages' }, { timeout: 5000 })
-    expect(stepper.querySelector('[aria-current="step"]')).toHaveTextContent('Execution')
-    expect(stepper.querySelector('[aria-current="page"]')).toHaveTextContent('Review')
+    // FR-584: the sidebar item is the only aria-current="page"; the stepper marks the stage on screen as its step.
+    expect(stepper.querySelectorAll('[aria-current="step"]')).toHaveLength(1)
+    expect(stepper.querySelector('[aria-current="step"]')).toHaveTextContent('Review')
+    expect(stepper.querySelector('[aria-current="page"]')).toBeNull()
+    expect(within(stepper).getByRole('link', { name: /^Execution\s*\(current stage\)/ })).not.toHaveAttribute('aria-current')
+    expect(document.querySelectorAll('a[aria-current="page"]')).toHaveLength(1)
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('link', { name: 'Previous stage: Execution' }))

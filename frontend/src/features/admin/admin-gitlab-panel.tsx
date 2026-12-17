@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { ProviderIcon } from '../../components/brand-icons'
 import { panelClass } from '../../components/shared/panel-class'
 import { StatusBadge } from '../../components/shared/status-badge'
 import { Alert, ErrorSummary } from '../../components/ui/alert'
@@ -24,7 +25,6 @@ import {
   type AdminGitLabInstance,
   type AdminGitLabIntegration,
 } from '../gitlab/gitlab-api'
-import { GitLabLogo } from '../gitlab/gitlab-logo'
 
 /** Backend limits (GitLabRules.MaxNameLength, GitHostAddressRules.MaxBaseUrlLength, the 500-character OAuth fields). */
 const NAME_MAX = 200
@@ -49,7 +49,7 @@ function RegistrationHelp({ integration }: { integration: AdminGitLabIntegration
     )
   }
   return (
-    <section aria-labelledby="gitlab-registration-title" className="rounded-lg border border-border/60 bg-background p-4">
+    <section aria-labelledby="gitlab-registration-title" className="rounded-xl border border-border/60 bg-background p-4">
       <h4 id="gitlab-registration-title" className="font-semibold">
         Register an OAuth application
       </h4>
@@ -128,7 +128,7 @@ function InstanceRow({
     <li aria-label={i.name} className="flex flex-col gap-3 p-4">
       <div className="flex flex-col gap-1 text-sm">
         <span className="flex flex-wrap items-center gap-2">
-          <GitLabLogo />
+          <ProviderIcon icon={{ brand: 'gitlab' }} />
           <span className="font-semibold break-words">{i.name}</span>
           {i.isGitLabCom && <StatusBadge tone="info">Default</StatusBadge>}
           <StatusBadge tone={i.enabled ? 'success' : 'neutral'}>
@@ -493,7 +493,7 @@ export function AdminGitLabPanel() {
     body = (
       <div className="flex flex-col gap-4">
         <RegistrationHelp integration={integration.data} />
-        <ul aria-label="GitLab instances" className="divide-y divide-border/60 rounded-lg border border-border/60">
+        <ul aria-label="GitLab instances" className="divide-y divide-border/60 rounded-xl border border-border/60">
           {integration.data.instances.map((i) => (
             <InstanceRow
               key={i.id}
@@ -527,7 +527,7 @@ export function AdminGitLabPanel() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3 id="admin-gitlab-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 text-lg outline-none">
-            <GitLabLogo className="size-5" />
+            <ProviderIcon icon={{ brand: 'gitlab' }} className="size-5" />
             GitLab
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">

@@ -30,11 +30,12 @@ test('FR-1, FR-536: see yourself, then sign out: the api session ends and the br
   expect(me.status()).toBe(200)
   expect(await me.json()).toMatchObject({ email, name })
 
-  // Account page shows the profile.
+  // FR-586: Settings → Profile shows the email.
   await openUserMenu(page)
-  await page.getByRole('menuitem', { name: 'Account' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Account', exact: true })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Profile' }).getByText(email)).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await expect(page).toHaveURL(/\/settings\/profile$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Profile', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Email' }).getByText(email)).toBeVisible()
 
   // FR-536: Sign out → 200 { endSessionUrl }, and the browser navigates to it (the auth host's /connect/endsession).
   await openUserMenu(page)
@@ -149,8 +150,8 @@ test("FR-539, FR-532: the auth host's Sign in and Create an account pages pass a
 
 test('FR-4: create a token (shown once) and revoke it', async ({ page, context }) => {
   await registerViaApi(context, 'tok', 'Token User')
-  await page.goto('/account')
-  await expect(page.getByRole('heading', { level: 1, name: 'Account', exact: true })).toBeVisible()
+  await page.goto('/settings/tokens')
+  await expect(page.getByRole('heading', { level: 1, name: 'API tokens', exact: true })).toBeVisible()
 
   await page.getByLabel('Name', { exact: true }).fill('E2E token')
   await page.getByRole('button', { name: 'Create token' }).click()

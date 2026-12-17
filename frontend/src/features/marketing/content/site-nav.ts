@@ -39,15 +39,75 @@ export interface NavLink {
 
 export const docsLink: NavLink = { label: 'Docs', href: docsUrl(), external: true }
 
-/** FR-546: the header, left to right after the logo. The mobile sheet lists the same links. */
-export const headerLinks: readonly NavLink[] = [
-  { label: 'Engine', href: '/product/engine' },
-  { label: 'Build', href: '/product/build' },
-  { label: 'Marketplace', href: '/product/marketplace' },
-  { label: 'Developers', href: '/product/developers' },
-  { label: 'Pricing', href: '/pricing' },
-  docsLink,
+/** FR-585: a link in a header panel, with its one-line description. */
+export interface NavItem extends NavLink {
+  description: string
+}
+
+/** FR-585: a header group, opened as a disclosure panel (desktop) or an accordion (the sheet below `lg`). */
+export interface NavGroup {
+  id: 'product' | 'developers' | 'resources'
+  label: string
+  items: readonly NavItem[]
+}
+
+/**
+ * FR-585: the header's groups, left to right after the logo, then Pricing as a plain link. The mobile sheet shows the
+ * same groups. Every internal link is a marketing route (src/lib/app-paths.ts); Developers has one page, so its panel
+ * adds the docs' developer guides.
+ */
+export const headerGroups: readonly NavGroup[] = [
+  {
+    id: 'product',
+    label: 'Product',
+    items: [
+      { label: 'Engine', href: '/product/engine', description: 'Design AI workflows on a canvas and run them with your gates.' },
+      { label: 'Build', href: '/product/build', description: 'Take an idea to a released version, through your Git host.' },
+      { label: 'Packs', href: '/product/packs', description: 'The official workflows Tevrin ships, ready to run.' },
+      { label: 'Marketplace', href: '/product/marketplace', description: 'Publish, share and install versioned workflow packs.' },
+    ],
+  },
+  {
+    id: 'developers',
+    label: 'Developers',
+    items: [
+      { label: 'Developer apps', href: '/product/developers', description: 'Run published workflows from your own software.' },
+      {
+        label: 'Integrate a workflow',
+        href: docsUrl('guides/integrate-a-workflow/'),
+        external: true,
+        description: 'The guide: register an app, start a run, decide a gate.',
+      },
+      {
+        label: 'Consumer API reference',
+        href: docsUrl('reference/consumer-api/'),
+        external: true,
+        description: 'The versioned /v1 endpoints for runs, artefacts and gates.',
+      },
+      {
+        label: 'OAuth reference',
+        href: docsUrl('reference/oauth/'),
+        external: true,
+        description: 'Client credentials, scopes and dynamic client registration.',
+      },
+    ],
+  },
+  {
+    id: 'resources',
+    label: 'Resources',
+    items: [
+      { label: 'How it works', href: '/how-it-works', description: 'Step-by-step walk-throughs of Engine and Build.' },
+      { label: 'Integrations', href: '/integrations', description: 'The models, Git hosts, platforms and channels it works with.' },
+      { label: 'Security', href: '/security', description: 'How sign-in, secrets, app access and audit work.' },
+      { label: 'FAQ', href: '/faq', description: 'Answers to common questions, including pricing.' },
+      { label: 'Changelog', href: '/changelog', description: 'What changed in each version, newest first.' },
+      { ...docsLink, description: 'Guides and references for every feature.' },
+    ],
+  },
 ]
+
+/** FR-585: Pricing sits after the groups as a plain link. */
+export const pricingLink: NavLink = { label: 'Pricing', href: '/pricing' }
 
 export interface FooterColumn {
   title: string

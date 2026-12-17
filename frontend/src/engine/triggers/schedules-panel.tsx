@@ -78,7 +78,7 @@ function SchedulePreview({ projectId, cron, timezone }: { projectId: string; cro
     body = <FireTimes times={preview.data.nextFireTimes} timezone={preview.data.timezone} label="Next fire times" />
   }
   return (
-    <div className="rounded-lg border border-border/60 p-3" aria-live="polite">
+    <div className="rounded-md border border-border/60 p-3" aria-live="polite">
       <p className="mb-1 text-sm font-medium">Next 3 fire times ({tz || 'no timezone'})</p>
       {body}
     </div>

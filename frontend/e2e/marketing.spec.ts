@@ -112,7 +112,7 @@ async function expectVisibleFocus(target: Locator, what: string) {
   expect(indicator.width, what).not.toBe('0px')
 }
 
-test('§8_header_keyboard, FR-546: at 1440 px Tab goes skip link, logo, Engine, Build, Marketplace, Developers, Pricing, Docs, Sign in, Get started, each with visible focus', async ({ browser }) => {
+test('§8_header_keyboard, FR-585: at 1440 px Tab goes skip link, logo, Product, Developers, Resources, Pricing, Sign in, Get started, each with visible focus', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   try {
     const page = await context.newPage()
@@ -120,11 +120,12 @@ test('§8_header_keyboard, FR-546: at 1440 px Tab goes skip link, logo, Engine, 
     const bar = header(page)
     await expect(bar.getByRole('link', { name: 'Get started', exact: true })).toBeVisible()
 
+    // FR-585: the groups are disclosure buttons (closed panels hold no Tab stops); Pricing is a plain link.
     const order: [string, Locator][] = [
       ['skip link', page.getByRole('link', { name: 'Skip to content', exact: true })],
       ['logo', bar.getByRole('link', { name: 'Tevrin home', exact: true })],
-      ...['Engine', 'Build', 'Marketplace', 'Developers', 'Pricing'].map((name): [string, Locator] => [name, bar.getByRole('link', { name, exact: true })]),
-      ['Docs', bar.getByRole('link', { name: 'Docs (opens in a new tab)', exact: true })],
+      ...['Product', 'Developers', 'Resources'].map((name): [string, Locator] => [name, bar.getByRole('button', { name, exact: true })]),
+      ['Pricing', bar.getByRole('link', { name: 'Pricing', exact: true })],
       ['Sign in', bar.getByRole('link', { name: 'Sign in', exact: true })],
       ['Get started', bar.getByRole('link', { name: 'Get started', exact: true })],
     ]
@@ -132,6 +133,36 @@ test('§8_header_keyboard, FR-546: at 1440 px Tab goes skip link, logo, Engine, 
       await page.keyboard.press('Tab')
       await expectVisibleFocus(target, what)
     }
+  } finally {
+    await context.close()
+  }
+})
+
+test('FR585_header_disclosure_keyboard: Enter opens Product, its links are reachable, Escape closes it and returns focus to its button', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  try {
+    const page = await context.newPage()
+    await page.goto('/product')
+    const bar = header(page)
+    const product = bar.getByRole('button', { name: 'Product', exact: true })
+    const panel = bar.getByTestId('nav-panel-product')
+    await expect(product).toHaveAttribute('aria-expanded', 'false')
+    await expect(panel).toBeHidden()
+
+    await product.focus()
+    await page.keyboard.press('Enter')
+    await expect(product).toHaveAttribute('aria-expanded', 'true')
+    await expect(panel).toBeVisible()
+    for (const name of ['Engine', 'Build', 'Packs', 'Marketplace']) {
+      await expect(panel.getByRole('link', { name, exact: true })).toBeVisible()
+    }
+    await page.keyboard.press('Tab')
+    await expect(panel.getByRole('link', { name: 'Engine', exact: true })).toBeFocused()
+
+    await page.keyboard.press('Escape')
+    await expect(product).toHaveAttribute('aria-expanded', 'false')
+    await expect(panel).toBeHidden()
+    await expect(product).toBeFocused()
   } finally {
     await context.close()
   }

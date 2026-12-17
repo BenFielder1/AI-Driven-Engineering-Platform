@@ -32,6 +32,8 @@ export const errorMessages = {
   ANTIFORGERY: "Your security token expired. Reload the page and try again.",
   // Accounts and members
   EMAIL_TAKEN: "An account with this email already exists. Sign in instead.",
+  // FR-589 (1.1.0), §6: a profile picture the server refused (`reason` says why; avatarErrorMessage adds it).
+  AVATAR_INVALID: "Use a JPEG, PNG or WebP picture up to 2 MB.",
   INVALID_CREDENTIALS: "The email or password is incorrect.",
   GITHUB_AUTH_FAILED: "GitHub sign-in didn't complete. Try again.",
   // FR-535, FR-538 (1.0.0): the OpenID Connect callback or a Git-host link completion failed (`/login?error=`).

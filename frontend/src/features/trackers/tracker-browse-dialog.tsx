@@ -74,7 +74,7 @@ function Checkbox({ label, hint, ...props }: { label: ReactNode; hint?: string }
 
 function ConnectionsLink({ onOpenConnections }: { onOpenConnections?: () => void }) {
   return (
-    <Link to="/connections" onClick={onOpenConnections} className="text-primary underline underline-offset-2">
+    <Link to="/settings/connections" onClick={onOpenConnections} className="text-primary underline underline-offset-2">
       Go to Connections
     </Link>
   )
@@ -480,7 +480,7 @@ function BrowseForm({
                 Select all matching
               </Button>
             </div>
-            <ul aria-label="Matching items" className="max-h-80 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60">
+            <ul aria-label="Matching items" className="max-h-80 divide-y divide-border/60 overflow-y-auto rounded-xl border border-border/60">
               {results.map((item) => (
                 <ResultRow
                   key={item.key}

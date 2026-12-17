@@ -134,6 +134,43 @@ describe('FR-94 navigation adapter: components and hooks', () => {
     expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
   })
 
+  it('FR584_link_current_exact: a prefix-active link is styled active but is aria-current="page" only on its exact page, unless it opts in', () => {
+    renderWithProviders(
+      <>
+        <Link to="/build/$projectId" params={{ projectId: 'a' }} activeProps={{ className: 'on' }}>
+          Project
+        </Link>
+        <Link to="/build/$projectId" params={{ projectId: 'a' }} hash="pending-gate-g1">
+          Escalation gate
+        </Link>
+        <Link to="/build/$projectId" params={{ projectId: 'a' }} currentOnPrefix>
+          Section
+        </Link>
+        <Link to="/build/$projectId/execution" params={{ projectId: 'a' }}>
+          Execution
+        </Link>
+      </>,
+      { url: '/build/a/execution' },
+    )
+    const project = screen.getByRole('link', { name: 'Project' })
+    expect(project).toHaveAttribute('data-status', 'active')
+    expect(project).toHaveClass('on')
+    expect(project).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Escalation gate' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Section' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Execution' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('FR584_link_current_hash: a link with a hash is the current page only when the URL carries that hash', () => {
+    renderWithProviders(
+      <Link to="/build/$projectId" params={{ projectId: 'a' }} hash="pending-gate-g1">
+        Escalation gate
+      </Link>,
+      { url: '/build/a' },
+    )
+    expect(screen.getByRole('link', { name: 'Escalation gate' })).not.toHaveAttribute('aria-current')
+  })
+
   it('FR-94: an explicit aria-current wins over the automatic one', () => {
     renderWithProviders(
       <Link to="/build" aria-current={undefined}>

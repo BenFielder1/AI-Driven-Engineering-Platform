@@ -60,6 +60,15 @@ public sealed class TevrinAuthOptions
         /// <summary>FR-482: invite-list additions per minute per user (each may email new addresses).</summary>
         [Range(1, 100_000)]
         public int PackInvitePerMinute { get; set; } = 30;
+
+        /// <summary>FR-589 (1.1.0): profile picture uploads per user in a 10-minute window (each decodes a picture of up
+        /// to 4096 × 4096 px).</summary>
+        [Range(1, 100_000)]
+        public int AvatarUploadsPer10Minutes { get; set; } = 10;
+
+        /// <summary>FR-592 (1.1.0): personal channel test messages per minute per user (each sends one real message).</summary>
+        [Range(1, 100_000)]
+        public int NotificationChannelTestPerMinute { get; set; } = 5;
     }
 }
 
@@ -119,4 +128,10 @@ public static class AuthConstants
 
     /// <summary>FR-482: adding invites to a pack, per signed-in user.</summary>
     public const string PackInviteRateLimit = "pack-invite";
+
+    /// <summary>FR-589: uploading a profile picture, per signed-in user (a 10-minute window).</summary>
+    public const string AvatarUploadRateLimit = "avatar-upload";
+
+    /// <summary>FR-592: testing a personal notification channel, per signed-in user.</summary>
+    public const string NotificationChannelTestRateLimit = "notification-channel-test";
 }

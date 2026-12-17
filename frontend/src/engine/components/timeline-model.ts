@@ -1,5 +1,4 @@
-import { useState } from 'react'
-
+import { useTimelineVerbosity } from '../../lib/user-preferences'
 import type { PipelineDefinition, PipelineRun, TimelineItem } from '../api/types'
 import type { DefinitionLabels } from '../labels'
 import { stageErrorCode } from '../timeline-text'
@@ -81,28 +80,14 @@ export function filterEntries(items: readonly TimelineItem[], filter: TimelineFi
   )
 }
 
-/** FR-570: the verbosity, remembered per browser profile (the user's own storage), like the theme (`tevrin.theme`). */
-export const TIMELINE_VERBOSITY_STORAGE_KEY = 'tevrin.engine.timeline-verbosity'
-
-function readVerbosity(): Verbosity {
-  try {
-    return globalThis.localStorage.getItem(TIMELINE_VERBOSITY_STORAGE_KEY) === 'summary' ? 'summary' : 'detailed'
-  } catch {
-    return 'detailed'
-  }
-}
+/**
+ * FR-570, FR-590: the verbosity, cached per browser profile and saved to the user's preferences (src/lib/user-preferences),
+ * so it follows them between browsers.
+ */
+export { TIMELINE_VERBOSITY_STORAGE_KEY } from '../../lib/user-preferences'
 
 export function useVerbosity(): [Verbosity, (next: Verbosity) => void] {
-  const [verbosity, setVerbosity] = useState<Verbosity>(readVerbosity)
-  const choose = (next: Verbosity) => {
-    try {
-      globalThis.localStorage.setItem(TIMELINE_VERBOSITY_STORAGE_KEY, next)
-    } catch {
-      // Storage unavailable: the choice lasts for this page only.
-    }
-    setVerbosity(next)
-  }
-  return [verbosity, choose]
+  return useTimelineVerbosity()
 }
 
 /** The newest entry of the run's current stage (the pinned current step's last event), if the loaded pages have one. */

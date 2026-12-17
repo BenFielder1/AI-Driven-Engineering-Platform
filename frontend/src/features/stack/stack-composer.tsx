@@ -349,7 +349,7 @@ export function StackComposer({
             {index < subStep ? (
               <button
                 type="button"
-                className="min-h-9 rounded-full border border-border/60 bg-card px-3 underline-offset-4 hover:underline"
+                className="min-h-9 rounded-lg border border-border/60 bg-card px-3 underline-offset-4 hover:underline"
                 onClick={() => {
                   onSubStepChange(index)
                 }}
@@ -359,7 +359,7 @@ export function StackComposer({
             ) : (
               <span
                 className={cn(
-                  'flex min-h-9 items-center rounded-full border px-3',
+                  'flex min-h-9 items-center rounded-lg border px-3',
                   index === subStep
                     ? 'border-primary/60 bg-primary/10 font-medium'
                     : 'border-dashed border-border/60 text-muted-foreground',

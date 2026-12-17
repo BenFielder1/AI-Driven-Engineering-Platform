@@ -1,17 +1,16 @@
-import type { BrandIconSlug } from './brand-icons'
+import type { ProviderIconSpec } from '../../../components/brand-icons'
 import { docsUrl } from './site-nav'
 
 /**
  * FR-212, FR-215, FR-222, FR-547: what Tevrin works with. Every name here is implemented in the backend (the provider enums
  * and adapters listed in pages/integrations-page.test.tsx); nothing planned or unimplemented is listed. Sources:
  * docs/guides/*.md, docs/operations/market-data.md, the 0.1.0–0.9.0 specs and SPEC 1.0.0 §3.4–§3.6. FR-547: market data
- * and the consumer API are listed; Docker and Kubernetes are not presented as install targets (FR-545).
+ * and the consumer API are listed; Docker and Kubernetes are not presented as install targets (FR-545). FR-596: the local
+ * development LLM server isn't listed on the marketing site.
  */
 
-/** Marks for brands Simple Icons doesn't carry: a neutral icon, never a lookalike logo. */
-export type GenericIcon = 'openai' | 'slack' | 'teams' | 'email' | 'webhook' | 'in-app' | 'market' | 'api' | 'oauth' | 'fake'
-
-export type IntegrationIcon = { brand: BrandIconSlug } | { generic: GenericIcon }
+/** FR-594: a mark from the shared icon set; brands Simple Icons doesn't carry get a neutral icon, never a lookalike. */
+export type IntegrationIcon = ProviderIconSpec
 
 export interface Integration {
   name: string
@@ -45,7 +44,6 @@ export const integrationGroups: readonly IntegrationGroup[] = [
     items: [
       { name: 'Anthropic', icon: { brand: 'anthropic' }, does: 'Claude models for every agent, with streaming and continued long answers.' },
       { name: 'OpenAI', icon: { generic: 'openai' }, does: 'GPT models for every agent, with your own key or an allowed system key.' },
-      { name: 'Ollama', icon: { brand: 'ollama' }, does: 'Open models served by an Ollama server, with no API key, where the instance turns it on.' },
       { name: 'Fake provider', icon: { generic: 'fake' }, does: 'Returns deterministic sample answers, for tests and local development.' },
     ],
   },
@@ -166,5 +164,4 @@ export const worksWith: readonly { name: string; icon: IntegrationIcon }[] = [
   { name: 'Supabase', icon: { brand: 'supabase' } },
   { name: 'Anthropic', icon: { brand: 'anthropic' } },
   { name: 'OpenAI', icon: { generic: 'openai' } },
-  { name: 'Ollama', icon: { brand: 'ollama' } },
 ]

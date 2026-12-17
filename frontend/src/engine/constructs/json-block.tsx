@@ -10,7 +10,7 @@ export function JsonBlock({ label, text }: { label: string; text: string }) {
       role="group"
       tabIndex={0}
       aria-label={label}
-      className="max-h-[24rem] overflow-auto rounded-lg border border-border/60 bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-words"
+      className="max-h-[24rem] overflow-auto rounded-md border border-border/60 bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-words"
     >
       {prettyJson(text)}
     </pre>

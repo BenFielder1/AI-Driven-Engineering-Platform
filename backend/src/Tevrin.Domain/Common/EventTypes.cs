@@ -510,6 +510,16 @@ public static class EventTypes
     /// <c>GATE_APPROVED</c>/<c>GATE_REJECTED</c> with <c>{gateId, type, comment, decidedBy, runId}</c> and the same actor.</summary>
     public const string AppRunStarted = "APP_RUN_STARTED";
 
+    /// <summary>FR-588 (1.1.0): an account's password was changed on <c>auth</c> (or a Git-host account set its first one):
+    /// <c>{userId, method, tokensRevoked}</c> with <c>method</c> <c>changed</c> or <c>set</c>; actor the user. Never a
+    /// password. No project. Uncategorised: a security record.</summary>
+    public const string PasswordChanged = "PASSWORD_CHANGED";
+
+    /// <summary>FR-592 (1.1.0): a personal notification channel was created, changed or deleted:
+    /// <c>{userId, channelId, type, change}</c> with <c>change</c> <c>created</c>, <c>updated</c> or <c>deleted</c>; actor the
+    /// user. Never the address of a Slack or Teams channel, or a secret. No project. Uncategorised: a security record.</summary>
+    public const string NotificationChannelChanged = "NOTIFICATION_CHANNEL_CHANGED";
+
     private static readonly Dictionary<EventCategory, IReadOnlyList<string>> ByCategory = new()
     {
         [EventCategory.Transition] = [PhaseChanged],

@@ -294,7 +294,7 @@ export function PlatformConnectionSection({
               {own.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Not connected</p>
               ) : (
-                <ul aria-label={`Your ${info.name} connections`} className="divide-y divide-border/60 rounded-lg border border-border/60">
+                <ul aria-label={`Your ${info.name} connections`} className="divide-y divide-border/60 rounded-md border border-border/60">
                   {own.map((c) => (
                     <PlatformRow
                       key={c.id}

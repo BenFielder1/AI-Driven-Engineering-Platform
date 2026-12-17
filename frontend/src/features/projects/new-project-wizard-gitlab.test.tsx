@@ -69,7 +69,7 @@ describe('Wizard → Repository on GitLab (FR-132)', () => {
     await openGitLabStep()
 
     expect(await screen.findByText(/This GitLab connection no longer works/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to Connections' })).toHaveAttribute('href', '/connections')
+    expect(screen.getByRole('link', { name: 'Go to Connections' })).toHaveAttribute('href', '/settings/connections')
   })
 
   it('FR132_rate_limited: UPSTREAM_RATE_LIMITED from the picker is explained', async () => {

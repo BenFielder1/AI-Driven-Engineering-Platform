@@ -7,13 +7,14 @@ import { SkeletonTable } from '../../components/shared/skeletons'
 import { StatusBadge } from '../../components/shared/status-badge'
 import { buttonClasses } from '../../components/ui/button-classes'
 import { ErrorState } from '../../components/ui/states'
-import { formatDateTime, formatNumber } from '../../lib/format'
+import { formatNumber } from '../../lib/format'
 import { Link } from '../../lib/navigation'
 import { DOCS_URL } from '../../lib/site'
 import { HeaderAction } from '../shell/header-actions'
 import { APPS_EMPTY_COPY, appStatusLabels, appStatusTones } from './app-rules'
 import { useApps, type DeveloperApp } from './apps-api'
 import { InitialAccessTokenPanel } from './initial-access-token-panel'
+import { DateTime } from '../../components/shared/date-time'
 
 /** FR-472: a user has at most 20 apps; at the limit the create button gives way to a note. */
 export const MAX_APPS = 20
@@ -65,14 +66,14 @@ const columns: DataTableColumn<DeveloperApp>[] = [
     key: 'lastUsed',
     header: 'Last used',
     sortValue: (a) => a.lastUsedAt ?? '',
-    cell: (a) => (a.lastUsedAt ? <time dateTime={a.lastUsedAt}>{formatDateTime(a.lastUsedAt)}</time> : <span className="text-muted-foreground">Never</span>),
+    cell: (a) => (a.lastUsedAt ? <DateTime iso={a.lastUsedAt} /> : <span className="text-muted-foreground">Never</span>),
   },
   {
     key: 'created',
     header: 'Created',
     hideOnMobile: true,
     sortValue: (a) => a.createdAt,
-    cell: (a) => <time dateTime={a.createdAt}>{formatDateTime(a.createdAt)}</time>,
+    cell: (a) => <DateTime iso={a.createdAt} />,
   },
 ]
 

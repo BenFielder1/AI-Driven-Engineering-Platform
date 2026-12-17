@@ -24,7 +24,7 @@ export function AdminOfficialPacksPanel() {
     body = <ErrorState error={packs.error} title="The official packs couldn't load" onRetry={() => void packs.refetch()} />
   } else {
     body = (
-      <ul aria-label="Official packs" className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
+      <ul aria-label="Official packs" className="flex flex-col divide-y divide-border/60 rounded-xl border border-border">
         {packs.data.map((p) => {
           const listed = p.status === 'listed'
           return (

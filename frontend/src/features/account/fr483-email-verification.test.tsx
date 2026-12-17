@@ -11,13 +11,13 @@ import { tokenFromHash } from './verify-email-page'
 const emailSection = () => within(screen.getByRole('region', { name: /^Email/ }))
 
 async function openAccount() {
-  const utils = await renderRoute('/account')
-  await screen.findByRole('heading', { level: 1, name: 'Account' })
+  const utils = await renderRoute('/settings/profile')
+  await screen.findByRole('heading', { level: 1, name: 'Profile' })
   await screen.findByRole('heading', { level: 2, name: 'Email' })
   return { ...utils, user: userEvent.setup() }
 }
 
-describe('FR-483: the Account page’s email state', () => {
+describe('FR-483: Settings → Profile’s email state', () => {
   it('FR483_verified: a verified email shows Verified and no action', async () => {
     signInAs({ emailVerified: true })
     await openAccount()
@@ -100,7 +100,7 @@ describe('FR-483, D-1.0.0-61: /verify-email', () => {
     }
     expect(document.body.innerHTML).not.toContain(token)
     expect(authDb.users.find((u) => u.id === owner.id)?.emailVerified).toBe(true)
-    expect(screen.getByRole('link', { name: 'Go to your account' })).toHaveAttribute('href', '/account')
+    expect(screen.getByRole('link', { name: 'Go to your account' })).toHaveAttribute('href', '/settings/profile')
     expect(document.title).toBe('Your email is verified · Tevrin')
     expect(await axeViolations(container)).toEqual([])
   })
@@ -115,7 +115,7 @@ describe('FR-483, D-1.0.0-61: /verify-email', () => {
 
   it.each([
     ['used', 'This link has already been used', 'This verification link has already been used.'],
-    ['expired', 'This link has expired', 'This verification link has expired. Ask for a new one on your Account page.'],
+    ['expired', 'This link has expired', 'This verification link has expired. Ask for a new one in Settings → Profile.'],
   ] as const)('FR483_link_%s: 410 shows its own copy and no retry', async (state, title, copy) => {
     const { token } = seedLink(state)
     await renderRoute(`/verify-email#token=${token}`)

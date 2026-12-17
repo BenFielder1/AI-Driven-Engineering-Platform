@@ -116,7 +116,7 @@ export function CatalogueBrowser({ catalogue, onChoose }: { catalogue: RuleCatal
     <li key={`${entry.kind}-${entry.name}`}>
       <button
         type="button"
-        className="rounded px-1 font-mono text-xs underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="rounded-sm px-1 font-mono text-xs underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         aria-label={`${entry.name}, ${entry.kind}`}
         onClick={() => {
           onChoose(entry)
@@ -129,7 +129,7 @@ export function CatalogueBrowser({ catalogue, onChoose }: { catalogue: RuleCatal
   const kinds = catalogue.checkKinds.filter((k) => match(k.name))
   const macros = catalogue.macros.filter((m) => match(m.name))
   return (
-    <details className="rounded-lg border border-border p-3 text-sm">
+    <details className="rounded-md border border-border p-3 text-sm">
       <summary className="cursor-pointer font-medium">Catalogue: check kinds and functions</summary>
       <div className="mt-2 flex flex-col gap-3">
         <TextField label="Filter the catalogue" autoComplete="off" value={filter} onChange={(e) => { setFilter(e.target.value) }} />

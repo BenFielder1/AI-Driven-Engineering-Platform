@@ -55,7 +55,7 @@ function FieldRow({
 }) {
   const label = field.name || `Field ${String(index + 1)}`
   return (
-    <li className="grid gap-2 rounded-lg border border-border p-3 md:grid-cols-[1fr_10rem_auto] md:items-end">
+    <li className="grid gap-2 rounded-md border border-border p-3 md:grid-cols-[1fr_10rem_auto] md:items-end">
       <TextField label={`Name of field ${String(index + 1)}`} value={field.name} error={problem} readOnly={readOnly} onChange={(e) => { onChange({ ...field, name: e.target.value }) }} />
       <SelectField label={`Type of ${label}`} value={field.type} disabled={readOnly} onChange={(e) => { onChange({ ...field, type: e.target.value as FieldType }) }}>
         {fieldTypes.map((t) => (

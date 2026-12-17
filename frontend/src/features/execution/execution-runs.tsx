@@ -56,7 +56,7 @@ const runKind = (run: Pick<ExecutionRun, 'cycle' | 'planType'>) =>
 function AttemptItem({ projectId, attempt }: { projectId: string; attempt: StepAttempt }) {
   const { run } = attempt
   return (
-    <li aria-label={`Attempt ${String(attempt.attempt)}`} className="flex flex-col gap-2 rounded-lg border border-border/60 p-3 text-sm">
+    <li aria-label={`Attempt ${String(attempt.attempt)}`} className="flex flex-col gap-2 rounded-md border border-border/60 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold">Attempt {attempt.attempt}</span>
         <Badge tone={outcomeTones[attempt.outcome]}>{stepAttemptOutcomeLabels[attempt.outcome]}</Badge>
@@ -200,7 +200,7 @@ function RunStepItem({ step, headingLevel }: { step: ExecutionStepSummary; headi
   const titleId = useId()
   const Heading = headingLevel === 4 ? 'h4' : 'h5'
   return (
-    <li aria-labelledby={titleId} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+    <li aria-labelledby={titleId} className="flex flex-col gap-2 rounded-md border border-border bg-card p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Heading id={titleId} className="text-base font-semibold break-words">
           Step {step.number}: {step.title}

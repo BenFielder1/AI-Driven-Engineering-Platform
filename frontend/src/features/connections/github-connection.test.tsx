@@ -7,7 +7,7 @@ import { signInAs } from '../../mocks/handlers/auth'
 import { configureGitHubApp, connectGitHub, githubDb, INSTALL_URL } from '../../mocks/handlers/github'
 import { currentHref, renderRoute } from '../../test/render'
 
-async function openConnections(path = '/connections') {
+async function openConnections(path = '/settings/connections') {
   await renderRoute(path)
   await screen.findByRole('heading', { level: 1, name: 'Connections' })
   return { section: screen.getByRole('region', { name: 'GitHub' }), user: userEvent.setup() }
@@ -30,7 +30,7 @@ describe('/connections → GitHub (FR-81)', () => {
     expect(await within(section).findByRole('link', { name: 'Register the GitHub App' })).toHaveAttribute('href', '/admin/integrations')
   })
 
-  it('FR81_not_connected: offers Connect GitHub as a full-page link back to /connections', async () => {
+  it('FR81_not_connected: offers Connect GitHub as a full-page link back to Settings → Connections', async () => {
     signInAs({ systemRole: 'user' })
     configureGitHubApp()
     const { section } = await openConnections()
@@ -38,7 +38,7 @@ describe('/connections → GitHub (FR-81)', () => {
     expect(await within(section).findByText('Not connected')).toBeInTheDocument()
     expect(within(section).getByRole('link', { name: 'Connect GitHub' })).toHaveAttribute(
       'href',
-      '/api/me/connections/github/connect?returnUrl=%2Fconnections',
+      '/api/me/connections/github/connect?returnUrl=%2Fsettings%2Fconnections',
     )
   })
 
@@ -91,14 +91,14 @@ describe('/connections → GitHub (FR-81)', () => {
     })
     expect(within(section).getByRole('link', { name: 'Reconnect GitHub' })).toHaveAttribute(
       'href',
-      '/api/me/connections/github/connect?returnUrl=%2Fconnections',
+      '/api/me/connections/github/connect?returnUrl=%2Fsettings%2Fconnections',
     )
   })
 
   it('FR81_connect_failed: ?error=GITHUB_AUTH_FAILED explains the failure', async () => {
     signInAs({ systemRole: 'user' })
     configureGitHubApp()
-    const { section } = await openConnections('/connections?error=GITHUB_AUTH_FAILED&reason=already_linked')
+    const { section } = await openConnections('/settings/connections?error=GITHUB_AUTH_FAILED&reason=already_linked')
     expect(await within(section).findByText('This GitHub account is already linked to another Tevrin user.')).toBeInTheDocument()
   })
 
@@ -109,7 +109,7 @@ describe('/connections → GitHub (FR-81)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Connections' })
 
     expect(await screen.findByText('Tevrin installed on GitHub')).toBeInTheDocument()
-    expect(currentHref(renderResult.router)).toBe('/connections?github=installed')
+    expect(currentHref(renderResult.router)).toBe('/settings/connections?github=installed')
     const section = screen.getByRole('region', { name: 'GitHub' })
     expect(await within(section).findByRole('listitem', { name: 'ada' })).toBeInTheDocument()
   })
@@ -117,7 +117,7 @@ describe('/connections → GitHub (FR-81)', () => {
   it('FR81_connect_cancelled: reason=access_denied says the authorization was cancelled', async () => {
     signInAs({ systemRole: 'user' })
     configureGitHubApp()
-    const { section } = await openConnections('/connections?error=GITHUB_AUTH_FAILED&reason=access_denied')
+    const { section } = await openConnections('/settings/connections?error=GITHUB_AUTH_FAILED&reason=access_denied')
     expect(await within(section).findByText('GitHub authorization was cancelled.')).toBeInTheDocument()
   })
 })

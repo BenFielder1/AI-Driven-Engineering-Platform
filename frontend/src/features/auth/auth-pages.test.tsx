@@ -122,18 +122,18 @@ describe('FR-538 /register is a redirect page', () => {
 })
 
 describe('FR-538 Git-host linking while signed in is unchanged', () => {
-  it('FR538_linking_unchanged: Account → Link GitHub and Connections → Connect with Bitbucket still start in the API', async () => {
+  it('FR538_linking_unchanged: Settings → Security → Link GitHub and Connections → Connect with Bitbucket still start in the API', async () => {
     authDb.githubMode = 'oauth'
     signInAs({ githubLinked: false })
     configureBitbucketConsumer()
-    const { unmount } = await renderRoute('/account')
-    expect(await screen.findByRole('link', { name: 'Link GitHub' })).toHaveAttribute('href', '/api/auth/github/link?returnUrl=%2Faccount')
+    const { unmount } = await renderRoute('/settings/security')
+    expect(await screen.findByRole('link', { name: 'Link GitHub' })).toHaveAttribute('href', '/api/auth/github/link?returnUrl=%2Fsettings%2Fsecurity')
     unmount()
 
-    await renderRoute('/connections')
+    await renderRoute('/settings/connections')
     const section = await screen.findByRole('region', { name: 'Bitbucket' })
     const connect = await within(section).findByRole('link', { name: 'Connect with Bitbucket' })
-    expect(connect).toHaveAttribute('href', '/api/auth/bitbucket/start?mode=connect&returnUrl=%2Fconnections%3Fbitbucket%3Dconnected')
+    expect(connect).toHaveAttribute('href', '/api/auth/bitbucket/start?mode=connect&returnUrl=%2Fsettings%2Fconnections%3Fbitbucket%3Dconnected')
     expect(fullPageNavigations()).toEqual([])
   })
 })
@@ -144,5 +144,19 @@ describe('FR-210 / FR-208: one h1 on the auth pages', () => {
     await screen.findByRole('heading', { level: 1 })
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+})
+
+describe('FR-583: the auth card is a flat surface (§7.2)', () => {
+  it('FR583_auth_card_flat: /login has no glow and its card has a hairline border and no shadow', async () => {
+    const { container } = await renderRoute('/login?error=SIGN_IN_FAILED')
+    const heading = await screen.findByRole('heading', { level: 1 })
+
+    const card = heading.closest('.rounded-xl')
+    expect(card).not.toBeNull()
+    expect(card).toHaveClass('border', 'border-border')
+    expect(card?.className).not.toMatch(/shadow-/)
+    expect(container.querySelector('[data-testid="auth-glow"]')).toBeNull()
+    expect(container.innerHTML).not.toMatch(/blur-|bg-signal|gradient/)
   })
 })

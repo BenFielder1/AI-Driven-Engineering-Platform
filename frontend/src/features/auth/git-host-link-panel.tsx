@@ -1,14 +1,13 @@
 import { useState } from 'react'
 
+import { ProviderIcon } from '../../components/brand-icons'
 import { Alert } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { LoadingState } from '../../components/ui/states'
 import { errorMessage, messageFor } from '../../lib/errors'
 import { toastAcrossNavigation } from '../../lib/toast-handoff'
 import { useCancelBitbucketLink, useConfirmBitbucketLink, useBitbucketPendingLink } from '../bitbucket/bitbucket-api'
-import { BitbucketLogo } from '../bitbucket/bitbucket-logo'
 import { useCancelGitLabLink, useConfirmGitLabLink, useGitLabPendingLink } from '../gitlab/gitlab-api'
-import { GitLabLogo } from '../gitlab/gitlab-logo'
 import type { User } from './auth-api'
 import type { GitHostLinkProvider } from './auth-search'
 
@@ -19,11 +18,11 @@ interface PendingLink {
   instanceName?: string
 }
 
-/** Per host: its name, logo, error-copy context and the link hooks (each panel instance uses one host for its life). */
+/** Per host: its name, mark (FR-594: the shared icon set), error-copy context and the link hooks (each panel instance uses one host for its life). */
 const hosts = {
   gitlab: {
     name: 'GitLab',
-    Logo: GitLabLogo,
+    icon: { brand: 'gitlab' },
     context: 'gitlabLink',
     usePending: useGitLabPendingLink,
     useConfirm: useConfirmGitLabLink,
@@ -31,7 +30,7 @@ const hosts = {
   },
   bitbucket: {
     name: 'Bitbucket',
-    Logo: BitbucketLogo,
+    icon: { brand: 'bitbucket' },
     context: 'bitbucketLink',
     usePending: useBitbucketPendingLink,
     useConfirm: useConfirmBitbucketLink,
@@ -59,7 +58,7 @@ export function GitHostLinkPanel({
   const confirm = host.useConfirm()
   const cancel = host.useCancel()
   const [failure, setFailure] = useState<unknown>(null)
-  const { name, Logo, context } = host
+  const { name, icon, context } = host
 
   if (pending.isPending) {
     return <LoadingState label={`Loading the ${name} sign-in to link…`} />
@@ -127,7 +126,7 @@ export function GitHostLinkPanel({
       className="mb-4 flex flex-col gap-3 rounded-lg border border-l-4 border-primary/50 bg-primary/10 p-3 text-sm"
     >
       <h2 id={titleId} className="flex items-center gap-2 font-semibold">
-        <Logo />
+        <ProviderIcon icon={icon} />
         {`Link your ${name} account`}
       </h2>
       <p>

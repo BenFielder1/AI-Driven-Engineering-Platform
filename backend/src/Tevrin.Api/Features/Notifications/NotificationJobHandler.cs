@@ -3,11 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Notifications;
+using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Notifications;
+using Tevrin.Engine.Runtime.Security;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Conversion;
 
@@ -18,12 +20,15 @@ namespace Tevrin.Api.Features.Notifications;
 /// <list type="number">
 /// <item>gate notifications of a gate that is no longer pending are dropped (it was decided before the job ran);</item>
 /// <item>a <c>gate_required</c> spec, plan or pre-release gate gets its one-click link pair (FR-48);</item>
-/// <item>each recipient (<see cref="NotificationRules.Recipients"/>: Owners, members, or Owners plus the importer of a failed
-/// tracker import, FR-193) who hasn't muted the type (§2) gets one in-app
-/// notification — unique per (user, key), so a redelivered job adds nothing;</item>
-/// <item>each project channel subscribed to the type gets one delivery row — unique per (key, channel);</item>
-/// <item>a personal notification (FR-92 <c>connection_invalid</c>) goes to its one user instead: in-app, plus one email
-/// delivery to their account address — no project channel, and nothing when they muted the type.</item>
+/// <item>the recipients (<see cref="NotificationRules.Recipients"/>: Owners, members, or Owners plus the importer of a failed
+/// tracker import, FR-193; for a personal notification, FR-92, its one user) are planned by
+/// <see cref="NotificationDeliveryPlanner"/> with their notification rules (FR-591, §4.142): the actor isn't told; an in-app
+/// notification for each whose rule has it on — unique per (user, key), so a redelivered job adds nothing; an email at once
+/// to the account address of each whose rule says "now" and who can get email (SMTP and a verified address; a personal
+/// notification's email needs only the address, as in 1.0.0);</item>
+/// <item>each project channel subscribed to the type (none for a personal notification) and each personal channel that
+/// picked the event (FR-592) of any project member, or for an actionable event (approve or reject) of a recipient — one delivery row per address, so a personal and a project channel with the
+/// same address send one message; unique per (key, channel);</item>
 /// </list>
 /// all in one transaction; then the new deliveries get their first attempt. Delivery failures are recorded on the
 /// deliveries and retried by the sweep (FR-49); they never fail the job.
@@ -33,6 +38,8 @@ public sealed partial class NotificationJobHandler(
     NotificationComposer composer,
     ApprovalLinkService approvalLinks,
     NotificationDispatcher dispatcher,
+    IEmailTransport email,
+    ISecretProtector secrets,
     TimeProvider time,
     ILogger<NotificationJobHandler> logger) : IJobHandler
 {
@@ -84,8 +91,9 @@ public sealed partial class NotificationJobHandler(
             await approvalLinks.EnsureLinksAsync(gate, now, cancellationToken);
         }
 
-        var added = await AddInAppAsync(composed, now, cancellationToken);
-        var deliveries = await AddDeliveriesAsync(composed, now, cancellationToken);
+        var plan = await PlanAsync(composed, cancellationToken);
+        var added = await AddInAppAsync(composed, plan.InApp, now, cancellationToken);
+        var deliveries = await AddDeliveriesAsync(composed, plan.Deliveries, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         LogFannedOut(logger, key, added, deliveries);
 
@@ -170,24 +178,81 @@ public sealed partial class NotificationJobHandler(
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>The recipients who haven't muted the type (§2). Muted types are a text[] converted as a whole, so they're filtered in memory.</summary>
-    private async Task<List<Guid>> WantingAsync(NotificationType type, List<Guid> recipients, CancellationToken cancellationToken)
+    /// <summary>FR-591, FR-592, §4.142: who gets the notification in app, and the deliveries (one per address).</summary>
+    private async Task<DeliveryPlan> PlanAsync(ComposedNotification composed, CancellationToken cancellationToken)
     {
-        if (recipients.Count == 0)
+        var recipientIds = await RecipientsAsync(composed, cancellationToken);
+        var personal = NotificationRules.IsPersonal(composed.Type);
+        var rules = await NotificationRuleStore.LoadManyAsync(db, recipientIds, cancellationToken);
+        var accounts = recipientIds.Count == 0
+            ? []
+            : await db.Users.AsNoTracking()
+                .Where(u => recipientIds.Contains(u.Id))
+                .Select(u => new { u.Id, u.Email, u.EmailConfirmed })
+                .ToListAsync(cancellationToken);
+        var recipients = accounts.Select(u => new PlannedRecipient(
+                u.Id,
+                UserNotificationRules.Effective(composed.Type, rules.GetValueOrDefault(u.Id)),
+                personal || (email.IsConfigured && u.EmailConfirmed) ? u.Email : null))
+            .ToList();
+
+        var projectChannels = new List<PlannedChannel>();
+        if (!personal && composed.ProjectId is { } projectId)
         {
-            return recipients;
+            var configured = await db.ProjectNotificationSettings.AsNoTracking()
+                .Where(s => s.ProjectId == projectId)
+                .Select(s => s.Channels)
+                .FirstOrDefaultAsync(cancellationToken) ?? [];
+            projectChannels.AddRange(configured
+                .Where(c => NotificationRules.ChannelReceives(composed.Type, c.Events))
+                .Select(c => new PlannedChannel(NotificationDispatcher.ChannelName(c), AddressOf(c))));
         }
 
-        var muted = (await db.UserNotificationPreferences.AsNoTracking()
-                .Where(p => recipients.Contains(p.UserId))
-                .ToListAsync(cancellationToken))
-            .ToDictionary(p => p.UserId, p => p.MutedTypes);
-        return [.. recipients.Where(userId => NotificationRules.Wants(type, muted.GetValueOrDefault(userId)))];
+        // FR-592: personal channels hear from every project their owner belongs to, but an actionable event only reaches
+        // the recipients, who can act on it.
+        var members = personal || NotificationRuleCatalog.IsActionable(composed.Type) || composed.ProjectId is not { } memberProject
+            ? []
+            : await db.ProjectMembers.AsNoTracking().Where(m => m.ProjectId == memberProject).Select(m => m.UserId).ToListAsync(cancellationToken);
+        var audience = NotificationDeliveryPlanner.PersonalAudience(composed.Type, recipientIds, members);
+        var owned = audience.Count == 0
+            ? []
+            : await db.UserNotificationChannels.AsNoTracking()
+                .Where(c => audience.Contains(c.UserId))
+                .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
+                .ToListAsync(cancellationToken);
+        var personalChannels = owned
+            .Where(c => NotificationDeliveryPlanner.PersonalChannelReceives(composed.Type, c.Events))
+            .Select(c => new PlannedChannel(NotificationDeliveryPlanner.PersonalChannel(c.Id), AddressOf(c.ToConfig()), c.UserId))
+            .ToList();
+
+        return NotificationDeliveryPlanner.Plan(recipients, projectChannels, personalChannels, personal ? null : composed.ActorUserId, audience);
     }
 
-    private async Task<int> AddInAppAsync(ComposedNotification composed, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>
+    /// Where a channel sends, for de-duplication: the email address or webhook URL, or the Slack/Teams incoming-webhook URL
+    /// (its secret). A secret that can't be read is a distinct address, so it is never merged with another channel.
+    /// </summary>
+    private DeliveryAddress AddressOf(NotificationChannelConfig channel)
     {
-        var recipients = await WantingAsync(composed.Type, await RecipientsAsync(composed, cancellationToken), cancellationToken);
+        if (ProjectSettingsRules.UrlIsSecret(channel.Type))
+        {
+            return channel.SecretEncrypted is { } encrypted && secrets.TryUnprotect(encrypted, out var url) && !string.IsNullOrWhiteSpace(url)
+                ? DeliveryAddress.Of(channel.Type, url)
+                : new DeliveryAddress(channel.Type, $"unreadable:{channel.Id:D}");
+        }
+
+        if (channel.Type == NotificationChannelType.Webhook)
+        {
+            // Keyed on the URL and its signing secret: webhooks with different secrets each get their signed message.
+            var secret = channel.SecretEncrypted is { } encryptedKey && secrets.TryUnprotect(encryptedKey, out var key) ? key : $"unreadable:{channel.Id:D}";
+            return DeliveryAddress.Of(channel.Type, channel.Target, secret);
+        }
+
+        return DeliveryAddress.Of(channel.Type, channel.Target);
+    }
+
+    private async Task<int> AddInAppAsync(ComposedNotification composed, IReadOnlyList<Guid> recipients, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         if (recipients.Count == 0)
         {
             return 0;
@@ -225,31 +290,9 @@ public sealed partial class NotificationJobHandler(
         return added;
     }
 
-    private async Task<int> AddDeliveriesAsync(ComposedNotification composed, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<int> AddDeliveriesAsync(ComposedNotification composed, IReadOnlyList<PlannedChannel> planned, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        List<string> wanted;
-        if (NotificationRules.ChannelEvent(composed.Type) is null)
-        {
-            // Personal (FR-92): the user's account email, unless they muted the type.
-            var recipients = await WantingAsync(composed.Type, await RecipientsAsync(composed, cancellationToken), cancellationToken);
-            wanted = [.. recipients.Select(NotificationDispatcher.AccountEmailChannel)];
-        }
-        else
-        {
-            var configured = composed.ProjectId is { } projectId
-                ? await db.ProjectNotificationSettings.AsNoTracking()
-                    .Where(s => s.ProjectId == projectId)
-                    .Select(s => s.Channels)
-                    .FirstOrDefaultAsync(cancellationToken) ?? []
-                : [];
-            wanted = configured
-                .Where(c => NotificationRules.ChannelReceives(composed.Type, c.Events))
-                .Select(NotificationDispatcher.ChannelName)
-                .Distinct(StringComparer.Ordinal)
-                .ToList();
-        }
-
-        if (wanted.Count == 0)
+        if (planned.Count == 0)
         {
             return 0;
         }
@@ -261,7 +304,7 @@ public sealed partial class NotificationJobHandler(
                 .ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.Ordinal);
         var added = 0;
-        foreach (var channel in wanted.Where(c => !existing.Contains(c)))
+        foreach (var channel in planned.Select(p => p.Name).Where(c => !existing.Contains(c)))
         {
             db.NotificationDeliveries.Add(new NotificationDelivery
             {

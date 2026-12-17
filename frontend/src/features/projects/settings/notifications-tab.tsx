@@ -14,16 +14,10 @@ import { ApiError, errorMessage, isApiError } from '../../../lib/errors'
 import { channelTypeLabels, channelTypes, notificationEventLabels, notificationEvents } from '../labels'
 import { useUpdateNotificationSettings, type NotificationSettings } from '../projects-api'
 import { limits } from '../schemas'
+import { channelAddressIssues, signingKeyHint, urlIsSecret, webhookUrlHint } from './channel-address'
 import { SecretField, type SecretAction } from './secret-field'
 
 const MAX_CHANNELS = 20
-
-type ChannelType = (typeof channelTypes)[number]
-
-/** Slack and Teams incoming-webhook URLs are bearer credentials, so they're sent and stored as the channel secret. */
-const urlIsSecret = (type: ChannelType) => type === 'slack' || type === 'teams'
-
-const HTTPS_URL = /^https:\/\/\S+$/
 
 const channelSchema = z
   .object({
@@ -41,40 +35,12 @@ const channelSchema = z
     events: z.array(z.enum(notificationEvents)),
   })
   .superRefine((c, ctx) => {
-    const add = (path: string, message: string) => {
-      ctx.addIssue({ code: 'custom', path: [path], message })
-    }
     const entering = !secretIsSet(c) || c.secretAction === 'replace'
-    if (urlIsSecret(c.type)) {
-      const label = channelTypeLabels[c.type]
-      const url = c.secret.trim()
-      if (entering && !url) {
-        add('secret', `Enter the ${label} incoming-webhook URL.`)
-      } else if (entering && !HTTPS_URL.test(url)) {
-        add('secret', `Use the https:// incoming-webhook URL from ${label}.`)
-      } else if (url.length > limits.urlMax) {
-        add('secret', `The URL is at most ${String(limits.urlMax)} characters.`)
-      }
-    } else {
-      const target = c.target.trim()
-      if (!target) {
-        add('target', c.type === 'email' ? 'Enter an email address.' : 'Enter the webhook URL.')
-      } else if (c.type === 'email' && !z.email().safeParse(target).success) {
-        add('target', 'Enter a valid email address.')
-      } else if (c.type === 'webhook' && !HTTPS_URL.test(target)) {
-        add('target', 'Enter an https:// URL.')
-      } else if (target.length > limits.urlMax) {
-        add('target', `The target is at most ${String(limits.urlMax)} characters.`)
-      }
-      // FR-47, NFR-SEC: webhook bodies are always HMAC-signed, so a key is required unless one is saved and kept.
-      if (c.type === 'webhook' && entering && !c.secret.trim()) {
-        add('secret', 'Enter a signing key: webhook bodies are always HMAC-signed.')
-      } else if (c.type === 'webhook' && c.secret.length > limits.secretMax) {
-        add('secret', `The signing key is at most ${String(limits.secretMax)} characters.`)
-      }
+    for (const issue of channelAddressIssues({ type: c.type, target: c.target, secret: c.secret, entering })) {
+      ctx.addIssue({ code: 'custom', path: [issue.path], message: issue.message })
     }
     if (c.events.length === 0) {
-      add('events', 'Choose at least one event.')
+      ctx.addIssue({ code: 'custom', path: ['events'], message: 'Choose at least one event.' })
     }
   })
 
@@ -216,7 +182,7 @@ export function NotificationsTab({ projectId, notifications }: { projectId: stri
       <p className="mb-4 text-sm text-muted-foreground">
         Send this project&apos;s events to email, Slack, Microsoft Teams or a generic webhook. Webhook bodies are always
         signed with HMAC using the channel&apos;s signing key. Failed deliveries are retried per channel. Your own
-        in-app notifications are set on your Account page.
+        notifications, and your personal channels, are set in Settings → Notifications.
       </p>
       <ErrorSummary
         title="We couldn't save the notification settings"
@@ -242,7 +208,7 @@ export function NotificationsTab({ projectId, notifications }: { projectId: stri
           const isSet = channel ? secretIsSet(channel) : false
           return (
             <li key={field.id}>
-              <fieldset className="flex flex-col gap-4 rounded-lg border border-border/60 bg-background p-4">
+              <fieldset className="flex flex-col gap-4 rounded-xl border border-border/60 bg-background p-4">
                 <legend className="px-1 font-semibold">Channel {n}</legend>
                 <div className="grid gap-4 sm:grid-cols-3">
                   <SelectField
@@ -283,7 +249,7 @@ export function NotificationsTab({ projectId, notifications }: { projectId: stri
                     onActionChange={setSecretAction}
                     allowClear={false}
                     required
-                    hint={`The incoming-webhook URL from ${channelTypeLabels[type]}. It works like a password, so it's stored encrypted and only its host is shown again.`}
+                    hint={webhookUrlHint(type)}
                     maxLength={limits.urlMax}
                     error={chErrors?.secret?.message}
                     inputProps={secretField}
@@ -298,7 +264,7 @@ export function NotificationsTab({ projectId, notifications }: { projectId: stri
                     onActionChange={setSecretAction}
                     allowClear={false}
                     required
-                    hint="HMAC key used to sign each webhook body so the receiver can verify it came from Tevrin. Stored encrypted; it's never shown again."
+                    hint={signingKeyHint}
                     maxLength={limits.secretMax}
                     error={chErrors?.secret?.message}
                     inputProps={secretField}

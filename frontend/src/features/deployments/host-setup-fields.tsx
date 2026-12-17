@@ -95,7 +95,7 @@ export function HostSetupFields({
       {connections.isSuccess && own.length === 0 && <p className="text-sm text-muted-foreground">You have no {platformName} connections yet.</p>}
       {selected?.status === 'invalid' && <p className="text-sm text-destructive">{platformName} rejected this token; setting up with it will fail.</p>}
       <p>
-        <Link to="/connections" className="text-sm font-medium text-primary underline underline-offset-2" onClick={onAddConnection}>
+        <Link to="/settings/connections" className="text-sm font-medium text-primary underline underline-offset-2" onClick={onAddConnection}>
           Add a token in Connections
         </Link>
       </p>

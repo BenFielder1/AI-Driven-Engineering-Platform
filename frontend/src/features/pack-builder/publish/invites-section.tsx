@@ -10,10 +10,11 @@ import { TextAreaField } from '../../../components/ui/textarea-field'
 import { Section } from '../../../engine/pages/run-states'
 import { errorMessage, isApiError } from '../../../lib/errors'
 import { keyedElement, neighbourOf } from '../../../lib/focus-target'
-import { formatDateTime, formatNumber } from '../../../lib/format'
+import { formatNumber } from '../../../lib/format'
 import { Loading } from '../builder-common'
 import { useAddInvites, usePackInvites, useRemoveInvite } from './publish-api'
 import { INVITES_MAX, parseEmails } from './publish-model'
+import { DateTime } from '../../../components/shared/date-time'
 
 /** Paste or type several addresses at once; the box keeps what wasn't added so it can be fixed. */
 function AddInvitesForm({ projectId, count }: { projectId: string; count: number }) {
@@ -127,7 +128,7 @@ export function InvitesSection({ projectId, isPublic }: { projectId: string; isP
                 header: 'Added',
                 cell: (invite) => (
                   <span className="text-muted-foreground">
-                    <time dateTime={invite.addedAt}>{formatDateTime(invite.addedAt)}</time>
+                    <DateTime iso={invite.addedAt} />
                     {invite.addedByName && ` by ${invite.addedByName}`}
                   </span>
                 ),

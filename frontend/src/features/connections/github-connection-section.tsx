@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { EmptyState } from '../../components/shared/empty-state'
-import { panelClass } from '../../components/shared/panel-class'
 import { StatusBadge } from '../../components/shared/status-badge'
 import { Alert } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
@@ -13,7 +12,6 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import { errorMessage, githubFailureMessage } from '../../lib/errors'
 import { Link } from '../../lib/navigation'
 import { isAdmin } from '../../lib/permissions'
-import { cn } from '../../lib/utils'
 import { useAuthProviders, useCurrentUser } from '../auth/auth-api'
 import {
   connectGitHubHref,
@@ -25,8 +23,9 @@ import {
 } from '../github/github-api'
 import { GitHubLink } from '../github/github-error-alert'
 import { RelativeTime } from '../projects/relative-time'
+import { PlatformLogo } from './platform-logos'
 
-const RETURN_URL = '/connections'
+const RETURN_URL = '/settings/connections'
 
 function PagesPermissionMissing() {
   return (
@@ -79,7 +78,7 @@ function ConnectedView({ connection, onDisconnect }: { connection: GitHubConnect
             The Tevrin GitHub App isn&apos;t installed on any account you can access yet. Install it to pick repositories.
           </p>
         ) : (
-          <ul aria-label="GitHub App installations" className="divide-y divide-border/60 rounded-lg border border-border/60">
+          <ul aria-label="GitHub App installations" className="divide-y divide-border/60 rounded-md border border-border/60">
             {connection.installations.map((i) => (
               <li
                 key={i.id}
@@ -218,9 +217,10 @@ export function GitHubConnectionSection({
   }
 
   return (
-    <section aria-labelledby="github-connection-title" className={cn(panelClass, 'flex flex-col gap-4 p-4')}>
+    <section aria-labelledby="github-connection-title" className="flex flex-col gap-4 p-4">
       <div>
-        <h3 id="github-connection-title" ref={headingRef} tabIndex={-1} className="text-lg outline-none">
+        <h3 id="github-connection-title" ref={headingRef} tabIndex={-1} className="flex items-center gap-2 font-semibold outline-none">
+          <PlatformLogo provider="github" className="size-5" />
           GitHub
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">

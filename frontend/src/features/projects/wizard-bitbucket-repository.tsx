@@ -70,7 +70,7 @@ export function WizardBitbucketRepository({
   }, [connections.data, current, firstUsable, connectionId, onConnection])
 
   const addLink = (
-    <Link to="/connections" className="text-primary underline underline-offset-2" onClick={onAddConnection}>
+    <Link to="/settings/connections" className="text-primary underline underline-offset-2" onClick={onAddConnection}>
       Connect Bitbucket under Connections
     </Link>
   )

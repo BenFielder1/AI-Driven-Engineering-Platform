@@ -54,16 +54,20 @@ test('FR206_shell, FR209_palette: Home in the sidebar, theme and Docs in the use
   await expect(page).toHaveURL(/\/home$/)
   await expect(sidebar.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page')
 
-  // FR-204, FR-206: the theme is a radio group in the user menu.
+  // FR-590, D-1.1.0-20: the user menu has no theme control (no system role either, FR-595); the theme is set in
+  // Settings → Appearance and follows the account.
   await openUserMenu(page)
-  const menu = page.getByRole('menu')
-  await expect(menu.getByRole('menuitemradio', { name: 'System' })).toBeVisible()
-  await menu.getByRole('menuitemradio', { name: 'Dark' }).click()
+  await expect(page.getByRole('menu').getByRole('menuitemradio')).toHaveCount(0)
+  await expect(page.getByRole('menu').getByText(/Role:/)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.goto('/settings/appearance')
+  const theme = page.getByRole('group', { name: 'Theme' })
+  await theme.getByRole('radio', { name: 'Dark' }).check()
   await expect(page.locator('html')).toHaveClass(/(^|\s)dark(\s|$)/)
-  await openUserMenu(page)
-  await expect(page.getByRole('menu').getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
-  await page.getByRole('menu').getByRole('menuitemradio', { name: 'Light' }).click()
+  await expect(page.getByText('Theme saved. It follows you to other browsers.')).toBeVisible()
+  await theme.getByRole('radio', { name: 'Light' }).check()
   await expect(page.locator('html')).toHaveClass(/(^|\s)light(\s|$)/)
+  await expect(page.getByText('Theme saved. It follows you to other browsers.')).toBeVisible()
 
   // FR-206: Docs opens in a new tab.
   await openUserMenu(page)

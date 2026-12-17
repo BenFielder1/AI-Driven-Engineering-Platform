@@ -314,7 +314,7 @@ public sealed class ExecutionRunsTests(TevrinApiFactory factory)
         Assert.Equal((2, 11, 330), (JsonDocument.Parse(smallRuns).RootElement.GetArrayLength(), JsonDocument.Parse(largeRuns).RootElement.GetArrayLength(), RunsStepCount(largeRuns)));
         Assert.Equal(smallRunQueries, largeRunQueries);
         Assert.Equal(smallCycleQueries, largeCycleQueries);
-        Assert.InRange(largeRunQueries, 1, 16);
+        Assert.InRange(largeRunQueries, 1, 17); // FR-588 (1.1.0): +1, the session's security stamp check on every cookie request
 
         // §8: p95 over 20 sequential requests of each endpoint (after the warm-up above).
         foreach (var path in new[] { $"{large.Path}/execution/runs", $"{large.Path}/compliance/reports" })

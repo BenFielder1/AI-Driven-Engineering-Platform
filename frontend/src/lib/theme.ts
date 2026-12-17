@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
+import { announcePreferenceChoice } from './user-preferences'
+
 /**
  * FR-204 (amends 0.3.0 SPEC §7.1): Light, Dark and System; System is the default. The choice is stored in localStorage
  * `tevrin.theme` as `light` | `dark` | `system`. FR-368 (0.9.0): the pre-0.8.0 key is no longer read, so a theme saved
@@ -61,7 +63,12 @@ function notify() {
   })
 }
 
-export function setThemePreference(preference: ThemePreference): void {
+/**
+ * Stores and applies a theme choice. FR-590: `announce` (default true) tells the signed-in shell that the user chose it
+ * (the ⌘K theme commands), so it is saved to their account; Settings → Appearance and the shell applying the server's
+ * value pass false. On the public pages nothing listens, so their theme control stays per browser.
+ */
+export function setThemePreference(preference: ThemePreference, { announce = true }: { announce?: boolean } = {}): void {
   try {
     globalThis.localStorage.setItem(THEME_STORAGE_KEY, preference)
   } catch {
@@ -69,6 +76,9 @@ export function setThemePreference(preference: ThemePreference): void {
   }
   applyTheme(preference)
   notify()
+  if (announce) {
+    announcePreferenceChoice({ theme: preference })
+  }
 }
 
 /** The OS switched between light and dark: follow it while System is chosen (the init script does the same). */
@@ -126,9 +136,15 @@ export function useResolvedTheme(): ResolvedTheme {
 }
 
 /**
- * FR-204 theme hook for selectors (ThemeSelector, the user menu, the marketing footer): the stored choice, the theme
+ * FR-204 theme hook for selectors (ThemeSelector on the public pages, Settings → Appearance): the stored choice, the theme
  * in effect, and a setter that stores and applies a new choice.
  */
 export function useTheme(): { preference: ThemePreference; resolvedTheme: ResolvedTheme; setPreference: (preference: ThemePreference) => void } {
-  return { preference: useThemePreference(), resolvedTheme: useResolvedTheme(), setPreference: setThemePreference }
+  return {
+    preference: useThemePreference(),
+    resolvedTheme: useResolvedTheme(),
+    setPreference: (preference) => {
+      setThemePreference(preference)
+    },
+  }
 }

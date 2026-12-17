@@ -67,14 +67,14 @@ export function GitHubErrorAlert({
       )}
       {isApiError(error, 'GITHUB_NOT_CONNECTED') && connectionsLink && (
         <p className="mt-2">
-          <Link to="/connections" className="text-primary underline underline-offset-2">
+          <Link to="/settings/connections" className="text-primary underline underline-offset-2">
             Go to Connections
           </Link>
         </p>
       )}
       {isApiError(error, 'GITHUB_NOT_CONNECTED') && !connectionsLink && (
         <p className="mt-2">
-          <a href={connectGitHubHref(returnUrl ?? '/connections')} className="text-primary underline underline-offset-2">
+          <a href={connectGitHubHref(returnUrl ?? '/settings/connections')} className="text-primary underline underline-offset-2">
             Connect GitHub
           </a>
         </p>

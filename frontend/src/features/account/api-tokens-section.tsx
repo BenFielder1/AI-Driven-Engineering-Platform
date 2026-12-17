@@ -186,7 +186,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: CreatedApiToken) =>
   )
 }
 
-/** /account → API tokens (FR-4): create (plain token shown once), list, revoke with confirmation. */
+/** /settings/tokens (FR-4, FR-586; was a section of /account): create (plain token shown once), list, revoke with confirmation. */
 export function ApiTokensSection() {
   const tokens = useApiTokens()
   const revoke = useRevokeApiToken()
@@ -213,7 +213,7 @@ export function ApiTokensSection() {
   return (
     <section aria-labelledby="tokens-title" className={cn(panelClass, 'p-4')}>
       <h2 id="tokens-title" className="text-lg">
-        API tokens
+        Personal access tokens
       </h2>
       <p className="mb-4 mt-1 text-sm text-muted-foreground">
         Personal tokens let scripts and other tools call the Tevrin API as you. Treat them like passwords.
@@ -242,7 +242,7 @@ export function ApiTokensSection() {
         <EmptyState title="No tokens yet">Create one above to call the API.</EmptyState>
       )}
       {tokens.isSuccess && tokens.data.length > 0 && (
-        <ul className="divide-y divide-border/60 rounded-lg border border-border/60" aria-label="API tokens">
+        <ul className="divide-y divide-border/60 rounded-xl border border-border/60" aria-label="API tokens">
           {tokens.data.map((token) => {
             const status = tokenStatus(token)
             return (
@@ -252,7 +252,7 @@ export function ApiTokensSection() {
                     {token.name}{' '}
                     <span
                       className={
-                        'ml-1 rounded px-1.5 py-0.5 text-xs font-medium ' +
+                        'ml-1 rounded-sm px-1.5 py-0.5 text-xs font-medium' +
                         (status === 'Active' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground')
                       }
                     >

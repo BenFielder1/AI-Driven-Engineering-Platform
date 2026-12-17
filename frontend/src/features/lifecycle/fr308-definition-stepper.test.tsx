@@ -77,7 +77,7 @@ describe('FR-308: the stage stepper reads the SDLC definition', () => {
     await waitFor(() => {
       expect(stepperLabels(stepper)).toEqual(['Analysis', ...sixStages])
     })
-    expect(within(stepper).getAllByRole('link')[0]).toHaveAttribute('aria-current', 'page')
+    expect(within(stepper).getAllByRole('link')[0]).toHaveAttribute('aria-current', 'step')
   })
 
   it('FR308_stage_order_from_definition: order and membership follow the definition; unknown stages are left out', () => {

@@ -98,12 +98,12 @@ public sealed class ProjectListPerformanceTests(TevrinApiFactory factory)
 
         Assert.Equal((10, 10, ManyProjects, 100), (fewPage.Total, fewPage.Items.Count, manyPage.Total, manyPage.Items.Count));
         Assert.Equal(fewQueries, manyQueries);
-        Assert.InRange(manyQueries, 1, 6);
+        Assert.InRange(manyQueries, 1, 7); // FR-588 (1.1.0): +1, the session's security stamp check on every cookie request
         Assert.All(manyPage.Items, p => Assert.Equal(("1.0.0", "1.1.0", ProjectRole.Owner), (p.ReleasedVersion, p.DevelopmentVersion, p.MyRole)));
         Assert.Contains(manyPage.Items, p => p.PresetId == "nextjs-supabase");
         Assert.Contains(manyPage.Items, p => p.PresetId is null);
 
-        // §7.2: the KPI row is one aggregate query (plus the role lookup), however many projects there are.
+        // §7.2: the KPI row is one aggregate query (plus the role lookup and, from 1.1.0, the stamp check), however many projects there are.
         async Task<(ProjectKpisDto Kpis, int Queries)> KpisAsync(ApiSession session)
         {
             Assert.Equal(HttpStatusCode.OK, (await session.Client.GetAsync(new Uri("/api/projects/kpis", UriKind.Relative), Ct)).StatusCode); // warm-up
@@ -116,7 +116,7 @@ public sealed class ProjectListPerformanceTests(TevrinApiFactory factory)
         var (manyKpis, manyKpiQueries) = await KpisAsync(many);
         Assert.Equal((10, ManyProjects, ManyProjects), (fewKpis.Total, manyKpis.Total, manyKpis.Active));
         Assert.Equal(fewKpiQueries, manyKpiQueries);
-        Assert.InRange(manyKpiQueries, 1, 2);
+        Assert.InRange(manyKpiQueries, 1, 3); // FR-588: +1, the session's security stamp check
 
         // §8: p95 over sequential requests, for the default page (20) and the largest (100), sorted and filtered as the list page does.
         foreach (var path in new[] { "/api/projects", "/api/projects?limit=100", "/api/projects?sortBy=name&sortOrder=asc&hasDevelopmentVersion=true", "/api/projects?pack=fe-nextjs", "/api/projects/kpis" })

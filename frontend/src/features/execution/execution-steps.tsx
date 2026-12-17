@@ -65,7 +65,7 @@ export function ViolationList({ title, violations }: { title: string; violations
       <h5 className="label text-muted-foreground">{title}</h5>
       <ul className="flex flex-col gap-1">
         {violations.map((v) => (
-          <li key={`${v.check}:${v.code}:${v.path ?? ''}:${v.message}`} className="rounded border border-border p-2 text-sm">
+          <li key={`${v.check}:${v.code}:${v.path ?? ''}:${v.message}`} className="rounded-md border border-border p-2 text-sm">
             <span className="font-medium">{guardianCheckLabels[v.check]}</span>{' '}
             <code className="text-xs text-muted-foreground">{v.code}</code>
             <p className="break-words">{v.message}</p>
@@ -90,7 +90,7 @@ function Violations({ violations, open }: { violations: StepViolation[]; open: b
     ...(warnings.length > 0 ? [plural(warnings.length, 'warning')] : []),
   ]
   return (
-    <details open={open} className="rounded-lg border border-border/60 p-2">
+    <details open={open} className="rounded-md border border-border/60 p-2">
       <summary className="cursor-pointer text-sm font-medium">Guardian violations: {parts.join(', ')}</summary>
       <div className="mt-2 flex flex-col gap-3">
         {errors.length > 0 && <ViolationList title={`Errors (${String(errors.length)}): these rejected the attempt`} violations={errors} />}

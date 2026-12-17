@@ -60,7 +60,7 @@ function AdvisorFindings({ findings }: { findings: readonly AdvisorFinding[] }) 
       <h4 className="label text-muted-foreground">Security advisor findings</h4>
       <ul aria-label="Security advisor findings" className="flex flex-col gap-2">
         {findings.map((f, i) => (
-          <li key={`${f.name}-${String(i)}`} data-testid="advisor-finding" className="flex flex-col gap-1 rounded-lg border border-border/60 p-3 text-sm">
+          <li key={`${f.name}-${String(i)}`} data-testid="advisor-finding" className="flex flex-col gap-1 rounded-md border border-border/60 p-3 text-sm">
             <span className="flex flex-wrap items-center gap-2">
               <StatusBadge tone={advisorLevelTone(f.level)}>
                 <span data-testid="advisor-level">{advisorLevelLabel(f.level)}</span>
@@ -112,7 +112,7 @@ function RunCard({ run, version }: { run: MigrationRun; version: string | undefi
         </p>
       )}
       {run.files.length > 0 && (
-        <ul aria-label="Files applied" className="divide-y divide-border/60 rounded-lg border border-border/60 text-sm">
+        <ul aria-label="Files applied" className="divide-y divide-border/60 rounded-xl border border-border/60 text-sm">
           {run.files.map((f) => (
             <li key={f.version} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2">
               <span className="min-w-0 break-all">

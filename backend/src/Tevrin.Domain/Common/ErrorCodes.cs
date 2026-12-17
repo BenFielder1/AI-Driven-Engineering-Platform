@@ -507,6 +507,11 @@ public static partial class ErrorCodes
     /// <summary>FR-510, FR-521, §4.117, §6 (a finding, or a stage error, not HTTP): a formula exceeded a bound.</summary>
     public const string FormulaLimit = EngineErrorCodes.FormulaLimit;
 
+    /// <summary>FR-589 (1.1.0), §6 (400): a profile picture that isn't JPEG, PNG or WebP by its bytes, is over 2 MB or
+    /// 4096 × 4096 px, is animated, or doesn't decode. Nothing is stored; <c>reason</c> says which
+    /// (<see cref="Accounts.AvatarRejection"/>).</summary>
+    public const string AvatarInvalid = "AVATAR_INVALID";
+
     /// <summary>Execution Guardian violation codes (§4.6, D18).</summary>
     public static class Guardian
     {

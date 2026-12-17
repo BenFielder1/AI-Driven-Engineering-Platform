@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { axeViolations, setTheme, THEMES } from '../../../test/axe'
 import { renderRoute } from '../../../test/render'
-import { brandIcons } from '../content/brand-icons'
+import { brandIcons } from '../../../components/brand-icons'
 import { integrationGroups, worksWith } from '../content/integrations'
 
 afterEach(() => {
@@ -16,7 +16,8 @@ afterEach(() => {
  * - Git hosts: `GitProvider` (GithubPat, GithubApp, Gitlab, Bitbucket, Local) in Tevrin.Domain/Entities/EntityEnums.cs
  * - Issue trackers: `TrackerProvider` (Jira, Linear, Github, Gitlab) in Tevrin.Domain/Trackers/SourceItem.cs
  * - LLM providers: `LlmProvider` (Anthropic, Openai, Ollama, Fake) in EntityEnums.cs. D-1.0.0-98: the Fake provider is
- *   listed for tests and development, never as a way to try Tevrin (the hosted service turns it off, FR-157)
+ *   listed for tests and development, never as a way to try Tevrin (the hosted service turns it off, FR-157). FR-596: the
+ *   local development server is supported but not listed on the marketing site
  * - Deployment platforms: `DeploymentProvider` (Vercel, Netlify, Cloudflare, Render, Railway, GithubPages; not Fake) in
  *   Tevrin.Domain/Entities/Deployment.cs
  * - Databases: `ManagedDatabaseProvider` (Supabase, Render, Railway; External and Fake not listed) in
@@ -60,6 +61,29 @@ describe('FR-215 Integrations', () => {
       if ('brand' in item.icon) {
         expect(brandIcons[item.icon.brand], item.name).toMatch(/^[MmZzLlHhVvCcSsQqTtAa0-9.,\s-]+$/)
       }
+    }
+  })
+
+  it('FR594_shared_marks: GitHub, Bitbucket and the six deployment and database platforms use their Simple Icons marks', async () => {
+    await renderRoute('/integrations')
+    await screen.findByRole('heading', { level: 1 })
+
+    const marked = {
+      GitHub: brandIcons.github,
+      Bitbucket: brandIcons.bitbucket,
+      'GitHub Issues': brandIcons.github,
+      Vercel: brandIcons.vercel,
+      Netlify: brandIcons.netlify,
+      Cloudflare: brandIcons.cloudflare,
+      Render: brandIcons.render,
+      Railway: brandIcons.railway,
+      Supabase: brandIcons.supabase,
+      Anthropic: brandIcons.anthropic,
+    }
+    const cards = screen.getAllByTestId('integration-card')
+    for (const [name, path] of Object.entries(marked)) {
+      const card = cards.find((c) => within(c).getByRole('heading', { level: 3 }).textContent === name)
+      expect(card?.querySelector('svg[aria-hidden="true"] path')?.getAttribute('d'), name).toBe(path)
     }
   })
 

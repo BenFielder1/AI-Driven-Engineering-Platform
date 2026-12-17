@@ -43,7 +43,7 @@ export function SearchButton({ mode, onClick }: { mode: SidebarMode; onClick: ()
       <kbd
         aria-hidden
         className={cn(
-          'pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border border-border/60 px-1.5 text-xs text-muted-foreground transition-colors peer-hover:text-foreground',
+          'pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded-sm border border-border/60 px-1.5 text-xs text-muted-foreground transition-colors peer-hover:text-foreground',
           whenCollapsed.hidden[mode],
         )}
       >
@@ -57,10 +57,13 @@ export function SearchButton({ mode, onClick }: { mode: SidebarMode; onClick: ()
 export function ShellNavigation({
   nav,
   mode,
+  rail = false,
   onNavigate,
 }: {
   nav: ShellNav
   mode: SidebarMode
+  /** The sidebar is the icon rail (FR-584: groups show dividers, not headings). */
+  rail?: boolean
   onNavigate?: () => void
 }) {
   if (nav.projectId) {
@@ -88,6 +91,7 @@ export function ShellNavigation({
             projectId={nav.projectId}
             stages={nav.stages}
             mode={mode}
+            rail={rail}
             onNavigate={onNavigate}
           />
         </nav>
@@ -100,9 +104,11 @@ export function ShellNavigation({
       <div className="flex flex-col gap-4">
         <Link
           to="/engine"
+          // FR-584: the list only, so the engine project's own nav item is the page's one aria-current="page".
+          activeOptions={{ exact: true }}
           onClick={onNavigate}
           className={cn(
-            'flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground',
+            'flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground',
             whenCollapsed.center[mode],
           )}
         >
@@ -120,6 +126,7 @@ export function ShellNavigation({
               pathname={nav.pathname}
               engineProjectId={nav.engineProjectId}
               mode={mode}
+              rail={rail}
               onNavigate={onNavigate}
             />
           </nav>
@@ -129,7 +136,7 @@ export function ShellNavigation({
   }
   return (
     <nav aria-label="Main">
-      <NavList sections={workspaceSections(nav.viewer)} pathname={nav.pathname} mode={mode} onNavigate={onNavigate} />
+      <NavList sections={workspaceSections(nav.viewer)} pathname={nav.pathname} mode={mode} rail={rail} onNavigate={onNavigate} />
     </nav>
   )
 }
@@ -166,16 +173,17 @@ export function Sidebar({
       <div className="flex flex-col gap-3 px-2 pt-4 pb-3">
         <Link
           to="/home"
-          activeOptions={{ exact: true }}
           aria-label="Tevrin home"
-          className={cn('flex min-h-11 items-center rounded-lg px-2', whenCollapsed.center[mode])}
+          // FR-584: only the nav item marks the current page (exactly one aria-current="page").
+          aria-current={undefined}
+          className={cn('flex min-h-11 items-center rounded-md px-2', whenCollapsed.center[mode])}
         >
           <BrandLockup size={24} wordmarkClassName={whenCollapsed.srOnly[mode]} />
         </Link>
         <SearchButton mode={mode} onClick={onOpenPalette} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
-        <ShellNavigation nav={nav} mode={mode} />
+        <ShellNavigation nav={nav} mode={mode} rail={!expanded} />
       </div>
       <div className={cn('flex items-center gap-1 border-t border-sidebar-border p-2', whenCollapsed.stack[mode])}>
         <UserMenu user={user} mode={mode} />

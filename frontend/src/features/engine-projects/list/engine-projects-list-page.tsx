@@ -13,7 +13,7 @@ import { resultSummary } from '../../../components/ui/result-summary'
 import { SelectField } from '../../../components/ui/select-field'
 import { ErrorState } from '../../../components/ui/states'
 import { TextField } from '../../../components/ui/text-field'
-import { formatDateTime, formatNumber } from '../../../lib/format'
+import { formatNumber } from '../../../lib/format'
 import { Link } from '../../../lib/navigation'
 import { cn } from '../../../lib/utils'
 import { roleLabels } from '../../projects/labels'
@@ -32,6 +32,7 @@ import {
   type EngineProjectsSearch,
   type EngineSortBy,
 } from './engine-projects-search'
+import { DateTime } from '../../../components/shared/date-time'
 
 const sortByLabels: Record<EngineSortBy, string> = { updated: 'Last updated', created: 'Created', name: 'Name' }
 
@@ -107,7 +108,7 @@ const columns: DataTableColumn<EngineProjectSummary>[] = [
     key: 'updated',
     header: 'Updated',
     sortValue: (p) => p.updatedAt,
-    cell: (p) => <time dateTime={p.updatedAt}>{formatDateTime(p.updatedAt)}</time>,
+    cell: (p) => <DateTime iso={p.updatedAt} />,
   },
 ]
 

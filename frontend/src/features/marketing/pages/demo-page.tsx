@@ -89,7 +89,7 @@ export function DemoPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-12 pb-20 sm:pt-16">
-      <p className="inline-flex rounded-full border border-border bg-muted px-3 py-1 text-sm" data-testid="demo-notice">
+      <p className="inline-flex rounded-lg border border-border bg-muted px-3 py-1 text-sm" data-testid="demo-notice">
         {demoCopy.notice}
       </p>
       <Heading level={1} second={pageTitles.demo.second} className="mt-4 max-w-3xl text-4xl sm:text-5xl">

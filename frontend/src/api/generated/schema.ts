@@ -113,14 +113,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The signed-in user with their system role. */
+        /** The signed-in user with their system role. FR-587–FR-589: email verification, commit credit, whether a password is set, and the uploaded picture's URL (null: initials). */
         get: operations["GetCurrentUser"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** FR-177: change the signed-in user's own preferences: commitCreditOptOut ("Credit me on commits made by Tevrin"). Browser session only. */
+        /** FR-177, FR-587: change the signed-in user's own profile: name (trimmed, 1–80 characters, no control characters) and/or commitCreditOptOut ("Credit me on commits made by Tevrin"). At least one is required; 400 VALIDATION otherwise. The email can't be changed. Browser session only. */
         patch: operations["UpdateCurrentUser"];
         trace?: never;
     };
@@ -131,7 +131,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering "Continue with GitLab" (FR-131), and whether verification emails can be sent (emailVerification, FR-483). */
+        /** Which sign-in providers are configured, how GitHub sign-in works (githubMode: app, oauth or none; D-V2-7), the GitLab instances offering "Continue with GitLab" (FR-131), whether verification emails can be sent (emailVerification, FR-483), and the auth host's Change password page (passwordUrl, FR-588). */
         get: operations["GetAuthProviders"];
         put?: never;
         post?: never;
@@ -237,6 +237,179 @@ export interface paths {
         put?: never;
         /** FR-483: confirm a verification link's token (anonymous: the token is the credential); the account's email becomes verified. 404 NOT_FOUND for an unknown token; 410 LINK_USED once used; 410 LINK_EXPIRED after 24 hours or when the account's email changed. Rate limited per IP. */
         post: operations["ConfirmEmailVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** FR-589: upload a profile picture (multipart/form-data, one part named file): JPEG, PNG or WebP by its bytes, up to 2 MB and 4096 × 4096 px, one frame. It is turned by its EXIF orientation, cropped to a centred square and stored as a 256 × 256 WebP without metadata; the answer is the user with avatarUrl /api/avatars/{hash}. Anything else is 400 AVATAR_INVALID (reason: empty when no file part was sent, too_large, unsupported_type, animated, too_many_pixels or unreadable) and nothing is stored. At most 10 uploads per 10 minutes per user (429 RATE_LIMITED). Browser session only. */
+        put: operations["UploadMyAvatar"];
+        post?: never;
+        /** FR-589: remove the uploaded profile picture (repeating it changes nothing). The answer is the user, with avatarUrl null (the UI shows initials). Browser session only. */
+        delete: operations["DeleteMyAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-590: the signed-in user's theme (light, dark, system), timeline verbosity (summary, detailed) and time zone (IANA id or null); defaults system, detailed, null. Browser session only. */
+        get: operations["GetMyPreferences"];
+        /** FR-590: replace the signed-in user's preferences, so they follow the user between browsers. theme and timelineVerbosity are required; timeZone is an IANA id (null or empty clears it). 400 VALIDATION otherwise. Browser session only. */
+        put: operations["UpdateMyPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avatars/{hash}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-589: a stored profile picture by its content hash (64 lowercase hex): image/webp with X-Content-Type-Options: nosniff and Cache-Control: private, max-age=31536000, immutable. 404 NOT_FOUND for any other hash. Signed in. */
+        get: operations["GetAvatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-441: create an engine project (any signed-in user; the caller becomes its Owner). source is { type: official, packId } (an official pack's id, e.g. coach) or { type: blank } (a new user pack titled after the project, FR-452); import comes with pack uploads and gives 400 VALIDATION until then. No idea, repository or SDLC run is created. 400 VALIDATION; 404 NOT_FOUND for an unknown official pack. */
+        post: operations["CreateEngineProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-441, FR-451: the packs an engine project can be bound to (any signed-in user). kind=official (default) lists the official packs, ordered by title, each with the pipelines it registers (id and title; never the SDLC pipeline); slug is the packId POST /api/engine-projects takes. kind=user lists nothing until user packs (PR 3). 400 VALIDATION for an unknown kind. */
+        get: operations["ListPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rules/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-520: every check kind and formula function (and list macro) with its parameters, description and an example, from the engine's own metadata (any signed-in user). */
+        get: operations["GetRuleCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/stack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin → Stack catalog (§6): the catalog version, content hash and load status, every load error, and each pack with its stack-packs source, version, content hash and load status. */
+        get: operations["GetAdminStackCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline-gates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-302: gates (default pending) on every project the caller can see, newest first, cursor-paged (limit 1-200, default 50), filterable by pipelineId and gateType. 400 VALIDATION for a bad status, cursor or limit. */
+        get: operations["ListPipelineGateInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/pipeline-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-300: the project's pipeline runs, newest first (project viewer). */
+        get: operations["ListPipelineRuns"];
+        put?: never;
+        /** FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 PROJECT_KIND_MISMATCH (FR-443: the pipeline isn't the project's pack's, or the SDLC pipeline on an engine project), RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths). */
+        post: operations["StartPipelineRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hooks/pipelines/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY, RUN_ALREADY_ACTIVE or PROJECT_KIND_MISMATCH (FR-443: the project no longer runs the pipeline; the delivery is logged rejected); 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB). */
+        post: operations["ReceivePipelineWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1349,126 +1522,6 @@ export interface paths {
         get: operations["GetProjectState"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/engine-projects": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FR-441: create an engine project (any signed-in user; the caller becomes its Owner). source is { type: official, packId } (an official pack's id, e.g. coach) or { type: blank } (a new user pack titled after the project, FR-452); import comes with pack uploads and gives 400 VALIDATION until then. No idea, repository or SDLC run is created. 400 VALIDATION; 404 NOT_FOUND for an unknown official pack. */
-        post: operations["CreateEngineProject"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/packs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** FR-441, FR-451: the packs an engine project can be bound to (any signed-in user). kind=official (default) lists the official packs, ordered by title, each with the pipelines it registers (id and title; never the SDLC pipeline); slug is the packId POST /api/engine-projects takes. kind=user lists nothing until user packs (PR 3). 400 VALIDATION for an unknown kind. */
-        get: operations["ListPacks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/rules/catalogue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** FR-520: every check kind and formula function (and list macro) with its parameters, description and an example, from the engine's own metadata (any signed-in user). */
-        get: operations["GetRuleCatalogue"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/stack": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Admin → Stack catalog (§6): the catalog version, content hash and load status, every load error, and each pack with its stack-packs source, version, content hash and load status. */
-        get: operations["GetAdminStackCatalog"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pipeline-gates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** FR-302: gates (default pending) on every project the caller can see, newest first, cursor-paged (limit 1-200, default 50), filterable by pipelineId and gateType. 400 VALIDATION for a bad status, cursor or limit. */
-        get: operations["ListPipelineGateInbox"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{id}/pipeline-runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** FR-300: the project's pipeline runs, newest first (project viewer). */
-        get: operations["ListPipelineRuns"];
-        put?: never;
-        /** FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 PROJECT_KIND_MISMATCH (FR-443: the pipeline isn't the project's pack's, or the SDLC pipeline on an engine project), RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths). */
-        post: operations["StartPipelineRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hooks/pipelines/{webhookId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY, RUN_ALREADY_ACTIVE or PROJECT_KIND_MISMATCH (FR-443: the project no longer runs the pipeline; the delivery is logged rejected); 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB). */
-        post: operations["ReceivePipelineWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3703,11 +3756,82 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's in-app notification preferences (muted types). Project channels are project settings. */
+        /** The caller's muted notification types: those whose in-app notice is off in the notification rules (FR-591 replaces this list with /api/me/notification-rules). Project channels are project settings. */
         get: operations["GetNotificationPreferences"];
-        /** Replace the caller's muted notification types. Muted types are not added to the caller's notification centre; already created notifications are kept. */
+        /** Replace the caller's muted notification types, mapped onto the notification rules (FR-591): a muted type is off in app and by email; a type no longer muted is on in app again. Already created notifications are kept. Browser session only (403 FORBIDDEN for an API token), like the rules. */
         put: operations["UpdateNotificationPreferences"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notification-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-591: the caller's notification table: every event of §4.142 by group (waiting for you, runs, releases and deployments, connections and account, security), with its default and the caller's choice (in app on or off; email off, now or digest), whether email can reach the caller, the digest hour and the personal channel limit. */
+        get: operations["GetMyNotificationRules"];
+        /** FR-591: replace the caller's notification table. An event left out goes back to its default; only choices that differ from the default are stored. Security events are always on (in app and by email); digest needs the in-app notice on. 400 VALIDATION for a repeated event, a changed Security event or in-app off with digest. Answers the new table. Browser session only (403 FORBIDDEN for an API token). */
+        put: operations["UpdateMyNotificationRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notification-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-592: the caller's personal channels, oldest first, and the limit (5). Secrets are never returned. Browser session only. */
+        get: operations["ListMyNotificationChannels"];
+        put?: never;
+        /** FR-592: add a personal channel (email, slack, teams or webhook) with the events it receives. Addresses are checked as a project channel's: an email address, or https URLs; a webhook needs a signing secret, and a Slack or Teams incoming-webhook URL is sent as secret and stored encrypted. 400 VALIDATION; 409 LIMIT_EXCEEDED for a sixth channel. Browser session only. */
+        post: operations["CreateMyNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notification-channels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** FR-592: remove a personal channel; deliveries still waiting for it are skipped. 404 NOT_FOUND. Browser session only. */
+        delete: operations["DeleteMyNotificationChannel"];
+        options?: never;
+        head?: never;
+        /** FR-592: change a personal channel's address, secret or events; the type stays and omitted fields are kept. 400 VALIDATION; 404 NOT_FOUND. Browser session only. */
+        patch: operations["UpdateMyNotificationChannel"];
+        trace?: never;
+    };
+    "/api/me/notification-channels/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-592: send one test message to a personal channel now. The answer says whether it was sent, and why not. At most 5 a minute per user (429 RATE_LIMITED). 404 NOT_FOUND. Browser session only. */
+        post: operations["TestMyNotificationChannel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5073,6 +5197,19 @@ export interface components {
              *         admin).
              */
             emailVerification?: boolean;
+            /**
+             * @description FR-588 (1.1.0): the auth host's Change password page (`{issuer}account/password`); Settings → Security
+             *         links to it, so no password reaches the web domain.
+             */
+            passwordUrl?: null | string;
+        };
+        /**
+         * @description FR-589: the body of `PUT /api/me/avatar` (multipart/form-data), one part named `file`. It
+         *         describes the contract only: the endpoint reads the form itself.
+         */
+        AvatarUploadForm: {
+            /** @description The picture: JPEG, PNG or WebP, up to 2 MB. */
+            file?: components["schemas"]["IFormFile"];
         };
         /**
          * @description A Bitbucket connection of the caller (FR-134); never a token or the API token's email. `externalUserId` is the
@@ -5833,6 +5970,16 @@ export interface components {
                 [key: string]: string;
             };
             tier: null | components["schemas"]["ToolTier"];
+        };
+        /**
+         * @description FR-592: a new personal channel. As a project channel: `target` is the email address (email) or https URL
+         *     (webhook); `secret` is the webhook's signing secret, or the https incoming-webhook URL of a Slack or Teams channel.
+         */
+        CreatePersonalNotificationChannelRequest: {
+            type: components["schemas"]["NotificationChannelType"];
+            target?: null | string;
+            secret?: null | string;
+            events: components["schemas"]["NotificationRuleEvent"][];
         };
         /** @description FR-336: schedule a pipeline that declares `trigger: { kind: schedule }`. */
         CreatePipelineScheduleRequest: {
@@ -6665,6 +6812,11 @@ export interface components {
         };
         /** @enum {unknown} */
         DriftLevel: "none" | "low" | "moderate" | "severe" | null;
+        /**
+         * @description §4.142, §5 `user_notification_rules.email`: no email, one at once, or a line in the daily digest.
+         * @enum {unknown}
+         */
+        EmailDelivery: "off" | "now" | "digest";
         /**
          * @description FR-441 (1.0.0): where a new engine project's pack comes from.
          * @enum {unknown}
@@ -7853,6 +8005,11 @@ export interface components {
             createdAt: string;
         };
         /**
+         * @description Whether a user can get notification email, or what is missing (§4.142: "its column says what is missing").
+         * @enum {unknown}
+         */
+        NotificationEmailStatus: "ready" | "smtp_not_configured" | "address_not_verified";
+        /**
          * @description Events a notification channel can subscribe to (FR-47, FR-92). Wire values are snake_case and equal the notification
          *     types (`NotificationRules.ChannelTypes`); the personal `connection_invalid` never goes to project channels.
          * @enum {unknown}
@@ -7874,6 +8031,61 @@ export interface components {
          */
         NotificationPreferencesDto: {
             mutedTypes: components["schemas"]["NotificationType"][];
+        };
+        /**
+         * @description FR-591: one event of the caller's notification table: the current choice (`inApp`, `email`: off, now or
+         *     digest), §4.142's default, and `locked` for Security events, which are always on in app and by email.
+         *     `actionable` events ask for a decision (approve or reject, answer, merge): they reach only members with
+         *     `requiredRole` (e.g. `owner`: "Owners only"), on every channel, personal channels included; other events reach
+         *     a personal channel from every project its owner belongs to.
+         */
+        NotificationRuleDto: {
+            event: components["schemas"]["NotificationRuleEvent"];
+            inApp: boolean;
+            email: components["schemas"]["EmailDelivery"];
+            defaultInApp: boolean;
+            defaultEmail: components["schemas"]["EmailDelivery"];
+            locked: boolean;
+            actionable: boolean;
+            requiredRole: null | components["schemas"]["ProjectRole"];
+        };
+        /**
+         * @description FR-591 (1.1.0), §4.142: an event a user sets notification rules for. Wire values are snake_case. Every
+         *     NotificationType is a rule event with the same wire value (NotificationRuleEvent NotificationRuleCatalog.ForType(NotificationType type)),
+         *     so the mutes of 1.0.0 convert one to one; the others name events of §4.142 that later work raises (input needed, tool
+         *     approval, a finished or paused run, a retiring model, a new contract version, a report's outcome, and the Security group).
+         * @enum {unknown}
+         */
+        NotificationRuleEvent: "gate_required" | "gate_reminder" | "gate_overdue" | "artifact_ready" | "stack_profile_ready" | "release_awaiting_merge" | "input_required" | "budget_exceeded" | "tool_approval" | "run_failed" | "tracker_import_failed" | "step_blocked" | "run_finished" | "run_paused_reminder" | "review_completed" | "release_completed" | "release_failed" | "rollback" | "deployment_failed" | "preview_ready" | "database_provisioning_failed" | "database_expiring" | "migration_failed" | "deployment_target_attention" | "connection_invalid" | "llm_binding_cleared" | "git_binding_cleared" | "model_retiring" | "contract_version_published" | "report_outcome" | "password_changed" | "app_connected" | "registration_changed";
+        /**
+         * @description §4.142: the groups of the Settings → Notifications table, in display order.
+         * @enum {unknown}
+         */
+        NotificationRuleGroup: "waiting_for_you" | "runs" | "releases_and_deployments" | "connections_and_account" | "security";
+        /** @description FR-591: a group of the table (waiting_for_you, runs, releases_and_deployments, connections_and_account, security), in display order. */
+        NotificationRuleGroupDto: {
+            group: components["schemas"]["NotificationRuleGroup"];
+            events: components["schemas"]["NotificationRuleDto"][];
+        };
+        /** @description One choice of a rules update. */
+        NotificationRuleInput: {
+            event: components["schemas"]["NotificationRuleEvent"];
+            inApp: boolean;
+            email: components["schemas"]["EmailDelivery"];
+        };
+        /**
+         * @description FR-591, §4.142: the caller's whole notification table, so the page needs no list of its own. `emailStatus` says
+         *     whether email can reach the caller (`ready`) or what is missing (`smtp_not_configured`,
+         *     `address_not_verified`); choices are kept either way. `digestHour` is the local hour of the daily digest (in
+         *     the time zone of the caller's preferences, else UTC). `maxPersonalChannels` is FR-592's limit.
+         */
+        NotificationRulesDto: {
+            groups: components["schemas"]["NotificationRuleGroupDto"][];
+            emailStatus: components["schemas"]["NotificationEmailStatus"];
+            /** Format: int32 */
+            digestHour: number;
+            /** Format: int32 */
+            maxPersonalChannels: number;
         };
         NotificationSettingsDto: {
             channels: components["schemas"]["NotificationChannelDto"][];
@@ -8377,6 +8589,33 @@ export interface components {
             limit: number;
             /** Format: int32 */
             total: number;
+        };
+        /**
+         * @description FR-592: a personal channel. Secrets are never returned, only `hasSecret`. For `email` and `webhook`,
+         *     `target` is the address or URL; for `slack` and `teams`, the incoming-webhook URL is the secret and
+         *     `target` is its masked form (`hooks.slack.com/…`). `events` are the rule events it receives from every
+         *     project the caller belongs to.
+         */
+        PersonalNotificationChannelDto: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["NotificationChannelType"];
+            target: string;
+            hasSecret: boolean;
+            events: components["schemas"]["NotificationRuleEvent"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description FR-592: the outcome of a test message. `error` is a short reason when it wasn't sent (never a URL or secret). */
+        PersonalNotificationChannelTestDto: {
+            sent: boolean;
+            error: null | string;
+        };
+        /** @description FR-592: the caller's personal channels, oldest first, and how many they may have. */
+        PersonalNotificationChannelsDto: {
+            channels: components["schemas"]["PersonalNotificationChannelDto"][];
+            /** Format: int32 */
+            maxChannels: number;
         };
         /**
          * @description The lifecycle phases, in order (§4.1; 0.5.0 §4.27 adds Phase.Analysis first). Stored as snake_case strings, so the
@@ -11018,6 +11257,18 @@ export interface components {
             confirm: boolean;
         };
         /**
+         * @description FR-590: the colour theme a user picks in Settings → Appearance (wire `light`, `dark`,
+         *                 `system`; the values the web app already kept in `tevrin.theme`).
+         * @enum {unknown}
+         */
+        ThemePreference: "system" | "light" | "dark";
+        /**
+         * @description FR-590, FR-570: how much a run's timeline shows (wire `summary`, `detailed`; the values the web app
+         *                 kept in local storage).
+         * @enum {unknown}
+         */
+        TimelineVerbosity: "detailed" | "summary";
+        /**
          * @description A repository tool call made during an agent run (FR-71): the tool name, its arguments as given by the model, the bytes
          *     returned and whether the result was cut to the tool's limit. `error` is the code of a refused call
          *     (`UNSAFE_PATH`, `TOOL_LIMIT`, `NOT_FOUND`, …), else `null`.
@@ -11159,10 +11410,16 @@ export interface components {
             clientId: string;
             clientSecret?: null | string;
         };
-        /** @description FR-177: `PATCH /api/auth/me`. `commitCreditOptOut` is required (else 400 `VALIDATION`). */
+        /**
+         * @description FR-177, FR-587 (1.1.0): `PATCH /api/auth/me` changes what is given: `name` (trimmed, 1–80 characters, no
+         *     control characters) and `commitCreditOptOut`. Neither given is 400 `VALIDATION`. The email can't be changed
+         *     (D-1.1.0-21).
+         */
         UpdateCurrentUserRequest: {
             /** @description `true`: commit credit skips this person, and moves on to the next one (§4.25). */
             commitCreditOptOut?: null | boolean;
+            /** @description FR-587: the display name. */
+            name?: null | string;
         };
         /**
          * @description FR-472: change an app's details. An omitted (`null`) field is unchanged; an empty description or website
@@ -11242,6 +11499,10 @@ export interface components {
         /** @description Replaces the caller's muted notification types. An empty list mutes nothing. */
         UpdateNotificationPreferencesRequest: {
             mutedTypes: components["schemas"]["NotificationType"][];
+        };
+        /** @description FR-591: replaces the caller's table. An event left out goes back to its default; Security events only accept their default. */
+        UpdateNotificationRulesRequest: {
+            rules: components["schemas"]["NotificationRuleInput"][];
         };
         /** @description Replaces the project's notification channels (FR-47). */
         UpdateNotificationSettingsRequest: {
@@ -11336,6 +11597,16 @@ export interface components {
             /** Format: uint32 */
             version: number;
         };
+        /**
+         * @description FR-592: a change to a personal channel; the type stays. Omitted fields are kept: `target`, the saved secret
+         *     (unless `secret` or `clearSecret` is sent) and `events`.
+         */
+        UpdatePersonalNotificationChannelRequest: {
+            target?: null | string;
+            secret?: null | string;
+            clearSecret?: boolean;
+            events?: null | components["schemas"]["NotificationRuleEvent"][];
+        };
         /** @description FR-336: pause or resume a schedule, or change its cron, timezone or inputs (omitted fields keep their value). */
         UpdatePipelineScheduleRequest: {
             paused?: null | boolean;
@@ -11385,7 +11656,20 @@ export interface components {
             /** Format: uint32 */
             version: number;
         };
-        /** @description The signed-in user (or a user, for admins). */
+        /**
+         * @description FR-590: `PUT /api/me/preferences` replaces all three. `theme` and `timelineVerbosity` are
+         *         required; `timeZone` is an IANA id, and null or empty clears it.
+         */
+        UpdateUserPreferencesRequest: {
+            theme?: null | components["schemas"]["ThemePreference"];
+            timelineVerbosity?: null | components["schemas"]["TimelineVerbosity"];
+            timeZone?: null | string;
+        };
+        /**
+         * @description The signed-in user (or a user, for admins). FR-589 (1.1.0): `avatarUrl` is the uploaded picture
+         *         (`/api/avatars/{hash}`), else `null` (the UI shows initials). A Git host's picture URL, which the
+         *         web app's CSP (`img-src 'self'`) never let load, is no longer given.
+         */
         UserDto: {
             /** Format: uuid */
             id: string;
@@ -11401,6 +11685,14 @@ export interface components {
              *         or marked by an admin). Only verified emails match a private pack's invite (§4.108).
              */
             emailVerified?: boolean;
+            /** @description FR-589 (1.1.0): the user uploaded a picture (Settings → Profile offers "Remove"). */
+            avatarUploaded?: boolean;
+            /**
+             * @description FR-588 (1.1.0): the account has a password. Settings → Security offers "Change password" when it has one and
+             *         "Set a password" when it signs in only through a Git host; both open the auth host's `/account/password`
+             *         (string? AuthProvidersDto.PasswordUrl).
+             */
+            hasPassword?: boolean;
         };
         /**
          * @description FR-454: an artefact template's format. UserPackArtifactFormat.Text is new in 1.0.0 (the engine's own artefacts are
@@ -11485,6 +11777,18 @@ export interface components {
          * @enum {unknown}
          */
         UserPackRuleType: "check" | "compute" | "fetch";
+        /**
+         * @description FR-590 (1.1.0): the signed-in user's preferences (defaults when none were saved). `updatedAt` is when they were
+         *     last saved, or `null` when the user never saved any, so a client can tell "never saved" (keep a
+         *     choice made in this browser) from "saved as the default".
+         */
+        UserPreferencesDto: {
+            theme: components["schemas"]["ThemePreference"];
+            timelineVerbosity: components["schemas"]["TimelineVerbosity"];
+            timeZone: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
         /**
          * @description FR-460: what to validate instead of the saved pipeline (an unsaved edit): `canvas` (canvas mode) or
          *         `yaml` (yaml mode). With neither, the saved pipeline is validated.
@@ -11971,6 +12275,608 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UploadMyAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["AvatarUploadForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteMyAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreferencesDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateMyPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserPreferencesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreferencesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateEngineProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEngineProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPacks: {
+        parameters: {
+            query?: {
+                kind?: "user" | "official";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackSummaryDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRuleCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleCatalogueDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAdminStackCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStackCatalogDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPipelineGateInbox: {
+        parameters: {
+            query?: {
+                status?: string;
+                pipelineId?: string;
+                gateType?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineGateInboxPageDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPipelineRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineRunDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartPipelineRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["StartPipelineRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineRunDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReceivePipelineWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JsonElement"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineWebhookAcceptedDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16836,381 +17742,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    CreateEngineProject: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateEngineProjectRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ListPacks: {
-        parameters: {
-            query?: {
-                kind?: "user" | "official";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PackSummaryDto"][];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetRuleCatalogue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RuleCatalogueDto"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetAdminStackCatalog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminStackCatalogDto"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ListPipelineGateInbox: {
-        parameters: {
-            query?: {
-                status?: string;
-                pipelineId?: string;
-                gateType?: string;
-                cursor?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PipelineGateInboxPageDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ListPipelineRuns: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PipelineRunDto"][];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    StartPipelineRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": null | components["schemas"]["StartPipelineRunRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PipelineRunDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ReceivePipelineWebhook: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                webhookId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JsonElement"];
-            };
-        };
-        responses: {
-            /** @description Accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PipelineWebhookAcceptedDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Payload Too Large */
-            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27913,6 +28444,360 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMyNotificationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationRulesDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateMyNotificationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationRulesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMyNotificationChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotificationChannelsDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateMyNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePersonalNotificationChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotificationChannelDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteMyNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateMyNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePersonalNotificationChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotificationChannelDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    TestMyNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalNotificationChannelTestDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

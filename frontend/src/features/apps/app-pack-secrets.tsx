@@ -10,9 +10,9 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import { TextField } from '../../components/ui/text-field'
 import { errorMessage, isApiError } from '../../lib/errors'
 import { keyedElement } from '../../lib/focus-target'
-import { formatDateTime } from '../../lib/format'
 import { useRemoveAppPackSecret, useSaveAppPackSecret, type AppPackSecret } from './access-api'
 import { newHosts, SECRET_VALUE_MAX, SECRET_VALUE_MIN, secretStateLabel, secretStateTones, secretValueProblem } from './access-model'
+import { DateTime } from '../../components/shared/date-time'
 
 const providerCopy: Record<'either' | 'consumer', string> = {
   consumer: 'Required: your app must give its own value. Runs are refused until it is set.',
@@ -101,7 +101,7 @@ function SecretValueForm({
     <form
       noValidate
       aria-label={`Value of ${secret.name}`}
-      className="flex flex-col gap-3 rounded-lg border border-border p-3"
+      className="flex flex-col gap-3 rounded-md border border-border p-3"
       onSubmit={(e) => {
         e.preventDefault()
         void submit()
@@ -214,7 +214,7 @@ function SecretRow({
         {secret.updatedAt && (
           <>
             {' '}
-            Saved <time dateTime={secret.updatedAt}>{formatDateTime(secret.updatedAt)}</time>.
+            Saved <DateTime iso={secret.updatedAt} />.
           </>
         )}
       </p>
@@ -296,7 +296,7 @@ export function GrantSecrets({
     body = <p className="text-sm text-muted-foreground">It needs no values from you: the publisher provides its secrets.</p>
   } else {
     body = (
-      <ul ref={container} aria-label={`Secrets of ${title}`} className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
+      <ul ref={container} aria-label={`Secrets of ${title}`} className="flex flex-col divide-y divide-border/60 rounded-xl border border-border">
         {secrets.data.map((s) => (
           <SecretRow key={s.name} appId={appId} slug={slug} secret={s} onRemove={setRemoving} />
         ))}

@@ -33,7 +33,7 @@ public sealed class SignInTicketStore(TevrinDbContext db, TimeProvider time)
             Idp = idp,
             ProviderKey = providerKey,
             BindingHash = bindingHash,
-            ReturnUrl = SignInTicketRules.IsAuthorizeReturnUrl(returnUrl) ? returnUrl! : string.Empty,
+            ReturnUrl = SignInTicketRules.IsReturnUrl(returnUrl) ? returnUrl! : string.Empty,
             CreatedAt = now,
             ExpiresAt = SignInTicketRules.ExpiresAt(now),
         });

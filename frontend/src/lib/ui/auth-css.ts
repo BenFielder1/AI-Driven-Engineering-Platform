@@ -10,7 +10,7 @@
  *
  * Imports use the `.ts` extension: scripts/brand-assets.ts runs this with Node's type stripping.
  */
-import { FONT_FAMILIES, LABEL_TYPE, RADIUS, tokens, type ThemeName, type TokenName } from './tokens.ts'
+import { FONT_FAMILIES, LABEL_TYPE, RADIUS, RADIUS_SCALE, radiusCss, tokens, type RadiusStep, type ThemeName, type TokenName } from './tokens.ts'
 
 /** The tokens auth.css declares, as `--name` custom properties. */
 const AUTH_TOKENS: readonly TokenName[] = [
@@ -26,6 +26,9 @@ const AUTH_TOKENS: readonly TokenName[] = [
   'ring',
   'destructive',
 ]
+
+/** FR-583: §7.2's scale as `--radius-sm` … `--radius-2xl`, the same steps as the app's `rounded-*`. */
+const radiusScale = (Object.keys(RADIUS_SCALE) as RadiusStep[]).map((step) => `  --radius-${step}: ${radiusCss(step)};`).join('\n')
 
 const declarations = (theme: ThemeName, indent: string) =>
   AUTH_TOKENS.map((name) => `${indent}--${name}: ${tokens[theme][name]};`).join('\n')
@@ -45,6 +48,7 @@ export function authCss(): string {
 ${declarations('light', '  ')}
   --primary-hover: color-mix(in oklch, var(--primary) 85%, var(--foreground));
   --radius: ${RADIUS};
+${radiusScale}
   --font-sans: ${FONT_FAMILIES.sans};
   --font-mono: ${FONT_FAMILIES.mono};
 }
@@ -97,7 +101,7 @@ a:hover {
   top: -3rem;
   z-index: 10;
   padding: 0.5rem 0.75rem;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-lg);
   background: var(--primary);
   color: var(--primary-foreground);
   font-weight: 600;
@@ -123,7 +127,7 @@ a:hover {
   max-width: 24rem;
   padding: 2rem 1.5rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-xl);
   background: var(--card);
 }
 
@@ -199,7 +203,7 @@ input[type='password'] {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--field-border);
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-lg);
   background: var(--background);
   color: var(--foreground);
   font: inherit;
@@ -230,7 +234,7 @@ input[aria-invalid='true'] {
   margin: 0 0 1rem;
   padding: 0.75rem;
   border: 1px solid var(--destructive);
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-lg);
 }
 
 .button-primary,
@@ -239,7 +243,7 @@ input[aria-invalid='true'] {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.625rem 1rem;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-lg);
   font: inherit;
   font-weight: 600;
   text-align: center;

@@ -6,12 +6,9 @@ import { buttonClasses } from '../../../components/ui/button-classes'
 import { Link } from '../../../lib/navigation'
 import { cn } from '../../../lib/utils'
 import { useMarketingSignedIn } from '../marketing-session'
-import { headerLinks } from '../content/site-nav'
+import { headerGroups, pricingLink, type NavGroup } from '../content/site-nav'
+import { NavDisclosure, navLinkClass } from './marketing-nav-menu'
 import { SiteLink } from './site-link'
-
-// FR-555: nav labels use the label style (Geist Mono, uppercase, text-xs, +0.04em).
-const navLinkClass =
-  'label inline-flex min-h-10 items-center rounded-lg px-2.5 text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground'
 
 // The menu sheet (Radix dialog) loads on first use, outside `/`'s first-load JS (SPEC §8).
 const loadMenuSheet = () => import('./marketing-menu-sheet')
@@ -39,14 +36,15 @@ function AuthButtons({ signedIn, onNavigate, stacked = false }: { signedIn: bool
 }
 
 /**
- * FR-210, FR-546: the sticky, translucent marketing header: the small mark (FR-552, at 24 px), Engine, Build, Marketplace,
- * Developers, Pricing and Docs ↗, then Sign in and Get started. No repository link (FR-545). From `lg` up the links sit
- * inline, so the six labels fit; below it a menu button opens a sheet with the same links (Radix dialog: focus trapped,
- * Escape closes, focus returns to the button), loaded on first use.
+ * FR-210, FR-546, FR-585: the sticky, translucent marketing header: the small mark (FR-552, at 24 px), the Product,
+ * Developers and Resources groups (disclosure panels, one open at a time) and Pricing, then Sign in and Get started. No
+ * repository link (FR-545). From `lg` up the groups sit inline; below it a menu button opens a sheet with the same groups
+ * as accordions (Radix dialog: focus trapped, Escape closes, focus returns to the button), loaded on first use.
  */
 export function MarketingHeader() {
   const signedIn = useMarketingSignedIn()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [openGroup, setOpenGroup] = useState<NavGroup['id'] | null>(null)
   // Mounted from the first open on, so the sheet can animate out and later opens are instant.
   const [menuUsed, setMenuUsed] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -67,11 +65,20 @@ export function MarketingHeader() {
         </Link>
         <nav aria-label="Primary" className="hidden lg:block">
           <ul className="flex items-center gap-0.5">
-            {headerLinks.map((link) => (
-              <li key={link.label}>
-                <SiteLink link={link} className={navLinkClass} />
+            {headerGroups.map((group) => (
+              <li key={group.id}>
+                <NavDisclosure
+                  group={group}
+                  open={openGroup === group.id}
+                  onOpenChange={(open) => {
+                    setOpenGroup(open ? group.id : null)
+                  }}
+                />
               </li>
             ))}
+            <li>
+              <SiteLink link={pricingLink} className={navLinkClass} />
+            </li>
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
@@ -94,20 +101,12 @@ export function MarketingHeader() {
           </button>
           {menuUsed && (
             <Suspense fallback={null}>
-              <MarketingMenuSheet open={menuOpen} onOpenChange={setMenuOpen} triggerRef={menuButton}>
-                <nav aria-label="Menu">
-                  <ul className="flex flex-col gap-1">
-                    {headerLinks.map((link) => (
-                      <li key={link.label}>
-                        <SiteLink link={link} onNavigate={close} className={cn(navLinkClass, 'w-full')} />
-                      </li>
-                    ))}
-                  </ul>
-                </nav>
-                <div className="mt-2 flex flex-col gap-2 border-t border-border pt-4">
-                  <AuthButtons signedIn={signedIn} onNavigate={close} stacked />
-                </div>
-              </MarketingMenuSheet>
+              <MarketingMenuSheet
+                open={menuOpen}
+                onOpenChange={setMenuOpen}
+                triggerRef={menuButton}
+                actions={<AuthButtons signedIn={signedIn} onNavigate={close} stacked />}
+              />
             </Suspense>
           )}
         </div>

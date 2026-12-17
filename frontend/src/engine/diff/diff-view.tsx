@@ -92,11 +92,11 @@ export function DiffView({ diff }: { diff: LineDiff }) {
   const to = `v${String(diff.to)}`
 
   if (added === 0 && removed === 0) {
-    return <p className="rounded-lg border border-border/60 p-3 text-sm">No differences between {from} and {to}.</p>
+    return <p className="rounded-md border border-border/60 p-3 text-sm">No differences between {from} and {to}.</p>
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border/60">
+    <div className="overflow-x-auto rounded-xl border border-border/60">
       <table className="w-full min-w-[36rem] table-fixed border-collapse font-mono text-sm">
         <caption className="border-b border-border px-3 py-2 text-left font-sans text-sm">
           Changes from {from} to {to}: {plural(added, 'line')} added, {plural(removed, 'line')} removed

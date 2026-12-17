@@ -3,9 +3,9 @@ import type { ReactNode } from 'react'
 import { panelClass } from '../../components/shared/panel-class'
 import { cn } from '../../lib/utils'
 import { releaseVersionStatusLabels } from '../projects/labels'
-import { formatDateTime } from '../../lib/format'
 import { legacyPresetLabel } from '../stack/legacy-preset'
 import type { ReleaseVersion } from './versions-api'
+import { DateTime } from '../../components/shared/date-time'
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -51,11 +51,11 @@ export function VersionSummary({ version, className }: { version: ReleaseVersion
         )}
         {version.startedBy && <Row term="Started by">{version.startedBy.name}</Row>}
         <Row term="Started">
-          <time dateTime={version.createdAt}>{formatDateTime(version.createdAt)}</time>
+          <DateTime iso={version.createdAt} />
         </Row>
         {version.releasedAt && (
           <Row term="Released">
-            <time dateTime={version.releasedAt}>{formatDateTime(version.releasedAt)}</time>
+            <DateTime iso={version.releasedAt} />
           </Row>
         )}
       </dl>

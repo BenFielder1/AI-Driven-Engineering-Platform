@@ -6,11 +6,13 @@ import { SkipLink } from '../../components/shared/skip-link'
 import { ThemeSelector } from '../../components/ui/theme-selector'
 import { cn } from '../../lib/utils'
 import type { User } from '../auth/auth-api'
+import { PreferenceSync } from '../settings/preference-sync'
 import { Header } from './header'
 import { HeaderActionSlotProvider } from './header-actions'
 import { HealthIndicator } from './health-indicator'
 import { MobileDrawer } from './mobile-drawer'
 import { Sidebar } from './sidebar'
+import { NavGroupsContext, useNavGroups } from './use-nav-groups'
 import { useShellNav } from './use-shell-nav'
 import { useSidebarPreference, type SidebarMode } from './use-sidebar-preference'
 
@@ -53,6 +55,8 @@ const contentPadding: Record<SidebarMode, string> = {
 export function AppShell({ user, children }: { user: User; children: ReactNode }) {
   const nav = useShellNav(user)
   const sidebar = useSidebarPreference()
+  // FR-584: which nav groups are open, shared by the sidebar and the drawer.
+  const navGroups = useNavGroups(nav.pathname)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   // FR-209: where focus was when the palette opened (the search button, or the page for ⌘K), restored on close when
@@ -114,38 +118,42 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
   }
 
   return (
-    <div className="relative isolate min-h-dvh overflow-x-clip">
-      <SkipLink />
-      <Sidebar
-        user={user}
-        nav={nav}
-        mode={sidebar.mode}
-        expanded={sidebar.expanded}
-        onToggle={sidebar.toggle}
-        onOpenPalette={openPalette}
-      />
-      <div className={cn('flex min-h-dvh min-w-0 flex-col', contentPadding[sidebar.mode])}>
-        <Header
+    <NavGroupsContext value={navGroups}>
+      <div className="relative isolate min-h-dvh overflow-x-clip">
+        <SkipLink />
+        {/* FR-590: the account's theme, timeline verbosity and time zone win over this browser's cached copy. */}
+        <PreferenceSync />
+        <Sidebar
+          user={user}
           nav={nav}
-          actionSlotRef={setActionSlot}
-          onOpenDrawer={() => {
-            setDrawerOpen(true)
-          }}
+          mode={sidebar.mode}
+          expanded={sidebar.expanded}
+          onToggle={sidebar.toggle}
           onOpenPalette={openPalette}
         />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8">
-          <HeaderActionSlotProvider element={actionSlot}>{children}</HeaderActionSlotProvider>
-        </main>
-        <footer className="border-t border-border">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted-foreground sm:px-6 lg:px-8">
-            <span>Tevrin</span>
-            <HealthIndicator />
-          </div>
-        </footer>
+        <div className={cn('flex min-h-dvh min-w-0 flex-col', contentPadding[sidebar.mode])}>
+          <Header
+            nav={nav}
+            actionSlotRef={setActionSlot}
+            onOpenDrawer={() => {
+              setDrawerOpen(true)
+            }}
+            onOpenPalette={openPalette}
+          />
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8">
+            <HeaderActionSlotProvider element={actionSlot}>{children}</HeaderActionSlotProvider>
+          </main>
+          <footer className="border-t border-border">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted-foreground sm:px-6 lg:px-8">
+              <span>Tevrin</span>
+              <HealthIndicator />
+            </div>
+          </footer>
+        </div>
+        <MobileDrawer open={drawerOpen} onOpenChange={setDrawerOpen} user={user} nav={nav} onOpenPalette={openPalette} />
+        {paletteMounted && <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} nav={nav} />}
       </div>
-      <MobileDrawer open={drawerOpen} onOpenChange={setDrawerOpen} user={user} nav={nav} onOpenPalette={openPalette} />
-      {paletteMounted && <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} nav={nav} />}
-    </div>
+    </NavGroupsContext>
   )
 }
 

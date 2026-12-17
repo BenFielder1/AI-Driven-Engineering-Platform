@@ -92,7 +92,7 @@ export function AdminStackCatalogPanel() {
           </ul>
         )}
         {/* Scrollable at narrow widths, so it is focusable for keyboard scrolling (WCAG 2.1.1). */}
-        <div tabIndex={0} role="region" aria-label="Stack catalog packs" className="overflow-x-auto rounded focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+        <div tabIndex={0} role="region" aria-label="Stack catalog packs" className="overflow-x-auto rounded-xl focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
           <table className="w-full min-w-[40rem] text-sm">
             <caption className="sr-only">Stack packs</caption>
             <thead>

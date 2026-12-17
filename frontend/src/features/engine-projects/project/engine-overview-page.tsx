@@ -18,6 +18,7 @@ import { useDocumentTitle } from '../../../lib/use-document-title'
 import { UserPackCard } from '../../pack-builder/pack-summary'
 import { engineRoutes, isOfficialPack, isUserPack, useEngineProject } from './engine-project-access'
 import { LATEST_RUNS, nextStep } from './next-step'
+import { DateTime } from '../../../components/shared/date-time'
 
 function RunLink({ projectId, run, children }: { projectId: string; run: PipelineRun; children: ReactNode }) {
   return (
@@ -132,7 +133,7 @@ function LatestRuns({ runs }: { runs: readonly PipelineRun[] }) {
               {/* FR-565: "Waiting for you" when the viewer's role can act on what the run waits for. */}
               <RunStatusBadge status={run.status} canAct={listRunCanAct(run.status, access)} />
               <span className="text-muted-foreground">
-                started <time dateTime={run.startedAt}>{formatDateTime(run.startedAt)}</time>
+                started <DateTime iso={run.startedAt} />
               </span>
             </li>
           ))}

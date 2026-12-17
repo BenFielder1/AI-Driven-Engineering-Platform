@@ -108,7 +108,7 @@ export function UnsavedCopy({ text }: { text: string | null }) {
     return null
   }
   return (
-    <details className="rounded-lg border border-border p-3 text-sm">
+    <details className="rounded-md border border-border p-3 text-sm">
       <summary className="cursor-pointer font-medium">Your unsaved changes</summary>
       <pre className="mt-2 max-h-80 overflow-auto font-mono text-xs break-words whitespace-pre-wrap">{text}</pre>
     </details>

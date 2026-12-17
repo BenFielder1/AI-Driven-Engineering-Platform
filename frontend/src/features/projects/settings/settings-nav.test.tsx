@@ -24,7 +24,7 @@ describe('Settings secondary nav (SPEC §7.2)', () => {
       'Notifications',
       'Danger zone',
     ])
-    expect(screen.getByRole('link', { name: 'General', current: 'page' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'General', current: true })).toBeInTheDocument()
   })
 
   it('FR53_settings_nav: a 0.1.0 ?tab= link lands on its section, and the links are sub-routes', async () => {
@@ -35,13 +35,13 @@ describe('Settings secondary nav (SPEC §7.2)', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/build/${project.id}/settings/git`)
     })
-    expect(await screen.findByRole('link', { name: 'Git', current: 'page' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Git', current: true })).toBeInTheDocument()
 
     await userEvent.setup().click(screen.getByRole('link', { name: 'Members' }))
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/build/${project.id}/settings/members`)
     })
-    expect(screen.getByRole('link', { name: 'Members', current: 'page' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Members', current: true })).toBeInTheDocument()
   })
 
   it('FR53_settings_nav: an unknown section falls back to General', async () => {

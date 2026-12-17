@@ -16,20 +16,16 @@ function HomeLogo({ className }: { className?: string }) {
 }
 
 /**
- * /login and /register (FR-223, FR-538): a centred card on a subtle brand glow (decorative, behind the card): the logo
- * (→ `/`), the page title (h1) and the content (the redirect status, a sign-in error, or a Git-host link to confirm).
+ * /login and /register (FR-223, FR-538): a centred card with a hairline border and no shadow (FR-583, §7.2: no glow, no
+ * decorative indigo): the logo (→ `/`), the page title (h1) and the content (the redirect status, a sign-in error, or a
+ * Git-host link to confirm).
  */
 export function AuthCard({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   useDocumentTitle(title)
   return (
-    <div className="relative isolate flex min-h-[calc(100dvh-4rem)] items-center justify-center overflow-hidden px-4 py-10">
-      <div
-        aria-hidden="true"
-        data-testid="auth-glow"
-        className="bg-signal pointer-events-none absolute top-1/2 left-1/2 -z-10 size-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-15 blur-3xl"
-      />
-      <div className="relative w-full max-w-md">
-        <div className={cn(panelClass, 'p-6 shadow-lg sm:p-8')}>
+    <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md">
+        <div className={cn(panelClass, 'p-6 sm:p-8')}>
           <div className="mb-6 flex flex-col items-center gap-4 text-center">
             <HomeLogo />
             <div>

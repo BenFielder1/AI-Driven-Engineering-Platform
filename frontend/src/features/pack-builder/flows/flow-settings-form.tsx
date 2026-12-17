@@ -77,7 +77,7 @@ function Conversation({ settings: s, onChange, agents, readOnly }: FormProps) {
     <>
       <Rows>
         {s.participants.map((p, i) => (
-          <li key={i} className="grid gap-2 rounded-lg border border-border p-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+          <li key={i} className="grid gap-2 rounded-md border border-border p-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
             <AgentSelect label={`Participant ${String(i + 1)}`} value={p.agent} agents={agents} readOnly={readOnly} onChange={(agent) => { onChange({ ...s, participants: s.participants.map((x, j) => (j === i ? { ...x, agent } : x)) }) }} />
             <TextField label={`Role of participant ${String(i + 1)}`} value={p.role} readOnly={readOnly} onChange={(e) => { onChange({ ...s, participants: s.participants.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)) }) }} />
             {!readOnly && s.participants.length > flowLimits.participants[0] && (
@@ -116,7 +116,7 @@ function Debate({ settings: s, onChange, agents, readOnly }: FormProps) {
     <>
       <Rows>
         {s.branches.map((b, i) => (
-          <li key={i} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+          <li key={i} className="flex flex-col gap-2 rounded-md border border-border p-3">
             <TextField label={`Name of side ${String(i + 1)}`} value={b.name} readOnly={readOnly} onChange={(e) => { onChange({ ...s, branches: s.branches.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }) }} />
             <AgentChecks legend={`Agents of side ${String(i + 1)}, in order`} chosen={b.agents} agents={agents} readOnly={readOnly} onChange={(next) => { onChange({ ...s, branches: s.branches.map((x, j) => (j === i ? { ...x, agents: next } : x)) }) }} />
             {!readOnly && s.branches.length > flowLimits.branches[0] && (

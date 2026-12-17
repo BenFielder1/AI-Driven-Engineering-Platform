@@ -12,6 +12,9 @@ public enum AccountAction
 
     /// <summary>FR-537, §4.125: an unknown sign-in ticket at <c>/account/external</c> (10 a minute per IP).</summary>
     UnknownTicket,
+
+    /// <summary>FR-588 (1.1.0): a post of <c>/account/password</c> (the sign-in limit per IP).</summary>
+    PasswordChange,
 }
 
 /// <summary>
@@ -31,7 +34,7 @@ public sealed class AccountRateLimiter : IDisposable
             RateLimitPartition.GetFixedWindowLimiter(key, k => AuthRateLimits.WindowOptions(
                 k.Item1 switch
                 {
-                    AccountAction.SignIn => settings.SignInPerIpPerMinute,
+                    AccountAction.SignIn or AccountAction.PasswordChange => settings.SignInPerIpPerMinute,
                     AccountAction.UnknownTicket => settings.UnknownTicketPerIpPerMinute,
                     _ => settings.AccountRegisterPerIpPerMinute,
                 },

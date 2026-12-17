@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Tevrin.Api.Errors;
 using Tevrin.Api.Features.Auth;
+using Tevrin.Infrastructure.Accounts;
 using Tevrin.Infrastructure.Persistence.Identity;
 using Tevrin.Platform.Accounts;
 
@@ -82,6 +83,7 @@ public static partial class TestingSignIn
         TevrinAccounts accounts,
         AccountService session,
         HttpContext http,
+        IAvatarStore avatars,
         ILoggerFactory loggers,
         CancellationToken cancellationToken)
     {
@@ -89,7 +91,7 @@ public static partial class TestingSignIn
         if (await users.FindByEmailAsync(email) is { } existing)
         {
             await session.SignInAsync(http, existing);
-            return TypedResults.Ok(UserDto.From(existing));
+            return TypedResults.Ok(UserDto.From(existing, await avatars.FindHashAsync(existing.Id, cancellationToken)));
         }
 
         var result = await accounts.RegisterAsync(email, string.IsNullOrWhiteSpace(request.Name) ? "Test User" : request.Name, request.Password ?? DefaultPassword, cancellationToken);

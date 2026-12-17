@@ -37,7 +37,22 @@ describe('FR-53: app shell', () => {
     expect(within(nav).getByRole('link', { name: 'Build projects' })).toHaveAttribute('aria-current', 'page')
     // FR-206: Home leads the Workspace items, and the logo goes Home (FR-207).
     // FR529_nav_order: Engine projects, then Build projects (FR-527).
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Home', 'Engine projects', 'Build projects', 'Marketplace', 'Apps', 'Notifications', 'Gates', 'Connections'])
+    // FR584_groups, FR-586: the Settings group links to the Settings pages.
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'Home',
+      'Engine projects',
+      'Build projects',
+      'Marketplace',
+      'Apps',
+      'Notifications',
+      'Gates',
+      'Profile',
+      'Security',
+      'Appearance',
+      'Notification settings',
+      'Connections',
+      'API tokens',
+    ])
     // FR527_document_title: the tab reads "Build projects · Tevrin".
     expect(document.title).toBe('Build projects · Tevrin')
     expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/home')
@@ -45,7 +60,9 @@ describe('FR-53: app shell', () => {
     // FR-206: the page's primary action sits in the header's slot.
     expect(within(screen.getByTestId('app-header')).getByRole('link', { name: 'New build project' })).toHaveAttribute('href', '/build/new')
     expect(within(nav).getByRole('link', { name: 'Notifications' })).not.toHaveAttribute('aria-current')
-    expect(within(nav).getByRole('link', { name: 'Connections' })).toHaveAttribute('href', '/connections')
+    // FR-586, FR-591: the settings page has its own name in the sidebar, so no two links share one.
+    expect(within(nav).getByRole('link', { name: 'Notification settings' })).toHaveAttribute('href', '/settings/notifications')
+    expect(within(nav).getByRole('link', { name: 'Connections' })).toHaveAttribute('href', '/settings/connections')
     expect(within(nav).queryByRole('list', { name: 'Admin' })).not.toBeInTheDocument()
 
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' })
@@ -73,8 +90,9 @@ describe('FR-53: app shell', () => {
     expect(within(crumbs).getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin')
     expect(within(crumbs).getByText('Users')).toHaveAttribute('aria-current', 'page')
 
+    // FR-595: the system role left the user menu, even for an admin.
     const menu = await openUserMenu(user)
-    expect(within(menu).getByText('Role: Admin')).toBeInTheDocument()
+    expect(within(menu).queryByText(/Role:/)).not.toBeInTheDocument()
   })
 
   it('FR-3: /admin shows a forbidden state to non-admins', async () => {
@@ -84,9 +102,9 @@ describe('FR-53: app shell', () => {
     expect(await screen.findByRole('heading', { level: 1, name: "You don't have access to this page" })).toBeInTheDocument()
   })
 
-  it('FR53_shell: /connections shows GitHub and Vercel as not connected (FR-78 lists LLM keys above them)', async () => {
+  it('FR53_shell: Settings → Connections shows GitHub and Vercel as not connected (FR-78 lists LLM keys above them)', async () => {
     signInAs()
-    await renderRoute('/connections')
+    await renderRoute('/settings/connections')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Connections' })).toBeInTheDocument()
     expect(await within(screen.getByRole('region', { name: 'GitHub' })).findByTestId('empty-state')).toHaveAttribute(
@@ -234,7 +252,7 @@ describe('FR-53: app shell', () => {
     await user.click(screen.getByRole('button', { name: 'Open navigation' }))
     await screen.findByTestId('mobile-drawer')
     // Navigation that doesn't go through the drawer's own links (the user menu, Back/Forward, a programmatic redirect).
-    await router.navigate({ to: '/account' })
+    await router.navigate({ to: '/settings/profile' })
     await waitFor(() => {
       expect(screen.queryByTestId('mobile-drawer')).not.toBeInTheDocument()
     })
@@ -252,14 +270,14 @@ describe('FR-53: app shell', () => {
 
   it('FR-1, FR536_sign_out: Sign out ends the session, clears cached data and goes to the auth host end-session URL', async () => {
     signInAs()
-    const { queryClient, router } = await renderRoute('/account')
+    const { queryClient, router } = await renderRoute('/settings/tokens')
     const user = userEvent.setup()
-    await screen.findByRole('heading', { level: 1, name: 'Account' })
+    await screen.findByRole('heading', { level: 1, name: 'API tokens' })
     expect(queryClient.getQueryData(['me', 'tokens', 'list'])).toBeDefined()
 
     const menu = await openUserMenu(user)
-    expect(within(menu).getByRole('menuitem', { name: /Account/ })).toHaveAttribute('href', '/account')
-    expect(within(menu).getByRole('menuitem', { name: /Connections/ })).toHaveAttribute('href', '/connections')
+    expect(within(menu).getByRole('menuitem', { name: /Settings/ })).toHaveAttribute('href', '/settings/profile')
+    expect(within(menu).getByRole('menuitem', { name: /Connections/ })).toHaveAttribute('href', '/settings/connections')
     // FR-206: Docs opens the docs site in a new tab.
     const docs = within(menu).getByRole('menuitem', { name: /^Docs/ })
     expect(docs).toHaveAttribute('href', DOCS_URL)
@@ -270,7 +288,7 @@ describe('FR-53: app shell', () => {
     await waitFor(() => {
       expect(fullPageNavigations()).toEqual([END_SESSION_URL])
     })
-    expect(router.state.location.pathname).toBe('/account')
+    expect(router.state.location.pathname).toBe('/settings/tokens')
     expect(authDb.currentUserId).toBeNull()
     expect(queryClient.getQueryData(['me', 'tokens', 'list'])).toBeUndefined()
     expect(queryClient.getQueryData(authKeys.me())).toBeNull()
@@ -279,9 +297,9 @@ describe('FR-53: app shell', () => {
   it('FR536_sign_out_ended: when the session had already ended (401), Sign out goes to the marketing home', async () => {
     signInAs()
     server.use(http.post('*/api/auth/logout', () => HttpResponse.json({ errorCode: 'UNAUTHENTICATED' }, { status: 401 })))
-    const { router } = await renderRoute('/account')
+    const { router } = await renderRoute('/settings/profile')
     const user = userEvent.setup()
-    await screen.findByRole('heading', { level: 1, name: 'Account' })
+    await screen.findByRole('heading', { level: 1, name: 'Profile' })
 
     const menu = await openUserMenu(user)
     await user.click(within(menu).getByRole('menuitem', { name: /Sign out/ }))
@@ -318,10 +336,10 @@ describe('FR-53: app shell', () => {
       const user = userEvent.setup()
       await screen.findByRole('heading', { level: 1, name: 'Build projects' })
 
-      // Choosing Account closes the menu at once (no exit animation left over the page), so the next click opens it.
+      // Choosing Settings closes the menu at once (no exit animation left over the page), so the next click opens it.
       const menu = await openUserMenu(user)
-      await user.click(within(menu).getByRole('menuitem', { name: /Account/ }))
-      expect(await screen.findByRole('heading', { level: 1, name: 'Account' })).toBeInTheDocument()
+      await user.click(within(menu).getByRole('menuitem', { name: /Settings/ }))
+      expect(await screen.findByRole('heading', { level: 1, name: 'Profile' })).toBeInTheDocument()
       expect(screen.queryByRole('menu', { hidden: true })).not.toBeInTheDocument()
       await user.click(trigger())
       expect(await screen.findByRole('menu')).toHaveAttribute('data-state', 'open')
@@ -353,7 +371,8 @@ describe('FR-53: app shell', () => {
     expect(trigger).toHaveTextContent('BB')
     const menu = await openUserMenu(user)
     expect(within(menu).getByText('bob@example.com')).toBeInTheDocument()
-    expect(within(menu).getByText('Role: User')).toBeInTheDocument()
+    // FR-595: no system role in the user menu.
+    expect(within(menu).queryByText(/Role:/)).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
@@ -376,32 +395,20 @@ describe('FR-53: app shell', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('FR53_theme / FR-204 / FR-206: the user menu holds the theme (System / Light / Dark), applied and persisted; no separate theme menu', async () => {
-    signInAs()
+  it('FR590_no_theme_in_user_menu / FR-595: the user menu has no theme control and no system role; the palette still switches the theme', async () => {
+    signInAs({ systemRole: 'admin' })
     await renderRoute('/build')
     const user = userEvent.setup()
     await screen.findByRole('heading', { level: 1, name: 'Build projects' })
     // FR-206: the 0.3.0 theme menu button is gone from the sidebar.
     expect(within(sidebar()).queryByRole('button', { name: /^Theme/ })).not.toBeInTheDocument()
 
-    let menu = await openUserMenu(user)
-    expect(within(menu).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true')
-    await user.click(within(menu).getByRole('menuitemradio', { name: 'Light' }))
-    expect(document.documentElement).toHaveClass('light')
-    expect(document.documentElement).not.toHaveClass('dark')
-    expect(localStorage.getItem('tevrin.theme')).toBe('light')
-
-    menu = await openUserMenu(user)
-    await user.click(within(menu).getByRole('menuitemradio', { name: 'Dark' }))
-    expect(document.documentElement).toHaveClass('dark')
-    expect(localStorage.getItem('tevrin.theme')).toBe('dark')
-
-    menu = await openUserMenu(user)
-    await user.click(within(menu).getByRole('menuitemradio', { name: 'System' }))
-    // FR-204 (amends FR-53): System is stored as `system`, and follows the OS (here not dark), so the page is light.
-    expect(localStorage.getItem('tevrin.theme')).toBe('system')
-    expect(document.documentElement).toHaveClass('light')
+    const menu = await openUserMenu(user)
+    // D-1.1.0-20: the theme is set in Settings → Appearance.
+    expect(within(menu).queryByRole('group', { name: 'Theme' })).not.toBeInTheDocument()
+    expect(within(menu).queryAllByRole('menuitemradio')).toHaveLength(0)
+    expect(within(menu).queryByText(/Role:/)).not.toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: /Settings/ })).toHaveAttribute('href', '/settings/profile')
   })
 
   it('NFR-OBS: the footer shows API readiness', async () => {

@@ -20,7 +20,12 @@
   --ring: oklch(0.511 0.23 277);
   --destructive: oklch(0.514 0.198 16.9);
   --primary-hover: color-mix(in oklch, var(--primary) 85%, var(--foreground));
-  --radius: 0.5rem;
+  --radius: 0.625rem;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
   --font-sans: 'Geist Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -83,7 +88,7 @@ a:hover {
   top: -3rem;
   z-index: 10;
   padding: 0.5rem 0.75rem;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-lg);
   background: var(--primary);
   color: var(--primary-foreground);
   font-weight: 600;
@@ -109,7 +114,7 @@ a:hover {
   max-width: 24rem;
   padding: 2rem 1.5rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-xl);
   background: var(--card);
 }
 
@@ -185,7 +190,7 @@ input[type='password'] {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--field-border);
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-lg);
   background: var(--background);
   color: var(--foreground);
   font: inherit;
@@ -216,7 +221,7 @@ input[aria-invalid='true'] {
   margin: 0 0 1rem;
   padding: 0.75rem;
   border: 1px solid var(--destructive);
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-lg);
 }
 
 .button-primary,
@@ -225,7 +230,7 @@ input[aria-invalid='true'] {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.625rem 1rem;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-lg);
   font: inherit;
   font-weight: 600;
   text-align: center;

@@ -10,10 +10,10 @@ import { MarkdownView } from '../../../engine/markdown/markdown-view'
 import { Section } from '../../../engine/pages/run-states'
 import { errorMessage } from '../../../lib/errors'
 import { keyedElement } from '../../../lib/focus-target'
-import { formatDateTime } from '../../../lib/format'
 import { Loading } from '../builder-common'
 import { usePackVersions, useWithdrawVersion, type PackVersion } from './publish-api'
 import { PublishForm } from './publish-form'
+import { DateTime } from '../../../components/shared/date-time'
 
 /**
  * FR-564: the versions as the shared table (stacked rows below 768 px). Release notes stay a disclosure in their cell,
@@ -37,7 +37,7 @@ function versionColumns(owner: boolean, onWithdraw: (version: string) => void): 
       cell: (v) =>
         v.publishedAt ? (
           <span className="text-muted-foreground">
-            <time dateTime={v.publishedAt}>{formatDateTime(v.publishedAt)}</time>
+            <DateTime iso={v.publishedAt} />
             {v.publishedByName && ` by ${v.publishedByName}`}
           </span>
         ) : (

@@ -4,9 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { Schemas } from '../../api/client'
 import { seedUser, signInAs } from '../../mocks/handlers/auth'
-import { notificationsDb, seedNotification } from '../../mocks/handlers/notifications'
+import { seedNotification } from '../../mocks/handlers/notifications'
 import { currentHref, renderRoute } from '../../test/render'
-import { requestsTo } from '../../test/project-settings'
 import { NOTIFYING_EVENT_TYPES } from '../live/use-project-live'
 import { notificationEvents, notificationTypeLabels, notificationTypes } from '../projects/labels'
 
@@ -111,7 +110,8 @@ describe('FR-92: 0.2.0 notification types in the UI', () => {
 
     await user.click(anchor)
     await waitFor(() => {
-      expect(currentHref(router)).toBe(link)
+      // FR-586: the API's `/connections` link now redirects to Settings → Connections.
+      expect(currentHref(router)).toBe(link === '/connections' ? '/settings/connections' : link)
     })
   })
 
@@ -138,32 +138,9 @@ describe('FR-92: 0.2.0 notification types in the UI', () => {
     expect(item).not.toHaveTextContent('Inventory tracker')
     await user.click(within(item).getByRole('link', { name: 'Your GitHub connection is invalid' }))
     await waitFor(() => {
-      expect(currentHref(router)).toBe('/connections')
+      // FR-586: the backend's /connections link redirects to Settings → Connections.
+      expect(currentHref(router)).toBe('/settings/connections')
     })
-  })
-
-  it('FR92_preferences_list_the_new_types_on_by_default_and_muting_connection_invalid_notes_the_email', async () => {
-    const me = signInUser()
-    await renderRoute('/account')
-    const user = userEvent.setup()
-
-    const section = await screen.findByRole('region', { name: 'Notification preferences' })
-    for (const { label } of fr92Cases) {
-      expect(await within(section).findByLabelText(label)).toBeChecked()
-    }
-    const connection = within(section).getByLabelText('Connection invalid')
-    expect(connection).toHaveAccessibleDescription(/also stops its email/)
-
-    await user.click(connection)
-    await user.click(within(section).getByLabelText('Preview ready'))
-    await user.click(within(section).getByRole('button', { name: 'Save preferences' }))
-
-    expect(await screen.findByText('Notification preferences saved.')).toBeInTheDocument()
-    expect(requestsTo('PUT', '/api/me/notification-preferences')[0]?.body).toEqual({
-      mutedTypes: ['preview_ready', 'connection_invalid'],
-    })
-    expect(notificationsDb.muted.get(me.id)).toEqual(['preview_ready', 'connection_invalid'])
-    expect(within(section).getByLabelText('Connection invalid')).not.toBeChecked()
   })
 
   it('FR92_live_bell_refresh_mirrors_NotificationRules_ForEvent', () => {

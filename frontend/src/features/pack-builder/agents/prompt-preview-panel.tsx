@@ -8,7 +8,7 @@ function PreviewBlock({ label, text }: { label: string; text: string }) {
   return (
     <figure className="flex flex-col gap-1">
       <figcaption className="text-sm font-medium">{label}</figcaption>
-      <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs break-words whitespace-pre-wrap">
+      <pre className="max-h-96 overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs break-words whitespace-pre-wrap">
         {text === '' ? '(empty)' : text}
       </pre>
     </figure>

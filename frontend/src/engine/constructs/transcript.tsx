@@ -47,7 +47,7 @@ export function TranscriptView({ turns, label, participants }: { turns: readonly
           <li
             key={turn.agentRunId ?? i}
             className={cn(
-              'flex max-w-[85%] flex-col gap-1 rounded-lg border border-border/60 p-3 text-sm',
+              'flex max-w-[85%] flex-col gap-1 rounded-md border border-border/60 p-3 text-sm',
               side === 0 ? 'self-start bg-muted' : 'self-end bg-card',
             )}
           >

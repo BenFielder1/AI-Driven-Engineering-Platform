@@ -11,7 +11,7 @@ import { renderRoute } from '../../test/render'
 
 async function openConnections() {
   const me = signInAs({ email: 'ada@example.com', name: 'Ada Lovelace', systemRole: 'user' })
-  await renderRoute('/connections')
+  await renderRoute('/settings/connections')
   await screen.findByRole('heading', { level: 1, name: 'Connections' })
   return { me, user: userEvent.setup() }
 }
@@ -33,7 +33,7 @@ describe('/connections → Issue trackers (FR-165–FR-168)', () => {
   it('FR165_jira_connections_never_appear_in_the_deployment_sections', async () => {
     const me = signInAs({ systemRole: 'user' })
     seedPlatformConnection({ userId: me.id, provider: 'jira', label: 'Acme Jira', metadata: { site: 'acme.atlassian.net' }, scopes: ['read'] })
-    await renderRoute('/connections')
+    await renderRoute('/settings/connections')
     const row = await within(await screen.findByRole('region', { name: 'Issue trackers' })).findByRole('listitem', { name: 'Jira connection Acme Jira' })
     expect(within(row).getByTestId('platform-account')).toHaveTextContent('Site acme.atlassian.net · account ada')
     expect(within(row).getByTestId('platform-scopes')).toHaveTextContent('read')
@@ -85,7 +85,7 @@ describe('/connections → Issue trackers (FR-165–FR-168)', () => {
   it('FR165_edit_picks_the_acceptance_criteria_field_from_jira_and_can_clear_the_expiry', async () => {
     const me = signInAs({ systemRole: 'user' })
     const c = seedPlatformConnection({ userId: me.id, provider: 'jira', label: 'Acme Jira', expiresAt: '2027-03-01T00:00:00Z', metadata: { site: 'acme.atlassian.net' } })
-    await renderRoute('/connections')
+    await renderRoute('/settings/connections')
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Edit Acme Jira' }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit "Acme Jira"' })
@@ -102,7 +102,7 @@ describe('/connections → Issue trackers (FR-165–FR-168)', () => {
   it('FR165_shows_the_expiry_warning_as_text', async () => {
     const me = signInAs({ systemRole: 'user' })
     seedPlatformConnection({ userId: me.id, provider: 'linear', label: 'Key', expiresAt: '2099-01-01T00:00:00Z', expiryWarning: true })
-    await renderRoute('/connections')
+    await renderRoute('/settings/connections')
     expect(await screen.findByTestId('platform-expiry-warning')).toHaveTextContent('expires soon')
   })
 

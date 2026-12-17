@@ -3,6 +3,7 @@ import { errorMessages, type ErrorCode } from "./codes";
 import { integrationContextMessages } from "./context-copy-integrations";
 import { marketplaceContextMessages } from "./context-copy-marketplace";
 import { projectContextMessages } from "./context-copy-projects";
+import { settingsContextMessages } from "./context-copy-settings";
 
 /**
  * Context-specific copy for codes whose generic message is misleading in a particular action (still the one place
@@ -12,6 +13,7 @@ export const contextualErrorMessages = {
   ...projectContextMessages,
   ...integrationContextMessages,
   ...marketplaceContextMessages,
+  ...settingsContextMessages,
 } as const satisfies Record<string, Partial<Record<ErrorCode, string>>>;
 
 export type ErrorContext = keyof typeof contextualErrorMessages;
@@ -32,7 +34,7 @@ export const retryAfterContexts: ReadonlySet<ErrorContext> = new Set<ErrorContex
 ]);
 
 /** Contexts whose RATE_LIMITED copy is followed by the Retry-After wait when the API sends one (FR-498 test pings). */
-export const rateLimitWaitContexts: ReadonlySet<ErrorContext> = new Set<ErrorContext>(["appWebhookTest"]);
+export const rateLimitWaitContexts: ReadonlySet<ErrorContext> = new Set<ErrorContext>(["appWebhookTest", "avatarUpload", "personalChannelTest"]);
 
 /** Copy for a code, preferring the context's override. */
 export function messageFor(code: ErrorCode, context?: ErrorContext): string {

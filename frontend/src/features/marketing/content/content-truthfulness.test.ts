@@ -90,6 +90,17 @@ describe('FR-222 content truthfulness', () => {
   })
 })
 
+describe('FR-596 no Ollama on the marketing site', () => {
+  it('FR596_no_ollama_copy: no marketing copy (Integrations, FAQ, product pages, changelog, home) names Ollama', () => {
+    expect(copy.filter((c) => /ollama/i.test(c.text))).toEqual([])
+  })
+
+  it('FR596_no_ollama_mark: no integration or Works with entry uses the Ollama mark', () => {
+    const icons = [...integrations.integrationGroups.flatMap((g) => g.items), ...integrations.worksWith].map((i) => i.icon)
+    expect(icons.filter((icon) => 'brand' in icon && icon.brand === 'ollama')).toEqual([])
+  })
+})
+
 describe('FR-545 no repository links or self-hosting copy', () => {
   it('FR545_no_self_host_copy: no marketing copy says "self-host", "self-hosting" or "run it on your own infrastructure"', () => {
     expect(copy.filter((c) => /self[\s-]?host|your own infrastructure/i.test(c.text))).toEqual([])
@@ -246,7 +257,7 @@ describe('FR-560 proof strip', () => {
     const group = integrations.integrationGroups.find((g) => g.id === 'llm-providers')
     const usable = (group?.items ?? []).filter((i) => i.name !== 'Fake provider')
 
-    expect(usable.map((i) => i.name)).toEqual(['Anthropic', 'OpenAI', 'Ollama'])
+    expect(usable.map((i) => i.name)).toEqual(['Anthropic', 'OpenAI'])
     expect(texts).toContain(`${String(usable.length)} LLM providers`)
   })
 

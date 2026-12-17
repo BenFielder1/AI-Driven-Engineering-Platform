@@ -1,7 +1,7 @@
-import { KeyRound } from 'lucide-react'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 
+import { llmProviderIcons, ProviderIcon } from '../../components/brand-icons'
 import { EmptyState } from '../../components/shared/empty-state'
 import { PageHeader } from '../../components/shared/page-header'
 import { panelClass } from '../../components/shared/panel-class'
@@ -52,7 +52,7 @@ function CredentialRow({
     >
       <div className="flex min-w-0 flex-col gap-1 text-sm">
         <span className="flex flex-wrap items-center gap-2">
-          <KeyRound aria-hidden className="size-4 text-muted-foreground" />
+          <ProviderIcon icon={llmProviderIcons[c.provider]} />
           <span className="font-semibold">{llmProviderLabels[c.provider]}</span>
           <span className="break-words">{c.label}</span>
           <span className="font-mono text-muted-foreground" data-testid="credential-last4">
@@ -110,7 +110,7 @@ function CredentialRow({
   )
 }
 
-/** /connections → LLM providers (FR-78): the caller's keys (never the keys themselves) and the keyless providers. */
+/** Connections → LLM providers (FR-78): the caller's keys (never the keys themselves) and the keyless providers. */
 function LlmProvidersSection() {
   const connections = useLlmConnections()
   const test = useTestLlmConnection()
@@ -174,7 +174,7 @@ function LlmProvidersSection() {
             description="Add an Anthropic or OpenAI key, then bind it to a project you own in its Settings → LLM."
           />
         ) : (
-          <ul aria-label="Your LLM keys" className="divide-y divide-border/60 rounded-lg border border-border/60">
+          <ul aria-label="Your LLM keys" className="divide-y divide-border/60 rounded-md border border-border/60">
             {credentials.map((c) => (
               <CredentialRow
                 key={c.id}
@@ -199,6 +199,7 @@ function LlmProvidersSection() {
             <ul aria-label="Providers without a key" className="flex flex-col gap-2">
               {keylessProviders.map((p) => (
                 <li key={p} className="flex flex-wrap items-center gap-2 text-sm">
+                  <ProviderIcon icon={llmProviderIcons[p]} />
                   <span className="font-medium">{llmProviderLabels[p]}</span>
                   <span className="text-muted-foreground">{keylessDescriptions[p] ?? 'No key needed.'}</span>
                 </li>
@@ -314,9 +315,9 @@ function WizardReturnNotice() {
 }
 
 /**
- * /connections (alias /account/connections; SPEC §7): five sections (FR-142, FR-165): LLM providers (FR-78), Source control
- * (GitHub FR-81, GitLab FR-131, Bitbucket FR-134), Deployment platforms and Databases (pasted platform tokens; Vercel
- * from FR-87 migrated). `githubError` is a failed Connect GitHub coming back as `?error=GITHUB_AUTH_FAILED&reason=…`.
+ * /settings/connections (FR-586; `/connections` and `/account/connections` redirect here; SPEC §7): five cards in the
+ * same layout (FR-142, FR-165, FR-593): LLM providers (FR-78), Source control (one card with GitHub FR-81, GitLab FR-131
+ * and Bitbucket FR-134 as rows), Deployment platforms, Databases (pasted platform tokens) and Issue trackers. `githubError` is a failed Connect GitHub coming back as `?error=GITHUB_AUTH_FAILED&reason=…`.
  */
 export function ConnectionsPage({
   githubError,
@@ -346,16 +347,19 @@ export function ConnectionsPage({
       />
       <WizardReturnNotice />
       <LlmProvidersSection />
-      <section aria-labelledby="source-control-title" className="flex flex-col gap-4">
-        <div>
+      {/* FR-593: one card, with GitHub, GitLab and Bitbucket as its rows. */}
+      <section aria-labelledby="source-control-title" className={cn(panelClass, 'flex flex-col')}>
+        <div className="p-4 pb-0">
           <h2 id="source-control-title" className="text-lg">
             Source control
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">GitHub, GitLab and Bitbucket, for picking, creating and working on repositories.</p>
         </div>
-        <GitHubConnectionSection callbackError={githubError} installed={githubInstalled} />
-        <GitLabConnectionSection callbackError={gitlabError} connected={gitlabConnected} />
-        <BitbucketConnectionSection callbackError={bitbucketError} connected={bitbucketConnected} />
+        <div className="flex flex-col divide-y divide-border/60" data-testid="source-control-rows">
+          <GitHubConnectionSection callbackError={githubError} installed={githubInstalled} />
+          <GitLabConnectionSection callbackError={gitlabError} connected={gitlabConnected} />
+          <BitbucketConnectionSection callbackError={bitbucketError} connected={bitbucketConnected} />
+        </div>
       </section>
       <PlatformConnectionSection
         id="deployment-platforms"

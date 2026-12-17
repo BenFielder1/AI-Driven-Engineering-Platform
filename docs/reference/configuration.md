@@ -53,7 +53,7 @@ Server settings use Tevrin names since 0.8.0 (for example `ConnectionStrings__Te
 | `Llm:MaxOutputTokensCeiling` | Optional cap (at least 1) on every call's output token limit, whatever the catalog says (FR-160) | unset | no |
 | `Llm:Providers:<Name>:Enabled` | Whether the provider (`Anthropic`, `OpenAI`, `Ollama`, `Fake`) is offered on this deployment (FR-157). A disabled provider is absent from every list, refused on project create and LLM settings (`LLM_PROVIDER_UNAVAILABLE`), and fails the runs of projects still set to it. At least one must be enabled, and `Llm:DefaultProvider` must be one of them. Railway sets `Ollama` and `Fake` to `false` | `true` | no |
 | `Llm:Providers:<Name>:Catalog:<n>:Id`, `Name`, `MaxOutputTokens`, `ContextTokens`, `Recommended` | The provider's model catalog (FR-158, §4.24): what the wizard offers and each model's output limit and context window. Shipped in `appsettings.json`; extend it per deployment with the next index (e.g. `Llm__Providers__Anthropic__Catalog__7__Id`). Ids must be unique per provider, `MaxOutputTokens` at least 1. The OpenAI entries (`gpt-6-astra`, `gpt-6.1-sol`: 16,000 output, 400,000 context) are **unverified** placeholders until checked against OpenAI's model docs (SPEC §11 Q5) | see `appsettings.json` | no |
-| `Llm:AllowSystemKeys` | Whether the system keys below may be used, and then only for projects with no bound connection (D-V2-5, FR-79). Otherwise runs use the key an Owner bound from Account → Connections | `false` | no |
+| `Llm:AllowSystemKeys` | Whether the system keys below may be used, and then only for projects with no bound connection (D-V2-5, FR-79). Otherwise runs use the key an Owner bound from Settings → Connections | `false` | no |
 | `Llm:Providers:Anthropic:ApiKey` | Anthropic system key (used only with `Llm:AllowSystemKeys=true`) | none | yes |
 | `Llm:Providers:OpenAI:ApiKey` | OpenAI system key (used only with `Llm:AllowSystemKeys=true`) | none | yes |
 | `Llm:Providers:<Name>:BaseUrl` | Endpoint override (`Anthropic`, `OpenAI`, `Ollama`, `Fake`). Ollama: `Llm__Providers__Ollama__BaseUrl` | Ollama: `http://localhost:11434` (Development, no container) or `http://host.docker.internal:11434` (container) | no |
@@ -88,6 +88,7 @@ Server settings use Tevrin names since 0.8.0 (for example `ConnectionStrings__Te
 | `Notifications:GateSweepInterval` | How often gates are checked for reminders | `01:00:00` | no |
 | `Notifications:DatabaseExpirySweepInterval` | How often the `database_expiry_sweep` job is queued: it reads each database's state to raise "database expiring" and mark `expiring`/`paused` (FR-155). Positive | `01:00:00` | no |
 | `Notifications:ConnectionExpirySweepInterval` | How often Jira and Linear connections are checked for a user-entered expiry within 14 days, raising "connection expiring" (FR-165). No provider calls. Positive | `01:00:00` | no |
+| `Notifications:DigestSweepInterval` | How often the daily email digest is checked: each user gets theirs once a day, at 08:00 in their time zone (UTC when none is set), only with unread items (FR-591). Positive | `00:15:00` | no |
 | `Trackers:Provider` | Issue trackers for imports (Jira, Linear, GitHub, GitLab; FR-165..FR-169): unset or `Real` = the real APIs with each user's own connection, `Fake` = recorded fixtures with no network. Any other value stops the API at start-up. `Fake` outside Development and Testing also needs `Deployments:AllowFake=true`. Never set on Railway | unset (real; `Fake` in CI E2E and the E2E overlay) | no |
 | `Trackers:SearchTimeout` | One tracker search or fetch; over it the call fails with `UPSTREAM_ERROR`. Greater than zero and at most `00:02:00` | `00:00:15` | no |
 | `Notifications:SweepBatchSize` | Deliveries retried per sweep | `50` | no |
@@ -142,6 +143,8 @@ The auth host (`TEVRIN_HOST=auth`) and the consumer host (`TEVRIN_HOST=consumer`
 | `Auth:RateLimits:RegisterPerIpPerHour`, `RegisterPerTokenPerHour` | Registrations per IP, and per initial access token | `10`, `10` | `auth` | no |
 | `Auth:RateLimits:MarketplaceSearchPerMinute` | Marketplace searches per user | `120` | `api` | no |
 | `Auth:RateLimits:VerifyEmailPerMinute`, `VerifyEmailConfirmPerMinute` | Verification requests per user, and confirmations per IP | `3`, `10` | `api` | no |
+| `Auth:RateLimits:AvatarUploadsPer10Minutes` | Profile picture uploads per user in a 10-minute window | `10` | `api` | no |
+| `Auth:RateLimits:NotificationChannelTestPerMinute` | Personal notification channel test messages per user per minute | `5` | `api` | no |
 | `Auth:EmailVerification:MaxPerDay` | Verification emails per account per 24 hours | `5` | `api` | no |
 | `Consumer:Limits:RequestsPerMinute` | Requests per app per minute across `/v1` | `120` | `consumer-api` | no |
 | `Consumer:Limits:ActiveRunsPerApp`, `RunStartsPerAppPerDay`, `WorkspacesPerAppPerPack` | An app's run and workspace quotas | `10`, `1000`, `10000` | `consumer-api` | no |

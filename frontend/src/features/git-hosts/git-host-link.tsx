@@ -39,7 +39,7 @@ export function GitHostErrorAlert({ error, title, context }: { error: unknown; t
       <p>{errorMessage(error, context)}</p>
       {isApiError(error, 'GIT_NOT_CONNECTED') && (
         <p className="mt-2">
-          <Link to="/connections" className="text-primary underline underline-offset-2">
+          <Link to="/settings/connections" className="text-primary underline underline-offset-2">
             Go to Connections
           </Link>
         </p>

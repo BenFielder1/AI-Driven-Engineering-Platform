@@ -23,6 +23,7 @@ import { marketplaceHandlers } from './marketplace'
 import { migrationHandlers } from './migrations'
 import { outcomeHandlers } from './outcomes'
 import { notificationHandlers } from './notifications'
+import { notificationSettingsHandlers } from './notification-settings'
 import { engineConstructHandlers } from './engine-constructs'
 import { pipelineGateHandlers } from './pipeline-gates'
 import { pipelineGraphHandlers } from './pipeline-graph'
@@ -98,5 +99,7 @@ export const handlers = [
   ...releaseHandlers,
   ...versionHandlers,
   ...notificationHandlers,
+  // 1.1.0 FR-591, FR-592: notification rules and personal channels.
+  ...notificationSettingsHandlers,
   ...adminHandlers,
 ]

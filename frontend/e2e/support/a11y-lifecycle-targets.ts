@@ -126,7 +126,8 @@ export function lifecycleTargets(fixture: () => A11yFixture): A11yTarget[] {
     },
     {
       name: 'connections',
-      path: () => '/connections',
+      // FR-586: /connections redirects here.
+      path: () => '/settings/connections',
       signedIn: true,
       ready: (p) => p.getByRole('heading', { level: 1, name: 'Connections', exact: true }),
     },

@@ -56,10 +56,10 @@ describe('FR-207 / §4.30: onboarding checklist', () => {
 
   it('checklist_actions: items 1, 2 and 4 go to Connections, item 3 to New project', () => {
     expect(checklist(noGit, llm(0), [], []).items.map((i) => i.href)).toEqual([
-      '/connections',
-      '/connections',
+      '/settings/connections',
+      '/settings/connections',
       '/build/new',
-      '/connections',
+      '/settings/connections',
     ])
   })
 })

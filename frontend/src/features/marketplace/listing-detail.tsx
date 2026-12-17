@@ -20,7 +20,7 @@ const formatLabels = { json: 'JSON', markdown: 'Markdown' } as const
 function PipelineItem({ pipeline, level }: { pipeline: ListingPipeline; level: Level }) {
   const sub = (level + 1) as Level | 5
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border p-4">
+    <li className="flex flex-col gap-3 rounded-xl border border-border p-4">
       <div className="flex flex-col gap-1">
         <Heading level={sub} className="text-base">
           {pipeline.title}
@@ -124,7 +124,7 @@ export function ListingDetailView({ detail, level }: { detail: ListingDetail; le
           <Heading level={level} id={`${ids}-secrets`} className="text-lg">
             Secrets
           </Heading>
-          <ul aria-label="Secrets" className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
+          <ul aria-label="Secrets" className="flex flex-col divide-y divide-border/60 rounded-xl border border-border">
             {detail.secrets.map((s) => (
               <SecretItem key={s.name} secret={s} />
             ))}

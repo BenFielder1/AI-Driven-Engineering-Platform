@@ -189,7 +189,7 @@ export const changelog: readonly ChangelogEntry[] = [
     highlights: [
       'The six-phase lifecycle with approval gates in strict, advisory and autonomous modes.',
       'Versioned, hash-checked artifacts with diffs, invalidation and integrity alerts.',
-      'Five agents behind one LLM abstraction: Anthropic, OpenAI and Ollama.',
+      'Five agents behind one LLM abstraction, with Anthropic, OpenAI and a local model server.',
       'Step-by-step code generation with the Execution Guardian, review cycles, merge and tag.',
       'Live updates, notifications with one-click approval links, admin pages and the CLI.',
     ],

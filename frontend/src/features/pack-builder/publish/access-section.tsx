@@ -7,9 +7,10 @@ import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { ErrorState } from '../../../components/ui/states'
 import { Section } from '../../../engine/pages/run-states'
 import { errorMessage } from '../../../lib/errors'
-import { formatDateTime, formatNumber } from '../../../lib/format'
+import { formatNumber } from '../../../lib/format'
 import { Loading } from '../builder-common'
 import { usePackAccessApps, useSetAppBlocked, type PackAccessApp } from './publish-api'
+import { DateTime } from '../../../components/shared/date-time'
 
 /** §4.109, as the publisher sees each state. */
 const stateCopy: Record<PackAccessApp['state'], { label: string; tone: BadgeTone }> = {
@@ -33,7 +34,7 @@ function AccessRow({ app, onBlock, onUnblock, unblocking }: { app: PackAccessApp
           <Badge tone={state.tone}>{state.label}</Badge>
         </div>
         <p className="text-muted-foreground">
-          Owner {app.ownerName ?? 'a deleted account'} · Granted <time dateTime={app.grantedAt}>{formatDateTime(app.grantedAt)}</time>
+          Owner {app.ownerName ?? 'a deleted account'} · Granted <DateTime iso={app.grantedAt} />
         </p>
         {runs.every((r) => r.runs === 0) ? (
           <p className="text-muted-foreground">No runs in the last 30 days.</p>
@@ -95,7 +96,7 @@ export function AccessSection({ projectId }: { projectId: string }) {
     body = <p className="text-sm text-muted-foreground">No app has requested access yet.</p>
   } else {
     body = (
-      <ul aria-label="Apps with access" className="flex flex-col divide-y divide-border/60 rounded-lg border border-border">
+      <ul aria-label="Apps with access" className="flex flex-col divide-y divide-border/60 rounded-xl border border-border">
         {apps.data.map((app) => (
           <AccessRow
             key={app.appId}

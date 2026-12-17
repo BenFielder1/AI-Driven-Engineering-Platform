@@ -173,7 +173,7 @@ export function WhyPanel({ label, children, className }: { label: string; childr
         Why
         <span className="sr-only">: {label}</span>
       </button>
-      <div id={regionId} role="region" aria-labelledby={buttonId} hidden={!open} className="rounded-lg border border-border/60 p-3">
+      <div id={regionId} role="region" aria-labelledby={buttonId} hidden={!open} className="rounded-md border border-border/60 p-3">
         {open && children}
       </div>
     </div>

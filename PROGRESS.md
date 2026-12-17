@@ -1,6 +1,6 @@
 # Build progress (1.1.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875) · Started: 2026-12-16 · Base: 865ae875
+Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875, merged in #106), then `build/tevrin-1.1.0-settings-ui` (PR 2: M121–M123, from `main` 6f773e56) · Started: 2026-12-16 · Base: 865ae875
 
 1.1.0 ships as ten build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -24,21 +24,21 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-580 | One packs test project | 3.1 | backend + CI | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
 | FR-581 | The SDLC pack joins the SDLC code | 3.1 | backend | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
 | FR-582 | Proof of no behaviour change | 3.1 | backend + CI | M120 | done | 0fc87253, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047) |
-| FR-583 | Softer shapes | 3.2 | frontend + backend | M121 | todo | |
-| FR-584 | Collapsible app navigation | 3.2 | frontend | M121 | todo | |
-| FR-585 | Marketing navigation | 3.2 | frontend | M121 | todo | |
-| FR-586 | Settings area | 3.2 | frontend | M122 | todo | |
-| FR-587 | Profile | 3.2 | backend + frontend | M122 | todo | |
-| FR-588 | Password | 3.2 | backend + frontend | M122 | todo | |
-| FR-589 | Profile picture | 3.2 | backend + frontend + data | M122 | todo | |
-| FR-590 | Appearance and preferences | 3.2 | backend + frontend + data | M122 | todo | |
-| FR-591 | Notification rules | 3.2 | backend + frontend + data | M123 | todo | |
-| FR-592 | Personal channels | 3.2 | backend + frontend + data | M123 | todo | |
-| FR-593 | Connections page | 3.2 | frontend | M122 | todo | |
-| FR-594 | One icon set | 3.2 | frontend | M121 | todo | |
-| FR-595 | System role hidden | 3.2 | frontend | M122 | todo | |
-| FR-596 | No Ollama on the marketing site | 3.2 | frontend + docs | M121 | todo | |
-| FR-597 | UI skill | 3.2 | docs | M121 | todo | |
+| FR-583 | Softer shapes | 3.2 | frontend + backend | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
+| FR-584 | Collapsible app navigation | 3.2 | frontend | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
+| FR-585 | Marketing navigation | 3.2 | frontend | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
+| FR-586 | Settings area | 3.2 | frontend | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-587 | Profile | 3.2 | backend + frontend | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-588 | Password | 3.2 | backend + frontend | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-589 | Profile picture | 3.2 | backend + frontend + data | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-590 | Appearance and preferences | 3.2 | backend + frontend + data | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-591 | Notification rules | 3.2 | backend + frontend + data | M123 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-592 | Personal channels | 3.2 | backend + frontend + data | M123 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-593 | Connections page | 3.2 | frontend | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-594 | One icon set | 3.2 | frontend | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
+| FR-595 | System role hidden | 3.2 | frontend | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-596 | No Ollama on the marketing site | 3.2 | frontend + docs | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
+| FR-597 | UI skill | 3.2 | docs | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
 | FR-598 | Provider layer | 3.3 | backend | M124 | todo | |
 | FR-599 | OpenAI on the Responses API | 3.3 | backend | M124 | todo | |
 | FR-600 | Gemini | 3.3 | backend | M124 | todo | |
@@ -139,7 +139,10 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M119 Baseline migration — FR-577, FR-578 — ee11697c. 104 migration files became `20261212115240_Baseline` (id `20261212115240_M109SignInTickets`), and the CI job `migration-baseline` compares it with the 1.0.0 tag. Reviewed: 1 Critical (`job` context in a job-level env), 1 Major (the check would apply later migrations), 2 Minor (a stale comment; NOT NULL names ignored too widely) — all fixed before the commit. CI on ee11697c failed: dotnet ef needed a build first, and the test migration lacked its `[Migration]` id. Fixed in a9bc22ea. CI green on a9bc22ea: [run 49877854074](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49877854074). Not run locally: PostgreSQL, so the schema comparison ran first on CI
 - [x] M120 One packs project — FR-579–FR-582 — 0fc87253. Seven projects became `Tevrin.Packs` (folders `Packs/<id>/`) plus `Tevrin.Domain/Sdlc/`, and five test projects became `Tevrin.Packs.Tests` (363 tests: the 336 existing ones unchanged, plus 27 new). Resources moved byte for byte, and both contracts are unchanged. Reviewed: 0 Critical, 0 Major, 2 Minor (a binding with no folder was skipped silently; a stale comment) — fixed. CI green on 0fc87253: [run 49882441047](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/49882441047)
 
-**PR 2: Settings and look** — M121–M123
+**PR 2: Settings and look** (`build/tevrin-1.1.0-settings-ui`)
+- [x] M121 Shape, navigation and icons — FR-583–FR-585, FR-594, FR-596, FR-597 — c87cf1b2. Radius scale 6/8/10/14/18 in the app, `auth.css` and the marketing site; collapsible sidebar groups (`tevrin.nav` cookie, D-1.1.0-24); marketing header panels; one provider icon set in `src/components/brand-icons` (neutral icons for OpenAI, Slack and Teams); Ollama off the marketing pages; `.claude/skills/tevrin-app-ui`. Reviewed: 0 Critical, 1 Major (two `aria-current="page"` links in engine projects), 3 Minor (in-page links marked current, leftover pills, shadows on page surfaces) — all fixed. A follow-up pass also fixed the E2E header test, the stepper (now `aria-current="step"`) and three separately drawn logos. CI green on c87cf1b2: [run 50016563850](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850)
+- [x] M122 Settings area — FR-586–FR-590, FR-593, FR-595 — e577f529 (it also carries M123's backend, since the two share the migrations, snapshot and contract). Backend review: 3 Critical (two tests still expected Git-host avatars, a Cache-Control assertion, the client not regenerated), 1 Major (a 4096 px PNG decodes to about 128 MB with no limit), 4 Minor — fixed. Frontend review: 1 Major (the time zone didn't re-render dates), 6 Minor — fixed (the missing Notifications entry belongs to M123). CI on e577f529 failed 5 integration tests: two PR 1 baseline tests assumed no later migration, a non-multipart avatar upload got the framework's 415, two order or reference comparisons. Fixed in 3a10c8ff and f5024037. CI green on d1b72e4e: [run 50054453889](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889)
+- [x] M123 Notifications — FR-591, FR-592 — backend in e577f529. Backend review: 3 Major (API tokens could edit rules, personal channels scoped to recipients, no membership check at send time), 6 Minor — fixed (D-1.1.0-27). Frontend d1b72e4e: /settings/notifications, personal channels, the mute list off Profile. Frontend review: 0 Critical, 2 Major (in-app couldn't be turned off on digest rows when email isn't set up; two sidebar links named "Notifications", now "Notification settings"), 6 Minor (focus, live error, server limit in copy, a stale list after a test, `Object.hasOwn`, more than 100 projects) — fixed. CI green on d1b72e4e: [run 50054453889](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889)
 **PR 3: Models** — M124–M126
 **PR 4: One state store** — M127–M128
 **PR 5: Packs** — M129–M131
@@ -151,6 +154,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 **Release** — M145
 
 ## Decisions
+- 2026-12-17 — D-1.1.0-24 to D-1.1.0-27 added to SPEC §10 during PR 2: the nav cookie is read on first render; a password change doesn't end API tokens; `avatarUrl` is only an uploaded picture, uploads are rate-limited; personal channels get chosen events from every project, approve and reject events only to those who can act — Claude — SPEC updated: yes
+- 2026-12-17 — M122: preferences return `updatedAt` (null until first saved), so a browser's pre-1.1.0 theme, timeline detail and time zone are saved to the account once, instead of being replaced by the defaults — Claude — SPEC updated: no (detail below the spec)
 - 2026-12-16 — M120: `OfficialPacks.RegistrationSequence` keeps the 1.0.0 order of the five packs, because the pipeline list returns registry order. Discovery is still by folder, and an unlisted folder follows them, by id. The `notification` job type is `EngineJobTypes.Notification` but stays out of `EngineJobTypes.All`, which tests pin to the engine's four types; `SdlcJobTypes.All` still includes it — Claude — SPEC updated: no (detail below the spec)
 - 2026-12-16 — M119: the baseline check compares rows as JSON, timestamps only as null or not null, and ignores the names of PostgreSQL 18's NOT NULL constraints (`*_not_null`), since renamed columns keep their old names — Claude — SPEC updated: no (detail below the spec)
 - 2026-12-16 — D-1.1.0-1 to D-1.1.0-23 are in SPEC §10 (Ben's brief, two interview rounds, and Claude's assumptions) — Ben and Claude — SPEC updated: yes
@@ -159,3 +164,5 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - Before PR 1 deploys to preview: back up the preview database. After it deploys, confirm the migration step ran no migration (the baseline reuses the last 1.0.0 id, SPEC §4.128).
 - Docker Desktop redeploy and smoke test after PR 1. The local database is on 1.0.0, so the baseline runs nothing; a `--wipe-data` deploy builds the schema from the baseline.
 - From PR 1's merge until the release PR: the 1.1.0 changelog entry links to `history/1.1.0/` on docs.tevrin.dev, which 404s until the release PR adds it (1.0.0 did the same).
+- PR 2, on preview: look at the app in both themes on desktop and phone; change your name, picture and password (the password page is on the auth host); check the provider icons on Connections and Integrations; set notification rules and add a personal channel, then send a test.
+- PR 2: two migrations (M122AccountSettings, M123NotificationRules) — Docker Desktop redeploy and smoke test.

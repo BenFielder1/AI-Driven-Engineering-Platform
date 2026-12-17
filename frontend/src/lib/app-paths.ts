@@ -100,9 +100,18 @@ export const appPaths = [
   '/apps/$appId/runs/$runId',
   // 1.0.0 FR-498: an app's webhooks and their deliveries.
   '/apps/$appId/webhooks',
+  // 1.1.0 FR-586: the old account addresses redirect to /settings, keeping their query.
   '/account',
   '/account/connections',
   '/connections',
+  // 1.1.0 FR-586: the Settings area (`/settings` goes to Profile).
+  '/settings',
+  '/settings/profile',
+  '/settings/security',
+  '/settings/appearance',
+  '/settings/notifications',
+  '/settings/connections',
+  '/settings/tokens',
   '/notifications',
   // 0.7.0 FR-307: the Gate inbox.
   '/gates',

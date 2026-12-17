@@ -47,14 +47,14 @@ describe('Route guards (FR-1)', () => {
     })
   })
 
-  it('FR-2: a GitHub link failure while signed in is shown on the account page', async () => {
+  it('FR-2, FR-586: a GitHub link failure while signed in is shown on Settings → Security', async () => {
     signInAs()
     const { router } = await renderRoute('/login?error=GITHUB_AUTH_FAILED&reason=already_linked')
 
     expect(
       await screen.findByText('This GitHub account is already linked to another Tevrin user.'),
     ).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/account')
+    expect(router.state.location.pathname).toBe('/settings/security')
   })
 
   it('FR-97, FR538_deep_link: a signed-out deep link keeps path and search in returnUrl and starts the sign-in for it', async () => {
@@ -80,7 +80,8 @@ describe('Route guards (FR-1)', () => {
     const { router } = await renderRoute('/login?error=SIGN_IN_FAILED&returnUrl=%2Faccount')
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/account')
+      // FR-586: /account redirects to Settings → Profile.
+      expect(router.state.location.pathname).toBe('/settings/profile')
     })
     expect(fullPageNavigations()).toEqual([])
   })

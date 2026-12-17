@@ -9,12 +9,12 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states
 import { errorMessage } from '../../lib/errors'
 import { useLockProjectArtifactVersion, useProjectArtifactVersions } from '../api/project-artifact-hooks'
 import type { ProjectArtifactVersion } from '../api/types'
-import { formatDateTime } from '../../lib/format'
 import { artifactStatusLabels } from '../labels'
 import { canAddArtifactVersions, canLockArtifactVersions, type PipelineAccess } from '../run-control/access'
 import { AddVersionDialog } from './add-version-dialog'
 import { editableContent, formatLabels, isLockable, newestLocked, type ProjectArtifactEntry } from './model'
 import { VersionCompare } from './version-compare'
+import { DateTime } from '../../components/shared/date-time'
 
 const v = (n: number) => `v${String(n)}`
 
@@ -66,7 +66,7 @@ function VersionsTable({
                 </div>
               </td>
               <td className="py-2 pr-3">
-                <time dateTime={version.createdAt}>{formatDateTime(version.createdAt)}</time>
+                <DateTime iso={version.createdAt} />
                 {version.createdBy && <span> by {version.createdBy.name}</span>}
               </td>
               {canLock && (
@@ -153,7 +153,7 @@ export function ProjectArtifactCard({ projectId, artifact, access }: { projectId
   }
 
   return (
-    <article aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border/60 p-3">
+    <article aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 rounded-md border border-border/60 p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <h4 id={headingId} className="break-words text-sm font-semibold">

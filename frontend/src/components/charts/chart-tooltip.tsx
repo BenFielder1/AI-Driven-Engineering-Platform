@@ -35,7 +35,7 @@ export function ChartTooltip({
   return (
     <div
       className={cn(
-        'min-w-36 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg',
+        'min-w-36 rounded-xl border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg',
         className,
       )}
     >

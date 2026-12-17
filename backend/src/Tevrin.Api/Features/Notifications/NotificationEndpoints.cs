@@ -4,10 +4,9 @@ using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
+using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Domain.Access;
-using Tevrin.Domain.Entities;
 using Tevrin.Domain.Notifications;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Infrastructure.Persistence;
@@ -56,12 +55,14 @@ public static class NotificationEndpoints
 
         group.MapGet("/notification-preferences", GetNotificationPreferences)
             .WithName("GetNotificationPreferences")
-            .WithSummary("The caller's in-app notification preferences (muted types). Project channels are project settings.")
+            .WithSummary("The caller's muted notification types: those whose in-app notice is off in the notification rules (FR-591 replaces this list with /api/me/notification-rules). Project channels are project settings.")
             .Produces<NotificationPreferencesDto>();
 
         group.MapPut("/notification-preferences", UpdateNotificationPreferences)
             .WithName("UpdateNotificationPreferences")
-            .WithSummary("Replace the caller's muted notification types. Muted types are not added to the caller's notification centre; already created notifications are kept.")
+            .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .WithSummary("Replace the caller's muted notification types, mapped onto the notification rules (FR-591): a muted type is off in app and by email; a type no longer muted is on in app again. Already created notifications are kept. Browser session only (403 FORBIDDEN for an API token), like the rules.")
             .Produces<NotificationPreferencesDto>()
             .ProducesValidationProblem()
             .WithResponseDescriptions((StatusCodes.Status400BadRequest, "VALIDATION: an unknown type or too many entries."));
@@ -170,16 +171,15 @@ public static class NotificationEndpoints
         TevrinDbContext db,
         CancellationToken cancellationToken)
     {
-        var userId = currentUser.RequiredUserId;
-        var preferences = await db.UserNotificationPreferences.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
-        return TypedResults.Ok(new NotificationPreferencesDto(Ordered(preferences?.MutedTypes ?? [])));
+        // FR-591 (1.1.0): the mute list is read from the rules: the types whose in-app notice is off.
+        var stored = await NotificationRuleStore.LoadAsync(db, currentUser.RequiredUserId, cancellationToken);
+        return TypedResults.Ok(new NotificationPreferencesDto(UserNotificationRules.MutedTypes(stored)));
     }
 
     private static async Task<Results<Ok<NotificationPreferencesDto>, ValidationProblem, ProblemHttpResult>> UpdateNotificationPreferences(
         UpdateNotificationPreferencesRequest request,
         ICurrentUser currentUser,
         TevrinDbContext db,
-        TimeProvider time,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -191,41 +191,17 @@ public static class NotificationEndpoints
             });
         }
 
+        // FR-591 (1.1.0): mapped onto the rules. A muted type is off in every channel; one no longer muted is on in app again.
         var userId = currentUser.RequiredUserId;
-        var muted = Ordered(request.MutedTypes);
-        var now = time.GetUtcNow();
-        var preferences = await db.UserNotificationPreferences.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
-        if (preferences is null)
-        {
-            db.UserNotificationPreferences.Add(new UserNotificationPreferences { UserId = userId, MutedTypes = [.. muted], UpdatedAt = now });
-        }
-        else
-        {
-            preferences.MutedTypes = [.. muted];
-            preferences.UpdatedAt = now;
-        }
-
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            // A concurrent first save of the same user's preferences: last writer wins.
-            db.ChangeTracker.Clear();
-            var saved = await db.UserNotificationPreferences.FirstAsync(p => p.UserId == userId, cancellationToken);
-            saved.MutedTypes = [.. muted];
-            saved.UpdatedAt = now;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        return TypedResults.Ok(new NotificationPreferencesDto(muted));
+        var stored = await NotificationRuleStore.LoadAsync(db, userId, cancellationToken);
+        var next = UserNotificationRules.ApplyMutedTypes(stored, request.MutedTypes);
+        await NotificationRuleStore.ReplaceAsync(db, userId, next, cancellationToken);
+        return TypedResults.Ok(new NotificationPreferencesDto(UserNotificationRules.MutedTypes(next)));
     }
 
     private static Task<int> UnreadCountAsync(TevrinDbContext db, Guid userId, CancellationToken cancellationToken) =>
         db.Notifications.CountAsync(n => n.UserId == userId && n.ReadAt == null, cancellationToken);
 
-    private static List<NotificationType> Ordered(IEnumerable<NotificationType> types) => [.. types.Distinct().Order()];
 }
 
 /// <summary>Opaque keyset cursor: base64url of "&lt;UTC ticks&gt;.&lt;notification id&gt;".</summary>

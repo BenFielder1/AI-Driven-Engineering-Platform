@@ -168,7 +168,7 @@ export function HeroRun({ className }: { className?: string }) {
         inert
         data-theme-scope="dark"
         style={{ '--gate': GATE_STEP, '--end': END_STEP } as Vars}
-        className={cn('hero-run dark', panelClass, 'overflow-hidden text-left text-foreground shadow-lg select-none')}
+        className={cn('hero-run dark', panelClass, 'overflow-hidden text-left text-foreground select-none')}
       >
         <div data-hero-header="" className="flex items-center justify-between gap-3 border-b border-border bg-muted px-4 py-3 text-xs">
           <span className="flex min-w-0 items-center gap-2.5">

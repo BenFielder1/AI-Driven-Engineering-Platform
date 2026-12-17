@@ -104,7 +104,7 @@ function VariantSelect({
           const headingId = `gate-${gate.id}-variant-${v.label}`
           const chosen = payload.choice === v.label
           return (
-            <li key={v.label} aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border/60 p-3">
+            <li key={v.label} aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2 rounded-md border border-border/60 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p id={headingId} className="text-sm font-semibold">
                   {v.label}

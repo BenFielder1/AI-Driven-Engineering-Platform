@@ -57,7 +57,7 @@ function RecentProjects() {
       {projects.isSuccess && projects.data.items.length > 0 && (
         <ul aria-label="Recent build projects" className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {projects.data.items.map((p) => (
-            <li key={p.id} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-4">
+            <li key={p.id} className="flex flex-col gap-2 rounded-xl border border-border bg-background p-4">
               <Link
                 to="/build/$projectId"
                 params={{ projectId: p.id }}
@@ -118,7 +118,7 @@ function RecentEngineProjects() {
       {projects.isSuccess && projects.data.items.length > 0 && (
         <ul aria-label="Recent engine projects" className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {projects.data.items.map((p) => (
-            <li key={p.id} className="flex flex-col gap-1 rounded-lg border border-border bg-background p-4">
+            <li key={p.id} className="flex flex-col gap-1 rounded-xl border border-border bg-background p-4">
               <Link
                 to="/engine/$id"
                 params={{ id: p.id }}
@@ -164,7 +164,7 @@ function UnreadNotifications() {
         <EmptyState variant="no_data" bare headingLevel={3} title="You're all caught up" description="Gate decisions, reviews and releases on your projects appear here." />
       )}
       {unread.isSuccess && unread.data.items.length > 0 && (
-        <ul aria-label="Unread notifications" className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+        <ul aria-label="Unread notifications" className="divide-y divide-border overflow-hidden rounded-xl border border-border">
           {unread.data.items.map((n) => (
             <NotificationItem key={n.id} notification={n} />
           ))}

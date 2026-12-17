@@ -1,26 +1,24 @@
-import { cn } from '../../lib/utils'
-import { PlatformLogo } from '../connections/platform-logos'
-import { isPlatformProvider } from '../connections/platform-connections-api'
+import { ProviderIcon, type ProviderIconSpec } from '../../components/brand-icons'
 import type { Schemas } from '../../api/client'
 
 /**
- * A deployment provider's mark (SPEC §7: inline SVG, no external images): the platform marks from Connections, plus
- * GitHub Pages and the Fake provider. Decorative: the provider's name is always written next to it.
+ * FR-594: each deployment provider's mark from the shared icon set (official Simple Icons marks in `currentColor`);
+ * the Fake provider isn't a brand, so it gets a neutral icon.
+ */
+export const deploymentProviderIcons = {
+  vercel: { brand: 'vercel' },
+  netlify: { brand: 'netlify' },
+  cloudflare: { brand: 'cloudflare' },
+  render: { brand: 'render' },
+  railway: { brand: 'railway' },
+  github_pages: { brand: 'githubpages' },
+  fake: { generic: 'fake' },
+} as const satisfies Record<Schemas['DeploymentProvider'], ProviderIconSpec>
+
+/**
+ * A deployment provider's mark (SPEC §7: inline SVG, no external images). Decorative: the provider's name is always
+ * written next to it.
  */
 export function DeploymentProviderLogo({ provider, className }: { provider: Schemas['DeploymentProvider']; className?: string }) {
-  if (isPlatformProvider(provider)) {
-    return <PlatformLogo provider={provider} className={className} />
-  }
-  return (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className={cn('size-4 shrink-0', className)}>
-      {provider === 'github_pages' ? (
-        <>
-          <rect width="20" height="16" x="2" y="4" rx="2.5" fill="currentColor" />
-          <path fill="none" stroke="var(--color-background, #fff)" strokeWidth="1.75" d="M9 9.5 6.5 12 9 14.5M15 9.5l2.5 2.5-2.5 2.5" />
-        </>
-      ) : (
-        <path fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 2" d="M4 4h16v16H4z" />
-      )}
-    </svg>
-  )
+  return <ProviderIcon icon={deploymentProviderIcons[provider]} className={className} />
 }

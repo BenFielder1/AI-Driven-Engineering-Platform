@@ -209,7 +209,7 @@ function FailureList({ failures, label, open }: { failures: BuildCheckFailure[];
   return (
     <ul aria-label={label} className="flex flex-col gap-2">
       {failures.map((f) => (
-        <li key={f.failureId} className="flex min-w-0 flex-col gap-1 rounded-lg border border-border/60 p-2 text-sm">
+        <li key={f.failureId} className="flex min-w-0 flex-col gap-1 rounded-md border border-border/60 p-2 text-sm">
           <p className="break-words">
             <code className="text-xs break-all text-muted-foreground">{f.failureId}</code> {f.message}
           </p>
@@ -282,7 +282,7 @@ function TimelineItem({
           current ? 'border-primary bg-primary' : 'border-border',
         )}
       />
-      <div className={cn('flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3', current ? 'border-primary' : 'border-border/60')}>
+      <div className={cn('flex min-w-0 flex-col gap-2 rounded-md border bg-card p-3', current ? 'border-primary' : 'border-border/60')}>
         {children}
       </div>
     </li>

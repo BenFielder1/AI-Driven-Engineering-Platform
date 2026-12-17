@@ -186,7 +186,7 @@ function JsonEditor({ idPrefix, title, schema, required, initialValue, ref }: In
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-1 text-sm font-semibold">{required ? title : `${title} (optional now)`}</legend>
       {outline.length > 0 && (
-        <details className="rounded-lg border border-border/60 p-3 text-sm">
+        <details className="rounded-md border border-border/60 p-3 text-sm">
           <summary className="cursor-pointer font-medium">Fields of {title.toLowerCase()}</summary>
           <ul className="mt-2 flex flex-col gap-1" aria-label={`Fields of ${title.toLowerCase()}`}>
             {outline.map((entry) => (

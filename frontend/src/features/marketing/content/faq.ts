@@ -86,7 +86,7 @@ export const faqs: readonly FaqItem[] = [
     id: 'llm-providers',
     question: 'Which LLM providers work?',
     answer: [
-      'Anthropic, OpenAI and Ollama. Choose the provider and model per project or per app, and override the model per agent.',
+      'Anthropic and OpenAI. Choose the provider and model per project or per app, and override the model per agent.',
       'Keys are your own connections or a system key an admin allows. Tevrin checks a key when you add it, stores it encrypted and never shows it again.',
     ],
     links: [docsLink('LLM providers guide', 'guides/llm-providers/')],
@@ -122,7 +122,7 @@ export const faqs: readonly FaqItem[] = [
     id: 'api',
     question: 'Is there an API?',
     answer: [
-      'Two. Your scripts can call the same REST API the web app uses, with a personal access token from your Account page.',
+      'Two. Your scripts can call the same REST API the web app uses, with a personal access token from Settings → API tokens.',
       'Developer apps call the consumer API with OAuth client credentials. Both are described by OpenAPI contracts.',
     ],
     links: [docsLink('API reference', 'reference/api-and-contract/'), docsLink('Consumer API reference', 'reference/consumer-api/')],

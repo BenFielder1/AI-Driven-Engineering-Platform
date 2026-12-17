@@ -20,7 +20,7 @@ import { settingsTabLabels, settingsTabs, type SettingsTab } from './settings-ta
 
 /**
  * The settings secondary nav (Space Worm settings pattern, SPEC §7.2): one list of links that is a vertical left nav
- * from `lg` and a scrolling row of tabs below it. The current section is `aria-current="page"`.
+ * from `lg` and a scrolling row of tabs below it. The current section is `aria-current="true"` (FR-584).
  */
 function SettingsNav({
   projectId,
@@ -41,7 +41,8 @@ function SettingsNav({
               <Link
                 to="/build/$projectId/settings/$section"
                 params={{ projectId, section: id }}
-                aria-current={active ? 'page' : undefined}
+                // FR-584: the sidebar item is the page's one aria-current="page"; this tab is the current one of its set.
+                aria-current={active ? 'true' : undefined}
                 className={cn(
                   'relative flex min-h-11 items-center rounded-t-lg px-3 text-sm font-medium whitespace-nowrap transition-colors lg:rounded-lg',
                   'outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',

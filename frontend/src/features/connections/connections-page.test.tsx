@@ -14,7 +14,7 @@ function signInAda() {
   return signInAs({ email: 'ada@example.com', name: 'Ada Lovelace', systemRole: 'user' })
 }
 
-async function openConnections(path = '/connections') {
+async function openConnections(path = '/settings/connections') {
   const utils = await renderRoute(path)
   await screen.findByRole('heading', { level: 1, name: 'Connections' })
   return { ...utils, user: userEvent.setup() }
@@ -148,10 +148,10 @@ describe('/connections → LLM providers (FR-78)', () => {
     expect(await within(llmSection()).findByText('No LLM keys yet')).toBeInTheDocument()
   })
 
-  it('FR78: /account/connections redirects to /connections', async () => {
+  it('FR78, FR586: /account/connections redirects to /settings/connections', async () => {
     signInAda()
     const { router } = await openConnections('/account/connections')
-    expect(router.state.location.pathname).toBe('/connections')
+    expect(router.state.location.pathname).toBe('/settings/connections')
   })
 
   it('FR78, FR79: CONNECTION_INVALID and LLM_BINDING_CLEARED have activity summaries', () => {

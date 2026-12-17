@@ -46,7 +46,10 @@ public sealed class BaselineMigrationTests(TevrinApiFactory factory)
 
         await db.Database.MigrateAsync(Ct);
 
-        Assert.Equal([Baseline.MigrationId], await HistoryAsync(connectionString));
+        // The baseline is the first history row, followed by exactly the migrations 1.1.0 adds after it, in order.
+        var expected = db.Database.GetMigrations().ToList();
+        Assert.Equal(Baseline.MigrationId, expected[0]);
+        Assert.Equal(expected, await HistoryAsync(connectionString));
         Assert.Empty(await db.Database.GetPendingMigrationsAsync(Ct));
         Assert.Equal(1L, await ScalarAsync(connectionString, "SELECT count(*) FROM pg_extension WHERE extname = 'citext'"));
         // The hand-written statements of the old migrations (§4.128): the official packs, the expression index, the
@@ -72,8 +75,9 @@ public sealed class BaselineMigrationTests(TevrinApiFactory factory)
         var historyBefore = await HistoryAsync(connectionString);
         await using var db = NewContext(connectionString);
 
-        Assert.Empty(await db.Database.GetPendingMigrationsAsync(Ct));
-        await db.Database.MigrateAsync(Ct);
+        // The baseline counts as applied: migrating up to it changes nothing (later 1.1.0 migrations are the next test's).
+        Assert.DoesNotContain(Baseline.MigrationId, await db.Database.GetPendingMigrationsAsync(Ct));
+        await db.GetService<IMigrator>().MigrateAsync(Baseline.MigrationId, Ct);
 
         Assert.Equal(historyBefore, await HistoryAsync(connectionString));
         Assert.Equal(schemaBefore, await SchemaFingerprintAsync(connectionString));
@@ -112,29 +116,33 @@ public sealed class BaselineMigrationTests(TevrinApiFactory factory)
     [Fact]
     public async Task FR577_a_database_on_1_0_0_then_a_1_1_0_migration_runs_only_the_new_migration()
     {
+        // §4.128: only migrations after the baseline run; the baseline isn't re-run and the 1.0.0 rows stay.
         var connectionString = await Database1_0_0Async();
         var historyBefore = await HistoryAsync(connectionString);
         await using var db = NewContext(connectionString, withLaterMigration: true);
+        var afterBaseline = db.Database.GetMigrations().SkipWhile(id => id != Baseline.MigrationId).Skip(1).ToList();
+        Assert.Equal(LaterMigration.Id, afterBaseline[^1]);
 
-        Assert.Equal([LaterMigration.Id], await db.Database.GetPendingMigrationsAsync(Ct));
+        Assert.Equal(afterBaseline, await db.Database.GetPendingMigrationsAsync(Ct));
         // If the baseline ran again, its guard would fail: the database has tables.
         await db.Database.MigrateAsync(Ct);
 
-        Assert.Equal([.. historyBefore, LaterMigration.Id], await HistoryAsync(connectionString));
+        Assert.Equal([.. historyBefore, .. afterBaseline], await HistoryAsync(connectionString));
         Assert.Equal(1L, await ScalarAsync(connectionString, "SELECT count(*) FROM pg_tables WHERE tablename = 'fr577_later'"));
         Assert.Equal(1L, await ScalarAsync(connectionString, "SELECT count(*) FROM packs WHERE title = 'Kept from 1.0.0'"));
     }
 
     /// <summary>
     /// A database as 1.0.0 leaves it: the schema (from the baseline), the history rows of the deleted 1.0.0 migrations
-    /// besides the reused id, and a changed row that must survive.
+    /// besides the reused id, and a changed row that must survive. Only the baseline is applied: 1.1.0's later
+    /// migrations are not.
     /// </summary>
     private async Task<string> Database1_0_0Async()
     {
         var connectionString = await factory.CreateEmptyDatabaseAsync(Ct);
         await using (var db = NewContext(connectionString))
         {
-            await db.Database.MigrateAsync(Ct);
+            await db.GetService<IMigrator>().MigrateAsync(Baseline.MigrationId, Ct);
         }
 
         var rows = string.Join(", ", Deleted100History.Select(id => $"('{id}', '10.0.16')"));
@@ -232,12 +240,12 @@ public sealed class BaselineMigrationTests(TevrinApiFactory factory)
         await command.ExecuteNonQueryAsync(Ct);
     }
 
-    /// <summary>A stand-in for the first 1.1.0 migration, added after the baseline (test only). EF reads the id from
-    /// the attribute, so it must have one.</summary>
+    /// <summary>A stand-in for a later 1.1.0 migration, with an id after every real one (test only). EF reads the id
+    /// from the attribute, so it must have one.</summary>
     [Migration(Id)]
     public sealed class LaterMigration : Migration
     {
-        public const string Id = "20261216000000_FR577Later";
+        public const string Id = "29991231000000_FR577Later";
 
         protected override void Up(MigrationBuilder migrationBuilder) =>
             migrationBuilder.Sql("CREATE TABLE fr577_later (id integer PRIMARY KEY);");

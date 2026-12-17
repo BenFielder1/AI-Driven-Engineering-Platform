@@ -1,15 +1,16 @@
 import { StatusWord } from '../../components/shared/status-badge'
 import type { PipelineDefinition, RunStage } from '../api/types'
 import { StageConstructs } from '../constructs/stage-constructs'
-import { formatDateTime, formatDuration } from '../../lib/format'
+import { formatDuration } from '../../lib/format'
 import { stageStatus } from '../../lib/status'
 import { definitionLabels } from '../labels'
+import { DateTime } from '../../components/shared/date-time'
 
 const head = 'px-3 py-2 font-medium'
 const cell = 'px-3 py-2'
 
 function Time({ iso }: { iso: string | null }) {
-  return iso ? <time dateTime={iso}>{formatDateTime(iso)}</time> : <>—</>
+  return iso ? <DateTime iso={iso} /> : <>—</>
 }
 
 /**

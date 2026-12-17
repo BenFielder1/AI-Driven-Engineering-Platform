@@ -111,7 +111,7 @@ describe('Wizard → Deployment step (FR-88)', () => {
     await user.click(screen.getByRole('radio', { name: /^Vercel/ }))
     const alert = (await screen.findByText('Add a Vercel token first')).closest('div')
     expect(alert).not.toBeNull()
-    expect(within(alert as HTMLElement).getByRole('link', { name: 'Connections' })).toHaveAttribute('href', '/connections')
+    expect(within(alert as HTMLElement).getByRole('link', { name: 'Connections' })).toHaveAttribute('href', '/settings/connections')
   })
 
   it('FR88_wizard_local_server_decides: a Local project may pick Vercel; the server\'s VALIDATION returns to the step', async () => {

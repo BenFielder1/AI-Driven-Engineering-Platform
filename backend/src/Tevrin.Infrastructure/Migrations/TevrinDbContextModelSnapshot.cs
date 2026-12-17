@@ -4168,6 +4168,40 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("tracker_imports", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.UserAvatar", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("content_hash")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_user_avatars");
+
+                    b.HasIndex("ContentHash")
+                        .HasDatabaseName("ix_user_avatars_content_hash");
+
+                    b.ToTable("user_avatars", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_avatars_content_size", "octet_length(content) BETWEEN 1 AND 102400");
+                        });
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.UserExternalLogin", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4221,6 +4255,52 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("user_external_logins", (string)null);
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.UserNotificationChannel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Events")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("events")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("SecretEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("secret_encrypted");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("target");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_notification_channels");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_user_notification_channels_user_id");
+
+                    b.ToTable("user_notification_channels", (string)null);
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.UserNotificationPreferences", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -4242,6 +4322,66 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasName("pk_user_notification_preferences");
 
                     b.ToTable("user_notification_preferences", (string)null);
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.UserNotificationRule", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Event")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("event");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("InApp")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_app");
+
+                    b.HasKey("UserId", "Event")
+                        .HasName("pk_user_notification_rules");
+
+                    b.ToTable("user_notification_rules", (string)null);
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.UserPreferences", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("theme");
+
+                    b.Property<string>("TimeZone")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("time_zone");
+
+                    b.Property<string>("TimelineVerbosity")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("timeline_verbosity");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_user_preferences");
+
+                    b.ToTable("user_preferences", (string)null);
                 });
 
             modelBuilder.Entity("Tevrin.Engine.Domain.Entities.AgentFeedback", b =>
@@ -6661,6 +6801,16 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasConstraintName("fk_tracker_imports_tracker_imports_supersedes_import_id");
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.UserAvatar", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Tevrin.Domain.Entities.UserAvatar", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_avatars_users_user_id");
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.UserExternalLogin", b =>
                 {
                     b.HasOne("Tevrin.Domain.Entities.GitHostInstance", null)
@@ -6677,6 +6827,16 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasConstraintName("fk_user_external_logins_users_user_id");
                 });
 
+            modelBuilder.Entity("Tevrin.Domain.Entities.UserNotificationChannel", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_notification_channels_users_user_id");
+                });
+
             modelBuilder.Entity("Tevrin.Domain.Entities.UserNotificationPreferences", b =>
                 {
                     b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
@@ -6685,6 +6845,26 @@ namespace Tevrin.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_notification_preferences_users_user_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.UserNotificationRule", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_notification_rules_users_user_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.UserPreferences", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Tevrin.Domain.Entities.UserPreferences", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_preferences_users_user_id");
                 });
 
             modelBuilder.Entity("Tevrin.Engine.Domain.Entities.AgentFeedback", b =>

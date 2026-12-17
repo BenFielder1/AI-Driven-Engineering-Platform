@@ -64,7 +64,7 @@ export function WizardDeploymentStep({
             <Alert tone="info" title="Add a Vercel token first">
               <p>
                 You have no Vercel connections yet. Add a token under{' '}
-                <Link to="/connections" className="font-medium text-primary underline underline-offset-2">
+                <Link to="/settings/connections" className="font-medium text-primary underline underline-offset-2">
                   Connections
                 </Link>{' '}
                 (what you entered here isn&apos;t kept), or skip deployment and set it up later in Settings → Deployment.

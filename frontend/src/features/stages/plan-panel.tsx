@@ -43,7 +43,7 @@ function PlanWarnings({ warnings }: { warnings: readonly Schemas['ArtifactWarnin
             <ul aria-label={warningTitles[w.code]?.idsLabel ?? 'Affected items'} className="mt-1 flex flex-wrap gap-1">
               {w.ids.map((id) => (
                 <li key={id}>
-                  <code className="rounded border border-border px-1 text-xs">{id}</code>
+                  <code className="rounded-sm border border-border px-1 text-xs">{id}</code>
                 </li>
               ))}
             </ul>
@@ -100,7 +100,7 @@ export function PlanPanel({
           </ul>
         </Alert>
       )}
-      <div className="overflow-x-auto rounded-lg border border-border/60">
+      <div className="overflow-x-auto rounded-xl border border-border/60">
         <table className="w-full min-w-[40rem] border-collapse text-sm">
           <caption className="sr-only">Plan steps with their specialist, files, dependencies and covered requirements</caption>
           <thead>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { formatDateTime } from '../../lib/format'
 import { cn } from '../../lib/utils'
+import { DateTime } from './date-time'
 
 /** FR-567: one choice on a gate and what it does, as one sentence that starts with the choice ("Approve starts …"). */
 export interface GateConsequence {
@@ -121,7 +121,7 @@ export function GateCard({
             {decision.at && (
               <>
                 {' · '}
-                <time dateTime={decision.at}>{formatDateTime(decision.at)}</time>
+                <DateTime iso={decision.at} />
               </>
             )}
             {decision.comment && <span className="mt-1 block whitespace-pre-wrap break-words text-foreground">“{decision.comment}”</span>}

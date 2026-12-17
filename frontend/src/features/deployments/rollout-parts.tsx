@@ -69,7 +69,7 @@ function StepRow({
   const redeployable =
     step.canRedeploy && (rollout.environment === 'preview' || step.status === 'error' || step.status === 'canceled')
   return (
-    <li data-testid={`rollout-step-${step.step}`} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border/60 p-3">
+    <li data-testid={`rollout-step-${step.step}`} className="flex min-w-0 flex-col gap-2 rounded-md border border-border/60 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="font-medium">

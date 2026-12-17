@@ -53,7 +53,7 @@ describe('Shell: Analysis in the nav and the lifecycle tracker (FR-182, §4.27)'
     await waitFor(() => {
       expect(within(stepper).getAllByRole('link')[0]).toHaveTextContent('Analysis')
     })
-    expect(within(stepper).getAllByRole('link')[0]).toHaveAttribute('aria-current', 'page')
+    expect(within(stepper).getAllByRole('link')[0]).toHaveAttribute('aria-current', 'step')
   })
 
   it('FR182_a_non_inference_version_with_code_has_the_nav_item_but_no_tracker_step', async () => {

@@ -221,7 +221,7 @@ function EnvVarForm({
       noValidate
       aria-label={draft.title}
       onSubmit={(e) => void onSubmit(e)}
-      className="flex flex-col gap-4 rounded-lg border border-border/60 bg-background p-4"
+      className="flex flex-col gap-4 rounded-xl border border-border/60 bg-background p-4"
     >
       <h4 className="font-semibold">{draft.title}</h4>
       <ErrorSummary
@@ -437,7 +437,7 @@ export function EnvInventorySection({ projectId, inventory, canManage }: { proje
       {inventory.variables.length === 0 ? (
         <p className="text-sm text-muted-foreground">No environment variables yet.</p>
       ) : (
-        <ul aria-label="Environment variables" className="divide-y divide-border/60 rounded-lg border border-border/60">
+        <ul aria-label="Environment variables" className="divide-y divide-border/60 rounded-xl border border-border/60">
           {inventory.variables.map((v) => (
             <li key={v.key} aria-label={`Variable ${v.key}`} className="flex min-w-0 flex-col gap-2 p-3 md:flex-row md:items-start md:justify-between">
               <div className="flex min-w-0 flex-col gap-1 text-sm">
