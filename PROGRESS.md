@@ -1,6 +1,6 @@
 # Build progress (1.1.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875, merged in #106), then `build/tevrin-1.1.0-settings-ui` (PR 2: M121–M123, from `main` 6f773e56) · Started: 2026-12-16 · Base: 865ae875
+Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875, merged in #106), then `build/tevrin-1.1.0-settings-ui` (PR 2: M121–M123, from `main` 6f773e56, merged in #107), then `build/tevrin-1.1.0-models` (PR 3: M124–M126, from `main` f6764df1) · Started: 2026-12-16 · Base: 865ae875
 
 1.1.0 ships as ten build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -143,7 +143,10 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M121 Shape, navigation and icons — FR-583–FR-585, FR-594, FR-596, FR-597 — c87cf1b2. Radius scale 6/8/10/14/18 in the app, `auth.css` and the marketing site; collapsible sidebar groups (`tevrin.nav` cookie, D-1.1.0-24); marketing header panels; one provider icon set in `src/components/brand-icons` (neutral icons for OpenAI, Slack and Teams); Ollama off the marketing pages; `.claude/skills/tevrin-app-ui`. Reviewed: 0 Critical, 1 Major (two `aria-current="page"` links in engine projects), 3 Minor (in-page links marked current, leftover pills, shadows on page surfaces) — all fixed. A follow-up pass also fixed the E2E header test, the stepper (now `aria-current="step"`) and three separately drawn logos. CI green on c87cf1b2: [run 50016563850](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850)
 - [x] M122 Settings area — FR-586–FR-590, FR-593, FR-595 — e577f529 (it also carries M123's backend, since the two share the migrations, snapshot and contract). Backend review: 3 Critical (two tests still expected Git-host avatars, a Cache-Control assertion, the client not regenerated), 1 Major (a 4096 px PNG decodes to about 128 MB with no limit), 4 Minor — fixed. Frontend review: 1 Major (the time zone didn't re-render dates), 6 Minor — fixed (the missing Notifications entry belongs to M123). CI on e577f529 failed 5 integration tests: two PR 1 baseline tests assumed no later migration, a non-multipart avatar upload got the framework's 415, two order or reference comparisons. Fixed in 3a10c8ff and f5024037. CI green on d1b72e4e: [run 50054453889](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889)
 - [x] M123 Notifications — FR-591, FR-592 — backend in e577f529. Backend review: 3 Major (API tokens could edit rules, personal channels scoped to recipients, no membership check at send time), 6 Minor — fixed (D-1.1.0-27). Frontend d1b72e4e: /settings/notifications, personal channels, the mute list off Profile. Frontend review: 0 Critical, 2 Major (in-app couldn't be turned off on digest rows when email isn't set up; two sidebar links named "Notifications", now "Notification settings"), 6 Minor (focus, live error, server limit in copy, a stale list after a test, `Object.hasOwn`, more than 100 projects) — fixed. CI green on d1b72e4e: [run 50054453889](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889)
-**PR 3: Models** — M124–M126
+**PR 3: Models** (`build/tevrin-1.1.0-models`)
+- [ ] M124 Providers and catalog — FR-598–FR-603 — §4.133 re-checked at its sources first
+- [ ] M125 Caching and cost — FR-604, FR-605
+- [ ] M126 A model per agent — FR-606–FR-610
 **PR 4: One state store** — M127–M128
 **PR 5: Packs** — M129–M131
 **PR 6: Tevrin Build** — M132–M134
