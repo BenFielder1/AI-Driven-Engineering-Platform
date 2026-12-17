@@ -27,16 +27,16 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-583 | Softer shapes | 3.2 | frontend + backend | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
 | FR-584 | Collapsible app navigation | 3.2 | frontend | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
 | FR-585 | Marketing navigation | 3.2 | frontend | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
-| FR-586 | Settings area | 3.2 | frontend | M122 | in progress | |
-| FR-587 | Profile | 3.2 | backend + frontend | M122 | in progress | |
-| FR-588 | Password | 3.2 | backend + frontend | M122 | in progress | |
-| FR-589 | Profile picture | 3.2 | backend + frontend + data | M122 | in progress | |
-| FR-590 | Appearance and preferences | 3.2 | backend + frontend + data | M122 | in progress | |
-| FR-591 | Notification rules | 3.2 | backend + frontend + data | M123 | in progress | |
-| FR-592 | Personal channels | 3.2 | backend + frontend + data | M123 | in progress | |
-| FR-593 | Connections page | 3.2 | frontend | M122 | in progress | |
+| FR-586 | Settings area | 3.2 | frontend | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-587 | Profile | 3.2 | backend + frontend | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-588 | Password | 3.2 | backend + frontend | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-589 | Profile picture | 3.2 | backend + frontend + data | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-590 | Appearance and preferences | 3.2 | backend + frontend + data | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-591 | Notification rules | 3.2 | backend + frontend + data | M123 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-592 | Personal channels | 3.2 | backend + frontend + data | M123 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
+| FR-593 | Connections page | 3.2 | frontend | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
 | FR-594 | One icon set | 3.2 | frontend | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
-| FR-595 | System role hidden | 3.2 | frontend | M122 | in progress | |
+| FR-595 | System role hidden | 3.2 | frontend | M122 | done | d1b72e4e, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889) |
 | FR-596 | No Ollama on the marketing site | 3.2 | frontend + docs | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
 | FR-597 | UI skill | 3.2 | docs | M121 | done | c87cf1b2, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850) |
 | FR-598 | Provider layer | 3.3 | backend | M124 | todo | |
@@ -141,8 +141,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 
 **PR 2: Settings and look** (`build/tevrin-1.1.0-settings-ui`)
 - [x] M121 Shape, navigation and icons — FR-583–FR-585, FR-594, FR-596, FR-597 — c87cf1b2. Radius scale 6/8/10/14/18 in the app, `auth.css` and the marketing site; collapsible sidebar groups (`tevrin.nav` cookie, D-1.1.0-24); marketing header panels; one provider icon set in `src/components/brand-icons` (neutral icons for OpenAI, Slack and Teams); Ollama off the marketing pages; `.claude/skills/tevrin-app-ui`. Reviewed: 0 Critical, 1 Major (two `aria-current="page"` links in engine projects), 3 Minor (in-page links marked current, leftover pills, shadows on page surfaces) — all fixed. A follow-up pass also fixed the E2E header test, the stepper (now `aria-current="step"`) and three separately drawn logos. CI green on c87cf1b2: [run 50016563850](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50016563850)
-- [ ] M122 Settings area — FR-586–FR-590, FR-593, FR-595 — e577f529 (it also carries M123's backend, since the two share the migrations, snapshot and contract). Backend review: 3 Critical (two tests still expected Git-host avatars, a Cache-Control assertion, the client not regenerated), 1 Major (a 4096 px PNG decodes to about 128 MB with no limit), 4 Minor — fixed. Frontend review: 1 Major (the time zone didn't re-render dates), 6 Minor — fixed (the missing Notifications entry belongs to M123). CI on e577f529: an integration shard failed, being looked at
-- [ ] M123 Notifications — FR-591, FR-592 — backend in e577f529. Backend review: 3 Major (API tokens could edit rules, personal channels scoped to recipients, no membership check at send time), 6 Minor — fixed (D-1.1.0-27). Frontend in progress
+- [x] M122 Settings area — FR-586–FR-590, FR-593, FR-595 — e577f529 (it also carries M123's backend, since the two share the migrations, snapshot and contract). Backend review: 3 Critical (two tests still expected Git-host avatars, a Cache-Control assertion, the client not regenerated), 1 Major (a 4096 px PNG decodes to about 128 MB with no limit), 4 Minor — fixed. Frontend review: 1 Major (the time zone didn't re-render dates), 6 Minor — fixed (the missing Notifications entry belongs to M123). CI on e577f529 failed 5 integration tests: two PR 1 baseline tests assumed no later migration, a non-multipart avatar upload got the framework's 415, two order or reference comparisons. Fixed in 3a10c8ff and f5024037. CI green on d1b72e4e: [run 50054453889](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889)
+- [x] M123 Notifications — FR-591, FR-592 — backend in e577f529. Backend review: 3 Major (API tokens could edit rules, personal channels scoped to recipients, no membership check at send time), 6 Minor — fixed (D-1.1.0-27). Frontend d1b72e4e: /settings/notifications, personal channels, the mute list off Profile. Frontend review: 0 Critical, 2 Major (in-app couldn't be turned off on digest rows when email isn't set up; two sidebar links named "Notifications", now "Notification settings"), 6 Minor (focus, live error, server limit in copy, a stale list after a test, `Object.hasOwn`, more than 100 projects) — fixed. CI green on d1b72e4e: [run 50054453889](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889)
 **PR 3: Models** — M124–M126
 **PR 4: One state store** — M127–M128
 **PR 5: Packs** — M129–M131
