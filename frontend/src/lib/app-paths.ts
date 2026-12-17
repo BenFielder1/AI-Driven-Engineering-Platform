@@ -109,6 +109,7 @@ export const appPaths = [
   '/settings/profile',
   '/settings/security',
   '/settings/appearance',
+  '/settings/notifications',
   '/settings/connections',
   '/settings/tokens',
   '/notifications',

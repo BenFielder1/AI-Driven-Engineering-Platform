@@ -5,6 +5,7 @@
 import {
   Activity,
   Bell,
+  BellRing,
   Bot,
   Boxes,
   ClipboardCheck,
@@ -58,7 +59,13 @@ export interface NavViewer {
 
 export interface NavItem {
   key: string
+  /** The sidebar, palette and title label. */
   label: string
+  /**
+   * The label in the page's own section nav and breadcrumb, when the sidebar needs a longer one to stay unique (FR-586:
+   * "Notification settings" in the sidebar beside the Workspace inbox, "Notifications" in the Settings area).
+   */
+  sectionLabel?: string
   /** Route path; `$projectId` is filled from the current project. */
   to: AppPath
   icon: LucideIcon
@@ -102,8 +109,8 @@ const WORKSPACE: NavSection = {
 }
 
 /**
- * FR-584, FR-586 (1.1.0): the Settings area. Profile, Security and Appearance are its Account pages, then Connections
- * and API tokens (Notifications arrives in M123). The settings layout's own section nav is built from these too.
+ * FR-584, FR-586 (1.1.0): the Settings area. Profile, Security and Appearance are its Account pages, then Notifications
+ * (FR-591, FR-592), Connections and API tokens. The settings layout's own section nav is built from these too.
  */
 const SETTINGS: NavSection = {
   key: 'settings',
@@ -112,6 +119,7 @@ const SETTINGS: NavSection = {
     { key: 'settings-profile', label: 'Profile', to: '/settings/profile', icon: User, keywords: ['account', 'name', 'picture', 'avatar', 'email', 'commit credit'] },
     { key: 'settings-security', label: 'Security', to: '/settings/security', icon: LockKeyhole, keywords: ['account', 'password', 'github', 'sign in'] },
     { key: 'settings-appearance', label: 'Appearance', to: '/settings/appearance', icon: Palette, keywords: ['theme', 'dark', 'light', 'time zone', 'timeline'] },
+    { key: 'settings-notifications', label: 'Notification settings', sectionLabel: 'Notifications', to: '/settings/notifications', icon: BellRing, keywords: ['email', 'digest', 'slack', 'teams', 'webhook', 'channels', 'mute', 'alerts'] },
     { key: 'connections', label: 'Connections', to: '/settings/connections', icon: Plug, keywords: ['llm', 'github', 'gitlab', 'bitbucket', 'vercel', 'keys', 'providers', 'integrations'] },
     { key: 'settings-tokens', label: 'API tokens', to: '/settings/tokens', icon: Key, keywords: ['personal access token', 'pat', 'api', 'scripts'] },
   ],
@@ -455,7 +463,7 @@ export function crumbsFor(pathname: string, viewer: NavViewer, context: { projec
     }
   } else if (found?.section?.key === 'settings') {
     // FR-586: Settings › Profile (or Connections, API tokens…).
-    crumbs.push({ label: 'Settings', href: '/settings/profile' }, { label: found.item.label })
+    crumbs.push({ label: 'Settings', href: '/settings/profile' }, { label: found.item.sectionLabel ?? found.item.label })
   } else if (found?.section?.key === 'admin') {
     crumbs.push({ label: 'Admin', href: '/admin' })
     if (found.item.key !== 'admin-overview') {

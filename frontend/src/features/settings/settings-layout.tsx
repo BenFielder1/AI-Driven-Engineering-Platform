@@ -18,15 +18,15 @@ function SectionLink({ item }: { item: NavItem }) {
       inactiveProps={{ className: inactiveLinkClass }}
     >
       <item.icon aria-hidden className="size-4 shrink-0" />
-      {item.label}
+      {item.sectionLabel ?? item.label}
     </Link>
   )
 }
 
 /**
  * /settings/* (FR-586, SPEC §7.1): the Settings area's own navigation, **Account** (Profile, Security, Appearance), then
- * Connections and API tokens, beside the page. Each page has its own h1 (PageHeader). On narrow screens the nav is a
- * row above the page that scrolls sideways.
+ * Notifications, Connections and API tokens, beside the page. Each page has its own h1 (PageHeader). On narrow screens
+ * the nav is a row above the page that scrolls sideways.
  */
 export function SettingsLayout({ children }: { children: ReactNode }) {
   const account = settingsNavItems.filter((item) => settingsAccountKeys.has(item.key))

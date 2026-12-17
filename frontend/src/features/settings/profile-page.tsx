@@ -5,14 +5,13 @@ import { cn } from '../../lib/utils'
 import { CommitCreditPreference } from '../account/commit-credit-preference'
 import { EmailVerificationSection } from '../account/email-verification-section'
 import { useCurrentUser } from '../auth/auth-api'
-import { NotificationPreferencesSection } from '../notifications/notification-preferences-section'
 import { AvatarSection } from './avatar-section'
 import { ProfileNameForm } from './profile-name-form'
 
 /**
  * /settings/profile (FR-587, FR-589; was /account): picture, display name, email (read-only, with its verification
- * state, FR-483) and commit credit (FR-177). FR-595: the system role shows here only to an admin. The notification
- * mute list (FR-47) stays here until Settings → Notifications replaces it (FR-591, M123).
+ * state, FR-483) and commit credit (FR-177). FR-595: the system role shows here only to an admin. The 1.0.0 notification
+ * mute list moved to Settings → Notifications (FR-591).
  */
 export function ProfilePage() {
   const user = useCurrentUser()
@@ -37,7 +36,6 @@ export function ProfilePage() {
         </section>
       )}
       <CommitCreditPreference user={user} />
-      <NotificationPreferencesSection />
     </div>
   )
 }

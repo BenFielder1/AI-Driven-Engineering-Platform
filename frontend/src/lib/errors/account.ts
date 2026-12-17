@@ -1,4 +1,4 @@
-/** FR-589 (1.1.0): copy for Settings → Profile's picture. Import from `@/lib/errors`, never from here. */
+/** FR-589, FR-592 (1.1.0): copy for Settings → Profile's picture and personal channels. Import from `@/lib/errors`, never from here. */
 import { ApiError } from "./api-error";
 import { errorMessages } from "./codes";
 import { errorMessage } from "./messages";
@@ -41,4 +41,9 @@ export function avatarErrorMessage(error: unknown): string {
     return avatarRejectionMessage(error.reason);
   }
   return errorMessage(error, "avatarUpload");
+}
+
+/** FR-592: copy for a failed save of a personal channel, with the limit (`maxPersonalChannels`) in LIMIT_EXCEEDED. */
+export function personalChannelErrorMessage(error: unknown, maxChannels: number): string {
+  return errorMessage(error, "personalChannel").replaceAll("{max}", String(maxChannels));
 }

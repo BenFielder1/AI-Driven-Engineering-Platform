@@ -69,6 +69,7 @@ marketplace/page.tsx
 notifications/page.tsx
 settings/appearance/page.tsx
 settings/connections/page.tsx
+settings/notifications/page.tsx
 settings/page.tsx
 settings/profile/page.tsx
 settings/security/page.tsx

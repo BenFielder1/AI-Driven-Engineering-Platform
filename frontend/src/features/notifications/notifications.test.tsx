@@ -134,26 +134,4 @@ describe('Notifications (FR-47)', () => {
     expect(await screen.findByText('No notifications yet')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mark all as read' })).toBeDisabled()
   })
-
-  it('FR-47 (§2): preferences save the unchecked types as muted', async () => {
-    const me = signInUser()
-    notificationsDb.muted.set(me.id, ['run_failed'])
-    await renderRoute('/settings/profile')
-    const user = userEvent.setup()
-
-    const section = await screen.findByRole('region', { name: 'Notification preferences' })
-    const runFailed = await within(section).findByLabelText('Agent run failed')
-    expect(runFailed).not.toBeChecked()
-    expect(within(section).getByLabelText('Gate reminder (after 24 hours)')).toBeChecked()
-
-    await user.click(runFailed)
-    await user.click(within(section).getByLabelText('Rollback'))
-    await user.click(within(section).getByRole('button', { name: 'Save preferences' }))
-
-    // SPEC 7.1: the result is a toast.
-    expect(await screen.findByText('Notification preferences saved.')).toBeInTheDocument()
-    expect(requestsTo('PUT', '/api/me/notification-preferences')[0]?.body).toEqual({ mutedTypes: ['rollback'] })
-    expect(within(section).getByLabelText('Rollback')).not.toBeChecked()
-    expect(within(section).getByLabelText('Agent run failed')).toBeChecked()
-  })
 })

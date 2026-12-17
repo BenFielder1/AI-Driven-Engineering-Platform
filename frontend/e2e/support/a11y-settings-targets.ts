@@ -25,6 +25,12 @@ export function settingsTargets(): A11yTarget[] {
       ready: (p) => p.getByRole('group', { name: 'Theme' }),
     },
     {
+      name: 'settings (notifications)',
+      path: () => '/settings/notifications',
+      signedIn: true,
+      ready: (p) => p.getByRole('region', { name: 'Personal channels' }),
+    },
+    {
       name: 'settings (API tokens)',
       path: () => '/settings/tokens',
       signedIn: true,

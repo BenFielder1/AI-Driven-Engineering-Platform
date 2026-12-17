@@ -31,9 +31,9 @@ function hasPage(to: string): boolean {
 }
 
 describe('FR-53: workspace navigation', () => {
-  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav / FR476_nav / FR485_nav / FR529_nav_order / FR584_groups: Home, Engine projects, Build projects, Marketplace, Apps, Notifications and Gates, then Settings (FR-586: Profile, Security, Appearance, Connections, API tokens) for everyone; Admin with its six pages for admins only', () => {
+  it('FR53_nav_config / FR-206 / FR-307 / FR445_nav / FR476_nav / FR485_nav / FR529_nav_order / FR584_groups: Home, Engine projects, Build projects, Marketplace, Apps, Notifications and Gates, then Settings (FR-586: Profile, Security, Appearance, Notification settings, Connections, API tokens) for everyone; Admin with its six pages for admins only', () => {
     const workspace = ['Home', 'Engine projects', 'Build projects', 'Marketplace', 'Apps', 'Notifications', 'Gates']
-    const settings = { label: 'Settings', items: ['Profile', 'Security', 'Appearance', 'Connections', 'API tokens'] }
+    const settings = { label: 'Settings', items: ['Profile', 'Security', 'Appearance', 'Notification settings', 'Connections', 'API tokens'] }
     expect(labels(workspaceSections(user))).toEqual([{ label: 'Workspace', items: workspace }, settings])
     expect(labels(workspaceSections(admin))).toEqual([
       { label: 'Workspace', items: workspace },
@@ -143,6 +143,7 @@ describe('FR-53: the command palette lists the same pages', () => {
       'Profile',
       'Security',
       'Appearance',
+      'Notification settings',
       'Connections',
       'API tokens',
       'New app',
@@ -152,6 +153,7 @@ describe('FR-53: the command palette lists the same pages', () => {
       '/settings/profile',
       '/settings/security',
       '/settings/appearance',
+      '/settings/notifications',
       '/settings/connections',
       '/settings/tokens',
     ])

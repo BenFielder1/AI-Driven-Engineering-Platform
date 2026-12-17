@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, type Schemas } from '../../api/client'
 import { toApiError } from '../../lib/errors'
@@ -7,7 +7,6 @@ import { unwrap } from '../projects/projects-api'
 export type Notification = Schemas['NotificationDto']
 export type NotificationPage = Schemas['NotificationPageDto']
 export type NotificationType = Schemas['NotificationType']
-export type NotificationPreferences = Schemas['NotificationPreferencesDto']
 
 /** Page size of /notifications; the bell shows the latest few. */
 export const PAGE_SIZE = 20
@@ -25,7 +24,6 @@ export const notificationKeys = {
   lists: () => [...notificationKeys.all, 'list'] as const,
   list: (unreadOnly: boolean) => [...notificationKeys.lists(), { unreadOnly }] as const,
   latest: () => [...notificationKeys.all, 'latest'] as const,
-  preferences: () => ['me', 'notification-preferences'] as const,
 }
 
 /** FR-47: the bell's unread count, polled every 30 s while the page is visible. */
@@ -99,26 +97,5 @@ export function useMarkAllNotificationsRead() {
       }
     },
     onSettled: invalidate,
-  })
-}
-
-export const preferencesQueryOptions = queryOptions({
-  queryKey: notificationKeys.preferences(),
-  queryFn: async ({ signal }) => unwrap(await api.GET('/api/me/notification-preferences', { signal })),
-})
-
-/** §2: the user's in-app notification preferences (muted types). */
-export function useNotificationPreferences() {
-  return useQuery(preferencesQueryOptions)
-}
-
-export function useUpdateNotificationPreferences() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (body: Schemas['UpdateNotificationPreferencesRequest']) =>
-      unwrap(await api.PUT('/api/me/notification-preferences', { body })),
-    onSuccess: (prefs) => {
-      queryClient.setQueryData(notificationKeys.preferences(), prefs)
-    },
   })
 }

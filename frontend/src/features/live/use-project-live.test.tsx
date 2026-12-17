@@ -11,6 +11,7 @@ import { artifactKeys } from '../artifacts/artifacts-api'
 import { notificationKeys } from '../notifications/notifications-api'
 import { projectKeys } from '../projects/projects-api'
 import { runKeys } from '../runs/runs-api'
+import { notificationSettingsKeys } from '../settings/notification-settings-api'
 import { LiveConnectionContext } from './live-connection'
 import { NOTIFICATION_REFRESH_DEBOUNCE_MS, useProjectLive } from './use-project-live'
 
@@ -329,7 +330,7 @@ describe('useProjectLive (FR-46)', () => {
     queryClient.setQueryData(notificationKeys.unreadCount(), 0)
     queryClient.setQueryData(notificationKeys.latest(), { items: [] })
     queryClient.setQueryData(notificationKeys.list(false), { pages: [] })
-    queryClient.setQueryData(notificationKeys.preferences(), { mutedTypes: [] })
+    queryClient.setQueryData(notificationSettingsKeys.rules, { groups: [], emailStatus: 'ready', digestHour: 8, maxPersonalChannels: 5 })
     await waitFor(() => {
       expect(result.current).toBe('live')
     })
@@ -360,7 +361,7 @@ describe('useProjectLive (FR-46)', () => {
       expect(stale(notificationKeys.unreadCount())).toBe(true)
       expect(stale(notificationKeys.latest())).toBe(true)
       expect(stale(notificationKeys.list(false))).toBe(true)
-      expect(stale(notificationKeys.preferences())).toBe(false)
+      expect(stale(notificationSettingsKeys.rules)).toBe(false)
     } finally {
       vi.useRealTimers()
     }

@@ -38,6 +38,7 @@ export {
   avatarErrorMessage,
   avatarRejectionMessage,
   avatarRejectionReasons,
+  personalChannelErrorMessage,
   type AvatarRejectionReason,
 } from "./errors/account";
 export { errorNextSteps, nextStepFor, nextStepForCode, offlineNextStep } from "./errors/next-steps";

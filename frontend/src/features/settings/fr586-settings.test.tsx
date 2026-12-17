@@ -56,7 +56,7 @@ describe('FR-586: the Settings area', () => {
     expect(router.state.location.pathname).toBe('/settings/connections')
   })
 
-  it('FR586_section_nav: Account (Profile, Security, Appearance), then Connections and API tokens; one aria-current="page"', async () => {
+  it('FR586_section_nav: Account (Profile, Security, Appearance), then Notifications, Connections and API tokens; one aria-current="page"', async () => {
     signInAs({ systemRole: 'user' })
     await renderRoute('/settings/appearance')
     await screen.findByRole('heading', { level: 1, name: 'Appearance' })
@@ -69,6 +69,7 @@ describe('FR-586: the Settings area', () => {
       ['Appearance', '/settings/appearance'],
     ])
     expect(within(nav).getAllByRole('link').slice(3).map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Notifications', '/settings/notifications'],
       ['Connections', '/settings/connections'],
       ['API tokens', '/settings/tokens'],
     ])
@@ -100,6 +101,7 @@ describe('FR-586: the Settings area', () => {
       ['/settings/profile', 'Profile'],
       ['/settings/security', 'Security'],
       ['/settings/appearance', 'Appearance'],
+      ['/settings/notifications', 'Notifications'],
       ['/settings/connections', 'Connections'],
       ['/settings/tokens', 'API tokens'],
     ])(`FR586_axe_${theme}: %s has no axe violations in the ${theme} theme`, async (path, title) => {

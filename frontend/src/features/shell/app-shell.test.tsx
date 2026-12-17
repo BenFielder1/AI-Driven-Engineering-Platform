@@ -49,6 +49,7 @@ describe('FR-53: app shell', () => {
       'Profile',
       'Security',
       'Appearance',
+      'Notification settings',
       'Connections',
       'API tokens',
     ])
@@ -59,6 +60,8 @@ describe('FR-53: app shell', () => {
     // FR-206: the page's primary action sits in the header's slot.
     expect(within(screen.getByTestId('app-header')).getByRole('link', { name: 'New build project' })).toHaveAttribute('href', '/build/new')
     expect(within(nav).getByRole('link', { name: 'Notifications' })).not.toHaveAttribute('aria-current')
+    // FR-586, FR-591: the settings page has its own name in the sidebar, so no two links share one.
+    expect(within(nav).getByRole('link', { name: 'Notification settings' })).toHaveAttribute('href', '/settings/notifications')
     expect(within(nav).getByRole('link', { name: 'Connections' })).toHaveAttribute('href', '/settings/connections')
     expect(within(nav).queryByRole('list', { name: 'Admin' })).not.toBeInTheDocument()
 
