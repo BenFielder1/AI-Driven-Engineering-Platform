@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
@@ -35,7 +36,7 @@ public sealed class AnthropicLlmProvider(HttpClient http, IOptions<LlmOptions> o
             maxTokens = request.MaxTokens ?? options.Value.MaxOutputTokens,
             stream = true,
             system = System(request),
-            messages = request.Messages.Select(m => new { role = Role(m.Role), content = m.Content }).ToArray(),
+            messages = Marked(request, [.. request.Messages.Select(m => (object)new { role = Role(m.Role), content = m.Content })]),
         };
 
         var reply = await SendAsync(body, apiKey, turn: 1, cancellationToken);
@@ -82,7 +83,7 @@ public sealed class AnthropicLlmProvider(HttpClient http, IOptions<LlmOptions> o
             maxTokens = request.MaxTokens ?? options.Value.MaxOutputTokens,
             stream = true,
             system = System(request),
-            messages,
+            messages = Marked(request, messages),
             tools = toolRequest.Tools.Select(t => new { name = t.Name, description = t.Description, inputSchema = t.InputSchema }).ToArray(),
             toolChoice = toolRequest.ForceFinalAnswer ? new { type = "none" } : null,
         };
@@ -142,11 +143,86 @@ public sealed class AnthropicLlmProvider(HttpClient http, IOptions<LlmOptions> o
 
     private static string Role(LlmRole role) => role == LlmRole.Assistant ? "assistant" : "user";
 
-    /// <summary>The system prompt: one string, or (§4.134) one text block per part with an ephemeral cache marker.</summary>
-    private static object System(LlmRequest request) =>
-        request.SystemParts is { Count: > 0 } parts
-            ? parts.Select(p => new { type = "text", text = p, cacheControl = new { type = "ephemeral" } }).ToArray()
-            : request.System;
+    /// <summary>
+    /// The system prompt: one string, or (§4.134) one text block per part, the last ones with an ephemeral cache marker as
+    /// <see cref="CacheMarkers"/> allows.
+    /// </summary>
+    private static object System(LlmRequest request)
+    {
+        if (request.SystemParts is not { Count: > 0 } parts)
+        {
+            return request.System;
+        }
+
+        var marked = CacheMarkers.SystemBlocks(parts.Count, request.FirstMessageStable);
+        return parts
+            .Select((p, i) => i >= parts.Count - marked
+                ? (object)new { type = "text", text = p, cacheControl = Ephemeral }
+                : new { type = "text", text = p })
+            .ToArray();
+    }
+
+    private static readonly object Ephemeral = new { type = "ephemeral" };
+
+    /// <summary>
+    /// FR-604, §4.134: a laid-out request's (<see cref="LlmRequest.SystemParts"/> set) messages with cache markers on the
+    /// stable first message (<see cref="LlmRequest.FirstMessageStable"/>) and on the newest message (its last block). A
+    /// request that isn't laid out is sent unmarked.
+    /// </summary>
+    private static List<object> Marked(LlmRequest request, List<object> messages)
+    {
+        if (request.SystemParts is not { Count: > 0 } || messages.Count == 0)
+        {
+            return messages;
+        }
+
+        if (request.FirstMessageStable)
+        {
+            messages[0] = WithMarker(messages[0]);
+        }
+
+        if (!request.FirstMessageStable || messages.Count > 1)
+        {
+            messages[^1] = WithMarker(messages[^1]);
+        }
+
+        return messages;
+    }
+
+    /// <summary>The message with a cache marker on its last content block (a string content becomes one text block).</summary>
+    private static JsonObject WithMarker(object message)
+    {
+        var node = JsonSerializer.SerializeToNode(message, LlmHttp.Json)!.AsObject();
+        if (node["content"] is JsonArray { Count: > 0 } blocks)
+        {
+            blocks[^1]!.AsObject()["cache_control"] = new JsonObject { ["type"] = "ephemeral" };
+        }
+        else
+        {
+            var text = node["content"]?.GetValue<string>() ?? string.Empty;
+            node["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text, ["cache_control"] = new JsonObject { ["type"] = "ephemeral" } });
+        }
+
+        return node;
+    }
+
+    /// <summary>
+    /// FR-604, §4.134: where an Anthropic request's cache markers go (at most <see cref="Max"/>): one on the newest message,
+    /// one on a stable first message when it isn't also the newest, and the rest on the last system blocks (parts 2 to 4).
+    /// </summary>
+    internal static class CacheMarkers
+    {
+        /// <summary>Anthropic's limit on <c>cache_control</c> blocks in one request.</summary>
+        public const int Max = 4;
+
+        /// <summary>
+        /// How many of the last <paramref name="systemParts"/> system blocks get a marker: the newest message always has one
+        /// and a stable first message its own, so the system blocks get the rest. It never depends on the turn, so the system
+        /// blocks are byte-identical on every turn.
+        /// </summary>
+        public static int SystemBlocks(int systemParts, bool firstMessageStable) =>
+            Math.Clamp(Max - (firstMessageStable ? 2 : 1), 0, systemParts);
+    }
 
     private static void Authorize(HttpRequestMessage request, string apiKey)
     {

@@ -4,6 +4,7 @@ using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Jobs;
+using Tevrin.Engine.Domain.Llm;
 
 namespace Tevrin.UnitTests.Agents;
 
@@ -42,13 +43,13 @@ public class AgentRunRulesTests
     [InlineData(12_345, 6_789, 0.1852)] // 12,345 × 4 / 1M + 6,789 × 20 / 1M = 0.04938 + 0.13578 = 0.18516
     [InlineData(1, 1, 0.0)]
     public void FR23_Cost_estimate_is_tokens_times_price_per_million_rounded_to_4_dp(int input, int output, double expected) =>
-        Assert.Equal((decimal)expected, AgentRunRules.EstimateCost(input, output, new ModelPrice(4m, 20m)));
+        Assert.Equal((decimal)expected, UsageCost.Of([new LlmUsage(input, 0, 0, output)], new ModelRate(null, 4m, 4m, 20m)));
 
     [Fact]
-    public void FR23_An_unpriced_model_costs_nothing_and_cost_is_capped_at_the_column_precision()
+    public void FR23_FR605_An_unpriced_model_has_an_unknown_cost_and_cost_is_capped_at_the_column_precision()
     {
-        Assert.Equal(0m, AgentRunRules.EstimateCost(5000, 5000, null));
-        Assert.Equal(AgentRunRules.MaxCostEstimate, AgentRunRules.EstimateCost(int.MaxValue, int.MaxValue, new ModelPrice(1_000_000m, 1_000_000m)));
+        Assert.Null(UsageCost.Of([new LlmUsage(5000, 0, 0, 5000)], null));
+        Assert.Equal(UsageCost.MaxStoredCost, UsageCost.Of([new LlmUsage(int.MaxValue, 0, 0, int.MaxValue)], new ModelRate(null, 1_000_000m, 1_000_000m, 1_000_000m)));
     }
 
     [Theory]

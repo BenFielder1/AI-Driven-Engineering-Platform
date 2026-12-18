@@ -25911,9 +25911,23 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "costUnknown": {
+            "type": "boolean",
+            "default": false
+          },
+          "usage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRunUsageDto"
+              }
+            ]
           }
         },
-        "description": "One agent run in the cross-project admin run log (FR-23, FR-51): the project, agent, phase, step, provider, model,\nprompt template version, status, provider attempts, token counts, estimated cost in USD, duration and error. Input\nartifacts, feedback and output are on the project's run detail (`GET /api/projects/{id}/runs/{runId}`)."
+        "description": "One agent run in the cross-project admin run log (FR-23, FR-51): the project, agent, phase, step, provider, model,\nprompt template version, status, provider attempts, token counts, estimated cost in USD, duration and error. Input\nartifacts, feedback and output are on the project's run detail (`GET /api/projects/{id}/runs/{runId}`).\n`costEstimate` is 0 when the cost is unknown; FR-605 (1.1.0): see `usage.cost` (`null`: cost unknown) and\n`costUnknown`. `usage` splits the input tokens into uncached, cached and written, with the cached share."
       },
       "AdminBitbucketIntegrationDto": {
         "required": [
@@ -26799,9 +26813,19 @@
               "null",
               "string"
             ]
+          },
+          "usage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRunUsageDto"
+              }
+            ]
           }
         },
-        "description": "An agent run with the provider's output text (FR-23). `output` is `null` until the run succeeds and is cut\nto the first 200,000 characters (`outputTruncated`). The 0.2.0 fields are as on AgentRunDto.\n`toolCalls` is the run's repo tool log (FR-71: tool, arguments, bytes, truncated, error code) and `warnings`\nwhat was recorded on it (FR-70, FR-71): `tools_unsupported`, `snapshot_unavailable`,\n`summary_wait_timeout`, `summary_unavailable`, and `output_truncated` (FR-162). `continuations` is how\nmany continuations the answer took (0–5, FR-162) and `maxOutputTokens` the output token limit its calls used\n(FR-160); both are `null` for runs stored before 0.4.0 and for runs that haven't succeeded."
+        "description": "An agent run with the provider's output text (FR-23). `output` is `null` until the run succeeds and is cut\nto the first 200,000 characters (`outputTruncated`). The 0.2.0 fields are as on AgentRunDto;\n`costEstimate` is 0 when the cost is unknown: see `usage.cost` (FR-605).\n`toolCalls` is the run's repo tool log (FR-71: tool, arguments, bytes, truncated, error code) and `warnings`\nwhat was recorded on it (FR-70, FR-71): `tools_unsupported`, `snapshot_unavailable`,\n`summary_wait_timeout`, `summary_unavailable`, and `output_truncated` (FR-162). `continuations` is how\nmany continuations the answer took (0–5, FR-162) and `maxOutputTokens` the output token limit its calls used\n(FR-160); both are `null` for runs stored before 0.4.0 and for runs that haven't succeeded."
       },
       "AgentRunDto": {
         "required": [
@@ -26958,9 +26982,19 @@
               "null",
               "string"
             ]
+          },
+          "usage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRunUsageDto"
+              }
+            ]
           }
         },
-        "description": "An agent run (FR-23): which agent ran in which phase (and step), on which provider and model, with which prompt\ntemplate version and input artifact versions; its status, provider attempts (FR-25), token counts, estimated cost in\nUSD, duration and error. `userFeedback` is the feedback or answers given to the agent. `releaseVersionId` is the\nrelease version it ran for (§4.10). `checkpoint` is the checkpoint it ran at (null until recorded). `agentKey`\nis the specialist that ran a plan step (FR-121; `generalist` for a generalist step of a composed project; null for\nbase agents); `presetId`/`presetVersion` are history (FR-129: the retired preset of runs before the upgrade).\n`legacyAgentKey` (§4.23) is the 0.2.0 agent key the run's step was planned with when it ran as its mapped 0.4.0\nspecialist (e.g. `db-engineer` for `data-engineer`); null otherwise. `toolCallCount` is\nthe number of repo tool calls (FR-71). `credentialLabel` names the LLM connection that paid for the run,\n`Label (••••a1b2)` (FR-79, D-V2-5; null for a system key, a provider without a key, or a deleted connection)."
+        "description": "An agent run (FR-23): which agent ran in which phase (and step), on which provider and model, with which prompt\ntemplate version and input artifact versions; its status, provider attempts (FR-25), token counts, estimated cost in\nUSD, duration and error. `userFeedback` is the feedback or answers given to the agent. `releaseVersionId` is the\nrelease version it ran for (§4.10). `checkpoint` is the checkpoint it ran at (null until recorded). `agentKey`\nis the specialist that ran a plan step (FR-121; `generalist` for a generalist step of a composed project; null for\nbase agents); `presetId`/`presetVersion` are history (FR-129: the retired preset of runs before the upgrade).\n`legacyAgentKey` (§4.23) is the 0.2.0 agent key the run's step was planned with when it ran as its mapped 0.4.0\nspecialist (e.g. `db-engineer` for `data-engineer`); null otherwise. `toolCallCount` is\nthe number of repo tool calls (FR-71). `credentialLabel` names the LLM connection that paid for the run,\n`Label (••••a1b2)` (FR-79, D-V2-5; null for a system key, a provider without a key, or a deleted connection).\nFR-605 (1.1.0): `usage` splits the input tokens into uncached, cached and written, with the cost (`null`: cost\nunknown) and the cached share; `costEstimate` is 0 when the cost is unknown: see `usage.cost`."
       },
       "AgentRunStatus": {
         "enum": [
@@ -26971,6 +27005,61 @@
           "cancelled"
         ],
         "description": "Status of an agent run (FR-23, FR-25)."
+      },
+      "AgentRunUsageDto": {
+        "required": [
+          "inputTokens",
+          "uncachedInputTokens",
+          "cachedInputTokens",
+          "cacheWriteTokens",
+          "outputTokens",
+          "cost",
+          "cachedShare"
+        ],
+        "type": "object",
+        "properties": {
+          "inputTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uncachedInputTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cachedInputTokens": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "cacheWriteTokens": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "cachedShare": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "FR-605, §4.134 (1.1.0): an agent run's usage. `inputTokens` counts every input token (as token budgets do):\n`uncachedInputTokens` plus `cachedInputTokens` (read from the provider's prompt cache) plus\n`cacheWriteTokens` (written to it); the last two are `null` on runs recorded before 1.1.0. `cost` is in USD,\n`null` when the model's price is unknown (\"cost unknown\"). `cachedShare` is `cachedInputTokens / inputTokens`\n(0 to 1, 4 decimals), `null` when no input was sent or the split wasn't recorded."
       },
       "AnalysisDeploymentDto": {
         "required": [
@@ -39622,6 +39711,29 @@
             ],
             "description": "FR-464 (1.0.0): the user pack version a run of a user pack is pinned to; `null` for official packs.",
             "format": "uuid"
+          },
+          "cachedInputTokens": {
+            "type": "integer",
+            "description": "FR-605 (1.1.0): the input tokens of the run's agent runs read from the prompt cache (part of\n            `inputTokens`).",
+            "format": "int64"
+          },
+          "cacheWriteTokens": {
+            "type": "integer",
+            "description": "FR-605 (1.1.0): the input tokens written to the prompt cache (part of `inputTokens`).",
+            "format": "int64"
+          },
+          "cachedShare": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "FR-605 (1.1.0): `cachedInputTokens / inputTokens` (0 to 1, 4 decimals); `null` when no input was\n            sent.",
+            "format": "double"
+          },
+          "costUnknownRuns": {
+            "type": "integer",
+            "description": "FR-605 (1.1.0): the agent runs whose cost is unknown (their model has no price); `cost` leaves them\n            out.",
+            "format": "int32"
           }
         },
         "description": "FR-300: a pipeline run. `status` is the generic status derived on read (§4.57); `packStatus` the pack's own.\n`hashShort` is the first 12 characters of the pinned definition hash. `cost` and the token totals sum the\nrun's agent runs."
@@ -40596,6 +40708,17 @@
               "string"
             ],
             "description": "FR-356, FR-363: the role of the participant who spoke the turn."
+          },
+          "usage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "FR-605 (1.1.0): on an `agent_run`, its tokens split into uncached, cached and written input, its cost\n            (`null`: cost unknown) and cached share; `null` on every other kind. Left out when null, so the consumer host\n            (which never fills it, FR-605) doesn't send it.",
+                "$ref": "#/components/schemas/AgentRunUsageDto"
+              }
+            ]
           }
         },
         "description": "            FR-300, FR-303: one timeline entry. Every entry has `id` (its source row), `at` and `kind`; the other\n            fields belong to kinds:\n            * transition: fromStage, toStage, transitionKind, checkpoint, reason.\n* stage_entered: stageId, iteration, checkpoint, exitedAt, outcome; FR-363:\n            branch, variant, itemIndex, parentExecutionId, followUp and vetoFindings; 0.9.0:\n            error when the stage failed.\n* agent_run: stageId, agentKey, agentRunStatus, model, promptVersion,\n            tokens, cost, durationMs, latencyMs, error, FR-393: feedback; FR-363: itemIndex, turnIndex,\n            turnRole; in the replay also input, inputTruncated, output and outputTruncated.\n* gate_created / gate_decided: gateId, gateType, gateStatus, decision,\n            comment.\n* artifact_version: artifactId, artifactKey, artifactVersion, artifactStatus,\n            contentHash, agentRunId; FR-363: variant and itemIndex."
@@ -42055,9 +42178,14 @@
             "items": {
               "$ref": "#/components/schemas/PromptOutcomeDto"
             }
+          },
+          "costUnknownRuns": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         },
-        "description": "FR-298: one (agent key, prompt version) group of a pipeline's agent runs; FR-353: `outcomes`, the mean outcome score and scored-target count per metric."
+        "description": "FR-298: one (agent key, prompt version) group of a pipeline's agent runs; FR-353: `outcomes`, the mean outcome score and scored-target count per metric.\n            FR-605 (1.1.0): `avgCost` averages only the runs of known cost; `costUnknownRuns` counts the others."
       },
       "PublishPackVersionRequest": {
         "required": [

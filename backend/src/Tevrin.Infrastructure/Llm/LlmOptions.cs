@@ -227,6 +227,26 @@ internal sealed class LlmProviderCatalog(IOptions<LlmOptions> options, TimeProvi
         return price is null ? null : new ModelPrice(price.InputPerMTok, price.OutputPerMTok);
     }
 
+    public ModelRate? RateOn(LlmProvider provider, string model, DateOnly day)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var key = model.Trim();
+
+        // FR-605: a local provider costs nothing, whatever the model.
+        if (provider is LlmProvider.Ollama or LlmProvider.Fake)
+        {
+            return ModelRate.Free;
+        }
+
+        // FR-605: the model catalog's price on the run's day (a model marked unknown has none: cost unknown, never 0).
+        if (ModelCatalog.Find(key) is { } entry)
+        {
+            return entry.PriceOn(day);
+        }
+
+        return PriceOf(key) is { } price ? new ModelRate(null, price.InputPerMTok, price.InputPerMTok, price.OutputPerMTok) : null;
+    }
+
     public bool AllowSystemKeys => _options.AllowSystemKeys;
 
     public bool HasSystemKey(LlmProvider provider) => AllowSystemKeys && IsSystemKeySet(provider);

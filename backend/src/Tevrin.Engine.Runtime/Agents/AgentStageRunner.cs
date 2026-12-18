@@ -231,16 +231,16 @@ public sealed partial class AgentStageRunner(
         // and an external one is refused when called (FR-360, until its gate).
         var executor = prepared.Tools.Count > 0 ? AgentToolExecutor.ForStage(prepared.Tools, prepared.MaxTier, options.ToolSession, logger) : null;
 
-        var llmRequest = new LlmRequest
-        {
-            Model = agentRun.Model,
-            System = prepared.System,
-            Messages = [new LlmMessage(LlmRole.User, prepared.User)],
-            MaxTokens = options.MaxTokens,
-            ContextTokens = options.ContextTokens,
-            Agent = agent.Key,
-            ApiKey = attempt.Llm.ApiKey,
-        };
+        // FR-604, §4.134: the system text is part 2 and the user message parts 3 and 4 (the golden-frozen prompts keep their
+        // text and order and only get cache markers); the cache key is the project's and the agent's.
+        var llmRequest = LlmPromptLayout.Build(
+            new LlmPromptParts(prepared.System) { Material = prepared.User },
+            run.ProjectId,
+            agent.Key,
+            agentRun.Model,
+            maxTokens: options.MaxTokens,
+            contextTokens: options.ContextTokens,
+            apiKey: attempt.Llm.ApiKey);
         var answer = await CallAsync(attempt, extension, llmRequest, executor, options, cancellationToken);
 
         // 7–8. Validate, commit, store.

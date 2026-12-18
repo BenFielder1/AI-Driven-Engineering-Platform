@@ -204,6 +204,23 @@ public sealed class LlmOptionsTests
     }
 
     [Fact]
+    public void FR605_The_rate_of_a_run_is_free_locally_else_the_catalog_price_on_its_date_else_the_configured_one_else_unknown()
+    {
+        using var services = Services(With(("Llm:Pricing:my-model:InputPerMTok", "3"), ("Llm:Pricing:my-model:OutputPerMTok", "9")));
+        var catalog = services.GetRequiredService<ILlmProviderCatalog>();
+
+        Assert.Equal(1.50m, catalog.RateOn(LlmProvider.Gemini, "gemini-3.8-flash", new DateOnly(2027, 1, 1))!.Input);
+        Assert.Equal(0.75m, catalog.RateOn(LlmProvider.Gemini, "gemini-3.8-flash", new DateOnly(2026, 12, 31))!.Input);
+        Assert.Equal(new Tevrin.Engine.Domain.Llm.ModelRate(null, 3m, 3m, 9m), catalog.RateOn(LlmProvider.Anthropic, "my-model", new DateOnly(2027, 1, 1)));
+        Assert.Null(catalog.RateOn(LlmProvider.Anthropic, "not-a-catalog-model", new DateOnly(2027, 1, 1)));
+
+        // An OpenRouter model has no catalog price (its answers report their cost); every local model costs nothing.
+        Assert.Null(catalog.RateOn(LlmProvider.Openrouter, "z-ai/glm-5", new DateOnly(2027, 1, 1)));
+        Assert.Equal(Tevrin.Engine.Domain.Llm.ModelRate.Free, catalog.RateOn(LlmProvider.Ollama, "llama3.3:70b", new DateOnly(2027, 1, 1)));
+        Assert.Equal(Tevrin.Engine.Domain.Llm.ModelRate.Free, catalog.RateOn(LlmProvider.Fake, "fake-2", new DateOnly(2027, 1, 1)));
+    }
+
+    [Fact]
     public void FR274_Models_per_agent_still_bind_by_the_0_6_1_enum_member_names()
     {
         // appsettings.json, Railway and secrets.env.example name agents by the 0.6.1 AgentKind member (PascalCase,

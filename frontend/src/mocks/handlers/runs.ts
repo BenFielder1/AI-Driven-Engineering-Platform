@@ -4,6 +4,7 @@ import type { Schemas } from '../../api/client'
 import { nextId } from './auth'
 import { problem } from './problem'
 import { access, currentVersionId, type StoredProject } from './projects'
+import { mockUsage } from './usage'
 
 type Run = Schemas['AgentRunDetailDto']
 type AgentKind = Schemas['AgentKind']
@@ -85,6 +86,10 @@ export function seedRun(project: StoredProject, overrides: Partial<Run> = {}): R
     continuations: status === 'succeeded' ? 0 : null,
     maxOutputTokens: status === 'succeeded' ? 128_000 : null,
     ...overrides,
+  }
+  // FR-605: a finished run's usage (input split and cost) unless the test gives its own (`usage: null`: not recorded).
+  if (overrides.usage === undefined) {
+    run.usage = finished ? mockUsage(run.inputTokens, run.outputTokens, run.costEstimate) : null
   }
   project.runs.push(run)
   return run

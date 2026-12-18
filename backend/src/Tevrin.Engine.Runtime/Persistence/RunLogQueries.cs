@@ -11,8 +11,9 @@ namespace Tevrin.Engine.Runtime.Persistence;
 /// </summary>
 public sealed class RunLogQueries(IEngineDbContext db)
 {
-    /// <summary>FR-297: the cost (sum of <c>cost_estimate</c>) and token totals of the agent runs linked to
-    /// <paramref name="pipelineRunId"/>; zero when it has none.</summary>
+    /// <summary>FR-297: the cost (sum of <c>cost_estimate</c>, runs of unknown cost left out) and token totals of the agent
+    /// runs linked to <paramref name="pipelineRunId"/>; zero when it has none. FR-605: also the cached and written input
+    /// tokens and how many runs' cost is unknown.</summary>
     public async Task<RunTotals> RunTotalsAsync(Guid pipelineRunId, CancellationToken cancellationToken)
     {
         var totals = await db.AgentRuns.AsNoTracking()
@@ -21,12 +22,22 @@ public sealed class RunLogQueries(IEngineDbContext db)
             .Select(g => new
             {
                 Runs = g.Count(),
-                Cost = g.Sum(r => r.CostEstimate),
+                Cost = g.Sum(r => r.CostEstimate) ?? 0m,
                 Input = g.Sum(r => (long)r.InputTokens),
                 Output = g.Sum(r => (long)r.OutputTokens),
+                Cached = g.Sum(r => (long?)r.CachedInputTokens) ?? 0L,
+                Written = g.Sum(r => (long?)r.CacheWriteTokens) ?? 0L,
+                Unpriced = g.Count(r => r.CostEstimate == null),
             })
             .FirstOrDefaultAsync(cancellationToken);
-        return totals is null ? RunTotals.None : new RunTotals(totals.Runs, totals.Cost, totals.Input, totals.Output);
+        return totals is null
+            ? RunTotals.None
+            : new RunTotals(totals.Runs, totals.Cost, totals.Input, totals.Output)
+            {
+                CachedInputTokens = totals.Cached,
+                CacheWriteTokens = totals.Written,
+                CostUnknownRuns = totals.Unpriced,
+            };
     }
 
     /// <summary>
@@ -75,7 +86,10 @@ public sealed class RunLogQueries(IEngineDbContext db)
     {
         var groups = await GroupsQuery(runs).ToListAsync(cancellationToken);
         var stats = RunLogStats.Summarise(groups.Select(g => new PromptRunSums(
-            g.Agent, g.PromptVersion, g.Runs, g.Finished, g.Failed, g.Input, g.Output, g.Cost, g.LatencyRuns, g.Latency, g.Duration)));
+            g.Agent, g.PromptVersion, g.Runs, g.Finished, g.Failed, g.Input, g.Output, g.Cost, g.LatencyRuns, g.Latency, g.Duration)
+        {
+            CostUnknownRuns = g.CostUnknown,
+        }));
         var means = OutcomeScoring.Means(await OutcomeScoresAsync(runs, cancellationToken))
             .ToLookup(m => (m.Agent, m.PromptVersion));
         return [.. stats.Select(s => means.Contains((s.Agent, s.PromptVersion))
@@ -121,7 +135,8 @@ public sealed class RunLogQueries(IEngineDbContext db)
                     || (r.Status == AgentRunStatus.Succeeded && r.Error != null && r.Error.StartsWith(StageValidationRules.RejectedErrorPrefix))),
                 Input = g.Sum(r => (long)r.InputTokens),
                 Output = g.Sum(r => (long)r.OutputTokens),
-                Cost = g.Sum(r => r.CostEstimate),
+                Cost = g.Sum(r => r.CostEstimate) ?? 0m,
+                CostUnknown = g.Count(r => r.CostEstimate == null),
                 LatencyRuns = g.Count(r => r.LatencyMs != null),
                 Latency = g.Sum(r => r.LatencyMs ?? 0),
                 Duration = g.Sum(r => r.DurationMs),
@@ -146,6 +161,8 @@ internal sealed class PromptGroupRow
     public long Output { get; init; }
 
     public decimal Cost { get; init; }
+
+    public int CostUnknown { get; init; }
 
     public int LatencyRuns { get; init; }
 

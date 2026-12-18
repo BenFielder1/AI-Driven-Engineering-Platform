@@ -67,7 +67,7 @@ public sealed partial class SdlcAgentExtension
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Agent run succeeded: {InputTokens} input / {OutputTokens} output tokens in {DurationMs} ms (cost {CostEstimate})")]
-    private static partial void LogSucceeded(ILogger logger, int inputTokens, int outputTokens, long durationMs, decimal costEstimate);
+    private static partial void LogSucceeded(ILogger logger, int inputTokens, int outputTokens, long durationMs, decimal? costEstimate);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Agent run failed: its output was rejected with {ErrorCode} ({InputTokens} input / {OutputTokens} output tokens)")]
     private static partial void LogOutputRejected(ILogger logger, string errorCode, int inputTokens, int outputTokens);

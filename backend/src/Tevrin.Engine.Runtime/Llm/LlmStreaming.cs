@@ -27,8 +27,11 @@ internal sealed record LlmStreamedMessage(
     /// <summary>FR-598: what the provider needs back unchanged on the next turn (<see cref="LlmToolTurn.ProviderItems"/>).</summary>
     public string? ProviderItems { get; init; }
 
+    /// <summary>FR-605: what the provider says the request cost in USD (OpenRouter's <c>usage.cost</c>), else <c>null</c>.</summary>
+    public decimal? ProviderCost { get; init; }
+
     public LlmCompletion ToCompletion() =>
-        new(Text, InputTokens, OutputTokens, StopReason) { CachedInputTokens = CachedInputTokens, CacheWriteTokens = CacheWriteTokens };
+        new(Text, InputTokens, OutputTokens, StopReason) { CachedInputTokens = CachedInputTokens, CacheWriteTokens = CacheWriteTokens, ProviderCost = ProviderCost };
 
     public LlmToolTurn ToTurn() =>
         new(Text, Calls, InputTokens, OutputTokens, StopReason)
@@ -36,6 +39,7 @@ internal sealed record LlmStreamedMessage(
             CachedInputTokens = CachedInputTokens,
             CacheWriteTokens = CacheWriteTokens,
             ProviderItems = ProviderItems,
+            ProviderCost = ProviderCost,
         };
 }
 

@@ -59,7 +59,7 @@ Server settings use Tevrin names since 0.8.0 (for example `ConnectionStrings__Te
 | `Llm:Providers:<Name>:BaseUrl` | Endpoint override (`Anthropic`, `OpenAI`, `Ollama`, `Fake`). Ollama: `Llm__Providers__Ollama__BaseUrl` | Ollama: `http://localhost:11434` (Development, no container) or `http://host.docker.internal:11434` (container) | no |
 | `Llm:Providers:<Name>:DefaultModel` | Model when an agent has no own entry | see section below | no |
 | `Llm:Providers:<Name>:Models:<Agent>` | Model per agent, e.g. `Llm__Providers__Anthropic__Models__StackAnalyst` for the 0.5.0 Stack Analyst (FR-180) | see section below | no |
-| `Llm:Pricing:<model>:InputPerMTok`, `OutputPerMTok` | USD per million tokens, for cost estimates | see appsettings; unpriced = 0 | no |
+| `Llm:Pricing:<model>:InputPerMTok`, `OutputPerMTok` | USD per million tokens, for the cost of models the model catalog doesn't price (FR-605). The catalog's price on the run's date comes first; a model priced here pays the input price for cached and written tokens too. A model priced nowhere has an unknown cost (shown as "Cost unknown", never 0); Ollama and Fake models cost 0; OpenRouter runs use the cost each answer reports | none | no |
 | `GitHub:App:AppId` | Tevrin GitHub App id (FR-80). All five `GitHub:App:*` values together override the App registered from Admin → Integrations → GitHub; set none or all | none: the registered App, if any | no |
 | `GitHub:App:ClientId` | The App's client id (sign-in and connections) | none | no |
 | `GitHub:App:ClientSecret` | The App's client secret | none | yes |

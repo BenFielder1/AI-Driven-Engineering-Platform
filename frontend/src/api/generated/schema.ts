@@ -4450,6 +4450,8 @@ export interface components {
          * @description One agent run in the cross-project admin run log (FR-23, FR-51): the project, agent, phase, step, provider, model,
          *     prompt template version, status, provider attempts, token counts, estimated cost in USD, duration and error. Input
          *     artifacts, feedback and output are on the project's run detail (`GET /api/projects/{id}/runs/{runId}`).
+         *     `costEstimate` is 0 when the cost is unknown; FR-605 (1.1.0): see `usage.cost` (`null`: cost unknown) and
+         *     `costUnknown`. `usage` splits the input tokens into uncached, cached and written, with the cached share.
          */
         AdminAgentRunDto: {
             /** Format: uuid */
@@ -4480,6 +4482,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             completedAt: null | string;
+            /** @default false */
+            costUnknown: boolean;
+            usage?: null | components["schemas"]["AgentRunUsageDto"];
         };
         /**
          * @description Admin → Integrations → Bitbucket (FR-133): the OAuth consumer and its registration help. `callbackUrl` is the exact
@@ -4708,7 +4713,8 @@ export interface components {
         };
         /**
          * @description An agent run with the provider's output text (FR-23). `output` is `null` until the run succeeds and is cut
-         *     to the first 200,000 characters (`outputTruncated`). The 0.2.0 fields are as on AgentRunDto.
+         *     to the first 200,000 characters (`outputTruncated`). The 0.2.0 fields are as on AgentRunDto;
+         *     `costEstimate` is 0 when the cost is unknown: see `usage.cost` (FR-605).
          *     `toolCalls` is the run's repo tool log (FR-71: tool, arguments, bytes, truncated, error code) and `warnings`
          *     what was recorded on it (FR-70, FR-71): `tools_unsupported`, `snapshot_unavailable`,
          *     `summary_wait_timeout`, `summary_unavailable`, and `output_truncated` (FR-162). `continuations` is how
@@ -4762,6 +4768,7 @@ export interface components {
             /** Format: int32 */
             maxOutputTokens: null | number;
             legacyAgentKey?: null | string;
+            usage?: null | components["schemas"]["AgentRunUsageDto"];
         };
         /**
          * @description An agent run (FR-23): which agent ran in which phase (and step), on which provider and model, with which prompt
@@ -4774,6 +4781,8 @@ export interface components {
          *     specialist (e.g. `db-engineer` for `data-engineer`); null otherwise. `toolCallCount` is
          *     the number of repo tool calls (FR-71). `credentialLabel` names the LLM connection that paid for the run,
          *     `Label (••••a1b2)` (FR-79, D-V2-5; null for a system key, a provider without a key, or a deleted connection).
+         *     FR-605 (1.1.0): `usage` splits the input tokens into uncached, cached and written, with the cost (`null`: cost
+         *     unknown) and the cached share; `costEstimate` is 0 when the cost is unknown: see `usage.cost`.
          */
         AgentRunDto: {
             /** Format: uuid */
@@ -4814,12 +4823,36 @@ export interface components {
             toolCallCount: number;
             credentialLabel: null | string;
             legacyAgentKey?: null | string;
+            usage?: null | components["schemas"]["AgentRunUsageDto"];
         };
         /**
          * @description Status of an agent run (FR-23, FR-25).
          * @enum {unknown}
          */
         AgentRunStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        /**
+         * @description FR-605, §4.134 (1.1.0): an agent run's usage. `inputTokens` counts every input token (as token budgets do):
+         *     `uncachedInputTokens` plus `cachedInputTokens` (read from the provider's prompt cache) plus
+         *     `cacheWriteTokens` (written to it); the last two are `null` on runs recorded before 1.1.0. `cost` is in USD,
+         *     `null` when the model's price is unknown ("cost unknown"). `cachedShare` is `cachedInputTokens / inputTokens`
+         *     (0 to 1, 4 decimals), `null` when no input was sent or the split wasn't recorded.
+         */
+        AgentRunUsageDto: {
+            /** Format: int32 */
+            inputTokens: number;
+            /** Format: int32 */
+            uncachedInputTokens: number;
+            /** Format: int32 */
+            cachedInputTokens: null | number;
+            /** Format: int32 */
+            cacheWriteTokens: null | number;
+            /** Format: int32 */
+            outputTokens: number;
+            /** Format: double */
+            cost: null | number;
+            /** Format: double */
+            cachedShare: null | number;
+        };
         /**
          * @description FR-184: `available` once the profile is locked with a composition that has a host (the page then shows the Deployment
          *     setup windows, from `GET …/settings/deployment` and the `windows` of `POST /api/stack/options`); else
@@ -9232,6 +9265,29 @@ export interface components {
              * @description FR-464 (1.0.0): the user pack version a run of a user pack is pinned to; `null` for official packs.
              */
             packVersionId?: null | string;
+            /**
+             * Format: int64
+             * @description FR-605 (1.1.0): the input tokens of the run's agent runs read from the prompt cache (part of
+             *                 `inputTokens`).
+             */
+            cachedInputTokens?: number;
+            /**
+             * Format: int64
+             * @description FR-605 (1.1.0): the input tokens written to the prompt cache (part of `inputTokens`).
+             */
+            cacheWriteTokens?: number;
+            /**
+             * Format: double
+             * @description FR-605 (1.1.0): `cachedInputTokens / inputTokens` (0 to 1, 4 decimals); `null` when no input was
+             *                 sent.
+             */
+            cachedShare?: null | number;
+            /**
+             * Format: int32
+             * @description FR-605 (1.1.0): the agent runs whose cost is unknown (their model has no price); `cost` leaves them
+             *                 out.
+             */
+            costUnknownRuns?: number;
         };
         /**
          * @description FR-394 (0.9.0): one check of a repeating follow-up: its number (from 1), label (`followup:&lt;every&gt;#&lt;n&gt;`),
@@ -9589,6 +9645,7 @@ export interface components {
             turnIndex?: null | number;
             /** @description FR-356, FR-363: the role of the participant who spoke the turn. */
             turnRole?: null | string;
+            usage?: null | components["schemas"]["AgentRunUsageDto"];
         };
         /**
          * @description FR-300: the kinds of a run's timeline entries.
@@ -10077,7 +10134,10 @@ export interface components {
             /** Format: int32 */
             count: number;
         };
-        /** @description FR-298: one (agent key, prompt version) group of a pipeline's agent runs; FR-353: `outcomes`, the mean outcome score and scored-target count per metric. */
+        /**
+         * @description FR-298: one (agent key, prompt version) group of a pipeline's agent runs; FR-353: `outcomes`, the mean outcome score and scored-target count per metric.
+         *                 FR-605 (1.1.0): `avgCost` averages only the runs of known cost; `costUnknownRuns` counts the others.
+         */
         PromptStatsDto: {
             agentKey: string;
             promptVersion: string;
@@ -10096,6 +10156,11 @@ export interface components {
             /** Format: double */
             failureRate: number;
             outcomes: components["schemas"]["PromptOutcomeDto"][];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            costUnknownRuns: number;
         };
         /**
          * @description FR-479: publish the current draft as `version` (`x.y.z`, greater than every published version) with

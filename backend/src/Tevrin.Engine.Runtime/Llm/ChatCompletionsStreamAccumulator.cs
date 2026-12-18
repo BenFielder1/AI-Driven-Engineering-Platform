@@ -26,6 +26,7 @@ internal sealed class ChatCompletionsStreamAccumulator(string providerName, int 
     private int _outputTokens;
     private string? _finishReason;
     private bool _usageSeen;
+    private decimal? _cost;
 
     /// <summary>
     /// FR-161: a <c>finish_reason</c> alone isn't the end: the usage chunk (or <c>[DONE]</c>) must follow, else a stream that
@@ -64,6 +65,7 @@ internal sealed class ChatCompletionsStreamAccumulator(string providerName, int 
             _cachedTokens = LlmHttp.Int(usage, "prompt_tokens_details", "cached_tokens");
             _cacheWriteTokens = LlmHttp.Int(usage, "prompt_tokens_details", "cache_write_tokens");
             _outputTokens = LlmHttp.Int(usage, "completion_tokens");
+            _cost = Cost(usage);
             _usageSeen = true;
         }
 
@@ -145,8 +147,17 @@ internal sealed class ChatCompletionsStreamAccumulator(string providerName, int 
             CachedInputTokens = _cachedTokens,
             CacheWriteTokens = _cacheWriteTokens,
             ProviderItems = _reasoning.Count == 0 ? null : new JsonArray([.. _reasoning.Values]).ToJsonString(),
+            ProviderCost = _cost,
         };
     }
+
+    /// <summary>FR-605: OpenRouter's <c>usage.cost</c>, what the request cost in USD (credits); <c>null</c> when absent or
+    /// not a number of zero or more.</summary>
+    internal static decimal? Cost(JsonElement usage) =>
+        usage.ValueKind == JsonValueKind.Object && usage.TryGetProperty("cost", out var cost) && cost.ValueKind == JsonValueKind.Number
+            && cost.TryGetDecimal(out var value) && value >= 0
+            ? value
+            : null;
 
     public LlmStreamedMessage FromJson(JsonElement root)
     {
@@ -190,6 +201,7 @@ internal sealed class ChatCompletionsStreamAccumulator(string providerName, int 
             CachedInputTokens = LlmHttp.Int(root, "usage", "prompt_tokens_details", "cached_tokens"),
             CacheWriteTokens = LlmHttp.Int(root, "usage", "prompt_tokens_details", "cache_write_tokens"),
             ProviderItems = reasoning,
+            ProviderCost = root.TryGetProperty("usage", out var usage) ? Cost(usage) : null,
         };
     }
 

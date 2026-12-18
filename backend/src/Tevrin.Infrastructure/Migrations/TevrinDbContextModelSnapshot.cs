@@ -4478,6 +4478,14 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
 
+                    b.Property<int?>("CacheWriteTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("cache_write_tokens");
+
+                    b.Property<int?>("CachedInputTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("cached_input_tokens");
+
                     b.Property<string>("CatalogVersion")
                         .HasColumnType("text")
                         .HasColumnName("catalog_version");
@@ -4486,7 +4494,7 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
 
-                    b.Property<decimal>("CostEstimate")
+                    b.Property<decimal?>("CostEstimate")
                         .HasPrecision(10, 4)
                         .HasColumnType("numeric(10,4)")
                         .HasColumnName("cost_estimate");

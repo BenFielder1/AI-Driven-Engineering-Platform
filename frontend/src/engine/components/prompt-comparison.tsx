@@ -1,3 +1,4 @@
+import { COST_UNKNOWN } from '../../components/shared/run-usage'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { usePromptStats } from '../api/hooks'
 import type { PromptStats } from '../api/types'
@@ -29,6 +30,35 @@ function ScoreCell({ row, metric }: { row: PromptStats; metric: string }) {
   )
 }
 const num = 'px-3 py-2 text-right tabular-nums'
+
+/**
+ * FR-602, FR-605: `avgCost` averages only the runs of known cost. With none priced the cell reads "Cost unknown"; with
+ * some unknown, a note under the average says how many runs it covers.
+ */
+export function promptCostText(row: Pick<PromptStats, 'runs' | 'avgCost' | 'costUnknownRuns'>): { value: string; note: string | null } {
+  const unknown = row.costUnknownRuns
+  if (unknown <= 0) {
+    return { value: formatCost(row.avgCost), note: null }
+  }
+  if (unknown >= row.runs) {
+    return { value: COST_UNKNOWN, note: null }
+  }
+  const priced = row.runs - unknown
+  return {
+    value: formatCost(row.avgCost),
+    note: `Average of ${formatNumber(priced)} ${priced === 1 ? 'run' : 'runs'}; ${formatNumber(unknown)} with unknown cost`,
+  }
+}
+
+function AvgCostCell({ row }: { row: PromptStats }) {
+  const cost = promptCostText(row)
+  return (
+    <td className={num}>
+      {cost.value}
+      {cost.note && <span className="block text-xs text-muted-foreground">{cost.note}</span>}
+    </td>
+  )
+}
 
 /** Groups by agent key (in first-seen order), each group's prompt versions in the API's order. */
 function byAgent(stats: readonly PromptStats[]): [string, PromptStats[]][] {
@@ -89,7 +119,7 @@ function AgentTable({ agentKey, rows }: { agentKey: string; rows: readonly Promp
               <td className={num}>{formatNumber(row.runs)}</td>
               <td className={num}>{formatAverage(row.avgInputTokens)}</td>
               <td className={num}>{formatAverage(row.avgOutputTokens)}</td>
-              <td className={num}>{formatCost(row.avgCost)}</td>
+              <AvgCostCell row={row} />
               <td className={num}>{row.avgLatencyMs === null ? '—' : formatDuration(row.avgLatencyMs, { hours: true })}</td>
               <td className={num}>{formatDuration(row.avgDurationMs, { hours: true })}</td>
               <td className={num}>{formatRate(row.failureRate)}</td>

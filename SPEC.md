@@ -841,7 +841,7 @@ A JSON artefact, written from a published version, with keys in a fixed order:
 | ProjectLlmConnection (`project_llm_connections`) | `project_id`, `provider`, `credential_id`, `bound_by_user_id` | unique (`project_id`, `provider`) | 3 | filled from today's single binding |
 | ProjectLlmSettings | `models_by_agent` becomes `{ agent: { provider, model } }` | | 3 | old values are given the project's provider; values equal to the old configured default are removed (FR-606) |
 | LlmCredential | `provider` accepts the new ones | | 3 | |
-| AgentRun (`agent_runs`) | + `cached_input_tokens?`, `cache_write_tokens?`, `continuation_of?` | | 3, 6 | null on old runs |
+| AgentRun (`agent_runs`) | + `cached_input_tokens?`, `cache_write_tokens?`, `continuation_of?`; `cost_estimate` becomes nullable (null = cost unknown, FR-602) | | 3, 6 | null on old runs; DTOs keep `costEstimate` as a number (0 when unknown) and add `usage.cost` and `costUnknown` |
 | PackAgent (`pack_agents`) | + `provider?` | | 3 | |
 | PipelineRun (`pipeline_runs`) | takes the Build state still held only on the project (extra review cycles) | | 4 | FR-614 |
 | Project (`projects`) | phase, status, checkpoint, approval mode and review columns: unused and nullable in PR 4, **dropped in PR 7** | | 4, 7 | FR-615 |

@@ -118,6 +118,10 @@ public sealed class PipelineRunReader(
                 .Select(p => new PipelineRunPinDto(p.Key, p.Value.ArtifactId, p.Value.Version))],
             FollowUps = definition is null ? [] : await FollowUpsAsync(run, definition, cancellationToken),
             PackVersionId = run.PackVersionId,
+            CachedInputTokens = totals.CachedInputTokens,
+            CacheWriteTokens = totals.CacheWriteTokens,
+            CachedShare = totals.CachedShare,
+            CostUnknownRuns = totals.CostUnknownRuns,
         };
     }
 

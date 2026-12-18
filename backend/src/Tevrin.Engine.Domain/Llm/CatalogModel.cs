@@ -27,7 +27,11 @@ public sealed record ModelRate(
     decimal? CacheWrite = null,
     ModelPriceTier? LongPrompt = null,
     decimal? CacheWriteLong = null,
-    bool CacheWriteUnknown = false);
+    bool CacheWriteUnknown = false)
+{
+    /// <summary>FR-605: no charge (local providers: Ollama, Fake).</summary>
+    public static ModelRate Free { get; } = new(null, 0m, 0m, 0m);
+}
 
 /// <summary>
 /// FR-602, §4.133: one model of the catalog. <see cref="MaxOutputTokens"/> <c>null</c>: the provider states no limit (the

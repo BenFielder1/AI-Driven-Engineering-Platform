@@ -38,6 +38,10 @@ public sealed class OpenRouterLlmProvider(HttpClient http, IOptions<LlmOptions> 
 
     private protected override object? Routing => new { requireParameters = true };
 
+    /// <summary>FR-605: usage accounting, so each answer's <c>usage.cost</c> gives what the request cost (§4.133: OpenRouter's
+    /// prices come from its API).</summary>
+    private protected override object? UsageAccounting => new { include = true };
+
     private protected override ProviderListedModel? ReadModel(JsonElement model, string id) => !SupportsTools(model) ? null : new(
         id,
         LlmHttp.String(model, "name"),
@@ -93,6 +97,9 @@ public abstract class ChatCompletionsLlmProvider : IHostedLlmProvider, IToolCall
 
     /// <summary>The provider's routing preferences (<c>provider</c>), or <c>null</c>.</summary>
     private protected virtual object? Routing => null;
+
+    /// <summary>The provider's usage accounting request (<c>usage</c>), or <c>null</c>.</summary>
+    private protected virtual object? UsageAccounting => null;
 
     private string BaseUrl => LlmHttp.BaseUrl(_options.Value, Kind, _fixedBaseUrl);
 
@@ -167,6 +174,7 @@ public abstract class ChatCompletionsLlmProvider : IHostedLlmProvider, IToolCall
         maxTokens = request.MaxTokens ?? _options.Value.MaxOutputTokens,
         stream = true,
         provider = Routing,
+        usage = UsageAccounting,
     };
 
     private static List<object> Messages(LlmRequest request, IReadOnlyList<LlmToolExchange> exchanges, IReadOnlyList<LlmMessage> trailing)

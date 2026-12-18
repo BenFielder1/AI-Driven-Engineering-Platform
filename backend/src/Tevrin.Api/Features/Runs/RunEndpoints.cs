@@ -112,6 +112,8 @@ public static class RunEndpoints
                 Status = r.Status,
                 Attempts = r.Attempts,
                 InputTokens = r.InputTokens,
+                CachedInputTokens = r.CachedInputTokens,
+                CacheWriteTokens = r.CacheWriteTokens,
                 OutputTokens = r.OutputTokens,
                 CostEstimate = r.CostEstimate,
                 DurationMs = r.DurationMs,
@@ -176,7 +178,8 @@ public static class RunEndpoints
             stored?.Warnings ?? [],
             stored?.Continuations,
             stored?.MaxOutputTokens,
-            r.LegacyAgentKey));
+            r.LegacyAgentKey,
+            r.Usage));
     }
 
     /// <summary>
@@ -269,7 +272,7 @@ public static class RunEndpoints
         r.Attempts,
         r.InputTokens,
         r.OutputTokens,
-        r.CostEstimate,
+        r.CostEstimate ?? 0m,
         r.DurationMs,
         r.Error,
         r.CreatedAt,
@@ -280,7 +283,8 @@ public static class RunEndpoints
         r.PresetVersion,
         ToolCallCount(r.ToolCalls),
         credentialLabel,
-        legacyAgentKey);
+        legacyAgentKey,
+        Tevrin.Engine.Api.AgentRunUsageDto.Of(r));
 
     /// <summary>FR-71: the number of entries in the run's tool-call JSON array (0 when it isn't one).</summary>
     public static int ToolCallCount(string? toolCalls)

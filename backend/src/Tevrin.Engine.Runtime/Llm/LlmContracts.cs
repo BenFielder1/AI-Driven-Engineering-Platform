@@ -59,6 +59,28 @@ public sealed class LlmRequest
     /// </summary>
     public IReadOnlyList<string>? SystemParts { get; init; }
 
+    /// <summary>
+    /// FR-604, §4.134: the first message is stable material (project material and the step's or stage's own material, kept
+    /// in the user message where a golden file freezes the prompt's text and order) that never changes between turns.
+    /// Anthropic puts a cache marker on it; other providers ignore it.
+    /// </summary>
+    public bool FirstMessageStable { get; init; }
+
+    /// <summary>This request with <paramref name="messages"/> instead of its messages; every other value is kept.</summary>
+    public LlmRequest WithMessages(IReadOnlyList<LlmMessage> messages) => new()
+    {
+        Model = Model,
+        System = System,
+        Messages = messages,
+        MaxTokens = MaxTokens,
+        ContextTokens = ContextTokens,
+        Agent = Agent,
+        ApiKey = ApiKey,
+        CacheKey = CacheKey,
+        SystemParts = SystemParts,
+        FirstMessageStable = FirstMessageStable,
+    };
+
     public override string ToString() => $"LlmRequest {{ Model = {Model}, Agent = {Agent}, Messages = {Messages.Count}, MaxTokens = {MaxTokens}, ContextTokens = {ContextTokens} }}";
 }
 
@@ -73,6 +95,10 @@ public sealed record LlmCompletion(string Text, int InputTokens, int OutputToken
     public int CachedInputTokens { get; init; }
 
     public int CacheWriteTokens { get; init; }
+
+    /// <summary>FR-605: what the provider says the request cost in USD (OpenRouter's <c>usage.cost</c>); <c>null</c> when it
+    /// doesn't say, and the catalog's price applies.</summary>
+    public decimal? ProviderCost { get; init; }
 }
 
 /// <summary>

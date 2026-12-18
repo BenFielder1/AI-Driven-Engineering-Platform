@@ -213,4 +213,13 @@ public interface ILlmCatalog
     /// <summary>FR-602: the input and output price of a model today: the model catalog's, else <c>Llm:Pricing</c>'s, else
     /// <c>null</c> (cost unknown).</summary>
     ModelPrice? PriceOf(string model);
+
+    /// <summary>
+    /// FR-605, §4.133: the full rate of a model of <paramref name="provider"/> on <paramref name="day"/> (the run's date):
+    /// nothing for a local provider (Ollama, Fake: no charge), else the model catalog's dated price, else
+    /// <c>Llm:Pricing</c>'s (input and output only, so cached and written tokens cost the input price), else <c>null</c>
+    /// (cost unknown; OpenRouter answers report their own cost). The default reads <see cref="PriceOf"/>.
+    /// </summary>
+    Tevrin.Engine.Domain.Llm.ModelRate? RateOn(LlmProvider provider, string model, DateOnly day) =>
+        provider is LlmProvider.Ollama or LlmProvider.Fake ? Tevrin.Engine.Domain.Llm.ModelRate.Free : PriceOf(model) is { } price ? new Tevrin.Engine.Domain.Llm.ModelRate(null, price.InputPerMTok, price.InputPerMTok, price.OutputPerMTok) : null;
 }

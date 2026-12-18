@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 
 import { DataTable, type DataTableColumn } from '../../components/shared/data-table'
+import { RunUsage, usageCostText } from '../../components/shared/run-usage'
 import { Button } from '../../components/ui/button'
 import { DetailSheet } from '../../components/ui/modal-dialog'
 import { Pagination } from '../../components/ui/pagination'
@@ -81,10 +82,18 @@ function RunsTable({ projectId, runs, onOpen }: { projectId: string; runs: Agent
       key: 'tokens',
       header: 'Tokens in / out',
       numeric: true,
-      cell: (run) => (done(run) ? `${formatNumber(run.inputTokens)} / ${formatNumber(run.outputTokens)}` : '—'),
+      // FR-605: every input token / output, with the cached share under it.
+      cell: (run) =>
+        !done(run) ? '—' : run.usage ? <RunUsage usage={run.usage} variant="compact" /> : `${formatNumber(run.inputTokens)} / ${formatNumber(run.outputTokens)}`,
     },
     { key: 'tools', header: 'Tool calls', numeric: true, cell: (run) => formatNumber(run.toolCallCount) },
-    { key: 'cost', header: 'Est. cost', numeric: true, cell: (run) => (done(run) ? formatCost(run.costEstimate) : '—') },
+    {
+      key: 'cost',
+      header: 'Est. cost',
+      numeric: true,
+      // FR-602: a model with no price reads "Cost unknown", never $0.00.
+      cell: (run) => (!done(run) ? '—' : run.usage ? usageCostText(run.usage.cost) : formatCost(run.costEstimate)),
+    },
     { key: 'duration', header: 'Duration', numeric: true, cell: (run) => (done(run) ? formatDuration(run.durationMs) : 'Running…') },
     { key: 'status', header: 'Status', cell: (run) => <RunStatusBadge status={run.status} /> },
     { key: 'started', header: 'Started', cell: (run) => <RelativeTime iso={run.createdAt} /> },

@@ -147,6 +147,26 @@ public sealed class LlmProviderWireTests
     }
 
     [Fact]
+    public async Task FR605_OpenRouter_asks_for_usage_accounting_and_each_answers_cost_prices_the_run()
+    {
+        var openRouter = await SendAsync("openrouter", Request("z-ai/glm-5"));
+        var mistral = await SendAsync("mistral", Request("mistral-large-4-0"));
+
+        Assert.True(openRouter.GetProperty("usage").GetProperty("include").GetBoolean());
+        Assert.False(mistral.TryGetProperty("usage", out _));
+
+        // Through the run's meter: each answer's usage.cost (0.000294 + 0.00013), with no catalog price for the model.
+        var handler = new RecordedHandler()
+            .Then(LlmProviderProfiles.Recorded("openrouter", "tool-call.sse"))
+            .Then(LlmProviderProfiles.Recorded("openrouter", "final.sse"));
+        var meter = new LlmUsageMeter(new OpenRouterLlmProvider(new HttpClient(handler), LlmProviderProfiles.Options()));
+        await LlmToolLoop.RunAsync(meter, Request("z-ai/glm-5"), new ListFilesTool(), Ct);
+
+        Assert.Equal([0.000294m, 0.00013m], meter.Requests.Select(r => r.ProviderCost));
+        Assert.Equal(0.0004m, Tevrin.Engine.Domain.Llm.UsageCost.Of(meter.Requests, rate: null));
+    }
+
+    [Fact]
     public async Task FR603_OpenRouter_prices_per_token_become_prices_per_million()
     {
         var handler = new RecordedHandler().Then(LlmProviderProfiles.Recorded("openrouter", "models.json"));

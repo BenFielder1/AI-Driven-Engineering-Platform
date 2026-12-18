@@ -125,7 +125,8 @@ public static class PipelineDtoMapper
         return new PromptStatsDto(
             stats.Agent, stats.PromptVersion, stats.Runs, stats.AvgInputTokens, stats.AvgOutputTokens, stats.AvgCost,
             stats.AvgLatencyMs, stats.AvgDurationMs, stats.FailureRate,
-            [.. stats.Outcomes.Select(o => new PromptOutcomeDto(o.Metric, o.MeanScore, o.Count))]);
+            [.. stats.Outcomes.Select(o => new PromptOutcomeDto(o.Metric, o.MeanScore, o.Count))],
+            stats.CostUnknownRuns);
     }
 
     /// <summary>FR-301: a gate of a run; <paramref name="artifactKey"/>/<paramref name="artifactVersion"/> describe its

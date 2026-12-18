@@ -50,7 +50,7 @@ public class SdlcSpecGeneratorStageTests
             TevrinJson.Serialize(new { runId = job.Id, jobId = job.Id, agent = SdlcAgents.SpecGenerator, provider = "fake", model = "fake-1", promptVersion = template.Version, stepId = (Guid?)null, stack = (string?)null, agentKey = (string?)null, legacyAgentKey = (string?)null }),
             harness.Data.Events[0].Payload);
         Assert.Equal(
-            TevrinJson.Serialize(new { runId = job.Id, agent = SdlcAgents.SpecGenerator, inputTokens = run.InputTokens, outputTokens = run.OutputTokens, costEstimate = run.CostEstimate, durationMs = run.DurationMs, warnings = Array.Empty<string>() }),
+            TevrinJson.Serialize(new { runId = job.Id, agent = SdlcAgents.SpecGenerator, inputTokens = run.InputTokens, outputTokens = run.OutputTokens, costEstimate = run.CostEstimate ?? 0m, costUnknown = run.CostEstimate is null, durationMs = run.DurationMs, warnings = Array.Empty<string>() }),
             harness.Data.Events[1].Payload);
 
         Assert.Equal([(long)run.InputTokens + run.OutputTokens], harness.Data.TokenCommits);

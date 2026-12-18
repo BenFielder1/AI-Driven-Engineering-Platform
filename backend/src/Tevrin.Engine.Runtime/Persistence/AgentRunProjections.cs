@@ -36,6 +36,8 @@ public static class AgentRunProjections
         Status = r.Status,
         Attempts = r.Attempts,
         InputTokens = r.InputTokens,
+        CachedInputTokens = r.CachedInputTokens,
+        CacheWriteTokens = r.CacheWriteTokens,
         OutputTokens = r.OutputTokens,
         CostEstimate = r.CostEstimate,
         DurationMs = r.DurationMs,

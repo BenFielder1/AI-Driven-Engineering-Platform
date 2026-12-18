@@ -1,6 +1,7 @@
 import { copyForCode } from '../lib/errors'
 import type { TimelineItem } from './api/types'
 import { formatPromptVersion, humanise } from './format'
+import { usageFacts } from '../components/shared/run-usage'
 import { formatCost, formatDuration, formatNumber } from '../lib/format'
 import { agentRunStatusLabels, artifactStatusLabels, branchLabel, followUpLabel, gateStatusText, itemLabel, type DefinitionLabels } from './labels'
 
@@ -130,7 +131,8 @@ export function describeEntry(item: TimelineItem, labels: DefinitionLabels): Ent
           item.model,
           item.promptVersion && `prompt ${formatPromptVersion(item.promptVersion)}`,
           tokens,
-          item.cost != null && formatCost(item.cost),
+          // FR-605: the cache split, the cached share and the cost ("Cost unknown" for an unpriced model, FR-602).
+          ...(item.usage ? usageFacts(item.usage) : [item.cost != null && formatCost(item.cost)]),
           item.durationMs != null && formatDuration(item.durationMs, { hours: true }),
         ]),
         note: item.error ?? null,

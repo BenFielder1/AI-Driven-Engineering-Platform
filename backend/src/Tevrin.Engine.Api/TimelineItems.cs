@@ -129,6 +129,7 @@ public static class TimelineItems
             ItemIndex = run.ItemIndex,
             TurnIndex = run.TurnIndex,
             TurnRole = run.TurnRole,
+            Usage = AgentRunUsageDto.Of(run),
         };
     }
 

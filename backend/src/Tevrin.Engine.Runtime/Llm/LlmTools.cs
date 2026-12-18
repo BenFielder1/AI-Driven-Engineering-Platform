@@ -56,6 +56,9 @@ public sealed record LlmToolTurn(string Text, IReadOnlyList<LlmToolCall> Calls, 
 
     public int CacheWriteTokens { get; init; }
 
+    /// <summary>FR-605: what the provider says the turn cost in USD (OpenRouter's <c>usage.cost</c>), else <c>null</c>.</summary>
+    public decimal? ProviderCost { get; init; }
+
     public string? ProviderItems { get; init; }
 }
 
@@ -339,7 +342,7 @@ public static class LlmToolLoop
         {
             var force = tools.LimitReached || turn >= MaxTurns;
             var answer = await toolProvider.CompleteTurnAsync(
-                new LlmToolRequest { Request = request, Tools = tools.Definitions, Exchanges = [.. exchanges], ForceFinalAnswer = force },
+                new LlmToolRequest { Request = request, Tools = LlmPromptLayout.Tools(tools.Definitions), Exchanges = [.. exchanges], ForceFinalAnswer = force },
                 cancellationToken);
             input += answer.InputTokens;
             output += answer.OutputTokens;
@@ -363,7 +366,7 @@ public static class LlmToolLoop
                         new LlmToolRequest
                         {
                             Request = request,
-                            Tools = tools.Definitions,
+                            Tools = LlmPromptLayout.Tools(tools.Definitions),
                             Exchanges = [.. exchanges],
                             ForceFinalAnswer = true,
                             TrailingMessages = ContinuationMessages(text),
@@ -471,20 +474,7 @@ public static class LlmToolLoop
             }
 
             await CheckCanContinueAsync(onToolTurn, completion.InputTokens, completion.OutputTokens, cancellationToken);
-            var next = await provider.CompleteAsync(
-                new LlmRequest
-                {
-                    Model = request.Model,
-                    System = request.System,
-                    Messages = [.. request.Messages, .. ContinuationMessages(completion.Text)],
-                    MaxTokens = request.MaxTokens,
-                    ContextTokens = request.ContextTokens,
-                    Agent = request.Agent,
-                    ApiKey = request.ApiKey,
-                    CacheKey = request.CacheKey,
-                    SystemParts = request.SystemParts,
-                },
-                cancellationToken);
+            var next = await provider.CompleteAsync(request.WithMessages([.. request.Messages, .. ContinuationMessages(completion.Text)]), cancellationToken);
             turns++;
             completion = new LlmCompletion(
                 JoinContinuation(completion.Text, next.Text),
@@ -561,17 +551,6 @@ public static class LlmToolLoop
             messages[last] = messages[last] with { Content = messages[last].Content + "\n\n" + context };
         }
 
-        return new LlmRequest
-        {
-            Model = request.Model,
-            System = request.System,
-            Messages = messages,
-            MaxTokens = request.MaxTokens,
-            ContextTokens = request.ContextTokens,
-            Agent = request.Agent,
-            ApiKey = request.ApiKey,
-            CacheKey = request.CacheKey,
-            SystemParts = request.SystemParts,
-        };
+        return request.WithMessages(messages);
     }
 }

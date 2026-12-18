@@ -26,7 +26,7 @@ namespace Tevrin.IntegrationTests.Agents;
 /// same assertions.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class AgentRunnerTests(TevrinApiFactory factory) : IDisposable
+public sealed partial class AgentRunnerTests(TevrinApiFactory factory) : IDisposable
 {
     private const string ProjectRequest = "# Todo API\n\n## Summary\nA small todo API.";
     private static readonly DateTimeOffset T0 = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());

@@ -190,6 +190,16 @@ public class RunLogTests
     }
 
     [Fact]
+    public void FR605_the_average_cost_leaves_out_runs_of_unknown_cost_and_counts_them()
+    {
+        // 4 runs, 1 of unknown cost: the 0.30 known is averaged over 3.
+        var stats = RunLogStats.Summarise(new PromptRunSums("a", "1", 4, 4, 0, 0, 0, 0.30m, 0, 0, 0) { CostUnknownRuns = 1 });
+
+        Assert.Equal((0.10m, 1), (stats.AvgCost, stats.CostUnknownRuns));
+        Assert.Equal(0m, RunLogStats.Summarise(new PromptRunSums("a", "1", 2, 2, 0, 0, 0, 0m, 0, 0, 0) { CostUnknownRuns = 2 }).AvgCost);
+    }
+
+    [Fact]
     public void FR298_groups_are_sorted_by_agent_then_prompt_version()
     {
         var stats = RunLogStats.Summarise(
