@@ -52,13 +52,13 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-608 | Engine project LLM settings | 3.3 | frontend + backend | M126 | done | ff1a1bcb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50487601423) |
 | FR-609 | A model per pack agent | 3.3 | backend + frontend + data | M126 | done | ff1a1bcb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50487601423) |
 | FR-610 | Checked before a run starts | 3.3 | backend + frontend | M126 | done | ff1a1bcb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50487601423) |
-| FR-611 | One set of gate routes | 3.4 | backend + frontend | M127 | in progress | |
-| FR-612 | One set of run routes | 3.4 | backend + frontend | M127 | in progress | |
-| FR-613 | Gate reminders for every gate | 3.4 | backend | M127 | in progress | |
-| FR-614 | The pipeline run is the only state | 3.4 | backend + data | M128 | todo | |
-| FR-615 | Removing the columns safely | 3.4 | data | M128 | todo | |
-| FR-616 | What is left is named | 3.4 | backend | M128 | todo | |
-| FR-617 | Proof | 3.4 | backend + CI | M128 | todo | |
+| FR-611 | One set of gate routes | 3.4 | backend + frontend | M127 | done | c2c2d2eb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50524249004) |
+| FR-612 | One set of run routes | 3.4 | backend + frontend | M127 | done | c2c2d2eb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50524249004) |
+| FR-613 | Gate reminders for every gate | 3.4 | backend | M127 | done | c2c2d2eb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50524249004) |
+| FR-614 | The pipeline run is the only state | 3.4 | backend + data | M128 | in progress | |
+| FR-615 | Removing the columns safely | 3.4 | data | M128 | in progress | |
+| FR-616 | What is left is named | 3.4 | backend | M128 | in progress | |
+| FR-617 | Proof | 3.4 | backend + CI | M128 | in progress | |
 | FR-618 | Template rules | 3.5 | backend + frontend | M129 | todo | |
 | FR-619 | Rule additions | 3.5 | backend + frontend | M129 | todo | |
 | FR-620 | Fetch and compute in one stage | 3.5 | backend | M129 | todo | |
@@ -148,8 +148,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M125 Caching and cost — FR-604, FR-605 — 96192f85. Requests laid out under §4.134 (byte-stable prefix, Anthropic markers, OpenAI developer message, OpenAI/Grok cache key; golden prompts unchanged); runs store uncached, cached, cache-write and output tokens and the cost from the catalog price on the run's date; OpenRouter uses each answer's cost, Ollama and Fake cost 0, unknown prices show "Cost unknown"; migration M125RunUsage; the split and cache share on run pages, the run header, the admin run log and the prompt comparison. Backend review: 0 Critical, 1 Major (every OpenRouter run was "cost unknown"), 5 Minor (Ollama unknown, $0 for unknown on admin and the hub event, an always-null field on the consumer API, migration Down default, no end-to-end test) — fixed. Frontend review: 0 Critical, 0 Major, 4 Minor (wording and rounding) — fixed. CI green on 96192f85: [run 50383552901](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50383552901)
 - [x] M126 A model per agent — FR-606–FR-610 — ff1a1bcb. One project default; per-agent provider and model in Build settings and the wizard; engine project settings with a connection per other provider; the pack agent LLM field (1.0.0 hashes unchanged); 409 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE on every start, gate decision, advance, retry and input, with one shared refusal message; migration M126AgentModels; retired per-agent model variables removed from deploy config (still ignored by Railway's drift check). Backend review: 0 Critical, 1 Major (a system Admin who isn't an Owner could bind their own key to a project), 9 Minor (StackAnalyst values from operator config, lossy Down, rule 3 catalog-only, gate-approval starts unchecked, pack editor validation, bindings not following their agent, endpoint docs; two deviations recorded as D-1.1.0-29 and -30) — fixed. Final review: 0 Critical, 1 Major (submitting an input skipped the check), 4 Minor (a rejection that ends the run was refused, refusal links, warning copy, field errors) — fixed. CI on ff1a1bcb failed 9 migration tests that ran its SQL through string formatting; fixed in f5ec95f5. CI green on f5ec95f5: [run 50487601423](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50487601423)
 **PR 4: One state store** (`build/tevrin-1.1.0-state-store`)
-- [ ] M127 Shared routes and reminders — FR-611–FR-613 — in progress
-- [ ] M128 The run is the state — FR-614–FR-617 (after M127)
+- [x] M127 Shared routes and reminders — FR-611–FR-613 — c2c2d2eb. Build gates on `/api/pipeline-runs/{runId}/gates…` and the shared inbox through one decider; `/api/projects/{id}/gates…` and `/api/projects/{id}/runs` removed (D-1.1.0-1); approval links serve every project kind (D-1.1.0-31); agent runs per pipeline run, plus `/api/projects/{id}/pipeline-gates` and `/api/agent-runs/{id}`; reminders and overdue notices behind an engine hook for every gate. Backend review: 0 Critical, 0 Major, 5 Minor (runless gates lost their run id and details, a link fallback, log wording, an inbox N+1; a one-off reminder batch on first deploy, noted in §8) — fixed. Frontend review: 0 Critical, 2 Major (1+N gate requests per load; a sequential search for an agent run), 3 Minor (duplicate run-list fetches, a weak same-origin check on approval links, stale inbox after a link) — fixed with two new reads. CI on c2c2d2eb failed two new tests with wrong expectations; fixed in d8b6df86. CI green on d8b6df86: [run 50524249004](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50524249004)
+- [ ] M128 The run is the state — FR-614–FR-617 (after M127) — in progress
 **PR 5: Packs** — M129–M131
 **PR 6: Tevrin Build** — M132–M134
 **PR 7: Run controls** — M135–M136
