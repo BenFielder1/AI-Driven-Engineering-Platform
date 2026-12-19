@@ -140,7 +140,7 @@ public sealed partial class GateService(
 
             case GateFollowUp.StartReviewCycle:
                 {
-                    project.ExtraReviewCycles = ReviewCycleRules.ExtraAfterContinue(project.ExtraReviewCycles);
+                    run.Build.ExtraReviewCycles = ReviewCycleRules.ExtraAfterContinue(run.Build.ExtraReviewCycles);
 
                     // FR-14: execution re-enters for the latest review's optimisation plan as soon as it is approved (with
                     // steps still to run). If it already is, the cycle starts now; if its draft is waiting, approving it
@@ -161,7 +161,7 @@ public sealed partial class GateService(
                         // The escalated review proposed no optimisation plan to approve: the extra cycle is a new review.
                         await jobs.EnqueueAsync(
                             SdlcJobTypes.Review,
-                            new LifecycleJobPayload(project.Id, project.Checkpoint, LifecycleJobPayload.UserRequested, "Escalation decision: continue with another review cycle."),
+                            new LifecycleJobPayload(project.Id, run.Build.Checkpoint, LifecycleJobPayload.UserRequested, "Escalation decision: continue with another review cycle."),
                             project.Id,
                             cancellationToken,
                             now);
@@ -179,7 +179,7 @@ public sealed partial class GateService(
                         cancellationToken);
                     if (state.Phase == Phase.Review && !preReleasePending)
                     {
-                        writer.AddGate(project, SdlcGates.PreRelease, null, actor, now);
+                        writer.AddGate(project, run.Build, SdlcGates.PreRelease, null, actor, now);
                     }
 
                     break;
@@ -333,7 +333,7 @@ public sealed partial class GateService(
         {
             var job = await jobs.EnqueueAsync(
                 SdlcJobTypes.ForAgent(agent),
-                new LifecycleJobPayload(project.Id, project.Checkpoint, LifecycleJobPayload.GateRejected, comment, gate.Id),
+                new LifecycleJobPayload(project.Id, pinned.Value.Build.Checkpoint, LifecycleJobPayload.GateRejected, comment, gate.Id),
                 project.Id,
                 cancellationToken,
                 now);

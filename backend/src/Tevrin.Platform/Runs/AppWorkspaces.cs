@@ -3,6 +3,7 @@ using Npgsql;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Infrastructure.Persistence;
@@ -95,6 +96,7 @@ public sealed class AppWorkspaces(TevrinDbContext db, TimeProvider time)
             PackId = caller.PackId,
             Name = AppRunRules.WorkspaceName(app.Name, caller.Slug, subject),
             Description = $"Runs of the app {app.Name} for subject {subject}.",
+            DefaultApprovalMode = ProjectDefaults.Mode,
             CreatedAt = now,
             UpdatedAt = now,
         };

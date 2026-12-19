@@ -5,6 +5,7 @@ using Tevrin.Api.Pipelines;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Artifacts;
 using Tevrin.Domain.Common;
+using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Entities;
@@ -77,10 +78,7 @@ public sealed partial class ArtifactIntegrityGuard(IServiceScopeFactory scopes, 
             .ToListAsync(token);
         var isCurrent = ArtifactRules.IsCurrentVersion(new ArtifactVersion(artifact.Version, artifact.Status), others);
         var change = SdlcArtifactRules.OnIntegrityCheck(artifact.Type, artifact.Status, artifact.Content, artifact.ContentHash, authoredByAgent, isCurrent);
-        var projectVersion = await db.Projects.AsNoTracking()
-            .Where(p => p.Id == artifact.ProjectId)
-            .Select(p => p.Checkpoint)
-            .FirstAsync(token);
+        var projectVersion = (await db.ReadStateAsync(artifact.ProjectId, token))?.Checkpoint ?? LifecycleState.Initial.Version;
 
         Guid? jobId = null;
         if (change.RerunAgent is { } agent)

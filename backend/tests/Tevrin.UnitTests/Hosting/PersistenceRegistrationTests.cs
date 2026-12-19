@@ -69,7 +69,7 @@ public class PersistenceRegistrationTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ProjectEventPublishingInterceptor>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<NotificationOutboxInterceptor>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ReleaseVersionStampingInterceptor>());
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<PipelineRunSyncInterceptor>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<PipelineRunLinkInterceptor>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<StageExecutionTracingInterceptor>());
         Assert.NotNull(provider.GetRequiredService<ISecretProtector>());
     }

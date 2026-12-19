@@ -44,7 +44,7 @@ public static class EngineProjectEndpoints
         var (project, pack) = created.Value;
         return TypedResults.Created(
             $"/api/projects/{project.Id}",
-            ProjectMapping.ToDto(project, ProjectRole.Owner, Stack.ProjectPresetRef.None, deploymentsEnabled: false, previewMigrationsEnabled: false, ProjectMapping.ToDto(pack)));
+            ProjectMapping.ToDto(project, ProjectLifecycle.WithoutRun(project), ProjectRole.Owner, Stack.ProjectPresetRef.None, deploymentsEnabled: false, previewMigrationsEnabled: false, ProjectMapping.ToDto(pack)));
     }
 }
 
@@ -110,6 +110,7 @@ public sealed partial class EngineProjectCreator(TevrinDbContext db, ProjectCrea
             PackId = pack.Id,
             Name = request.Name.Trim(),
             Description = description,
+            DefaultApprovalMode = ProjectDefaults.Mode,
             CreatedAt = now,
             UpdatedAt = now,
         };

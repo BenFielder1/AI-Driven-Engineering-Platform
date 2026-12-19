@@ -155,7 +155,8 @@ internal sealed class ProjectRunControlAccess(IProjectAccess access, ICurrentUse
     }
 
     public async Task<Tevrin.Engine.Domain.Gates.ApprovalMode> ProjectApprovalModeAsync(Guid projectId, CancellationToken cancellationToken) =>
-        await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => p.ApprovalMode).FirstAsync(cancellationToken);
+        await ProjectApprovalModes.OfAsync(db, projectId, cancellationToken)
+            ?? throw new InvalidOperationException($"Project {projectId} was not found.");
 
     /// <summary>FR-372: the users' display names (a project-artifact version's creator).</summary>
     public async Task<IReadOnlyDictionary<Guid, string>> UserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
@@ -165,9 +166,27 @@ internal sealed class ProjectRunControlAccess(IProjectAccess access, ICurrentUse
 /// <summary>FR-336, FR-337: a triggered run's approval mode is its project's.</summary>
 internal sealed class ProjectApprovalModes(TevrinDbContext db) : Tevrin.Engine.Runtime.Triggers.IProjectApprovalModes
 {
-    public async Task<Tevrin.Engine.Domain.Gates.ApprovalMode?> FindAsync(Guid projectId, CancellationToken cancellationToken) =>
-        await db.Projects.AsNoTracking().Where(p => p.Id == projectId)
-            .Select(p => (Tevrin.Engine.Domain.Gates.ApprovalMode?)p.ApprovalMode).FirstOrDefaultAsync(cancellationToken);
+    public Task<Tevrin.Engine.Domain.Gates.ApprovalMode?> FindAsync(Guid projectId, CancellationToken cancellationToken) =>
+        OfAsync(db, projectId, cancellationToken);
+
+    /// <summary>
+    /// The project's approval mode, or <c>null</c> for an unknown project. FR-614: a Build project's is on its current run;
+    /// an engine or app project's is its default for new runs (<see cref="Domain.Entities.Project.DefaultApprovalMode"/>).
+    /// </summary>
+    public static async Task<Tevrin.Engine.Domain.Gates.ApprovalMode?> OfAsync(TevrinDbContext db, Guid projectId, CancellationToken cancellationToken)
+    {
+        var project = await db.Projects.AsNoTracking().Where(p => p.Id == projectId)
+            .Select(p => new { p.Kind, p.DefaultApprovalMode }).FirstOrDefaultAsync(cancellationToken);
+        if (project is null)
+        {
+            return null;
+        }
+
+        var mode = project.Kind == Tevrin.Engine.Domain.Pipelines.ProjectKind.Sdlc
+            ? (await db.ReadStateAsync(projectId, cancellationToken))?.ApprovalMode
+            : project.DefaultApprovalMode;
+        return mode ?? Domain.Projects.ProjectDefaults.Mode;
+    }
 }
 
 /// <summary>FR-443: a project's kind and the engine pack id of the pack it is bound to (an official pack's slug).</summary>

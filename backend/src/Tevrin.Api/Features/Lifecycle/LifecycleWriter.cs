@@ -13,12 +13,13 @@ namespace Tevrin.Api.Features.Lifecycle;
 
 /// <summary>
 /// Writes an applied lifecycle move (a <see cref="PhaseTransition"/> the engine decided, FR-292) into the current unit of
-/// work: the project's phase, status and version (the copy of the run, which the run sync writes onto the run in the same
-/// save), the <c>state_transitions</c> row, the <c>PHASE_CHANGED</c> event and, for a forward move, the entered stage's
+/// work: the phase, status and checkpoint on the project's current run (FR-614, <see cref="BuildState"/>), the
+/// <c>state_transitions</c> row, the <c>PHASE_CHANGED</c> event and, for a forward move, the entered stage's
 /// <c>enqueue_on_enter</c> job (<see cref="PhaseTransition.EnqueueOnEnter"/>). Nothing is saved here: the
-/// caller's single <c>SaveChanges</c> commits it all in one transaction, guarded by the project's <c>xmin</c> (FR-11, §4.9).
+/// caller's single <c>SaveChanges</c> commits it all in one transaction, guarded by the run's and the project's <c>xmin</c>
+/// (FR-11, §4.9).
 /// </summary>
-public sealed class LifecycleWriter(TevrinDbContext db, JobEnqueuer jobs)
+public sealed class LifecycleWriter(TevrinDbContext db, JobEnqueuer jobs, Pipelines.SdlcLifecycle lifecycle)
 {
     /// <summary>The <c>GATE_CREATED</c> payload property holding the advance reason (FR-12).</summary>
     public const string GateCreatedReasonKey = "reason";
@@ -28,14 +29,12 @@ public sealed class LifecycleWriter(TevrinDbContext db, JobEnqueuer jobs)
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(transition);
 
-        project.CurrentPhase = transition.To;
-        project.Status = transition.Status;
-        project.Checkpoint = transition.Version;
+        var state = await db.StateAsync(project, cancellationToken);
+        state.MoveTo(new LifecycleState(transition.To, transition.Status, transition.Version), lifecycle.DefinitionOf(state.Run), now);
         project.UpdatedAt = now;
         if (transition.ClearsReviewState)
         {
-            project.ReviewCycle = ReviewCycleRules.CycleAfterRollback;
-            project.ExtraReviewCycles = 0;
+            state.ClearReviewState();
         }
 
         if (transition.ClearsExecutionPause)
@@ -107,6 +106,7 @@ public sealed class LifecycleWriter(TevrinDbContext db, JobEnqueuer jobs)
     /// </remarks>
     public ApprovalGate AddGate(
         Project project,
+        BuildState state,
         string type,
         Guid? artifactId,
         string actor,
@@ -116,6 +116,7 @@ public sealed class LifecycleWriter(TevrinDbContext db, JobEnqueuer jobs)
         EscalationReason? escalationReason = null)
     {
         ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(state);
         var gate = new ApprovalGate
         {
             ProjectId = project.Id,
@@ -129,14 +130,14 @@ public sealed class LifecycleWriter(TevrinDbContext db, JobEnqueuer jobs)
         project.UpdatedAt = now;
         object payload = blockedStep is null
             ? escalationReason is { } review
-                ? new { gateId = gate.Id, type, artifactId, checkpoint = project.Checkpoint, reason, escalationReason = review }
-                : new { gateId = gate.Id, type, artifactId, checkpoint = project.Checkpoint, reason }
+                ? new { gateId = gate.Id, type, artifactId, checkpoint = state.Checkpoint, reason, escalationReason = review }
+                : new { gateId = gate.Id, type, artifactId, checkpoint = state.Checkpoint, reason }
             : new
             {
                 gateId = gate.Id,
                 type,
                 artifactId,
-                checkpoint = project.Checkpoint,
+                checkpoint = state.Checkpoint,
                 reason,
                 escalationReason = EscalationReason.StepBlocked,
                 stepId = blockedStep.Id,

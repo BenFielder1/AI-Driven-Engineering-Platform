@@ -14,6 +14,7 @@ using Tevrin.Infrastructure;
 using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Identity;
+using Tevrin.IntegrationTests.Support;
 
 namespace Tevrin.IntegrationTests.Seed;
 
@@ -36,7 +37,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
         {
             var admin = await db.Users.SingleAsync(u => u.Email == DevSeeder.AdminEmail, Ct);
             Assert.Equal((SystemRole.Admin, DevSeeder.AdminName), (admin.SystemRole, admin.Name));
-            var project = await db.Projects.SingleAsync(p => p.Name == DevSeeder.DemoProjectName, Ct);
+            var project = await BuildStateSeed.ViewAsync(db, (await db.Projects.AsNoTracking().SingleAsync(p => p.Name == DevSeeder.DemoProjectName, Ct)).Id);
             Assert.Equal((DevSeeder.DemoProjectName, Phase.Release, ProjectStatus.Released, ApprovalMode.Advisory), (project.Name, project.CurrentPhase, project.Status, project.ApprovalMode));
             var owner = await db.ProjectMembers.SingleAsync(m => m.ProjectId == project.Id, Ct);
             Assert.Equal((admin.Id, ProjectRole.Owner), (owner.UserId, owner.Role));
@@ -56,7 +57,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
 
         await WithDbAsync(app, async db =>
         {
-            var project = await db.Projects.SingleAsync(p => p.Name == DevSeeder.DemoProjectName, Ct);
+            var project = await BuildStateSeed.ViewAsync(db, (await db.Projects.AsNoTracking().SingleAsync(p => p.Name == DevSeeder.DemoProjectName, Ct)).Id);
             Assert.Equal(("0.1.0", (string?)null), (project.ReleasedVersion, project.DevelopmentVersion));
             var version = await db.ReleaseVersions.SingleAsync(v => v.ProjectId == project.Id, Ct);
             Assert.Equal((ReleaseVersionStatus.Released, "0.1.0", "v0.1.0"), (version.Status, version.Version, version.Tag));
@@ -87,7 +88,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
 
         await WithDbAsync(app, async db =>
         {
-            var project = await db.Projects.SingleAsync(p => p.Id == projectId, Ct);
+            var project = await BuildStateSeed.ViewAsync(db, (await db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId, Ct)).Id);
             Assert.Equal((Phase.Release, ProjectStatus.Released, "0.1.0", (string?)null), (project.CurrentPhase, project.Status, project.ReleasedVersion, project.DevelopmentVersion));
             var version = await db.ReleaseVersions.SingleAsync(v => v.ProjectId == projectId, Ct);
             Assert.Equal((ReleaseVersionStatus.Released, "0.1.0", "v0.1.0"), (version.Status, version.Version, version.Tag));
@@ -122,7 +123,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
 
         await WithDbAsync(app, async db =>
         {
-            var project = await db.Projects.SingleAsync(p => p.Id == projectId, Ct);
+            var project = await BuildStateSeed.ViewAsync(db, (await db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId, Ct)).Id);
             Assert.Equal((Phase.Refinement, ProjectStatus.Active, (string?)null), (project.CurrentPhase, project.Status, project.ReleasedVersion));
             Assert.Equal(ReleaseVersionStatus.InDevelopment, (await db.ReleaseVersions.SingleAsync(v => v.ProjectId == projectId, Ct)).Status);
             Assert.False(await db.Releases.AnyAsync(r => r.ProjectId == projectId, Ct));
@@ -140,7 +141,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
 
         await WithDbAsync(app, async db =>
         {
-            var project = await db.Projects.SingleAsync(p => p.Name == DevSeeder.DemoProjectName, Ct);
+            var project = await BuildStateSeed.ViewAsync(db, (await db.Projects.AsNoTracking().SingleAsync(p => p.Name == DevSeeder.DemoProjectName, Ct)).Id);
             Assert.Single(await db.Releases.Where(r => r.ProjectId == project.Id).ToListAsync(Ct));
             Assert.Single(await db.StateTransitions.Where(t => t.ProjectId == project.Id && t.Reason == DevSeeder.DemoReleasedReason).ToListAsync(Ct));
             var marker = await db.Events.SingleAsync(e => e.Type == EventTypes.DemoProjectReleaseUpgraded, Ct);
@@ -176,7 +177,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
         var db = services.GetRequiredService<TevrinDbContext>();
         db.AddEvent(EventTypes.DemoProjectSeeded, projectId: null, new { projectId = created.Value.Id }, SystemActor.Name, DateTimeOffset.UtcNow);
         await db.SaveChangesAsync(Ct);
-        Assert.Equal(Phase.Refinement, (await db.Projects.AsNoTracking().SingleAsync(p => p.Id == created.Value.Id, Ct)).CurrentPhase);
+        Assert.Equal(Phase.Refinement, (await BuildStateSeed.ViewAsync(db, created.Value.Id)).CurrentPhase);
         return created.Value.Id;
     }
 
@@ -190,7 +191,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
         var projectId = Guid.Empty;
         await WithDbAsync(app, async db =>
         {
-            var project = await db.Projects.SingleAsync(p => p.Name == DevSeeder.DemoPresetProjectName, Ct);
+            var project = await BuildStateSeed.ViewAsync(db, (await db.Projects.AsNoTracking().SingleAsync(p => p.Name == DevSeeder.DemoPresetProjectName, Ct)).Id);
             projectId = project.Id;
             Assert.Equal((Phase.Planning, 3), (project.CurrentPhase, project.Checkpoint));
             var version = await db.ReleaseVersions.SingleAsync(v => v.ProjectId == project.Id, Ct);
@@ -225,7 +226,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
         var projectId = Guid.Empty;
         await WithDbAsync(app, async db =>
         {
-            var project = await db.Projects.SingleAsync(p => p.Name == DevSeeder.DemoBaasProjectName, Ct);
+            var project = await BuildStateSeed.ViewAsync(db, (await db.Projects.AsNoTracking().SingleAsync(p => p.Name == DevSeeder.DemoBaasProjectName, Ct)).Id);
             projectId = project.Id;
             Assert.Equal((Phase.Specification, 2), (project.CurrentPhase, project.Checkpoint));
             Assert.Contains("fe-vue", project.StackPacks);
@@ -251,7 +252,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
 
         await WithDbAsync(app, async db =>
         {
-            var project = await db.Projects.SingleAsync(p => p.Name == DevSeeder.DemoAnalysisProjectName, Ct);
+            var project = await BuildStateSeed.ViewAsync(db, (await db.Projects.AsNoTracking().SingleAsync(p => p.Name == DevSeeder.DemoAnalysisProjectName, Ct)).Id);
             Assert.Equal((Phase.Analysis, ProjectStatus.Active, 1), (project.CurrentPhase, project.Status, project.Checkpoint));
             Assert.Equal(LlmProvider.Fake, (await db.ProjectLlmSettings.SingleAsync(s => s.ProjectId == project.Id, Ct)).Provider);
             var version = await db.ReleaseVersions.SingleAsync(v => v.ProjectId == project.Id, Ct);
@@ -306,7 +307,7 @@ public sealed class DevSeederTests(TevrinApiFactory factory)
         {
             var user = await db.Users.SingleAsync(Ct);
             Assert.Equal(("Mine", SystemRole.User, hash), (user.Name, user.SystemRole, user.PasswordHash));
-            var project = await db.Projects.SingleAsync(p => p.Name == DevSeeder.DemoProjectName, Ct);
+            var project = await BuildStateSeed.ViewAsync(db, (await db.Projects.AsNoTracking().SingleAsync(p => p.Name == DevSeeder.DemoProjectName, Ct)).Id);
             Assert.True(await db.ProjectMembers.AnyAsync(m => m.ProjectId == project.Id && m.UserId == user.Id && m.Role == ProjectRole.Owner, Ct));
         });
     }

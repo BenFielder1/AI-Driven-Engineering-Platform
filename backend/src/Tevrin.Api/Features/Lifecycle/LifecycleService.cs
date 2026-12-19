@@ -88,7 +88,7 @@ public sealed partial class LifecycleService(
         if (outcome.Value.GateRequired is { } gateType)
         {
             var artifactId = await GatedArtifactIdAsync(project.Id, gateType, run.Definition, cancellationToken);
-            var gate = writer.AddGate(project, gateType, artifactId, actor, now, cleanReason);
+            var gate = writer.AddGate(project, run.Build, gateType, artifactId, actor, now, cleanReason);
             var saved = await LifecyclePersistence.SaveAsync(db, cancellationToken);
             if (saved.IsFailure)
             {

@@ -9,8 +9,8 @@ using Tevrin.Engine.Domain.Pipelines;
 namespace Tevrin.Domain.Lifecycle;
 
 /// <summary>
-/// The project's review-loop position for the engine: <see cref="ReviewCycle"/> is <c>projects.review_cycle</c> (the
-/// authoritative review counter, mirrored into the run's <c>review</c> iteration count, D-0.7.0-27) and
+/// The project's review-loop position for the engine: <see cref="ReviewCycle"/> is the run's <c>review</c> loop
+/// counter (the authoritative review counter, D-0.7.0-27; FR-614 made the run its only store) and
 /// <see cref="ReviewCycles"/> the cap <c>maxReviewCycles + extraReviewCycles</c> (the <c>review_cycles</c> setting, FR-14,
 /// never below the cycle + 1: D-0.7.0-30).
 /// </summary>
@@ -143,7 +143,7 @@ public static class SdlcStages
 /// FR-292, CLAUDE.md rule 8: the SDLC lifecycle on the engine. Every move goes through <see cref="PipelineStateMachine"/>
 /// with the SDLC definition; this class maps the lifecycle state and snapshot to the engine's run state and facts (§4.51,
 /// <see cref="SdlcGuards"/>) and the engine's result back to the <see cref="PhaseTransition"/> the writers apply. Pure. The
-/// review loop position is <c>projects.review_cycle</c> (never the engine's <see cref="RunTransition.Iterations"/>).
+/// review loop position is the Build state's review cycle (<see cref="BuildState.ReviewCycle"/>, the run's <c>review</c> counter).
 /// <see cref="Start"/> and <see cref="NewVersion"/> are the SDLC service's own rules around the engine's run start
 /// (D-0.7.0-29).
 /// </summary>

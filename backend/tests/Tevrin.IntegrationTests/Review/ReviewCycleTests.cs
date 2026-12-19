@@ -611,8 +611,8 @@ public sealed class ReviewCycleTests(TevrinApiFactory factory)
         await LifecycleSeed.AddReportAsync(factory, id, 5, ReviewDecision.EscalationRequired, EscalationReason.LowScore, createdAt: start);
 
         // Rolled back to v3 an hour later, then the project climbed back to v5 (review, cycle 0 → nothing reviewed yet).
-        await ProjectApi.WithDbAsync(factory, db => db.Projects.Where(p => p.Id == id)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.LastRollbackAt, start.AddHours(1)).SetProperty(p => p.ReviewCycle, 0), Ct));
+        await ProjectApi.WithDbAsync(factory, db => db.Projects.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.LastRollbackAt, start.AddHours(1)), Ct));
+        await BuildStateSeed.UpdateAsync(factory, id, (build, _) => build.ReviewCycle = 0);
 
         await Problems.AssertAsync(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/compliance/latest", UriKind.Relative), Ct), HttpStatusCode.NotFound, ErrorCodes.NotFound);
         await Problems.AssertAsync(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/compliance/drift", UriKind.Relative), Ct), HttpStatusCode.NotFound, ErrorCodes.NotFound);

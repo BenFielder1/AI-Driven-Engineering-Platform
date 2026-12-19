@@ -71,6 +71,12 @@ public sealed class PipelineRun
     /// </summary>
     public IReadOnlyDictionary<string, PinnedArtifact> PinnedArtifacts { get; init; } = PipelineRunRules.NoPins;
 
+    /// <summary>
+    /// FR-614, §5 (1.1.0): extra passes of the run's loop granted by an escalation's <c>continue</c> decision. For the SDLC
+    /// these are the extra review cycles (FR-14), added to the project's max review cycles; 0 for every other pipeline.
+    /// </summary>
+    public int ExtraReviewCycles { get; set; }
+
     /// <summary>FR-343–FR-349, §5: how many times a reviewer has sent the run back for revision (0 for older rows).</summary>
     public int Revisions { get; set; }
 

@@ -57,7 +57,9 @@ public sealed partial class TrackerImportJobHandler(
             return;
         }
 
-        var phase = TrackerRules.CanChangeImports(project.CurrentPhase);
+        var phase = await db.FindStateAsync(project.Id, cancellationToken) is { } build
+            ? TrackerRules.CanChangeImports(build.Phase)
+            : Result.Failure(new DomainError(ErrorCodes.WrongPhase, "The project has no pipeline run."));
         if (phase.IsFailure || project.CurrentReleaseVersionId != import.ReleaseVersionId)
         {
             // D-V5-10: downstream artifacts never change silently.

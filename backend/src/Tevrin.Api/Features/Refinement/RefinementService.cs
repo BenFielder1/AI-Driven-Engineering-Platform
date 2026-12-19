@@ -53,11 +53,12 @@ public sealed partial class RefinementService(
             return Result.Failure<RefinementRoundDto>(new DomainError(ErrorCodes.NotFound, "The project was not found."));
         }
 
-        if (project.CurrentPhase != Phase.Refinement)
+        var build = await db.StateAsync(project, cancellationToken);
+        if (build.Phase != Phase.Refinement)
         {
             return Result.Failure<RefinementRoundDto>(new DomainError(
                 ErrorCodes.WrongPhase,
-                $"Refinement rounds run only in the refinement phase; the project is in {project.CurrentPhase.ToWire()}."));
+                $"Refinement rounds run only in the refinement phase; the project is in {build.Phase.ToWire()}."));
         }
 
         var now = time.GetUtcNow();
@@ -95,7 +96,7 @@ public sealed partial class RefinementService(
 
         var job = await jobs.EnqueueAsync(
             SdlcJobTypes.IdeaRefinement,
-            new LifecycleJobPayload(projectId, project.Checkpoint, LifecycleJobPayload.UserRequested, Answers: resolved.Value),
+            new LifecycleJobPayload(projectId, build.Checkpoint, LifecycleJobPayload.UserRequested, Answers: resolved.Value),
             projectId,
             cancellationToken,
             now);

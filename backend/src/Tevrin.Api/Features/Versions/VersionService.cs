@@ -91,7 +91,8 @@ public sealed partial class VersionService(
 
         var versions = await db.ReleaseVersions.Where(v => v.ProjectId == projectId).ToListAsync(cancellationToken);
         var rows = versions.Select(v => new ReleaseVersionRow(v.Version, v.Status)).ToList();
-        var allowed = ReleaseVersionRules.CanStart(project.Status, rows, request.Version);
+        var previous = await db.StateAsync(project, cancellationToken);
+        var allowed = ReleaseVersionRules.CanStart(previous.Status, rows, request.Version);
         if (allowed.IsFailure)
         {
             return Result.Failure<ReleaseVersion>(allowed.Error!);
@@ -175,6 +176,21 @@ public sealed partial class VersionService(
         project.CurrentReleaseVersionId = started.Id;
         project.Idea = cleanRequest;
         ReleaseVersionScope.Refresh(project, versions);
+
+        // D-0.7.0-10, FR-614: the new version's run takes over the project's state (approval mode and review counters carry
+        // over, as the move decides); the previous version's run ends, released.
+        var next = await BuildRuns.StartAsync(
+            db,
+            lifecycle.Current,
+            project.Id,
+            started.Id,
+            projectAdded: false,
+            new LifecycleState(transition.Value.To, transition.Value.Status, transition.Value.Version),
+            previous.ApprovalMode,
+            now,
+            cancellationToken);
+        next.ReviewCycle = previous.ReviewCycle;
+        next.ExtraReviewCycles = previous.ExtraReviewCycles;
         await writer.ApplyAsync(project, transition.Value, actor, now, cancellationToken);
 
         db.AddEvent(
@@ -214,12 +230,14 @@ public sealed partial class VersionService(
     {
         var project = await db.Projects.AsNoTracking()
             .Where(p => p.Id == projectId)
-            .Select(p => new { p.Checkpoint, p.CurrentReleaseVersionId })
+            .Select(p => new { p.CurrentReleaseVersionId })
             .FirstOrDefaultAsync(cancellationToken);
         if (project is null)
         {
             return [];
         }
+
+        var checkpoint = (await db.ReadStateAsync(projectId, cancellationToken))?.Checkpoint ?? LifecycleState.Initial.Version;
 
         var versions = await db.ReleaseVersions.AsNoTracking().Where(v => v.ProjectId == projectId).ToListAsync(cancellationToken);
         var checkpoints = await CheckpointsAsync(projectId, cancellationToken);
@@ -229,7 +247,7 @@ public sealed partial class VersionService(
             .. versions
                 .OrderByDescending(v => SemVer.TryParse(v.Version, out var parsed) ? parsed : null)
                 .ThenByDescending(v => v.CreatedAt)
-                .Select(v => ToDto(v, Checkpoints(v.Id, project.CurrentReleaseVersionId, project.Checkpoint, checkpoints), actors, catalog)),
+                .Select(v => ToDto(v, Checkpoints(v.Id, project.CurrentReleaseVersionId, checkpoint, checkpoints), actors, catalog)),
         ];
     }
 
@@ -252,9 +270,10 @@ public sealed partial class VersionService(
 
         var project = await db.Projects.AsNoTracking()
             .Where(p => p.Id == projectId)
-            .Select(p => new { p.Checkpoint, p.CurrentPhase, p.CurrentReleaseVersionId, p.CreatedAt })
+            .Select(p => new { p.CurrentReleaseVersionId, p.CreatedAt })
             .FirstOrDefaultAsync(cancellationToken);
-        if (project is null || scope.Value is not { } versionId)
+        var state = await db.ReadStateAsync(projectId, cancellationToken);
+        if (project is null || state is null || scope.Value is not { } versionId)
         {
             return Result.Failure<IReadOnlyList<CheckpointDto>>(new DomainError(ErrorCodes.NotFound, "The project was not found."));
         }
@@ -266,9 +285,9 @@ public sealed partial class VersionService(
             .ToListAsync(cancellationToken);
         var isCurrent = versionId == project.CurrentReleaseVersionId;
         var closed = !ReleaseVersionRules.IsDevelopment(version.Status);
-        var current = isCurrent ? project.Checkpoint : transitions.OrderBy(t => t.CreatedAt).Select(t => t.ProjectVersion).LastOrDefault(1);
+        var current = isCurrent ? state.Checkpoint : transitions.OrderBy(t => t.CreatedAt).Select(t => t.ProjectVersion).LastOrDefault(1);
         var phase = isCurrent
-            ? project.CurrentPhase
+            ? state.Phase
             : RollbackRules.RestoredPhase(transitions, current) ?? Phase.Release;
         return Result.Success<IReadOnlyList<CheckpointDto>>(
         [

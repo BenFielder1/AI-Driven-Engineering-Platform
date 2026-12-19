@@ -1,7 +1,9 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
@@ -13,9 +15,9 @@ using Tevrin.IntegrationTests.Support;
 namespace Tevrin.IntegrationTests.Pipelines;
 
 /// <summary>
-/// FR-277, FR-292 (data side), FR-294, D-0.7.0-28: SDLC pipeline runs: the lazy run creation for a project without runs, the
-/// dual write that keeps the run equal to the project, and the stored definition the runs are pinned to. FR-435 removed the
-/// start-up backfill and its tests (D-1.0.0-48).
+/// FR-277, FR-292 (data side), FR-614, D-0.7.0-28: SDLC pipeline runs: the run is the Build project's only state (FR-614
+/// removed the dual write and the lazy run creation), its links, and the stored definition the runs are pinned to. FR-435
+/// removed the start-up backfill and its tests (D-1.0.0-48).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class PipelineRunTests(TevrinApiFactory factory)
@@ -25,58 +27,64 @@ public sealed class PipelineRunTests(TevrinApiFactory factory)
     private LoadedPipelineDefinition Sdlc => SdlcRunDefinition.Current(factory.Services.GetRequiredService<PipelineRegistryHost>());
 
     [Fact]
-    public async Task D_0_7_0_28_a_project_without_runs_gets_them_on_its_next_lifecycle_write()
+    public async Task FR614_a_lifecycle_write_changes_only_the_run_and_a_project_without_a_run_is_not_given_one()
     {
         using var fixture = await ProjectApi.FixtureAsync(factory);
         var id = fixture.Project.Id;
-        await MakeLegacyAsync(id);
         await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.ProjectRequest);
-
         Ok(await LifecycleSeed.AdvanceAsync(fixture.Contributor.Client, id));
 
-        // The run is created and follows the project, and the new transition is linked to it.
-        var project = await LifecycleSeed.ProjectAsync(factory, id);
+        // The retired projects columns are not written: a project created since PR 4 has them null (the review cycle takes its column default).
+        var retired = await RetiredColumnsAsync(id);
+        Assert.Equal((null, null, null, 0), retired);
         var run = Assert.Single(await RunsAsync(id));
-        Assert.Equal(("specification", 2, project.CurrentReleaseVersionId), (run.CurrentStage, run.Checkpoint, run.SubjectId));
-        Assert.Equal(run.Id, (await LifecycleSeed.TransitionsAsync(factory, id))[^1].PipelineRunId);
+        Assert.Equal(("specification", "active", 2), (run.CurrentStage, run.PackStatus, run.Checkpoint));
+
+        // A project whose run was removed gets no run back (no lazy backfill): the start-up check reports it instead.
+        await ProjectApi.WithDbAsync(factory, async db =>
+        {
+            await db.Database.ExecuteSqlAsync($"UPDATE state_transitions SET pipeline_run_id = NULL WHERE project_id = {id}", Ct);
+            await db.Database.ExecuteSqlAsync($"UPDATE approval_gates SET pipeline_run_id = NULL WHERE project_id = {id}", Ct);
+            await db.Database.ExecuteSqlAsync($"UPDATE agent_runs SET pipeline_run_id = NULL WHERE project_id = {id}", Ct);
+            await db.Database.ExecuteSqlAsync($"UPDATE artifacts SET pipeline_run_id = NULL WHERE project_id = {id}", Ct);
+            await db.Database.ExecuteSqlAsync($"DELETE FROM stage_executions WHERE pipeline_run_id IN (SELECT id FROM pipeline_runs WHERE project_id = {id})", Ct);
+            await db.Database.ExecuteSqlAsync($"DELETE FROM pipeline_runs WHERE project_id = {id}", Ct);
+        });
+        var missing = await ProjectApi.WithDbAsync(factory, db => BuildRuns.WithoutRunAsync(db, 1000, Ct));
+        Assert.Contains(id, missing.Ids);
+
+        // An edit that doesn't touch the state still works; a move or an approval mode change is a 409 INVALID_STATE, not a 500.
+        Ok(await ProjectApi.PatchAsync(fixture.Owner.Client, fixture.Path, new { name = ProjectApi.UniqueName("renamed") }));
+        await Problems.AssertAsync(await ProjectApi.PatchAsync(fixture.Owner.Client, fixture.Path, new { approvalMode = "strict" }), HttpStatusCode.Conflict, ErrorCodes.InvalidState);
+        await Problems.AssertAsync(await LifecycleSeed.AdvanceAsync(fixture.Contributor.Client, id), HttpStatusCode.Conflict, ErrorCodes.InvalidState);
+        Assert.Empty(await RunsAsync(id));
     }
 
     [Fact]
-    public async Task D_0_7_0_28_dual_write_never_conflicts_on_a_stale_run()
+    public async Task FR615_the_start_up_check_reports_only_Build_projects_engine_and_app_projects_have_no_SDLC_run()
     {
-        using var fixture = await ProjectApi.FixtureAsync(factory);
-        var id = fixture.Project.Id;
-        var versionId = (await LifecycleSeed.ProjectAsync(factory, id)).CurrentReleaseVersionId;
-
-        // Scope A (a job) saves an agent run, which reads its run for the link.
-        await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
-        db.AgentRuns.Add(new AgentRun
+        using var engine = await ProjectApi.EngineFixtureAsync(factory, "coach");
+        var app = await ProjectApi.WithDbAsync(factory, async db =>
         {
-            ProjectId = id,
-            ReleaseVersionId = versionId,
-            Agent = SdlcAgents.IdeaRefinement,
-            Stage = Phase.Refinement.ToWire(),
-            Provider = LlmProvider.Fake,
-            Model = "fake",
-            PromptVersion = "1",
-            Status = AgentRunStatus.Running,
-            CreatedAt = DateTimeOffset.UtcNow,
+            var packId = (await db.Projects.AsNoTracking().SingleAsync(p => p.Id == engine.Project.Id, Ct)).PackId;
+            var row = new Project
+            {
+                Name = ProjectApi.UniqueName("app"),
+                Slug = $"app-{Guid.NewGuid():N}",
+                Kind = ProjectKind.App,
+                PackId = packId,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow,
+            };
+            db.Projects.Add(row);
+            await db.SaveChangesAsync(Ct);
+            return row.Id;
         });
-        await db.SaveChangesAsync(Ct);
 
-        // Another scope (a user) changes the project, so its run's xmin moves on.
-        Ok(await ProjectApi.PatchAsync(fixture.Owner.Client, fixture.Path, new { approvalMode = "strict" }));
+        var missing = await ProjectApi.WithDbAsync(factory, db => BuildRuns.WithoutRunAsync(db, int.MaxValue, Ct));
 
-        // Scope A then loads and saves the project: the dual write loads the run fresh and doesn't conflict.
-        var project = await db.Projects.SingleAsync(p => p.Id == id, Ct);
-        project.ReviewCycle = 1;
-        await db.SaveChangesAsync(Ct);
-        project.ExtraReviewCycles = 1;
-        await db.SaveChangesAsync(Ct);
-
-        var run = await AssertInSyncAsync(id);
-        Assert.Equal((ApprovalMode.Strict, 1), (run.ApprovalMode, run.Iterations["review"]));
+        Assert.DoesNotContain(engine.Project.Id, missing.Ids);
+        Assert.DoesNotContain(app, missing.Ids);
     }
 
     [Fact]
@@ -119,8 +127,8 @@ public sealed class PipelineRunTests(TevrinApiFactory factory)
             version.Tag = "v1.0.0";
             version.ReleasedAt = DateTimeOffset.UtcNow;
             var project = await db.Projects.SingleAsync(p => p.Id == id, Ct);
-            project.CurrentPhase = Phase.Release;
-            project.Status = ProjectStatus.Released;
+            var build = await BuildStateSeed.MoveAsync(factory, db, id, new LifecycleState(Phase.Release, ProjectStatus.Released, 2));
+            Assert.Equal(2, build.Checkpoint);
             project.ReleasedVersion = "1.0.0";
             project.DevelopmentVersion = null;
             await db.SaveChangesAsync(Ct);
@@ -138,48 +146,6 @@ public sealed class PipelineRunTests(TevrinApiFactory factory)
             (current.Id, current.CurrentStage, current.PackStatus, current.Status, current.Checkpoint, current.Iterations["review"], current.DefinitionHash));
         var start = (await LifecycleSeed.TransitionsAsync(factory, id))[^1];
         Assert.Equal((PipelineTransitionKinds.Start, (Guid?)current.Id), (start.Kind, start.PipelineRunId));
-    }
-
-    [Fact]
-    public async Task FR292_a_run_that_lags_the_project_does_not_change_the_decision_and_the_next_project_save_re_syncs_it()
-    {
-        using var fixture = await ProjectApi.FixtureAsync(factory);
-        var id = fixture.Project.Id;
-        await AssertInSyncAsync(id);
-
-        // A write outside the dual write (a 0.6.1 replica, raw SQL) moves the project on; its run stays at refinement 1.
-        await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.ProjectRequest);
-        await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.TechnicalSpecification, projectVersionAtCreation: 2);
-        await LifecycleSeed.SetProjectAsync(factory, id, Phase.Specification, 2, ApprovalMode.Autonomous);
-        var lagging = Assert.Single(await RunsAsync(id));
-        Assert.Equal(("refinement", 1), (lagging.CurrentStage, lagging.Checkpoint));
-
-        // A refused advance decides from the project's copy (entering planning, not specification), writes nothing and
-        // raises no CONFLICT: the run still lags.
-        await ProjectApi.WithDbAsync(factory, db => db.Artifacts
-            .Where(a => a.ProjectId == id && a.Type == SdlcArtifacts.TechnicalSpecification)
-            .ExecuteUpdateAsync(u => u.SetProperty(a => a.Status, ArtifactStatus.Draft), Ct));
-        var refused = await LifecycleSeed.AdvanceAsync(fixture.Contributor.Client, id);
-        var body = await refused.Content.ReadAsStringAsync(Ct);
-        Assert.Contains("\"PHASE_PRECONDITION_FAILED\"", body, StringComparison.Ordinal);
-        Assert.Contains("Can't enter planning", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"CONFLICT\"", body, StringComparison.Ordinal);
-        var stillLagging = Assert.Single(await RunsAsync(id));
-        Assert.Equal(("refinement", 1), (stillLagging.CurrentStage, stillLagging.Checkpoint));
-        await ProjectApi.WithDbAsync(factory, db => db.Artifacts
-            .Where(a => a.ProjectId == id && a.Type == SdlcArtifacts.TechnicalSpecification)
-            .ExecuteUpdateAsync(u => u.SetProperty(a => a.Status, ArtifactStatus.Locked), Ct));
-
-        Ok(await LifecycleSeed.AdvanceAsync(fixture.Contributor.Client, id));
-
-        // The decision used the project's copy (specification 2 → planning 3), and its save re-synced the run.
-        var run = await AssertInSyncAsync(id);
-        Assert.Equal(("planning", "active", 3), (run.CurrentStage, run.PackStatus, run.Checkpoint));
-        var transition = (await LifecycleSeed.TransitionsAsync(factory, id))[^1];
-        Assert.Equal((Phase.Specification, Phase.Planning, 3), (transition.FromPhase!.Value, transition.ToPhase, transition.Checkpoint));
-        Assert.Contains(factory.Logs.Entries, e =>
-            e.Level == Microsoft.Extensions.Logging.LogLevel.Information
-            && e.Message.Contains($"Pipeline run of project {id} is at refinement/active checkpoint 1, the project at specification/active checkpoint 2", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -215,15 +181,21 @@ public sealed class PipelineRunTests(TevrinApiFactory factory)
     private static void Ok(HttpResponseMessage response) =>
         Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {response.Content.ReadAsStringAsync().GetAwaiter().GetResult()}");
 
-    /// <summary>The project as a 0.6.1 build left it: no runs, no links.</summary>
-    private Task MakeLegacyAsync(Guid id) =>
+    /// <summary>FR-615: the retired lifecycle columns of the project row (phase, status, checkpoint, review cycle).</summary>
+    private Task<(string?, string?, int?, int?)> RetiredColumnsAsync(Guid id) =>
         ProjectApi.WithDbAsync(factory, async db =>
         {
-            await db.Database.ExecuteSqlAsync($"UPDATE state_transitions SET pipeline_run_id = NULL, kind = NULL WHERE project_id = {id}", Ct);
-            await db.Database.ExecuteSqlAsync($"UPDATE approval_gates SET pipeline_run_id = NULL WHERE project_id = {id}", Ct);
-            await db.Database.ExecuteSqlAsync($"UPDATE agent_runs SET pipeline_run_id = NULL WHERE project_id = {id}", Ct);
-            await db.Database.ExecuteSqlAsync($"UPDATE artifacts SET pipeline_run_id = NULL WHERE project_id = {id}", Ct);
-            await db.Database.ExecuteSqlAsync($"DELETE FROM pipeline_runs WHERE project_id = {id}", Ct);
+            var connection = db.Database.GetDbConnection();
+            await db.Database.OpenConnectionAsync(Ct);
+            await using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT current_phase, status, checkpoint, review_cycle FROM projects WHERE id = '{id}'";
+            await using var reader = await command.ExecuteReaderAsync(Ct);
+            Assert.True(await reader.ReadAsync(Ct));
+            return (
+                reader.IsDBNull(0) ? null : reader.GetString(0),
+                reader.IsDBNull(1) ? null : reader.GetString(1),
+                reader.IsDBNull(2) ? (int?)null : reader.GetInt32(2),
+                reader.IsDBNull(3) ? (int?)null : reader.GetInt32(3));
         });
 
     private Task<List<PipelineRun>> RunsAsync(Guid id) =>
@@ -246,8 +218,9 @@ public sealed class PipelineRunTests(TevrinApiFactory factory)
                 .OrderBy(l => l.Table, StringComparer.Ordinal).ThenBy(l => l.RowId).ToList();
         });
 
-    /// <summary>The run of the project's current release version equals the project (FR-292), no other run is open, and every
-    /// transition, gate, agent run and artifact of the project points at the run of its release version.</summary>
+    /// <summary>The run of the project's current release version is what the project reads back (FR-614: its only state), its
+    /// generic status follows the pack status, no other run is open, and every transition, gate, agent run and artifact of the
+    /// project points at the run of its release version.</summary>
     private async Task<PipelineRun> AssertInSyncAsync(Guid id)
     {
         var project = await LifecycleSeed.ProjectAsync(factory, id);

@@ -56,6 +56,7 @@ public static partial class ProjectEndpoints
         };
         ordered = descending ? ordered.ThenByDescending(p => p.Id) : ordered.ThenBy(p => p.Id);
 
+        var runs = db.CurrentRuns();
         var rows = await ordered
             .Skip((int)skip)
             .Take(limit)
@@ -64,12 +65,14 @@ public static partial class ProjectEndpoints
                 p.Id,
                 p.Name,
                 p.Slug,
-                p.CurrentPhase,
-                p.Status,
-                p.Checkpoint,
+                // FR-614: a Build project's state is on its current run; an engine project has none.
+                Run = runs
+                    .Where(r => r.ProjectId == p.Id)
+                    .Select(r => new { r.CurrentStage, r.PackStatus, r.Checkpoint, r.ApprovalMode })
+                    .FirstOrDefault(),
                 p.ReleasedVersion,
                 p.DevelopmentVersion,
-                p.ApprovalMode,
+                p.DefaultApprovalMode,
                 MyRole = db.ProjectMembers.Where(m => m.ProjectId == p.Id && m.UserId == userId).Select(m => (ProjectRole?)m.Role).FirstOrDefault(),
                 p.CreatedAt,
                 p.UpdatedAt,
@@ -90,16 +93,26 @@ public static partial class ProjectEndpoints
         var items = rows.Select(r =>
         {
             var pinned = Stack.RetiredPresets.Describe(catalog, r.Preset?.PresetId, r.Preset?.PresetVersion);
+            var state = r.Run is { } run
+                ? new ProjectLifecycle(
+                    EnumStrings.Parse<Phase>(run.CurrentStage),
+                    EnumStrings.Parse<ProjectStatus>(run.PackStatus),
+                    run.Checkpoint,
+                    run.ApprovalMode,
+                    ReviewCycle: 0, // not listed
+                    ExtraReviewCycles: 0)
+                : new ProjectLifecycle(
+                    LifecycleState.Initial.Phase, LifecycleState.Initial.Status, LifecycleState.Initial.Version, r.DefaultApprovalMode ?? ProjectDefaults.Mode, 0, 0);
             return new ProjectSummaryDto(
                 r.Id,
                 r.Name,
                 r.Slug,
-                r.CurrentPhase,
-                r.Status,
-                r.Checkpoint,
+                state.Phase,
+                state.Status,
+                state.Checkpoint,
                 r.ReleasedVersion,
                 r.DevelopmentVersion,
-                r.ApprovalMode,
+                state.ApprovalMode,
                 r.MyRole,
                 r.CreatedAt,
                 r.UpdatedAt,
@@ -132,14 +145,18 @@ public static partial class ProjectEndpoints
         var query = await FilteredAsync(db, roles, currentUser.RequiredUserId, search, phase, status, hasDevelopmentVersion, pack, kind, cancellationToken);
 
         // One aggregate query over the filtered projects; the gate count is a correlated subquery per project row in SQL.
+        // FR-614: a Build project's status is its current run's pack status; an engine project (no SDLC run) is active.
+        var runs = db.CurrentRuns();
+        var released = ProjectStatus.Released.ToWire();
+        var reviewing = ProjectStatus.Reviewing.ToWire();
         var counts = await query
             .GroupBy(_ => 1)
             .Select(g => new
             {
                 Total = g.Count(),
-                Active = g.Count(p => p.Status != ProjectStatus.Released),
-                InReview = g.Count(p => p.Status == ProjectStatus.Reviewing),
-                Released = g.Count(p => p.Status == ProjectStatus.Released),
+                Active = g.Count(p => !runs.Any(r => r.ProjectId == p.Id && r.PackStatus == released)),
+                InReview = g.Count(p => runs.Any(r => r.ProjectId == p.Id && r.PackStatus == reviewing)),
+                Released = g.Count(p => runs.Any(r => r.ProjectId == p.Id && r.PackStatus == released)),
                 // FR-445: an SDLC project's gates belong to a release version; an engine project's to its pipeline runs.
                 AwaitingGates = g.Sum(p => db.ApprovalGates.Count(gate => gate.ProjectId == p.Id && gate.Status == GateStatus.Pending
                     && (p.Kind == ProjectKind.Sdlc ? gate.ReleaseVersionId != null : gate.PipelineRunId != null))),
@@ -196,16 +213,23 @@ public static partial class ProjectEndpoints
             query = query.Where(p => EF.Functions.ILike(p.Name, pattern, "\\"));
         }
 
+        // FR-614: phase and status are a Build project's current run's stage and pack status; a project without an SDLC run
+        // (an engine project) is in refinement, active, as its row always was.
+        var runs = db.CurrentRuns();
         if (phase is not null)
         {
-            var wanted = EnumStrings.Parse<Phase>(phase);
-            query = query.Where(p => p.CurrentPhase == wanted);
+            var wanted = EnumStrings.Parse<Phase>(phase).ToWire();
+            var withoutRun = wanted == LifecycleState.Initial.Phase.ToWire();
+            query = query.Where(p => runs.Any(r => r.ProjectId == p.Id && r.CurrentStage == wanted)
+                || (withoutRun && !runs.Any(r => r.ProjectId == p.Id)));
         }
 
         if (status is not null)
         {
-            var wanted = EnumStrings.Parse<ProjectStatus>(status);
-            query = query.Where(p => p.Status == wanted);
+            var wanted = EnumStrings.Parse<ProjectStatus>(status).ToWire();
+            var withoutRun = wanted == LifecycleState.Initial.Status.ToWire();
+            query = query.Where(p => runs.Any(r => r.ProjectId == p.Id && r.PackStatus == wanted)
+                || (withoutRun && !runs.Any(r => r.ProjectId == p.Id)));
         }
 
         // FR-62: the denormalised development_version column keeps this filter (and the badges) cheap.

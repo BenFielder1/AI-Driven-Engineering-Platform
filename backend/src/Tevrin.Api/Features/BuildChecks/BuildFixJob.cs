@@ -69,7 +69,7 @@ public sealed partial class BuildFixJobHandler(
 
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == check.ProjectId, cancellationToken);
         var planId = project is null ? null : await ExecutionQueries.CurrentPlanIdAsync(db, project.Id, cancellationToken);
-        if (project is null || project.CurrentPhase != Phase.Execution || planId is null
+        if (project is null || (await db.ReadStateAsync(project.Id, cancellationToken))?.Phase != Phase.Execution || planId is null
             || (project.CurrentReleaseVersionId ?? await db.CurrentReleaseVersionIdAsync(project.Id, cancellationToken)) != check.ReleaseVersionId)
         {
             buildChecks.Complete(check, BuildCheckStatus.Cancelled, [], [], time.GetUtcNow());

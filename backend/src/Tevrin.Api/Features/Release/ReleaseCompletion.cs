@@ -88,7 +88,7 @@ public sealed partial class ReleaseCompletion(
         release.GithubReleaseUrl = githubReleaseUrl ?? release.GithubReleaseUrl;
         release.CompletedAt = now;
         var project = await db.Projects.FirstAsync(p => p.Id == release.ProjectId, cancellationToken);
-        if (IsReleasing(project, release.Checkpoint))
+        if (IsReleasing(await db.StateAsync(project, cancellationToken), release.Checkpoint))
         {
             var completed = await lifecycle.ApplyAsync(db, project, SdlcTransitions.ReleaseCompleted(CompletedReason), LifecycleSnapshot.Empty, cancellationToken);
             if (completed.IsFailure)
@@ -188,7 +188,7 @@ public sealed partial class ReleaseCompletion(
         var now = time.GetUtcNow();
         var release = await db.Releases.FirstAsync(r => r.Id == releaseId, cancellationToken);
         var project = await db.Projects.FirstAsync(p => p.Id == release.ProjectId, cancellationToken);
-        if (!ReleaseAttemptRules.CanTransition(release.Status, ReleaseStatus.AwaitingMerge) || !IsReleasing(project, release.Checkpoint))
+        if (!ReleaseAttemptRules.CanTransition(release.Status, ReleaseStatus.AwaitingMerge) || !IsReleasing(await db.StateAsync(project, cancellationToken), release.Checkpoint))
         {
             LogSkipped(logger, "the attempt or the project moved on before awaiting the merge");
             return;
@@ -255,7 +255,7 @@ public sealed partial class ReleaseCompletion(
 
         ReleaseRecords.Fail(db, release, errorCode, message, [], SystemActor.Name, now, provider: await ReleaseRecords.ProviderAsync(db, release.ProjectId, cancellationToken));
         var project = await db.Projects.FirstAsync(p => p.Id == release.ProjectId, cancellationToken);
-        if (project.Checkpoint == release.Checkpoint)
+        if ((await db.StateAsync(project, cancellationToken)).Checkpoint == release.Checkpoint)
         {
             await BackToReleasingAsync(db, writer, lifecycle, project, $"Release failed: {errorCode}", now, cancellationToken);
         }
@@ -276,7 +276,8 @@ public sealed partial class ReleaseCompletion(
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(lifecycle);
         ArgumentNullException.ThrowIfNull(project);
-        if (project.CurrentPhase != Phase.Release || project.Status != ProjectStatus.AwaitingMerge)
+        var state = await db.StateAsync(project, cancellationToken);
+        if (state.Phase != Phase.Release || state.Status != ProjectStatus.AwaitingMerge)
         {
             return;
         }
@@ -304,12 +305,12 @@ public sealed partial class ReleaseCompletion(
         db.ReleaseVersions.AsNoTracking().Where(v => v.Id == releaseVersionId).Select(v => v.Version).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>The project is still in release at the attempt's checkpoint, releasing or awaiting its merge.</summary>
-    public static bool IsReleasing(Project project, int checkpoint)
+    public static bool IsReleasing(BuildState state, int checkpoint)
     {
-        ArgumentNullException.ThrowIfNull(project);
-        return project.CurrentPhase == Phase.Release
-            && project.Status is ProjectStatus.Releasing or ProjectStatus.AwaitingMerge
-            && project.Checkpoint == checkpoint;
+        ArgumentNullException.ThrowIfNull(state);
+        return state.Phase == Phase.Release
+            && state.Status is ProjectStatus.Releasing or ProjectStatus.AwaitingMerge
+            && state.Checkpoint == checkpoint;
     }
 
     private async Task SaveAsync(CancellationToken cancellationToken)

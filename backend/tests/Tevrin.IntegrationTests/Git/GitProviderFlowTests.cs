@@ -421,8 +421,8 @@ public sealed class GitProviderFlowTests(TevrinApiFactory factory)
                 // While GitHub opens the PR, the project is rolled back to planning and the plan's steps are reset.
                 ProjectApi.WithDbAsync(factory, async db =>
                 {
-                    await db.Projects.Where(p => p.Id == id).ExecuteUpdateAsync(
-                        s => s.SetProperty(p => p.CurrentPhase, Phase.Planning).SetProperty(p => p.Status, ProjectStatus.Active).SetProperty(p => p.Checkpoint, 3), Ct);
+                    await BuildStateSeed.MoveAsync(factory, db, id, new LifecycleState(Phase.Planning, ProjectStatus.Active, 3));
+                    await db.SaveChangesAsync(Ct);
                     await db.ExecutionSteps.Where(st => st.ProjectId == id).ExecuteUpdateAsync(st => st.SetProperty(x => x.Status, StepStatus.Pending), Ct);
                 }).GetAwaiter().GetResult();
                 return (HttpStatusCode.Created, $$"""{"number":42,"html_url":"{{PrUrl}}"}""");

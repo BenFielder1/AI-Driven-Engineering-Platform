@@ -100,6 +100,42 @@ public sealed class AdvancePhaseTests(TevrinApiFactory factory)
     }
 
     [Fact]
+    public async Task FR614_two_Owners_advancing_at_once_give_one_success_and_one_CONFLICT()
+    {
+        using var fixture = await ProjectApi.FixtureAsync(factory);
+        var id = fixture.Project.Id;
+        await ProjectApi.AddMemberInDbAsync(factory, id, fixture.Outsider.User!.Id, Tevrin.Domain.Access.ProjectRole.Owner);
+        await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.ProjectRequest);
+
+        // Hold the project's run row (its state, FR-614) so both requests read the same state, then both try to write it.
+        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await connection.OpenAsync(Ct);
+        await using (var transaction = await connection.BeginTransactionAsync(Ct))
+        {
+            await using (var lockRow = new NpgsqlCommand("SELECT 1 FROM pipeline_runs WHERE project_id = @id FOR UPDATE", connection, transaction))
+            {
+                lockRow.Parameters.AddWithValue("id", id);
+                await lockRow.ExecuteScalarAsync(Ct);
+            }
+
+            var first = LifecycleSeed.AdvanceAsync(fixture.Owner.Client, id);
+            var second = LifecycleSeed.AdvanceAsync(fixture.Outsider.Client, id);
+            await WaitForBlockedAsync(factory.ConnectionString, 2);
+            await transaction.CommitAsync(Ct);
+
+            var responses = await Task.WhenAll(first, second);
+            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+            var loser = Assert.Single(responses, r => r.StatusCode != HttpStatusCode.OK);
+            await Problems.AssertAsync(loser, HttpStatusCode.Conflict, ErrorCodes.Conflict);
+        }
+
+        var project = await LifecycleSeed.ProjectAsync(factory, id);
+        Assert.Equal((Phase.Specification, 2), (project.CurrentPhase, project.Checkpoint));
+        Assert.Equal(2, (await LifecycleSeed.TransitionsAsync(factory, id)).Count);
+        Assert.Single(await LifecycleSeed.EventsAsync(factory, id, EventTypes.PhaseChanged));
+    }
+
+    [Fact]
     public async Task FR12_Advisory_mode_in_specification_with_an_approved_spec_creates_a_pending_spec_approval_gate()
     {
         using var fixture = await ProjectApi.FixtureAsync(factory);

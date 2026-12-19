@@ -3163,13 +3163,7 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("ApprovalMode")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("approval_mode");
-
-                    b.Property<int>("Checkpoint")
+                    b.Property<int?>("Checkpoint")
                         .HasColumnType("integer")
                         .HasColumnName("checkpoint");
 
@@ -3183,7 +3177,6 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnName("created_at");
 
                     b.Property<string>("CurrentPhase")
-                        .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("current_phase");
@@ -3191,6 +3184,11 @@ namespace Tevrin.Infrastructure.Migrations
                     b.Property<Guid?>("CurrentReleaseVersionId")
                         .HasColumnType("uuid")
                         .HasColumnName("current_release_version_id");
+
+                    b.Property<string>("DefaultApprovalMode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("approval_mode");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
@@ -3205,7 +3203,7 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("execution_paused");
 
-                    b.Property<int>("ExtraReviewCycles")
+                    b.Property<int?>("ExtraReviewCycles")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
@@ -3264,7 +3262,7 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("released_version");
 
-                    b.Property<int>("ReviewCycle")
+                    b.Property<int?>("ReviewCycle")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
@@ -3290,7 +3288,6 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasDefaultValueSql("'{}'::text[]");
 
                     b.Property<string>("Status")
-                        .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("status");
@@ -5464,6 +5461,12 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("character(64)")
                         .HasColumnName("definition_hash")
                         .IsFixedLength();
+
+                    b.Property<int>("ExtraReviewCycles")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("extra_review_cycles");
 
                     b.Property<string>("Iterations")
                         .IsRequired()

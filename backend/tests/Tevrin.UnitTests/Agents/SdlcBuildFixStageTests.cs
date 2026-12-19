@@ -70,7 +70,7 @@ public class SdlcBuildFixStageTests
     private static SdlcAgentStageHarness Harness(IEnumerable<IFakeToolScript>? scripts = null, params string?[] replies)
     {
         var harness = new SdlcAgentStageHarness(SdlcAgents.BuildFix, scripts ?? [], replies);
-        harness.Data.Project.CurrentPhase = Domain.Lifecycle.Phase.Execution;
+        harness.Data.Phase = Domain.Lifecycle.Phase.Execution;
         return harness;
     }
 

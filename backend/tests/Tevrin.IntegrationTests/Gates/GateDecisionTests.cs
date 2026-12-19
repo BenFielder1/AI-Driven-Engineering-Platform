@@ -399,7 +399,7 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         var optimisationSteps = await LifecycleSeed.AddStepsAsync(factory, id, optimisation.Id, 2);
         var gate = await EscalatedReviewAsync(id);
         var otherGate = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.PreRelease);
-        await ProjectApi.WithDbAsync(factory, db => db.Projects.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.ExtraReviewCycles, 2), Ct));
+        await BuildStateSeed.UpdateAsync(factory, id, (build, _) => build.ExtraReviewCycles = 2);
         await ProjectApi.WithDbAsync(factory, async db =>
         {
             db.Jobs.Add(new Tevrin.Engine.Domain.Entities.Job { Type = SdlcJobTypes.Review, ProjectId = id, RunAfter = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow });

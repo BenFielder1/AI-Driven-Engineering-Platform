@@ -38,7 +38,8 @@ public sealed class AgentDraftWriter(TevrinDbContext db, TimeProvider time)
         }
 
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
-        if (project is null || SdlcArtifactRules.CanCreateDraft(type, project.CurrentPhase, project.Status).IsFailure)
+        if (project is null || await db.FindStateAsync(projectId, cancellationToken) is not { } build
+            || SdlcArtifactRules.CanCreateDraft(type, build.Phase, build.Status).IsFailure)
         {
             return null;
         }
@@ -78,7 +79,7 @@ public sealed class AgentDraftWriter(TevrinDbContext db, TimeProvider time)
             Content = content,
             ContentHash = ContentHash.Compute(content),
             Status = ArtifactStatus.Draft,
-            CheckpointAtCreation = project.Checkpoint,
+            CheckpointAtCreation = build.Checkpoint,
             ReleaseVersionId = project.CurrentReleaseVersionId ?? Guid.Empty,
             AgentRunId = agentRunId,
             CreatedAt = now,
@@ -115,7 +116,8 @@ public sealed class AgentDraftWriter(TevrinDbContext db, TimeProvider time)
         }
 
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
-        if (project is null || project.CurrentReleaseVersionId != releaseVersionId)
+        if (project is null || project.CurrentReleaseVersionId != releaseVersionId
+            || await db.FindStateAsync(projectId, cancellationToken) is not { } build)
         {
             return null;
         }
@@ -136,7 +138,7 @@ public sealed class AgentDraftWriter(TevrinDbContext db, TimeProvider time)
             Content = content,
             ContentHash = ContentHash.Compute(content),
             Status = ArtifactStatus.Locked,
-            CheckpointAtCreation = project.Checkpoint,
+            CheckpointAtCreation = build.Checkpoint,
             ReleaseVersionId = releaseVersionId,
             AgentRunId = agentRunId,
             ApprovedAt = now,

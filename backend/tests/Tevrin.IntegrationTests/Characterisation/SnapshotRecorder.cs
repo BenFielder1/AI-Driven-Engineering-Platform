@@ -29,8 +29,15 @@ namespace Tevrin.IntegrationTests.Characterisation;
 /// </summary>
 internal static partial class SnapshotRecorder
 {
-    private const string ProjectSql =
-        "SELECT slug, current_phase, status, checkpoint, review_cycle, extra_review_cycles, approval_mode, released_version, development_version FROM projects WHERE id = @project";
+    // FR-614, FR-617: the lifecycle columns are read from the project's current SDLC run, under the names the snapshots use.
+    private const string ProjectSql = """
+        SELECT p.slug, r.current_stage AS current_phase, r.pack_status AS status, r.checkpoint,
+            COALESCE((r.iterations->>'review')::int, 0) AS review_cycle, r.extra_review_cycles, r.approval_mode,
+            p.released_version, p.development_version
+        FROM projects p
+        JOIN pipeline_runs r ON r.project_id = p.id AND r.pipeline_id = 'sdlc' AND r.subject_id = p.current_release_version_id
+        WHERE p.id = @project
+        """;
 
     private const string TransitionsSql =
         "SELECT id, created_at, from_phase, to_phase, checkpoint, reason, actor FROM state_transitions WHERE project_id = @project ORDER BY created_at, id";

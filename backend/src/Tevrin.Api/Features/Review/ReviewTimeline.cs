@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Lifecycle;
 using Tevrin.Infrastructure.Persistence;
 
 namespace Tevrin.Api.Features.Review;
@@ -28,10 +29,11 @@ public static class ReviewTimeline
     }
 
     /// <inheritdoc cref="Current(TevrinDbContext, Guid, Guid?, int, DateTimeOffset?)"/>
-    public static IQueryable<ComplianceReport> Current(TevrinDbContext db, Project project)
+    public static IQueryable<ComplianceReport> Current(TevrinDbContext db, Project project, BuildState build)
     {
         ArgumentNullException.ThrowIfNull(project);
-        return Current(db, project.Id, project.CurrentReleaseVersionId, project.Checkpoint, project.LastRollbackAt);
+        ArgumentNullException.ThrowIfNull(build);
+        return Current(db, project.Id, project.CurrentReleaseVersionId, build.Checkpoint, project.LastRollbackAt);
     }
 
     /// <summary>Every report of a past release version (read-only history, FR-62); untracked.</summary>

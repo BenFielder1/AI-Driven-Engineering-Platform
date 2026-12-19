@@ -55,7 +55,7 @@ public class SdlcRepositoryAnalystStageTests
     {
         // Queued when a version with code starts: the project may still be in analysis (the run records that phase).
         var harness = new SdlcAgentStageHarness(SdlcAgents.RepositoryAnalyst, [], replies);
-        harness.Data.Project.CurrentPhase = Domain.Lifecycle.Phase.Analysis;
+        harness.Data.Phase = Domain.Lifecycle.Phase.Analysis;
         return harness;
     }
 

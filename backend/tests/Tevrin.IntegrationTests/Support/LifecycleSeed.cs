@@ -2,7 +2,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
@@ -39,15 +38,20 @@ public static class LifecycleSeed
         WebApplicationFactory<Program> factory, Guid projectId, Phase phase, int version, ApprovalMode mode, ProjectStatus? status = null, int reviewCycle = 0, int maxBuildFixAttempts = 0)
     {
         ArgumentNullException.ThrowIfNull(factory);
-        var entered = status ?? SdlcStages.StatusFor(factory.Services.GetRequiredService<Tevrin.Api.Pipelines.SdlcLifecycle>().Definition, phase);
-        return ProjectApi.WithDbAsync(factory, db => db.Projects.Where(p => p.Id == projectId).ExecuteUpdateAsync(
-            s => s.SetProperty(p => p.CurrentPhase, phase)
-                .SetProperty(p => p.Checkpoint, version)
-                .SetProperty(p => p.ApprovalMode, mode)
-                .SetProperty(p => p.Status, entered)
-                .SetProperty(p => p.ReviewCycle, reviewCycle)
-                .SetProperty(p => p.MaxBuildFixAttempts, maxBuildFixAttempts),
-            Ct));
+        return SetAsync();
+
+        async Task SetAsync()
+        {
+            // FR-614: the state is the project's run's; the build-fix limit stays on the project.
+            await BuildStateSeed.UpdateAsync(factory, projectId, (build, definition) =>
+            {
+                build.MoveTo(new LifecycleState(phase, status ?? SdlcStages.StatusFor(definition, phase), version), definition, DateTimeOffset.UtcNow);
+                build.ApprovalMode = mode;
+                build.ReviewCycle = reviewCycle;
+            });
+            await ProjectApi.WithDbAsync(factory, db => db.Projects.Where(p => p.Id == projectId).ExecuteUpdateAsync(
+                s => s.SetProperty(p => p.MaxBuildFixAttempts, maxBuildFixAttempts), Ct));
+        }
     }
 
     public static Task<Artifact> AddArtifactAsync(
@@ -171,8 +175,9 @@ public static class LifecycleSeed
             return gate;
         });
 
-    public static Task<Project> ProjectAsync(WebApplicationFactory<Program> factory, Guid projectId) =>
-        ProjectApi.WithDbAsync(factory, db => db.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId, Ct));
+    /// <summary>The project row with its lifecycle state, read from its current run (FR-614).</summary>
+    public static Task<ProjectView> ProjectAsync(WebApplicationFactory<Program> factory, Guid projectId) =>
+        ProjectApi.WithDbAsync(factory, db => BuildStateSeed.ViewAsync(db, projectId));
 
     /// <summary>The project's jobs, oldest first, without <c>notification</c> jobs (FR-47 outbox; see <see cref="NotificationJobsAsync"/>).</summary>
     public static Task<List<Job>> JobsAsync(WebApplicationFactory<Program> factory, Guid projectId) =>

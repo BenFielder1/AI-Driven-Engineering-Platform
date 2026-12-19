@@ -67,7 +67,7 @@ public class SdlcCodeReviewStageTests
     private static SdlcAgentStageHarness Harness(IEnumerable<IFakeToolScript>? scripts = null, params string?[] replies)
     {
         var harness = new SdlcAgentStageHarness(SdlcAgents.CodeReview, scripts ?? [], replies);
-        harness.Data.Project.CurrentPhase = Domain.Lifecycle.Phase.Review;
+        harness.Data.Phase = Domain.Lifecycle.Phase.Review;
         return harness;
     }
 

@@ -118,9 +118,9 @@ public sealed partial class SourceImportService(
 
         var project = await db.Projects.AsNoTracking()
             .Where(p => p.Id == projectId)
-            .Select(p => new { p.CurrentPhase, p.CurrentReleaseVersionId })
+            .Select(p => new { p.CurrentReleaseVersionId })
             .FirstOrDefaultAsync(cancellationToken);
-        if (project is null)
+        if (project is null || await db.ReadStateAsync(projectId, cancellationToken) is not { } build)
         {
             return Result.Failure<ProjectSourcesDto>(new DomainError(ErrorCodes.NotFound, "The project was not found."));
         }
@@ -141,7 +141,7 @@ public sealed partial class SourceImportService(
             [.. imports.Select(i => ToDto(i, names))],
             snapshot,
             await DraftStateAsync(projectId, versionId, snapshot, cancellationToken),
-            versionId == project.CurrentReleaseVersionId && TrackerRules.CanChangeImports(project.CurrentPhase).IsSuccess));
+            versionId == project.CurrentReleaseVersionId && TrackerRules.CanChangeImports(build.Phase).IsSuccess));
     }
 
     /// <summary>§6 <c>POST /sources</c>: <c>WRONG_PHASE</c>, <c>CREDENTIAL_NOT_OWNER</c>, <c>TRACKER_NOT_CONNECTED</c>, <c>SOURCE_ITEMS_TOO_LARGE</c> (ticked keys over the limit with what's active); else a queued import.</summary>
@@ -420,12 +420,12 @@ public sealed partial class SourceImportService(
     private async Task<Result<Project>> WritableAsync(Guid projectId, CancellationToken cancellationToken)
     {
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
-        if (project?.CurrentReleaseVersionId is null)
+        if (project?.CurrentReleaseVersionId is null || await db.ReadStateAsync(projectId, cancellationToken) is not { } build)
         {
             return Result.Failure<Project>(new DomainError(ErrorCodes.NotFound, "The project was not found."));
         }
 
-        var phase = TrackerRules.CanChangeImports(project.CurrentPhase);
+        var phase = TrackerRules.CanChangeImports(build.Phase);
         return phase.IsFailure ? Result.Failure<Project>(phase.Error!) : Result.Success(project);
     }
 
@@ -481,7 +481,7 @@ public sealed class SourceSnapshotWriter(TevrinDbContext db)
             Content = markdown,
             ContentHash = ContentHash.Compute(markdown),
             Status = SdlcArtifactRules.InitialStatus(SdlcArtifacts.SourceItems),
-            CheckpointAtCreation = project.Checkpoint,
+            CheckpointAtCreation = (await db.StateAsync(project, cancellationToken)).Checkpoint,
             ReleaseVersionId = releaseVersionId,
             CreatedByUserId = userId,
             ApprovedAt = now,

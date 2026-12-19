@@ -37,9 +37,6 @@ public sealed class ProjectListPerformanceTests(TevrinApiFactory factory)
                     Name = $"Perf {i:D3} {Guid.NewGuid():N}",
                     Slug = $"perf-{Guid.NewGuid():N}",
                     Idea = "Measure the list.",
-                    CurrentPhase = Phase.Execution,
-                    Status = ProjectStatus.Building,
-                    Checkpoint = 4,
                     ReleasedVersion = "1.0.0",
                     DevelopmentVersion = "1.1.0",
                     CreatedAt = at,
@@ -69,6 +66,7 @@ public sealed class ProjectListPerformanceTests(TevrinApiFactory factory)
                 project.CurrentReleaseVersionId = development.Id;
                 db.Projects.Add(project);
                 db.ReleaseVersions.AddRange(released, development);
+                await BuildStateSeed.StartAsync(app, db, project.Id, development.Id, new LifecycleState(Phase.Execution, ProjectStatus.Building, 4), at);
                 db.ProjectMembers.Add(new ProjectMembership { ProjectId = project.Id, UserId = ownerId, Role = ProjectRole.Owner, CreatedAt = at });
             }
 

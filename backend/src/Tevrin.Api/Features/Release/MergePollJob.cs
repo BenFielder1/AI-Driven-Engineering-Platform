@@ -61,8 +61,9 @@ public sealed partial class MergePollJobHandler(
         var payload = Payload(job);
         var release = await db.Releases.AsNoTracking().FirstOrDefaultAsync(r => r.Id == payload.ReleaseId && r.ProjectId == payload.ProjectId, cancellationToken);
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == payload.ProjectId, cancellationToken);
-        if (release is null || release.Status != ReleaseStatus.AwaitingMerge || project is null
-            || project.CurrentPhase != Phase.Release || project.Status != ProjectStatus.AwaitingMerge || project.Checkpoint != release.Checkpoint)
+        var state = project is null ? null : await db.ReadStateAsync(project.Id, cancellationToken);
+        if (release is null || release.Status != ReleaseStatus.AwaitingMerge || project is null || state is null
+            || state.Phase != Phase.Release || state.Status != ProjectStatus.AwaitingMerge || state.Checkpoint != release.Checkpoint)
         {
             LogSkipped(logger, "the attempt is no longer awaiting its merge");
             return;
@@ -404,7 +405,7 @@ public sealed class MergePollJobEndedHook(
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
         if (project is not null)
         {
-            var writer = new LifecycleWriter(db, new JobEnqueuer(db, time, TevrinJobPayloadSerializer.Instance, jobTypes, enqueuerLogger));
+            var writer = new LifecycleWriter(db, new JobEnqueuer(db, time, TevrinJobPayloadSerializer.Instance, jobTypes, enqueuerLogger), lifecycle);
             await ReleaseCompletion.BackToReleasingAsync(db, writer, lifecycle, project, $"Release failed: {ErrorCodes.GitError}", now, cancellationToken);
         }
     }

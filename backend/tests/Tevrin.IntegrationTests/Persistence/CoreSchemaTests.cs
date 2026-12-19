@@ -163,10 +163,8 @@ public sealed class CoreSchemaTests(TevrinApiFactory factory)
 
             var savedProject = await db.Projects.AsNoTracking().SingleAsync(p => p.Id == project.Id, Ct);
             Assert.Equal(0.90m, savedProject.ComplianceThreshold);
-            Assert.Equal(ApprovalMode.Advisory, savedProject.ApprovalMode);
+            Assert.Null(savedProject.DefaultApprovalMode); // FR-614: a Build project's approval mode is its run's
             Assert.NotEqual(0u, savedProject.RowVersion);
-            Assert.Equal(0, savedProject.ReviewCycle);
-            Assert.Equal(0, savedProject.ExtraReviewCycles);
 
             var savedStep = await db.ExecutionSteps.AsNoTracking().SingleAsync(s => s.Id == step.Id, Ct);
             Assert.Equal(StepStatus.InProgress, savedStep.Status);
@@ -309,12 +307,10 @@ public sealed class CoreSchemaTests(TevrinApiFactory factory)
         var a = await dbA.Projects.SingleAsync(p => p.Id == project.Id, Ct);
         var b = await dbB.Projects.SingleAsync(p => p.Id == project.Id, Ct);
 
-        a.CurrentPhase = Phase.Specification;
-        a.Checkpoint = 2;
+        a.ExecutionPaused = true;
         await dbA.SaveChangesAsync(Ct);
 
-        b.CurrentPhase = Phase.Specification;
-        b.Checkpoint = 2;
+        b.ExecutionPaused = true;
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => dbB.SaveChangesAsync(Ct));
     }
 

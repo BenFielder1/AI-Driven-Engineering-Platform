@@ -23,6 +23,7 @@ public sealed class LifecycleSnapshotLoader(TevrinDbContext db)
     {
         ArgumentNullException.ThrowIfNull(project);
         var id = project.Id;
+        var build = await db.StateAsync(project, cancellationToken);
 
         // §4.10: "current" artifacts are those of the release version in development; the previous version's locked
         // artifacts are baseline inputs and never satisfy an entry condition.
@@ -43,7 +44,7 @@ public sealed class LifecycleSnapshotLoader(TevrinDbContext db)
             .FirstOrDefault();
 
         // The latest report of the current review timeline (§4.8: nothing from before a rollback).
-        var report = await LatestReportAsync(project, cancellationToken);
+        var report = await LatestReportAsync(project, build, cancellationToken);
 
         // The review cycle runs the optimisation plan of that report (FR-40, FR-14): its draft, or a later version of it
         // (a revision or a human edit), once locked. An optimisation plan of an earlier cycle — already executed — never
@@ -101,7 +102,7 @@ public sealed class LifecycleSnapshotLoader(TevrinDbContext db)
         var profileLocked = IsLocked(SdlcArtifacts.StackProfile);
         var compositionPinned = false;
         var generalist = false;
-        if (project.CurrentPhase == Phase.Analysis)
+        if (build.Phase == Phase.Analysis)
         {
             compositionPinned = await db.ReleaseVersions.AsNoTracking()
                 .AnyAsync(v => v.Id == currentVersionId && v.StackComposition != null, cancellationToken);
@@ -118,7 +119,7 @@ public sealed class LifecycleSnapshotLoader(TevrinDbContext db)
 
         return new LifecycleSnapshot
         {
-            Mode = project.ApprovalMode,
+            Mode = build.ApprovalMode,
             ProjectRequestLocked = IsLocked(SdlcArtifacts.ProjectRequest),
             TechnicalSpecificationLocked = IsLocked(SdlcArtifacts.TechnicalSpecification),
             ImplementationPlanLocked = IsLocked(SdlcArtifacts.ImplementationPlan),
@@ -147,7 +148,7 @@ public sealed class LifecycleSnapshotLoader(TevrinDbContext db)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(artifact);
-        var report = await LatestReportAsync(project, cancellationToken);
+        var report = await LatestReportAsync(project, await db.StateAsync(project, cancellationToken), cancellationToken);
         return artifact.Type == SdlcArtifacts.OptimizationPlan && report is not null && IsOfReport(report, artifact.Id, artifact.CreatedAt);
     }
 
@@ -155,7 +156,7 @@ public sealed class LifecycleSnapshotLoader(TevrinDbContext db)
     public async Task<bool> CyclePlanDraftPendingAsync(Project project, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(project);
-        if (await LatestReportAsync(project, cancellationToken) is not { } report)
+        if (await LatestReportAsync(project, await db.StateAsync(project, cancellationToken), cancellationToken) is not { } report)
         {
             return false;
         }
@@ -166,8 +167,8 @@ public sealed class LifecycleSnapshotLoader(TevrinDbContext db)
             cancellationToken);
     }
 
-    private Task<LatestReport?> LatestReportAsync(Project project, CancellationToken cancellationToken) =>
-        ReviewTimeline.Current(db, project)
+    private Task<LatestReport?> LatestReportAsync(Project project, BuildState build, CancellationToken cancellationToken) =>
+        ReviewTimeline.Current(db, project, build)
             .NewestFirst()
             .Select(r => new LatestReport(r.Decision, r.Checkpoint, r.CreatedAt, r.OptimizationPlanArtifactId, r.ReleaseVersionId))
             .FirstOrDefaultAsync(cancellationToken);

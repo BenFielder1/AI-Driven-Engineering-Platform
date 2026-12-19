@@ -257,9 +257,7 @@ public sealed class IterationAgentTests(TevrinApiFactory factory)
             version.MergeCommitSha = head;
             version.ReleasedAt = DateTimeOffset.UtcNow;
             var project = await db.Projects.SingleAsync(p => p.Id == projectId, Ct);
-            project.CurrentPhase = Phase.Release;
-            project.Status = ProjectStatus.Released;
-            project.Checkpoint = 6;
+            await BuildStateSeed.MoveAsync(app, db, projectId, new LifecycleState(Phase.Release, ProjectStatus.Released, 6));
             project.ReleasedVersion = version.Version;
             project.DevelopmentVersion = null;
             await db.SaveChangesAsync(Ct);

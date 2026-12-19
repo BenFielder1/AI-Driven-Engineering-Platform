@@ -20,6 +20,7 @@ using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Jobs;
+using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.Persistence;
 
@@ -185,7 +186,13 @@ public static partial class ProjectEndpoints
 
         return TypedResults.Created(
             $"/api/projects/{project.Id}",
-            ProjectMapping.ToDto(project, ProjectRole.Owner, await presets.ForProjectAsync(project.Id, cancellationToken), preparedDeployment is not null, previewMigrationsEnabled: false));
+            ProjectMapping.ToDto(
+                project,
+                await ProjectLifecycle.ReadAsync(db, project, cancellationToken),
+                ProjectRole.Owner,
+                await presets.ForProjectAsync(project.Id, cancellationToken),
+                preparedDeployment is not null,
+                previewMigrationsEnabled: false));
     }
 
     private static async Task<Results<Ok<ProjectDto>, ProblemHttpResult>> GetProject(
@@ -209,6 +216,7 @@ public static partial class ProjectEndpoints
             ? ApiProblems.NotFound("The project was not found.")
             : TypedResults.Ok(ProjectMapping.ToDto(
                 project,
+                await ProjectLifecycle.ReadAsync(db, project, cancellationToken),
                 grant.Value.ProjectRole,
                 await presets.ForProjectAsync(id, cancellationToken),
                 await DeploymentsEnabledAsync(db, id, cancellationToken),
@@ -280,7 +288,18 @@ public static partial class ProjectEndpoints
             changes.Add("description");
         }
 
-        Set("approvalMode", project.ApprovalMode, request.ApprovalMode, v => project.ApprovalMode = v);
+        // FR-614: a Build project's approval mode is on its run (read only when one is sent, so other edits never need the run);
+        // an engine project keeps its default for new runs.
+        if (project.Kind == ProjectKind.Sdlc && request.ApprovalMode is not null)
+        {
+            var build = await db.StateAsync(project, cancellationToken);
+            Set("approvalMode", build.ApprovalMode, request.ApprovalMode, v => build.ApprovalMode = v);
+        }
+        else if (project.Kind != ProjectKind.Sdlc)
+        {
+            Set("approvalMode", project.DefaultApprovalMode ?? ProjectDefaults.Mode, request.ApprovalMode, v => project.DefaultApprovalMode = v);
+        }
+
         Set("complianceThreshold", project.ComplianceThreshold, request.ComplianceThreshold, v => project.ComplianceThreshold = v);
         Set("maxFilesPerStep", project.MaxFilesPerStep, request.MaxFilesPerStep, v => project.MaxFilesPerStep = v);
         Set("maxReviewCycles", project.MaxReviewCycles, request.MaxReviewCycles, v => project.MaxReviewCycles = v);
@@ -315,6 +334,7 @@ public static partial class ProjectEndpoints
 
         return TypedResults.Ok(ProjectMapping.ToDto(
             project,
+            await ProjectLifecycle.ReadAsync(db, project, cancellationToken),
             grant.Value.ProjectRole,
             await presets.ForProjectAsync(id, cancellationToken),
             await DeploymentsEnabledAsync(db, id, cancellationToken),
@@ -410,8 +430,10 @@ public static partial class ProjectEndpoints
             return null;
         }
 
-        // §4.10: the state is that of the current release version (in development, else the latest released).
+        // §4.10: the state is that of the current release version (in development, else the latest released); FR-614: it is
+        // held on that version's run.
         var versionId = project.CurrentReleaseVersionId ?? await db.CurrentReleaseVersionIdAsync(id, cancellationToken);
+        var lifecycle = await ProjectLifecycle.ReadAsync(db, project, cancellationToken);
         var versionRows = await db.ReleaseVersions.AsNoTracking()
             .Where(v => v.ProjectId == id)
             .Select(v => new ReleaseVersionRow(v.Version, v.Status))
@@ -458,13 +480,13 @@ public static partial class ProjectEndpoints
             Count(StepStatus.Blocked));
 
         // Reports undone by a rollback are not in the current review timeline (§4.8).
-        var report = await ReviewTimeline.Current(db, project)
+        var report = await ReviewTimeline.Current(db, project.Id, project.CurrentReleaseVersionId, lifecycle.Checkpoint, project.LastRollbackAt)
             .NewestFirst()
             .Select(r => new { r.Score, r.Decision, r.DriftLevel })
             .FirstOrDefaultAsync(cancellationToken);
         var review = new ReviewStateDto(
-            project.ReviewCycle,
-            project.MaxReviewCycles + project.ExtraReviewCycles,
+            lifecycle.ReviewCycle,
+            project.MaxReviewCycles + lifecycle.ExtraReviewCycles,
             report?.Score,
             report?.Decision,
             report?.DriftLevel,
@@ -475,7 +497,7 @@ public static partial class ProjectEndpoints
                     .ThenByDescending(j => j.Id)
                     .Select(j => (JobStatus?)j.Status)
                     .FirstOrDefaultAsync(cancellationToken),
-                project.ReviewCycle));
+                lifecycle.ReviewCycle));
 
         var now = time.GetUtcNow();
         var gates = await db.ApprovalGates.Sdlc().AsNoTracking()
@@ -489,9 +511,9 @@ public static partial class ProjectEndpoints
 
         return new ProjectStateDto(
             project.Id,
-            project.CurrentPhase,
-            project.Status,
-            project.Checkpoint,
+            lifecycle.Phase,
+            lifecycle.Status,
+            lifecycle.Checkpoint,
             versionId,
             project.ReleasedVersion,
             project.DevelopmentVersion,

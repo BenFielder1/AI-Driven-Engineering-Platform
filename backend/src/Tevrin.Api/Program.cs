@@ -210,10 +210,13 @@ builder.Services.AddTevrinLive();
 builder.Services.AddLiveOriginCheck();
 builder.Services.AddOptions<SeedOptions>().BindConfiguration(SeedOptions.SectionName);
 builder.Services.AddHostedService<DevSeeder>();
+builder.Services.AddSingleton<Tevrin.Api.Health.BuildRunsReport>();
+builder.Services.AddHostedService<Tevrin.Api.Health.BuildRunsStartupCheck>(); // FR-615
 builder.Services.AddHealthChecks()
     .AddCheck<Tevrin.Infrastructure.Persistence.DatabaseReadyHealthCheck>("database", tags: [HealthEndpoints.ReadyTag])
     .AddCheck<StackCatalogHealthCheck>("stack-catalog", tags: [HealthEndpoints.ReadyTag])
-    .AddCheck<PipelineDefinitionsHealthCheck>("pipeline-definitions", tags: [HealthEndpoints.ReadyTag]);
+    .AddCheck<PipelineDefinitionsHealthCheck>("pipeline-definitions", tags: [HealthEndpoints.ReadyTag])
+    .AddCheck<Tevrin.Api.Health.BuildRunsHealthCheck>("build-runs", tags: [HealthEndpoints.ReadyTag]); // FR-615
 
 var app = builder.Build();
 

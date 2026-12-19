@@ -12,24 +12,25 @@ namespace Tevrin.Api.Features.Projects;
 internal static class ProjectMapping
 {
     /// <param name="p">The project.</param>
+    /// <param name="state">FR-614: its lifecycle fields (a Build project's from its run).</param>
     /// <param name="myRole">The caller's project role.</param>
     /// <param name="preset">The retired preset the current release version was migrated from (history, FR-129).</param>
     /// <param name="deploymentsEnabled">FR-88: the project has deployment settings.</param>
     /// <param name="previewMigrationsEnabled">FR-147, §4.21: a preview rollout has a migration step, even with no target.</param>
     /// <param name="pack">FR-440: the pack an engine or app project runs (<c>null</c> for SDLC projects).</param>
     public static ProjectDto ToDto(
-        Project p, ProjectRole? myRole, Stack.ProjectPresetRef preset, bool deploymentsEnabled, bool previewMigrationsEnabled, ProjectPackDto? pack = null) => new(
+        Project p, ProjectLifecycle state, ProjectRole? myRole, Stack.ProjectPresetRef preset, bool deploymentsEnabled, bool previewMigrationsEnabled, ProjectPackDto? pack = null) => new(
         p.Id,
         p.Name,
         p.Slug,
         p.Idea,
-        p.CurrentPhase,
-        p.Status,
-        p.Checkpoint,
+        state.Phase,
+        state.Status,
+        state.Checkpoint,
         p.CurrentReleaseVersionId,
         p.ReleasedVersion,
         p.DevelopmentVersion,
-        p.ApprovalMode,
+        state.ApprovalMode,
         p.ComplianceThreshold,
         p.MaxFilesPerStep,
         p.MaxReviewCycles,

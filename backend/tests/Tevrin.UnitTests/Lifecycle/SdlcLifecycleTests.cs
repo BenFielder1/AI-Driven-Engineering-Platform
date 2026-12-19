@@ -61,16 +61,16 @@ public class SdlcLifecycleTests
     public void D_0_7_0_30_review_cycles_is_max_plus_extra_but_never_below_the_current_cycle_plus_one(int max, int extra, int cycle, int expected)
     {
         Assert.Equal(expected, SdlcReviewLoop.ReviewCycles(max, extra, cycle));
-        Assert.Equal(new ReviewLoopState(cycle, expected), SdlcLifecycle.LoopOf(new Project { MaxReviewCycles = max, ExtraReviewCycles = extra, ReviewCycle = cycle }));
+        Assert.Equal(new ReviewLoopState(cycle, expected), SdlcLifecycle.LoopOf(new Project { MaxReviewCycles = max }, Build(Phase.Review, ProjectStatus.Reviewing, Checkpoint, cycle, extra)));
     }
 
     [Fact]
     public void D_0_7_0_30_a_cycle_0_6_1_allows_after_max_review_cycles_is_lowered_is_applied()
     {
         var lifecycle = Lifecycle();
-        var project = new Project { CurrentPhase = Phase.Review, Status = ProjectStatus.Reviewing, Checkpoint = Checkpoint, ReviewCycle = 3, MaxReviewCycles = 1 };
+        var project = new Project { MaxReviewCycles = 1 };
 
-        var cycle = SdlcLifecycle.Apply(lifecycle.OnCurrent(SdlcLifecycle.CopyOf(project)), project, SdlcTransitions.ReviewCycle(), CycleDue);
+        var cycle = SdlcLifecycle.Apply(lifecycle.OnCurrent(Build(Phase.Review, ProjectStatus.Reviewing, Checkpoint, 3)), project, SdlcTransitions.ReviewCycle(), CycleDue);
 
         Assert.True(cycle.IsSuccess, cycle.Error?.Message);
         Assert.Equal((Phase.Execution, ProjectStatus.Building, Checkpoint), (cycle.Value.To, cycle.Value.Status, cycle.Value.Version));
@@ -106,4 +106,19 @@ public class SdlcLifecycleTests
     }
 
     private static SdlcLifecycle Lifecycle() => Services.GetRequiredService<SdlcLifecycle>();
+
+    /// <summary>FR-614: a Build project's state, as its run holds it.</summary>
+    private static BuildState Build(Phase phase, ProjectStatus status, int checkpoint, int cycle = 0, int extra = 0)
+    {
+        var build = new BuildState(new Tevrin.Engine.Domain.Entities.PipelineRun
+        {
+            PipelineId = SdlcPack.PipelineId,
+            DefinitionHash = Lifecycle().Current.Hash!,
+            Iterations = new Dictionary<string, int>(StringComparer.Ordinal),
+        });
+        build.MoveTo(new LifecycleState(phase, status, checkpoint), Lifecycle().Definition, DateTimeOffset.UnixEpoch);
+        build.ReviewCycle = cycle;
+        build.ExtraReviewCycles = extra;
+        return build;
+    }
 }

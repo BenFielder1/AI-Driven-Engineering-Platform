@@ -140,10 +140,6 @@ public sealed partial class ProjectCreator(
         {
             Name = request.Name.Trim(),
             Idea = request.Idea.Trim(),
-            CurrentPhase = LifecycleState.Initial.Phase,
-            Status = LifecycleState.Initial.Status,
-            Checkpoint = LifecycleState.Initial.Version,
-            ApprovalMode = request.ApprovalMode,
             ComplianceThreshold = request.ComplianceThreshold,
             MaxFilesPerStep = request.MaxFilesPerStep,
             MaxReviewCycles = request.MaxReviewCycles,
@@ -173,12 +169,12 @@ public sealed partial class ProjectCreator(
             return Result.Failure<Project>(initial.Error!);
         }
 
-        project.CurrentPhase = initial.Value.Phase;
-        project.Status = initial.Value.Status;
+        // FR-614: the first position is written to the version's run (started in SaveAsync), not to the project.
+        var position = new LifecycleState(initial.Value.Phase, initial.Value.Status, LifecycleState.Initial.Version);
 
         try
         {
-            return await SaveAsync(request, project, start.Value, stack, llmPlan.Value, gitProvider, plannedImports.Value, ownerId, actor, now, cancellationToken);
+            return await SaveAsync(request, project, position, start.Value, stack, llmPlan.Value, gitProvider, plannedImports.Value, ownerId, actor, now, cancellationToken);
         }
         catch
         {
@@ -464,6 +460,7 @@ public sealed partial class ProjectCreator(
     private async Task<Result<Project>> SaveAsync(
         CreateProjectRequest request,
         Project project,
+        LifecycleState position,
         RepositoryStart start,
         StackComposition? stack,
         LlmPlan llmPlan,
@@ -522,6 +519,10 @@ public sealed partial class ProjectCreator(
         project.CurrentReleaseVersionId = version.Id;
         ReleaseVersionScope.Refresh(project, versions);
 
+        // D-0.7.0-10, FR-614: the version's run holds the project's state from the start, pinned to the current definition.
+        await BuildRuns.StartAsync(
+            db, lifecycle.Current, project.Id, version.Id, projectAdded: true, position, request.ApprovalMode, now, cancellationToken);
+
         var provider = llmPlan.Provider;
         if (llmPlan.Defaulted && provider != llm.ConfiguredDefault)
         {
@@ -566,10 +567,10 @@ public sealed partial class ProjectCreator(
             ProjectId = project.Id,
             ReleaseVersionId = version.Id,
             FromPhase = null,
-            ToPhase = project.CurrentPhase,
+            ToPhase = position.Phase,
             Actor = actor,
             Reason = ProjectRules.CreatedReason,
-            Checkpoint = project.Checkpoint,
+            Checkpoint = position.Version,
             Kind = PipelineTransitionKinds.Start,
             CreatedAt = now,
         });

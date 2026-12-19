@@ -783,8 +783,7 @@ public sealed class BuildCheckTests(TevrinApiFactory factory)
         var job = Assert.Single(await QueuedAsync(app, id, SdlcJobTypes.BuildCheck));
 
         // A writer advanced to review by hand while the check waited (execution stopped).
-        await ProjectApi.WithDbAsync(app, db => db.Projects.Where(p => p.Id == id)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.CurrentPhase, Phase.Review).SetProperty(p => p.Status, ProjectStatus.Reviewing), Ct));
+        await BuildStateSeed.MoveAsync(app, id, Phase.Review, ProjectStatus.Reviewing);
         Assert.False(await DeploymentHarness.RunOnceAsync(app, job.Id));
 
         var check = Assert.Single(await ChecksAsync(app, id));

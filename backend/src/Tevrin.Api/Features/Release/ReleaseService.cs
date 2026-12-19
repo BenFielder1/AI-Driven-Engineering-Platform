@@ -3,7 +3,6 @@ using Tevrin.Api.Features.Lifecycle;
 using Tevrin.Api.Jobs;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
-using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Releases;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Common;
@@ -34,7 +33,7 @@ public static class ReleaseRecords
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(project);
-        var checkpoint = project.Checkpoint;
+        var checkpoint = (await db.StateAsync(project, cancellationToken)).Checkpoint;
         var versionId = project.CurrentReleaseVersionId ?? await db.CurrentReleaseVersionIdAsync(project.Id, cancellationToken) ?? Guid.Empty;
         var attempts = await db.Releases.AsNoTracking()
             .Where(r => r.ReleaseVersionId == versionId && r.Checkpoint == checkpoint)
@@ -240,9 +239,10 @@ public sealed partial class ReleaseService(
             return Result.Failure<ReleaseEntity>(new DomainError(ErrorCodes.NotFound, "The project was not found."));
         }
 
-        var latest = await ReleaseRecords.LatestAtAsync(db, project.Id, project.Checkpoint, track: false, cancellationToken);
+        var build = await db.StateAsync(project, cancellationToken);
+        var latest = await ReleaseRecords.LatestAtAsync(db, project.Id, build.Checkpoint, track: false, cancellationToken);
         var verdict = ReleaseRules.CanRetry(
-            new LifecycleState(project.CurrentPhase, project.Status, project.Checkpoint),
+            build.Lifecycle,
             latest?.Status,
             await ReleaseRecords.JobActiveAsync(db, project.Id, cancellationToken));
         if (verdict.IsFailure)
@@ -255,7 +255,7 @@ public sealed partial class ReleaseService(
         var release = await ReleaseRecords.AddAttemptAsync(db, project, ReleaseRecords.Retried, actor, now, cancellationToken);
         await jobs.EnqueueAsync(
             SdlcJobTypes.Release,
-            new LifecycleJobPayload(project.Id, project.Checkpoint, ReleaseRecords.Retried),
+            new LifecycleJobPayload(project.Id, build.Checkpoint, ReleaseRecords.Retried),
             project.Id,
             cancellationToken,
             now);
