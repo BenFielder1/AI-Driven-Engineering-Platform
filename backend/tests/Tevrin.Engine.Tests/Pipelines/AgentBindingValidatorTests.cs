@@ -54,8 +54,8 @@ public class AgentBindingValidatorTests
     [Fact]
     public void D_0_7_0_42_DEF_PARSE_an_unknown_key_in_a_binding_and_a_binding_that_is_not_a_mapping() =>
         Assert.Equal(
-            [(DefinitionErrorCodes.Parse, "stages[2].agents[0].model"), (DefinitionErrorCodes.Parse, "stages[2].agents[1]")],
-            Errors(WithAgents("{ key: reviewer, job_type: stage.run, model: m }", "reviewer")));
+            [(DefinitionErrorCodes.Parse, "stages[2].agents[0].temperature"), (DefinitionErrorCodes.Parse, "stages[2].agents[1]")],
+            Errors(WithAgents("{ key: reviewer, job_type: stage.run, temperature: m }", "reviewer"))); // FR-609: model and provider are keys
 
     [Fact]
     public void D_0_7_0_42_DEF_PARSE_key_and_job_type_are_required() =>

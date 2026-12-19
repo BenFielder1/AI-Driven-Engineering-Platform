@@ -42,7 +42,7 @@ public static class RefinementEndpoints
                 (StatusCodes.Status400BadRequest, "VALIDATION: an answer is blank or too long, names an unknown questionId, has neither questionId nor question, or answers a question twice; more than 20 answers."),
                 (StatusCodes.Status403Forbidden, "FORBIDDEN: Viewers can't run agents."),
                 (StatusCodes.Status404NotFound, "NOT_FOUND: the project."),
-                (StatusCodes.Status409Conflict, "WRONG_PHASE (not in refinement), BUDGET_EXCEEDED (token budget used up), REFINEMENT_IN_PROGRESS (a round is queued or running) or CONFLICT (a concurrent start)."));
+                (StatusCodes.Status409Conflict, "WRONG_PHASE (not in refinement), BUDGET_EXCEEDED (token budget used up), REFINEMENT_IN_PROGRESS (a round is queued or running), CONFLICT (a concurrent start), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (agents names the agent and provider or model)."));
 
         return app;
     }
@@ -76,12 +76,19 @@ public static class RefinementEndpoints
         IProjectAccess access,
         ICurrentUser currentUser,
         RefinementService refinement,
+        Infrastructure.Agents.IBuildLlmStartCheck llm,
         CancellationToken cancellationToken)
     {
         var grant = await access.CheckAsync(id, ProjectAction.RunAgents, cancellationToken);
         if (grant.IsFailure)
         {
             return ApiProblems.FromError(grant.Error!);
+        }
+
+        // FR-610: an agent's own provider without a usable connection, or a retired model, refuses the start.
+        if (await llm.CheckBuildAsync(id, [Domain.Sdlc.SdlcAgents.IdeaRefinement], cancellationToken) is { } refused)
+        {
+            return ApiProblems.FromError(refused);
         }
 
         var answers = request?.Answers?.Select(a => new RefinementAnswerInput(a.QuestionId, a.Question, a.Answer)).ToList();

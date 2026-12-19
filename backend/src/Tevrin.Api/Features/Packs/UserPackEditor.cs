@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
+using Tevrin.Engine.Domain.Llm;
 using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Runtime.Packs;
 using Tevrin.Infrastructure.Persistence;
@@ -27,6 +28,7 @@ internal sealed partial class UserPackEditor(
     Engine.Runtime.Rules.DataSourceRunner dataSources,
     DataSourceTestLimiter dataSourceTests,
     UserPackRuns runs,
+    Infrastructure.Llm.ILlmProviderCatalog llmCatalog,
     ILogger<UserPackEditor> logger)
 {
     private const string UniqueViolation = "23505";
@@ -76,7 +78,7 @@ internal sealed partial class UserPackEditor(
         }
 
         var agent = new PackAgent { PackId = pack.Value.Id, Key = request.Key! };
-        if (await ApplyAsync(agent, request.Title, request.Description, request.Prompt, request.Model, request.Tools, cancellationToken) is { } invalid)
+        if (await ApplyAsync(agent, request.Title, request.Description, request.Prompt, request.Model, request.Llm is { } chosen ? LlmEdit.Choose(chosen) : LlmEdit.Keep, request.Tools, cancellationToken) is { } invalid)
         {
             return Result.Failure<PackAgentDto>(invalid);
         }
@@ -94,7 +96,8 @@ internal sealed partial class UserPackEditor(
         }
 
         Expect(agent.Value, request.Version);
-        return await ApplyAsync(agent.Value, request.Title, request.Description, request.Prompt, request.Model, request.Tools, cancellationToken) is { } invalid
+        var llm = request.UseProjectDefault == true ? LlmEdit.ProjectDefault : request.Llm is { } chosen ? LlmEdit.Choose(chosen) : LlmEdit.Keep;
+        return await ApplyAsync(agent.Value, request.Title, request.Description, request.Prompt, request.Model, llm, request.Tools, cancellationToken) is { } invalid
             ? Result.Failure<PackAgentDto>(invalid)
             : await SavedUsedAsync(agent.Value, ToDto, cancellationToken);
     }
@@ -103,8 +106,45 @@ internal sealed partial class UserPackEditor(
         DeleteAsync(projectId, db.PackAgents, PackComponentKind.Agent, key, version, cancellationToken);
 
     private async Task<DomainError?> ApplyAsync(
-        PackAgent agent, string? title, string? description, string? prompt, string? model, IReadOnlyList<string>? tools, CancellationToken cancellationToken)
+        PackAgent agent,
+        string? title,
+        string? description,
+        string? prompt,
+        string? model,
+        LlmEdit llm,
+        IReadOnlyList<string>? tools,
+        CancellationToken cancellationToken)
     {
+        // FR-609: the LLM choice replaces the free-text model. A model alone (an older client) is kept without a provider
+        // (unless unchanged); neither keeps the saved choice; useProjectDefault clears it.
+        Engine.Domain.Entities.LlmProvider? provider;
+        if (llm.Choice is { } chosen)
+        {
+            if (string.IsNullOrWhiteSpace(chosen.Model))
+            {
+                return new DomainError(EngineErrorCodes.Validation, "The agent is invalid.") { Details = ["llm.model: Choose a model, or use the project default."] };
+            }
+
+            if (!llmCatalog.IsEnabled(chosen.Provider))
+            {
+                return Domain.Projects.LlmProviderRules.Unavailable(chosen.Provider, null);
+            }
+
+            (model, provider) = (chosen.Model, chosen.Provider);
+        }
+        else if (llm.UseProjectDefault)
+        {
+            (model, provider) = (null, null);
+        }
+        else if (model is null)
+        {
+            (model, provider) = (agent.Model, agent.Provider);
+        }
+        else
+        {
+            provider = string.Equals(model.Trim(), agent.Model, StringComparison.Ordinal) ? agent.Provider : null;
+        }
+
         var packTools = await db.PackTools.AsNoTracking().Where(t => t.PackId == agent.PackId).Select(t => t.Key).ToListAsync(cancellationToken);
         var error = UserPackComponentChecks.Agent(title, description, prompt, model, tools ?? [], packTools);
         if (error is not null)
@@ -122,12 +162,28 @@ internal sealed partial class UserPackEditor(
         agent.Description = description?.Trim() ?? string.Empty;
         agent.Prompt = prompt!;
         agent.Model = string.IsNullOrWhiteSpace(model) ? null : model.Trim();
+        agent.Provider = agent.Model is null ? null : provider;
         agent.Tools = [.. tools ?? []];
         return null;
     }
 
-    private static PackAgentDto ToDto(PackAgent a, UserPackUsers users) =>
-        new(a.Key, a.Title, a.Description, a.Prompt, a.PromptVersion, a.Model, a.Tools, users.Of(PackComponentKind.Agent, a.Key), a.RowVersion);
+    private static PackAgentDto ToDto(PackAgent a, UserPackUsers users)
+    {
+        // FR-609: a saved model is matched to its provider by the catalog, or kept with a warning.
+        var saved = LlmResolutionRules.Saved(a.Provider, a.Model, m => ModelCatalog.Find(m)?.Provider);
+        return new(
+            a.Key,
+            a.Title,
+            a.Description,
+            a.Prompt,
+            a.PromptVersion,
+            a.Model,
+            a.Tools,
+            users.Of(PackComponentKind.Agent, a.Key),
+            a.RowVersion,
+            saved.Choice is { } choice ? new Projects.AgentLlmChoiceDto { Provider = choice.Provider, Model = choice.Model } : null,
+            saved.Warning);
+    }
 
     // ---- artefact templates (FR-454) ----
 
@@ -283,4 +339,14 @@ internal sealed partial class UserPackEditor(
     }
 
     private static bool IsUniqueViolation(DbUpdateException ex) => ex.InnerException is PostgresException { SqlState: UniqueViolation };
+
+    /// <summary>FR-609: what an agent save does with its LLM choice.</summary>
+    private sealed record LlmEdit(Projects.AgentLlmChoiceDto? Choice, bool UseProjectDefault)
+    {
+        public static LlmEdit Keep { get; } = new(null, false);
+
+        public static LlmEdit ProjectDefault { get; } = new(null, true);
+
+        public static LlmEdit Choose(Projects.AgentLlmChoiceDto choice) => new(choice, false);
+    }
 }

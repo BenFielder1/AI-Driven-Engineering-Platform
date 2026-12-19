@@ -210,6 +210,7 @@ internal sealed class ProjectLlmSettingsConfiguration : IEntityTypeConfiguration
         builder.ToTable("project_llm_settings");
         builder.HasKey(s => s.ProjectId);
         builder.Property(s => s.DefaultModel).HasMaxLength(100).IsRequired();
+        // FR-606, FR-607 (1.1.0): { agent: { provider, model } } (M126AgentModels converted the 1.0.0 { agent: model }).
         builder.Property(s => s.ModelsByAgent).HasJsonbConversion().IsRequired();
         builder.HasOne<Project>().WithOne().HasForeignKey<ProjectLlmSettings>(s => s.ProjectId).OnDelete(DeleteBehavior.Cascade);
 
@@ -218,6 +219,24 @@ internal sealed class ProjectLlmSettingsConfiguration : IEntityTypeConfiguration
         builder.HasOne<AppUser>().WithMany().HasForeignKey(s => s.BoundByUserId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(s => s.CredentialId);
         builder.HasIndex(s => s.BoundByUserId);
+    }
+}
+
+/// <summary>FR-607 (1.1.0), §5: a project's connection for a provider other than its default one.</summary>
+internal sealed class ProjectLlmConnectionConfiguration : IEntityTypeConfiguration<ProjectLlmConnection>
+{
+    public void Configure(EntityTypeBuilder<ProjectLlmConnection> builder)
+    {
+        builder.ToTable("project_llm_connections");
+        builder.HasKey(c => new { c.ProjectId, c.Provider }); // unique (project_id, provider)
+        builder.Property(c => c.Provider).IsRequired();
+        builder.HasOne<Project>().WithMany().HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
+
+        // Deleting the connection, or its Owner, removes the binding (FR-79: runs then refuse to start, FR-610).
+        builder.HasOne<LlmCredential>().WithMany().HasForeignKey(c => c.CredentialId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(c => c.BoundByUserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(c => c.CredentialId);
+        builder.HasIndex(c => c.BoundByUserId);
     }
 }
 

@@ -79,19 +79,22 @@ export function SubmitInputAction({
   run,
   definition,
   access,
+  projectKind = 'engine',
 }: {
   run: PipelineRun
   definition: PipelineDefinition | undefined
   access: PipelineAccess
+  /** FR-610: the run's project kind, for a refusal's links (an app workspace is `other`). */
+  projectKind?: 'build' | 'engine' | 'other'
 }) {
   const inputs = definition?.artifacts.filter((a) => a.input === true) ?? []
   if (!canSubmitInput(run, definition, access)) {
     return null
   }
-  return <SubmitInputButton run={run} inputs={inputs} />
+  return <SubmitInputButton run={run} inputs={inputs} projectKind={projectKind} />
 }
 
-function SubmitInputButton({ run, inputs }: { run: PipelineRun; inputs: readonly ArtifactDefinition[] }) {
+function SubmitInputButton({ run, inputs, projectKind }: { run: PipelineRun; inputs: readonly ArtifactDefinition[]; projectKind: 'build' | 'engine' | 'other' }) {
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
   const artifacts = useRunArtifacts(run.id)
@@ -112,6 +115,7 @@ function SubmitInputButton({ run, inputs }: { run: PipelineRun; inputs: readonly
           inputs={inputs}
           artifacts={artifacts.data}
           title={label}
+          projectKind={projectKind}
           fallbackFocusRef={opener}
           onClose={() => {
             setOpen(false)

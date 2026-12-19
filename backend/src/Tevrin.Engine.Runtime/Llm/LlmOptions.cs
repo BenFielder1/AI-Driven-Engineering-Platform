@@ -8,7 +8,8 @@ namespace Tevrin.Engine.Runtime.Llm;
 /// <list type="bullet">
 /// <item><c>Llm:DefaultProvider</c> (anthropic|openai|gemini|xai|mistral|openrouter|ollama|fake, default anthropic);</item>
 /// <item><c>Llm:Providers:{Anthropic|OpenAI|Gemini|Xai|Mistral|OpenRouter|Ollama|Fake}:DefaultModel</c> (default: the
-/// catalog's recommended model; OpenRouter has none) and <c>…:Models:{agent}</c>;</item>
+/// catalog's recommended model; OpenRouter has none). FR-606 (1.1.0): the per-agent <c>…:Models:{agent}</c> defaults are
+/// gone; an operator value left set is ignored, and every agent follows its project's default unless a user chose another;</item>
 /// <item><c>Llm:Providers:{Provider}:ApiKey</c> for the hosted providers (secrets: user-secrets / secrets.env only);</item>
 /// <item><c>Llm:AllowSystemKeys</c> (default <c>false</c>, D-V2-5): whether those system keys may be used at all, and then only
 /// for projects with no bound connection (FR-79);</item>
@@ -148,10 +149,6 @@ public sealed class LlmProviderOptions
     public string? BaseUrl { get; set; }
 
     public string DefaultModel { get; set; } = string.Empty;
-
-    /// <summary>Default model per agent, keyed by the agent's configuration name. The host binds the names to agent keys
-    /// (the SDLC accepts the key or its 0.6.1 enum member name in any case; FR-274).</summary>
-    public Dictionary<string, string> Models { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>One model catalog entry (§4.24): <c>Llm:Providers:&lt;P&gt;:Catalog:&lt;n&gt;</c>.</summary>
@@ -170,7 +167,7 @@ public sealed class LlmCatalogModelOptions
 }
 
 /// <summary>What the system LLM configuration offers (FR-9, FR-22, FR-157, FR-158): the default provider, which providers
-/// have a system key, and the default models per provider and agent. The host implements it with its project rules
+/// have a system key, and the default model per provider (FR-606: no per-agent defaults). The host implements it with its project rules
 /// (<c>ILlmProviderCatalog</c>).</summary>
 public interface ILlmCatalog
 {
@@ -188,9 +185,6 @@ public interface ILlmCatalog
     bool IsSystemKeySet(LlmProvider provider);
 
     string DefaultModel(LlmProvider provider);
-
-    /// <summary>Default models per agent for a provider, keyed by the agent key.</summary>
-    IReadOnlyDictionary<string, string> DefaultAgentModels(LlmProvider provider);
 
     /// <summary>FR-157: whether <c>Llm:Providers:&lt;P&gt;:Enabled</c> is on.</summary>
     bool IsEnabled(LlmProvider provider);

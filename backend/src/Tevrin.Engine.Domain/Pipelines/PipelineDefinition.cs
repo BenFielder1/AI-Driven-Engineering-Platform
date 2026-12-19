@@ -481,7 +481,13 @@ public sealed record AgentStageDefinition(
     string? Prompt,
     string? Model,
     IReadOnlyList<string> Tools,
-    string JobType);
+    string JobType)
+{
+    /// <summary>FR-609 (1.1.0): the provider of the agent's own choice (<c>provider:</c>, with <see cref="Model"/>), or
+    /// <c>null</c>: a <see cref="Model"/> alone is matched to a provider by the model catalog, else the project's provider.
+    /// Written to the definition only when set, so existing hashes don't change.</summary>
+    public Entities.LlmProvider? Provider { get; init; }
+}
 
 /// <summary>FR-282: one <c>requires:</c> entry.</summary>
 public abstract record StageRequirement;

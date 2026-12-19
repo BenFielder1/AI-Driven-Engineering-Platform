@@ -53,7 +53,7 @@ public static partial class PipelineRunEndpoints
             .WithTags("Pipeline runs")
             .RequireAuthorization()
             .WithName("StartPipelineRun")
-            .WithSummary("FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 PROJECT_KIND_MISMATCH (FR-443: the pipeline isn't the project's pack's, or the SDLC pipeline on an engine project), RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths).")
+            .WithSummary("FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 PROJECT_KIND_MISMATCH (FR-443: the pipeline isn't the project's pack's, or the SDLC pipeline on an engine project), RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, FR-610 PROVIDER_NOT_CONFIGURED (an agent's provider has no usable connection) or MODEL_UNAVAILABLE (an agent's model is retired; agents names them), 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths).")
             .Produces<PipelineRunDto>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -73,12 +73,12 @@ public static partial class PipelineRunEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
         runs.MapPost("/retry", RetryRun).WithName("RetryPipelineRun")
-            .WithSummary("FR-333: re-queue the run's failed stage (Contributor). 403 FORBIDDEN, 409 RUN_NOT_ACTIVE, RUN_CONTROLLED_BY_HOST or CONFLICT (the stage is still queued or running).")
+            .WithSummary("FR-333: re-queue the run's failed stage (Contributor). 403 FORBIDDEN, 409 RUN_NOT_ACTIVE, RUN_CONTROLLED_BY_HOST, CONFLICT (the stage is still queued or running), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE.")
             .Produces<PipelineRunDto>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
         runs.MapPost("/inputs/{artifactKey}", SubmitInput).WithName("SubmitPipelineRunInput")
-            .WithSummary("FR-335: add a version of an input artifact; a run waiting on input continues (Contributor). 400 INPUT_INVALID (details: the failing paths), 403 FORBIDDEN, 404 NOT_FOUND for an unknown input, 409 RUN_NOT_ACTIVE or RUN_CONTROLLED_BY_HOST.")
+            .WithSummary("FR-335: add a version of an input artifact; a run waiting on input continues (Contributor). 400 INPUT_INVALID (details: the failing paths), 403 FORBIDDEN, 404 NOT_FOUND for an unknown input, 409 RUN_NOT_ACTIVE, RUN_CONTROLLED_BY_HOST, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the input would resume a stage whose agents can't run; nothing is saved).")
             .Accepts<JsonElement>("application/json")
             .Produces<PipelineArtifactVersionDto>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)

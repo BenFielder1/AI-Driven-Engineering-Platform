@@ -14,6 +14,7 @@ import { applyFieldErrors, errorMessage } from '../../lib/errors'
 import { escalationDecisionLabels, escalationOptionsFor, escalationReasonLabels, gateTypeLabels } from '../projects/labels'
 import { approveEffect, rejectEffect } from './gate-effects'
 import { commentSchema, escalationSchema } from './gate-schemas'
+import { LlmRefusal, useLlmRefusal } from '../../components/shared/llm-refusal'
 import { useApproveGate, useRejectGate, type Gate } from './gates-api'
 
 type CommentValues = z.infer<typeof commentSchema>
@@ -35,6 +36,7 @@ export function GateCommentDialog({ projectId, gate, action, onClose, onDecided,
   const reject = useRejectGate(projectId)
   const mutation = action === 'approve' ? approve : reject
   const [serverError, setServerError] = useState<string | null>(null)
+  const llm = useLlmRefusal()
   const label = gateTypeLabels[gate.type]
   const {
     register,
@@ -45,6 +47,7 @@ export function GateCommentDialog({ projectId, gate, action, onClose, onDecided,
 
   const onSubmit = handleSubmit(({ comment }) => {
     setServerError(null)
+    llm.clear()
     const body = { comment: comment.trim() ? comment.trim() : null }
     mutation.mutate(
       { gateId: gate.id, body },
@@ -53,6 +56,10 @@ export function GateCommentDialog({ projectId, gate, action, onClose, onDecided,
           onDecided(`${label} ${action === 'approve' ? 'approved' : 'rejected'}.`)
         },
         onError: (error) => {
+          // FR-610: approving starts the next agents, which may be refused for their LLM.
+          if (llm.take(error)) {
+            return
+          }
           const unmatched = applyFieldErrors(error, setError, ['comment'])
           setServerError(unmatched.length > 0 ? unmatched.join(' ') : errorMessage(error))
         },
@@ -72,6 +79,7 @@ export function GateCommentDialog({ projectId, gate, action, onClose, onDecided,
       onClose={onClose}
     >
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
+        <LlmRefusal error={llm.refusal} project={{ id: projectId, kind: 'build' }} title={`We couldn't ${action} the gate`} did="Your decision wasn’t recorded." />
         <ErrorSummary
           title={`We couldn't ${action} the gate`}
           errors={[
@@ -125,6 +133,7 @@ export function EscalationDialog({
 }) {
   const approve = useApproveGate(projectId)
   const [serverError, setServerError] = useState<string | null>(null)
+  const llm = useLlmRefusal()
   const ids = {
     decision: `gate-${gate.id}-decision`,
     targetCheckpoint: `gate-${gate.id}-target`,
@@ -151,6 +160,7 @@ export function EscalationDialog({
 
   const onSubmit = handleSubmit((values) => {
     setServerError(null)
+    llm.clear()
     const comment = values.comment.trim() ? values.comment.trim() : null
     const body = {
       decision: values.decision,
@@ -170,6 +180,9 @@ export function EscalationDialog({
           )
         },
         onError: (error) => {
+          if (llm.take(error)) {
+            return
+          }
           const unmatched = applyFieldErrors(error, setError, ['targetCheckpoint', 'comment', 'decision'])
           setServerError(
             unmatched.length > 0
@@ -198,6 +211,7 @@ export function EscalationDialog({
       onClose={onClose}
     >
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
+        <LlmRefusal error={llm.refusal} project={{ id: projectId, kind: 'build' }} title="We couldn't record the decision" did="Your decision wasn’t recorded." />
         <ErrorSummary
           title="We couldn't record the decision"
           errors={[

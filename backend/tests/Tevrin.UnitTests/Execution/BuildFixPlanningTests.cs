@@ -320,12 +320,16 @@ public sealed class BuildFixPlanningTests
     [Fact]
     public void FR256_Build_fix_uses_the_code_review_model_settings()
     {
-        var models = new Dictionary<string, string> { ["code_review"] = "review-model", ["build_fix"] = "ignored" };
+        var models = new Dictionary<string, Tevrin.Engine.Domain.Agents.LlmChoice>
+        {
+            ["code_review"] = new(LlmProvider.Anthropic, "review-model"),
+            ["build_fix"] = new(LlmProvider.Anthropic, "ignored"),
+        };
 
         Assert.Equal("build_fix", BuildFixPlanning.AgentKey);
         Assert.Equal("code_review", AgentModelRules.ModelKey(SdlcAgents.BuildFix));
-        Assert.Equal("review-model", AgentModelRules.ChooseModel(SdlcAgents.BuildFix, LlmProvider.Anthropic, "default", models).Model);
-        Assert.Equal("default", AgentModelRules.ChooseModel(SdlcAgents.BuildFix, LlmProvider.Anthropic, "default", null).Model);
+        Assert.Equal("review-model", AgentModelRules.Resolve(SdlcAgents.BuildFix, LlmProvider.Anthropic, "default", models, _ => true).Choice.Model);
+        Assert.Equal("default", AgentModelRules.Resolve(SdlcAgents.BuildFix, LlmProvider.Anthropic, "default", null, _ => true).Choice.Model);
     }
 
     [Fact]

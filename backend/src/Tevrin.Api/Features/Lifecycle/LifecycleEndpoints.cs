@@ -32,7 +32,7 @@ public static class LifecycleEndpoints
             .WithResponseDescriptions(
                 (StatusCodes.Status403Forbidden, "FORBIDDEN: Viewers can't advance."),
                 (StatusCodes.Status404NotFound, "NOT_FOUND: the project."),
-                (StatusCodes.Status409Conflict, "PHASE_PRECONDITION_FAILED (details lists every unmet condition), GATE_PENDING, WRONG_PHASE (already in release) or CONFLICT."));
+                (StatusCodes.Status409Conflict, "PHASE_PRECONDITION_FAILED (details lists every unmet condition), GATE_PENDING, WRONG_PHASE (already in release), CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the entered stage's agent can't run; agents names it)."));
 
         return app;
     }

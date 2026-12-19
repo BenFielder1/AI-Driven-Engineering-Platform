@@ -1,4 +1,5 @@
 import type { Schemas } from '../../api/client'
+import { providerLabel } from '../../lib/errors'
 import { engineRunStatus, type Status } from '../../lib/status'
 import type { PipelineDefinition, RunGate, RunStage, StageDefinition, TimelineItem } from '../api/types'
 import { formatPromptVersion, humanise } from '../format'
@@ -52,7 +53,8 @@ export interface AgentRole {
 }
 
 /** A user pack's agent and tool, as much of `PackAgentDto` and `PackToolDto` as a card needs. */
-export type PackAgentLike = Pick<Schemas['PackAgentDto'], 'key' | 'title' | 'description' | 'model' | 'promptVersion' | 'tools'>
+export type PackAgentLike = Pick<Schemas['PackAgentDto'], 'key' | 'title' | 'description' | 'model' | 'promptVersion' | 'tools'> &
+  Partial<Pick<Schemas['PackAgentDto'], 'llm'>>
 export type PackToolLike = Pick<Schemas['PackToolDto'], 'key' | 'title' | 'tier'>
 
 const emptyRole = (key: string): AgentRole => ({
@@ -201,7 +203,9 @@ export function withPackAgents(roles: readonly AgentRole[], agents: readonly Pac
     }
     r.title = agent.title || r.title
     r.purpose = agent.description.trim() || null
-    r.model = agent.model ?? r.model
+    // FR-609: the agent's own LLM choice (provider and model); validator, veto and branch agents show their own.
+    r.model = agent.llm?.model ?? agent.model ?? r.model
+    r.provider = agent.llm ? providerLabel(agent.llm.provider) : r.provider
     r.promptVersion = formatPromptVersion(String(agent.promptVersion))
     r.tools = agent.tools.map(toolOf)
   }

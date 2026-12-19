@@ -689,7 +689,7 @@ public sealed partial class AgentRunnerTests(TevrinApiFactory factory) : IDispos
             var settings = await db.ProjectLlmSettings.SingleAsync(s => s.ProjectId == projectId, Ct);
             settings.Provider = provider;
             settings.DefaultModel = model;
-            settings.ModelsByAgent = new Dictionary<string, string>();
+            settings.ModelsByAgent = new Dictionary<string, Tevrin.Engine.Domain.Agents.LlmChoice>();
             // FR-79: the project's key is a connection of its earliest Owner, bound to the project.
             if (apiKey is null)
             {

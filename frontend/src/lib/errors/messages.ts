@@ -3,6 +3,7 @@ import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 import { ApiError, detailValue } from "./api-error";
 import type { ErrorCode } from "./codes";
 import { contextualErrorMessages, messageFor, rateLimitWaitContexts, retryAfterContexts, type ErrorContext } from "./contexts";
+import { llmRefusalMessage } from "./llm-refusal";
 import { composedTrackerCodes, connectionScopeMessage, trackerCopy, type TrackerCopyCode } from "./integrations";
 import { deploymentGroupInvalidMessage, withPlanDetail, withPlatform } from "./platform";
 import { rollbackBlockedMessage, stackIncompatibleMessage, stackProfileIncompleteMessage } from "./resources";
@@ -83,6 +84,11 @@ export function errorMessage(error: unknown, context?: ErrorContext): string {
     }
     if (error.errorCode === "STACK_INCOMPATIBLE") {
       return stackIncompatibleMessage(error.violations);
+    }
+    // FR-610: a refusal that names its agents says what each needs.
+    const refusal = llmRefusalMessage(error);
+    if (refusal) {
+      return refusal;
     }
     if (error.errorCode === "ROLLBACK_BLOCKED") {
       const blocked = rollbackBlockedMessage(error);

@@ -149,7 +149,7 @@ public static partial class PipelineRunEndpoints
             .WithTags(TriggerTag)
             .AllowAnonymous()
             .WithName("ReceivePipelineWebhook")
-            .WithSummary("FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY, RUN_ALREADY_ACTIVE or PROJECT_KIND_MISMATCH (FR-443: the project no longer runs the pipeline; the delivery is logged rejected); 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB).")
+            .WithSummary("FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY, RUN_ALREADY_ACTIVE, PROJECT_KIND_MISMATCH (FR-443: the project no longer runs the pipeline; the delivery is logged rejected) or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the run's agents can't run, for a new run or a submit to the active one); 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB).")
             .Accepts<JsonElement>("application/json")
             .Produces<PipelineWebhookAcceptedDto>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status400BadRequest)

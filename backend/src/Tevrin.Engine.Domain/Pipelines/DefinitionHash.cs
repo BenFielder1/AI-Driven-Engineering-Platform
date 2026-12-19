@@ -201,6 +201,7 @@ public static partial class DefinitionHash
             var a = new Obj { ["key"] = agent.Key, ["tools"] = Strings(agent.Tools), ["job_type"] = agent.JobType };
             a.AddIfSet("prompt", agent.Prompt);
             a.AddIfSet("model", agent.Model);
+            a.AddIfSet("provider", agent.Provider?.ToWire()); // FR-609: only when set, so existing hashes don't change
             obj["agent"] = a;
         }
 
@@ -412,6 +413,8 @@ public static partial class DefinitionHash
         var obj = new Obj { ["key"] = b.Key, ["job_type"] = b.JobType, ["inputs"] = Strings(b.Inputs), ["tools"] = Strings(b.Tools) };
         obj.AddIfSet("prompt", b.Prompt);
         obj.AddIfSet("output", b.Output);
+        obj.AddIfSet("model", b.Model); // FR-609: only when set, so existing hashes don't change
+        obj.AddIfSet("provider", b.Provider?.ToWire());
 
         // D-0.7.0-44: omitted when unset, so a binding without its own validation hashes as before.
         if (b.Validate.Count > 0)

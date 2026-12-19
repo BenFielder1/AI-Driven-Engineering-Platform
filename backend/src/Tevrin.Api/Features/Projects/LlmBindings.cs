@@ -52,6 +52,26 @@ internal static class LlmBindings
             now);
     }
 
+    /// <summary>FR-607: removes a project's connection for a provider other than its default and records why (the caller
+    /// saves).</summary>
+    public static void ClearConnection(TevrinDbContext db, ProjectLlmConnection connection, LlmBindingClearedReason reason, string actor, DateTimeOffset now)
+    {
+        db.ProjectLlmConnections.Remove(connection);
+        db.AddEvent(
+            EventTypes.LlmBindingCleared,
+            connection.ProjectId,
+            new
+            {
+                projectId = connection.ProjectId,
+                credentialId = connection.CredentialId,
+                boundByUserId = connection.BoundByUserId,
+                provider = connection.Provider.ToWire(),
+                reason = reason.ToWire(),
+            },
+            actor,
+            now);
+    }
+
     /// <summary>
     /// Clears the project's binding when <paramref name="memberUserId"/> bound it and stops being an Owner
     /// (<paramref name="newRole"/>) or leaves (<paramref name="newRole"/> <c>null</c>). Returns whether it was cleared.
@@ -65,6 +85,15 @@ internal static class LlmBindings
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        // FR-607: the connections bound for providers other than the default one follow the same rule.
+        var others = await db.ProjectLlmConnections.Where(c => c.ProjectId == projectId).ToListAsync(cancellationToken);
+        foreach (var other in others.Where(c => newRole is { } r
+            ? LlmConnectionRules.RoleChangeClearsBinding(c.BoundByUserId, memberUserId, r)
+            : LlmConnectionRules.RemovalClearsBinding(c.BoundByUserId, memberUserId)))
+        {
+            ClearConnection(db, other, newRole is null ? LlmBindingClearedReason.MemberRemoved : LlmBindingClearedReason.OwnerRoleLost, actor, now);
+        }
+
         var settings = await db.ProjectLlmSettings.FirstOrDefaultAsync(s => s.ProjectId == projectId, cancellationToken);
         if (settings is null)
         {

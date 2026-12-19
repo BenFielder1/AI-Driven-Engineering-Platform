@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Errors;
@@ -10,6 +9,7 @@ using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Llm;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Engine.Runtime.Security;
+using Tevrin.Infrastructure.Llm;
 using Tevrin.Infrastructure.Persistence;
 
 namespace Tevrin.Api.Features.Connections;
@@ -61,39 +61,11 @@ public sealed record LlmConnectionModelsDto(
     DateTimeOffset FetchedAt,
     DateOnly CatalogCheckedOn);
 
-/// <summary>FR-603: each connection's provider models list, kept one hour (process-wide).</summary>
-public sealed class LlmModelListCache(TimeProvider time)
-{
-    public static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
-
-    private readonly ConcurrentDictionary<Guid, (IReadOnlyList<ProviderListedModel> Models, DateTimeOffset FetchedAt)> _entries = new();
-
-    public bool TryGet(Guid connectionId, out IReadOnlyList<ProviderListedModel> models, out DateTimeOffset fetchedAt)
-    {
-        if (_entries.TryGetValue(connectionId, out var entry) && entry.FetchedAt + Lifetime > time.GetUtcNow())
-        {
-            (models, fetchedAt) = entry;
-            return true;
-        }
-
-        _entries.TryRemove(connectionId, out _);
-        (models, fetchedAt) = ([], default);
-        return false;
-    }
-
-    public DateTimeOffset Set(Guid connectionId, IReadOnlyList<ProviderListedModel> models)
-    {
-        var now = time.GetUtcNow();
-        _entries[connectionId] = (models, now);
-        return now;
-    }
-}
-
 /// <summary>FR-603: <c>GET /api/me/connections/llm/{id}/models</c>.</summary>
 public static partial class LlmConnectionModelEndpoints
 {
     public static IServiceCollection AddLlmConnectionModels(this IServiceCollection services) =>
-        services.AddSingleton<LlmModelListCache>();
+        services.AddLlmModelListCache();
 
     internal static void Map(RouteGroupBuilder group) =>
         group.MapGet("/{id:guid}/models", ListLlmConnectionModels)

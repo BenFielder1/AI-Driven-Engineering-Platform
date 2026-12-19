@@ -98,8 +98,8 @@ internal sealed partial class UserPackEditor
         {
             var agent = merged.Agents.First(a => a.Key == key);
             var row = agentRows.GetValueOrDefault(key) ?? db.PackAgents.Add(new PackAgent { PackId = packId, Key = key }).Entity;
-            (row.Title, row.Description, row.Prompt, row.PromptVersion, row.Model, row.Tools) =
-                (agent.Title, agent.Description, agent.Prompt, agent.PromptVersion, agent.Model, [.. agent.Tools]);
+            (row.Title, row.Description, row.Prompt, row.PromptVersion, row.Model, row.Provider, row.Tools) =
+                (agent.Title, agent.Description, agent.Prompt, agent.PromptVersion, agent.Model, agent.Provider, [.. agent.Tools]);
         }
 
         var templateRows = await db.PackArtifactTemplates.Where(a => a.PackId == packId && keys.Contains(a.Key)).ToDictionaryAsync(a => a.Key, StringComparer.Ordinal, cancellationToken);

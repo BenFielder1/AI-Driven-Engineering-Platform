@@ -28,6 +28,7 @@ public sealed partial class LifecycleService(
     WorkingCopyPreparer workingCopies,
     PullRequestJobs pullRequests,
     SdlcLifecycle lifecycle,
+    Infrastructure.Agents.IBuildLlmStartCheck llm,
     TimeProvider time,
     ILogger<LifecycleService> logger)
 {
@@ -99,6 +100,16 @@ public sealed partial class LifecycleService(
         }
 
         var transition = outcome.Value.Transition!;
+
+        // FR-610: a user's advance into a stage that queues an agent is refused (409, nothing written) when the agent can't
+        // run. System advances (expectedFrom: the pull request and build check jobs) aren't refused; their job fails instead.
+        if (expectedFrom is null
+            && Domain.Agents.AgentModelRules.AgentsEntering(run.Definition, transition.To) is { Count: > 0 } starts
+            && await llm.CheckBuildAsync(project.Id, starts, cancellationToken) is { } llmRefused)
+        {
+            return Result.Failure<AdvanceResult>(llmRefused);
+        }
+
         await writer.ApplyAsync(project, transition, actor, now, cancellationToken);
         if (transition.From == Phase.Execution && transition.To == Phase.Review
             && await ExecutionQueries.CurrentPlanIdAsync(db, project.Id, cancellationToken) is { } planId)

@@ -9,15 +9,17 @@ import { Link } from '../../lib/navigation'
 import { cn } from '../../lib/utils'
 import { connectionLabel } from '../connections/connection-format'
 import type { LlmProviderOption } from '../connections/connections-api'
-import { agentKeys, agentLabels, llmProviderLabels } from './labels'
+import { AddKeyNote, AgentLlmChoice, someProviderNeedsKey } from './agent-llm-choice'
+import { agentKeys, llmProviderLabels } from './labels'
 import { ModelPicker } from './model-picker'
-import { wizardAgentModelFields, type WizardValues } from './schemas'
-import { llmFieldIds, modelsConnectionId, providerReasonText, showsConnectionPicker } from './wizard-llm'
+import { wizardAgentModelFields, wizardAgentProviderFields, wizardAgentWireKeys, type WizardValues } from './schemas'
+import { agentModelsConnectionId, llmFieldIds, modelsConnectionId, providerReasonText, showsConnectionPicker } from './wizard-llm'
 
 /**
  * FR-159 wizard Configuration step, "AI model": the providers enabled on this server (ones the user can't use yet are
  * disabled, with the reason and "Add a connection"), the user's connection when one is needed, the default model from
- * the catalog (or any id), and per-agent overrides under a collapsed "Advanced".
+ * the catalog (or any id), and under a collapsed "Advanced" each agent's Use project default or a provider and model
+ * of its own (FR-607: only providers the user can use, with a link to add a key).
  */
 export function WizardLlmSection({
   providers,
@@ -35,14 +37,14 @@ export function WizardLlmSection({
   /** The chosen provider ('' = none yet). */
   provider: WizardValues['llmProvider']
   onChooseProvider: (option: LlmProviderOption) => void
-  /** Saves the wizard before Connections opens (same tab). */
-  onAddConnection: (provider: LlmProviderOption['provider']) => void
+  /** Saves the wizard before Connections opens (same tab); `null` keeps the chosen provider. */
+  onAddConnection: (provider: LlmProviderOption['provider'] | null) => void
 }) {
-  const agentErrors = agentKeys.some((a) => errors[wizardAgentModelFields[a]])
+  const agentErrors = agentKeys.some((a) => errors[wizardAgentModelFields[a]] ?? errors[wizardAgentProviderFields[a]])
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const credentialId = useWatch({ control, name: 'llmCredentialId' })
   const chosen = providers.data?.find((p) => p.provider === provider)
-  // FR-603: the pickers list the models the chosen connection's key can use (else the provider's catalog).
+  // FR-603: the default model picker lists the models the chosen connection's key can use (else the catalog).
   const connectionId = chosen ? modelsConnectionId(chosen, credentialId) : null
 
   return (
@@ -75,33 +77,49 @@ export function WizardLlmSection({
           className="rounded-md border border-border/60 p-3"
         >
           <summary className="cursor-pointer text-sm font-medium">Advanced: model per agent (optional)</summary>
-          <div className="mt-3 flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">Each agent uses the default model unless you pick another here.</p>
+          <div className="mt-3 flex flex-col gap-4">
+            <p className="text-sm text-muted-foreground">
+              Every agent uses the default model unless you choose a provider and model for it here.
+            </p>
             {agentKeys.map((agent) => {
-              const field = wizardAgentModelFields[agent]
+              const providerField = wizardAgentProviderFields[agent]
+              const modelField = wizardAgentModelFields[agent]
               return (
                 <Controller
-                  key={`${provider}-${agent}`}
+                  key={agent}
                   control={control}
-                  name={field}
-                  render={({ field: f }) => (
-                    <ModelPicker
-                      ref={f.ref}
-                      id={llmFieldIds[field]}
-                      label={agentLabels[agent]}
-                      catalog={chosen?.catalog ?? []}
-                      connectionId={connectionId}
-                      showListStatus={false}
-                      value={f.value}
-                      onChange={f.onChange}
-                      onBlur={f.onBlur}
-                      error={errors[field]?.message}
-                      emptyLabel="Use the default model"
+                  name={providerField}
+                  render={({ field: p }) => (
+                    <Controller
+                      control={control}
+                      name={modelField}
+                      render={({ field: m }) => (
+                        <AgentLlmChoice
+                          providerRef={p.ref}
+                          idPrefix={`project-llm-agent-${agent}`}
+                          agent={wizardAgentWireKeys[agent]}
+                          value={{ provider: p.value, model: m.value }}
+                          onChange={(next) => {
+                            p.onChange(next.provider)
+                            m.onChange(next.model)
+                          }}
+                          options={providers.data}
+                          connectionIdFor={(other) => agentModelsConnectionId(providers.data, { llmProvider: provider, llmCredentialId: credentialId }, other)}
+                          errors={{ provider: errors[providerField]?.message, model: errors[modelField]?.message }}
+                        />
+                      )}
                     />
                   )}
                 />
               )
             })}
+            {someProviderNeedsKey(providers.data) && (
+              <AddKeyNote
+                onClick={() => {
+                  onAddConnection(null)
+                }}
+              />
+            )}
           </div>
         </details>
       )}

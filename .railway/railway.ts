@@ -76,7 +76,9 @@ const operatorSetApiVariables = [
   // whether `variables.ignore` takes wildcards isn't established, and a wrong guess would plan deleting a set variable.
   // A further entry (or another index) is added here by exact name first.
   ...catalogExtensionVariables,
-  // Optional: the Stack Analyst's model (FR-180); unset = the provider's DefaultModel.
+  // Retired (1.1.0 FR-606): the Stack Analyst's per-agent model (FR-180). The API has ignored them since 1.1.0 (every
+  // agent follows the project's model), and they are safe to delete in the dashboard. They stay ignored here so a value
+  // still set in Railway doesn't fail the drift check; remove them from this list in a later release once deleted.
   'Llm__Providers__Anthropic__Models__StackAnalyst',
   'Llm__Providers__OpenAI__Models__StackAnalyst',
   // Optional: GitHub App override (all five or none) and 0.1.0 OAuth sign-in.

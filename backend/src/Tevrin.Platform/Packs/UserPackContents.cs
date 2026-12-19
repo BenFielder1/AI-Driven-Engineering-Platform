@@ -26,7 +26,7 @@ public static class UserPackContents
             .ToListAsync(cancellationToken);
         return new UserPackContent
         {
-            Agents = [.. agents.Select(a => new UserPackAgent(a.Key, a.Title, a.Description, a.Prompt, a.PromptVersion, a.Model, a.Tools))],
+            Agents = [.. agents.Select(a => new UserPackAgent(a.Key, a.Title, a.Description, a.Prompt, a.PromptVersion, a.Model, a.Tools) { Provider = a.Model is null ? null : a.Provider })],
             Artifacts = [.. artifacts.Select(a => new UserPackArtifactTemplate(a.Key, a.Title, a.Format, a.Schema, a.Skeleton, a.Approval, a.Cascade, a.Input, a.Scope))],
             Tools = [.. tools.Select(t => new UserPackTool(t.Key, t.Title, t.Description, t.InputSchema, t.Method, t.Url, t.Headers, t.Tier))],
             Rules = [.. rules.Select(r => new UserPackRule(r.Key, r.Type, r.Title, r.Definition, r.Examples))],

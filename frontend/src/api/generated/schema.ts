@@ -391,7 +391,7 @@ export interface paths {
         /** FR-300: the project's pipeline runs, newest first (project viewer). */
         get: operations["ListPipelineRuns"];
         put?: never;
-        /** FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 PROJECT_KIND_MISMATCH (FR-443: the pipeline isn't the project's pack's, or the SDLC pipeline on an engine project), RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths). */
+        /** FR-331: start a run of an engine-controlled pipeline (Contributor). 404 NOT_FOUND for an unknown pipeline, 409 PROJECT_KIND_MISMATCH (FR-443: the pipeline isn't the project's pack's, or the SDLC pipeline on an engine project), RUN_CONTROLLED_BY_HOST or RUN_ALREADY_ACTIVE, FR-610 PROVIDER_NOT_CONFIGURED (an agent's provider has no usable connection) or MODEL_UNAVAILABLE (an agent's model is retired; agents names them), 400 VALIDATION (undeclared input key) or INPUT_INVALID (details: the failing paths). */
         post: operations["StartPipelineRun"];
         delete?: never;
         options?: never;
@@ -408,7 +408,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY, RUN_ALREADY_ACTIVE or PROJECT_KIND_MISMATCH (FR-443: the project no longer runs the pipeline; the delivery is logged rejected); 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB). */
+        /** FR-337, §4.72: a signed webhook call (X-Tevrin-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>, X-Tevrin-Delivery: <uuid>). Starts a run with the JSON body as the trigger's input, or submits it to the active run (on_active: submit). 401 WEBHOOK_SIGNATURE_INVALID (also for an unknown webhook); 409 WEBHOOK_REPLAY, RUN_ALREADY_ACTIVE, PROJECT_KIND_MISMATCH (FR-443: the project no longer runs the pipeline; the delivery is logged rejected) or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the run's agents can't run, for a new run or a submit to the active one); 400 INPUT_INVALID or VALIDATION (delivery id); 413 VALIDATION (body over 256 KB). */
         post: operations["ReceivePipelineWebhook"];
         delete?: never;
         options?: never;
@@ -2547,7 +2547,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update the LLM provider and models, and bind one of the caller's own connections (credentialId; null unbinds) (Owner). 403 CREDENTIAL_NOT_OWNER for another user's connection, 404 NOT_FOUND for an unknown one, 400 LLM_PROVIDER_UNAVAILABLE when the provider (sent or kept) is disabled on this server (FR-157). */
+        /** Update the LLM provider and models, and bind one of the caller's own connections (credentialId; null unbinds) (Owner). 403 CREDENTIAL_NOT_OWNER for another user's connection, 404 NOT_FOUND for an unknown one, 400 LLM_PROVIDER_UNAVAILABLE when the provider (sent or kept) is disabled on this server (FR-157). FR-606–FR-608 (1.1.0): agents (Build projects only) gives agents a provider and model of their own, connections binds one connection per provider; 409 PROVIDER_NOT_CONFIGURED (agents names them) or MODEL_UNAVAILABLE (a retired model). modelsByAgent is still accepted in 1.1.x. */
         patch: operations["UpdateLlmSettings"];
         trace?: never;
     };
@@ -4103,7 +4103,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FR-301: approve a pending gate of the run, exactly as the project gate endpoint (same rules, errors, follow-ups and audit). 403 FORBIDDEN, 409 GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED, CONFLICT or DEFINITION_UNAVAILABLE, 400 VALIDATION, INVALID_DECISION or INVALID_TARGET_VERSION, 429 RATE_LIMITED. */
+        /** FR-301: approve a pending gate of the run, exactly as the project gate endpoint (same rules, errors, follow-ups and audit). 403 FORBIDDEN, 409 GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION, INVALID_DECISION or INVALID_TARGET_VERSION, 429 RATE_LIMITED. */
         post: operations["ApprovePipelineRunGate"];
         delete?: never;
         options?: never;
@@ -4120,7 +4120,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FR-301: reject a pending gate of the run, exactly as the project gate endpoint. 403 FORBIDDEN, 409 GATE_NOT_PENDING, CONFLICT or DEFINITION_UNAVAILABLE, 400 VALIDATION or INVALID_DECISION. */
+        /** FR-301: reject a pending gate of the run, exactly as the project gate endpoint. 403 FORBIDDEN, 409 GATE_NOT_PENDING, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION or INVALID_DECISION. */
         post: operations["RejectPipelineRunGate"];
         delete?: never;
         options?: never;
@@ -4171,7 +4171,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FR-333: re-queue the run's failed stage (Contributor). 403 FORBIDDEN, 409 RUN_NOT_ACTIVE, RUN_CONTROLLED_BY_HOST or CONFLICT (the stage is still queued or running). */
+        /** FR-333: re-queue the run's failed stage (Contributor). 403 FORBIDDEN, 409 RUN_NOT_ACTIVE, RUN_CONTROLLED_BY_HOST, CONFLICT (the stage is still queued or running), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE. */
         post: operations["RetryPipelineRun"];
         delete?: never;
         options?: never;
@@ -4188,7 +4188,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FR-335: add a version of an input artifact; a run waiting on input continues (Contributor). 400 INPUT_INVALID (details: the failing paths), 403 FORBIDDEN, 404 NOT_FOUND for an unknown input, 409 RUN_NOT_ACTIVE or RUN_CONTROLLED_BY_HOST. */
+        /** FR-335: add a version of an input artifact; a run waiting on input continues (Contributor). 400 INPUT_INVALID (details: the failing paths), 403 FORBIDDEN, 404 NOT_FOUND for an unknown input, 409 RUN_NOT_ACTIVE, RUN_CONTROLLED_BY_HOST, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the input would resume a stage whose agents can't run; nothing is saved). */
         post: operations["SubmitPipelineRunInput"];
         delete?: never;
         options?: never;
@@ -4701,7 +4701,16 @@ export interface components {
          * @enum {unknown}
          */
         AgentKind: "idea_refinement" | "spec_generator" | "plan_generator" | "code_generator" | "code_review" | "repository_analyst" | "stack_analyst" | "build_fix";
-        /** @description Model id per agent; an omitted or `null` agent uses the default model. */
+        /** @description FR-607 (1.1.0): an agent's own provider and model (§4.132 rule 1). */
+        AgentLlmChoiceDto: {
+            provider: components["schemas"]["LlmProvider"];
+            model: string;
+        };
+        /**
+         * @description Model id per agent, on the project's provider (1.1.x compatibility: `agents` replaces it). An omitted or
+         *     `null` agent uses the default model; in responses, an agent whose own choice is on another provider shows
+         *     `null` here (see `agents`).
+         */
         AgentModelsDto: {
             ideaRefinement?: null | string;
             specGenerator?: null | string;
@@ -5959,7 +5968,11 @@ export interface components {
             /** @description FR-374: declared form only, an optional note about the outcome (at most 2,000 characters), stored and returned with the score. */
             note?: null | string;
         };
-        /** @description FR-453: a new agent (key: lower-case kebab, 3–40 characters). `tools` name the pack's own tools. */
+        /**
+         * @description FR-453: a new agent (key: lower-case kebab, 3–40 characters). `tools` name the pack's own tools.
+         *         FR-609: `llm` is the agent's provider and model (omitted or `null`: the project default); the free-text
+         *         `model` is deprecated and used only when `llm` is absent.
+         */
         CreatePackAgentRequest: {
             key: null | string;
             title: null | string;
@@ -5967,6 +5980,7 @@ export interface components {
             prompt: null | string;
             model: null | string;
             tools: null | string[];
+            llm?: null | components["schemas"]["AgentLlmChoiceDto"];
         };
         /** @description FR-454: a new artefact template (key: lower-case snake_case). */
         CreatePackArtifactTemplateRequest: {
@@ -6162,8 +6176,12 @@ export interface components {
          *     `PATCH …/settings/llm` does (FR-79: 403 `CREDENTIAL_NOT_OWNER` for another user's, 404 `NOT_FOUND` for an
          *     unknown one, 400 `VALIDATION` for one of another provider); omitted, a provider that needs a key and has no usable
          *     system key is bound to the caller's newest connection for it. `defaultModel` is required (400 `VALIDATION`
-         *     when blank) and need not be in the catalog. `modelsByAgent` overrides models per agent; omitted, the provider's
-         *     configured per-agent defaults apply.
+         *     when blank) and need not be in the catalog. FR-606, FR-607 (1.1.0, the wizard's advanced section): `agents` gives
+         *     agents a provider and model of their own; every other agent uses the project default (there are no configured per-agent
+         *     defaults). An agent's provider other than `provider` is bound to the caller's newest valid connection for it (409
+         *     `PROVIDER_NOT_CONFIGURED` naming the agents when there is none and no allowed system key; 409
+         *     `MODEL_UNAVAILABLE` for a retired model). `modelsByAgent` (1.1.x compatibility) gives models on
+         *     `provider`; `agents` wins for an agent in both.
          */
         CreateProjectLlmRequest: {
             provider: components["schemas"]["LlmProvider"];
@@ -6171,6 +6189,14 @@ export interface components {
             credentialId?: null | string;
             defaultModel: string;
             modelsByAgent?: null | components["schemas"]["AgentModelsDto"];
+            /**
+             * @description FR-607: an agent's own provider and model, by agent key (`idea_refinement`, `spec_generator`,
+             *         `plan_generator`, `code_generator`, `code_review`, `stack_analyst`); `null` or omitted uses the
+             *         project default. `build_fix` follows `code_review`.
+             */
+            agents?: null | {
+                [key: string]: components["schemas"]["AgentLlmChoiceDto"];
+            };
         };
         /** @description The new-project wizard (FR-5). Omitted settings take the FR-5 defaults. */
         CreateProjectRequest: {
@@ -7634,6 +7660,15 @@ export interface components {
                 /** @description The rule's reason text. */
                 reason: string;
             }[];
+            /** @description PROVIDER_NOT_CONFIGURED and MODEL_UNAVAILABLE on a run start or an LLM settings change: each agent and the provider (no usable connection) or model (retired) it would run on (FR-610). */
+            agents?: {
+                /** @description The agent key (e.g. code_review, or a pack agent's key). */
+                agent: string;
+                /** @description The provider's wire value (anthropic, openai, gemini, xai, mistral, openrouter, ollama, fake). */
+                provider: string;
+                /** @description The model the agent would run on. */
+                model: string;
+            }[];
         };
         /** Format: binary */
         IFormFile: string;
@@ -7718,6 +7753,15 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        /**
+         * @description FR-607 (1.1.0): binds one of the caller's own connections for `provider` (`credentialId`), or unbinds
+         *         it (`null`).
+         */
+        LlmConnectionInput: {
+            provider: components["schemas"]["LlmProvider"];
+            /** Format: uuid */
+            credentialId?: null | string;
         };
         /**
          * @description FR-603: a model a connection's key can use. `inCatalog`: it is in Tevrin's model catalog (§4.133), which gives the
@@ -7840,6 +7884,19 @@ export interface components {
             cacheWrite: null | number;
         };
         /**
+         * @description FR-607, FR-608 (1.1.0): a provider the project uses (its default, or an agent's own choice: a Build agent's in the
+         *     settings, or an engine project's own pack agent's) and the one connection the project binds for it (`null`: none).
+         *     `configured` is whether its agents can run: a bound connection, an allowed system key, or no key needed, and the
+         *     provider is enabled. `usedBy` lists the agent keys on it (empty for the default provider's other agents).
+         */
+        LlmProjectConnectionDto: {
+            provider: components["schemas"]["LlmProvider"];
+            isDefault: boolean;
+            configured: boolean;
+            binding: null | components["schemas"]["LlmBindingDto"];
+            usedBy: string[];
+        };
+        /**
          * @description LLM provider (FR-22, FR-598). Wire values: `anthropic`, `openai`, `ollama`, `fake`, and from
          *                 1.1.0 `gemini`, `xai`, `mistral`, `openrouter` (numbers are storage order only; lists use
          *                 `LlmProviderKeys.DisplayOrder`).
@@ -7883,10 +7940,14 @@ export interface components {
             defaultModel: string;
         };
         /**
-         * @description LLM settings (FR-9, FR-22, FR-79). Keys are never returned. `hasApiKey` is true while a connection is bound
-         *     (kept from 0.1.0); `binding` describes it (`null` when nothing is bound). `canBind` is true when the caller
-         *     is a project Owner and so may bind one of their own connections or unbind. `providers` lists every provider with
-         *     whether it's usable and its system default model; only providers enabled on this deployment are listed (FR-157).
+         * @description LLM settings (FR-9, FR-22, FR-79). Keys are never returned. `hasApiKey` is true while a connection is bound for the
+         *     default provider (kept from 0.1.0); `binding` describes it (`null` when nothing is bound). `canBind` is
+         *     true when the caller is a project Owner and so may bind one of their own connections or unbind. `providers` lists
+         *     every provider with whether it's usable and its system default model; only providers enabled on this deployment are
+         *     listed (FR-157). FR-606–FR-608 (1.1.0): `agents` holds the agents with a provider and model of their own (every
+         *     other agent uses the default); `agentKeys` the agents that may have one (a Build project's six; none for an engine
+         *     or app project, whose agents choose in the pack, FR-608); `connections` the providers in use with their bound
+         *     connection. `modelsByAgent` is kept for 1.1.x: the choices on the default provider.
          */
         LlmSettingsDto: {
             provider: components["schemas"]["LlmProvider"];
@@ -7896,6 +7957,11 @@ export interface components {
             providers: components["schemas"]["LlmProviderStatusDto"][];
             binding: null | components["schemas"]["LlmBindingDto"];
             canBind: boolean;
+            agents: {
+                [key: string]: components["schemas"]["AgentLlmChoiceDto"];
+            };
+            agentKeys: string[];
+            connections: components["schemas"]["LlmProjectConnectionDto"][];
         };
         /**
          * @description FR-536 (1.0.0): `POST /api/auth/logout`. `endSessionUrl` is the auth host's
@@ -8328,6 +8394,10 @@ export interface components {
          * @description FR-453: an agent. `promptVersion` goes up by one whenever the prompt text changes. `usedBy` is what uses it,
          *     the list a refused delete names (§4.103): the keys of the `yaml` pipelines whose stages bind it (by key or
          *     prompt), in key order, then the flows that arrange it as `flow &lt;key&gt;`, in key order.
+         *     FR-609 (1.1.0): `llm` is the agent's LLM choice, part of the pack (`null`: the project default). A model saved
+         *     before 1.1.0 without a provider is matched to one by the model catalog; one the catalog doesn't know is kept, shown in
+         *     `model` with `llmWarning` and `llm` `null`, and runs on the project's provider as before.
+         *     `model` is deprecated: read `llm`.
          */
         PackAgentDto: {
             key: string;
@@ -8341,6 +8411,8 @@ export interface components {
             usedBy: string[];
             /** Format: uint32 */
             version: number;
+            llm: null | components["schemas"]["AgentLlmChoiceDto"];
+            llmWarning: null | string;
         };
         /**
          * @description FR-454: an artefact template. `schema` is a JSON Schema (draft 2020-12) for a `json` template;
@@ -9867,6 +9939,15 @@ export interface components {
                 rule: string;
                 /** @description The rule's reason text. */
                 reason: string;
+            }[];
+            /** @description PROVIDER_NOT_CONFIGURED and MODEL_UNAVAILABLE on a run start or an LLM settings change: each agent and the provider (no usable connection) or model (retired) it would run on (FR-610). */
+            agents?: {
+                /** @description The agent key (e.g. code_review, or a pack agent's key). */
+                agent: string;
+                /** @description The provider's wire value (anthropic, openai, gemini, xai, mistral, openrouter, ollama, fake). */
+                provider: string;
+                /** @description The model the agent would run on. */
+                model: string;
             }[];
         };
         /**
@@ -11639,15 +11720,29 @@ export interface components {
             label: string;
         };
         /**
-         * @description Partial update of the LLM settings (Owner). Omitted fields are unchanged; `modelsByAgent`, when sent, replaces the
-         *     map. FR-79: `credentialId` binds one of the caller's own connections for the (new) provider; `null` unbinds.
-         *     Changing the provider without sending `credentialId` drops a binding of the old provider. 0.1.0's per-project
-         *     `apiKey`/`clearApiKey` are gone: keys are added under Account → Connections (FR-78).
+         * @description Partial update of the LLM settings (Owner). Omitted fields are unchanged. FR-79: `credentialId` binds one of the
+         *     caller's own connections for the (new) default provider; `null` unbinds. Changing the provider without sending
+         *     `credentialId` drops a binding of the old provider unless an agent still uses that provider (it then stays bound for
+         *     them), and takes over a connection already bound for the new one. 0.1.0's per-project `apiKey`/`clearApiKey`
+         *     are gone: keys are added under Account → Connections (FR-78).
+         *     FR-606–FR-608 (1.1.0): `agents`, when sent, replaces the agents' own choices (an agent absent or `null` uses
+         *     the project default; Build projects only, else 400 `VALIDATION`). `connections` binds or unbinds a connection
+         *     per provider. An agent's provider without a binding is bound to the caller's newest valid connection for it. Errors:
+         *     400 `VALIDATION` (an unknown agent, a blank model), 400 `LLM_PROVIDER_UNAVAILABLE` (a disabled provider), 409
+         *     `PROVIDER_NOT_CONFIGURED` (an agent's provider has no usable connection; `agents` names them), 409
+         *     `MODEL_UNAVAILABLE` (a newly chosen model is past its retirement date). `modelsByAgent` (1.1.x compatibility)
+         *     sets models on the default provider; a `null` field clears only a choice on the default provider.
          */
         UpdateLlmSettingsRequest: {
             provider?: null | components["schemas"]["LlmProvider"];
             defaultModel?: null | string;
             modelsByAgent?: null | components["schemas"]["AgentModelsDto"];
+            /** @description FR-607: the agents' own choices by agent key; replaces them all when sent. */
+            agents?: null | {
+                [key: string]: components["schemas"]["AgentLlmChoiceDto"];
+            };
+            /** @description FR-607: connections to bind (or, with `credentialId: null`, unbind) per provider. */
+            connections?: null | components["schemas"]["LlmConnectionInput"][];
             /**
              * Format: uuid
              * @description The caller's connection to bind, or `null` to unbind. Omit it to keep the binding.
@@ -11669,7 +11764,11 @@ export interface components {
         UpdateNotificationSettingsRequest: {
             channels: components["schemas"]["NotificationChannelInput"][];
         };
-        /** @description FR-453: replace an agent's fields; the key is the route's. */
+        /**
+         * @description FR-453: replace an agent's fields; the key is the route's. FR-609: `llm` sets the provider and model;
+         *         `useProjectDefault: true` clears them (the project default); with neither (nor the deprecated `model`) the
+         *         saved choice is kept. A provider this deployment disabled is 400 `LLM_PROVIDER_UNAVAILABLE`.
+         */
         UpdatePackAgentRequest: {
             title: null | string;
             description: null | string;
@@ -11678,6 +11777,8 @@ export interface components {
             tools: null | string[];
             /** Format: uint32 */
             version: number;
+            llm?: null | components["schemas"]["AgentLlmChoiceDto"];
+            useProjectDefault?: null | boolean;
         };
         /** @description FR-454: replace an artefact template's fields; the key is the route's. */
         UpdatePackArtifactTemplateRequest: {
@@ -23841,6 +23942,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     UpdateNotificationSettings: {
@@ -25522,7 +25632,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description PHASE_PRECONDITION_FAILED (details lists every unmet condition), GATE_PENDING, WRONG_PHASE (already in release) or CONFLICT. */
+            /** @description PHASE_PRECONDITION_FAILED (details lists every unmet condition), GATE_PENDING, WRONG_PHASE (already in release), CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the entered stage's agent can't run; agents names it). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25655,7 +25765,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED (escalation rollback) or CONFLICT. */
+            /** @description GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED (escalation rollback), CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (an agent the decision starts can't run; agents names them). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25738,7 +25848,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description GATE_NOT_PENDING or CONFLICT. */
+            /** @description GATE_NOT_PENDING, CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the agent that re-runs can't run). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26310,7 +26420,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description ARTIFACT_NOT_DRAFT (rejected, superseded, invalidated or corrupted, or created after the version the project was rolled back to), ARTIFACT_LOCKED or CONFLICT. STACK_PROFILE_INCOMPLETE: a stack_profile with unresolved layers (details: the layers); WRONG_PHASE: a stack_profile outside analysis. */
+            /** @description ARTIFACT_NOT_DRAFT (rejected, superseded, invalidated or corrupted, or created after the version the project was rolled back to), ARTIFACT_LOCKED or CONFLICT. STACK_PROFILE_INCOMPLETE: a stack_profile with unresolved layers (details: the layers); WRONG_PHASE: a stack_profile outside analysis. FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE: an optimization_plan whose execution agents can't run. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26382,7 +26492,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description ARTIFACT_NOT_DRAFT, ARTIFACT_LOCKED or CONFLICT. */
+            /** @description ARTIFACT_NOT_DRAFT, ARTIFACT_LOCKED, CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the agent that re-runs can't run). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26626,7 +26736,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description WRONG_PHASE (not in refinement), BUDGET_EXCEEDED (token budget used up), REFINEMENT_IN_PROGRESS (a round is queued or running) or CONFLICT (a concurrent start). */
+            /** @description WRONG_PHASE (not in refinement), BUDGET_EXCEEDED (token budget used up), REFINEMENT_IN_PROGRESS (a round is queued or running), CONFLICT (a concurrent start), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (agents names the agent and provider or model). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26735,7 +26845,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description WRONG_PHASE (not in analysis, or the version doesn't infer its stack), BUDGET_EXCEEDED (token budget used up), INVALID_STATE (the Stack Analyst is queued or running) or CONFLICT (a concurrent start). */
+            /** @description WRONG_PHASE (not in analysis, or the version doesn't infer its stack), BUDGET_EXCEEDED (token budget used up), INVALID_STATE (the Stack Analyst is queued or running), CONFLICT (a concurrent start), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26956,7 +27066,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description PHASE_PRECONDITION_FAILED (not in execution, no locked plan, or nothing runnable), BUDGET_EXCEEDED (token budget used up) or CONFLICT (a concurrent change). */
+            /** @description PHASE_PRECONDITION_FAILED (not in execution, no locked plan, or nothing runnable), BUDGET_EXCEEDED (token budget used up), CONFLICT (a concurrent change), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -27072,7 +27182,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description PHASE_PRECONDITION_FAILED (not in execution), BUDGET_EXCEEDED (token budget used up) or CONFLICT (a concurrent change). */
+            /** @description PHASE_PRECONDITION_FAILED (not in execution), BUDGET_EXCEEDED (token budget used up), CONFLICT (a concurrent change), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -27347,7 +27457,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description WRONG_PHASE (the project isn't in the review phase), REVIEW_IN_PROGRESS (a review job is already queued or running) or CONFLICT (a concurrent change). */
+            /** @description WRONG_PHASE (the project isn't in the review phase), REVIEW_IN_PROGRESS (a review job is already queued or running), CONFLICT (a concurrent change), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28072,7 +28182,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description VERSION_IN_PROGRESS, RELEASE_NOT_MERGED (the latest release is awaiting merge), NOT_RELEASED, VERSION_NOT_GREATER (not above the released version), TAG_EXISTS (the tag is already in the repository) or CONFLICT. */
+            /** @description VERSION_IN_PROGRESS, RELEASE_NOT_MERGED (the latest release is awaiting merge), NOT_RELEASED, VERSION_NOT_GREATER (not above the released version), TAG_EXISTS (the tag is already in the repository), CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (an agent's own provider has no usable connection, or its model is retired). */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { checkRootDirectory, checkVercelProjectName } from '../deployments/vercel-project-rules'
 import { checkNewVersion, DEFAULT_INITIAL_VERSION, normalizeVersion } from '../versions/semver'
-import { approvalModes, type agentKeys } from './labels'
+import { agentKeys, agentLabels, approvalModes } from './labels'
 import { llmProviderValues } from './llm-provider-labels'
 import { hostFieldDefaults, hostFieldNames, type HostFieldName } from './wizard-host-fields'
 import { hostChecks } from './wizard-hosts'
@@ -157,6 +157,26 @@ export const wizardAgentModelFields = {
   stackAnalyst: 'llmModelStackAnalyst',
 } as const satisfies Record<(typeof agentKeys)[number], string>
 
+/** FR-607: the wizard's per-agent provider fields ('' = Use project default). */
+export const wizardAgentProviderFields = {
+  ideaRefinement: 'llmAgentProviderIdeaRefinement',
+  specGenerator: 'llmAgentProviderSpecGenerator',
+  planGenerator: 'llmAgentProviderPlanGenerator',
+  codeGenerator: 'llmAgentProviderCodeGenerator',
+  codeReview: 'llmAgentProviderCodeReview',
+  stackAnalyst: 'llmAgentProviderStackAnalyst',
+} as const satisfies Record<(typeof agentKeys)[number], string>
+
+/** FR-607: the agents' keys on the wire (`CreateProjectLlmRequest.agents`). */
+export const wizardAgentWireKeys = {
+  ideaRefinement: 'idea_refinement',
+  specGenerator: 'spec_generator',
+  planGenerator: 'plan_generator',
+  codeGenerator: 'code_generator',
+  codeReview: 'code_review',
+  stackAnalyst: 'stack_analyst',
+} as const satisfies Record<(typeof agentKeys)[number], string>
+
 const modelTooLong = `Model ids are at most ${String(limits.modelMax)} characters.`
 
 /** The wizard's fields, without the cross-field refinement (also used to check a restored session-storage draft). */
@@ -255,6 +275,12 @@ export const wizardShape = z.object({
   llmModelCodeGenerator: str,
   llmModelCodeReview: str,
   llmModelStackAnalyst: str,
+  llmAgentProviderIdeaRefinement: z.enum([...llmProviderValues, '']),
+  llmAgentProviderSpecGenerator: z.enum([...llmProviderValues, '']),
+  llmAgentProviderPlanGenerator: z.enum([...llmProviderValues, '']),
+  llmAgentProviderCodeGenerator: z.enum([...llmProviderValues, '']),
+  llmAgentProviderCodeReview: z.enum([...llmProviderValues, '']),
+  llmAgentProviderStackAnalyst: z.enum([...llmProviderValues, '']),
 })
 
 /** One loose object plus one refinement, so every field is checked together (per-step checks use RHF `trigger`). */
@@ -363,8 +389,16 @@ export const wizardSchema = wizardShape.superRefine((v, ctx) => {
   addCheck(ctx, 'llmProvider', v.llmProvider ? null : 'Choose an AI provider you can use, or add a connection for one.')
   const model = v.llmDefaultModel.trim()
   addCheck(ctx, 'llmDefaultModel', !model ? 'Choose the default model, or enter its id.' : model.length > limits.modelMax ? modelTooLong : null)
-  for (const field of Object.values(wizardAgentModelFields)) {
-    addCheck(ctx, field, v[field].trim().length > limits.modelMax ? modelTooLong : null)
+  // FR-607: an agent given a provider of its own needs a model of that provider.
+  for (const agent of agentKeys) {
+    const field = wizardAgentModelFields[agent]
+    const agentModel = v[field].trim()
+    const own = v[wizardAgentProviderFields[agent]] !== ''
+    addCheck(
+      ctx,
+      field,
+      own && !agentModel ? `Choose a model for ${agentLabels[agent]}.` : own && agentModel.length > limits.modelMax ? modelTooLong : null,
+    )
   }
 })
 
@@ -431,6 +465,12 @@ export const wizardDefaults: WizardValues = {
   llmModelCodeGenerator: '',
   llmModelCodeReview: '',
   llmModelStackAnalyst: '',
+  llmAgentProviderIdeaRefinement: '',
+  llmAgentProviderSpecGenerator: '',
+  llmAgentProviderPlanGenerator: '',
+  llmAgentProviderCodeGenerator: '',
+  llmAgentProviderCodeReview: '',
+  llmAgentProviderStackAnalyst: '',
 }
 
 // ---- Settings → General (FR-7) ---------------------------------------------------------------------------------

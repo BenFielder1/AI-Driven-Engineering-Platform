@@ -1,5 +1,6 @@
 import { useId, useState, type RefObject } from 'react'
 
+import { LlmRefusal, useLlmRefusal } from '../../components/shared/llm-refusal'
 import { ErrorSummary } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { ModalDialog } from '../../components/ui/modal-dialog'
@@ -61,6 +62,7 @@ export function AnalysisDecisionDialog({
   const [comment, setComment] = useState('')
   const [commentError, setCommentError] = useState<string | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
+  const llm = useLlmRefusal()
   const commentId = `${useId()}-comment`
   const c = copy[action]
   const label = `v${String(version)}`
@@ -77,6 +79,7 @@ export function AnalysisDecisionDialog({
       return
     }
     setCommentError(null)
+    llm.clear()
     decide.mutate(
       { action: action === 'reject' ? 'reject' : 'approve', artifactId, comment: text || null, generalist: action === 'generalist' },
       {
@@ -84,6 +87,10 @@ export function AnalysisDecisionDialog({
           onDecided(action, artifact)
         },
         onError: (error) => {
+          // FR-610: approving starts the next agents, which may be refused for their LLM.
+          if (llm.take(error)) {
+            return
+          }
           setServerError(
             isApiError(error, 'VALIDATION') && Object.keys(error.fieldErrors).length > 0
               ? Object.values(error.fieldErrors).flat().join(' ')
@@ -112,6 +119,12 @@ export function AnalysisDecisionDialog({
           submit()
         }}
       >
+        <LlmRefusal
+          error={llm.refusal}
+          project={{ id: project.id, kind: 'build' }}
+          title={`We couldn't ${action === 'reject' ? 'reject' : 'approve'} the profile`}
+          did="Your decision wasn’t recorded."
+        />
         <ErrorSummary
           title={`We couldn't ${action === 'reject' ? 'reject' : 'approve'} the profile`}
           errors={[

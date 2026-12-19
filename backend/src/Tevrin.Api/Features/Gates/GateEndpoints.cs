@@ -42,7 +42,7 @@ public static class GateEndpoints
                 (StatusCodes.Status400BadRequest, "VALIDATION, INVALID_DECISION, or INVALID_TARGET_VERSION (escalation rollback)."),
                 (StatusCodes.Status403Forbidden, "FORBIDDEN: only Owners decide gates."),
                 (StatusCodes.Status404NotFound, "NOT_FOUND: the project or gate."),
-                (StatusCodes.Status409Conflict, "GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED (escalation rollback) or CONFLICT."),
+                (StatusCodes.Status409Conflict, "GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED (escalation rollback), CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (an agent the decision starts can't run; agents names them)."),
                 (StatusCodes.Status429TooManyRequests, "RATE_LIMITED: escalation rollback within a minute of the last rollback; see Retry-After."))
             .WithRetryAfterOn429();
 
@@ -58,7 +58,7 @@ public static class GateEndpoints
                 (StatusCodes.Status400BadRequest, "VALIDATION or INVALID_DECISION."),
                 (StatusCodes.Status403Forbidden, "FORBIDDEN: only Owners decide gates."),
                 (StatusCodes.Status404NotFound, "NOT_FOUND: the project or gate."),
-                (StatusCodes.Status409Conflict, "GATE_NOT_PENDING or CONFLICT."));
+                (StatusCodes.Status409Conflict, "GATE_NOT_PENDING, CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the agent that re-runs can't run)."));
 
         return app;
     }

@@ -72,16 +72,27 @@ public sealed record PackSnapshot(string Json, string ContentHash)
         }
     }
 
-    private static Obj Agent(UserPackAgent a) => new()
+    private static Obj Agent(UserPackAgent a)
     {
-        ["key"] = a.Key,
-        ["title"] = a.Title,
-        ["description"] = a.Description,
-        ["prompt"] = a.Prompt,
-        ["promptVersion"] = a.PromptVersion,
-        ["model"] = a.Model,
-        ["tools"] = a.Tools.Select(t => (object?)t).ToList(),
-    };
+        var obj = new Obj
+        {
+            ["key"] = a.Key,
+            ["title"] = a.Title,
+            ["description"] = a.Description,
+            ["prompt"] = a.Prompt,
+            ["promptVersion"] = a.PromptVersion,
+            ["model"] = a.Model,
+            ["tools"] = a.Tools.Select(t => (object?)t).ToList(),
+        };
+
+        // FR-609: only when set, so a pack whose agents have no provider choice keeps its content hash.
+        if (a.Provider is { } provider)
+        {
+            obj["provider"] = Common.EnumStrings.ToWire(provider);
+        }
+
+        return obj;
+    }
 
     private static Obj Artifact(UserPackArtifactTemplate a) => new()
     {

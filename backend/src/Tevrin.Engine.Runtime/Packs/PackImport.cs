@@ -6,7 +6,11 @@ namespace Tevrin.Engine.Runtime.Packs;
 /// <summary>FR-453: an agent read from <c>agents/&lt;key&gt;.md</c>. <see cref="PromptVersion"/> is the front matter's
 /// <c>prompt_version</c>, or <c>null</c>.</summary>
 public sealed record ImportedAgent(
-    string Path, string Key, string Title, string Description, string Prompt, int? PromptVersion, string? Model, IReadOnlyList<string> Tools);
+    string Path, string Key, string Title, string Description, string Prompt, int? PromptVersion, string? Model, IReadOnlyList<string> Tools)
+{
+    /// <summary>FR-609 (1.1.0): the front matter's <c>provider</c> (with <see cref="Model"/>), or <c>null</c>.</summary>
+    public Tevrin.Engine.Domain.Entities.LlmProvider? Provider { get; init; }
+}
 
 /// <summary>FR-454: a template's settings from the manifest's <c>artifacts:</c> entry.</summary>
 public sealed record ImportedTemplateMeta(

@@ -6,6 +6,7 @@ import { Alert } from '../../components/ui/alert'
 import { Badge, type BadgeTone } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
+import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
 import { errorMessage } from '../../lib/errors'
 import { useDocumentTitle } from '../../lib/use-document-title'
 import {
@@ -469,8 +470,9 @@ export function ReviewPage({
           <Alert tone="info">You can follow reviews here. Only Contributors and Owners can run one.</Alert>
         )}
         <div role="alert" aria-live="assertive">
-          {startError !== null && <Alert tone="error" title={errorMessage(startError, 'startReview')} />}
+          {startError !== null && !isLlmRefusal(startError) && <Alert tone="error" title={errorMessage(startError, 'startReview')} />}
         </div>
+        <LlmRefusal error={startError} project={{ id: project.id, kind: 'build' }} title="We couldn't start the review" />
 
         {!readOnly && (
           <section

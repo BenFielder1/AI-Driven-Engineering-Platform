@@ -94,7 +94,13 @@ public static class DependencyInjection
         services.TryAddSingleton<IStackCatalogSource>(EmbeddedStackCatalogSource.Shipped);
         services.TryAddSingleton<IStackCatalog, StackCatalogProvider>();
         services.AddHostedService<StackCatalogStartup>();
-        services.AddScoped<ILlmResolver, LlmResolver>();
+        services.AddLlmModelListCache(); // FR-609: rule 3 reads a bound key's cached models list
+        services.AddScoped<LlmResolver>();
+        services.AddScoped<ILlmResolver>(sp => sp.GetRequiredService<LlmResolver>());
+
+        // FR-610 (1.1.0): run starts are checked for agents without a usable connection or with a retired model.
+        services.AddScoped<ILlmStartCheck>(sp => sp.GetRequiredService<LlmResolver>());
+        services.AddScoped<IBuildLlmStartCheck>(sp => sp.GetRequiredService<LlmResolver>());
         services.AddScoped<ILlmKeyValidator, LlmKeyValidator>();
         services.AddScoped<ILlmModelLister, LlmModelLister>();
 

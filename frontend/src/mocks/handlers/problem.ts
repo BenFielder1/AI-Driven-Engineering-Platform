@@ -20,6 +20,8 @@ export function problem(
     unverifiableScopes?: string[]
     /** PLATFORM_* extension (FR-144): the platform id for the copy's {platform}. */
     platform?: string
+    /** PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE extension (FR-610): the agents the refusal names. */
+    agents?: Schemas['HttpValidationProblemDetails']['agents']
     headers?: Record<string, string>
   } = {},
 ): Response {
@@ -37,6 +39,7 @@ export function problem(
       ...(init.violations ? { violations: init.violations } : {}),
       ...(init.unverifiableScopes ? { unverifiableScopes: init.unverifiableScopes } : {}),
       ...(init.platform ? { platform: init.platform } : {}),
+      ...(init.agents ? { agents: init.agents } : {}),
     },
     { status, headers: { 'Content-Type': 'application/problem+json', ...init.headers } },
   )

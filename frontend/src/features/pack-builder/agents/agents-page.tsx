@@ -22,7 +22,7 @@ export function AgentsPage() {
       itemTo={engineRoutes.agent}
       emptyDescription="An agent is a prompt a pipeline stage runs. Create one, or upload an agent file."
       upload={upload}
-      meta={(agent) => `prompt version ${String(agent.promptVersion)}${agent.model ? ` · ${agent.model}` : ''}`}
+      meta={(agent) => `prompt version ${String(agent.promptVersion)}${agent.llm ? ` · ${agent.llm.model}` : agent.model ? ` · ${agent.model}` : ''}`}
       renderItems={(agents) => <AgentRoleCards agents={agents} />}
       renderCreate={() => <AgentEditor item={undefined} editable onReload={() => Promise.resolve()} reloading={false} />}
     />

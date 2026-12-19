@@ -123,6 +123,8 @@ export const fixtures = {
     model: null,
     tools: [],
     usedBy: [],
+    llm: null,
+    llmWarning: null,
     version: nextVersion(),
     ...overrides,
   }),

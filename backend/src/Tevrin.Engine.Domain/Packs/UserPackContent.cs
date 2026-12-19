@@ -60,7 +60,13 @@ public sealed record UserPackAgent(
     string Prompt,
     int PromptVersion,
     string? Model,
-    IReadOnlyList<string> Tools);
+    IReadOnlyList<string> Tools)
+{
+    /// <summary>FR-609 (1.1.0): the provider of the agent's LLM choice (with <see cref="Model"/>), or <c>null</c>: the
+    /// project default, or (a model saved before 1.1.0) the catalog's provider of <see cref="Model"/>. Written to the
+    /// snapshot and definitions only when set, so existing hashes don't change.</summary>
+    public Entities.LlmProvider? Provider { get; init; }
+}
 
 /// <summary>FR-454: an artefact template's format. <see cref="Text"/> is new in 1.0.0 (the engine's own artefacts are
 /// <c>json</c> or <c>markdown</c>).</summary>

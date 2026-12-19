@@ -66,14 +66,14 @@ public static partial class PipelineRunEndpoints
             .Produces<IReadOnlyList<PipelineGateDto>>();
 
         runs.MapPost("/gates/{gateId:guid}/approve", ApproveGate).WithName("ApprovePipelineRunGate")
-            .WithSummary("FR-301: approve a pending gate of the run, exactly as the project gate endpoint (same rules, errors, follow-ups and audit). 403 FORBIDDEN, 409 GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED, CONFLICT or DEFINITION_UNAVAILABLE, 400 VALIDATION, INVALID_DECISION or INVALID_TARGET_VERSION, 429 RATE_LIMITED.")
+            .WithSummary("FR-301: approve a pending gate of the run, exactly as the project gate endpoint (same rules, errors, follow-ups and audit). 403 FORBIDDEN, 409 GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION, INVALID_DECISION or INVALID_TARGET_VERSION, 429 RATE_LIMITED.")
             .Produces<PipelineGateDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
         runs.MapPost("/gates/{gateId:guid}/reject", RejectGate).WithName("RejectPipelineRunGate")
-            .WithSummary("FR-301: reject a pending gate of the run, exactly as the project gate endpoint. 403 FORBIDDEN, 409 GATE_NOT_PENDING, CONFLICT or DEFINITION_UNAVAILABLE, 400 VALIDATION or INVALID_DECISION.")
+            .WithSummary("FR-301: reject a pending gate of the run, exactly as the project gate endpoint. 403 FORBIDDEN, 409 GATE_NOT_PENDING, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION or INVALID_DECISION.")
             .Produces<PipelineGateDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)

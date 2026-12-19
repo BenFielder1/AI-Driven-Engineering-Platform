@@ -72,8 +72,14 @@ export interface StoredProject extends Omit<
   /** Tags that already exist in the repository: starting a version whose tag is here answers TAG_EXISTS (FR-61). */
   repoTags?: string[]
   git: GitSettings
-  /** `canBind` is per caller (derived from the role); `binding` is set by mocks/handlers/connections.ts. */
-  llm: Omit<LlmSettings, 'providers' | 'canBind'>
+  /**
+   * `canBind` is per caller (derived from the role); `binding` (the default provider's) is set by
+   * mocks/handlers/connections.ts. FR-607: `agents` holds the agents' own choices and `otherBindings` the connection
+   * bound for each other provider; `agentKeys` and `connections` are derived (mocks/handlers/project-llm.ts).
+   */
+  llm: Omit<LlmSettings, 'providers' | 'canBind' | 'agentKeys' | 'connections'> & {
+    otherBindings?: Partial<Record<Schemas['LlmProvider'], Schemas['LlmBindingDto']>>
+  }
   channels: StoredChannel[]
   /** `pendingGates` on /state is derived from `gates`. */
   state: Pick<State, 'artifacts' | 'execution' | 'review'>

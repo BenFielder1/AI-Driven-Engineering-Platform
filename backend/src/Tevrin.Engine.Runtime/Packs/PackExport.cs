@@ -156,6 +156,12 @@ public static class PackExport
             yaml.Append("model: ").Append(PackYaml.Quote(agent.Model)).Append('\n');
         }
 
+        if (agent.Provider is { } provider)
+        {
+            // FR-609: only when set, so an export of a pack without provider choices is unchanged.
+            yaml.Append("provider: ").Append(PackYaml.Quote(Tevrin.Engine.Domain.Common.EnumStrings.ToWire(provider))).Append('\n');
+        }
+
         return yaml
             .Append("tools: [").Append(string.Join(", ", agent.Tools.Select(PackYaml.Quote))).Append("]\n")
             .Append(CultureInfo.InvariantCulture, $"prompt_version: {agent.PromptVersion}\n")

@@ -11,19 +11,21 @@ namespace Tevrin.UnitTests.Agents;
 /// <summary>FR-22, FR-23, FR-25, FR-26: model choice, cost, failure classification, run identity and the token budget.</summary>
 public class AgentRunRulesTests
 {
-    [Fact]
-    public void FR22_The_agents_own_model_wins_over_the_default_model()
-    {
-        var models = new Dictionary<string, string> { ["idea_refinement"] = "claude-sonnet-5-5" };
+    private static bool Connected(LlmProvider provider) => true;
 
-        Assert.Equal(new LlmChoice(LlmProvider.Anthropic, "claude-sonnet-5-5"), AgentModelRules.ChooseModel(SdlcAgents.IdeaRefinement, LlmProvider.Anthropic, "claude-opus-5-5", models));
-        Assert.Equal(new LlmChoice(LlmProvider.Anthropic, "claude-opus-5-5"), AgentModelRules.ChooseModel(SdlcAgents.SpecGenerator, LlmProvider.Anthropic, "claude-opus-5-5", models));
+    [Fact]
+    public void FR22_FR607_The_agents_own_choice_wins_over_the_default_model()
+    {
+        var choices = new Dictionary<string, LlmChoice> { ["idea_refinement"] = new(LlmProvider.Anthropic, "claude-sonnet-5-5") };
+
+        Assert.Equal(new LlmChoice(LlmProvider.Anthropic, "claude-sonnet-5-5"), AgentModelRules.Resolve(SdlcAgents.IdeaRefinement, LlmProvider.Anthropic, "claude-opus-5-5", choices, Connected).Choice);
+        Assert.Equal(new LlmChoice(LlmProvider.Anthropic, "claude-opus-5-5"), AgentModelRules.Resolve(SdlcAgents.SpecGenerator, LlmProvider.Anthropic, "claude-opus-5-5", choices, Connected).Choice);
     }
 
     [Fact]
     public void FR22_Ollama_example_uses_the_projects_model()
     {
-        var choice = AgentModelRules.ChooseModel(SdlcAgents.CodeGenerator, LlmProvider.Ollama, "qwen2.5-coder", new Dictionary<string, string>());
+        var choice = AgentModelRules.Resolve(SdlcAgents.CodeGenerator, LlmProvider.Ollama, "qwen2.5-coder", new Dictionary<string, LlmChoice>(), Connected).Choice;
 
         Assert.Equal(new LlmChoice(LlmProvider.Ollama, "qwen2.5-coder"), choice);
     }
@@ -31,10 +33,10 @@ public class AgentRunRulesTests
     [Fact]
     public void FR22_A_blank_agent_model_falls_back_to_the_default()
     {
-        var models = new Dictionary<string, string> { ["code_review"] = "  " };
+        var choices = new Dictionary<string, LlmChoice> { ["code_review"] = new(LlmProvider.Fake, "  ") };
 
-        Assert.Equal("fake-1", AgentModelRules.ChooseModel(SdlcAgents.CodeReview, LlmProvider.Fake, " fake-1 ", models).Model);
-        Assert.Equal("fake-1", AgentModelRules.ChooseModel(SdlcAgents.CodeReview, LlmProvider.Fake, "fake-1", null).Model);
+        Assert.Equal("fake-1", AgentModelRules.Resolve(SdlcAgents.CodeReview, LlmProvider.Fake, " fake-1 ", choices, Connected).Choice.Model);
+        Assert.Equal("fake-1", AgentModelRules.Resolve(SdlcAgents.CodeReview, LlmProvider.Fake, "fake-1", null, Connected).Choice.Model);
     }
 
     [Theory]

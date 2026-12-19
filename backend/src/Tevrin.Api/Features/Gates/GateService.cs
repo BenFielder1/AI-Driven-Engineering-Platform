@@ -34,9 +34,13 @@ public sealed partial class GateService(
     WorkingCopyPreparer workingCopies,
     BuildChecks.BuildCheckService buildChecks,
     SdlcLifecycle lifecycle,
+    Infrastructure.Agents.IBuildLlmStartCheck llm,
     TimeProvider time,
     ILogger<GateService> logger)
 {
+    /// <summary>FR-610: the agents a review cycle or a continued execution starts (the build fixer uses the review choice).</summary>
+    private static readonly string[] ExecutionAgents = [SdlcAgents.CodeGenerator, SdlcAgents.CodeReview];
+
     public async Task<Result<ApprovalGate>> ApproveAsync(Guid projectId, Guid gateId, DecideGateRequest request, Guid reviewerId, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -68,6 +72,21 @@ public sealed partial class GateService(
 
         var run = pinned.Value;
         var state = run.State;
+
+        // FR-610: a decision that starts agents is refused (409, nothing written) when one of them can't run: entering a
+        // stage that queues an agent (spec, plan, review), or another review cycle / continued execution.
+        IReadOnlyList<string> starts = resolution.FollowUp switch
+        {
+            GateFollowUp.ApplyTransition when SdlcStages.GuardedEntry(run.Definition, gate.Type) is { } entering =>
+                Domain.Agents.AgentModelRules.AgentsEntering(run.Definition, entering),
+            GateFollowUp.StartReviewCycle => ExecutionAgents,
+            _ => [],
+        };
+        if (starts.Count > 0 && await llm.CheckBuildAsync(project.Id, starts, cancellationToken) is { } llmRefused)
+        {
+            return Result.Failure<ApprovalGate>(llmRefused);
+        }
+
         Decide(gate, resolution.NewStatus, resolution.Decision, resolution.TargetVersion, reviewerId, comment, now);
         project.UpdatedAt = now;
 
@@ -295,6 +314,14 @@ public sealed partial class GateService(
         }
 
         var resolution = resolved.Value;
+
+        // FR-610: the producer re-runs, so it must be able to run (409 before anything is written).
+        if (resolution.FollowUp == GateFollowUp.RerunAgent && resolution.RerunAgent is { } rerun
+            && await llm.CheckBuildAsync(project.Id, [rerun], cancellationToken) is { } llmRefused)
+        {
+            return Result.Failure<ApprovalGate>(llmRefused);
+        }
+
         var now = time.GetUtcNow();
         var comment = Clean(request.Comment);
         Decide(gate, resolution.NewStatus, null, null, reviewerId, comment, now);

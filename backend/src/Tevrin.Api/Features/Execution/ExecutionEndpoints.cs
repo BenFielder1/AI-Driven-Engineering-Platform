@@ -112,7 +112,7 @@ public static class ExecutionEndpoints
         group.MapPost("/start", StartExecution)
             .WithName("StartExecution")
             .WithSummary("Start execution (Contributor or Owner): prepares the working copy and project branch if needed, clears the pause flag and queues the next runnable step of the current plan (FR-31, FR-35). Returns 202 with the execution state; progress arrives over the live channel. 409 PHASE_PRECONDITION_FAILED, BUDGET_EXCEEDED, CONFLICT.")
-            .WithExecutionControlResponses("PHASE_PRECONDITION_FAILED (not in execution, no locked plan, or nothing runnable), BUDGET_EXCEEDED (token budget used up) or CONFLICT (a concurrent change).");
+            .WithExecutionControlResponses("PHASE_PRECONDITION_FAILED (not in execution, no locked plan, or nothing runnable), BUDGET_EXCEEDED (token budget used up), CONFLICT (a concurrent change), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE.");
 
         group.MapPost("/pause", PauseExecution)
             .WithName("PauseExecution")
@@ -122,7 +122,7 @@ public static class ExecutionEndpoints
         group.MapPost("/resume", ResumeExecution)
             .WithName("ResumeExecution")
             .WithSummary("Resume paused execution (Contributor or Owner): clears the pause flag and queues the next runnable step (FR-37). Returns 202 with the execution state.")
-            .WithExecutionControlResponses("PHASE_PRECONDITION_FAILED (not in execution), BUDGET_EXCEEDED (token budget used up) or CONFLICT (a concurrent change).");
+            .WithExecutionControlResponses("PHASE_PRECONDITION_FAILED (not in execution), BUDGET_EXCEEDED (token budget used up), CONFLICT (a concurrent change), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE.");
 
         return app;
     }
@@ -247,16 +247,23 @@ public static class ExecutionEndpoints
             (StatusCodes.Status409Conflict, conflicts));
 
     private static Task<Results<Accepted<ExecutionStateDto>, ProblemHttpResult, StatusCodeHttpResult>> StartExecution(
-        Guid id, IProjectAccess access, ICurrentUser currentUser, ExecutionService execution, CancellationToken cancellationToken) =>
-        ControlAsync(id, access, (actor, ct) => execution.StartAsync(id, actor, ct), currentUser, cancellationToken);
+        Guid id, IProjectAccess access, ICurrentUser currentUser, ExecutionService execution, Infrastructure.Agents.IBuildLlmStartCheck llm, CancellationToken cancellationToken) =>
+        ControlAsync(id, access, (actor, ct) => CheckedAsync(llm, id, () => execution.StartAsync(id, actor, ct), ct), currentUser, cancellationToken);
+
+    /// <summary>FR-610: <paramref name="start"/> once the code generator and the code reviewer (and build fixer) can run.</summary>
+    private static async Task<Result<ExecutionStateDto>> CheckedAsync(
+        Infrastructure.Agents.IBuildLlmStartCheck llm, Guid id, Func<Task<Result<ExecutionStateDto>>> start, CancellationToken cancellationToken) =>
+        await llm.CheckBuildAsync(id, [Domain.Sdlc.SdlcAgents.CodeGenerator, Domain.Sdlc.SdlcAgents.CodeReview], cancellationToken) is { } refused
+            ? Result.Failure<ExecutionStateDto>(refused)
+            : await start();
 
     private static Task<Results<Accepted<ExecutionStateDto>, ProblemHttpResult, StatusCodeHttpResult>> PauseExecution(
         Guid id, IProjectAccess access, ICurrentUser currentUser, ExecutionService execution, CancellationToken cancellationToken) =>
         ControlAsync(id, access, (actor, ct) => execution.PauseAsync(id, actor, ct), currentUser, cancellationToken);
 
     private static Task<Results<Accepted<ExecutionStateDto>, ProblemHttpResult, StatusCodeHttpResult>> ResumeExecution(
-        Guid id, IProjectAccess access, ICurrentUser currentUser, ExecutionService execution, CancellationToken cancellationToken) =>
-        ControlAsync(id, access, (actor, ct) => execution.ResumeAsync(id, actor, ct), currentUser, cancellationToken);
+        Guid id, IProjectAccess access, ICurrentUser currentUser, ExecutionService execution, Infrastructure.Agents.IBuildLlmStartCheck llm, CancellationToken cancellationToken) =>
+        ControlAsync(id, access, (actor, ct) => CheckedAsync(llm, id, () => execution.ResumeAsync(id, actor, ct), ct), currentUser, cancellationToken);
 
     /// <summary>Writers only (§2 ControlExecution); the service decides and writes; 202 with the runner's state.</summary>
     private static async Task<Results<Accepted<ExecutionStateDto>, ProblemHttpResult, StatusCodeHttpResult>> ControlAsync(

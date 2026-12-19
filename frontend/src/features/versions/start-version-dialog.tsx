@@ -3,6 +3,7 @@ import { useId, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
+import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
 import { ErrorSummary } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { fieldErrorSummary } from '../../components/ui/form-errors'
@@ -65,6 +66,8 @@ export function StartVersionDialog({
 }) {
   const start = useStartReleaseVersion(projectId)
   const [serverError, setServerError] = useState<string | null>(null)
+  /** FR-610: a start refused for an agent's provider or model, listed with links to fix it. */
+  const [refusal, setRefusal] = useState<unknown>(null)
   const base = useId()
   const ids = { version: `${base}-version`, request: `${base}-request` }
   const existing = useMemo(() => versions.map((v) => v.version), [versions])
@@ -104,6 +107,7 @@ export function StartVersionDialog({
 
   const onSubmit = handleSubmit((values) => {
     setServerError(null)
+    setRefusal(null)
     start.mutate(
       {
         version: normalizeVersion(values.version) ?? values.version.trim(),
@@ -117,6 +121,10 @@ export function StartVersionDialog({
           onStarted(result.releaseVersion)
         },
         onError: (error) => {
+          if (isLlmRefusal(error)) {
+            setRefusal(error)
+            return
+          }
           const code = versionCodes.find((c) => isApiError(error, c))
           if (code) {
             setError('version', { type: 'server', message: messageFor(code, 'startVersion') })
@@ -165,6 +173,7 @@ export function StartVersionDialog({
           title="We couldn't start the version"
           errors={[...(serverError ? [{ message: serverError }] : []), ...(isSubmitted ? fieldErrorSummary(errors, ids) : [])]}
         />
+        <LlmRefusal error={refusal} project={{ id: projectId, kind: 'build' }} title="We couldn't start the version" />
         <TextField
           id={ids.version}
           label="New version"

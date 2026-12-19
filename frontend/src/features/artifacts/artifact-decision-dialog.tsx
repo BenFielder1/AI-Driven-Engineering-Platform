@@ -3,6 +3,7 @@ import { useState, type RefObject } from 'react'
 import { useForm } from 'react-hook-form'
 import type { z } from 'zod'
 
+import { LlmRefusal, useLlmRefusal } from '../../components/shared/llm-refusal'
 import { Alert, ErrorSummary } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { ModalDialog } from '../../components/ui/modal-dialog'
@@ -58,6 +59,7 @@ export function ArtifactDecisionDialog({
   const reject = useRejectArtifact(projectId)
   const mutation = action === 'approve' ? approve : reject
   const [serverError, setServerError] = useState<string | null>(null)
+  const llm = useLlmRefusal()
   const label = artifactTypeLabels[artifact.type].toLowerCase()
   const version = `v${String(artifact.version)}`
   const agent = isAgentAuthored(artifact.author)
@@ -73,6 +75,7 @@ export function ArtifactDecisionDialog({
 
   const onSubmit = handleSubmit(async ({ comment }) => {
     setServerError(null)
+    llm.clear()
     if (checkSources && sources.data === undefined) {
       // Not loaded yet: don't approve past a warning that hasn't had the chance to show. If it's behind, it shows now.
       const latest = await sources.refetch()
@@ -87,6 +90,10 @@ export function ArtifactDecisionDialog({
           onDecided(action, decided)
         },
         onError: (error) => {
+          // FR-610: a decision that starts an agent may be refused for its LLM.
+          if (llm.take(error)) {
+            return
+          }
           const unmatched = applyFieldErrors(error, setError, ['comment'])
           setServerError(
             unmatched.length > 0
@@ -117,6 +124,7 @@ export function ArtifactDecisionDialog({
       onClose={onClose}
     >
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
+        <LlmRefusal error={llm.refusal} project={{ id: projectId, kind: 'build' }} title={`We couldn't ${action} this version`} did="Your decision wasn’t recorded." />
         <ErrorSummary
           title={`We couldn't ${action} this version`}
           errors={[

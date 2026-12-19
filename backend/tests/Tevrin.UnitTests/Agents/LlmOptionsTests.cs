@@ -221,37 +221,16 @@ public sealed class LlmOptionsTests
     }
 
     [Fact]
-    public void FR274_Models_per_agent_still_bind_by_the_0_6_1_enum_member_names()
+    public void FR606_Configured_per_agent_models_are_gone_an_old_value_is_ignored_and_doesnt_fail_startup()
     {
-        // appsettings.json, Railway and secrets.env.example name agents by the 0.6.1 AgentKind member (PascalCase,
-        // e.g. Llm__Providers__Anthropic__Models__StackAnalyst); the enum binding also took any case and the wire value.
-        using var services = Services(With(
-            ("Llm:Providers:Anthropic:Models:IdeaRefinement", "model-a"),
-            ("Llm:Providers:Anthropic:Models:StackAnalyst", "model-b"),
-            ("Llm:Providers:Anthropic:Models:codereview", "model-c"),
-            ("Llm:Providers:Anthropic:Models:build_fix", "model-d")));
-
-        var models = services.GetRequiredService<ILlmProviderCatalog>().DefaultAgentModels(LlmProvider.Anthropic);
-
-        Assert.Equal(
-            new Dictionary<string, string>
-            {
-                [SdlcAgents.IdeaRefinement] = "model-a",
-                [SdlcAgents.StackAnalyst] = "model-b",
-                [SdlcAgents.CodeReview] = "model-c",
-                [SdlcAgents.BuildFix] = "model-d",
-            },
-            models);
-    }
-
-    [Fact]
-    public void FR274_An_unknown_agent_name_still_fails_startup_and_lists_the_member_names()
-    {
-        var failures = Failures(With(("Llm:Providers:Anthropic:Models:Reviewer", "claude-opus-5-5")));
-
-        Assert.Contains(
-            "Llm:Providers:Anthropic:Models:Reviewer is not an agent (IdeaRefinement, SpecGenerator, PlanGenerator, CodeGenerator, CodeReview, RepositoryAnalyst, StackAnalyst, BuildFix).",
-            failures);
+        // 1.1.0 removes Llm:Providers:<P>:Models:<agent>: every agent follows its project's default unless a user chose
+        // another. An operator value left set (Railway, secrets.env) binds to nothing.
+        var config = With(
+            ("Llm:Providers:Anthropic:Models:IdeaRefinement", "claude-sonnet-5-5"),
+            ("Llm:Providers:Anthropic:Models:Reviewer", "claude-opus-5-5"));
+        using var services = Services(config);
+        _ = services.GetRequiredService<IOptions<LlmOptions>>().Value; // validates: no failure
+        Assert.Equal("claude-opus-5-5", services.GetRequiredService<ILlmProviderCatalog>().DefaultModel(LlmProvider.Anthropic));
     }
 
     [Theory]

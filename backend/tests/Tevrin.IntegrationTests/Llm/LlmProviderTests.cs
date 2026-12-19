@@ -211,7 +211,8 @@ public sealed class LlmProviderTests(TevrinApiFactory factory) : IDisposable
         var settings = await ProjectApi.ReadAsync<LlmSettingsDto>(await user.Client.GetAsync(new Uri($"/api/projects/{project.Id}/settings/llm", UriKind.Relative), Ct));
         Assert.Equal((LlmProvider.Anthropic, "claude-opus-5-5", true), (settings.Provider, settings.DefaultModel, settings.HasApiKey));
         Assert.Equal((connection.Id, user.User!.Id), (settings.Binding!.CredentialId, settings.Binding.BoundBy.Id));
-        Assert.Equal("claude-sonnet-5-5", settings.ModelsByAgent.IdeaRefinement); // omitted modelsByAgent: configured defaults
+        Assert.Null(settings.ModelsByAgent.IdeaRefinement); // FR-606: no configured per-agent defaults; every agent on the default
+        Assert.Empty(settings.Agents);
         var stored = await StoredAsync(app, project.Id);
         Assert.Equal((connection.Id, user.User.Id), (stored.CredentialId, stored.BoundByUserId));
     }
@@ -254,7 +255,7 @@ public sealed class LlmProviderTests(TevrinApiFactory factory) : IDisposable
 
         var stored = await StoredAsync(app, project.Id);
         Assert.Equal((LlmProvider.Ollama, "llama3.3", (Guid?)null), (stored.Provider, stored.DefaultModel, stored.CredentialId));
-        Assert.Equal(new Dictionary<string, string> { ["code_review"] = "qwen2.5-coder" }, stored.ModelsByAgent);
+        Assert.Equal(new Dictionary<string, Tevrin.Engine.Domain.Agents.LlmChoice> { ["code_review"] = new(LlmProvider.Ollama, "qwen2.5-coder") }, stored.ModelsByAgent);
     }
 
     [Fact]

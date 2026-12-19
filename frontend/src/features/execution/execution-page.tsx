@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { Alert } from '../../components/ui/alert'
+import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
 import { StatusWord } from '../../components/shared/status-badge'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
@@ -192,6 +193,7 @@ export function ExecutionPage() {
   const writer = can('startExecution')
   const control = useExecutionControl(project.id)
   const [controlError, setControlError] = useState<unknown>(null)
+  const [failedAction, setFailedAction] = useState<ExecutionAction>('start')
 
   const header = (
     <StageHeader
@@ -243,6 +245,7 @@ export function ExecutionPage() {
       },
       onError: (error) => {
         setControlError(error)
+        setFailedAction(action)
       },
     })
   }
@@ -306,7 +309,7 @@ export function ExecutionPage() {
           <Alert tone="info">You can follow execution here. Only Contributors and Owners can start, pause or resume it.</Alert>
         )}
         <div role="alert" aria-live="assertive">
-          {controlError !== null && (
+          {controlError !== null && !isLlmRefusal(controlError) && (
             <Alert tone="error" title={errorMessage(controlError, 'executionControl')}>
               {reasons.length > 0 && (
                 <ul className="mt-1 list-disc pl-5">
@@ -318,6 +321,7 @@ export function ExecutionPage() {
             </Alert>
           )}
         </div>
+        <LlmRefusal error={controlError} project={{ id: project.id, kind: 'build' }} title={`We couldn't ${failedAction} execution`} />
 
         {!readOnly && <ProgressSummary status={status} state={s} current={current} canAct={can('decideGates')} />}
 

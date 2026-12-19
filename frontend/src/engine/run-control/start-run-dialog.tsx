@@ -1,5 +1,6 @@
 import { useState, type RefObject } from 'react'
 
+import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
 import { ErrorSummary, type SummaryError } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { ModalDialog } from '../../components/ui/modal-dialog'
@@ -36,6 +37,8 @@ export function StartRunDialog({ projectId, pipelines, onClose, onStarted, fallb
   const [pipelineId, setPipelineId] = useState(pipelines[0]?.id ?? '')
   const [mode, setMode] = useState<ApprovalMode | typeof DEFAULT_MODE>(DEFAULT_MODE)
   const [summary, setSummary] = useState<SummaryError[]>([])
+  /** FR-610: a start refused for its agents' provider or model, listed with links to fix it. */
+  const [refusal, setRefusal] = useState<unknown>(null)
   const selected = pipelines.find((p) => p.id === pipelineId)
   const definition = usePipelineDefinition(selected?.id, selected?.hash)
   const start = useStartPipelineRun(projectId)
@@ -47,6 +50,7 @@ export function StartRunDialog({ projectId, pipelines, onClose, onStarted, fallb
 
   const onSubmit = async () => {
     setSummary([])
+    setRefusal(null)
     if (!definition.data) {
       return
     }
@@ -60,6 +64,10 @@ export function StartRunDialog({ projectId, pipelines, onClose, onStarted, fallb
       {
         onSuccess: onStarted,
         onError: (error) => {
+          if (isLlmRefusal(error)) {
+            setRefusal(error)
+            return
+          }
           setSummary(runControlErrors(error, 'startPipelineRun'))
         },
       },
@@ -85,6 +93,7 @@ export function StartRunDialog({ projectId, pipelines, onClose, onStarted, fallb
         className="flex flex-col gap-4"
       >
         <ErrorSummary title="We couldn't start the run" errors={summary} />
+        <LlmRefusal error={refusal} project={{ id: projectId, kind: 'engine' }} title="We couldn't start the run" />
         <SelectField
           label="Pipeline"
           value={pipelineId}

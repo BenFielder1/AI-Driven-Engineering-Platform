@@ -57,8 +57,7 @@ Server settings use Tevrin names since 0.8.0 (for example `ConnectionStrings__Te
 | `Llm:Providers:Anthropic:ApiKey` | Anthropic system key (used only with `Llm:AllowSystemKeys=true`) | none | yes |
 | `Llm:Providers:OpenAI:ApiKey` | OpenAI system key (used only with `Llm:AllowSystemKeys=true`) | none | yes |
 | `Llm:Providers:<Name>:BaseUrl` | Endpoint override (`Anthropic`, `OpenAI`, `Ollama`, `Fake`). Ollama: `Llm__Providers__Ollama__BaseUrl` | Ollama: `http://localhost:11434` (Development, no container) or `http://host.docker.internal:11434` (container) | no |
-| `Llm:Providers:<Name>:DefaultModel` | Model when an agent has no own entry | see section below | no |
-| `Llm:Providers:<Name>:Models:<Agent>` | Model per agent, e.g. `Llm__Providers__Anthropic__Models__StackAnalyst` for the 0.5.0 Stack Analyst (FR-180) | see section below | no |
+| `Llm:Providers:<Name>:DefaultModel` | The provider's default model, offered when a project is created. Every agent uses the project's default model unless a user picks another for that agent in project settings. The per-agent `Llm:Providers:<Name>:Models:<Agent>` keys were removed in 1.1.0 (FR-606); a leftover value is ignored | see `appsettings.json` | no |
 | `Llm:Pricing:<model>:InputPerMTok`, `OutputPerMTok` | USD per million tokens, for the cost of models the model catalog doesn't price (FR-605). The catalog's price on the run's date comes first; a model priced here pays the input price for cached and written tokens too. A model priced nowhere has an unknown cost (shown as "Cost unknown", never 0); Ollama and Fake models cost 0; OpenRouter runs use the cost each answer reports | none | no |
 | `GitHub:App:AppId` | Tevrin GitHub App id (FR-80). All five `GitHub:App:*` values together override the App registered from Admin → Integrations → GitHub; set none or all | none: the registered App, if any | no |
 | `GitHub:App:ClientId` | The App's client id (sign-in and connections) | none | no |

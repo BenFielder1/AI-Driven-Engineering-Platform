@@ -281,7 +281,7 @@ public sealed partial class DevSeeder
             var catalog = services.GetRequiredService<ILlmProviderCatalog>();
             llm.Provider = LlmProvider.Fake;
             llm.DefaultModel = catalog.DefaultModel(LlmProvider.Fake);
-            llm.ModelsByAgent = new Dictionary<string, string>(catalog.DefaultAgentModels(LlmProvider.Fake));
+            llm.ModelsByAgent = new Dictionary<string, Engine.Domain.Agents.LlmChoice>(); // FR-606: every agent on the default
         }
     }
 

@@ -29,6 +29,11 @@ export const llmDb = {
   modelsFailure: new Map<string, 'invalid' | 'unavailable'>(),
   /** FR-603: how many times each connection's list was asked for, by anyone (the picker keeps it an hour). */
   modelRequests: new Map<string, number>(),
+  /**
+   * FR-610: whether a start also checks the project's default provider (the API always does). Off by default because
+   * most tests start runs on an unbound Anthropic default; FR-610 tests turn it on.
+   */
+  checkDefaultProvider: false,
 }
 
 export function resetLlmDb() {
@@ -38,6 +43,7 @@ export function resetLlmDb() {
   llmDb.connectionModels = new Map()
   llmDb.modelsFailure = new Map()
   llmDb.modelRequests = new Map()
+  llmDb.checkDefaultProvider = false
 }
 
 /** FR-603: the models a connection's key lists (tests override per connection). */

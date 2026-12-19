@@ -184,7 +184,7 @@ public static class PackImportPlanner
                 ? Math.Max(next, i.PromptVersion ?? 0)
                 : old.PromptVersion;
         var model = string.IsNullOrWhiteSpace(i.Model) ? null : i.Model.Trim();
-        return new UserPackAgent(i.Key, i.Title.Trim(), i.Description.Trim(), i.Prompt, version, model, i.Tools);
+        return new UserPackAgent(i.Key, i.Title.Trim(), i.Description.Trim(), i.Prompt, version, model, i.Tools) { Provider = model is null ? null : i.Provider };
     }
 
     private static UserPackArtifactTemplate Template(ImportedTemplate i, UserPackArtifactTemplate? old)

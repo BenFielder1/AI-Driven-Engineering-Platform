@@ -2433,6 +2433,11 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasDefaultValue(1)
                         .HasColumnName("prompt_version");
 
+                    b.Property<string>("Provider")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("provider");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -3418,6 +3423,37 @@ namespace Tevrin.Infrastructure.Migrations
 
                             t.HasCheckConstraint("ck_project_git_settings_github_app_repo", "provider <> 'github_app' OR (installation_id IS NOT NULL AND repo_id IS NOT NULL AND repo_full_name IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.ProjectLlmConnection", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("provider");
+
+                    b.Property<Guid>("BoundByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bound_by_user_id");
+
+                    b.Property<Guid>("CredentialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("credential_id");
+
+                    b.HasKey("ProjectId", "Provider")
+                        .HasName("pk_project_llm_connections");
+
+                    b.HasIndex("BoundByUserId")
+                        .HasDatabaseName("ix_project_llm_connections_bound_by_user_id");
+
+                    b.HasIndex("CredentialId")
+                        .HasDatabaseName("ix_project_llm_connections_credential_id");
+
+                    b.ToTable("project_llm_connections", (string)null);
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.ProjectLlmSettings", b =>
@@ -6628,6 +6664,30 @@ namespace Tevrin.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_project_git_settings_projects_project_id");
+                });
+
+            modelBuilder.Entity("Tevrin.Domain.Entities.ProjectLlmConnection", b =>
+                {
+                    b.HasOne("Tevrin.Infrastructure.Persistence.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("BoundByUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_llm_connections_users_bound_by_user_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.LlmCredential", null)
+                        .WithMany()
+                        .HasForeignKey("CredentialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_llm_connections_llm_credentials_credential_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_project_llm_connections_projects_project_id");
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.ProjectLlmSettings", b =>

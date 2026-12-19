@@ -38,7 +38,7 @@ public static class AnalysisEndpoints
             .WithResponseDescriptions(
                 (StatusCodes.Status403Forbidden, "FORBIDDEN: Viewers can't run agents."),
                 (StatusCodes.Status404NotFound, "NOT_FOUND: the project."),
-                (StatusCodes.Status409Conflict, "WRONG_PHASE (not in analysis, or the version doesn't infer its stack), BUDGET_EXCEEDED (token budget used up), INVALID_STATE (the Stack Analyst is queued or running) or CONFLICT (a concurrent start)."));
+                (StatusCodes.Status409Conflict, "WRONG_PHASE (not in analysis, or the version doesn't infer its stack), BUDGET_EXCEEDED (token budget used up), INVALID_STATE (the Stack Analyst is queued or running), CONFLICT (a concurrent start), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE."));
 
         return app;
     }
@@ -65,12 +65,19 @@ public static class AnalysisEndpoints
         IProjectAccess access,
         ICurrentUser currentUser,
         AnalysisService analysis,
+        Infrastructure.Agents.IBuildLlmStartCheck llm,
         CancellationToken cancellationToken)
     {
         var grant = await access.CheckAsync(id, ProjectAction.RunAgents, cancellationToken);
         if (grant.IsFailure)
         {
             return ApiProblems.FromError(grant.Error!);
+        }
+
+        // FR-610: the Stack Analyst's own provider must have a usable connection, and its model mustn't be retired.
+        if (await llm.CheckBuildAsync(id, [Domain.Sdlc.SdlcAgents.StackAnalyst], cancellationToken) is { } refused)
+        {
+            return ApiProblems.FromError(refused);
         }
 
         var queued = await analysis.RunAsync(id, currentUser.Actor, cancellationToken);

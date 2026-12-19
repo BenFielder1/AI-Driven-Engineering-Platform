@@ -188,18 +188,19 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
     const advanced = within(section).getByText('Advanced: model per agent (optional)')
     expect(advanced.closest('details')).not.toHaveAttribute('open')
     await user.click(advanced)
+    // FR-607: an agent starts on Use project default; choosing a provider offers its catalog.
     const codeGen = within(section).getByRole('combobox', { name: 'Code generator' })
     expect(codeGen).toHaveValue('')
-    await user.click(codeGen)
-    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
-    expect(codeGen).toHaveValue('fake-1')
+    await user.selectOptions(codeGen, 'ollama')
+    const codeGenModel = within(section).getByRole('combobox', { name: 'Code generator model' })
+    expect(codeGenModel).toHaveValue('qwen2.5-coder')
 
     await createFromConfiguration(user)
     expect(await screen.findByRole('heading', { level: 1, name: 'Inventory tracker' })).toBeInTheDocument()
     expect(createBody()?.llm).toEqual({
       provider: 'fake',
       defaultModel: 'fake-2-preview',
-      modelsByAgent: { codeGenerator: 'fake-1' },
+      agents: { code_generator: { provider: 'ollama', model: 'qwen2.5-coder' } },
     })
   })
 
@@ -324,16 +325,49 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
   it('FR159_server_per_agent_model_errors_land_on_that_agent_field', async () => {
     server.use(
       http.post('*/api/projects', () =>
-        problem(400, 'VALIDATION', 'Invalid', { errors: { 'llm.modelsByAgent.codeGenerator': ['Unknown model id.'] } }),
+        problem(400, 'VALIDATION', 'Invalid', { errors: { 'llm.agents.code_generator.model': ['Unknown model id.'] } }),
       ),
     )
-    const { user } = await toConfiguration()
+    const { user, section: config } = await toConfiguration()
+    await user.click(within(config).getByRole('radio', { name: 'Fake (testing)' }))
+    await user.click(within(config).getByText('Advanced: model per agent (optional)'))
+    await user.selectOptions(within(config).getByRole('combobox', { name: 'Code generator' }), 'fake')
     await createFromConfiguration(user)
     expect(await stepHeading(/Step 6 of 8: Configuration/)).toBeInTheDocument()
     const section = await screen.findByRole('region', { name: 'AI model' })
-    await within(section).findByLabelText('Code generator')
+    await within(section).findByLabelText('Code generator model')
     expect(within(section).getByText('Advanced: model per agent (optional)').closest('details')).toHaveAttribute('open')
-    expect(screen.getByLabelText('Code generator')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Code generator model')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Idea refinement')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('FR607_wizard_only_keyed_providers_with_add_a_key_and_a_model_is_required', async () => {
+    const { user, section } = await toConfiguration((me) => {
+      seedCredential({ userId: me, provider: 'gemini', label: 'Gemini key', apiKey: 'gm-zzzz7777' })
+    })
+    await user.click(within(section).getByText('Advanced: model per agent (optional)'))
+    const planner = within(section).getByRole('combobox', { name: 'Plan generator' })
+    const offered = within(planner).getAllByRole('option').map((o) => o.textContent)
+    expect(offered[0]).toBe('Use project default')
+    expect(offered).toContain('Gemini')
+    expect(offered).not.toContain('OpenAI')
+    expect(within(section).getByRole('link', { name: 'Add a key' })).toHaveAttribute('href', '/settings/connections')
+
+    await user.selectOptions(planner, 'gemini')
+    const model = within(section).getByRole('combobox', { name: 'Plan generator model' })
+    expect(model).toHaveValue('gemini-4-carbon')
+    await user.clear(model)
+    await next(user)
+    expect(await screen.findAllByText('Choose a model for Plan generator.')).not.toHaveLength(0)
+    await user.type(model, 'gemini-4-neon')
+
+    await next(user)
+    await stepHeading(/Step 7 of 8: Deployment/)
+    await next(user)
+    await stepHeading(/Step 8 of 8: Review & create/)
+    expect(screen.getByText('Plan generator model').nextElementSibling).toHaveTextContent(/^Gemini · .*gemini-4-neon/)
+    await user.click(screen.getByRole('button', { name: 'Create build project' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Inventory tracker' })).toBeInTheDocument()
+    expect(createBody()?.llm?.agents).toEqual({ plan_generator: { provider: 'gemini', model: 'gemini-4-neon' } })
   })
 })

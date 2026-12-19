@@ -128,8 +128,9 @@ export function useUserPack(projectId: string) {
 }
 
 /** The pack's components of one kind, in key order. */
-export function usePackComponents<K extends ComponentKind>(projectId: string, kind: K) {
+export function usePackComponents<K extends ComponentKind>(projectId: string, kind: K, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: packKeys.list(projectId, kind),
     queryFn: () => calls.list[kind](projectId) as Promise<ComponentDto<K>[]>,
   })

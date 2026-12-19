@@ -40,7 +40,8 @@ public sealed class EngineRunControl(
     ArtifactSchemas schemas,
     JobEnqueuer jobs,
     IEnumerable<IRunSettingsProvider> settings,
-    TimeProvider time)
+    TimeProvider time,
+    Llm.ILlmStartCheck? llmCheck = null)
 {
     /// <summary>PostgreSQL's unique_violation SQLSTATE.</summary>
     private const string UniqueViolation = "23505";
@@ -171,7 +172,7 @@ public sealed class EngineRunControl(
     /// </summary>
     public async Task<Result<PipelineRun>> RetryAsync(PipelineRun run, CancellationToken cancellationToken)
     {
-        var (_, refused) = await ControllableAsync(run, cancellationToken);
+        var (definition, refused) = await ControllableAsync(run, cancellationToken);
         if (refused is not null)
         {
             return Result.Failure<PipelineRun>(refused);
@@ -191,6 +192,11 @@ public sealed class EngineRunControl(
         if (await OpenExecutionAsync(run, cancellationToken) is not { } execution)
         {
             return Result.Failure<PipelineRun>(new DomainError(EngineErrorCodes.Conflict, "The run has no stage to retry."));
+        }
+
+        if (await LlmRefusedAsync(run, definition, cancellationToken) is { } llmRefused)
+        {
+            return Result.Failure<PipelineRun>(llmRefused);
         }
 
         EngineRunMoves.QueueDriver(jobs, run, execution.Id, time.GetUtcNow(), retry: true);
@@ -252,6 +258,12 @@ public sealed class EngineRunControl(
                 anyActive: active.Count > 0,
                 groupJobQueued: active.Any(a => a?.StageExecutionId == execution.Id)))
             {
+                // FR-610: the resumed stage's agents must be able to run (409 before the input is saved).
+                if (await LlmRefusedAsync(run, definition, cancellationToken) is { } llmRefused)
+                {
+                    return Result.Failure<Artifact>(llmRefused);
+                }
+
                 EngineRunMoves.QueueDriver(jobs, run, execution.Id, now);
             }
         }
@@ -286,6 +298,12 @@ public sealed class EngineRunControl(
         {
             // FR-359, FR-360: only the waiting job runs the tool or sends the external action (once); nothing else moves.
             return await DecideMidStageAsync(run, gate, GateStatus.Approved, decision, cancellationToken);
+        }
+
+        // FR-610: the decision moves the run on (or re-runs the stage), so its agents must be able to run (409 first).
+        if (await LlmRefusedAsync(run, definition, cancellationToken) is { } llmRefused)
+        {
+            return Result.Failure<ApprovalGate>(llmRefused);
         }
 
         if (gate.Type == EngineGates.VariantSelect)
@@ -349,14 +367,21 @@ public sealed class EngineRunControl(
             return await DecideMidStageAsync(run, gate, GateStatus.Rejected, decision, cancellationToken);
         }
 
-        var now = time.GetUtcNow();
-        Decide(gate, GateStatus.Rejected, decision, now);
         var state = new RunState(run.CurrentStage, run.PackStatus, run.Checkpoint, run.Iterations);
         var stage = definition!.FindStage(run.CurrentStage);
         var cap = stage?.OnReject?.MaxIterations is { } limit ? await CapAsync(run, limit, cancellationToken) : null;
         var outcome = gate!.Type == EngineGates.Escalation || stage?.Gate?.Type != gate.Type
             ? new GateRejection.FailRun($"The {gate.Type} gate was rejected.")
             : RunDriverRules.OnGateRejected(definition, state, gate.Type, cap);
+
+        // FR-610: only a rejection that re-runs a stage starts agents (409 first); one that ends the run is never refused.
+        if (outcome is GateRejection.Reenter && await LlmRefusedAsync(run, definition, cancellationToken) is { } llmRefused)
+        {
+            return Result.Failure<ApprovalGate>(llmRefused);
+        }
+
+        var now = time.GetUtcNow();
+        Decide(gate, GateStatus.Rejected, decision, now);
         switch (outcome)
         {
             case GateRejection.Reenter reenter:
@@ -446,6 +471,10 @@ public sealed class EngineRunControl(
     }
 
     /// <summary>The run's definition when the engine may move it; else why not (host control, final, unavailable).</summary>
+    /// <summary>FR-610: the host's start check of the run's agents (<see cref="Llm.ILlmStartCheck"/>), or <c>null</c>.</summary>
+    private async Task<DomainError?> LlmRefusedAsync(PipelineRun run, PipelineDefinition? definition, CancellationToken cancellationToken) =>
+        llmCheck is null || definition is null ? null : await llmCheck.CheckAsync(run.ProjectId, definition, cancellationToken);
+
     private async Task<(PipelineDefinition? Definition, DomainError? Refused)> ControllableAsync(PipelineRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);

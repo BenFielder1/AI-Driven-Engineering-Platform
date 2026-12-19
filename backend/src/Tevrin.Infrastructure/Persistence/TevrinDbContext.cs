@@ -95,6 +95,9 @@ public sealed class TevrinDbContext(DbContextOptions<TevrinDbContext> options)
 
     public DbSet<ProjectLlmSettings> ProjectLlmSettings => Set<ProjectLlmSettings>();
 
+    /// <summary>FR-607 (1.1.0): connections for providers other than a project's default one.</summary>
+    public DbSet<ProjectLlmConnection> ProjectLlmConnections => Set<ProjectLlmConnection>();
+
     public DbSet<ProjectNotificationSettings> ProjectNotificationSettings => Set<ProjectNotificationSettings>();
 
     public DbSet<LlmCredential> LlmCredentials => Set<LlmCredential>();

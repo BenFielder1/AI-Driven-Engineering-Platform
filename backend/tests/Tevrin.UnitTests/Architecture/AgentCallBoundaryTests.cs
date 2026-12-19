@@ -12,7 +12,7 @@ namespace Tevrin.UnitTests.Architecture;
 /// CLAUDE.md rule 10, FR-320: agent (LLM) calls go through the engine runner. No <c>Tevrin.{Api,Domain,Infrastructure}</c> type takes or holds a
 /// provider (<see cref="ILlmProvider"/>, <see cref="IToolCallingLlmProvider"/>), calls one or the tool loop
 /// (<see cref="LlmToolLoop"/>), or gets a provider or key to make a call (<see cref="ILlmResolver.ProviderFor"/>,
-/// <see cref="ILlmResolver.KeyAsync"/>). Resolving which model a project uses (<see cref="ILlmResolver.ResolveAsync"/>,
+/// <see cref="ILlmResolver.KeyAsync"/>). Resolving which model a project uses (<see cref="ILlmResolver.ResolveAsync(Guid, string, CancellationToken)"/>,
 /// e.g. FR-172's source-item budget) makes no call and stays allowed. The exceptions are the provider abstraction's own implementations (the resolver and the providers) and
 /// an explicit list of the SDLC's engine hooks (<c>Hooks</c>: only the types that resolve the engine runner's provider or key). The check reads
 /// constructor parameters, fields and the IL of every method, compiler-generated closures and state machines included.

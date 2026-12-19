@@ -154,7 +154,7 @@ public static class EngineProjectMoveRunner
                 ProjectId = engine.Id,
                 Provider = llm.Provider,
                 DefaultModel = llm.DefaultModel,
-                ModelsByAgent = new Dictionary<string, string>(llm.ModelsByAgent, StringComparer.Ordinal),
+                ModelsByAgent = new Dictionary<string, Engine.Domain.Agents.LlmChoice>(StringComparer.Ordinal), // FR-608: no Build agents
                 CredentialId = llm.CredentialId,
                 BoundByUserId = llm.BoundByUserId,
             });

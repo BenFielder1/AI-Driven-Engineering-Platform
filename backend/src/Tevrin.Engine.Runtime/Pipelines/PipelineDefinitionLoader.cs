@@ -1,7 +1,6 @@
 using System.Globalization;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Gates;
-using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Engine.Runtime.Pipelines;
@@ -84,7 +83,7 @@ public static partial class PipelineDefinitionLoader
             "tool_policy",
         ];
 
-        private static readonly string[] BindingKeys = ["key", "job_type", "prompt", "inputs", "output", "tools", "validate", "on_invalid", "tool_policy"];
+        private static readonly string[] BindingKeys = ["key", "job_type", "prompt", "inputs", "output", "tools", "validate", "on_invalid", "tool_policy", "model", "provider"];
 
         public PipelineDefinition Definition(YamlMapping map)
         {
@@ -605,49 +604,6 @@ public static partial class PipelineDefinitionLoader
 
             return new VariantsDefinition(obj.Int("count") ?? 0, agent);
         }
-
-        private AgentStageDefinition? Agent(Obj stage)
-        {
-            if (stage.Mapping("agent") is not { } agent)
-            {
-                return null;
-            }
-
-            var obj = Object(agent.Map, agent.Path, ["key", "prompt", "model", "tools", "job_type"]);
-            return new AgentStageDefinition(
-                obj.String("key"),
-                obj.OptionalString("prompt"),
-                obj.OptionalString("model"),
-                obj.StringList("tools"),
-                obj.OptionalString("job_type") ?? EngineJobTypes.AgentRun);
-        }
-
-        /// <summary>D-0.7.0-42: <c>agents:</c>; a binding's inputs default to the stage's (<paramref name="stageInputs"/>).
-        /// A missing <c>key</c> or <c>job_type</c> is left empty for the validator to report.</summary>
-        private List<AgentBindingDefinition> Bindings(Obj stage, IReadOnlyList<string> stageInputs) =>
-            stage.List("agents", (node, path) =>
-            {
-                if (AsObject(node, path, BindingKeys) is not { } obj)
-                {
-                    return null;
-                }
-
-                return new AgentBindingDefinition(
-                    obj.String("key"),
-                    obj.String("job_type"),
-                    obj.OptionalString("prompt"),
-                    obj.Get("inputs") is null or YamlScalar { IsNull: true } ? [.. stageInputs] : obj.StringList("inputs"),
-                    obj.OptionalString("output"),
-                    obj.StringList("tools"))
-                {
-                    // D-0.7.0-44: the binding's own output checks.
-                    Validate = Validations(obj),
-                    OnInvalid = OnInvalid(obj),
-
-                    // FR-358: the binding's own tool tier ceiling.
-                    ToolPolicy = ToolPolicy(obj),
-                };
-            }).OfType<AgentBindingDefinition>().ToList();
 
         private OnInvalidPolicy? OnInvalid(Obj stage)
         {

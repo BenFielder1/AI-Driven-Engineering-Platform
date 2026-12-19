@@ -41,21 +41,11 @@ internal sealed class LlmOptionsValidator : IValidateOptions<LlmOptions>
 
         foreach (var provider in Enum.GetValues<LlmProvider>())
         {
-            var settings = options.Providers.For(provider);
-
             // FR-602: the catalog's recommended model is the default unless one is configured; OpenRouter has none (§4.133:
             // the user picks).
             if (provider != LlmProvider.Openrouter && string.IsNullOrWhiteSpace(LlmProviderCatalog.DefaultModelOf(options, provider)))
             {
                 failures.Add($"Llm:Providers:{LlmProvidersOptions.SectionOf(provider)}:DefaultModel is required.");
-            }
-
-            foreach (var agent in settings.Models.Keys)
-            {
-                if (!LlmProviderCatalog.TryParseAgent(agent, out _))
-                {
-                    failures.Add($"Llm:Providers:{provider}:Models:{agent} is not an agent ({string.Join(", ", SdlcAgents.All.Select(KeyNames.ToPascalCase))}).");
-                }
             }
         }
 
@@ -262,20 +252,6 @@ internal sealed class LlmProviderCatalog(IOptions<LlmOptions> options, TimeProvi
         options.Providers.For(provider).DefaultModel is { Length: > 0 } configured && !string.IsNullOrWhiteSpace(configured)
             ? configured.Trim()
             : ModelCatalog.For(provider).FirstOrDefault(m => m.Recommended)?.Id ?? string.Empty;
-
-    public IReadOnlyDictionary<string, string> DefaultAgentModels(LlmProvider provider)
-    {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (agent, model) in _options.Providers.For(provider).Models)
-        {
-            if (TryParseAgent(agent, out var key) && !string.IsNullOrWhiteSpace(model))
-            {
-                result[key] = model.Trim();
-            }
-        }
-
-        return result;
-    }
 
     public static bool TryParseProvider(string? value, out LlmProvider provider) =>
         EnumStrings.TryParse(value?.Trim().ToLowerInvariant(), out provider);

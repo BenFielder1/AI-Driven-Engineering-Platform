@@ -3,6 +3,7 @@ import { useState, type RefObject } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
+import { isLlmRefusal, LlmRefusal, type LlmRefusalProject } from '../../components/shared/llm-refusal'
 import { ErrorSummary } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { fieldErrorSummary } from '../../components/ui/form-errors'
@@ -55,6 +56,11 @@ export interface GateDecisionProps {
   choice?: string | undefined
   /** The run's definition, for the payload's labels (FR-305). */
   definition?: PipelineDefinition | undefined
+  /**
+   * FR-610: the kind of the gate's project, for the links of a refusal for its agents' LLM (default `engine`; an app
+   * workspace is `other`).
+   */
+  projectKind?: LlmRefusalProject['kind']
 }
 
 /**
@@ -65,9 +71,11 @@ export interface GateDecisionProps {
  * decider confirms what they saw; a variant pick says which variant is chosen. §7, FR-405: the gate's `description`
  * from its definition shows as plain text above it.
  */
-export function GateDecision({ gate, action, gateLabel, copy, onClose, onDecided, fallbackFocusRef, choice, definition }: GateDecisionProps) {
+export function GateDecision({ gate, action, gateLabel, copy, onClose, onDecided, fallbackFocusRef, choice, definition, projectKind = 'engine' }: GateDecisionProps) {
   const decide = useDecidePipelineGate()
   const [serverError, setServerError] = useState<{ message: string; step: string } | null>(null)
+  /** FR-610: the decision would start agents whose provider has no usable connection, or whose model is retired. */
+  const [refusal, setRefusal] = useState<unknown>(null)
   const {
     register,
     handleSubmit,
@@ -80,6 +88,7 @@ export function GateDecision({ gate, action, gateLabel, copy, onClose, onDecided
 
   const onSubmit = handleSubmit(({ comment }) => {
     setServerError(null)
+    setRefusal(null)
     const trimmed = comment.trim()
     decide.mutate(
       { runId: gate.runId, gateId: gate.id, action, comment: trimmed ? trimmed : null, ...(pick ? { choice: pick } : {}) },
@@ -88,6 +97,10 @@ export function GateDecision({ gate, action, gateLabel, copy, onClose, onDecided
           onDecided(pick ? `${pick} picked for ${label.toLowerCase()}.` : `${label} ${approve ? 'approved' : 'rejected'}.`)
         },
         onError: (error) => {
+          if (isLlmRefusal(error)) {
+            setRefusal(error)
+            return
+          }
           const unmatched = applyFieldErrors(error, setError, ['comment'])
           setServerError({
             message: unmatched.length > 0 ? unmatched.join(' ') : errorMessage(error, 'pipelineGateDecision'),
@@ -126,6 +139,12 @@ export function GateDecision({ gate, action, gateLabel, copy, onClose, onDecided
             canDo={serverError.step}
           />
         )}
+        <LlmRefusal
+          error={refusal}
+          project={{ id: gate.projectId, kind: projectKind }}
+          title={`We couldn't ${action} the gate`}
+          did="Your decision wasn’t recorded."
+        />
         <ErrorSummary
           title={`We couldn't ${action} the gate`}
           errors={isSubmitted ? fieldErrorSummary(errors, { comment: commentId }) : []}

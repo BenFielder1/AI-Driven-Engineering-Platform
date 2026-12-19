@@ -47,7 +47,7 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
     })
 
     // Unbound: the warning names the failure mode.
-    expect(screen.getByText(/PROVIDER_NOT_CONFIGURED/)).toBeInTheDocument()
+    expect(screen.getByText(/starting a run is refused and nothing runs/)).toBeInTheDocument()
     const picker = await screen.findByLabelText('Anthropic connection')
     expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['No connection', 'Work key (••••a1b2)'])
     expect(screen.getByRole('link', { name: 'Add a key in Connections' })).toHaveAttribute('href', '/settings/connections')
@@ -59,7 +59,7 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
     expect(project.llm.binding).toMatchObject({ label: 'Work key', last4: 'a1b2', boundBy: { name: 'Ada Lovelace' } })
     expect(requestsTo('PATCH', '/settings/llm').at(-1)?.body).toMatchObject({ credentialId: project.llm.binding?.credentialId })
     expect(screen.getByTestId('llm-binding')).toHaveTextContent('Anthropic · connected by Ada Lovelace (••••a1b2)')
-    expect(screen.queryByText(/PROVIDER_NOT_CONFIGURED/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/starting a run is refused and nothing runs/)).not.toBeInTheDocument()
     // No 0.1.0 per-project key field any more.
     expect(screen.queryByLabelText(/API key/)).not.toBeInTheDocument()
   })
@@ -77,7 +77,7 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
     expect(project.llm.binding).toBeNull()
     expect(requestsTo('PATCH', '/settings/llm').at(-1)?.body).toEqual({ credentialId: null })
     expect(screen.queryByTestId('llm-binding')).not.toBeInTheDocument()
-    expect(screen.getByText(/PROVIDER_NOT_CONFIGURED/)).toBeInTheDocument()
+    expect(screen.getByText(/starting a run is refused and nothing runs/)).toBeInTheDocument()
   })
 
   it('FR79_credential_not_owner: the API refusing another user\'s connection is shown on the picker', async () => {
@@ -126,14 +126,14 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
       ],
     })
     await openSettings('llm', project)
-    expect(await screen.findByText(/agent runs fail \(PROVIDER_NOT_CONFIGURED\) unless an admin allows system keys/)).toBeInTheDocument()
+    expect(await screen.findByText(/starting a run is refused and nothing runs, unless an admin allows system keys/)).toBeInTheDocument()
   })
 
   it('FR79_system_key_allowed: with no binding and an allowed system key, the page says runs use it', async () => {
     projectsDb.providers = projectsDb.providers.map((p) => (p.provider === 'anthropic' ? { ...p, configured: true } : p))
     await openLlmAsOwner()
     expect(screen.getByText("No connection is bound, so runs use the server's Anthropic system key.")).toBeInTheDocument()
-    expect(screen.queryByText(/PROVIDER_NOT_CONFIGURED/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/starting a run is refused and nothing runs/)).not.toBeInTheDocument()
   })
 
   it('FR-22: choosing Ollama fills its system default model (qwen2.5-coder) and saves provider and model', async () => {
@@ -146,28 +146,38 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
     await user.selectOptions(screen.getByLabelText('Provider'), 'ollama')
     expect(screen.getByLabelText('Default model')).toHaveValue('qwen2.5-coder')
     expect(screen.getByText('Ollama needs no key.')).toBeInTheDocument()
-    // FR-159, FR-603: an id outside the catalog is typed into the picker.
-    await user.type(screen.getByRole('combobox', { name: 'Code generator' }), 'qwen2.5-coder:32b')
+    // FR-159, FR-603, FR-607: an agent on its own provider; an id outside the catalog is typed into its picker.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Code generator' }), 'ollama')
+    const codeModel = screen.getByRole('combobox', { name: 'Code generator model' })
+    await user.clear(codeModel)
+    await user.type(codeModel, 'qwen2.5-coder:32b')
     await user.click(screen.getByRole('button', { name: 'Save LLM settings' }))
 
     expect(await screen.findByText('LLM settings saved.')).toBeInTheDocument()
     expect(project.llm).toMatchObject({
       provider: 'ollama',
       defaultModel: 'qwen2.5-coder',
-      modelsByAgent: { codeGenerator: 'qwen2.5-coder:32b' },
+      agents: { code_generator: { provider: 'ollama', model: 'qwen2.5-coder:32b' } },
     })
     expect(requestsTo('PATCH', '/settings/llm').at(-1)?.body).not.toHaveProperty('credentialId')
   })
 
   it('FR180_the_stack_analyst_has_its_own_model_setting', async () => {
-    const { user, project } = await openLlmAsOwner()
+    const { user, project } = await openLlmAsOwner((me) => {
+      seedCredential({ userId: me, provider: 'anthropic', label: 'Work key', apiKey: 'sk-ant-zzzza1b2' })
+    })
 
-    await user.type(await screen.findByRole('combobox', { name: 'Stack analyst' }), 'claude-haiku-4-5')
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Stack analyst' }), 'anthropic')
+    const model = screen.getByRole('combobox', { name: 'Stack analyst model' })
+    await user.clear(model)
+    await user.type(model, 'claude-haiku-4-5')
     await user.click(screen.getByRole('button', { name: 'Save LLM settings' }))
 
     expect(await screen.findByText('LLM settings saved.')).toBeInTheDocument()
-    expect(requestsTo('PATCH', '/settings/llm').at(-1)?.body).toMatchObject({ modelsByAgent: { stackAnalyst: 'claude-haiku-4-5' } })
-    expect(project.llm.modelsByAgent).toMatchObject({ stackAnalyst: 'claude-haiku-4-5' })
+    expect(requestsTo('PATCH', '/settings/llm').at(-1)?.body).toMatchObject({
+      agents: { stack_analyst: { provider: 'anthropic', model: 'claude-haiku-4-5' } },
+    })
+    expect(project.llm.agents).toMatchObject({ stack_analyst: { provider: 'anthropic', model: 'claude-haiku-4-5' } })
   })
 
   it('FR159_FR603_settings_default_model_uses_the_catalog_picker: offered catalog models, older ones left out', async () => {
@@ -186,17 +196,18 @@ describe('Settings → LLM (FR-9, FR-22, FR-79)', () => {
     await user.click(within(list).getByRole('option', { name: /^Claude Haiku 5\.5/ }))
     expect(model).toHaveValue('claude-haiku-5-5')
 
+    // FR-607: an agent starts on the project default; choosing a provider offers its catalog.
     const spec = screen.getByRole('combobox', { name: 'Spec generator' })
     expect(spec).toHaveValue('')
-    await user.click(spec)
-    await user.keyboard('{ArrowDown}')
-    const specList = screen.getByRole('listbox', { name: 'Spec generator models' })
-    expect(within(specList).getAllByRole('option')[0]).toHaveAccessibleName('Use the default model')
-    await user.click(within(specList).getByRole('option', { name: /^Claude Sonnet 5\.5/ }))
+    expect(screen.queryByRole('combobox', { name: 'Spec generator model' })).not.toBeInTheDocument()
+    await user.selectOptions(spec, 'ollama')
+    await user.selectOptions(spec, 'fake')
+    const specModel = screen.getByRole('combobox', { name: 'Spec generator model' })
+    expect(specModel).toHaveValue('fake-1')
     await user.click(screen.getByRole('button', { name: 'Save LLM settings' }))
 
     expect(await screen.findByText('LLM settings saved.')).toBeInTheDocument()
-    expect(project.llm).toMatchObject({ defaultModel: 'claude-haiku-5-5', modelsByAgent: { specGenerator: 'claude-sonnet-5-5' } })
+    expect(project.llm).toMatchObject({ defaultModel: 'claude-haiku-5-5', agents: { spec_generator: { provider: 'fake', model: 'fake-1' } } })
   })
 
   it('FR159_settings_default_model_requires_an_id', async () => {

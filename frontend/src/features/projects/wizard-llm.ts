@@ -1,19 +1,26 @@
 import type { Schemas } from '../../api/client'
 import type { LlmProviderOption } from '../connections/connections-api'
 import { agentKeys, llmProviderLabels } from './labels'
-import { wizardAgentModelFields, type WizardValues } from './schemas'
+import { wizardAgentModelFields, wizardAgentProviderFields, wizardAgentWireKeys, type WizardValues } from './schemas'
 
 /** FR-159: the AI model section's field ids (error-summary link targets). */
 export const llmFieldIds = {
   llmProvider: 'project-llm-provider',
   llmCredentialId: 'project-llm-connection',
   llmDefaultModel: 'project-llm-default-model',
-  llmModelIdeaRefinement: 'project-llm-model-ideaRefinement',
-  llmModelSpecGenerator: 'project-llm-model-specGenerator',
-  llmModelPlanGenerator: 'project-llm-model-planGenerator',
-  llmModelCodeGenerator: 'project-llm-model-codeGenerator',
-  llmModelCodeReview: 'project-llm-model-codeReview',
-  llmModelStackAnalyst: 'project-llm-model-stackAnalyst',
+  llmModelIdeaRefinement: 'project-llm-agent-ideaRefinement-model',
+  llmModelSpecGenerator: 'project-llm-agent-specGenerator-model',
+  llmModelPlanGenerator: 'project-llm-agent-planGenerator-model',
+  llmModelCodeGenerator: 'project-llm-agent-codeGenerator-model',
+  llmModelCodeReview: 'project-llm-agent-codeReview-model',
+  llmModelStackAnalyst: 'project-llm-agent-stackAnalyst-model',
+  // FR-607: each agent's provider ('' = Use project default); its model field above.
+  llmAgentProviderIdeaRefinement: 'project-llm-agent-ideaRefinement-provider',
+  llmAgentProviderSpecGenerator: 'project-llm-agent-specGenerator-provider',
+  llmAgentProviderPlanGenerator: 'project-llm-agent-planGenerator-provider',
+  llmAgentProviderCodeGenerator: 'project-llm-agent-codeGenerator-provider',
+  llmAgentProviderCodeReview: 'project-llm-agent-codeReview-provider',
+  llmAgentProviderStackAnalyst: 'project-llm-agent-stackAnalyst-provider',
 } as const
 
 type LlmField = keyof typeof llmFieldIds
@@ -45,19 +52,28 @@ export function defaultLlmProvider(providers: readonly LlmProviderOption[]): Llm
 /** The model a provider starts with: its recommended catalog model, else its system default model. */
 export const initialModel = (p: LlmProviderOption) => p.catalog.find((m) => m.recommended)?.id ?? p.defaultModel
 
-/** The section's values after choosing `p`: its initial model, its first connection when the picker shows, no overrides. */
-export function llmValuesFor(p: LlmProviderOption): Pick<WizardValues, LlmField> {
+/**
+ * The default's values after choosing `p`: its initial model and its first connection when the picker shows. The
+ * agents' own choices name their provider, so they stay (FR-607).
+ */
+export function llmValuesFor(p: LlmProviderOption): Pick<WizardValues, 'llmProvider' | 'llmCredentialId' | 'llmDefaultModel'> {
   return {
     llmProvider: p.provider,
     llmCredentialId: showsConnectionPicker(p) ? (p.connections[0]?.id ?? '') : '',
     llmDefaultModel: initialModel(p),
-    llmModelIdeaRefinement: '',
-    llmModelSpecGenerator: '',
-    llmModelPlanGenerator: '',
-    llmModelCodeGenerator: '',
-    llmModelCodeReview: '',
-    llmModelStackAnalyst: '',
   }
+}
+
+/**
+ * FR-603, FR-607: the connection whose key lists an agent's models on `provider`: the chosen one for the default
+ * provider, else the user's newest connection for it (the one the project binds), when the provider uses it.
+ */
+export function agentModelsConnectionId(options: readonly LlmProviderOption[], v: Pick<WizardValues, 'llmProvider' | 'llmCredentialId'>, provider: LlmProviderOption['provider']): string | null {
+  const option = options.find((p) => p.provider === provider)
+  if (!option) {
+    return null
+  }
+  return provider === v.llmProvider ? modelsConnectionId(option, v.llmCredentialId) : showsConnectionPicker(option) ? (option.connections[0]?.id ?? null) : null
 }
 
 /** Why a provider can or can't be used, as the radio's description says it. */
@@ -75,24 +91,26 @@ export function providerReasonText(p: LlmProviderOption): string {
   }
 }
 
-/** FR-159: the `llm` of the create request (credential only when one was picked, overrides only when set). */
+/**
+ * FR-159, FR-607: the `llm` of the create request: the credential only when one was picked, and `agents` only for the
+ * agents given a provider and model of their own (every other agent uses the project default, FR-606).
+ */
 export function toLlmRequest(v: WizardValues): Schemas['CreateProjectLlmRequest'] | null {
   if (!v.llmProvider) {
     return null
   }
-  const modelsByAgent: Schemas['AgentModelsDto'] = {}
-  let overridden = false
+  const agents: Record<string, Schemas['AgentLlmChoiceDto']> = {}
   for (const agent of agentKeys) {
+    const provider = v[wizardAgentProviderFields[agent]]
     const model = v[wizardAgentModelFields[agent]].trim()
-    if (model) {
-      modelsByAgent[agent] = model
-      overridden = true
+    if (provider !== '' && model) {
+      agents[wizardAgentWireKeys[agent]] = { provider, model }
     }
   }
   return {
     provider: v.llmProvider,
     defaultModel: v.llmDefaultModel.trim(),
     ...(v.llmCredentialId ? { credentialId: v.llmCredentialId } : {}),
-    ...(overridden ? { modelsByAgent } : {}),
+    ...(Object.keys(agents).length > 0 ? { agents } : {}),
   }
 }

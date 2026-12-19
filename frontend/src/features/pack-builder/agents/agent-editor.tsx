@@ -4,11 +4,8 @@ import { Badge } from '../../../components/ui/badge'
 import { TextAreaField } from '../../../components/ui/textarea-field'
 import { TextField } from '../../../components/ui/text-field'
 import { Section } from '../../../engine/pages/run-states'
-import { useLlmProviders } from '../../connections/connections-api'
 import { engineRoutes, useEngineProject } from '../../engine-projects/project/engine-project-access'
-import { llmProviderLabels } from '../../projects/labels'
-import { fromCatalog } from '../../projects/model-options'
-import { ModelPicker, ModelRetirementBadge, type GroupedCatalogModel } from '../../projects/model-picker'
+import { AgentLlmField, agentLlmRequest, initialAgentLlm, type AgentLlmDraft } from './agent-llm-field'
 import { keyProblem, TITLE_MAX, titleProblem, UsedBy } from '../builder-common'
 import { BackToList, EditorActions, SaveFeedback, useSaveComponent, type EditorProps } from '../editor-kit'
 import { AgentToolsField } from './agent-tools-field'
@@ -21,7 +18,11 @@ const ids = {
   key: 'agent-key',
   title: 'agent-title',
   description: 'agent-description',
-  model: 'agent-model',
+  // FR-609: server errors on `llm` (and `llm.*`) or the deprecated `model` land on the LLM select, which is always
+  // rendered; the model picker shows only for a chosen provider, so only the client's own check (`llmModel`) uses it.
+  llm: 'agent-llm-provider',
+  model: 'agent-llm-provider',
+  llmModel: 'agent-llm-model',
   prompt: 'agent-prompt',
   tools: 'agent-tools',
 } as const
@@ -30,7 +31,6 @@ interface Draft {
   key: string
   title: string
   description: string
-  model: string
   prompt: string
 }
 
@@ -49,15 +49,10 @@ export function AgentEditor({ item, editable, onReload, reloading }: EditorProps
     key: item?.key ?? '',
     title: item?.title ?? '',
     description: item?.description ?? '',
-    model: item?.model ?? '',
     prompt: item?.prompt ?? '',
   })
-  // FR-603: the model field searches every enabled provider's catalog and flags retiring models (M126 adds the provider).
-  const providers = useLlmProviders()
-  const catalog: GroupedCatalogModel[] = (providers.data ?? []).flatMap((p) =>
-    p.catalog.map((m) => ({ ...m, group: llmProviderLabels[p.provider] })),
-  )
-  const chosenModel = catalog.find((m) => m.id === draft.model.trim())
+  // FR-609: the agent's LLM: the project default, or a provider and a model from its catalog.
+  const [llm, setLlm] = useState<AgentLlmDraft>(() => initialAgentLlm(item))
   const save = useSaveComponent({ kind: 'agents', item, itemTo: engineRoutes.agent, noun: 'agent', fieldIds: ids })
   const set = (field: keyof Draft) => (e: { target: { value: string } }) => {
     setDraft((d) => ({ ...d, [field]: e.target.value }))
@@ -72,17 +67,20 @@ export function AgentEditor({ item, editable, onReload, reloading }: EditorProps
     if (titleError) errors.title = titleError
     if (draft.prompt.trim() === '') errors.prompt = 'Write the prompt.'
     else if (draft.prompt.length > PROMPT_MAX) errors.prompt = 'Use at most 60,000 characters.'
+    if (llm.provider !== '' && llm.provider !== 'legacy' && llm.model.trim() === '') errors.llmModel = 'Choose a model, or use the project default.'
     const fields = {
       title: draft.title.trim(),
       description: draft.description.trim(),
       prompt: draft.prompt,
-      model: draft.model.trim() === '' ? null : draft.model.trim(),
       // FR-455: the pack tools this agent may call.
       tools,
     }
+    // FR-609: `llm`, or the project default (`llm: null` new, `useProjectDefault` on an update); a kept pre-1.1.0 model
+    // is sent as `model` alone.
+    const { useProjectDefault, ...llmFields } = agentLlmRequest(llm, item)
     save.save(errors, {
-      create: () => ({ key: draft.key, ...fields }),
-      update: () => ({ ...fields, version: item?.version ?? 0 }),
+      create: () => ({ key: draft.key, ...fields, ...llmFields }),
+      update: () => ({ ...fields, ...llmFields, ...(useProjectDefault ? { useProjectDefault } : {}), version: item?.version ?? 0 }),
     })
   }
 
@@ -128,32 +126,14 @@ export function AgentEditor({ item, editable, onReload, reloading }: EditorProps
           error={save.errors.description}
           readOnly={readOnly}
         />
-        {readOnly ? (
-          <div className="flex flex-col gap-1">
-            <TextField id={ids.model} label="Model (optional)" value={draft.model} readOnly placeholder="The project's LLM settings" />
-            <div>
-              <ModelRetirementBadge model={chosenModel ? fromCatalog(chosenModel) : undefined} />
-            </div>
-          </div>
-        ) : (
-          <ModelPicker
-            id={ids.model}
-            label="Model (optional)"
-            hint="A model this agent prefers. Search the catalog or enter any id. Blank uses the project's LLM settings."
-            catalog={catalog}
-            value={draft.model}
-            onChange={(model) => {
-              setDraft((d) => ({ ...d, model }))
-            }}
-            error={save.errors.model}
-            emptyLabel="Use the project's LLM settings"
-          />
-        )}
-        {!readOnly && providers.isError && (
-          <p className="text-sm text-muted-foreground" data-testid="agent-model-catalog-error">
-            The model catalog couldn&apos;t load, so enter a model id.
-          </p>
-        )}
+        <AgentLlmField
+          ids={{ provider: ids.llm, model: ids.llmModel }}
+          value={llm}
+          onChange={setLlm}
+          item={item}
+          readOnly={readOnly}
+          errors={{ provider: [save.errors.llm, save.errors.model].filter(Boolean).join(' ') || undefined, model: save.errors.llmModel }}
+        />
         <TextAreaField
           id={ids.prompt}
           label="Prompt"

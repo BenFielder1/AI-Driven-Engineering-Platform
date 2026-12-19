@@ -34,4 +34,10 @@ public sealed record DomainError(string Code, string Message)
     /// scopes in <see cref="Details"/>.
     /// </summary>
     public IReadOnlyList<string> UnverifiableScopes { get; init; } = [];
+
+    /// <summary>
+    /// FR-610 (1.1.0): for <c>PROVIDER_NOT_CONFIGURED</c> and <c>MODEL_UNAVAILABLE</c> on a run start or an LLM settings
+    /// change, each agent and the provider and model it would run on, returned as the ProblemDetails <c>agents</c>.
+    /// </summary>
+    public IReadOnlyList<Llm.AgentLlmProblem> LlmProblems { get; init; } = [];
 }

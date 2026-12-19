@@ -65,6 +65,22 @@ internal sealed class ProblemDetailsSchemaTransformer : IOpenApiSchemaTransforme
             },
             Description = "STACK_INCOMPATIBLE: each broken compatibility rule (FR-116).",
         };
+        schema.Properties[ApiProblems.AgentsKey] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Array,
+            Items = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Required = new HashSet<string> { "agent", "provider", "model" },
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["agent"] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "The agent key (e.g. code_review, or a pack agent's key)." },
+                    ["provider"] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "The provider's wire value (anthropic, openai, gemini, xai, mistral, openrouter, ollama, fake)." },
+                    ["model"] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "The model the agent would run on." },
+                },
+            },
+            Description = "PROVIDER_NOT_CONFIGURED and MODEL_UNAVAILABLE on a run start or an LLM settings change: each agent and the provider (no usable connection) or model (retired) it would run on (FR-610).",
+        };
         return Task.CompletedTask;
     }
 }

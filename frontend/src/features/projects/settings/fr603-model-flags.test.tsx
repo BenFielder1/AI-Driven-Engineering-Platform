@@ -73,12 +73,16 @@ describe('FR-603 retiring models are flagged in project settings and the pack bu
 
   it('FR603_pack_builder: the agent’s model picker flags a model retiring in 20 days', async () => {
     const badge = opusRetiresIn20Days()
-    const { project } = userPackMemberOf('contributor', { agents: [fixtures.agent('writer', { model: 'claude-opus-5-5' })] })
+    const { project } = userPackMemberOf('contributor', {
+      agents: [fixtures.agent('writer', { model: 'claude-opus-5-5', llm: { provider: 'anthropic', model: 'claude-opus-5-5' } })],
+    })
     await openEngine(`/engine/${project.id}/agents/writer`)
 
-    const model = await screen.findByRole('combobox', { name: 'Model (optional)' })
+    // FR-609: the LLM field's model picker, for the agent's provider.
+    expect(await screen.findByRole('combobox', { name: 'LLM' })).toHaveValue('anthropic')
+    const model = await screen.findByRole('combobox', { name: 'Model' })
     expect(model).toHaveValue('claude-opus-5-5')
-    expect(await screen.findByTestId('agent-model-summary')).toHaveTextContent(badge)
+    expect(await screen.findByTestId('agent-llm-model-summary')).toHaveTextContent(badge)
   })
 
   it('FR603_no_list_for_another_owners_key: a co-Owner’s bound key is never asked for its models', async () => {
@@ -105,11 +109,13 @@ describe('FR-603 retiring models are flagged in project settings and the pack bu
   it('FR603_pack_builder_catalog_error: when the catalog can’t load, the agent editor says to enter a model id', async () => {
     server.use(http.get('*/api/llm/providers', () => problem(500, 'UPSTREAM_ERROR', 'Boom')))
     const { project } = userPackMemberOf('contributor', { agents: [fixtures.agent('writer')] })
-    await openEngine(`/engine/${project.id}/agents/writer`)
+    const { user } = await openEngine(`/engine/${project.id}/agents/writer`)
 
     expect(await screen.findByTestId('agent-model-catalog-error')).toHaveTextContent(
       "The model catalog couldn't load, so enter a model id.",
     )
-    expect(screen.getByRole('combobox', { name: 'Model (optional)' })).toBeEnabled()
+    // Every provider is still offered, and the model id is typed.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'LLM' }), 'gemini')
+    expect(screen.getByRole('combobox', { name: 'Model' })).toBeEnabled()
   })
 })

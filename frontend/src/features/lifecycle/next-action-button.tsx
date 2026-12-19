@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import { useId } from 'react'
 import { toast } from 'sonner'
 
+import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
 import { Button } from '../../components/ui/button'
 import { buttonClasses } from '../../components/ui/button-classes'
 import { errorMessage, errorReasons } from '../../lib/errors'
@@ -54,7 +55,10 @@ export function NextActionButton({ projectId, action, className }: { projectId: 
                   }
                 },
                 onError: (error) => {
-                  toast.error(errorMessage(error), { description: errorReasons(error).join(' ') || undefined })
+                  // FR-610: a refusal for the agents' LLM is shown in place, with links to fix it.
+                  if (!isLlmRefusal(error)) {
+                    toast.error(errorMessage(error), { description: errorReasons(error).join(' ') || undefined })
+                  }
                 },
               },
             )
@@ -63,6 +67,7 @@ export function NextActionButton({ projectId, action, className }: { projectId: 
           {action.label}
           <ArrowRight className="size-4" aria-hidden />
         </Button>
+        <LlmRefusal error={advance.error} project={{ id: projectId, kind: 'build' }} title="We couldn't advance the project" />
       </div>
     )
   }

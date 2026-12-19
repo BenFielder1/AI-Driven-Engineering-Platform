@@ -98,7 +98,7 @@ public sealed class CoreSchemaTests(TevrinApiFactory factory)
                 ProjectId = project.Id,
                 Provider = LlmProvider.Anthropic,
                 DefaultModel = "model-a",
-                ModelsByAgent = new Dictionary<string, string> { ["idea_refinement"] = "model-b" },
+                ModelsByAgent = new Dictionary<string, Tevrin.Engine.Domain.Agents.LlmChoice> { ["idea_refinement"] = new(LlmProvider.Anthropic, "model-b") },
             });
             db.ProjectNotificationSettings.Add(new ProjectNotificationSettings
             {
@@ -207,7 +207,7 @@ public sealed class CoreSchemaTests(TevrinApiFactory factory)
             Assert.Empty(rollback.CancelledJobIds);
 
             var llm = await db.ProjectLlmSettings.AsNoTracking().SingleAsync(s => s.ProjectId == project.Id, Ct);
-            Assert.Equal("model-b", llm.ModelsByAgent["idea_refinement"]);
+            Assert.Equal(new Tevrin.Engine.Domain.Agents.LlmChoice(LlmProvider.Anthropic, "model-b"), llm.ModelsByAgent["idea_refinement"]);
             var channels = await db.ProjectNotificationSettings.AsNoTracking().SingleAsync(s => s.ProjectId == project.Id, Ct);
             Assert.Equal(["gate_required"], Assert.Single(channels.Channels).Events);
 

@@ -42,6 +42,31 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
     }
 
     [Fact]
+    public async Task FR610_Approving_a_spec_gate_whose_plan_generator_has_no_usable_connection_is_409_and_changes_nothing()
+    {
+        using var fixture = await ProjectApi.FixtureAsync(factory);
+        var id = fixture.Project.Id;
+        var gate = await PendingSpecGateAsync(fixture);
+        await ProjectApi.WithDbAsync(factory, async db =>
+        {
+            var settings = await db.ProjectLlmSettings.SingleAsync(s => s.ProjectId == id, Ct);
+            settings.ModelsByAgent = new Dictionary<string, Tevrin.Engine.Domain.Agents.LlmChoice>
+            {
+                [SdlcAgents.PlanGenerator] = new(Tevrin.Engine.Domain.Entities.LlmProvider.Openai, "gpt-6.2-sol"),
+            };
+            await db.SaveChangesAsync(Ct);
+        });
+
+        var body = await Problems.AssertAsync(
+            await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"), HttpStatusCode.Conflict, ErrorCodes.ProviderNotConfigured);
+
+        Assert.Equal("plan_generator", Assert.Single(body.GetProperty("agents").EnumerateArray().ToList()).GetProperty("agent").GetString());
+        Assert.Equal(GateStatus.Pending, Assert.Single(await LifecycleSeed.GatesAsync(factory, id)).Status);
+        Assert.Equal(Phase.Specification, (await LifecycleSeed.ProjectAsync(factory, id)).CurrentPhase);
+        Assert.Empty(await LifecycleSeed.JobsAsync(factory, id));
+    }
+
+    [Fact]
     public async Task FR12_The_advance_reason_is_kept_with_the_gate_and_recorded_on_the_transition_when_it_is_approved()
     {
         using var fixture = await ProjectApi.FixtureAsync(factory);

@@ -48,6 +48,7 @@ internal sealed class PackAgentConfiguration : IEntityTypeConfiguration<PackAgen
         builder.Property(a => a.Prompt).HasMaxLength(PackComponentLimits.PromptMaxLength).IsRequired();
         builder.Property(a => a.PromptVersion).HasDefaultValue(1).HasSentinel(0).IsRequired();
         builder.Property(a => a.Model).HasMaxLength(PackComponentLimits.ModelMaxLength);
+        builder.Property(a => a.Provider); // FR-609 (1.1.0)
         builder.Property(a => a.Tools).HasJsonbConversion().IsRequired();
         builder.Property(a => a.RowVersion).IsXminRowVersion();
 

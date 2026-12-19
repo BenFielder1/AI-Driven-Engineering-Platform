@@ -84,7 +84,7 @@ describe('FR-441: create an engine project', () => {
   })
 
   it('FR441_import: a pack file creates the project, then imports the file into its pack', async () => {
-    userPacksDb.zips['triage.zip'] = { agents: [{ key: 'writer', title: 'Writer', description: '', prompt: 'Write.', promptVersion: 1, model: null, tools: [], usedBy: [], version: 1 }] }
+    userPacksDb.zips['triage.zip'] = { agents: [{ key: 'writer', title: 'Writer', description: '', prompt: 'Write.', promptVersion: 1, model: null, tools: [], usedBy: [], version: 1, llm: null, llmWarning: null }] }
     const { user } = await openNew()
     await user.type(screen.getByLabelText('Name'), 'Triage desk')
     await startFrom(user, 'From a pack file')

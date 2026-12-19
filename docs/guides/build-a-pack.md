@@ -34,7 +34,9 @@ An artefact is a named document that stages read and write. A template sets its 
 
 ### Agents
 
-An agent has a key, a title, a description, a prompt in Markdown, an optional `model` preference and the list of the pack's tools it may call. Saving a changed prompt raises its prompt version by one, so the prompt comparison on the Runs page keeps working. The page shows which pipelines use the agent and previews the prompt with sample inputs. Prompts use the engine's [placeholders](pipelines-and-packs.md#prompt-placeholders). Upload a `.md` file with front matter.
+An agent has a key, a title, a description, a prompt in Markdown, an **LLM** and the list of the pack's tools it may call. Saving a changed prompt raises its prompt version by one, so the prompt comparison on the Runs page keeps working. The page shows which pipelines use the agent and previews the prompt with sample inputs. Prompts use the engine's [placeholders](pipelines-and-packs.md#prompt-placeholders). Upload a `.md` file with front matter.
+
+**LLM (1.1.0, FR-609).** An agent either uses the project default (the provider and model in the project's **Settings → LLM**) or names its own provider and model, picked from Tevrin's model catalog for that provider. Validator, veto and branch agents show their own choice like any other agent. A pack can mix providers: the writer on Gemini and the reviewer on Anthropic, for example. An agent saved before 1.1.0 with only a `model` id keeps it, matched to a provider where the id is unambiguous; when it can't be matched, the editor warns and offers **Keep {model}** until you pick a provider. Choosing **Use project default** again clears the agent's own choice.
 
 ### Tools
 
@@ -111,7 +113,9 @@ On the **Runs** page:
 - **Prompt versions** compares prompts by runs, tokens, cost, latency and failure rate.
 - A gate waits for an Owner or Contributor to approve or reject it. Pending gates from every project are in the **Gates** inbox.
 
-Triggers (schedules and signed webhooks) work as for official packs. See [Triggers and webhooks](triggers-and-webhooks.md). The LLM comes from the project's **Settings → LLM**.
+Triggers (schedules and signed webhooks) work as for official packs. See [Triggers and webhooks](triggers-and-webhooks.md). The LLM comes from the project's **Settings → LLM**: the default provider, model and connection, plus a connection for each other provider the pack's agents use (FR-608).
+
+**When a run can't start (FR-610).** Starting a run, approving or rejecting a gate, retrying a stage or submitting an input is refused, and nothing starts, when an agent it would run uses a provider the project has no usable connection for (Ollama and Fake need no key), or a model that isn't available. The message lists each agent with its provider and model and links to the fix: **Open LLM settings**, **Add a key in Connections**, or **Edit {agent}** for a pack agent's model.
 
 ## Next
 

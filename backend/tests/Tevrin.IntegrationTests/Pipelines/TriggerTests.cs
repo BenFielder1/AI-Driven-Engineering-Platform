@@ -22,6 +22,7 @@ public sealed class FixtureTriggersPack : IPipelinePack
 {
     public const string ScheduledPipeline = "fixture-scheduled";
     public const string WebhookPipeline = "fixture-webhook";
+    public const string WebhookAgentPipeline = "fixture-webhook-agent";
 
     public string Id => "fixture-triggers";
 
@@ -30,6 +31,8 @@ public sealed class FixtureTriggersPack : IPipelinePack
         ArgumentNullException.ThrowIfNull(registry);
         registry.AddDefinition("fixture-scheduled.pipeline.yaml", Read("fixture-scheduled.pipeline.yaml"));
         registry.AddDefinition("fixture-webhook.pipeline.yaml", Read("fixture-webhook.pipeline.yaml"));
+        registry.AddDefinition("fixture-webhook-agent.pipeline.yaml", Read("fixture-webhook-agent.pipeline.yaml"));
+        registry.AddPrompt("webhook.summarise", "---\nversion: ws1\n---\nYou summarise payloads.\n<!-- user -->\n<payload>{{PAYLOAD?}}</payload>\n");
         registry.AddSchema("brief.schema.json", Read("brief.schema.json"));
         registry.AddSchema("payload.schema.json", Read("payload.schema.json"));
     }
@@ -339,6 +342,28 @@ public sealed partial class TriggerTests(TevrinApiFactory factory)
         Assert.Single(await RunsAsync(app, fixture.Project.Id));
         var moved = Assert.Single(await fixture.Owner.Client.GetFromJsonAsync<List<PipelineScheduleDto>>($"{fixture.Path}/pipeline-schedules", Ct) ?? []);
         Assert.Equal(new DateTimeOffset(2027, 7, 12, 5, 30, 0, TimeSpan.Zero), moved.NextFireAt);
+    }
+
+    [Fact]
+    public async Task FR610_a_webhook_call_that_would_feed_the_active_run_is_409_when_its_agent_cant_run()
+    {
+        var clock = new TriggerClock(DateTimeOffset.UtcNow);
+        await using var app = Create(factory, clock);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, "fixture-triggers");
+        var created = await ProjectApi.ReadAsync<CreatedPipelineWebhookDto>(
+            await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-webhooks", new { pipelineId = FixtureTriggersPack.WebhookAgentPipeline }, Ct),
+            HttpStatusCode.Created);
+        using var anonymous = app.CreateDefaultClient(TevrinApiFactory.BaseUri);
+        var first = await ProjectApi.ReadAsync<PipelineWebhookAcceptedDto>(
+            await SignedAsync(anonymous, clock, created.Id, created.Secret, "{\"a\":1}"), HttpStatusCode.Accepted);
+
+        // The project's default provider now needs a key it hasn't got: a call that would submit to the active run is refused.
+        await ProjectApi.WithDbAsync(app, db => db.ProjectLlmSettings.Where(s => s.ProjectId == fixture.Project.Id).ExecuteUpdateAsync(
+            u => u.SetProperty(s => s.Provider, Tevrin.Engine.Domain.Entities.LlmProvider.Anthropic).SetProperty(s => s.CredentialId, (Guid?)null), Ct));
+        await Problems.AssertAsync(
+            await SignedAsync(anonymous, clock, created.Id, created.Secret, "{\"a\":2}"), HttpStatusCode.Conflict, ErrorCodes.ProviderNotConfigured);
+
+        Assert.Equal(1, await ProjectApi.WithDbAsync(app, db => db.Artifacts.AsNoTracking().CountAsync(a => a.PipelineRunId == first.RunId && a.Type == "payload", Ct)));
     }
 
     private static async Task<CreatedPipelineWebhookDto> CreateWebhookAsync(ProjectFixture fixture) =>

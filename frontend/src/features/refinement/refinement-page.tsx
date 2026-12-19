@@ -31,6 +31,7 @@ import {
 } from './refinement-api'
 import { answersSchema, type AnswersValues } from './refinement-schemas'
 import { panelClass } from '../../components/shared/panel-class'
+import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
 import { cn } from '../../lib/utils'
 
 type Trigger = NonNullable<RefinementRound['trigger']>
@@ -364,14 +365,21 @@ export function RefinementPage() {
   const start = useStartRefinement(project.id)
   /** Shown outside the form: REFINEMENT_IN_PROGRESS and CONFLICT refetch the page, which replaces the form. */
   const [startErrors, setStartErrors] = useState<string[]>([])
+  /** FR-610: a start refused for the agent's provider or model, shown as a list with links to fix it. */
+  const [refusal, setRefusal] = useState<unknown>(null)
   const writer = can('startAgents')
   const inPhase = project.currentPhase === 'refinement' && !readOnly
   const request = view.version?.request ?? project.idea
 
   const onRun = (answers: RefinementAnswerRequest[]) => {
     setStartErrors([])
+    setRefusal(null)
     start.mutate(answers, {
       onError: (error) => {
+        if (isLlmRefusal(error)) {
+          setRefusal(error)
+          return
+        }
         const unmatched = applyFieldErrors(error, () => undefined, [])
         setStartErrors(unmatched.length > 0 ? unmatched : [errorMessage(error, 'startRefinement')])
       },
@@ -400,6 +408,7 @@ export function RefinementPage() {
         />
 
         <ErrorSummary title="We couldn't start the round" errors={startErrors.map((message) => ({ message }))} />
+        <LlmRefusal error={refusal} project={{ id: project.id, kind: 'build' }} title="We couldn't start the round" />
 
         {(latestDraft !== null || questions.length > 0 || canRun) && (
           <Card
