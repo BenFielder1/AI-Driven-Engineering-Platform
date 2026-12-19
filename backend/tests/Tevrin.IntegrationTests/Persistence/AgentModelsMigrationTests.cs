@@ -22,7 +22,7 @@ public sealed class AgentModelsMigrationTests(TevrinApiFactory factory)
             await db.Database.ExecuteSqlAsync(
                 $"UPDATE project_llm_settings SET provider = {provider}, models_by_agent = {oldModels}::jsonb WHERE project_id = {projectId}", Ct);
 #pragma warning disable EF1002 // the migration's constant SQL, no user input
-            await db.Database.ExecuteSqlRawAsync(M126AgentModels.ConvertModelsSql, Ct);
+            await db.Database.ExecuteSqlRawAsync(Literal(M126AgentModels.ConvertModelsSql), Ct);
 #pragma warning restore EF1002
             return await db.Database
                 .SqlQuery<string>($"SELECT models_by_agent::text AS \"Value\" FROM project_llm_settings WHERE project_id = {projectId}")
@@ -119,7 +119,7 @@ public sealed class AgentModelsMigrationTests(TevrinApiFactory factory)
             // Down touches every row: run it in a transaction that is rolled back, so other projects keep the current shape.
             await using var transaction = await db.Database.BeginTransactionAsync(Ct);
 #pragma warning disable EF1002 // the migration's constant SQL, no user input
-            await db.Database.ExecuteSqlRawAsync(M126AgentModels.RevertModelsSql, Ct);
+            await db.Database.ExecuteSqlRawAsync(Literal(M126AgentModels.RevertModelsSql), Ct);
 #pragma warning restore EF1002
             var text = await db.Database.SqlQuery<string>($"SELECT models_by_agent::text AS \"Value\" FROM project_llm_settings WHERE project_id = {id}").SingleAsync(Ct);
             await transaction.RollbackAsync(Ct);
@@ -128,4 +128,8 @@ public sealed class AgentModelsMigrationTests(TevrinApiFactory factory)
 
         Assert.Equal(new Dictionary<string, string> { ["code_review"] = "claude-sonnet-5-5" }, JsonSerializer.Deserialize<Dictionary<string, string>>(reverted));
     }
+
+    // ExecuteSqlRaw formats its text like string.Format; the migration's SQL holds JSON braces, which run as written
+    // through migrationBuilder.Sql, so they're escaped here.
+    private static string Literal(string sql) => sql.Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal);
 }
