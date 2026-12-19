@@ -1,6 +1,6 @@
 # Build progress (1.1.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875, merged in #106), then `build/tevrin-1.1.0-settings-ui` (PR 2: M121–M123, from `main` 6f773e56, merged in #107), then `build/tevrin-1.1.0-models` (PR 3: M124–M126, from `main` f6764df1, merged in #109), then `build/tevrin-1.1.0-state-store` (PR 4: M127–M128, from `main` ae0c7367) · Started: 2026-12-16 · Base: 865ae875
+Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875, merged in #106), then `build/tevrin-1.1.0-settings-ui` (PR 2: M121–M123, from `main` 6f773e56, merged in #107), then `build/tevrin-1.1.0-models` (PR 3: M124–M126, from `main` f6764df1, merged in #109), then `build/tevrin-1.1.0-state-store` (PR 4: M127–M128, from `main` ae0c7367, merged in #110), then `build/tevrin-1.1.0-packs` (PR 5: M129–M131, from `main` 60f8702c) · Started: 2026-12-16 · Base: 865ae875
 
 1.1.0 ships as ten build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -59,9 +59,9 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-615 | Removing the columns safely | 3.4 | data | M128 | done | c0c0104c, efb6e38d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50538890544) |
 | FR-616 | What is left is named | 3.4 | backend | M128 | done | c0c0104c, efb6e38d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50538890544) |
 | FR-617 | Proof | 3.4 | backend + CI | M128 | done | c0c0104c, efb6e38d, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50538890544) |
-| FR-618 | Template rules | 3.5 | backend + frontend | M129 | todo | |
-| FR-619 | Rule additions | 3.5 | backend + frontend | M129 | todo | |
-| FR-620 | Fetch and compute in one stage | 3.5 | backend | M129 | todo | |
+| FR-618 | Template rules | 3.5 | backend + frontend | M129 | in progress | |
+| FR-619 | Rule additions | 3.5 | backend + frontend | M129 | in progress | |
+| FR-620 | Fetch and compute in one stage | 3.5 | backend | M129 | in progress | |
 | FR-621 | Convert the official packs | 3.5 | backend | M130 | todo | |
 | FR-622 | Built-ins | 3.5 | backend + frontend | M130 | todo | |
 | FR-623 | Official packs in the pack format | 3.5 | backend | M130 | todo | |
@@ -150,7 +150,10 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 **PR 4: One state store** (`build/tevrin-1.1.0-state-store`)
 - [x] M127 Shared routes and reminders — FR-611–FR-613 — c2c2d2eb. Build gates on `/api/pipeline-runs/{runId}/gates…` and the shared inbox through one decider; `/api/projects/{id}/gates…` and `/api/projects/{id}/runs` removed (D-1.1.0-1); approval links serve every project kind (D-1.1.0-31); agent runs per pipeline run, plus `/api/projects/{id}/pipeline-gates` and `/api/agent-runs/{id}`; reminders and overdue notices behind an engine hook for every gate. Backend review: 0 Critical, 0 Major, 5 Minor (runless gates lost their run id and details, a link fallback, log wording, an inbox N+1; a one-off reminder batch on first deploy, noted in §8) — fixed. Frontend review: 0 Critical, 2 Major (1+N gate requests per load; a sequential search for an agent run), 3 Minor (duplicate run-list fetches, a weak same-origin check on approval links, stale inbox after a link) — fixed with two new reads. CI on c2c2d2eb failed two new tests with wrong expectations; fixed in d8b6df86. CI green on d8b6df86: [run 50524249004](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50524249004)
 - [x] M128 The run is the state — FR-614–FR-617 — c0c0104c. A Build project's phase, status, checkpoint, approval mode and review counts live only on its pipeline run; `PipelineRunSyncInterceptor` and the lazy backfill removed; runs start explicitly; M128ProjectStateNullable keeps the old `projects` columns (nullable, no drop) and copies state onto the current run; rollback and roll-forward scripts with `docs/operations/upgrading-to-1.1.0.md`; a start-up check reports Build projects with no run. Lines removed per folder (§9.2): `Infrastructure/Persistence` −372, `Api/Features` −369, `Api/Pipelines` −110, `Api/Agents` −48, `Domain/Entities` −16 (953 removed, 1,163 added outside migrations); every type left in `Tevrin.Api/Agents` has a caller. Snapshots and golden prompts unchanged. Review: 0 Critical, 1 Major (FR-616 not recorded in §9.2 — done), 6 Minor (project ids on the public readiness check, rollback-doc gaps, two "current version" rules, a 500 for a project with no run, a missing negative test, stale comments) — fixed. CI on c0c0104c failed four tests: a real gap (agent drafts didn't check the run's `xmin`, FR-29), the superseded FR-320 lazy run creation (D-1.1.0-33) and two test queries; fixed in efb6e38d. CI green on efb6e38d: [run 50538890544](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50538890544)
-**PR 5: Packs** — M129–M131
+**PR 5: Packs** (`build/tevrin-1.1.0-packs`)
+- [ ] M129 Templates and rule additions — FR-618–FR-620 — in progress
+- [ ] M130 Convert the packs — FR-621–FR-623, FR-627 (after M129; every item's outcome listed here)
+- [ ] M131 Edit and Pack page — FR-624–FR-626 (after M130)
 **PR 6: Tevrin Build** — M132–M134
 **PR 7: Run controls** — M135–M136
 **PR 8: Marketplace and MCP tools** — M137–M139
