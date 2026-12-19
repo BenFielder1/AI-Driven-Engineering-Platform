@@ -3,6 +3,7 @@ using Tevrin.Domain.Deployments;
 using Tevrin.Domain.Projects;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Common;
+using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Domain.Notifications;
 
@@ -231,6 +232,21 @@ public static class NotificationRules
             _ => BuildProjectPaths.Project(id),
         };
     }
+
+    /// <summary>
+    /// FR-613 (1.1.0): the page a gate notification (<c>gate_required</c>, <c>gate_reminder</c>, <c>gate_overdue</c>)
+    /// opens: a Build project's page (as before), an engine project's run page, or the app's run page for an app's
+    /// workspace (its runs are shown under the app). Without the run (or the app) it is the engine project's page, or the
+    /// gate inbox.
+    /// </summary>
+    public static string GateLinkPath(ProjectKind kind, Guid projectId, Guid? runId, Guid? appId) => kind switch
+    {
+        ProjectKind.Engine when runId is { } run => $"/engine/{projectId:D}/runs/{run:D}",
+        ProjectKind.Engine => $"/engine/{projectId:D}",
+        ProjectKind.App when appId is { } app && runId is { } run => $"/apps/{app:D}/runs/{run:D}",
+        ProjectKind.App => "/gates",
+        _ => BuildProjectPaths.Project(projectId),
+    };
 
     /// <summary>
     /// Budget notifications are deduplicated per budget state: every refused start writes a <c>BUDGET_EXCEEDED</c> event

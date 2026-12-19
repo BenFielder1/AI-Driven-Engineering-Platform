@@ -129,10 +129,68 @@ export async function waitForDraft(context: BrowserContext, projectId: string, t
   return draft as unknown as ArtifactDto
 }
 
-interface Gate {
+export interface Gate {
   id: string
+  runId: string
   type: string
   status: string
+}
+
+interface PipelineRunRef {
+  id: string
+  subjectId?: string | null
+}
+
+/** FR-612: a Build project's runs, one per release version (`subjectId`), newest first. */
+async function buildRuns(context: BrowserContext, projectId: string): Promise<PipelineRunRef[]> {
+  const runs = await apiJson<PipelineRunRef[]>(context, 'GET', `/api/projects/${projectId}/pipeline-runs`)
+  return runs.filter((r) => r.subjectId != null)
+}
+
+/** FR-611: every gate of a Build project (the gates of each release version's run), newest first. */
+export async function buildGates<T extends { id: string; createdAt?: string } = Gate>(
+  context: BrowserContext,
+  projectId: string,
+): Promise<T[]> {
+  const runs = await buildRuns(context, projectId)
+  const lists = await Promise.all(runs.map((r) => apiJson<T[]>(context, 'GET', `/api/pipeline-runs/${r.id}/gates`)))
+  const byId = new Map<string, T>()
+  for (const g of lists.flat()) {
+    byId.set(g.id, g)
+  }
+  return [...byId.values()].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+}
+
+/** FR-611: the one gate decision route, through the gate's run. */
+export const gateDecisionPath = (gate: Pick<Gate, 'id' | 'runId'>, action: 'approve' | 'reject' = 'approve') =>
+  `/api/pipeline-runs/${gate.runId}/gates/${gate.id}/${action}`
+
+/**
+ * FR-612: a page of the agent runs of a Build project's current release version (the run whose `subjectId` is the
+ * project's `releaseVersionId`); `query` is the agent-runs query (`limit=…&agent=…`).
+ */
+/** FR-612: the fields of an agent run (`PipelineAgentRunDto`) the specs read. */
+export interface AgentRunRow {
+  id: string
+  agent: string
+  stageId: string
+  status: string
+  toolCallCount: number
+  inputArtifacts: { key: string; version: number }[]
+  agentKey: string | null
+  legacyAgentKey: string | null
+  presetId: string | null
+  presetVersion: string | null
+}
+
+export async function buildAgentRuns(context: BrowserContext, projectId: string, query = ''): Promise<{ items: AgentRunRow[] }> {
+  const project = await apiJson<{ releaseVersionId: string | null }>(context, 'GET', `/api/projects/${projectId}`)
+  const runs = await buildRuns(context, projectId)
+  const run = runs.find((r) => r.subjectId === project.releaseVersionId) ?? runs[0]
+  if (!run) {
+    return { items: [] }
+  }
+  return apiJson<{ items: AgentRunRow[] }>(context, 'GET', `/api/pipeline-runs/${run.id}/agent-runs${query ? `?${query}` : ''}`)
 }
 
 export async function waitForPendingGate(context: BrowserContext, projectId: string, type: string, timeout = 60_000) {
@@ -140,7 +198,7 @@ export async function waitForPendingGate(context: BrowserContext, projectId: str
   await expect
     .poll(
       async () => {
-        const gates = await apiJson<Gate[]>(context, 'GET', `/api/projects/${projectId}/gates`)
+        const gates = await buildGates(context, projectId)
         gate = gates.find((g) => g.status === 'pending' && g.type === type)
         return gate !== undefined
       },
@@ -177,7 +235,7 @@ export async function driveProject(
   }
   const approveGate = async (type: string) => {
     const gate = await waitForPendingGate(context, projectId, type)
-    await apiJson(context, 'POST', `/api/projects/${projectId}/gates/${gate.id}/approve`, {})
+    await apiJson(context, 'POST', gateDecisionPath(gate), {})
   }
 
   await apiJson(context, 'POST', `/api/projects/${projectId}/refinement/run`, { answers: [] })

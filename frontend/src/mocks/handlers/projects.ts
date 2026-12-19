@@ -15,6 +15,7 @@ export {
   repoVcsOfProject,
   resetProjectsDb,
   type RecordedRequest,
+  type StoredAgentRun,
   type StoredChannel,
   type StoredComplianceReport,
   type StoredDeploymentSettings,

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { apiJson, registerViaApi, waitForDraft } from './support/api.ts'
+import { apiJson, buildAgentRuns, registerViaApi, waitForDraft } from './support/api.ts'
 import { AGENT_TIMEOUT } from './support/lifecycle.ts'
 import { browseFakeTracker, createLinearConnection, fakeItemCheckbox } from './support/tracker-inference.ts'
 
@@ -8,11 +8,6 @@ import { browseFakeTracker, createLinearConnection, fakeItemCheckbox } from './s
  * SPEC 0.5.0 §8 E2E "import items in the wizard, then see them as refinement inputs" (Fake LLM, Local Git, Fake tracker):
  * FR-169 browse and tick, FR-171 chips and the required idea, FR-170 the locked snapshot, FR-172 the refinement run's input.
  */
-
-interface RunDto {
-  agent: string
-  inputArtifacts: { type: string; version: number }[]
-}
 
 test('FR-169, FR-170, FR-171, FR-172: tracker items picked in the wizard become Refinement source items and the refinement run input', async ({ page }) => {
   test.setTimeout(6 * 60_000)
@@ -88,10 +83,10 @@ test('FR-169, FR-170, FR-171, FR-172: tracker items picked in the wizard become 
   // FR-172: the first refinement round reads the snapshot; its run lists source_items v1 as an input.
   await page.getByRole('button', { name: 'Start refinement' }).click()
   await waitForDraft(context, projectId, 'project_request', AGENT_TIMEOUT)
-  const runs = await apiJson<{ items: RunDto[] }>(context, 'GET', `/api/projects/${projectId}/runs?limit=50`)
+  const runs = await buildAgentRuns(context, projectId, 'limit=50')
   const refinement = runs.items.filter((r) => r.agent === 'idea_refinement')
   expect(refinement.length).toBeGreaterThan(0)
-  expect(refinement[0]?.inputArtifacts).toContainEqual({ type: 'source_items', version: 1 })
+  expect(refinement[0]?.inputArtifacts).toContainEqual({ key: 'source_items', version: 1 })
 
   // The same, as the run's detail sheet shows it.
   await page.goto(`/build/${projectId}/runs`)

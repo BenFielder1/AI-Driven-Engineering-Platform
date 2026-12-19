@@ -8,6 +8,8 @@ using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Api;
+using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.IntegrationTests.Support;
 
 namespace Tevrin.IntegrationTests.Notifications;
@@ -32,12 +34,16 @@ public sealed class ApprovalLinkTests(TevrinApiFactory factory)
             (view.GateId, view.ProjectId, view.GateType, view.Decision, view.Status));
         Assert.Equal(SdlcArtifacts.TechnicalSpecification, view.ArtifactSummary!.Type);
         Assert.Equal("TechnicalSpecification v1", view.ArtifactSummary.Title);
+        // FR-611: the link names the gate's run and the page it is decided on.
+        var runId = await RunRoutes.RunOfGateAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id);
+        Assert.Equal(((Guid?)runId, ProjectKind.Sdlc, $"/build/{fixture.Project.Id}", "Spec approval"), (view.RunId, view.ProjectKind, view.PagePath, view.GateTitle));
 
         // Reading never uses the link.
         Assert.All(await NotificationScenario.LinksAsync(App, gate.Id), l => Assert.Null(l.UsedAt));
 
-        var decided = await ProjectApi.ReadAsync<GateDto>(await fixture.Owner.Client.PostAsJsonAsync(Path(approve), new { comment = "LGTM" }, Ct));
+        var decided = await ProjectApi.ReadAsync<PipelineGateDto>(await fixture.Owner.Client.PostAsJsonAsync(Path(approve), new { comment = "LGTM" }, Ct));
         Assert.Equal((GateStatus.Approved, "LGTM"), (decided.Status, decided.Comment));
+        Assert.Equal((runId, (Guid?)fixture.Owner.User!.Id), (decided.RunId, decided.DecidedByUserId));
         Assert.Equal(Phase.Planning, (await LifecycleSeed.ProjectAsync(App, fixture.Project.Id)).CurrentPhase);
         Assert.All(await NotificationScenario.LinksAsync(App, gate.Id), l => Assert.NotNull(l.UsedAt));
     }
@@ -48,7 +54,7 @@ public sealed class ApprovalLinkTests(TevrinApiFactory factory)
         using var fixture = await ProjectApi.FixtureAsync(App);
         var id = fixture.Project.Id;
         var (gate, approve, reject) = await GateWithLinksAsync(fixture);
-        await ProjectApi.ReadAsync<GateDto>(await fixture.Owner.Client.PostAsJsonAsync(Path(approve), new { }, Ct));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await fixture.Owner.Client.PostAsJsonAsync(Path(approve), new { }, Ct));
         var project = await LifecycleSeed.ProjectAsync(App, id);
         var events = await ProjectApi.WithDbAsync(App, db => db.Events.CountAsync(e => e.ProjectId == id, Ct));
 
@@ -69,7 +75,7 @@ public sealed class ApprovalLinkTests(TevrinApiFactory factory)
         using var fixture = await ProjectApi.FixtureAsync(App);
         var (gate, _, reject) = await GateWithLinksAsync(fixture);
 
-        var decided = await ProjectApi.ReadAsync<GateDto>(await fixture.Owner.Client.PostAsJsonAsync(Path(reject), new { comment = "Add auth" }, Ct));
+        var decided = await ProjectApi.ReadAsync<PipelineGateDto>(await fixture.Owner.Client.PostAsJsonAsync(Path(reject), new { comment = "Add auth" }, Ct));
 
         Assert.Equal((GateStatus.Rejected, "Add auth"), (decided.Status, decided.Comment));
         Assert.Equal(Phase.Specification, (await LifecycleSeed.ProjectAsync(App, fixture.Project.Id)).CurrentPhase);
@@ -154,7 +160,7 @@ public sealed class ApprovalLinkTests(TevrinApiFactory factory)
     {
         using var fixture = await ProjectApi.FixtureAsync(App);
         var (gate, approve, _) = await GateWithLinksAsync(fixture);
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id, "reject", new { comment = "No" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id, "reject", new { comment = "No" }));
 
         var view = await ProjectApi.ReadAsync<ApprovalLinkViewDto>(await fixture.Owner.Client.GetAsync(Path(approve), Ct));
         Assert.Equal(ApprovalLinkStatus.GateClosed, view.Status);
@@ -234,6 +240,22 @@ public sealed class ApprovalLinkTests(TevrinApiFactory factory)
             && l.Scopes.Any(s => s.Key == "RequestPath" && Equals(s.Value, "/api/approvals/[redacted]")));
         Assert.Contains("/api/approvals/[redacted]", rejected.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(factory.Logs.Entries, l => l.AllText.Contains(nonce, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task FR611_A_Build_gate_recorded_before_runs_were_linked_is_decided_by_link_and_shown_on_its_version_s_run()
+    {
+        using var fixture = await ProjectApi.FixtureAsync(App);
+        var (gate, approve, _) = await GateWithLinksAsync(fixture);
+        var runId = await RunRoutes.RunOfGateAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id);
+        await ProjectApi.WithDbAsync(App, db => db.ApprovalGates.Where(g => g.Id == gate.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(g => g.PipelineRunId, (Guid?)null), Ct));
+
+        var decided = await ProjectApi.ReadAsync<PipelineGateDto>(await fixture.Owner.Client.PostAsJsonAsync(Path(approve), new { comment = "Old" }, Ct));
+
+        Assert.Equal((GateStatus.Approved, "Old", runId), (decided.Status, decided.Comment, decided.RunId));
+        Assert.NotNull(decided.Reason);
+        Assert.Equal(Phase.Planning, (await LifecycleSeed.ProjectAsync(App, fixture.Project.Id)).CurrentPhase);
     }
 
     private static string Path(string token) => $"/api/approvals/{token}";

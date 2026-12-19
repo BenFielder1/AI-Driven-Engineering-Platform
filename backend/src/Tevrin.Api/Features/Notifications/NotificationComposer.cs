@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Tevrin.Api.Pipelines;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Notifications;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Infrastructure.Persistence;
 
 namespace Tevrin.Api.Features.Notifications;
@@ -32,6 +32,10 @@ public sealed record ComposedNotification(
     /// <summary>FR-155: <c>false</c> when the event is recorded without a notification (<see cref="NotificationRules.Notifies"/>).</summary>
     public bool Notifies { get; init; } = true;
 
+    /// <summary>FR-613 (1.1.0): the owner of the app whose workspace the project is; <c>null</c> for other projects. An app's
+    /// gates (and what else needs an Owner) go to the app's owner.</summary>
+    public Guid? AppOwnerUserId { get; init; }
+
     public string Key => NotificationRules.Key(Type, SourceId);
 }
 
@@ -46,15 +50,27 @@ public sealed class NotificationComposer(TevrinDbContext db)
     public async Task<ComposedNotification?> ComposeAsync(Guid? projectId, NotificationType type, Guid sourceId, CancellationToken cancellationToken)
     {
         string? projectName;
+        var kind = ProjectKind.Sdlc;
+        AppRef? app = null;
         if (projectId is { } id)
         {
-            projectName = await db.Projects.AsNoTracking()
+            var project = await db.Projects.AsNoTracking()
                 .Where(p => p.Id == id)
-                .Select(p => p.Name)
+                .Select(p => new { p.Name, p.Kind })
                 .FirstOrDefaultAsync(cancellationToken);
-            if (projectName is null)
+            if (project is null)
             {
                 return null;
+            }
+
+            (projectName, kind) = (project.Name, project.Kind);
+            if (kind == ProjectKind.App)
+            {
+                // FR-613: an app's workspace is the app's: its notifications go to the app's owner and open its run pages.
+                app = await db.AppWorkspaces.AsNoTracking()
+                    .Where(w => w.ProjectId == id)
+                    .Join(db.DeveloperApps, w => w.AppId, a => a.Id, (w, a) => new AppRef(a.Id, a.OwnerUserId))
+                    .FirstOrDefaultAsync(cancellationToken);
             }
         }
         else if (NotificationRules.IsPersonal(type))
@@ -68,14 +84,15 @@ public sealed class NotificationComposer(TevrinDbContext db)
 
         if (NotificationRules.IsAboutGate(type))
         {
-            var gate = await db.ApprovalGates.Sdlc().AsNoTracking().FirstOrDefaultAsync(g => g.Id == sourceId && g.ProjectId == projectId, cancellationToken);
+            // FR-613: the gates of every project kind (a Build project's, an engine project's, an app's).
+            var gate = await db.ApprovalGates.AsNoTracking().FirstOrDefaultAsync(g => g.Id == sourceId && g.ProjectId == projectId, cancellationToken);
             if (gate is null)
             {
                 return null;
             }
 
             var artifact = gate.ArtifactId is { } artifactId
-                ? await db.Artifacts.Sdlc().AsNoTracking().Where(a => a.Id == artifactId).Select(a => new { a.Type, a.Version }).FirstOrDefaultAsync(cancellationToken)
+                ? await db.Artifacts.AsNoTracking().Where(a => a.Id == artifactId).Select(a => new { a.Type, a.Version }).FirstOrDefaultAsync(cancellationToken)
                 : null;
             var facts = new NotificationFacts(type, projectName)
             {
@@ -83,7 +100,11 @@ public sealed class NotificationComposer(TevrinDbContext db)
                 ArtifactType = artifact?.Type,
                 ArtifactVersion = artifact?.Version,
             };
-            return new ComposedNotification(type, projectId, projectName, sourceId, NotificationMessages.Compose(facts), NotificationRules.LinkPath(type, projectId), gate);
+            var link = NotificationRules.GateLinkPath(kind, projectId!.Value, gate.PipelineRunId, app?.AppId);
+            return new ComposedNotification(type, projectId, projectName, sourceId, NotificationMessages.Compose(facts), link, gate)
+            {
+                AppOwnerUserId = app?.OwnerUserId,
+            };
         }
 
         var source = await db.Events.AsNoTracking()
@@ -110,8 +131,11 @@ public sealed class NotificationComposer(TevrinDbContext db)
             RecipientUserId = NotificationRules.RecipientField(type) is { } field ? UserId(payload, field) : null,
             ActorUserId = Guid.TryParse(source.Actor, out var actorId) ? actorId : null,
             Notifies = NotificationRules.Notifies(read),
+            AppOwnerUserId = app?.OwnerUserId,
         };
     }
+
+    private sealed record AppRef(Guid AppId, Guid OwnerUserId);
 
     /// <summary>
     /// The reason the source event itself gives a type raised by more than one event: an expiry warning

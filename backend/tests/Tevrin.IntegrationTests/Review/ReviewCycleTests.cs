@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Execution;
-using Tevrin.Api.Features.Gates;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Api.Features.Review;
 using Tevrin.Domain.Common;
@@ -13,6 +12,7 @@ using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Review;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Api;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Infrastructure.Agents;
 using Tevrin.IntegrationTests.Artifacts;
@@ -121,7 +121,7 @@ public sealed class ReviewCycleTests(TevrinApiFactory factory)
         var gate = Assert.Single(await LifecycleSeed.GatesAsync(app, id));
         Assert.Equal((SdlcGates.PreRelease, GateStatus.Pending), (gate.Type, gate.Status));
 
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"));
         Assert.Equal(Phase.Release, (await LifecycleSeed.ProjectAsync(app, id)).CurrentPhase);
     }
 
@@ -134,9 +134,9 @@ public sealed class ReviewCycleTests(TevrinApiFactory factory)
 
         var report = Assert.Single(await ReportsAsync(app, id));
         Assert.Equal((ReviewDecision.EscalationRequired, (EscalationReason?)EscalationReason.LowScore), (report.Decision, report.EscalationReason));
-        var gates = await ProjectApi.ReadAsync<List<GateDto>>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/gates", UriKind.Relative), Ct));
+        var gates = await ProjectApi.ReadAsync<List<PipelineGateDto>>(await RunRoutes.GatesAsync(fixture.Viewer.Client, id));
         var gate = Assert.Single(gates);
-        Assert.Equal((EngineGates.Escalation, (EscalationReason?)EscalationReason.LowScore), (gate.Type, gate.EscalationReason));
+        Assert.Equal((EngineGates.Escalation, "low_score"), (gate.Type, gate.EscalationReason));
         Assert.NotNull(report.OptimizationPlanArtifactId);
         var completed = LifecycleSeed.Payload(Assert.Single(await LifecycleSeed.EventsAsync(app, id, EventTypes.ReviewCompleted)).Payload);
         Assert.Equal("low_score", completed.GetProperty("decisionReason").GetString());
@@ -245,7 +245,7 @@ public sealed class ReviewCycleTests(TevrinApiFactory factory)
         var id = fixture.Project.Id;
         var gate = Assert.Single(await LifecycleSeed.GatesAsync(app, id));
 
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
         Assert.Equal((Phase.Review, 1), ((await LifecycleSeed.ProjectAsync(app, id)).CurrentPhase, (await LifecycleSeed.ProjectAsync(app, id)).ExtraReviewCycles));
 
         var draft = Assert.Single(await AgentJobs.ArtifactsAsync(app, id, SdlcArtifacts.OptimizationPlan));
@@ -263,7 +263,7 @@ public sealed class ReviewCycleTests(TevrinApiFactory factory)
         var id = fixture.Project.Id;
         var gate = Assert.Single(await LifecycleSeed.GatesAsync(app, id));
 
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
         await AgentJobs.RunQueuedAsync(app, id);
 
         var project = await LifecycleSeed.ProjectAsync(app, id);
@@ -279,9 +279,9 @@ public sealed class ReviewCycleTests(TevrinApiFactory factory)
         var id = fixture.Project.Id;
         var gate = Assert.Single(await LifecycleSeed.GatesAsync(app, id));
 
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "accept", comment = "Good enough" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "accept", comment = "Good enough" }));
         var preRelease = Assert.Single(await LifecycleSeed.GatesAsync(app, id), g => g.Status == GateStatus.Pending);
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, preRelease.Id, "approve"));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, preRelease.Id, "approve"));
 
         Assert.Equal(Phase.Release, (await LifecycleSeed.ProjectAsync(app, id)).CurrentPhase);
     }
@@ -481,7 +481,7 @@ public sealed class ReviewCycleTests(TevrinApiFactory factory)
         var id = fixture.Project.Id;
         var gate = Assert.Single(await LifecycleSeed.GatesAsync(app, id), g => g.Status == GateStatus.Pending);
 
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
 
         // The executed plan of cycle 2 doesn't count: the project waits in review for the cycle 3 draft, with no job.
         var project = await LifecycleSeed.ProjectAsync(app, id);
@@ -514,7 +514,7 @@ public sealed class ReviewCycleTests(TevrinApiFactory factory)
         Assert.Equal(Phase.Review, (await LifecycleSeed.ProjectAsync(app, id)).CurrentPhase);
 
         var gate = Assert.Single(await LifecycleSeed.GatesAsync(app, id), g => g.Status == GateStatus.Pending);
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
 
         Assert.Equal(Phase.Execution, (await LifecycleSeed.ProjectAsync(app, id)).CurrentPhase);
         Assert.Contains(await LifecycleSeed.JobsAsync(app, id), j => j.Type == SdlcJobTypes.Execution && j.Status == JobStatus.Queued);
@@ -588,14 +588,14 @@ public sealed class ReviewCycleTests(TevrinApiFactory factory)
         Assert.Equal(2, scripted.Prompts.Count);
         var report = Assert.Single(await ReportsAsync(app, id));
         Assert.Equal((ReviewDecision.EscalationRequired, (EscalationReason?)EscalationReason.NoOptimizationPlan, (Guid?)null), (report.Decision, report.EscalationReason, report.OptimizationPlanArtifactId));
-        var gates = await ProjectApi.ReadAsync<List<GateDto>>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/gates", UriKind.Relative), Ct));
+        var gates = await ProjectApi.ReadAsync<List<PipelineGateDto>>(await RunRoutes.GatesAsync(fixture.Viewer.Client, id));
         var gate = Assert.Single(gates);
-        Assert.Equal((EngineGates.Escalation, (EscalationReason?)EscalationReason.NoOptimizationPlan), (gate.Type, gate.EscalationReason));
+        Assert.Equal((EngineGates.Escalation, "no_optimization_plan"), (gate.Type, gate.EscalationReason));
         var latest = await GetAsync<ComplianceReportDto>(fixture.Viewer.Client, $"{fixture.Path}/compliance/latest");
         Assert.Equal(EscalationReason.NoOptimizationPlan, latest.DecisionReason);
 
         // Continue: there is no plan to run, so the extra cycle is a new review.
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
         Assert.Contains(await LifecycleSeed.JobsAsync(app, id), j => j.Type == SdlcJobTypes.Review && j.Status == JobStatus.Queued);
     }
 

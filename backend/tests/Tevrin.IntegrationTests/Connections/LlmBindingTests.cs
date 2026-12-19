@@ -4,10 +4,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Tevrin.Api.Agents;
-using Tevrin.Api.Features.Admin;
 using Tevrin.Api.Features.Connections;
 using Tevrin.Api.Features.Projects;
-using Tevrin.Api.Features.Runs;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
@@ -161,9 +159,9 @@ public sealed class LlmBindingTests(TevrinApiFactory factory) : IDisposable
         var call = _openai.Requests[^1];
         Assert.Equal(("https://llm-api.invalid/responses", $"Bearer {OwnerKey}"), (call.Uri, call.Headers["Authorization"]));
         Assert.Equal(credential.Id, (await RunRowAsync(app, outcome.RunId)).CredentialId);
-        var run = await ProjectApi.ReadAsync<AgentRunDetailDto>(await fixture.Contributor.Client.GetAsync(new Uri($"{fixture.Path}/runs/{outcome.RunId}", UriKind.Relative), Ct));
+        var run = (await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunDetailDto>(await RunRoutes.AgentRunAsync(fixture.Contributor.Client, fixture.Project.Id, outcome.RunId))).Run;
         Assert.Equal("Ana's key (••••e5f6)", run.CredentialLabel);
-        var list = await ProjectApi.ReadAsync<PagedResult<AgentRunDto>>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/runs", UriKind.Relative), Ct));
+        var list = await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunPageDto>(await RunRoutes.AgentRunsAsync(fixture.Viewer.Client, fixture.Project.Id));
         Assert.Equal("Ana's key (••••e5f6)", Assert.Single(list.Items).CredentialLabel);
     }
 

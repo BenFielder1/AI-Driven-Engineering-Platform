@@ -12,6 +12,13 @@ public static class GateTimers
     public static readonly TimeSpan ReminderAfter = TimeSpan.FromHours(24);
     public static readonly TimeSpan OverdueAfter = TimeSpan.FromHours(72);
 
+    /// <summary>
+    /// FR-15, FR-611: whether a gate reads as overdue: pending, and flagged by the timer or 72 hours old (so it reads overdue
+    /// before the next sweep flags it). A decided gate never does.
+    /// </summary>
+    public static bool IsOverdue(GateStatus status, DateTimeOffset createdAt, bool flagged, DateTimeOffset now) =>
+        status == GateStatus.Pending && (flagged || now - createdAt >= OverdueAfter);
+
     public static GateTimerActions Evaluate(GateStatus status, DateTimeOffset createdAt, DateTimeOffset now, DateTimeOffset? remindedAt, bool overdue)
     {
         if (status != GateStatus.Pending)

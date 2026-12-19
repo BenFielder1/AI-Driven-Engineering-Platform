@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, type Schemas } from '../../api/client'
+import { engineKeys } from '../../engine/api/keys'
 import { invalidateProject } from '../lifecycle/lifecycle-api'
 import { notificationKeys } from '../notifications/notifications-api'
 import { unwrap } from '../projects/projects-api'
@@ -24,16 +25,23 @@ export function useApprovalLink(token: string) {
   })
 }
 
-/** FR-48: confirms the link's decision; refreshes the gate's project and the user's notifications. */
-export function useConfirmApprovalLink(token: string, projectId: string | undefined) {
+/**
+ * FR-48, FR-611: confirms the link's decision; refreshes the gate's project, the user's notifications, the gate inbox
+ * and the gate's run (`runId` from the view; the decided gate's when it comes back).
+ */
+export function useConfirmApprovalLink(token: string, projectId: string | undefined, runId: string | null = null) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (body: Schemas['ConfirmApprovalLinkRequest']) =>
       unwrap(await api.POST('/api/approvals/{token}', { params: { path: { token } }, body })),
-    onSettled: () =>
-      Promise.all([
+    onSettled: (gate) => {
+      const decidedRunId = gate?.runId ?? runId
+      return Promise.all([
         projectId ? invalidateProject(queryClient, projectId) : Promise.resolve(),
         queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
-      ]),
+        queryClient.invalidateQueries({ queryKey: engineKeys.gateInboxAll() }),
+        decidedRunId ? queryClient.invalidateQueries({ queryKey: engineKeys.run(decidedRunId) }) : Promise.resolve(),
+      ])
+    },
   })
 }

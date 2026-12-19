@@ -25,11 +25,10 @@ public static class LifecycleSeed
         return client.PostAsJsonAsync($"/api/projects/{projectId}/phase/advance", new { reason }, Ct);
     }
 
-    public static Task<HttpResponseMessage> DecideAsync(HttpClient client, Guid projectId, Guid gateId, string action, object? body = null)
-    {
-        ArgumentNullException.ThrowIfNull(client);
-        return client.PostAsJsonAsync($"/api/projects/{projectId}/gates/{gateId}/{action}", body ?? new { }, Ct);
-    }
+    /// <summary>FR-611: decides a gate through its run's gate route (<see cref="RunRoutes.DecideAsync"/>); the response body is
+    /// the run's gate DTO (<c>PipelineGateDto</c>).</summary>
+    public static Task<HttpResponseMessage> DecideAsync(HttpClient client, Guid projectId, Guid gateId, string action, object? body = null) =>
+        RunRoutes.DecideAsync(client, projectId, gateId, action, body);
 
     /// <summary>
     /// Puts the project at a phase/version/mode (status follows phase unless given). FR-258: <paramref name="maxBuildFixAttempts"/>

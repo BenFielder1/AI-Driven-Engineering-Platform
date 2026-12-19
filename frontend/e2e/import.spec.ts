@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { api, apiJson, projectState, registerViaApi } from './support/api.ts'
+import { api, apiJson, buildAgentRuns, projectState, registerViaApi } from './support/api.ts'
 import {
   AGENT_TIMEOUT,
   advanceFromHeader,
@@ -24,14 +24,6 @@ import { createRailwayConnection, deploymentGroups } from './support/tracker-inf
  */
 
 const SEEDED_REPO = '/data/import/existing-app'
-
-interface RunDto {
-  id: string
-  agent: string
-  status: string
-  toolCallCount: number
-  inputArtifacts: { type: string; version: number }[]
-}
 
 interface VersionDto {
   version: string
@@ -171,14 +163,14 @@ test('NFR-TEST2, FR-70–FR-73, §4.13: a Local repo is imported at v0.2.0 and 0
   // FR-72: the first refinement round; its run lists the codebase summary as an input.
   await page.getByRole('button', { name: 'Start refinement' }).click()
   await approveInPlace(page, 'Project request')
-  const runs = await apiJson<{ items: RunDto[] }>(context, 'GET', `/api/projects/${projectId}/runs?limit=50`)
+  const runs = await buildAgentRuns(context, projectId, 'limit=50')
   const analyst = runs.items.filter((r) => r.agent === 'repository_analyst')
   const refinement = runs.items.filter((r) => r.agent === 'idea_refinement')
   expect(analyst).toHaveLength(1)
   expect(analyst[0]).toMatchObject({ status: 'succeeded' })
   expect(analyst[0]?.toolCallCount).toBeGreaterThan(0)
   expect(refinement.length).toBeGreaterThan(0)
-  expect(refinement[0]?.inputArtifacts).toContainEqual({ type: 'codebase_summary', version: 1 })
+  expect(refinement[0]?.inputArtifacts).toContainEqual({ key: 'codebase_summary', version: 1 })
   expect(refinement[0]?.toolCallCount).toBeGreaterThan(0)
 
   // FR-71: both runs show their repository tool calls (Fake script: list_files, then read_file README.md).
@@ -276,7 +268,7 @@ test('FR-178, FR-181, FR-183, FR-184, FR-185, FR-188: infer the stack, reject an
   await expect(page.getByRole('region', { name: 'Findings', exact: true })).toContainText('Revised after review feedback', {
     timeout: 3 * AGENT_TIMEOUT,
   })
-  const analystRuns = await apiJson<{ items: RunDto[] }>(context, 'GET', `/api/projects/${projectId}/runs?limit=50`)
+  const analystRuns = await buildAgentRuns(context, projectId, 'limit=50')
   expect(analystRuns.items.filter((r) => r.agent === 'stack_analyst')).toHaveLength(2)
   // The re-run keeps the marker's blank: it is asked again.
   await expect(needs).toBeVisible({ timeout: AGENT_TIMEOUT })

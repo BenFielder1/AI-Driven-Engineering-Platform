@@ -21,6 +21,12 @@ export type ReleaseVersion = Schemas['ReleaseVersionDto']
  * A stored channel. `secret` is the webhook HMAC key, or for Slack/Teams the incoming-webhook URL (the API never
  * returns it: the DTO shows `hasSecret` and, for Slack/Teams, a masked target).
  */
+/**
+ * FR-612: a Build agent run as the mock stores it: the engine's agent run (without its run id, which comes from the
+ * release version's run) and its detail fields.
+ */
+export type StoredAgentRun = Omit<Schemas['PipelineAgentRunDto'], 'runId'> & Omit<Schemas['PipelineAgentRunDetailDto'], 'run'>
+
 export interface StoredChannel {
   id: string
   type: Channel['type']
@@ -90,7 +96,7 @@ export interface StoredProject extends Omit<
   /** Every artifact version, any type (FR-16); see mocks/handlers/artifacts.ts. */
   artifacts: Schemas['ArtifactDto'][]
   /** Agent runs, any order (the API lists newest first); see mocks/handlers/runs.ts (FR-23). */
-  runs: Schemas['AgentRunDetailDto'][]
+  runs: StoredAgentRun[]
   /** Refinement rounds, oldest first, with the questions each completed round asked; see mocks/handlers/refinement.ts (FR-27). */
   refinementRounds: StoredRefinementRound[]
   /** Execution steps of approved plan versions (FR-30); see mocks/handlers/execution.ts. */

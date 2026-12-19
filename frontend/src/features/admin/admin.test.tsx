@@ -262,7 +262,7 @@ describe('Admin agent runs (FR-51, FR-23)', () => {
     const a = seedProject({ name: 'Inventory tracker' })
     const b = seedProject({ name: 'Billing service' })
     const detail = seedRun(a, { agent: 'spec_generator' })
-    seedAdminRun({ ...detail, projectId: a.id, projectName: a.name })
+    seedAdminRun({ id: detail.id, projectId: a.id, projectName: a.name, agent: 'spec_generator', phase: 'specification', createdAt: detail.createdAt })
     seedAdminRun({ projectId: b.id, projectName: b.name, agent: 'plan_generator', phase: 'planning', status: 'failed', provider: 'openai', model: 'gpt-5', error: 'PROVIDER_ERROR: 500' })
     const { user, router } = await open('/admin/runs', 'Agent runs')
 

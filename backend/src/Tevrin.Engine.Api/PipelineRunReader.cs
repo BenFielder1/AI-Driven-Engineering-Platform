@@ -25,7 +25,8 @@ public sealed class PipelineRunReader(
     IPipelineTransitionSource transitions,
     IRunActivityPolicy activity,
     PipelineRegistryHost registryHost,
-    TimeProvider time)
+    TimeProvider time,
+    IGateDetailsSource? gateDetails = null)
 {
     public Task<PipelineRun?> FindRunAsync(Guid runId, CancellationToken cancellationToken) =>
         db.PipelineRuns.AsNoTracking().FirstOrDefaultAsync(r => r.Id == runId, cancellationToken);
@@ -118,6 +119,7 @@ public sealed class PipelineRunReader(
                 .Select(p => new PipelineRunPinDto(p.Key, p.Value.ArtifactId, p.Value.Version))],
             FollowUps = definition is null ? [] : await FollowUpsAsync(run, definition, cancellationToken),
             PackVersionId = run.PackVersionId,
+            SubjectId = run.SubjectId,
             CachedInputTokens = totals.CachedInputTokens,
             CacheWriteTokens = totals.CacheWriteTokens,
             CachedShare = totals.CachedShare,
@@ -434,23 +436,42 @@ public sealed class PipelineRunReader(
         return new PipelineMapItemPageDto(progress, dtos, next);
     }
 
-    /// <summary>FR-301: the run's gates, newest first.</summary>
-    public async Task<IReadOnlyList<PipelineGateDto>> GatesAsync(PipelineRun run, CancellationToken cancellationToken)
+    /// <summary>FR-301: the run's gates, newest first; FR-611: only those with <paramref name="status"/> when given.</summary>
+    public async Task<IReadOnlyList<PipelineGateDto>> GatesAsync(PipelineRun run, CancellationToken cancellationToken, GateStatus? status = null)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var gates = await db.ApprovalGates.AsNoTracking()
-            .Where(g => g.PipelineRunId == run.Id)
+        var query = PipelineRunGates.OfRun(db.ApprovalGates.AsNoTracking(), run);
+        if (status is { } wanted)
+        {
+            query = query.Where(g => g.Status == wanted);
+        }
+
+        var gates = await query
             .OrderByDescending(g => g.CreatedAt)
             .ThenByDescending(g => g.Id)
             .ToListAsync(cancellationToken);
-        return await ToGateDtosAsync(gates, cancellationToken);
+        return await ToGateDtosAsync(gates, cancellationToken, run);
     }
 
     /// <summary>FR-301, FR-302: gate DTOs, with each gate's definition and gated artifact (three queries for any number).</summary>
-    public async Task<IReadOnlyList<PipelineGateDto>> ToGateDtosAsync(IReadOnlyList<ApprovalGate> gates, CancellationToken cancellationToken)
+    /// <remarks>FR-611: with <paramref name="run"/>, a gate recorded before runs were linked (no run id) that is one of the
+    /// run's (<see cref="PipelineRunGates.OfRun"/>) is shown as the run's.</remarks>
+    public Task<IReadOnlyList<PipelineGateDto>> ToGateDtosAsync(IReadOnlyList<ApprovalGate> gates, CancellationToken cancellationToken, PipelineRun? run = null) =>
+        ToGateDtosAsync(gates, run is null ? [] : [run], cancellationToken);
+
+    /// <summary>The gate DTOs of <paramref name="gates"/>; a gate with no run id is shown as the gate of the run in
+    /// <paramref name="runs"/> of its project and release version (FR-611), if there is one.</summary>
+    public async Task<IReadOnlyList<PipelineGateDto>> ToGateDtosAsync(
+        IReadOnlyList<ApprovalGate> gates, IReadOnlyCollection<PipelineRun> runs, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(gates);
-        var runIds = gates.Select(g => g.PipelineRunId).OfType<Guid>().Distinct().ToList();
+        ArgumentNullException.ThrowIfNull(runs);
+        var bySubject = runs.Where(r => r.SubjectId is not null)
+            .GroupBy(r => (r.ProjectId, Subject: r.SubjectId!.Value))
+            .ToDictionary(g => g.Key, g => g.First().Id);
+        Guid RunOf(ApprovalGate g) => g.PipelineRunId
+            ?? (g.ReleaseVersionId is { } version && bySubject.TryGetValue((g.ProjectId, version), out var id) ? id : Guid.Empty);
+        var runIds = gates.Select(RunOf).Where(id => id != Guid.Empty).Distinct().ToList();
         var hashes = await db.PipelineRuns.AsNoTracking()
             .Where(r => runIds.Contains(r.Id))
             .Select(r => new { r.Id, r.DefinitionHash })
@@ -471,16 +492,31 @@ public sealed class PipelineRunReader(
             .Select(a => new { a.Id, a.Type, a.Version })
             .ToDictionaryAsync(a => a.Id, cancellationToken);
         (string Key, int Version)? ArtifactOf(Guid id) => artifacts.TryGetValue(id, out var a) ? (a.Type, a.Version) : null;
+
+        // FR-611: the host's details (decider's name, a pack's reason line and escalation cause) and FR-15's overdue rule.
+        var details = gateDetails is null || gates.Count == 0
+            ? new Dictionary<Guid, PipelineGateHostDetails>()
+            : await gateDetails.DetailsAsync(gates, cancellationToken);
+        var now = time.GetUtcNow();
         return [.. gates.Select(g =>
         {
-            var runId = g.PipelineRunId ?? Guid.Empty;
+            var runId = RunOf(g);
             var definition = hashes.TryGetValue(runId, out var hash) ? byHash[hash] : null;
             var artifact = g.ArtifactId is { } id && artifacts.TryGetValue(id, out var a) ? a : null;
+            var extra = details.GetValueOrDefault(g.Id) ?? PipelineGateHostDetails.None;
             return PipelineDtoMapper.ToGateDto(g, runId, definition, artifact?.Type, artifact?.Version) with
             {
                 Payload = PipelineGatePayloads.Read(g.Type, g.Payload, ArtifactOf),
                 DecidedByActor = g.DecidedByActor,
                 DecidedByLabel = g.DecidedByLabel,
+                Overdue = GateTimers.IsOverdue(g.Status, g.CreatedAt, g.Overdue, now),
+                RemindedAt = g.RemindedAt,
+                ReleaseVersionId = g.ReleaseVersionId,
+                DecidedByName = extra.DecidedByName,
+                Reason = extra.Reason,
+                EscalationReason = extra.EscalationReason,
+                ExecutionStepId = extra.ExecutionStepId,
+                StepNumber = extra.StepNumber,
             };
         })];
     }

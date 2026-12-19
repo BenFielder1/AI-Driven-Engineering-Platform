@@ -59,7 +59,7 @@ public sealed partial class EngineRunDriver
                 {
                     // The run row is written with the gate (the caller's save), so a concurrent move makes it fail on xmin.
                     EngineRunMoves.Touch(db, run);
-                    db.ApprovalGates.Add(new ApprovalGate
+                    var gate = new ApprovalGate
                     {
                         ProjectId = run.ProjectId,
                         ReleaseVersionId = run.SubjectId,
@@ -68,7 +68,9 @@ public sealed partial class EngineRunDriver
                         Status = GateStatus.Pending,
                         Payload = VariantRules.GatePayload(stage.Id, refs),
                         CreatedAt = time.GetUtcNow(),
-                    });
+                    };
+                    db.ApprovalGates.Add(gate);
+                    await GateNotifications.OpenedAsync(run, gate, cancellationToken); // FR-613: saved with the caller's save
                     LogVariantGateRaised(logger, run.Id, stage.Id, refs.Count);
                 }
 

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Tevrin.Api.Features.Runs;
 using Tevrin.IntegrationTests.Support;
 
 namespace Tevrin.IntegrationTests.Agents;
@@ -27,7 +26,7 @@ public sealed partial class AgentRunnerTests
         var run = await LoadRunAsync(outcome.RunId);
         Assert.Equal((520_000, (int?)400_000, (int?)100_000, 5_000, (decimal?)0.38m), (run.InputTokens, run.CachedInputTokens, run.CacheWriteTokens, run.OutputTokens, run.CostEstimate));
         Assert.Equal(525_000, await TokensUsedAsync(fixture.Project.Id));
-        var dto = await ProjectApi.ReadAsync<AgentRunDetailDto>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/runs/{outcome.RunId}", UriKind.Relative), Ct));
+        var dto = (await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunDetailDto>(await RunRoutes.AgentRunAsync(fixture.Viewer.Client, fixture.Project.Id, outcome.RunId))).Run;
         Assert.Equal(new Tevrin.Engine.Api.AgentRunUsageDto(520_000, 20_000, 400_000, 100_000, 5_000, 0.38m, 0.7692), dto.Usage);
         Assert.Equal(0.38m, dto.CostEstimate);
     }
@@ -46,8 +45,8 @@ public sealed partial class AgentRunnerTests
 
         var run = await LoadRunAsync(outcome.RunId);
         Assert.Equal((4_000, (int?)3_000, (decimal?)null), (run.InputTokens, run.CachedInputTokens, run.CostEstimate));
-        var dto = await ProjectApi.ReadAsync<AgentRunDetailDto>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/runs/{outcome.RunId}", UriKind.Relative), Ct));
-        Assert.Equal((0m, (decimal?)null, (int?)3_000, 0.75), (dto.CostEstimate, dto.Usage!.Cost, dto.Usage.CachedInputTokens, dto.Usage.CachedShare));
+        var dto = (await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunDetailDto>(await RunRoutes.AgentRunAsync(fixture.Viewer.Client, fixture.Project.Id, outcome.RunId))).Run;
+        Assert.Equal((0m, (decimal?)null, (int?)3_000, 0.75), (dto.CostEstimate, dto.Usage.Cost, dto.Usage.CachedInputTokens, dto.Usage.CachedShare));
 
         var pipelineRun = await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineRunDto>(await fixture.Owner.Client.GetAsync(new Uri($"/api/pipeline-runs/{run.PipelineRunId}", UriKind.Relative), Ct));
         Assert.Equal((1, 0m, 3_000L), (pipelineRun.CostUnknownRuns, pipelineRun.Cost, pipelineRun.CachedInputTokens));

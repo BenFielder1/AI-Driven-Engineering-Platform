@@ -15,7 +15,7 @@ import { escalationDecisionLabels, escalationOptionsFor, escalationReasonLabels,
 import { approveEffect, rejectEffect } from './gate-effects'
 import { commentSchema, escalationSchema } from './gate-schemas'
 import { LlmRefusal, useLlmRefusal } from '../../components/shared/llm-refusal'
-import { useApproveGate, useRejectGate, type Gate } from './gates-api'
+import { useApproveBuildGate, useRejectBuildGate, type Gate } from './gates-api'
 
 type CommentValues = z.infer<typeof commentSchema>
 
@@ -32,8 +32,8 @@ interface DialogProps {
  * confirmation (alertdialog, SPEC §7).
  */
 export function GateCommentDialog({ projectId, gate, action, onClose, onDecided, fallbackFocusRef }: DialogProps & { action: 'approve' | 'reject' }) {
-  const approve = useApproveGate(projectId)
-  const reject = useRejectGate(projectId)
+  const approve = useApproveBuildGate(projectId)
+  const reject = useRejectBuildGate(projectId)
   const mutation = action === 'approve' ? approve : reject
   const [serverError, setServerError] = useState<string | null>(null)
   const llm = useLlmRefusal()
@@ -50,7 +50,7 @@ export function GateCommentDialog({ projectId, gate, action, onClose, onDecided,
     llm.clear()
     const body = { comment: comment.trim() ? comment.trim() : null }
     mutation.mutate(
-      { gateId: gate.id, body },
+      { gate, body },
       {
         onSuccess: () => {
           onDecided(`${label} ${action === 'approve' ? 'approved' : 'rejected'}.`)
@@ -131,7 +131,7 @@ export function EscalationDialog({
   onDecided: (message: string) => void
   fallbackFocusRef?: RefObject<HTMLElement | null>
 }) {
-  const approve = useApproveGate(projectId)
+  const approve = useApproveBuildGate(projectId)
   const [serverError, setServerError] = useState<string | null>(null)
   const llm = useLlmRefusal()
   const ids = {
@@ -168,7 +168,7 @@ export function EscalationDialog({
       targetCheckpoint: values.decision === 'rollback' ? Number(values.targetCheckpoint.trim()) : null,
     }
     approve.mutate(
-      { gateId: gate.id, body },
+      { gate, body },
       {
         onSuccess: () => {
           onDecided(

@@ -399,6 +399,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/pipeline-gates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-611: the gates of every run of the project, and its gates recorded before runs were linked (shown on their release version's run), newest first, optionally of one status, at most limit (1-500, default 200) (project viewer). FR-500: without the pack's content where the caller may not read it. 400 VALIDATION for a bad status or limit. */
+        get: operations["ListProjectPipelineGates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-runs/{agentRunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-612: an agent run by its id alone, as GetPipelineRunAgentRun returns it (run.runId names its pipeline run) (viewer of its project). FR-500: without the output, feedback and tool calls where the caller may not read the pack's content. 404 NOT_FOUND for an unknown agent run, one with no run, or one of a project the caller can't see. */
+        get: operations["GetAgentRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hooks/pipelines/{webhookId}": {
         parameters: {
             query?: never;
@@ -2896,57 +2930,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{id}/gates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The project's gates, newest first, optionally filtered by status and by releaseVersionId (FR-62: the gates of one release version; an id of another project's version gives an empty list) (members). */
-        get: operations["ListGates"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{id}/gates/{gateId}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Approve a pending gate (Owner). Applies the gated transition; escalation gates need a decision (continue, rollback with targetCheckpoint, or accept). 409 GATE_NOT_PENDING, 400 INVALID_DECISION. */
-        post: operations["ApproveGate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{id}/gates/{gateId}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reject a pending gate (Owner). The phase is unchanged and the agent that produced the gated artifact re-runs with the comment as feedback. Escalation gates can't be rejected (400 INVALID_DECISION). 409 GATE_NOT_PENDING. */
-        post: operations["RejectGate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{id}/activity": {
         parameters: {
             query?: never;
@@ -3111,40 +3094,6 @@ export interface paths {
         put?: never;
         /** Reject a draft (Owner): records the comment and re-runs the producing agent with it (not for human-edited drafts; FR-183: a stack_profile always re-runs the Stack Analyst, a human edit included, with the rejected draft as context). 409 ARTIFACT_NOT_DRAFT, ARTIFACT_LOCKED. */
         post: operations["RejectArtifact"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{id}/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The project's agent runs, newest first, paged, optionally filtered by agent (members). */
-        get: operations["ListRuns"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{id}/runs/{runId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One agent run with its output (members). 404 NOT_FOUND for a run of another project. */
-        get: operations["GetRun"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3865,7 +3814,7 @@ export interface paths {
         /** What a one-click approval link would decide (Owner of the gate's project, browser session): the gate, project, decision and gated artifact. Reading never uses the link. */
         get: operations["GetApprovalLink"];
         put?: never;
-        /** Confirm the link's decision (Owner of the gate's project, browser session): approves or rejects the gate exactly as the gate endpoints do, and uses up the link (and its sibling link for the same gate). */
+        /** Confirm the link's decision (Owner of the gate's project, browser session): approves or rejects the gate exactly as the run's gate routes do (FR-611: the same decision, for Build, engine and app projects), and uses up the link (and its sibling link for the same gate). Returns the run's gate DTO. */
         post: operations["ConfirmApprovalLink"];
         delete?: never;
         options?: never;
@@ -4084,7 +4033,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FR-301: the run's gates, newest first. */
+        /** FR-301: the run's gates, newest first; FR-611: only those with the given status (pending, approved, rejected, cancelled). 400 VALIDATION for an unknown status. */
         get: operations["ListPipelineRunGates"];
         put?: never;
         post?: never;
@@ -4103,7 +4052,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FR-301: approve a pending gate of the run, exactly as the project gate endpoint (same rules, errors, follow-ups and audit). 403 FORBIDDEN, 409 GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION, INVALID_DECISION or INVALID_TARGET_VERSION, 429 RATE_LIMITED. */
+        /** FR-301: approve a pending gate of the run (FR-611: the one gate route, for Build and engine projects alike; the same rules, errors, follow-ups and audit as a one-click approval link). 403 FORBIDDEN, 409 GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION, INVALID_DECISION or INVALID_TARGET_VERSION, 429 RATE_LIMITED. */
         post: operations["ApprovePipelineRunGate"];
         delete?: never;
         options?: never;
@@ -4120,8 +4069,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FR-301: reject a pending gate of the run, exactly as the project gate endpoint. 403 FORBIDDEN, 409 GATE_NOT_PENDING, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION or INVALID_DECISION. */
+        /** FR-301: reject a pending gate of the run (FR-611: as approve, and as a one-click approval link). 403 FORBIDDEN, 409 GATE_NOT_PENDING, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION or INVALID_DECISION. */
         post: operations["RejectPipelineRunGate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline-runs/{runId}/agent-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-612: the run's agent runs, newest first, paged (page from 1, limit 1-100, default 20), optionally of one agent; with tokens, usage and cost, the connection that paid and the checkpoint (project viewer). FR-500: feedback only where the caller may read the run's pack content, else errors as their code. 400 VALIDATION for a bad agent key, page or limit. */
+        get: operations["ListPipelineRunAgentRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline-runs/{runId}/agent-runs/{agentRunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-612: one agent run of the run with its output (cut at 200,000 characters), tool calls and warnings (project viewer). FR-500: without the output, feedback and tool calls, and errors only as their code, where the caller may not read the run's pack content. 404 NOT_FOUND for an agent run of another run. */
+        get: operations["GetPipelineRunAgentRun"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4449,7 +4432,9 @@ export interface components {
         /**
          * @description One agent run in the cross-project admin run log (FR-23, FR-51): the project, agent, phase, step, provider, model,
          *     prompt template version, status, provider attempts, token counts, estimated cost in USD, duration and error. Input
-         *     artifacts, feedback and output are on the project's run detail (`GET /api/projects/{id}/runs/{runId}`).
+         *     artifacts, feedback and output are on the run's agent-run detail (FR-612, 1.1.0:
+         *     `GET /api/pipeline-runs/{pipelineRunId}/agent-runs/{id}`); `pipelineRunId` is the pipeline run the agent run
+         *     belongs to (`null` for a row recorded before runs were linked).
          *     `costEstimate` is 0 when the cost is unknown; FR-605 (1.1.0): see `usage.cost` (`null`: cost unknown) and
          *     `costUnknown`. `usage` splits the input tokens into uncached, cached and written, with the cached share.
          */
@@ -4485,6 +4470,11 @@ export interface components {
             /** @default false */
             costUnknown: boolean;
             usage?: null | components["schemas"]["AgentRunUsageDto"];
+            /**
+             * Format: uuid
+             * @description FR-612 (1.1.0): the pipeline run the agent run belongs to, so the run log opens that run.
+             */
+            pipelineRunId?: null | string;
         };
         /**
          * @description Admin → Integrations → Bitbucket (FR-133): the OAuth consumer and its registration help. `callbackUrl` is the exact
@@ -4719,120 +4709,6 @@ export interface components {
             codeReview?: null | string;
             /** @description FR-180: the Stack Analyst's model (D-V5-7: its own setting). */
             stackAnalyst?: null | string;
-        };
-        /**
-         * @description An agent run with the provider's output text (FR-23). `output` is `null` until the run succeeds and is cut
-         *     to the first 200,000 characters (`outputTruncated`). The 0.2.0 fields are as on AgentRunDto;
-         *     `costEstimate` is 0 when the cost is unknown: see `usage.cost` (FR-605).
-         *     `toolCalls` is the run's repo tool log (FR-71: tool, arguments, bytes, truncated, error code) and `warnings`
-         *     what was recorded on it (FR-70, FR-71): `tools_unsupported`, `snapshot_unavailable`,
-         *     `summary_wait_timeout`, `summary_unavailable`, and `output_truncated` (FR-162). `continuations` is how
-         *     many continuations the answer took (0–5, FR-162) and `maxOutputTokens` the output token limit its calls used
-         *     (FR-160); both are `null` for runs stored before 0.4.0 and for runs that haven't succeeded.
-         */
-        AgentRunDetailDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            releaseVersionId: null | string;
-            agent: components["schemas"]["AgentKind"];
-            phase: components["schemas"]["Phase"];
-            /** Format: uuid */
-            stepId: null | string;
-            provider: components["schemas"]["LlmProvider"];
-            model: string;
-            promptVersion: string;
-            inputArtifacts: components["schemas"]["RunInputArtifactDto"][];
-            userFeedback: null | string;
-            status: components["schemas"]["AgentRunStatus"];
-            /** Format: int32 */
-            attempts: number;
-            /** Format: int32 */
-            inputTokens: number;
-            /** Format: int32 */
-            outputTokens: number;
-            /** Format: double */
-            costEstimate: number;
-            /** Format: int64 */
-            durationMs: number;
-            error: null | string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            completedAt: null | string;
-            output: null | string;
-            outputTruncated: boolean;
-            /** Format: int32 */
-            checkpoint: null | number;
-            agentKey: null | string;
-            presetId: null | string;
-            presetVersion: null | string;
-            /** Format: int32 */
-            toolCallCount: number;
-            credentialLabel: null | string;
-            toolCalls: components["schemas"]["ToolCallDto"][];
-            warnings: string[];
-            /** Format: int32 */
-            continuations: null | number;
-            /** Format: int32 */
-            maxOutputTokens: null | number;
-            legacyAgentKey?: null | string;
-            usage?: null | components["schemas"]["AgentRunUsageDto"];
-        };
-        /**
-         * @description An agent run (FR-23): which agent ran in which phase (and step), on which provider and model, with which prompt
-         *     template version and input artifact versions; its status, provider attempts (FR-25), token counts, estimated cost in
-         *     USD, duration and error. `userFeedback` is the feedback or answers given to the agent. `releaseVersionId` is the
-         *     release version it ran for (§4.10). `checkpoint` is the checkpoint it ran at (null until recorded). `agentKey`
-         *     is the specialist that ran a plan step (FR-121; `generalist` for a generalist step of a composed project; null for
-         *     base agents); `presetId`/`presetVersion` are history (FR-129: the retired preset of runs before the upgrade).
-         *     `legacyAgentKey` (§4.23) is the 0.2.0 agent key the run's step was planned with when it ran as its mapped 0.4.0
-         *     specialist (e.g. `db-engineer` for `data-engineer`); null otherwise. `toolCallCount` is
-         *     the number of repo tool calls (FR-71). `credentialLabel` names the LLM connection that paid for the run,
-         *     `Label (••••a1b2)` (FR-79, D-V2-5; null for a system key, a provider without a key, or a deleted connection).
-         *     FR-605 (1.1.0): `usage` splits the input tokens into uncached, cached and written, with the cost (`null`: cost
-         *     unknown) and the cached share; `costEstimate` is 0 when the cost is unknown: see `usage.cost`.
-         */
-        AgentRunDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            releaseVersionId: null | string;
-            agent: components["schemas"]["AgentKind"];
-            phase: components["schemas"]["Phase"];
-            /** Format: uuid */
-            stepId: null | string;
-            provider: components["schemas"]["LlmProvider"];
-            model: string;
-            promptVersion: string;
-            inputArtifacts: components["schemas"]["RunInputArtifactDto"][];
-            userFeedback: null | string;
-            status: components["schemas"]["AgentRunStatus"];
-            /** Format: int32 */
-            attempts: number;
-            /** Format: int32 */
-            inputTokens: number;
-            /** Format: int32 */
-            outputTokens: number;
-            /** Format: double */
-            costEstimate: number;
-            /** Format: int64 */
-            durationMs: number;
-            error: null | string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            completedAt: null | string;
-            /** Format: int32 */
-            checkpoint: null | number;
-            agentKey: null | string;
-            presetId: null | string;
-            presetVersion: null | string;
-            /** Format: int32 */
-            toolCallCount: number;
-            credentialLabel: null | string;
-            legacyAgentKey?: null | string;
-            usage?: null | components["schemas"]["AgentRunUsageDto"];
         };
         /**
          * @description Status of an agent run (FR-23, FR-25).
@@ -5096,8 +4972,12 @@ export interface components {
          */
         ApprovalLinkStatus: "valid" | "expired" | "used" | "gate_closed";
         /**
-         * @description What the approval confirmation page shows (FR-48): the gate, its project, the decision the link carries and, for spec
-         *     and plan gates, the gated artifact. One-click links exist only for spec_approval, plan_approval and pre_release gates.
+         * @description What the approval confirmation page shows (FR-48): the gate, its project, the decision the link carries and, for a
+         *     Build project's spec and plan gates, the gated artifact. FR-613 (1.1.0): links exist for the SDLC's spec_approval,
+         *     plan_approval and pre_release gates and for every pack's stage entry gates, in Build, engine and app projects, so
+         *     `gateType` is any gate key (the SDLC's or a pack's) and `gateTitle` its title. `runId` is the gate's run
+         *     (`null` only for a gate recorded before runs), `projectKind` the project's kind, and `pagePath` the page
+         *     the gate is shown on (a Build project's page, an engine project's run page, or the app's run page).
          */
         ApprovalLinkViewDto: {
             /** Format: uuid */
@@ -5105,12 +4985,17 @@ export interface components {
             /** Format: uuid */
             projectId: string;
             projectName: string;
-            gateType: components["schemas"]["GateType"];
+            gateType: string;
             decision: components["schemas"]["ApprovalLinkDecision"];
             artifactSummary: null | components["schemas"]["ApprovalArtifactSummaryDto"];
             /** Format: date-time */
             expiresAt: string;
             status: components["schemas"]["ApprovalLinkStatus"];
+            gateTitle: string;
+            /** Format: uuid */
+            runId: null | string;
+            projectKind: components["schemas"]["ProjectKind"];
+            pagePath: string;
         };
         /**
          * @description Project approval mode (§4.2).
@@ -6330,17 +6215,6 @@ export interface components {
         DecideArtifactRequest: {
             comment?: null | string;
             generalist?: null | boolean;
-        };
-        /**
-         * @description Approve or reject a pending gate (FR-13, FR-14). `comment` is optional (on reject it is the feedback for the
-         *     re-run agent). Escalation gates are approved with a `decision`; `rollback` also needs a
-         *     `targetCheckpoint` (a checkpoint of the release version in development). Other gates take neither (400 `INVALID_DECISION`), and escalation gates can't be rejected.
-         */
-        DecideGateRequest: {
-            comment?: null | string;
-            decision?: null | components["schemas"]["EscalationDecision"];
-            /** Format: int32 */
-            targetCheckpoint?: null | number;
         };
         /** @description Approve or reject a gate through the engine (FR-301): the same fields and limits as the project gate endpoints. */
         DecidePipelineGateRequest: {
@@ -8752,16 +8626,6 @@ export interface components {
             total: number;
         };
         /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
-        PagedResultOfAgentRunDto: {
-            items: components["schemas"]["AgentRunDto"][];
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            limit: number;
-            /** Format: int32 */
-            total: number;
-        };
-        /** @description One page of results. int PagedResult&lt;T&gt;.Page is 1-based. */
         PagedResultOfDeadLetterDto: {
             items: components["schemas"]["DeadLetterDto"][];
             /** Format: int32 */
@@ -8824,6 +8688,93 @@ export interface components {
          * @enum {unknown}
          */
         Phase: "analysis" | "refinement" | "specification" | "planning" | "execution" | "review" | "release";
+        /**
+         * @description FR-612: an agent run with its output. `output` is `null` until the run succeeds and is cut to the first
+         *     200,000 characters (`outputTruncated`). `toolCalls` is its repo tool log (FR-71) and `warnings` what was
+         *     recorded on it (FR-70, FR-71, FR-162). `continuations` (0–5, FR-162) and `maxOutputTokens` (FR-160) are
+         *     `null` for runs that didn't record them. FR-500: where the caller may not read the run's pack content, the output,
+         *     feedback and tool calls are left out and the error is only its code.
+         */
+        PipelineAgentRunDetailDto: {
+            run: components["schemas"]["PipelineAgentRunDto"];
+            output: null | string;
+            outputTruncated: boolean;
+            toolCalls: components["schemas"]["PipelineToolCallDto"][];
+            warnings: string[];
+            /** Format: int32 */
+            continuations: null | number;
+            /** Format: int32 */
+            maxOutputTokens: null | number;
+        };
+        /**
+         * @description FR-612 (1.1.0): an agent run of a pipeline run, for the Agent runs page (FR-23): which agent ran in which stage (for a
+         *     Build project the stage id is the phase) and step, on which provider and model, with which prompt template version and
+         *     input artifact versions; its status, provider attempts (FR-25), tokens, estimated cost in USD (0 when unknown: see
+         *     `usage.cost`, FR-605), duration and error. `userFeedback` is the feedback or answers the agent was given.
+         *     `agentKey` is the specialist that ran a plan step (FR-121); `presetId`/`presetVersion` are history
+         *     (FR-129). `toolCallCount` counts the repo tool calls (FR-71). From the host: `checkpoint` (the checkpoint it
+         *     ran at; `null` when it produced nothing that records one), `credentialLabel` (the LLM connection that paid,
+         *     `Label (••••a1b2)`, FR-79; never the key) and `legacyAgentKey` (§4.23).
+         */
+        PipelineAgentRunDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            runId: string;
+            /** Format: uuid */
+            releaseVersionId: null | string;
+            agent: string;
+            stageId: string;
+            /** Format: uuid */
+            stepId: null | string;
+            provider: components["schemas"]["LlmProvider"];
+            model: string;
+            promptVersion: string;
+            inputArtifacts: components["schemas"]["PipelineAgentRunInputDto"][];
+            userFeedback: null | string;
+            status: components["schemas"]["AgentRunStatus"];
+            /** Format: int32 */
+            attempts: number;
+            /** Format: int32 */
+            inputTokens: number;
+            /** Format: int32 */
+            outputTokens: number;
+            /** Format: double */
+            costEstimate: number;
+            /** Format: int64 */
+            durationMs: number;
+            error: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt: null | string;
+            /** Format: int32 */
+            checkpoint: null | number;
+            agentKey: null | string;
+            presetId: null | string;
+            presetVersion: null | string;
+            /** Format: int32 */
+            toolCallCount: number;
+            credentialLabel: null | string;
+            legacyAgentKey: null | string;
+            usage: components["schemas"]["AgentRunUsageDto"];
+        };
+        /** @description FR-612: an artifact version an agent run used as input (its key and version). */
+        PipelineAgentRunInputDto: {
+            key: string;
+            /** Format: int32 */
+            version: number;
+        };
+        /** @description FR-612: a page of a run's agent runs, newest first (`total` counts every match). */
+        PipelineAgentRunPageDto: {
+            items: components["schemas"]["PipelineAgentRunDto"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            limit: number;
+            /** Format: int32 */
+            total: number;
+        };
         /** @description An artifact a definition produces or reads. */
         PipelineArtifactDefinitionDto: {
             key: string;
@@ -8985,7 +8936,8 @@ export interface components {
         /**
          * @description FR-301: a gate of a run. `stageId` is the stage that declares the gate type (when one does);
          *     `artifactKey`/`artifactVersion` name the gated artifact. Decided gates carry `decidedAt`,
-         *     `decidedByUserId`, `comment` and an escalation's `decision`.
+         *     `decidedByUserId`, `comment` and an escalation's `decision`. FR-15, FR-611: `overdue` is true while
+         *     the gate is pending and 72 hours old (or was flagged so).
          */
         PipelineGateDto: {
             /** Format: uuid */
@@ -9062,6 +9014,43 @@ export interface components {
             decidedByActor?: null | string;
             /** @description FR-494: the label the app gave with its decision (`decidedBy`); `null` otherwise. */
             decidedByLabel?: null | string;
+            /**
+             * @description FR-611 (1.1.0): the name of the user who decided (`decidedByUserId`; "Deleted user" when the account is
+             *                 gone); `null` while pending or when an app decided.
+             */
+            decidedByName?: null | string;
+            /**
+             * Format: date-time
+             * @description FR-611, FR-15: when the gate's 24-hour reminder was sent; `null` before.
+             */
+            remindedAt?: null | string;
+            /**
+             * Format: uuid
+             * @description FR-611: the run's subject the gate belongs to (a Build project's release version, §4.10); `null` for a
+             *                 run without a subject.
+             */
+            releaseVersionId?: null | string;
+            /**
+             * @description FR-611: a human-readable context line from the pack (e.g. "Approve the technical specification v2 to enter
+             *                 planning."); `null` when the pack gives none.
+             */
+            reason?: null | string;
+            /**
+             * @description FR-611: an escalation's cause as the pack names it (the SDLC's `low_score`, `severe_drift`,
+             *                 `max_cycles`, `no_improvement`, `no_optimization_plan`, `step_blocked`); `null` otherwise.
+             */
+            escalationReason?: null | string;
+            /**
+             * Format: uuid
+             * @description FR-611, FR-33: the execution step an escalation was raised for (a blocked step), with its number; both
+             *                 `null` otherwise.
+             */
+            executionStepId?: null | string;
+            /**
+             * Format: int32
+             * @description FR-611, FR-33: the number of `executionStepId`'s step.
+             */
+            stepNumber?: null | number;
         };
         /**
          * @description FR-302: a pending gate in the inbox, with its project and pipeline. `canDecide` is whether the caller
@@ -9337,6 +9326,12 @@ export interface components {
              * @description FR-464 (1.0.0): the user pack version a run of a user pack is pinned to; `null` for official packs.
              */
             packVersionId?: null | string;
+            /**
+             * Format: uuid
+             * @description FR-612 (1.1.0): the run's subject (a Build project's release version, §4.10, so its pages pick the run of a
+             *                 version); `null` for a run without one.
+             */
+            subjectId?: null | string;
             /**
              * Format: int64
              * @description FR-605 (1.1.0): the input tokens of the run's agent runs read from the prompt cache (part of
@@ -9728,6 +9723,15 @@ export interface components {
         PipelineTimelinePageDto: {
             items: components["schemas"]["PipelineTimelineItemDto"][];
             next: null | string;
+        };
+        /** @description FR-71: one repo tool call of an agent run (tool, arguments, bytes returned, whether cut, error code). */
+        PipelineToolCallDto: {
+            tool: string;
+            arguments: components["schemas"]["JsonElement"];
+            /** Format: int32 */
+            bytes: number;
+            truncated: boolean;
+            error: null | string;
         };
         /**
          * @description FR-336, FR-337, FR-362: a trigger the definition declares (`manual`, `schedule` or `webhook`)
@@ -10837,12 +10841,6 @@ export interface components {
          * @enum {unknown}
          */
         RunControl: "engine" | "host";
-        /** @description An artifact version a run used as input (FR-23). */
-        RunInputArtifactDto: {
-            type: components["schemas"]["ArtifactType"];
-            /** Format: int32 */
-            version: number;
-        };
         /**
          * @description FR-497: set the binding. Anthropic and OpenAI need one of your connections for that provider
          *         (`credentialId`); Ollama and Fake take none.
@@ -13077,6 +13075,98 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListProjectPipelineGates: {
+        parameters: {
+            query?: {
+                status?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineGateDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAgentRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineAgentRunDetailDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25643,222 +25733,6 @@ export interface operations {
             };
         };
     };
-    ListGates: {
-        parameters: {
-            query?: {
-                status?: "pending" | "approved" | "rejected" | "cancelled";
-                releaseVersionId?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GateDto"][];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ApproveGate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                gateId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": null | components["schemas"]["DecideGateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GateDto"];
-                };
-            };
-            /** @description VALIDATION, INVALID_DECISION, or INVALID_TARGET_VERSION (escalation rollback). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description FORBIDDEN: only Owners decide gates. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description NOT_FOUND: the project or gate. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED (escalation rollback), CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (an agent the decision starts can't run; agents names them). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description RATE_LIMITED: escalation rollback within a minute of the last rollback; see Retry-After. */
-            429: {
-                headers: {
-                    /** @description Seconds until the action is allowed again. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    RejectGate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                gateId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": null | components["schemas"]["DecideGateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GateDto"];
-                };
-            };
-            /** @description VALIDATION or INVALID_DECISION. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description FORBIDDEN: only Owners decide gates. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description NOT_FOUND: the project or gate. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description GATE_NOT_PENDING, CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the agent that re-runs can't run). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     ListProjectActivity: {
         parameters: {
             query?: {
@@ -26493,119 +26367,6 @@ export interface operations {
                 };
             };
             /** @description ARTIFACT_NOT_DRAFT, ARTIFACT_LOCKED, CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the agent that re-runs can't run). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ListRuns: {
-        parameters: {
-            query?: {
-                agent?: "idea_refinement" | "spec_generator" | "plan_generator" | "code_generator" | "code_review" | "repository_analyst" | "stack_analyst" | "build_fix";
-                page?: number;
-                limit?: number;
-                releaseVersionId?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PagedResultOfAgentRunDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    GetRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentRunDetailDto"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29224,7 +28985,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GateDto"];
+                    "application/json": components["schemas"]["PipelineGateDto"];
                 };
             };
             /** @description VALIDATION: comment too long. */
@@ -29263,7 +29024,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description LINK_USED (the link was already used), GATE_NOT_PENDING (the gate was decided or cancelled elsewhere) or CONFLICT (a concurrent change). */
+            /** @description LINK_USED (the link was already used), GATE_NOT_PENDING (the gate was decided or cancelled elsewhere), CONFLICT (a concurrent change), or the gate routes' other 409s (DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED, MODEL_UNAVAILABLE, ...). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29826,7 +29587,9 @@ export interface operations {
     };
     ListPipelineRunGates: {
         parameters: {
-            query?: never;
+            query?: {
+                status?: string;
+            };
             header?: never;
             path: {
                 runId: string;
@@ -29842,6 +29605,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipelineGateDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */
@@ -30008,6 +29780,100 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPipelineRunAgentRuns: {
+        parameters: {
+            query?: {
+                agent?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineAgentRunPageDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPipelineRunAgentRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+                agentRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineAgentRunDetailDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

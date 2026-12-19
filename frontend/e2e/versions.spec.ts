@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { api, apiJson, projectState, registerViaApi } from './support/api.ts'
+import { api, apiJson, buildGates, projectState, registerViaApi } from './support/api.ts'
 import {
   AGENT_TIMEOUT,
   advanceFromHeader,
@@ -208,7 +208,7 @@ test('NFR-TEST2, FR-55–FR-66, FR-90, FR-91: 0.1.0 is released live on Vercel, 
   await expect(page.getByText('The project is back in Planning.')).toBeVisible()
   const rolledBack = await projectState(context, projectId)
   expect(rolledBack).toMatchObject({ phase: 'planning', status: 'rolled_back', checkpoint: Number(target), developmentVersion: '0.2.0' })
-  const gatesAfterRollback = await apiJson<{ status: string }[]>(context, 'GET', `/api/projects/${projectId}/gates`)
+  const gatesAfterRollback = await buildGates<{ id: string; status: string }>(context, projectId)
   expect(gatesAfterRollback.filter((g) => g.status === 'pending')).toEqual([])
 
   // Continue 0.2.0 to the pre-release gate again, then release it on the Release page.

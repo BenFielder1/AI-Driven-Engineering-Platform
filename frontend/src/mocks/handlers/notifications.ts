@@ -3,11 +3,14 @@ import { http, HttpResponse } from 'msw'
 import type { Schemas } from '../../api/client'
 import { antiforgeryFailure, authDb, currentUser, nextId, unauthenticated } from './auth'
 import { problem } from './problem'
-import { projectsDb, record, roleOf } from './projects'
+import { toPipelineGate } from './build-run-registry'
+import { pipelinesDb } from './pipeline-store'
+import { projectsDb, record, roleOf, type StoredProject } from './projects'
 
 type Notification = Schemas['NotificationDto']
 type NotificationType = Schemas['NotificationType']
 type Gate = Schemas['GateDto']
+type PipelineGate = Schemas['PipelineGateDto']
 
 const allTypes: readonly NotificationType[] = [
   'gate_required',
@@ -120,16 +123,41 @@ const toDto = (n: StoredNotification): Notification => ({
   createdAt: n.createdAt,
 })
 
+/** FR-48, FR-613: the gate a link decides: a Build gate (the project store) or an engine or app run's gate. */
+type LinkedGate = { kind: 'build'; gate: Gate } | { kind: 'run'; gate: PipelineGate; replace: (next: PipelineGate) => void }
+
+function linkedGate(project: StoredProject, gateId: string): LinkedGate | undefined {
+  if (project.kind === 'sdlc') {
+    const gate = project.gates.find((g) => g.id === gateId)
+    return gate ? { kind: 'build', gate } : undefined
+  }
+  for (const stored of pipelinesDb.runs.filter((r) => r.run.projectId === project.id)) {
+    const gate = stored.gates.find((g) => g.id === gateId)
+    if (gate) {
+      return {
+        kind: 'run',
+        gate,
+        replace: (next) => {
+          stored.gates = stored.gates.map((g) => (g.id === next.id ? next : g))
+        },
+      }
+    }
+  }
+  return undefined
+}
+
 /** FR-48: shared checks of GET and POST /api/approvals/:token (owner of the gate's project; used; expired). */
-function linkAccess(token: unknown): { link: StoredApprovalLink; gate: Gate; projectName: string; userId: string } | Response {
+function linkAccess(
+  token: unknown,
+): { link: StoredApprovalLink; linked: LinkedGate; project: StoredProject; userId: string } | Response {
   const user = currentUser()
   if (!user) {
     return unauthenticated()
   }
   const link = notificationsDb.links.find((l) => l.token === token)
   const project = link ? projectsDb.projects.find((p) => p.id === link.projectId) : undefined
-  const gate = project?.gates.find((g) => g.id === link?.gateId)
-  if (!link || !project || !gate) {
+  const linked = link && project ? linkedGate(project, link.gateId) : undefined
+  if (!link || !project || !linked) {
     return problem(404, 'NOT_FOUND', 'The approval link was not found.')
   }
   if (roleOf(project, user.id) !== 'owner' && user.systemRole !== 'admin') {
@@ -141,7 +169,19 @@ function linkAccess(token: unknown): { link: StoredApprovalLink; gate: Gate; pro
   if (Date.parse(link.expiresAt) <= Date.now()) {
     return problem(410, 'LINK_EXPIRED', 'The approval link has expired.')
   }
-  return { link, gate, projectName: project.name, userId: user.id }
+  return { link, linked, project, userId: user.id }
+}
+
+/** FR-613: the link's gate as the engine's gate (one shape for every project kind). */
+const pipelineGateOf = (project: StoredProject, linked: LinkedGate): PipelineGate =>
+  linked.kind === 'build' ? toPipelineGate(project, linked.gate) : linked.gate
+
+/** FR-613: the page the gate is shown on. */
+function pagePathOf(project: StoredProject, gate: PipelineGate): string {
+  if (project.kind === 'engine') {
+    return `/engine/${project.id}/runs/${gate.runId}`
+  }
+  return project.kind === 'app' ? '/gates' : `/build/${project.id}`
 }
 
 export const notificationHandlers = [
@@ -245,29 +285,35 @@ export const notificationHandlers = [
     return HttpResponse.json<Schemas['NotificationPreferencesDto']>({ mutedTypes: notificationsDb.muted.get(user.id) ?? [] })
   }),
 
-  // FR-48: the confirmation view of a one-click approval link.
+  // FR-48, FR-613: the confirmation view of a one-click approval link (a gate of any project kind).
   http.get('*/api/approvals/:token', ({ params }) => {
     const a = linkAccess(params.token)
     if (a instanceof Response) {
       return a
     }
-    const { link, gate, projectName } = a
+    const { link, linked, project } = a
+    const gate = pipelineGateOf(project, linked)
+    const artifactType = linked.kind === 'build' ? linked.gate.artifactType : null
     return HttpResponse.json<Schemas['ApprovalLinkViewDto']>({
       gateId: gate.id,
       projectId: link.projectId,
-      projectName,
+      projectName: project.name,
       gateType: gate.type,
+      gateTitle: gate.title,
+      runId: gate.runId,
+      projectKind: project.kind,
+      pagePath: pagePathOf(project, gate),
       decision: link.decision,
       artifactSummary:
-        gate.artifactType && gate.artifactVersion !== null
-          ? { type: gate.artifactType, version: gate.artifactVersion, title: 'Inventory tracker specification' }
+        artifactType && gate.artifactVersion !== null
+          ? { type: artifactType, version: gate.artifactVersion, title: 'Inventory tracker specification' }
           : null,
       expiresAt: link.expiresAt,
       status: gate.status === 'pending' ? 'valid' : 'gate_closed',
     })
   }),
 
-  // FR-48: confirm the link's decision (uses up the link).
+  // FR-48, FR-613: confirm the link's decision (uses up the link); the decided gate as the engine's gate.
   http.post('*/api/approvals/:token', async ({ request, params }) => {
     const rejected = antiforgeryFailure(request)
     if (rejected) {
@@ -278,20 +324,30 @@ export const notificationHandlers = [
       return a
     }
     const body = (await record(request)) as Schemas['ConfirmApprovalLinkRequest'] | null
-    const { link, gate, userId } = a
-    if (gate.status !== 'pending') {
+    const { link, linked, project, userId } = a
+    if (linked.gate.status !== 'pending') {
       return problem(409, 'GATE_NOT_PENDING', 'Only pending gates can be decided.')
     }
     const user = authDb.users.find((u) => u.id === userId)
     const now = new Date().toISOString()
-    gate.status = link.decision === 'approve' ? 'approved' : 'rejected'
-    gate.decidedAt = now
-    gate.decidedBy = { id: userId, name: user?.name ?? 'Unknown', isSystem: false }
-    gate.comment = body?.comment?.trim() ? body.comment : null
-    gate.overdue = false
-    for (const l of notificationsDb.links.filter((x) => x.gateId === gate.id)) {
+    const status = link.decision === 'approve' ? 'approved' : 'rejected'
+    const comment = body?.comment?.trim() ? body.comment : null
+    let decided: PipelineGate
+    if (linked.kind === 'build') {
+      const gate = linked.gate
+      gate.status = status
+      gate.decidedAt = now
+      gate.decidedBy = { id: userId, name: user?.name ?? 'Unknown', isSystem: false }
+      gate.comment = comment
+      gate.overdue = false
+      decided = toPipelineGate(project, gate)
+    } else {
+      decided = { ...linked.gate, status, decidedAt: now, decidedByUserId: userId, decidedByName: user?.name ?? null, comment, overdue: false }
+      linked.replace(decided)
+    }
+    for (const l of notificationsDb.links.filter((x) => x.gateId === decided.id)) {
       l.usedAt = now
     }
-    return HttpResponse.json<Gate>(gate)
+    return HttpResponse.json<PipelineGate>(decided)
   }),
 ]

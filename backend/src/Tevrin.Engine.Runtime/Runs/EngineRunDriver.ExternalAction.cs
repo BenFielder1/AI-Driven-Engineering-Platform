@@ -163,6 +163,7 @@ public sealed partial class EngineRunDriver
             Payload = ExternalActionRules.GatePayload(request.Handler, stage.Id, execution.Id, job.Id, content!),
         };
         db.ApprovalGates.Add(gate);
+        await GateNotifications.OpenedAsync(run, gate, cancellationToken); // FR-613: saved with the gate
         await db.SaveChangesAsync(cancellationToken);
         LogExternalGateRaised(logger, run.Id, stage.Id, gate.Id, request.Handler);
         throw new JobDeferredException($"Waiting on external_action gate {gate.Id}.", ToolApprovalRules.WakeAt(now, now));
@@ -184,7 +185,7 @@ public sealed partial class EngineRunDriver
             {
                 LogExternalOnReject(logger, run.Id, stage.Id, reenter.State.Stage);
                 var move = RunDriverRules.Revise(definition, reenter.State, run.Revisions);
-                await EngineRunMoves.BackAsync(db, jobs, run, definition, move, PipelineTransitionKinds.Loop, now, cancellationToken);
+                await EngineRunMoves.BackAsync(db, jobs, run, definition, move, PipelineTransitionKinds.Loop, now, cancellationToken, GateNotifications);
                 await db.SaveChangesAsync(cancellationToken);
                 return (false, null);
             }

@@ -11,33 +11,19 @@ using Tevrin.Infrastructure.Persistence;
 
 namespace Tevrin.Api.Features.Gates;
 
-/// <summary>Reads gates as <see cref="GateDto"/>s: gated artifact, escalation reason, reviewer name and the overdue flag (FR-15).</summary>
+/// <summary>Reads SDLC gates as <see cref="GateDto"/>s (the advance result, FR-12): gated artifact, escalation reason, reviewer
+/// name and the overdue flag (FR-15). FR-611: the gate routes are the engine's; this adds their SDLC details.</summary>
 public sealed class GateReader(TevrinDbContext db, TimeProvider time)
 {
-    public async Task<IReadOnlyList<GateDto>> ListAsync(Guid projectId, GateStatus? status, CancellationToken cancellationToken, Guid? releaseVersionId = null)
-    {
-        var query = db.ApprovalGates.Sdlc().AsNoTracking().Where(g => g.ProjectId == projectId);
-        if (releaseVersionId is { } versionId)
-        {
-            query = query.Where(g => g.ReleaseVersionId == versionId);
-        }
-
-        if (status is { } wanted)
-        {
-            query = query.Where(g => g.Status == wanted);
-        }
-
-        var gates = await query.OrderByDescending(g => g.CreatedAt).ThenByDescending(g => g.Id).ToListAsync(cancellationToken);
-        return await ToDtosAsync(projectId, gates, cancellationToken);
-    }
-
     public async Task<GateDto> ToDtoAsync(ApprovalGate gate, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(gate);
-        return (await ToDtosAsync(gate.ProjectId, [gate], cancellationToken))[0];
+        return (await ToDtosAsync([gate], cancellationToken))[0];
     }
 
-    private async Task<IReadOnlyList<GateDto>> ToDtosAsync(Guid projectId, List<ApprovalGate> gates, CancellationToken cancellationToken)
+    /// <summary>The DTOs of <paramref name="gates"/>, of any number of projects in a fixed number of queries (FR-611: also
+    /// the SDLC details of the engine's gate DTOs on a page of the shared inbox, <see cref="SdlcGateDetails"/>).</summary>
+    internal async Task<IReadOnlyList<GateDto>> ToDtosAsync(List<ApprovalGate> gates, CancellationToken cancellationToken)
     {
         if (gates.Count == 0)
         {
@@ -52,16 +38,18 @@ public sealed class GateReader(TevrinDbContext db, TimeProvider time)
                 .Select(a => new { a.Id, a.Type, a.Version })
                 .ToDictionaryAsync(a => a.Id, cancellationToken);
 
-        // An escalation gate is raised by the latest escalating review before it (§4.5).
-        var escalations = gates.Any(g => g.Type == EngineGates.Escalation)
+        // An escalation gate is raised by the latest escalating review of its project before it (§4.5).
+        var escalationGates = gates.Where(g => g.Type == EngineGates.Escalation).ToList();
+        var escalationProjects = escalationGates.Select(g => g.ProjectId).Distinct().ToList();
+        var escalations = escalationGates.Count > 0
             ? await db.ComplianceReports.AsNoTracking()
-                .Where(r => r.ProjectId == projectId && r.Decision == ReviewDecision.EscalationRequired)
-                .Select(r => new { r.CreatedAt, r.EscalationReason })
+                .Where(r => escalationProjects.Contains(r.ProjectId) && r.Decision == ReviewDecision.EscalationRequired)
+                .Select(r => new { r.ProjectId, r.CreatedAt, r.EscalationReason })
                 .ToListAsync(cancellationToken)
             : [];
 
         // An escalation raised by a blocked step (FR-33) names the step in its GATE_CREATED payload.
-        var blockedSteps = await BlockedStepsAsync(db, projectId, [.. gates.Where(g => g.Type == EngineGates.Escalation).Select(g => g.Id)], cancellationToken);
+        var blockedSteps = await BlockedStepsAsync(db, escalationProjects, [.. escalationGates.Select(g => g.Id)], cancellationToken);
 
         var reviewers = await ActorResolver.NamesAsync(db, gates.Select(g => g.ReviewerId).OfType<Guid>(), cancellationToken);
         var now = time.GetUtcNow();
@@ -74,7 +62,7 @@ public sealed class GateReader(TevrinDbContext db, TimeProvider time)
                 ? null
                 : blocked is not null
                     ? EscalationReason.StepBlocked
-                    : escalations.Where(r => r.CreatedAt <= g.CreatedAt).OrderByDescending(r => r.CreatedAt).Select(r => r.EscalationReason).FirstOrDefault();
+                    : escalations.Where(r => r.ProjectId == g.ProjectId && r.CreatedAt <= g.CreatedAt).OrderByDescending(r => r.CreatedAt).Select(r => r.EscalationReason).FirstOrDefault();
             return new GateDto(
                 g.Id,
                 g.Type,
@@ -92,7 +80,7 @@ public sealed class GateReader(TevrinDbContext db, TimeProvider time)
                 g.Comment,
                 g.Decision,
                 g.TargetCheckpoint,
-                g.Status == GateStatus.Pending && (g.Overdue || now - g.CreatedAt >= GateTimers.OverdueAfter),
+                GateTimers.IsOverdue(g.Status, g.CreatedAt, g.Overdue, now),
                 g.RemindedAt,
                 blocked?.StepId,
                 blocked?.StepNumber,
@@ -104,11 +92,11 @@ public sealed class GateReader(TevrinDbContext db, TimeProvider time)
     internal sealed record BlockedStepRef(Guid StepId, int StepNumber);
 
     /// <summary>
-    /// The blocked steps behind <paramref name="escalationIds"/>: the <c>GATE_CREATED</c> events of those gates that name a
-    /// step, filtered in SQL by gate id, so only those payloads are read.
+    /// The blocked steps behind <paramref name="escalationIds"/> (gates of <paramref name="projectIds"/>): the
+    /// <c>GATE_CREATED</c> events of those gates that name a step, filtered in SQL by gate id, so only those payloads are read.
     /// </summary>
     internal static async Task<Dictionary<Guid, BlockedStepRef>> BlockedStepsAsync(
-        TevrinDbContext db, Guid projectId, IReadOnlyCollection<Guid> escalationIds, CancellationToken cancellationToken)
+        TevrinDbContext db, IReadOnlyCollection<Guid> projectIds, IReadOnlyCollection<Guid> escalationIds, CancellationToken cancellationToken)
     {
         if (escalationIds.Count == 0)
         {
@@ -116,8 +104,9 @@ public sealed class GateReader(TevrinDbContext db, TimeProvider time)
         }
 
         var ids = escalationIds.Select(id => id.ToString("D")).ToArray();
+        var projects = projectIds.ToArray();
         var payloads = await db.Events
-            .FromSql($"SELECT * FROM events WHERE project_id = {projectId} AND type = {EventTypes.GateCreated} AND payload ->> 'gateId' = ANY({ids}) AND payload ->> 'stepId' IS NOT NULL")
+            .FromSql($"SELECT * FROM events WHERE project_id = ANY({projects}) AND type = {EventTypes.GateCreated} AND payload ->> 'gateId' = ANY({ids}) AND payload ->> 'stepId' IS NOT NULL")
             .AsNoTracking()
             .Select(e => e.Payload)
             .ToListAsync(cancellationToken);

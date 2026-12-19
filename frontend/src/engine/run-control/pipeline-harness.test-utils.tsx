@@ -46,7 +46,8 @@ export function installRunControlMocks() {
 export function memberOf(role: ProjectRole, project: Partial<StoredProject> = {}) {
   seedUser({ email: 'admin@example.com', name: 'Admin' })
   const user = signInAs({ email: 'member@example.com', name: 'Member' })
-  const stored = seedProject({ name: 'Project', ...project, members: [{ userId: user.id, role }] })
+  // An engine project: a Build project's pipeline runs are its release versions' runs (FR-612), never empty.
+  const stored = seedProject({ name: 'Project', kind: 'engine', ...project, members: [{ userId: user.id, role }] })
   return { user, project: stored, access: { role, userId: user.id } satisfies PipelineAccess }
 }
 

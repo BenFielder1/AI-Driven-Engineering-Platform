@@ -216,7 +216,10 @@ public static class AdminOperationsEndpoints
                 r.CreatedAt,
                 r.CompletedAt,
                 r.CostEstimate == null,
-                Tevrin.Engine.Api.AgentRunUsageDto.Of(r.InputTokens, r.CachedInputTokens, r.CacheWriteTokens, r.OutputTokens, r.CostEstimate)))
+                Tevrin.Engine.Api.AgentRunUsageDto.Of(r.InputTokens, r.CachedInputTokens, r.CacheWriteTokens, r.OutputTokens, r.CostEstimate))
+            {
+                PipelineRunId = r.PipelineRunId,
+            })
             .ToListAsync(cancellationToken);
         return TypedResults.Ok(new PagedResult<AdminAgentRunDto>(items, page, limit, total));
     }

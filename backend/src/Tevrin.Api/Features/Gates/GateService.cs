@@ -51,7 +51,7 @@ public sealed partial class GateService(
         }
 
         var stepBlocked = gate.Type == EngineGates.Escalation
-            && (await GateReader.BlockedStepsAsync(db, project.Id, [gate.Id], cancellationToken)).ContainsKey(gate.Id);
+            && (await GateReader.BlockedStepsAsync(db, [project.Id], [gate.Id], cancellationToken)).ContainsKey(gate.Id);
         var resolved = GateRules.Approve(gate.Type, gate.Status, request.Decision, request.TargetCheckpoint, stepBlocked);
         if (resolved.IsFailure)
         {

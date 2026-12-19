@@ -1,6 +1,6 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test'
 
-import { apiJson, waitForDraft } from './api.ts'
+import { apiJson, buildAgentRuns, buildGates, waitForDraft } from './api.ts'
 import { AGENT_TIMEOUT, approveGateViaApi } from './lifecycle.ts'
 
 /**
@@ -41,11 +41,7 @@ export interface RunDto {
 }
 
 export async function agentRuns(context: BrowserContext, projectId: string, agent?: string): Promise<RunDto[]> {
-  const page = await apiJson<{ items: RunDto[] }>(
-    context,
-    'GET',
-    `/api/projects/${projectId}/runs?limit=100${agent ? `&agent=${agent}` : ''}`,
-  )
+  const page = await buildAgentRuns(context, projectId, `limit=100${agent ? `&agent=${agent}` : ''}`)
   return page.items
 }
 
@@ -178,7 +174,7 @@ export async function waitForGateOrEscalation(context: BrowserContext, projectId
   await expect
     .poll(
       async () => {
-        const gates = await apiJson<GateDto[]>(context, 'GET', `/api/projects/${projectId}/gates`)
+        const gates = await buildGates<GateDto>(context, projectId)
         escalation = gates.find((g) => g.status === 'pending' && g.type === 'escalation')
         if (escalation) {
           return 'escalation'

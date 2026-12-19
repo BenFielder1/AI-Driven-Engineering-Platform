@@ -4,6 +4,7 @@ using Tevrin.Api.Features.Gates;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Api.Features.Approvals;
 
@@ -32,18 +33,26 @@ public enum ApprovalLinkStatus
 public sealed record ApprovalArtifactSummaryDto([WireEnum(typeof(SdlcArtifacts))] string Type, int Version, string? Title);
 
 /// <summary>
-/// What the approval confirmation page shows (FR-48): the gate, its project, the decision the link carries and, for spec
-/// and plan gates, the gated artifact. One-click links exist only for spec_approval, plan_approval and pre_release gates.
+/// What the approval confirmation page shows (FR-48): the gate, its project, the decision the link carries and, for a
+/// Build project's spec and plan gates, the gated artifact. FR-613 (1.1.0): links exist for the SDLC's spec_approval,
+/// plan_approval and pre_release gates and for every pack's stage entry gates, in Build, engine and app projects, so
+/// <c>gateType</c> is any gate key (the SDLC's or a pack's) and <c>gateTitle</c> its title. <c>runId</c> is the gate's run
+/// (<c>null</c> only for a gate recorded before runs), <c>projectKind</c> the project's kind, and <c>pagePath</c> the page
+/// the gate is shown on (a Build project's page, an engine project's run page, or the app's run page).
 /// </summary>
 public sealed record ApprovalLinkViewDto(
     Guid GateId,
     Guid ProjectId,
     string ProjectName,
-    [WireEnum(typeof(SdlcGates))] string GateType,
+    string GateType,
     ApprovalLinkDecision Decision,
     ApprovalArtifactSummaryDto? ArtifactSummary,
     DateTimeOffset ExpiresAt,
-    ApprovalLinkStatus Status);
+    ApprovalLinkStatus Status,
+    string GateTitle,
+    Guid? RunId,
+    ProjectKind ProjectKind,
+    string PagePath);
 
 /// <summary>Confirms the decision of a one-click approval link; <c>comment</c> is optional (feedback on reject).</summary>
 public sealed record ConfirmApprovalLinkRequest

@@ -1,6 +1,6 @@
 import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 
-import { api, apiJson, projectState, waitForDraft, waitForPendingGate } from './api.ts'
+import { api, apiJson, gateDecisionPath, projectState, waitForDraft, waitForPendingGate } from './api.ts'
 
 /**
  * 0.2.0 E2E helpers (NFR-TEST2): Fake LLM + Local Git + the Fake deployment provider (§4.15: READY after 2 polls at
@@ -119,7 +119,7 @@ export async function approveDraftViaApi(context: BrowserContext, projectId: str
 
 export async function approveGateViaApi(context: BrowserContext, projectId: string, type: string, timeout = AGENT_TIMEOUT) {
   const gate = await waitForPendingGate(context, projectId, type, timeout)
-  await apiJson(context, 'POST', `/api/projects/${projectId}/gates/${gate.id}/approve`, {})
+  await apiJson(context, 'POST', gateDecisionPath(gate), {})
 }
 
 /** Waits for the phase (state machine, via GET /state). */

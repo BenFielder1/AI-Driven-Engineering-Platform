@@ -22,14 +22,15 @@ public sealed class PipelineApiGateTests(TevrinApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task FR301_approving_plan_approval_through_the_run_matches_the_project_endpoint()
+    public async Task FR301_FR611_approving_plan_approval_through_the_run_matches_the_gate_inbox_path()
     {
         using var viaProject = await ProjectApi.FixtureAsync(factory);
         using var viaRun = await ProjectApi.FixtureAsync(factory);
         var projectGate = await PendingPlanGateAsync(viaProject);
         var runGate = await PendingPlanGateAsync(viaRun);
 
-        var decidedOnProject = await ProjectApi.ReadAsync<GateDto>(
+        // FR-611: the project gate routes are gone; the helper decides through the gate's run as the inbox does.
+        var decidedOnProject = await ProjectApi.ReadAsync<PipelineGateDto>(
             await LifecycleSeed.DecideAsync(viaProject.Owner.Client, viaProject.Project.Id, projectGate.Id, "approve", new { comment = "Go" }));
         var runId = await RunIdAsync(viaRun.Project.Id);
         var decidedOnRun = await ProjectApi.ReadAsync<PipelineGateDto>(

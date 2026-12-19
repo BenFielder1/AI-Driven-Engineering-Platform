@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Features.Artifacts;
-using Tevrin.Api.Features.Gates;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.IntegrationTests.Artifacts;
@@ -85,7 +84,9 @@ public sealed class SubjectlessRunRowsTests(TevrinApiFactory factory)
         var runOwnedArtifacts = seeded.Rows.Select(r => r.Artifact).ToHashSet();
         var runOwnedGates = seeded.Rows.Select(r => r.Gate).ToHashSet();
 
-        var gates = await ProjectApi.ReadAsync<List<GateDto>>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/gates", UriKind.Relative), Ct));
+        // FR-611: the SDLC run of the release version lists its gate and none of the subject-less runs' gates.
+        var gates = await ProjectApi.ReadAsync<List<Tevrin.Engine.Api.PipelineGateDto>>(
+            await RunRoutes.GatesAsync(fixture.Viewer.Client, id, releaseVersionId: seeded.ReleaseVersionId));
         Assert.Contains(gates, g => g.Id == sdlcGate.Id);
         Assert.DoesNotContain(gates, g => runOwnedGates.Contains(g.Id));
 

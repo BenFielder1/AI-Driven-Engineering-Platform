@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Agents;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Api.Features.Refinement;
-using Tevrin.Api.Features.Runs;
 using Tevrin.Api.Features.Versions;
 using Tevrin.Domain.Artifacts;
 using Tevrin.Domain.Common;
@@ -247,7 +246,7 @@ public sealed class ProjectImportTests(TevrinApiFactory factory) : IAsyncLifetim
         Assert.Equal([AgentRunWarnings.SummaryWaitTimeout], SdlcAgentRuns.ReadOutput(run.Output)!.Warnings);
         var completed = LifecycleSeed.Payload(Assert.Single(await LifecycleSeed.EventsAsync(app, project.Id, EventTypes.RunCompleted)).Payload);
         Assert.Equal(AgentRunWarnings.SummaryWaitTimeout, Assert.Single(completed.GetProperty("warnings").EnumerateArray()).GetString());
-        var detail = await ProjectApi.ReadAsync<AgentRunDetailDto>(await owner.Client.GetAsync(new Uri($"/api/projects/{project.Id}/runs/{run.Id}", UriKind.Relative), Ct));
+        var detail = await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunDetailDto>(await RunRoutes.AgentRunAsync(owner.Client, project.Id, run.Id));
         Assert.Equal([AgentRunWarnings.SummaryWaitTimeout], detail.Warnings);
         var after = await ProjectApi.ReadAsync<RefinementDto>(await owner.Client.GetAsync(new Uri($"/api/projects/{project.Id}/refinement", UriKind.Relative), Ct));
         Assert.Equal(CodebaseSummaryState.TimedOut, after.CodebaseSummary.Status);

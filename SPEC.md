@@ -882,6 +882,9 @@ Changes to `api` are additive, **except the two removals marked Breaking** (D-1.
 | GET, PATCH | `/api/projects/{id}/settings/llm` | adds `connections` and `agents: { key: { provider, model } }`; the old `modelsByAgent` is still read and accepted in 1.1.x | `PROVIDER_NOT_CONFIGURED → 409`, `MODEL_UNAVAILABLE → 409` | Viewer / Owner |
 | ~~all~~ | ~~`/api/projects/{id}/gates…`~~ | **Breaking:** removed for `/api/pipeline-runs/{runId}/gates…` | 404 | |
 | ~~all~~ | ~~`/api/projects/{id}/runs…`~~ | **Breaking:** removed for the engine's routes | 404 | |
+| GET | `/api/pipeline-runs/{runId}/agent-runs`, `…/agent-runs/{agentRunId}` | the run's agent runs (filter `agent`, `page`, `limit`) with tokens, usage, tool calls and output; replaces the Build runs routes (D-1.1.0-31) | `VALIDATION → 400`, `NOT_FOUND → 404` | Viewer |
+| GET | `/api/projects/{id}/pipeline-gates` | every gate of every run of the project, newest first; optional `status`; `limit` 1–500, default 200 | `VALIDATION → 400`, `NOT_FOUND → 404` | Viewer |
+| GET | `/api/agent-runs/{agentRunId}` | one agent run by its id, with the pipeline run it belongs to | `NOT_FOUND → 404` | Viewer of its project |
 | GET | `/api/waiting` | pending gates and inputs | | signed in |
 | GET | `/api/engine-projects/{id}/pack/summary` | the Pack page, for any pack | `NOT_FOUND → 404` | Viewer |
 | POST | `…/pack/discard-changes`, `…/pack/update` | follow the origin again; move to a newer version | `CONFLICT → 409`, `PACK_VERSION_UNAVAILABLE → 409` | Owner / Contributor |
@@ -1069,7 +1072,7 @@ Twelve projects (seven source, five test) become two, so the solution loses ten.
 As 1.0.0 §9.5, with no new service or domain.
 
 - **Configuration:** `Llm__Providers__{Gemini,Xai,Mistral,OpenRouter}__Enabled`, `Llm__ToolLoop__*`, `Auth__McpAudience`, `Consumer__Mcp__Enabled`, and the coding agents' client ids and redirect addresses. `.railway/railway.ts` adds catalog models by position (index 7 and 2) today; those entries go, as the catalog now holds them.
-- **Deploy order** stays `api`, `auth`, `web`, `consumer-api`. PR 4 removes routes the old web app calls, so its pages may show an error for the minute between the two deploys.
+- **Deploy order** stays `api`, `auth`, `web`, `consumer-api`. PR 4 removes routes the old web app calls, so its pages may show an error for the minute between the two deploys. PR 4 also turns on gate reminders for engine and app projects: on the first sweep after it deploys, every engine or app gate already pending over 24 hours gets one reminder, and over 72 hours one overdue notice, including stale gates from 1.0.0.
 - **Disk:** up to three worktrees per running project on `api`'s `/data` volume. The host refuses to start a parallel step below 1 GB free and runs steps one at a time.
 - **Email:** optional, as before.
 - **Seed data (Development and E2E):** adds a user pack with an in-process fake MCP server, an edited official copy, a publisher page, and a linked Build project.
@@ -1110,6 +1113,7 @@ As 1.0.0 §9.5, with no new service or domain.
 | D-1.1.0-28 | §4.133 was re-checked at the providers' own pages on 2026-12-17. Every listed price matched; the check added cache-write prices, maximum output, OpenAI's 922K input limit and long-prompt rates, Anthropic's earliest retirement dates, the 1.25× Gemini 4 write charge for all three Gemini 4 models, and corrected the older entries. OpenAI's retention is set with `prompt_cache_options.ttl` (`30m`); `prompt_cache_key` is still sent for OpenAI and Grok | Claude (M124) | checked |
 | D-1.1.0-29 | A project's default provider keeps its connection where 1.0.0 stored it, on the project's LLM settings; `project_llm_connections` holds only the connections of other providers an agent uses, so the M126 migration copies nothing. Stored refinement and stack analyst choices equal to the 1.0.0 configured or default value for that provider are deleted (FR-606) | Claude (M126) | assumed |
 | D-1.1.0-30 | FR-610 also refuses a start when the project's default provider has no usable connection, naming the agents that would run on it; Ollama and Fake need no key. Every stage start, including those started by a gate approval and retries, runs the same check. An installed pack's or app's agent choice counts as offered when the catalog or the bound key's model list has it (§4.132 rule 3) | Claude (M126) | assumed |
+| D-1.1.0-31 | With the Build gate routes gone (D-1.1.0-1), the approval-link view and confirm routes serve gates of every project kind: the view's `gateType` is a string and it gains `gateTitle`, `runId`, `projectKind` and `pagePath`, and confirming returns the engine gate. Only the web app calls these routes. Agent runs are read per pipeline run (`/api/pipeline-runs/{runId}/agent-runs`); an `agent` filter naming no known agent gives an empty page, not 400. Gates raised by the engine driver now write `GATE_CREATED` like Build gates | Claude (M127) | assumed |
 
 ## 11. Open questions
 

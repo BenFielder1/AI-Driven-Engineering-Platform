@@ -77,8 +77,9 @@ internal sealed class ProjectRunAccessPolicy(IProjectAccess access, TevrinDbCont
     }
 }
 
-/// <summary>FR-301: engine gate decisions call <see cref="GateService"/> with the project gate endpoints' rule
-/// (<see cref="ProjectAction.DecideGate"/>), so rules, errors, follow-ups and audit are identical.</summary>
+/// <summary>FR-301, FR-611: a Build project's gates are decided by <see cref="GateService"/> with the Owner rule
+/// (<see cref="ProjectAction.DecideGate"/>), through the run's gate routes and one-click links alike
+/// (<see cref="Tevrin.Engine.Api.PipelineGateDecisions"/>).</summary>
 internal sealed class ProjectGateDecisionService(
     IProjectAccess access, ICurrentUser currentUser, GateService gates, TevrinDbContext db, SystemRoleLookup roles) : IGateDecisionService
 {
@@ -230,6 +231,8 @@ public static class PipelineApiHosting
     {
         services.AddScoped<IRunAccessPolicy, ProjectRunAccessPolicy>();
         services.AddScoped<IGateDecisionService, ProjectGateDecisionService>();
+        services.AddScoped<IGateDetailsSource, SdlcGateDetails>(); // FR-611: the SDLC details of the run's gate DTOs
+        services.AddScoped<IAgentRunDetailsSource, Runs.SdlcAgentRunDetails>(); // FR-612: checkpoint, connection, legacy key
         services.AddScoped<IRunControlAccess, ProjectRunControlAccess>();
         services.AddScoped<Tevrin.Engine.Runtime.Triggers.IProjectApprovalModes, ProjectApprovalModes>();
         services.AddScoped<IProjectPackBindings, ProjectPackBindings>(); // FR-443: the kind rule on run starts and triggers

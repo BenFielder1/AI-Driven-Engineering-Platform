@@ -1,14 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Tevrin.Api.Logging;
-using Tevrin.Api.Pipelines;
-using Tevrin.Domain.Access;
-using Tevrin.Domain.Common;
-using Tevrin.Domain.Notifications;
 using Tevrin.Domain.Sdlc;
-using Tevrin.Engine.Domain.Entities;
-using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Triggers;
@@ -17,93 +10,8 @@ using Tevrin.Infrastructure.Persistence;
 namespace Tevrin.Api.Features.Notifications;
 
 /// <summary>
-/// FR-15: pending gates get a reminder after 24 hours and are flagged <c>overdue</c> (with a <c>GATE_OVERDUE</c> event and its
-/// notification) after 72 hours (<see cref="GateTimers"/>). Nothing is ever decided automatically. Each change is a
-/// conditional update in its own transaction with its follow-up (the reminder job, or the event whose outbox job notifies),
-/// so concurrent sweeps on several pods act once.
-/// </summary>
-public sealed partial class GateTimerService(TevrinDbContext db, JobEnqueuer jobs, TimeProvider time, ILogger<GateTimerService> logger)
-{
-    private const int BatchSize = 200;
-
-    /// <summary>Applies due reminders and overdue flags; returns how many gates changed.</summary>
-    public async Task<int> RunAsync(CancellationToken cancellationToken)
-    {
-        var now = time.GetUtcNow();
-        var reminderCutoff = now - GateTimers.ReminderAfter;
-        var overdueCutoff = now - GateTimers.OverdueAfter;
-        // Only gates with something due: not yet reminded, or old enough to be overdue. A reminded gate waiting for its
-        // 72-hour mark would otherwise fill the batch and starve newer gates of their reminders.
-        var candidates = await db.ApprovalGates.Sdlc().AsNoTracking()
-            .Where(g => g.Status == GateStatus.Pending && !g.Overdue && g.CreatedAt <= reminderCutoff
-                && (g.RemindedAt == null || g.CreatedAt <= overdueCutoff))
-            .OrderBy(g => g.CreatedAt)
-            .Take(BatchSize)
-            .ToListAsync(cancellationToken);
-        var changed = 0;
-        foreach (var gate in candidates)
-        {
-            var actions = GateTimers.Evaluate(gate.Status, gate.CreatedAt, now, gate.RemindedAt, gate.Overdue);
-            if (actions.MarkOverdue && await MarkOverdueAsync(gate, now, cancellationToken))
-            {
-                changed++;
-            }
-            else if (actions.SendReminder && await RemindAsync(gate, now, cancellationToken))
-            {
-                changed++;
-            }
-        }
-
-        return changed;
-    }
-
-    private async Task<bool> MarkOverdueAsync(ApprovalGate gate, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var updated = await db.ApprovalGates.Sdlc()
-            .Where(g => g.Id == gate.Id && g.Status == GateStatus.Pending && !g.Overdue)
-            .ExecuteUpdateAsync(s => s.SetProperty(g => g.Overdue, true), cancellationToken);
-        if (updated == 0)
-        {
-            return false;
-        }
-
-        // The outbox interceptor queues the gate_overdue notification job with this event.
-        db.AddEvent(EventTypes.GateOverdue, gate.ProjectId, new { gateId = gate.Id, type = gate.Type, createdAt = gate.CreatedAt }, SystemActor.Name, now);
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        LogOverdue(logger, gate.ProjectId, gate.Id, gate.Type);
-        return true;
-    }
-
-    private async Task<bool> RemindAsync(ApprovalGate gate, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var updated = await db.ApprovalGates.Sdlc()
-            .Where(g => g.Id == gate.Id && g.Status == GateStatus.Pending && !g.Overdue && g.RemindedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(g => g.RemindedAt, now), cancellationToken);
-        if (updated == 0)
-        {
-            return false;
-        }
-
-        await jobs.EnqueueAsync(EngineJobTypes.Notification, new NotificationJobPayload(gate.ProjectId, NotificationType.GateReminder, gate.Id), gate.ProjectId, cancellationToken, now);
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        LogReminded(logger, gate.ProjectId, gate.Id, gate.Type);
-        return true;
-    }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Gate {GateId} ({GateType}) of project {ProjectId} is overdue (72 h).")]
-    private static partial void LogOverdue(ILogger logger, Guid projectId, Guid gateId, LoggedKey gateType);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Gate {GateId} ({GateType}) of project {ProjectId}: 24-hour reminder queued.")]
-    private static partial void LogReminded(ILogger logger, Guid projectId, Guid gateId, LoggedKey gateType);
-}
-
-/// <summary>
 /// The notification background loop: every <see cref="NotificationOptions.DeliverySweepInterval"/> it retries due channel
-/// deliveries (FR-49), every <see cref="NotificationOptions.GateSweepInterval"/> it runs the gate timers (FR-15), and every
+/// deliveries (FR-49), every <see cref="NotificationOptions.GateSweepInterval"/> it runs the gate timers of every gate (FR-15, FR-613), and every
 /// <see cref="NotificationOptions.DatabaseExpirySweepInterval"/> it queues the database expiry sweep job (FR-155), and every
 /// <see cref="NotificationOptions.ConnectionExpirySweepInterval"/> it warns of Jira and Linear tokens about to expire (FR-165), and every
 /// <see cref="NotificationOptions.DigestSweepInterval"/> it sends the daily email digests that are due (FR-591).
@@ -151,7 +59,7 @@ public sealed partial class NotificationSweeper(
     public async Task<int> RunGateTimersAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<GateTimerService>().RunAsync(cancellationToken);
+        return await scope.ServiceProvider.GetRequiredService<Tevrin.Engine.Runtime.Notifications.GateTimerService>().RunAsync(cancellationToken);
     }
 
     /// <summary>FR-336, §4.71: claims due pipeline schedules and queues their <c>trigger.fire</c> jobs; returns how many.</summary>

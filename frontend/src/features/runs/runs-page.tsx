@@ -9,12 +9,8 @@ import { resultSummary } from '../../components/ui/result-summary'
 import { SelectField } from '../../components/ui/select-field'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { useDocumentTitle } from '../../lib/use-document-title'
-import {
-  agentKindLabels,
-  agentKinds,
-  llmProviderLabels,
-} from '../projects/labels'
-import { formatCost, formatDateTime, formatDuration, formatNumber } from '../../lib/format'
+import { agentKindLabels, agentKinds, llmProviderLabels } from '../projects/labels'
+import { formatDateTime, formatDuration, formatNumber } from '../../lib/format'
 import { useProjectAccess } from '../projects/project-context'
 import { oneOf } from '../projects/projects-search'
 import { RelativeTime } from '../projects/relative-time'
@@ -23,7 +19,7 @@ import { RunStatusBadge } from './run-badges'
 import { RunDetails } from './run-details'
 import { isUnfinished } from './run-format'
 import { checkpointLabel, useReleaseVersionNames } from '../versions/version-label'
-import { useRun, useRuns, type AgentRun } from './runs-api'
+import { agentLabel, useRun, useRunScope, useRuns, type AgentRun } from './runs-api'
 import type { RunsSearch } from './runs-search'
 
 interface RunsPageProps {
@@ -62,10 +58,10 @@ function RunsTable({ projectId, runs, onOpen }: { projectId: string; runs: Agent
           onClick={() => {
             onOpen(run)
           }}
-          aria-label={`${agentKindLabels[run.agent]} run, started ${formatDateTime(run.createdAt)}`}
+          aria-label={`${agentLabel(run.agent)} run, started ${formatDateTime(run.createdAt)}`}
           className="min-h-8 text-left font-medium text-primary underline underline-offset-4"
         >
-          {agentKindLabels[run.agent]}
+          {agentLabel(run.agent)}
         </button>
       ),
     },
@@ -83,8 +79,7 @@ function RunsTable({ projectId, runs, onOpen }: { projectId: string; runs: Agent
       header: 'Tokens in / out',
       numeric: true,
       // FR-605: every input token / output, with the cached share under it.
-      cell: (run) =>
-        !done(run) ? '—' : run.usage ? <RunUsage usage={run.usage} variant="compact" /> : `${formatNumber(run.inputTokens)} / ${formatNumber(run.outputTokens)}`,
+      cell: (run) => (!done(run) ? '—' : <RunUsage usage={run.usage} variant="compact" />),
     },
     { key: 'tools', header: 'Tool calls', numeric: true, cell: (run) => formatNumber(run.toolCallCount) },
     {
@@ -92,7 +87,7 @@ function RunsTable({ projectId, runs, onOpen }: { projectId: string; runs: Agent
       header: 'Est. cost',
       numeric: true,
       // FR-602: a model with no price reads "Cost unknown", never $0.00.
-      cell: (run) => (!done(run) ? '—' : run.usage ? usageCostText(run.usage.cost) : formatCost(run.costEstimate)),
+      cell: (run) => (!done(run) ? '—' : usageCostText(run.usage.cost)),
     },
     { key: 'duration', header: 'Duration', numeric: true, cell: (run) => (done(run) ? formatDuration(run.durationMs) : 'Running…') },
     { key: 'status', header: 'Status', cell: (run) => <RunStatusBadge status={run.status} /> },
@@ -114,18 +109,20 @@ function RunsTable({ projectId, runs, onOpen }: { projectId: string; runs: Agent
  * (nothing streams in 0.1.0); live `run` events refresh the list (FR-46).
  */
 export function RunsPage({ search, onSearchChange, onOpenRun, onCloseRun }: RunsPageProps) {
-  const { project, releaseVersionId } = useProjectAccess()
+  const { project } = useProjectAccess()
+  const scope = useRunScope()
   useDocumentTitle(`Runs · ${project.name}`)
   const page = search.page ?? 1
   const agent = search.agent ?? null
-  const runs = useRuns(project.id, agent, page, releaseVersionId)
+  const runs = useRuns(scope, agent, page)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   const openRunId = search.run ?? null
   const openSummary = runs.data?.items.find((r) => r.id === openRunId)
   // Same query as the drawer content (deduplicated): names the drawer when the run isn't on the current page.
+  // By id: a `?run=` link may name another version's agent run (as 1.0.0's project-wide read allowed).
   const openDetail = useRun(project.id, openRunId)
-  const openRun = openDetail.data ?? openSummary
+  const openRun = openDetail.data?.run ?? openSummary
 
   let body
   if (runs.isPending) {
@@ -205,7 +202,7 @@ export function RunsPage({ search, onSearchChange, onOpenRun, onCloseRun }: Runs
       {body}
       <DetailSheet
         open={openRunId !== null}
-        title={openRun ? `${agentKindLabels[openRun.agent]} run` : 'Agent run'}
+        title={openRun ? `${agentLabel(openRun.agent)} run` : 'Agent run'}
         fallbackFocusRef={headingRef}
         onClose={onCloseRun}
       >
