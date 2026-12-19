@@ -4,6 +4,7 @@ using Tevrin.Domain.Access;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Llm;
 using Tevrin.Infrastructure.Llm;
 using Tevrin.Infrastructure.Persistence;
 
@@ -13,8 +14,18 @@ namespace Tevrin.Api.Features.Llm;
 public sealed record LlmProviderConnectionDto(Guid Id, string Label, string Last4);
 
 /// <summary>A model of a provider's catalog (FR-158, §4.24): id, display name, max output tokens per call, context window and
-/// whether it's recommended.</summary>
-public sealed record LlmModelDto(string Id, string Name, int MaxOutputTokens, int ContextTokens, bool Recommended);
+/// whether it's recommended. FR-602, FR-603: <c>inPicker</c> is false for older models kept for projects that use them;
+/// <c>retiresOn</c> is the announced retirement date, <c>retiringSoon</c> within 30 days, <c>retired</c> passed.</summary>
+public sealed record LlmModelDto(
+    string Id,
+    string Name,
+    int MaxOutputTokens,
+    int ContextTokens,
+    bool Recommended,
+    bool InPicker,
+    DateOnly? RetiresOn,
+    bool RetiringSoon,
+    bool Retired);
 
 /// <summary>
 /// An LLM provider enabled on this deployment, as seen by the caller (FR-158). <c>usable</c> and <c>reason</c>
@@ -45,7 +56,7 @@ public static class LlmProviderEndpoints
 
         group.MapGet("/providers", ListLlmProviders)
             .WithName("ListLlmProviders")
-            .WithSummary("FR-158: the LLM providers enabled on this server (disabled ones are never listed, FR-157), in the order anthropic, openai, ollama, fake, each with whether the caller can use it and why, the caller's connections for it (no keys), its model catalog (max output tokens, context window, recommended), its default model, and whether it is the provider a new project would default to for the caller (isDefault, FR-159).")
+            .WithSummary("FR-158: the LLM providers enabled on this server (disabled ones are never listed, FR-157), in the order anthropic, openai, gemini, xai, mistral, openrouter, ollama, fake, each with whether the caller can use it and why, the caller's connections for it (no keys), its model catalog (max output tokens, context window, recommended), its default model, and whether it is the provider a new project would default to for the caller (isDefault, FR-159).")
             .Produces<IReadOnlyList<LlmProviderDto>>();
 
         return app;
@@ -55,6 +66,7 @@ public static class LlmProviderEndpoints
         ICurrentUser currentUser,
         TevrinDbContext db,
         ILlmProviderCatalog catalog,
+        TimeProvider time,
         CancellationToken cancellationToken)
     {
         var userId = currentUser.RequiredUserId;
@@ -70,6 +82,7 @@ public static class LlmProviderEndpoints
         var chosen = catalog.DefaultForNewProject([.. valid.Select(c => c.Provider)]);
         LlmProvider? defaultProvider = chosen.IsSuccess ? chosen.Value : null;
 
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
         var providers = new List<LlmProviderDto>();
         foreach (var provider in catalog.EnabledProviders)
         {
@@ -85,10 +98,26 @@ public static class LlmProviderEndpoints
                 availability.Reason,
                 catalog.DefaultModel(provider),
                 own,
-                [.. catalog.Catalog(provider).Select(m => new LlmModelDto(m.Id, m.Name, m.MaxOutputTokens, m.ContextTokens, m.Recommended))],
+                [.. catalog.Catalog(provider).Select(m => ToDto(provider, m, today))],
                 provider == defaultProvider));
         }
 
         return TypedResults.Ok<IReadOnlyList<LlmProviderDto>>(providers);
+    }
+
+    private static LlmModelDto ToDto(LlmProvider provider, Engine.Domain.Agents.LlmCatalogModel model, DateOnly today)
+    {
+        var entry = ModelCatalog.Find(provider, model.Id);
+        var retirement = ModelCatalogRules.RetirementOf(entry?.RetiresOn, today);
+        return new LlmModelDto(
+            model.Id,
+            model.Name,
+            model.MaxOutputTokens,
+            model.ContextTokens,
+            model.Recommended,
+            entry?.InPicker ?? true,
+            entry?.RetiresOn,
+            retirement == ModelRetirement.Soon,
+            retirement == ModelRetirement.Retired);
     }
 }

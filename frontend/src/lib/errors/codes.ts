@@ -205,6 +205,9 @@ export const errorMessages = {
   PROVIDER_NOT_CONFIGURED:
     "The project has no LLM connection bound for this provider, and system keys aren't allowed. An Owner can bind one of their connections in Settings → LLM.",
   PROVIDER_ERROR: "The model provider returned an error.",
+  // FR-610 (§6): a chosen model is retired or the key can't use it. With the ProblemDetails `agents`, errorMessage() says
+  // "{model} isn't available. Choose another model for {agent}." for each (llmRefusalMessage).
+  MODEL_UNAVAILABLE: "A chosen model isn't available. Choose another model.",
   // FR-157, FR-159: a provider turned off on this server, or one the user can't use yet.
   LLM_PROVIDER_UNAVAILABLE: "This AI provider isn't available here. Choose another provider or add a connection.",
   // Restore (FR-58); the specific copy per `reason` is restoreNotAllowedMessage().

@@ -1,0 +1,53 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "mistral-embed",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "mistralai",
+      "name": "mistral-embed",
+      "max_context_length": 8192,
+      "capabilities": {
+        "completion_chat": false,
+        "function_calling": false
+      }
+    },
+    {
+      "id": "mistral-large-4-0",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "mistralai",
+      "name": "Mistral Large 4",
+      "max_context_length": 1000000,
+      "capabilities": {
+        "completion_chat": true,
+        "function_calling": true
+      }
+    },
+    {
+      "id": "codestral-2",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "mistralai",
+      "name": "Codestral 2",
+      "max_context_length": 256000,
+      "capabilities": {
+        "completion_chat": true,
+        "function_calling": true
+      }
+    },
+    {
+      "id": "mistral-ocr-3",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "mistralai",
+      "name": "Mistral OCR 3",
+      "max_context_length": 128000,
+      "capabilities": {
+        "completion_chat": true,
+        "function_calling": false
+      }
+    }
+  ]
+}

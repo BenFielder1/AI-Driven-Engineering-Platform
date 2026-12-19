@@ -72,6 +72,10 @@ public sealed class TevrinApiFactory : WebApplicationFactory<Program>, IAsyncLif
         // No system LLM keys, whatever the machine's environment: providers needing a key are "not configured".
         builder.UseSetting("Llm:Providers:Anthropic:ApiKey", string.Empty);
         builder.UseSetting("Llm:Providers:OpenAI:ApiKey", string.Empty);
+        builder.UseSetting("Llm:Providers:Gemini:ApiKey", string.Empty);
+        builder.UseSetting("Llm:Providers:Xai:ApiKey", string.Empty);
+        builder.UseSetting("Llm:Providers:Mistral:ApiKey", string.Empty);
+        builder.UseSetting("Llm:Providers:OpenRouter:ApiKey", string.Empty);
 
         // §9 CI defaults: all four providers enabled and Fake as the default provider, so new projects run offline (§4.24:
         // with "anthropic" and no key the default would be Ollama). Tests of the default rule set Llm:DefaultProvider.
@@ -82,11 +86,19 @@ public sealed class TevrinApiFactory : WebApplicationFactory<Program>, IAsyncLif
         // handler with ConfigureTestServices (registered later, so it wins).
         builder.UseSetting("Llm:Providers:Anthropic:BaseUrl", UnreachableLlmApi);
         builder.UseSetting("Llm:Providers:OpenAI:BaseUrl", UnreachableLlmApi);
+        builder.UseSetting("Llm:Providers:Gemini:BaseUrl", UnreachableLlmApi);
+        builder.UseSetting("Llm:Providers:Xai:BaseUrl", UnreachableLlmApi);
+        builder.UseSetting("Llm:Providers:Mistral:BaseUrl", UnreachableLlmApi);
+        builder.UseSetting("Llm:Providers:OpenRouter:BaseUrl", UnreachableLlmApi);
         builder.UseSetting("Llm:Providers:Ollama:BaseUrl", UnreachableLlmApi);
         builder.ConfigureTestServices(services =>
         {
             services.AddHttpClient<AnthropicLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
             services.AddHttpClient<OpenAiLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
+            services.AddHttpClient<GeminiLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
+            services.AddHttpClient<XaiLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
+            services.AddHttpClient<MistralLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
+            services.AddHttpClient<OpenRouterLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
             services.AddHttpClient<OllamaLlmProvider>().ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
             services.AddHttpClient(Tevrin.Engine.Runtime.Llm.IAnthropicModelInfo.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new NoNetworkHandler());
 

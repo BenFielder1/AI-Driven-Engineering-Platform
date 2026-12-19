@@ -1,10 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Api.Features.Versions;
 using Tevrin.Domain.Access;
+using Tevrin.Domain.Artifacts;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Persistence;
@@ -113,7 +115,7 @@ public static class ArtifactEndpoints
                 (StatusCodes.Status400BadRequest, "VALIDATION (generalist on another type; a stack_profile that can't be read). INVALID_PLAN: a plan whose tevrin-plan (or aide-plan) block is invalid, or whose steps declare more files than the project's current max files per step (details: every reason). STACK_INCOMPATIBLE (violations) or VCS_MISMATCH: a stack_profile whose layers and hosts fail the PUT /stack rules (FR-183)."),
                 (StatusCodes.Status403Forbidden, "FORBIDDEN: only Owners approve artifacts."),
                 (StatusCodes.Status404NotFound, "NOT_FOUND: the project or artifact."),
-                (StatusCodes.Status409Conflict, "ARTIFACT_NOT_DRAFT (rejected, superseded, invalidated or corrupted, or created after the version the project was rolled back to), ARTIFACT_LOCKED or CONFLICT. STACK_PROFILE_INCOMPLETE: a stack_profile with unresolved layers (details: the layers); WRONG_PHASE: a stack_profile outside analysis."));
+                (StatusCodes.Status409Conflict, "ARTIFACT_NOT_DRAFT (rejected, superseded, invalidated or corrupted, or created after the version the project was rolled back to), ARTIFACT_LOCKED or CONFLICT. STACK_PROFILE_INCOMPLETE: a stack_profile with unresolved layers (details: the layers); WRONG_PHASE: a stack_profile outside analysis. FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE: an optimization_plan whose execution agents can't run."));
 
         group.MapPost("/{artifactId:guid}/reject", RejectArtifact)
             .WithName("RejectArtifact")
@@ -127,7 +129,7 @@ public static class ArtifactEndpoints
                 (StatusCodes.Status400BadRequest, "VALIDATION: comment too long."),
                 (StatusCodes.Status403Forbidden, "FORBIDDEN: only Owners reject artifacts."),
                 (StatusCodes.Status404NotFound, "NOT_FOUND: the project or artifact."),
-                (StatusCodes.Status409Conflict, "ARTIFACT_NOT_DRAFT, ARTIFACT_LOCKED or CONFLICT."));
+                (StatusCodes.Status409Conflict, "ARTIFACT_NOT_DRAFT, ARTIFACT_LOCKED, CONFLICT, or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE (the agent that re-runs can't run)."));
 
         return app;
     }
@@ -323,12 +325,20 @@ public static class ArtifactEndpoints
         ICurrentUser currentUser,
         ArtifactService service,
         ArtifactReader reader,
+        Infrastructure.Agents.IBuildLlmStartCheck llm,
+        Infrastructure.Persistence.TevrinDbContext db,
         CancellationToken cancellationToken)
     {
         var grant = await access.CheckAsync(id, ProjectAction.DecideArtifact, cancellationToken);
         if (grant.IsFailure)
         {
             return ApiProblems.FromError(grant.Error!);
+        }
+
+        // FR-610: approving a review's optimisation plan re-enters execution (the code generator, then a review).
+        if (await StartCheckAsync(db, llm, id, artifactId, type => type == SdlcArtifacts.OptimizationPlan ? [SdlcAgents.CodeGenerator, SdlcAgents.CodeReview] : [], cancellationToken) is { } refused)
+        {
+            return ApiProblems.FromError(refused);
         }
 
         var approved = await service.ApproveAsync(id, artifactId, request?.Comment, currentUser.RequiredUserId, currentUser.Actor, cancellationToken, request?.Generalist);
@@ -348,6 +358,8 @@ public static class ArtifactEndpoints
         ICurrentUser currentUser,
         ArtifactService service,
         ArtifactReader reader,
+        Infrastructure.Agents.IBuildLlmStartCheck llm,
+        Infrastructure.Persistence.TevrinDbContext db,
         CancellationToken cancellationToken)
     {
         var grant = await access.CheckAsync(id, ProjectAction.DecideArtifact, cancellationToken);
@@ -356,9 +368,41 @@ public static class ArtifactEndpoints
             return ApiProblems.FromError(grant.Error!);
         }
 
+        // FR-610: the producing agent re-runs with the comment.
+        if (await StartCheckAsync(db, llm, id, artifactId, RerunAgents, cancellationToken, agentAuthoredOnly: true) is { } refused)
+        {
+            return ApiProblems.FromError(refused);
+        }
+
         var rejected = await service.RejectAsync(id, artifactId, request?.Comment, currentUser.Actor, cancellationToken);
         return rejected.IsSuccess
             ? TypedResults.Ok(await reader.ToDtoAsync(rejected.Value, cancellationToken))
             : ApiProblems.FromError(rejected.Error!);
     }
+
+    /// <summary>FR-610: the start check of the agents a decision on the artifact starts (<paramref name="agentsOf"/> its
+    /// type), or <c>null</c> (none, or an unknown artifact: the service reports it).</summary>
+    private static async Task<Engine.Domain.Common.DomainError?> StartCheckAsync(
+        Infrastructure.Persistence.TevrinDbContext db,
+        Infrastructure.Agents.IBuildLlmStartCheck llm,
+        Guid projectId,
+        Guid artifactId,
+        Func<string, IReadOnlyList<string>> agentsOf,
+        CancellationToken cancellationToken,
+        bool agentAuthoredOnly = false)
+    {
+        var draft = await db.Artifacts.AsNoTracking()
+            .Where(a => a.Id == artifactId && a.ProjectId == projectId && a.Status == Engine.Domain.Artifacts.ArtifactStatus.Draft)
+            .Select(a => new { a.Type, Authored = a.AgentRunId != null })
+            .FirstOrDefaultAsync(cancellationToken);
+        var agents = draft is null || (agentAuthoredOnly && !draft.Authored && draft.Type != SdlcArtifacts.StackProfile) ? [] : agentsOf(draft.Type);
+        return agents.Count == 0 ? null : await llm.CheckBuildAsync(projectId, agents, cancellationToken);
+    }
+
+    /// <summary>The agent a rejected draft of <paramref name="type"/> re-runs (none for a type no agent produces).</summary>
+    private static IReadOnlyList<string> RerunAgents(string type) =>
+        type is SdlcArtifacts.ProjectRequest or SdlcArtifacts.TechnicalSpecification or SdlcArtifacts.ImplementationPlan
+            or SdlcArtifacts.OptimizationPlan or SdlcArtifacts.StackProfile && SdlcArtifactRules.RerunAgent(type) is { } agent
+            ? [agent]
+            : [];
 }

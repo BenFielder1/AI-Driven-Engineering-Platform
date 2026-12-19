@@ -1,3 +1,4 @@
+using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
 
 namespace Tevrin.Domain.Entities;
@@ -55,7 +56,12 @@ public sealed class ProjectLlmSettings
 
     public string DefaultModel { get; set; } = string.Empty;
 
-    public IReadOnlyDictionary<string, string> ModelsByAgent { get; set; } = new Dictionary<string, string>();
+    /// <summary>
+    /// FR-606, FR-607 (1.1.0): the agents a user gave a provider and model of their own (column <c>models_by_agent</c>,
+    /// <c>{ agent: { provider, model } }</c>), keyed by agent key. An agent not listed uses the project default
+    /// (<see cref="Provider"/>, <see cref="DefaultModel"/>); there are no configured per-agent defaults.
+    /// </summary>
+    public IReadOnlyDictionary<string, LlmChoice> ModelsByAgent { get; set; } = new Dictionary<string, LlmChoice>();
 
     /// <summary>FR-79: the bound user connection (<see cref="LlmCredential"/>) every run of the project uses; cleared
     /// (ON DELETE SET NULL) when the connection is deleted. Replaces 0.1.0's per-project key.</summary>
@@ -63,6 +69,24 @@ public sealed class ProjectLlmSettings
 
     /// <summary>The Owner who bound <see cref="CredentialId"/> (the connection's owner).</summary>
     public Guid? BoundByUserId { get; set; }
+}
+
+/// <summary>
+/// FR-607 (1.1.0), §5 <c>project_llm_connections</c>: the connection a project binds for a provider other than its default
+/// one, for agents that run on that provider (one per provider). The default provider's connection stays on
+/// <see cref="ProjectLlmSettings.CredentialId"/>. Deleting the connection deletes the row; the binding Owner losing the role
+/// or leaving clears it, as for the default binding (FR-79).
+/// </summary>
+public sealed class ProjectLlmConnection
+{
+    public Guid ProjectId { get; set; }
+
+    public LlmProvider Provider { get; set; }
+
+    public Guid CredentialId { get; set; }
+
+    /// <summary>The Owner who bound it (the connection's owner).</summary>
+    public Guid BoundByUserId { get; set; }
 }
 
 /// <summary>Notification channels of a project (FR-9, FR-47).</summary>

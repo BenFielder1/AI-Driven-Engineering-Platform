@@ -43,7 +43,11 @@ export const integrationGroups: readonly IntegrationGroup[] = [
     docsHref: docsUrl('guides/llm-providers/'),
     items: [
       { name: 'Anthropic', icon: { brand: 'anthropic' }, does: 'Claude models for every agent, with streaming and continued long answers.' },
-      { name: 'OpenAI', icon: { generic: 'openai' }, does: 'GPT models for every agent, with your own key or an allowed system key.' },
+      { name: 'OpenAI', icon: { generic: 'openai' }, does: 'GPT models for every agent on the Responses API, with your own key or an allowed system key.' },
+      { name: 'Google Gemini', icon: { brand: 'gemini' }, does: 'Gemini models with a Google AI Studio key, sent in a header and never in the address.' },
+      { name: 'xAI Grok', icon: { generic: 'xai' }, does: 'Grok models with your own xAI key.' },
+      { name: 'Mistral', icon: { brand: 'mistral' }, does: 'Mistral models with your own key from La Plateforme.' },
+      { name: 'OpenRouter', icon: { brand: 'openrouter' }, does: 'Hundreds of models from many labs through one key; search them when you pick a model.' },
       { name: 'Fake provider', icon: { generic: 'fake' }, does: 'Returns deterministic sample answers, for tests and local development.' },
     ],
   },
@@ -164,4 +168,8 @@ export const worksWith: readonly { name: string; icon: IntegrationIcon }[] = [
   { name: 'Supabase', icon: { brand: 'supabase' } },
   { name: 'Anthropic', icon: { brand: 'anthropic' } },
   { name: 'OpenAI', icon: { generic: 'openai' } },
+  { name: 'Google Gemini', icon: { brand: 'gemini' } },
+  { name: 'xAI Grok', icon: { generic: 'xai' } },
+  { name: 'Mistral', icon: { brand: 'mistral' } },
+  { name: 'OpenRouter', icon: { brand: 'openrouter' } },
 ]

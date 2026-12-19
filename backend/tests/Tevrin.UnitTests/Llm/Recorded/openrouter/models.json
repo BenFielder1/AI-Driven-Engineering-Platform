@@ -1,0 +1,88 @@
+{
+  "data": [
+    {
+      "id": "z-ai/glm-5",
+      "canonical_slug": "z-ai/glm-5-20261201",
+      "name": "Z.ai: GLM 5",
+      "created": 1765000000,
+      "context_length": 200000,
+      "pricing": {
+        "prompt": "0.0000006",
+        "completion": "0.0000022",
+        "request": "0",
+        "image": "0",
+        "input_cache_read": "0.00000011"
+      },
+      "top_provider": {
+        "context_length": 200000,
+        "max_completion_tokens": 128000,
+        "is_moderated": false
+      },
+      "supported_parameters": [
+        "tools",
+        "tool_choice",
+        "max_tokens"
+      ]
+    },
+    {
+      "id": "anthropic/claude-opus-5-5",
+      "name": "Anthropic: Claude Opus 5.5",
+      "created": 1760000000,
+      "context_length": 1000000,
+      "pricing": {
+        "prompt": "0.000004",
+        "completion": "0.00002",
+        "input_cache_read": "0.0000002",
+        "input_cache_write": "0.000005",
+        "input_cache_write_1h": "0.000008"
+      },
+      "top_provider": {
+        "context_length": 1000000,
+        "max_completion_tokens": 128000,
+        "is_moderated": true
+      },
+      "supported_parameters": [
+        "tools",
+        "tool_choice",
+        "max_tokens"
+      ]
+    },
+    {
+      "id": "z-ai/glm-4.9-air",
+      "name": "Z.ai: GLM 4.9 Air",
+      "created": 1750000000,
+      "context_length": 131072,
+      "pricing": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "top_provider": {
+        "context_length": 131072,
+        "max_completion_tokens": null,
+        "is_moderated": false
+      },
+      "supported_parameters": [
+        "tools",
+        "max_tokens"
+      ]
+    },
+    {
+      "id": "openai/gpt-image-9",
+      "name": "OpenAI: GPT Image 9",
+      "created": 1765000000,
+      "context_length": 32000,
+      "pricing": {
+        "prompt": "0.000005",
+        "completion": "0.00004"
+      },
+      "top_provider": {
+        "context_length": 32000,
+        "max_completion_tokens": null,
+        "is_moderated": true
+      },
+      "supported_parameters": [
+        "max_tokens"
+      ]
+    }
+  ]
+}

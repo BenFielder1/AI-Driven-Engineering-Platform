@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { UseFormGetValues, UseFormSetValue } from 'react-hook-form'
 
 import { type LlmProviderOption, useLlmProviders } from '../connections/connections-api'
-import { wizardAgentModelFields, type WizardValues } from './schemas'
+import type { WizardValues } from './schemas'
 import { saveWizardDraft } from './wizard-draft'
 import { defaultLlmProvider, initialModel, llmValuesFor, showsConnectionPicker } from './wizard-llm'
 
@@ -33,7 +33,7 @@ export function useWizardLlm({
   }, [draft, refetchLlmProviders])
   const settledLlmOptions = !draft || llmProviders.dataUpdatedAt >= mountedAt ? llmOptions : undefined
   const applyLlm = useCallback(
-    (values: ReturnType<typeof llmValuesFor> | Pick<WizardValues, 'llmProvider' | 'llmCredentialId' | 'llmDefaultModel'>) => {
+    (values: ReturnType<typeof llmValuesFor>) => {
       for (const [field, value] of Object.entries(values) as [keyof typeof values, string][]) {
         setValue(field, value)
       }
@@ -65,13 +65,12 @@ export function useWizardLlm({
     applyLlm(llmValuesFor(option))
   }
 
-  /** "Add a connection": saves the wizard, with that provider as the intended choice, before Connections opens. */
-  const addLlmConnection = (provider: LlmProviderOption['provider']) => {
-    const noOverrides = Object.fromEntries(Object.values(wizardAgentModelFields).map((f) => [f, ''])) as Partial<WizardValues>
-    saveWizardDraft(
-      { ...getValues(), ...noOverrides, llmProvider: provider, llmCredentialId: '', llmDefaultModel: '' },
-      step,
-    )
+  /**
+   * "Add a connection": saves the wizard, with that provider as the intended choice, before Connections opens. `null`
+   * ("Add a key" from the agents' choices, FR-607) saves it as it is. The agents' own choices are kept.
+   */
+  const addLlmConnection = (provider: LlmProviderOption['provider'] | null) => {
+    saveWizardDraft(provider === null ? getValues() : { ...getValues(), llmProvider: provider, llmCredentialId: '', llmDefaultModel: '' }, step)
   }
 
   return { llmProviders, llmOptions, chooseLlmProvider, addLlmConnection }

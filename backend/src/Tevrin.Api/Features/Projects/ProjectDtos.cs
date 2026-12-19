@@ -261,32 +261,10 @@ public sealed record CreateProjectRequest
 
     /// <summary>
     /// FR-159 (wizard Configuration step, AI model section): the project's LLM provider, connection and models. Omitted or
-    /// <c>null</c>: the default for the caller (§4.24: the configured default provider if enabled and usable, else the first
-    /// enabled usable one in the order anthropic, openai, ollama, fake; 400 <c>LLM_PROVIDER_UNAVAILABLE</c> when none is).
+    /// <c>null</c>: the caller's default (§4.24: the configured default provider if usable, else the first usable one with a
+    /// default model: anthropic, openai, gemini, xai, mistral, ollama, fake; 400 <c>LLM_PROVIDER_UNAVAILABLE</c> if none).
     /// </summary>
     public CreateProjectLlmRequest? Llm { get; init; }
-}
-
-/// <summary>
-/// FR-159: the LLM choice of a new project. <c>provider</c> must be enabled and usable by the caller (else 400
-/// <c>LLM_PROVIDER_UNAVAILABLE</c>). <c>credentialId</c> binds one of the caller's own connections for that provider, as
-/// <c>PATCH …/settings/llm</c> does (FR-79: 403 <c>CREDENTIAL_NOT_OWNER</c> for another user's, 404 <c>NOT_FOUND</c> for an
-/// unknown one, 400 <c>VALIDATION</c> for one of another provider); omitted, a provider that needs a key and has no usable
-/// system key is bound to the caller's newest connection for it. <c>defaultModel</c> is required (400 <c>VALIDATION</c>
-/// when blank) and need not be in the catalog. <c>modelsByAgent</c> overrides models per agent; omitted, the provider's
-/// configured per-agent defaults apply.
-/// </summary>
-public sealed record CreateProjectLlmRequest
-{
-    public required LlmProvider Provider { get; init; }
-
-    public Guid? CredentialId { get; init; }
-
-    [Required]
-    [MaxLength(ProjectLimits.ModelMaxLength)]
-    public required string DefaultModel { get; init; }
-
-    public AgentModelsDto? ModelsByAgent { get; init; }
 }
 
 /// <summary>Partial update of a project (FR-7). Omitted fields are unchanged.</summary>
@@ -455,63 +433,6 @@ public sealed record GitBindingUserDto(Guid Id, string Name);
 /// </summary>
 public sealed record GitBindingDto(Guid ConnectionId, string Login, Tevrin.Domain.Entities.GitConnectionStatus Status, GitBindingUserDto BoundBy);
 
-/// <summary>Model id per agent; an omitted or <c>null</c> agent uses the default model.</summary>
-public sealed record AgentModelsDto
-{
-    [MaxLength(ProjectLimits.ModelMaxLength)]
-    public string? IdeaRefinement { get; init; }
-
-    [MaxLength(ProjectLimits.ModelMaxLength)]
-    public string? SpecGenerator { get; init; }
-
-    [MaxLength(ProjectLimits.ModelMaxLength)]
-    public string? PlanGenerator { get; init; }
-
-    [MaxLength(ProjectLimits.ModelMaxLength)]
-    public string? CodeGenerator { get; init; }
-
-    [MaxLength(ProjectLimits.ModelMaxLength)]
-    public string? CodeReview { get; init; }
-
-    /// <summary>FR-180: the Stack Analyst's model (D-V5-7: its own setting).</summary>
-    [MaxLength(ProjectLimits.ModelMaxLength)]
-    public string? StackAnalyst { get; init; }
-}
-
-/// <summary>Whether a provider can be used: an allowed system key is configured or the project has a bound connection for it (Ollama and Fake are always configured).</summary>
-public sealed record LlmProviderStatusDto(LlmProvider Provider, bool Configured, string DefaultModel);
-
-/// <summary>The Owner who bound a project's LLM connection (FR-79).</summary>
-public sealed record LlmBindingUserDto(Guid Id, string Name);
-
-/// <summary>
-/// The connection bound to a project (FR-79), shown to every member as e.g. "Anthropic · connected by Ana (••••a1b2)".
-/// Never contains the key. <c>credentialId</c> only lets the binding Owner recognise their own connection; nobody else can
-/// bind it (<c>CREDENTIAL_NOT_OWNER</c>).
-/// </summary>
-public sealed record LlmBindingDto(
-    Guid CredentialId,
-    LlmProvider Provider,
-    string Label,
-    string Last4,
-    LlmCredentialStatus Status,
-    LlmBindingUserDto BoundBy);
-
-/// <summary>
-/// LLM settings (FR-9, FR-22, FR-79). Keys are never returned. <c>hasApiKey</c> is true while a connection is bound
-/// (kept from 0.1.0); <c>binding</c> describes it (<c>null</c> when nothing is bound). <c>canBind</c> is true when the caller
-/// is a project Owner and so may bind one of their own connections or unbind. <c>providers</c> lists every provider with
-/// whether it's usable and its system default model; only providers enabled on this deployment are listed (FR-157).
-/// </summary>
-public sealed record LlmSettingsDto(
-    LlmProvider Provider,
-    string DefaultModel,
-    AgentModelsDto ModelsByAgent,
-    bool HasApiKey,
-    IReadOnlyList<LlmProviderStatusDto> Providers,
-    LlmBindingDto? Binding,
-    bool CanBind);
-
 /// <summary>
 /// A notification channel (FR-47). Secrets are never returned, only <c>hasSecret</c>. For <c>email</c> and
 /// <c>webhook</c>, <c>target</c> is the saved address or URL and the secret is a webhook's HMAC signing key. For
@@ -576,39 +497,6 @@ public sealed record UpdateGitSettingsRequest
 
     /// <summary>FR-177: credit people on later commits (Owner). Never rewrites history.</summary>
     public bool? CommitCreditEnabled { get; init; }
-}
-
-/// <summary>
-/// Partial update of the LLM settings (Owner). Omitted fields are unchanged; <c>modelsByAgent</c>, when sent, replaces the
-/// map. FR-79: <c>credentialId</c> binds one of the caller's own connections for the (new) provider; <c>null</c> unbinds.
-/// Changing the provider without sending <c>credentialId</c> drops a binding of the old provider. 0.1.0's per-project
-/// <c>apiKey</c>/<c>clearApiKey</c> are gone: keys are added under Account → Connections (FR-78).
-/// </summary>
-public sealed record UpdateLlmSettingsRequest
-{
-    private readonly Guid? _credentialId;
-
-    public LlmProvider? Provider { get; init; }
-
-    [StringLength(ProjectLimits.ModelMaxLength, MinimumLength = 1)]
-    public string? DefaultModel { get; init; }
-
-    public AgentModelsDto? ModelsByAgent { get; init; }
-
-    /// <summary>The caller's connection to bind, or <c>null</c> to unbind. Omit it to keep the binding.</summary>
-    public Guid? CredentialId
-    {
-        get => _credentialId;
-        init
-        {
-            _credentialId = value;
-            CredentialIdSent = true;
-        }
-    }
-
-    /// <summary>Whether <c>credentialId</c> was in the request (JSON setters run only for sent properties).</summary>
-    [JsonIgnore]
-    public bool CredentialIdSent { get; private init; }
 }
 
 /// <summary>A channel in a notification settings update.</summary>

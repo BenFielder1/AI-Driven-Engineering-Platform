@@ -111,7 +111,8 @@ public sealed record PipelineArtifactDefinitionDto(string Key, string Title, Art
 /// <summary>A pack status and the generic status it maps to (§4.57).</summary>
 public sealed record PipelineStatusDefinitionDto(string Name, GenericRunStatus Generic);
 
-/// <summary>FR-298: one (agent key, prompt version) group of a pipeline's agent runs; FR-353: <c>outcomes</c>, the mean outcome score and scored-target count per metric.</summary>
+/// <summary>FR-298: one (agent key, prompt version) group of a pipeline's agent runs; FR-353: <c>outcomes</c>, the mean outcome score and scored-target count per metric.
+/// FR-605 (1.1.0): <c>avgCost</c> averages only the runs of known cost; <c>costUnknownRuns</c> counts the others.</summary>
 public sealed record PromptStatsDto(
     string AgentKey,
     string PromptVersion,
@@ -122,7 +123,8 @@ public sealed record PromptStatsDto(
     double? AvgLatencyMs,
     double AvgDurationMs,
     double FailureRate,
-    IReadOnlyList<PromptOutcomeDto> Outcomes);
+    IReadOnlyList<PromptOutcomeDto> Outcomes,
+    int CostUnknownRuns = 0);
 
 /// <summary>
 /// FR-300: a pipeline run. <c>status</c> is the generic status derived on read (§4.57); <c>packStatus</c> the pack's own.
@@ -157,6 +159,21 @@ public sealed record PipelineRunDto(
 
     /// <summary>FR-464 (1.0.0): the user pack version a run of a user pack is pinned to; <c>null</c> for official packs.</summary>
     public Guid? PackVersionId { get; init; }
+
+    /// <summary>FR-605 (1.1.0): the input tokens of the run's agent runs read from the prompt cache (part of
+    /// <c>inputTokens</c>).</summary>
+    public long CachedInputTokens { get; init; }
+
+    /// <summary>FR-605 (1.1.0): the input tokens written to the prompt cache (part of <c>inputTokens</c>).</summary>
+    public long CacheWriteTokens { get; init; }
+
+    /// <summary>FR-605 (1.1.0): <c>cachedInputTokens / inputTokens</c> (0 to 1, 4 decimals); <c>null</c> when no input was
+    /// sent.</summary>
+    public double? CachedShare { get; init; }
+
+    /// <summary>FR-605 (1.1.0): the agent runs whose cost is unknown (their model has no price); <c>cost</c> leaves them
+    /// out.</summary>
+    public int CostUnknownRuns { get; init; }
 }
 
 /// <summary>FR-352: a project-scope artifact version a run pinned.</summary>

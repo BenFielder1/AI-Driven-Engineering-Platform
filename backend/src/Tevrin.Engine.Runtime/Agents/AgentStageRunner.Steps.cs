@@ -4,6 +4,7 @@ using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Llm;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Engine.Runtime.Pipelines;
@@ -53,6 +54,9 @@ public sealed partial class AgentStageRunner
         LlmToolLoopResume? resume = null)
     {
         var (agentRun, resolved) = (attempt.AgentRun!, attempt.Llm!);
+
+        // FR-605: every request's usage is recorded, so each is priced on its own (§4.134).
+        var meter = new LlmUsageMeter(llm.ProviderFor(resolved.Provider));
         using var firstToken = LlmFirstTokenProbe.Start(time);
         var started = time.GetTimestamp();
         var paid = default(LlmTurnTokens);
@@ -70,19 +74,19 @@ public sealed partial class AgentStageRunner
             // FR-317: the host's tools, else the stage's; an executor with no tools (AgentToolExecutor.None) is a plain call.
             var tools = options.Tools ?? executor;
             answer = resume is null
-                ? await LlmToolLoop.RunAsync(llm.ProviderFor(resolved.Provider), request, tools is { Definitions.Count: 0 } ? null : tools, cancellationToken, OnTurn)
-                : await LlmToolLoop.ResumeAsync(llm.ProviderFor(resolved.Provider), request, executor!, resume, cancellationToken, OnTurn);
+                ? await LlmToolLoop.RunAsync(meter, request, tools is { Definitions.Count: 0 } ? null : tools, cancellationToken, OnTurn)
+                : await LlmToolLoop.ResumeAsync(meter, request, executor!, resume, cancellationToken, OnTurn);
         }
         catch (LlmToolLoopSuspendedException ex) when (options.Tools is null && executor is not null && ex.Snapshot is not null)
         {
             // FR-359: the paid turns are recorded first; the destructive call is saved, never run.
-            await RecordCallAsync(attempt, started, firstToken, executor, options, ex.Tokens);
+            await RecordCallAsync(attempt, started, firstToken, executor, options, ex.Tokens, meter.Requests);
             throw await SuspendAsync(attempt, extension, request, executor, ex);
         }
         catch (LlmToolLoopStoppedException ex)
         {
             var message = stopped ?? "The tool loop was stopped between turns.";
-            await RecordCallAsync(attempt, started, firstToken, executor, options, ex.Tokens);
+            await RecordCallAsync(attempt, started, firstToken, executor, options, ex.Tokens, meter.Requests);
             await extension.OnBudgetExceededAsync(attempt, message, CancellationToken.None);
             var failure = new AgentStageFailure(EngineErrorCodes.BudgetExceeded, message);
             await EndFailedCallAsync(attempt, extension, new AgentRunFailureDecision(failure));
@@ -92,7 +96,7 @@ public sealed partial class AgentStageRunner
         {
             // FR-455, FR-456, §4.107, §4.122: a blocked HTTP tool call (address or secret) sent nothing and isn't a tool
             // result: the stage fails with TOOL_CALL_BLOCKED or SECRET_REQUIRED.
-            await RecordCallAsync(attempt, started, firstToken, executor, options, paid);
+            await RecordCallAsync(attempt, started, firstToken, executor, options, paid, meter.Requests);
             var failure = new AgentStageFailure(ex.ErrorCode, ex.StageMessage);
             await EndFailedCallAsync(attempt, extension, new AgentRunFailureDecision(failure));
             throw Failed(failure);
@@ -100,7 +104,7 @@ public sealed partial class AgentStageRunner
         catch (LlmProviderException ex)
         {
             var message = SecretRedaction.SanitizeProviderError(ex.Message, resolved.ApiKey);
-            await RecordCallAsync(attempt, started, firstToken, executor, options, paid);
+            await RecordCallAsync(attempt, started, firstToken, executor, options, paid, meter.Requests);
             var decision = await extension.OnCallFailedAsync(attempt, new AgentStageFailure(ex.ErrorCode, message, ex.Transient), ex.StatusCode, CancellationToken.None);
             await EndFailedCallAsync(attempt, extension, decision);
             throw Failed(decision.Failure);
@@ -109,7 +113,7 @@ public sealed partial class AgentStageRunner
         {
             if (!extension.Policy.CommitRunSeparately && attempt.Request.AgentRunId is null)
             {
-                await RecordCallAsync(attempt, started, firstToken, executor, options, paid);
+                await RecordCallAsync(attempt, started, firstToken, executor, options, paid, meter.Requests);
                 agentRun.Status = AgentRunStatus.Cancelled;
                 agentRun.Error = "The run was cancelled.";
                 await store.SaveChangesAsync(CancellationToken.None);
@@ -121,7 +125,7 @@ public sealed partial class AgentStageRunner
         {
             var transient = ex is HttpRequestException or TimeoutException or IOException;
             var message = $"{resolved.Provider.ToWire()} call failed unexpectedly ({ex.GetType().Name}).";
-            await RecordCallAsync(attempt, started, firstToken, executor, options, paid);
+            await RecordCallAsync(attempt, started, firstToken, executor, options, paid, meter.Requests);
             var decision = await extension.OnCallFailedAsync(attempt, new AgentStageFailure(EngineErrorCodes.ProviderError, message, transient)
             {
                 ExceptionType = ex.GetType().Name,
@@ -132,7 +136,7 @@ public sealed partial class AgentStageRunner
         }
 
         var completion = answer.Completion;
-        Finish(agentRun, started, firstToken, executor, options, completion.InputTokens, completion.OutputTokens);
+        Finish(agentRun, started, firstToken, executor, options, completion.InputTokens, completion.OutputTokens, meter.Requests);
         agentRun.Status = AgentRunStatus.Succeeded;
         agentRun.Error = null;
         IReadOnlyList<string> warnings = [.. options.Warnings.Concat(answer.Warnings).Where(w => !string.IsNullOrWhiteSpace(w)).Distinct(StringComparer.Ordinal)];
@@ -152,10 +156,11 @@ public sealed partial class AgentStageRunner
     public static string SerializeOutput(AgentStageRunOutput output) => JsonSerializer.Serialize(output, OutputJson);
 
     /// <summary>A failed call's timings, tool calls and paid turns (FR-26: counted for failed calls too).</summary>
-    private async Task RecordCallAsync(AgentAttempt attempt, long started, LlmFirstTokenProbe firstToken, AgentToolExecutor? executor, AgentCallOptions options, LlmTurnTokens paid)
+    private async Task RecordCallAsync(
+        AgentAttempt attempt, long started, LlmFirstTokenProbe firstToken, AgentToolExecutor? executor, AgentCallOptions options, LlmTurnTokens paid, IReadOnlyList<LlmUsage> requests)
     {
         var agentRun = attempt.AgentRun!;
-        Finish(agentRun, started, firstToken, executor, options, paid.InputTokens, paid.OutputTokens);
+        Finish(agentRun, started, firstToken, executor, options, paid.InputTokens, paid.OutputTokens, requests);
         if (paid.InputTokens + paid.OutputTokens > 0)
         {
             await hooks.OnTokensUsedAsync(attempt.Run, agentRun, (long)paid.InputTokens + paid.OutputTokens, CancellationToken.None);
@@ -183,13 +188,21 @@ public sealed partial class AgentStageRunner
 
     /// <summary>
     /// Tokens, cost, duration, latency (FR-297) and tool calls of the attempt, added to what a resumed run already
-    /// recorded (a new run starts at zero).
+    /// recorded (a new run starts at zero). FR-605: <paramref name="inputTokens"/> counts every input token (budgets count
+    /// them all); the cached and written parts and the cost come from <paramref name="requests"/>, each request priced at
+    /// the model's rate on the run's date (§4.134). An unknown price leaves the cost unknown (<c>null</c>), never 0.
     /// </summary>
-    private void Finish(AgentRun agentRun, long started, LlmFirstTokenProbe firstToken, AgentToolExecutor? executor, AgentCallOptions options, int inputTokens, int outputTokens)
+    private void Finish(
+        AgentRun agentRun, long started, LlmFirstTokenProbe firstToken, AgentToolExecutor? executor, AgentCallOptions options, int inputTokens, int outputTokens, IReadOnlyList<LlmUsage> requests)
     {
         agentRun.InputTokens += inputTokens;
         agentRun.OutputTokens += outputTokens;
-        agentRun.CostEstimate = AgentRunRules.EstimateCost(agentRun.InputTokens, agentRun.OutputTokens, services.GetService(typeof(ILlmCatalog)) is ILlmCatalog catalog ? catalog.PriceOf(agentRun.Model) : null);
+        agentRun.CachedInputTokens = (agentRun.CachedInputTokens ?? 0) + (int)Math.Min(int.MaxValue, requests.Sum(r => r.CachedInputTokens));
+        agentRun.CacheWriteTokens = (agentRun.CacheWriteTokens ?? 0) + (int)Math.Min(int.MaxValue, requests.Sum(r => r.CacheWriteTokens));
+        var rate = services.GetService(typeof(ILlmCatalog)) is ILlmCatalog catalog
+            ? catalog.RateOn(agentRun.Provider, agentRun.Model, DateOnly.FromDateTime(agentRun.CreatedAt.UtcDateTime))
+            : null;
+        agentRun.CostEstimate = UsageCost.Add(agentRun.CostEstimate, UsageCost.Of(requests, rate));
         agentRun.DurationMs += (long)time.GetElapsedTime(started).TotalMilliseconds;
         agentRun.LatencyMs = firstToken.LatencyMs(started) ?? agentRun.LatencyMs;
         agentRun.CompletedAt = time.GetUtcNow();

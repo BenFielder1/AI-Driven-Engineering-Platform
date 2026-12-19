@@ -1,0 +1,4 @@
+data: {"candidates":[{"content":{"parts":[{"text":"Hello"}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":120,"cachedContentTokenCount":100,"totalTokenCount":120},"modelVersion":"gemini-4-carbon","responseId":"r-1"}
+
+data: {"candidates":[{"content":{"parts":[{"text":" there","thoughtSignature":"c2lnLXRleHQ="}],"role":"model"},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":120,"candidatesTokenCount":5,"totalTokenCount":127,"cachedContentTokenCount":100,"thoughtsTokenCount":2},"modelVersion":"gemini-4-carbon","responseId":"r-1"}
+

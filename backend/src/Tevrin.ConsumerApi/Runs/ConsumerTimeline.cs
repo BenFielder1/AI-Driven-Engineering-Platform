@@ -30,6 +30,7 @@ public static class ConsumerTimeline
                 InputTokens = null,
                 OutputTokens = null,
                 Cost = null,
+                Usage = null,
                 Feedback = null,
             };
     }

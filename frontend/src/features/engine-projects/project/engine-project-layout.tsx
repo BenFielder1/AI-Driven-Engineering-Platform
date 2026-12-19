@@ -9,6 +9,7 @@ import { PipelineScopeProvider } from '../../../engine/api/pipeline-scope'
 import { isApiError } from '../../../lib/errors'
 import { Link } from '../../../lib/navigation'
 import { useDocumentTitle } from '../../../lib/use-document-title'
+import { LlmRefusalAgentsProvider } from '../../pack-builder/agents/llm-refusal-agents'
 import { currentView, ProjectContext, ReleaseViewContext } from '../../projects/project-context'
 import { useProject, type Project } from '../../projects/projects-api'
 import { packScope, pipelineProjectId } from './engine-project-access'
@@ -83,7 +84,7 @@ export function EngineProjectLayout({ projectId, children }: { projectId: string
       <ReleaseViewContext value={currentView}>
         <PipelineScopeProvider scope={scope} projectId={pipelineProjectId(project.data)}>
           <EngineProjectHeader project={project.data} />
-          {children}
+          <LlmRefusalAgentsProvider>{children}</LlmRefusalAgentsProvider>
         </PipelineScopeProvider>
       </ReleaseViewContext>
     </ProjectContext>

@@ -540,28 +540,30 @@ Project default `anthropic` / `claude-opus-5-5`, bound connections: Anthropic an
 
 ### 4.133 Model catalog
 
-USD per million tokens, read on 2026-12-16. **Most values outside Anthropic came through a summarising reader, so M124 re-checks every one at its source before they go in.** The recommended model is marked ★.
+USD per million tokens, **checked at each provider's own pages on 2026-12-17** (M124; the sources are recorded in the catalog). The recommended model is marked ★. "Write" is the cache-write price: Anthropic's five-minute write (one hour in brackets), OpenAI's 30-minute write.
 
-| Provider | Model | Context | Input | Cached | Output | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| Anthropic | `claude-opus-5-5` ★ | 1M | 4 | 0.20 | 20 | |
-| | `claude-fable-5-2` | 1M | 8 | 0.20 | 40 | |
-| | `claude-sonnet-5-5` | 1M | 2 | 0.10 | 10 | |
-| | `claude-haiku-5-5` | 1M | 0.10 | 0.01 | 0.50 | prompts over 100K: 0.50 / 0.05 / 2.50 |
-| OpenAI | `gpt-6.3-astra` | 1.05M | 8 | 0.40 | 40 | over 272K input: 16 in / 60 out |
-| | `gpt-6.2-sol` ★ | 1.05M | 2 | 0.10 | 10 | higher rate over 272K, to be read |
-| | `gpt-6.1-terra` | 1.05M | 1 | 0.05 | 5 | as above |
-| | `gpt-6-luna` | 1.05M | 0.10 | 0.01 | 0.50 | as above |
-| Gemini | `gemini-4-carbon` ★ | 1M | 4 | 0.20 | 20 | cache writes cost 1.25× from 2027-01-12 |
-| | `gemini-4-neon` | 1M | 3 | 0.15 | 15 | as above |
-| | `gemini-4-hydrogen` | 1M | 1.50 | 0.075 | 7.50 | as above |
-| | `gemini-3.8-flash` | 1M | 0.75 | 0.075 | 3.75 | price doubles on 2027-01-01 |
-| xAI | `grok-4.7` ★ | 500K | 2 | 0.50 | 6 | 200K and over: 4 / 1 / 12 |
-| | `grok-4.3` | 1M | 1.25 | 0.20 | 2.50 | 200K and over: 2.50 / 0.40 / 5 |
-| Mistral | `mistral-large-4-0` ★ | 1M | 0.70 | 0.07 | 2.10 | |
-| OpenRouter | from its own list | — | — | — | — | prices from its API; the user picks, no default |
+| Provider | Model | Context | Max output | Input | Cached | Write | Output | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Anthropic | `claude-opus-5-5` ★ | 1M | 128K | 4 | 0.20 | 5 (8) | 20 | retires not before 2027-09-22 |
+| | `claude-fable-5-2` | 1M | 128K | 8 | 0.20 | 10 (16) | 40 | not before 2027-11-09 |
+| | `claude-sonnet-5-5` | 1M | 128K | 2 | 0.10 | 2.50 (4) | 10 | not before 2027-09-28 |
+| | `claude-haiku-5-5` | 1M | 128K | 0.10 | 0.01 | 0.125 (0.20) | 0.50 | prompts over 100K: 0.50 / 0.05 / 0.625 (1) / 2.50; not before 2027-10-07 |
+| OpenAI | `gpt-6.3-astra` | 1.05M (input 922K) | 128K | 8 | 0.40 | 10 | 40 | over 272K input: 16 / 0.80 / 60 |
+| | `gpt-6.2-sol` ★ | as above | 128K | 2 | 0.10 | 2.50 | 10 | over 272K: 4 / 0.20 / 15 |
+| | `gpt-6.1-terra` | as above | 128K | 1 | 0.05 | 1.25 | 5 | over 272K: 2 / 0.10 / 7.50 |
+| | `gpt-6-luna` | as above | 128K | 0.10 | 0.01 | 0.125 | 0.50 | over 272K: 0.20 / 0.02 / 0.75 |
+| Gemini | `gemini-4-carbon` ★ | 1M | from the API | 4 | 0.20 | — | 20 | implicit caching only (4,096-token minimum); cache writes cost 1.25× input from 2027-01-12 |
+| | `gemini-4-neon` | 1M | from the API | 3 | 0.15 | — | 15 | as above |
+| | `gemini-4-hydrogen` | 1M | from the API | 1.50 | 0.075 | — | 7.50 | as above |
+| | `gemini-3.8-flash` | 1M | from the API | 0.75 | 0.075 | — | 3.75 | prices double on 2027-01-01 |
+| xAI | `grok-4.7` ★ | 500K | not stated | 2 | 0.50 | — | 6 | 200K and over: 4 / 1 / 12 |
+| | `grok-4.3` | 1M | not stated | 1.25 | 0.20 | — | 2.50 | 200K and over: 2.50 / 0.40 / 5 |
+| Mistral | `mistral-large-4-0` ★ | 1M | not stated | 0.70 | 0.07 | — | 2.10 | |
+| OpenRouter | from its own list | — | — | — | — | — | — | prices from its API (USD per token, converted); the user picks, no default |
 
-- The older entries (`claude-fable-5-1`, `claude-opus-5`, `claude-sonnet-5`, `claude-haiku-4-5`, `gpt-6-astra`, `gpt-6.1-sol`) leave the picker. They keep a price, so projects that use them still run and show cost.
+- The older entries leave the picker. They keep a price, so projects that use them still run and show cost: `claude-fable-5-1` 10 / 0.25 / 12.50 / 50 (not before 2027-09-01), `claude-opus-5` 5 / 0.50 / 6.25 / 25 (not before 2027-07-24), `claude-sonnet-5` 2 / 0.20 / 2.50 / 10 (not before 2027-06-30), `claude-haiku-4-5` 1 / 0.10 / 1.25 / 5 (200K context, 64K output), `gpt-6-astra` 10 / 1 / unknown / 50 (over 272K: 20 / 2 / 75), `gpt-6.1-sol` 2 / 0.10 / 2.50 / 10 (over 272K: 4 / 0.20 / 15).
+- An OpenAI or Anthropic cache write is billed at the write price instead of the input price. A price that wasn't found is stored as unknown, and the cost then shows "cost unknown" (FR-602).
+- Retirement dates are the providers' "not sooner than" dates; OpenAI, Google, xAI and Mistral announce none for these models. A long-prompt tier applies to the whole request.
 - Prices may have a start date, so a known change (Gemini above) applies on the day.
 - Maximum output comes from the provider's models endpoint where it gives one, else from the catalog.
 
@@ -836,10 +838,10 @@ A JSON artefact, written from a published version, with keys in a fixed order:
 | UserAvatar (`user_avatars`) | `user_id` (PK), `content` (bytea), `content_hash`, `updated_at` | ≤ 100 KB stored | 2 | FR-589; deleted with the user |
 | UserNotificationRule (`user_notification_rules`) | `user_id`, `event`, `in_app`, `email` (`off`, `now`, `digest`) | unique (`user_id`, `event`) | 2 | replaces the mute list; only choices that differ from the default are stored |
 | UserNotificationChannel (`user_notification_channels`) | `id`, `user_id`, `type`, `target`, `secret_encrypted?`, `events` (jsonb), `created_at` | ≤ 5 per user | 2 | FR-592 |
-| ProjectLlmConnection (`project_llm_connections`) | `project_id`, `provider`, `credential_id`, `bound_by_user_id` | unique (`project_id`, `provider`) | 3 | filled from today's single binding |
+| ProjectLlmConnection (`project_llm_connections`) | `project_id`, `provider`, `credential_id`, `bound_by_user_id` | unique (`project_id`, `provider`) | 3 | holds the connections for providers other than the project's default; the default provider's connection stays on the project's LLM settings (D-1.1.0-29) |
 | ProjectLlmSettings | `models_by_agent` becomes `{ agent: { provider, model } }` | | 3 | old values are given the project's provider; values equal to the old configured default are removed (FR-606) |
 | LlmCredential | `provider` accepts the new ones | | 3 | |
-| AgentRun (`agent_runs`) | + `cached_input_tokens?`, `cache_write_tokens?`, `continuation_of?` | | 3, 6 | null on old runs |
+| AgentRun (`agent_runs`) | + `cached_input_tokens?`, `cache_write_tokens?`, `continuation_of?`; `cost_estimate` becomes nullable (null = cost unknown, FR-602) | | 3, 6 | null on old runs; DTOs keep `costEstimate` as a number (0 when unknown) and add `usage.cost` and `costUnknown` |
 | PackAgent (`pack_agents`) | + `provider?` | | 3 | |
 | PipelineRun (`pipeline_runs`) | takes the Build state still held only on the project (extra review cycles) | | 4 | FR-614 |
 | Project (`projects`) | phase, status, checkpoint, approval mode and review columns: unused and nullable in PR 4, **dropped in PR 7** | | 4, 7 | FR-615 |
@@ -1105,6 +1107,9 @@ As 1.0.0 §9.5, with no new service or domain.
 | D-1.1.0-25 | A password change ends the user's other web sessions and revokes their refresh tokens (FR-588). Personal API tokens, consumer-host access tokens (checked locally, so valid until they expire, at most their lifetime) and open live-update connections are not ended; the user revokes tokens on the API tokens page. There is no self-service password reset, so the notice email tells a user who didn't make the change to contact their instance admin | Claude (M122) | assumed |
 | D-1.1.0-26 | `avatarUrl` is the uploaded picture or null, never a Git host's picture URL. The web CSP (`img-src 'self'`) already blocked those, so nothing visible changes; initials show until a picture is uploaded. Uploads are limited to 10 per user per 10 minutes and two decodes at a time per host | Claude (M122) | assumed |
 | D-1.1.0-27 | Personal channels (FR-592) get the events their owner chose from every project they belong to, whatever their role, except events with approve or reject actions, which go only to users who can act on them. Membership and role are checked again when each message is sent. An event set to email digest must also be on in the app, since the digest lists unread in-app items. Nothing raises the new 1.1.0 events (run finished, input needed, security events) until the PRs that add them | Claude (M123) | assumed |
+| D-1.1.0-28 | §4.133 was re-checked at the providers' own pages on 2026-12-17. Every listed price matched; the check added cache-write prices, maximum output, OpenAI's 922K input limit and long-prompt rates, Anthropic's earliest retirement dates, the 1.25× Gemini 4 write charge for all three Gemini 4 models, and corrected the older entries. OpenAI's retention is set with `prompt_cache_options.ttl` (`30m`); `prompt_cache_key` is still sent for OpenAI and Grok | Claude (M124) | checked |
+| D-1.1.0-29 | A project's default provider keeps its connection where 1.0.0 stored it, on the project's LLM settings; `project_llm_connections` holds only the connections of other providers an agent uses, so the M126 migration copies nothing. Stored refinement and stack analyst choices equal to the 1.0.0 configured or default value for that provider are deleted (FR-606) | Claude (M126) | assumed |
+| D-1.1.0-30 | FR-610 also refuses a start when the project's default provider has no usable connection, naming the agents that would run on it; Ollama and Fake need no key. Every stage start, including those started by a gate approval and retries, runs the same check. An installed pack's or app's agent choice counts as offered when the catalog or the bound key's model list has it (§4.132 rule 3) | Claude (M126) | assumed |
 
 ## 11. Open questions
 

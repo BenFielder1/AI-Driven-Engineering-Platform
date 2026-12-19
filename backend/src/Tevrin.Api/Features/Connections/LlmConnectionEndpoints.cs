@@ -38,7 +38,7 @@ public static partial class LlmConnectionEndpoints
 
         group.MapPost("/", CreateLlmConnection)
             .WithName("CreateLlmConnection")
-            .WithSummary("Add an Anthropic or OpenAI key. It is checked with the provider first: 400 CREDENTIAL_INVALID if rejected (nothing saved), 502 UPSTREAM_ERROR if the provider can't be reached. Browser session only.")
+            .WithSummary("Add a key for a hosted provider (anthropic, openai, gemini, xai, mistral, openrouter). It is checked with the provider first: 400 CREDENTIAL_INVALID if rejected (nothing saved), 502 UPSTREAM_ERROR if the provider can't be reached. Browser session only.")
             .RequireAuthorization(AuthConstants.BrowserSessionPolicy)
             .Produces<LlmCredentialDto>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
@@ -71,6 +71,7 @@ public static partial class LlmConnectionEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status502BadGateway);
 
+        LlmConnectionModelEndpoints.Map(group);
         return app;
     }
 
@@ -194,6 +195,12 @@ public static partial class LlmConnectionEndpoints
             LlmBindings.Clear(db, settings, LlmBindingClearedReason.ConnectionDeleted, currentUser.Actor, now);
         }
 
+        // FR-607: and every project that bound it for a provider other than its default.
+        foreach (var connection in await db.ProjectLlmConnections.Where(c => c.CredentialId == id).ToListAsync(cancellationToken))
+        {
+            LlmBindings.ClearConnection(db, connection, LlmBindingClearedReason.ConnectionDeleted, currentUser.Actor, now);
+        }
+
         db.LlmCredentials.Remove(credential);
         await db.SaveChangesAsync(cancellationToken);
         var logger = loggers.CreateLogger(typeof(LlmConnectionEndpoints));
@@ -288,6 +295,20 @@ public static partial class LlmConnectionEndpoints
                 orderby p.Name
                 select new { CredentialId = s.CredentialId!.Value, p.Id, p.Name })
             .ToListAsync(cancellationToken);
+
+        // FR-607: bound for a provider other than the project's default.
+        var others = await (
+                from c in db.ProjectLlmConnections.AsNoTracking()
+                join p in db.Projects.AsNoTracking() on c.ProjectId equals p.Id
+                where credentialIds.Contains(c.CredentialId)
+                orderby p.Name
+                select new { c.CredentialId, p.Id, p.Name })
+            .ToListAsync(cancellationToken);
+        if (others.Count > 0)
+        {
+            rows = [.. rows.Concat(others).DistinctBy(r => (r.CredentialId, r.Id)).OrderBy(r => r.Name, StringComparer.Ordinal)];
+        }
+
         return rows.GroupBy(r => r.CredentialId).ToDictionary(g => g.Key, g => g.Select(r => new LlmBoundProjectDto(r.Id, r.Name)).ToList());
     }
 

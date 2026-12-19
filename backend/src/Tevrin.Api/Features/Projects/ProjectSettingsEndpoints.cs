@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Tevrin.Api.Auth;
 using Tevrin.Api.Errors;
 using Tevrin.Api.Features.Git;
@@ -80,9 +79,10 @@ public static partial class ProjectSettingsEndpoints
 
         group.MapPatch("/llm", UpdateLlmSettings)
             .WithName("UpdateLlmSettings")
-            .WithSummary("Update the LLM provider and models, and bind one of the caller's own connections (credentialId; null unbinds) (Owner). 403 CREDENTIAL_NOT_OWNER for another user's connection, 404 NOT_FOUND for an unknown one, 400 LLM_PROVIDER_UNAVAILABLE when the provider (sent or kept) is disabled on this server (FR-157).")
+            .WithSummary("Update the LLM provider and models, and bind one of the caller's own connections (credentialId; null unbinds) (Owner). 403 CREDENTIAL_NOT_OWNER for another user's connection, 404 NOT_FOUND for an unknown one, 400 LLM_PROVIDER_UNAVAILABLE when the provider (sent or kept) is disabled on this server (FR-157). FR-606–FR-608 (1.1.0): agents (Build projects only) gives agents a provider and model of their own, connections binds one connection per provider; 409 PROVIDER_NOT_CONFIGURED (agents names them) or MODEL_UNAVAILABLE (a retired model). modelsByAgent is still accepted in 1.1.x.")
             .Produces<LlmSettingsDto>()
-            .ProducesValidationProblem();
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapPatch("/notifications", UpdateNotificationSettings)
             .WithName("UpdateNotificationSettings")
@@ -127,7 +127,7 @@ public static partial class ProjectSettingsEndpoints
 
         return TypedResults.Ok(new ProjectSettingsDto(
             await GitDtoAsync(db, git, gitLabInstances, grant.Value.ProjectRole, appInstalled, appInstalled == true, cancellationToken),
-            ProjectMapping.ToDto(llm, catalog, await LlmBindings.LoadAsync(db, llm, cancellationToken), LlmBindings.CanBind(grant.Value.ProjectRole)),
+            await ProjectLlmView.ToDtoAsync(db, llm, catalog, LlmBindings.CanBind(grant.Value.ProjectRole), cancellationToken),
             ProjectMapping.ToDto(notifications)));
     }
 
@@ -147,7 +147,7 @@ public static partial class ProjectSettingsEndpoints
 
         var llm = await db.ProjectLlmSettings.AsNoTracking().FirstOrDefaultAsync(s => s.ProjectId == id, cancellationToken)
             ?? DefaultLlm(id, catalog);
-        return TypedResults.Ok(ProjectMapping.ToDto(llm, catalog, await LlmBindings.LoadAsync(db, llm, cancellationToken), LlmBindings.CanBind(grant.Value.ProjectRole)));
+        return TypedResults.Ok(await ProjectLlmView.ToDtoAsync(db, llm, catalog, LlmBindings.CanBind(grant.Value.ProjectRole), cancellationToken));
     }
 
     private static async Task<Results<Ok<GitSettingsDto>, ValidationProblem, ProblemHttpResult>> UpdateGitSettings(
@@ -391,147 +391,6 @@ public static partial class ProjectSettingsEndpoints
         return problems.Count == 0
             ? Result.Success()
             : Result.Failure(new DomainError(ErrorCodes.Validation, "The Git settings are invalid.") { Details = problems });
-    }
-
-    private static async Task<Results<Ok<LlmSettingsDto>, ValidationProblem, ProblemHttpResult>> UpdateLlmSettings(
-        Guid id,
-        UpdateLlmSettingsRequest request,
-        IProjectAccess access,
-        ICurrentUser currentUser,
-        TevrinDbContext db,
-        ILlmProviderCatalog catalog,
-        TimeProvider time,
-        ILoggerFactory loggers,
-        CancellationToken cancellationToken)
-    {
-        var grant = await access.CheckAsync(id, ProjectAction.ChangeSettings, cancellationToken);
-        if (grant.IsFailure)
-        {
-            return ApiProblems.FromError(grant.Error!);
-        }
-
-        // FR-79: the same project row lock as member role changes and removals, so a concurrent demotion either commits
-        // first (and is seen below) or waits for this bind (and then clears it). Everything below is read under the lock.
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await ProjectLocks.LockProjectAsync(db, id, cancellationToken);
-        var callerId = grant.Value.UserId;
-        var callerRole = await db.ProjectMembers.AsNoTracking()
-            .Where(m => m.ProjectId == id && m.UserId == callerId)
-            .Select(m => (ProjectRole?)m.Role)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (grant.Value.SystemRole != SystemRole.Admin && callerRole != ProjectRole.Owner)
-        {
-            // Demoted or removed while this request waited for the lock.
-            return callerRole is null
-                ? ApiProblems.NotFound("The project was not found.")
-                : ApiProblems.Forbidden("Your project role doesn't allow this action.");
-        }
-
-        var settings = await LlmAsync(db, id, catalog, cancellationToken);
-        var provider = request.Provider ?? settings.Provider;
-        var providerChanged = provider != settings.Provider;
-
-        // FR-157: a provider this deployment disabled can't be chosen or kept (the Owner must choose another one).
-        var enabled = LlmProviderRules.IsEnabled(provider, catalog.IsEnabled(provider));
-        if (enabled.IsFailure)
-        {
-            return ApiProblems.FromError(enabled.Error!);
-        }
-        var current = settings.CredentialId is { } currentId
-            ? await db.LlmCredentials.AsNoTracking().Where(c => c.Id == currentId).Select(c => new LlmConnectionRef(c.Id, c.UserId, c.Provider)).FirstOrDefaultAsync(cancellationToken)
-            : null;
-
-        // FR-79: the binding after the update. Sending a credentialId binds it (only the caller's own, for the provider);
-        // null unbinds; omitting it keeps the binding unless the provider changes (a binding is for one provider).
-        LlmConnectionRef? binding;
-        if (request.CredentialIdSent && request.CredentialId is { } credentialId)
-        {
-            // Re-sending the current binding (e.g. the whole form) needs no ownership check: it changes nothing.
-            var connection = credentialId == current?.Id
-                ? current
-                : await db.LlmCredentials.AsNoTracking()
-                    .Where(c => c.Id == credentialId)
-                    .Select(c => new LlmConnectionRef(c.Id, c.UserId, c.Provider))
-                    .FirstOrDefaultAsync(cancellationToken);
-            var allowed = connection == current && connection is not null
-                ? LlmConnectionRules.CanBind(connection.UserId, ProjectRole.Owner, connection, provider)
-                : LlmConnectionRules.CanBind(callerId, callerRole, connection, provider);
-            if (allowed.IsFailure)
-            {
-                return allowed.Error!.Code == ErrorCodes.Validation ? ApiProblems.Validation(allowed.Error) : ApiProblems.FromError(allowed.Error);
-            }
-
-            binding = connection;
-        }
-        else if (request.CredentialIdSent)
-        {
-            binding = null;
-        }
-        else
-        {
-            binding = LlmConnectionRules.KeepsBinding(current?.Provider, provider) ? current : null;
-        }
-
-        // A new provider starts from its configured defaults unless the request sets models explicitly.
-        var defaultModel = request.DefaultModel?.Trim() ?? (providerChanged ? catalog.DefaultModel(provider) : settings.DefaultModel);
-        var sentModels = request.ModelsByAgent is { } dto ? ProjectMapping.FromAgentModels(dto) : null;
-        var validation = ProjectSettingsRules.ValidateLlm(
-            provider,
-            defaultModel,
-            sentModels?.ToDictionary(m => m.FieldName, m => m.Model),
-            catalog.HasSystemKey(provider),
-            hasBindingAfter: binding is not null,
-            providerChanged);
-        if (validation.IsFailure)
-        {
-            return ApiProblems.Validation(validation.Error!);
-        }
-
-        var models = sentModels is not null
-            ? sentModels.Where(m => m.Model is not null).ToDictionary(m => m.Agent, m => m.Model!.Trim(), StringComparer.Ordinal)
-            : providerChanged
-                ? new Dictionary<string, string>(catalog.DefaultAgentModels(provider), StringComparer.Ordinal)
-                : null;
-
-        var changes = new List<string>();
-        if (providerChanged)
-        {
-            settings.Provider = provider;
-            changes.Add("provider");
-        }
-
-        if (defaultModel != settings.DefaultModel)
-        {
-            settings.DefaultModel = defaultModel;
-            changes.Add("defaultModel");
-        }
-
-        if (models is not null && !SameModels(models, settings.ModelsByAgent))
-        {
-            settings.ModelsByAgent = models;
-            changes.Add("modelsByAgent");
-        }
-
-        if (binding?.Id != settings.CredentialId)
-        {
-            // The binding Owner is the connection's owner (D-V2-5: runs use it on their behalf).
-            settings.CredentialId = binding?.Id;
-            settings.BoundByUserId = binding?.UserId;
-            changes.Add("credentialId");
-        }
-
-        try
-        {
-            await SaveChangesAsync(db, id, "llm", changes, currentUser, time, loggers, cancellationToken);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
-        {
-            // The connection was deleted between the check and the save (its deletion doesn't take the project lock).
-            return ApiProblems.NotFound("The connection was not found.");
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(ProjectMapping.ToDto(settings, catalog, await LlmBindings.LoadAsync(db, settings, cancellationToken), LlmBindings.CanBind(callerRole)));
     }
 
     private static async Task<Results<Ok<NotificationSettingsDto>, ValidationProblem, ProblemHttpResult>> UpdateNotificationSettings(
@@ -785,30 +644,6 @@ public static partial class ProjectSettingsEndpoints
     private static ProjectGitSettings DefaultGit(Guid id) =>
         new() { ProjectId = id, Provider = GitProvider.Local, DefaultBranch = ProjectSettingsRules.DefaultBranch };
 
-    private static async Task<ProjectLlmSettings> LlmAsync(TevrinDbContext db, Guid id, ILlmProviderCatalog catalog, CancellationToken cancellationToken)
-    {
-        var settings = await db.ProjectLlmSettings.FirstOrDefaultAsync(s => s.ProjectId == id, cancellationToken);
-        if (settings is null)
-        {
-            settings = DefaultLlm(id, catalog);
-            db.ProjectLlmSettings.Add(settings);
-        }
-
-        return settings;
-    }
-
-    private static ProjectLlmSettings DefaultLlm(Guid id, ILlmProviderCatalog catalog)
-    {
-        var provider = catalog.FallbackProvider;
-        return new ProjectLlmSettings
-        {
-            ProjectId = id,
-            Provider = provider,
-            DefaultModel = catalog.DefaultModel(provider),
-            ModelsByAgent = new Dictionary<string, string>(catalog.DefaultAgentModels(provider)),
-        };
-    }
-
     private static async Task<ProjectNotificationSettings> NotificationsAsync(TevrinDbContext db, Guid id, CancellationToken cancellationToken)
     {
         var settings = await db.ProjectNotificationSettings.FirstOrDefaultAsync(s => s.ProjectId == id, cancellationToken);
@@ -820,9 +655,6 @@ public static partial class ProjectSettingsEndpoints
 
         return settings;
     }
-
-    private static bool SameModels(Dictionary<string, string> a, IReadOnlyDictionary<string, string> b) =>
-        a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var v) && v == kv.Value);
 
     private static bool SameChannels(IReadOnlyList<NotificationChannelConfig> a, List<NotificationChannelConfig> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First.Id == p.Second.Id

@@ -76,14 +76,14 @@ function AppRunBody({ appId, run, workspace, access }: { appId: string; run: Pip
             canAct={false}
             actions={
               <>
-                <SubmitInputAction run={current} definition={definition.data} access={access} />
+                <SubmitInputAction run={current} definition={definition.data} access={access} projectKind="other" />
                 <CancelAppRun appId={appId} run={current} />
               </>
             }
           />
           {/* FR-571: a failed run says what happened, what Tevrin did and what you can do. */}
           <RunFailure run={current} labels={labels} definition={definition.data} restart="Your app can start a new run through the API." />
-          <RunGates runId={current.id} definition={definition.data} access={access} />
+          <RunGates runId={current.id} definition={definition.data} access={access} projectKind="other" />
           <AppRunGateDecisions runId={current.id} labels={labels} />
           <OutcomesPanel run={current} definition={definition.data} access={access} />
           {/* FR-570: the timeline to the right of the run graph at 1280 px and wider, below it on narrower screens. */}

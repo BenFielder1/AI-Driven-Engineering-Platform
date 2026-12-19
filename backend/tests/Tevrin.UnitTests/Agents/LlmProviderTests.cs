@@ -141,26 +141,27 @@ public class LlmProviderTests
     // ------------------------------------------------------------------ OpenAI
 
     [Fact]
-    public async Task FR22_OpenAI_posts_chat_completions_with_bearer_key_and_maps_the_reply()
+    public async Task FR22_FR599_OpenAI_posts_to_the_Responses_API_with_bearer_key_and_maps_the_reply()
     {
         var handler = new FakeHandler(HttpStatusCode.OK, """
-            {"id":"chatcmpl-1","choices":[{"index":0,"message":{"role":"assistant","content":"Hi there"},"finish_reason":"stop"}],
-             "usage":{"prompt_tokens":21,"completion_tokens":5,"total_tokens":26}}
+            {"id":"resp_1","object":"response","status":"completed","output":[
+              {"id":"msg_1","type":"message","role":"assistant","content":[{"type":"output_text","text":"Hi there","annotations":[]}]}],
+             "usage":{"input_tokens":21,"input_tokens_details":{"cached_tokens":0},"output_tokens":5,"total_tokens":26}}
             """);
         var provider = new OpenAiLlmProvider(new HttpClient(handler), Options());
 
-        var completion = await provider.CompleteAsync(Request("gpt-6-astra"), Ct);
+        var completion = await provider.CompleteAsync(Request("gpt-6.2-sol"), Ct);
 
         Assert.Equal(new LlmCompletion("Hi there", 21, 5, "stop"), completion);
         var sent = Assert.Single(handler.Requests);
-        Assert.Equal("https://api.openai.com/v1/chat/completions", sent.Uri);
+        Assert.Equal("https://api.openai.com/v1/responses", sent.Uri);
         Assert.Equal("Bearer sk-test-key", sent.Headers["Authorization"]);
         var body = JsonDocument.Parse(sent.Body).RootElement;
-        Assert.Equal(("gpt-6-astra", 1234), (body.GetProperty("model").GetString(), body.GetProperty("max_completion_tokens").GetInt32()));
+        Assert.Equal(("gpt-6.2-sol", 1234), (body.GetProperty("model").GetString(), body.GetProperty("max_output_tokens").GetInt32()));
         Assert.True(body.GetProperty("stream").GetBoolean());
-        Assert.True(body.GetProperty("stream_options").GetProperty("include_usage").GetBoolean());
-        var messages = body.GetProperty("messages").EnumerateArray().Select(m => (m.GetProperty("role").GetString(), m.GetProperty("content").GetString())).ToList();
-        Assert.Equal([("system", "You are a test."), ("user", "Hello")], messages);
+        Assert.False(body.GetProperty("store").GetBoolean());
+        var input = body.GetProperty("input").EnumerateArray().Select(m => (m.GetProperty("role").GetString(), m.GetProperty("content").GetString())).ToList();
+        Assert.Equal([("developer", "You are a test."), ("user", "Hello")], input);
     }
 
     [Theory]
@@ -206,7 +207,7 @@ public class LlmProviderTests
     [Fact]
     public async Task FR22_OpenAI_refusal_is_a_permanent_failure_and_a_missing_key_is_never_sent()
     {
-        var refusal = new FakeHandler(HttpStatusCode.OK, """{"choices":[{"message":{"content":null,"refusal":"I can't help with that."},"finish_reason":"stop"}]}""");
+        var refusal = new FakeHandler(HttpStatusCode.OK, """{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"refusal","refusal":"I can't help with that."}]}],"usage":{"input_tokens":3,"output_tokens":2}}""");
         var ex = await Assert.ThrowsAsync<LlmProviderException>(() => new OpenAiLlmProvider(new HttpClient(refusal), Options()).CompleteAsync(Request(), Ct));
         Assert.False(ex.Transient);
         Assert.Contains("I can't help with that.", ex.Message, StringComparison.Ordinal);
@@ -305,9 +306,11 @@ public class LlmProviderTests
     [InlineData(LlmProvider.Anthropic, null, false)]
     [InlineData(LlmProvider.Anthropic, "k", true)]
     [InlineData(LlmProvider.Openai, " ", false)]
+    [InlineData(LlmProvider.Gemini, null, false)]
+    [InlineData(LlmProvider.Openrouter, "k", true)]
     [InlineData(LlmProvider.Ollama, null, true)]
     [InlineData(LlmProvider.Fake, null, true)]
-    public void FR22_Anthropic_and_OpenAI_need_a_key(LlmProvider provider, string? key, bool configured) =>
+    public void FR22_FR598_hosted_providers_need_a_key(LlmProvider provider, string? key, bool configured) =>
         Assert.Equal(configured, new ResolvedLlm(provider, "m", key).IsConfigured);
 
     private sealed class FixedResponder(string agent, string text) : IFakeAgentResponder

@@ -2,6 +2,7 @@ import { Link } from '../../lib/navigation'
 import { useState } from 'react'
 
 import { panelClass } from '../../components/shared/panel-class'
+import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
 import { Alert } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { buttonClasses } from '../../components/ui/button-classes'
@@ -180,8 +181,9 @@ export function LifecycleCard({
       <div role="status" aria-live="polite">
         {outcome && !advance.isPending && <AdvanceOutcome result={outcome} />}
       </div>
+      <LlmRefusal error={advance.error} project={{ id: projectId, kind: 'build' }} title="We couldn't advance the project" />
       <div role="alert" aria-live="assertive">
-        {advance.isError && (
+        {advance.isError && !isLlmRefusal(advance.error) && (
           <Alert tone="error" title={errorMessage(advance.error)} className="mt-3">
             {reasons.length > 0 && (
               <ul className="mt-1 list-disc pl-5">

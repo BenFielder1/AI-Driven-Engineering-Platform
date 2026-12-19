@@ -18,7 +18,7 @@ import { CompositionRows } from '../stack/stack-summary'
 import { parsePicks, pickedItemCount } from '../trackers/tracker-picks'
 import { agentKeys, agentLabels, approvalModeLabels, llmProviderLabels } from './labels'
 import { catalogModel } from './model-picker'
-import { wizardAgentModelFields, type WizardValues } from './schemas'
+import { wizardAgentModelFields, wizardAgentProviderFields, type WizardValues } from './schemas'
 import type { HostSetupFailure } from './wizard-host-setup'
 import { hostValues, isHostChosen, partsOfHost, type WizardHost, wizardHosts } from './wizard-hosts'
 import { gitModeOptionLabels, releasedLabel, sourceLabels, stepIndex, type StepKey, stepKeys, toDeploymentRequest, versionText } from './wizard-request'
@@ -264,12 +264,18 @@ function LlmSummary({ values, options }: { values: WizardValues; options: readon
       )}
       <SummaryRow term="Default model">{modelText(values.llmDefaultModel.trim())}</SummaryRow>
       {agentKeys.map((agent) => {
+        // FR-607: only agents with a provider and model of their own; the rest use the default.
+        const provider = values[wizardAgentProviderFields[agent]]
         const model = values[wizardAgentModelFields[agent]].trim()
-        return model ? (
+        if (provider === '' || !model) {
+          return null
+        }
+        const m = catalogModel(options?.find((p) => p.provider === provider)?.catalog ?? [], model)
+        return (
           <SummaryRow key={agent} term={`${agentLabels[agent]} model`}>
-            {modelText(model)}
+            {llmProviderLabels[provider]} · {m ? `${m.name} (${m.id})` : model}
           </SummaryRow>
-        ) : null
+        )
       })}
     </>
   )

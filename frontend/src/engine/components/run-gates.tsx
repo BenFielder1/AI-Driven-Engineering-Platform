@@ -194,7 +194,18 @@ function PendingRunGate({
  * reject, or a variant pick, each through the inbox's confirming dialog). Viewers and Contributors see the card without
  * a decide control. Renders nothing while no gate is pending.
  */
-export function RunGates({ runId, definition, access }: { runId: string; definition: PipelineDefinition | undefined; access: PipelineAccess }) {
+export function RunGates({
+  runId,
+  definition,
+  access,
+  projectKind = 'engine',
+}: {
+  runId: string
+  definition: PipelineDefinition | undefined
+  access: PipelineAccess
+  /** FR-610: the run's project kind, for a refused decision's links (an app workspace is `other`). */
+  projectKind?: 'build' | 'engine' | 'other'
+}) {
   const gates = useRunGates(runId)
   const [open, setOpen] = useState<Open>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -220,6 +231,7 @@ export function RunGates({ runId, definition, access }: { runId: string; definit
           choice={open.choice}
           definition={definition}
           gateLabel={labels.gate(open.gate.id, open.gate.type)}
+          projectKind={projectKind}
           fallbackFocusRef={listRef}
           onClose={() => {
             setOpen(null)

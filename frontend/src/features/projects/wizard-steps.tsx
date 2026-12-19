@@ -169,7 +169,7 @@ export function WizardConfigurationStep({
   llmProviders: ReturnType<typeof useLlmProviders>
   llmProvider: WizardValues['llmProvider']
   chooseLlmProvider: (option: LlmProviderOption) => void
-  addLlmConnection: (provider: LlmProviderOption['provider']) => void
+  addLlmConnection: (provider: LlmProviderOption['provider'] | null) => void
 }) {
   return (
     <>

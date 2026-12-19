@@ -25,6 +25,13 @@ public sealed record AgentBindingDefinition(
     /// <summary>FR-358 (0.8.0): the binding's own <c>tool_policy</c>, or <c>null</c> (<c>write</c>). It doesn't inherit
     /// the stage's.</summary>
     public ToolPolicyDefinition? ToolPolicy { get; init; }
+
+    /// <summary>FR-609 (1.1.0): the model of the bound agent's own choice (a validator, veto or judge follows its agent's
+    /// choice), or <c>null</c> (the project's). Written only when set, so existing hashes don't change.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>FR-609: the provider of <see cref="Model"/>, or <c>null</c>.</summary>
+    public Entities.LlmProvider? Provider { get; init; }
 }
 
 /// <summary>D-0.7.0-42: resolving the agent a request names on a stage.</summary>
@@ -53,7 +60,7 @@ public static class AgentBindings
 
         return stage with
         {
-            Agent = new AgentStageDefinition(binding.Key, binding.Prompt, Model: null, binding.Tools, binding.JobType),
+            Agent = new AgentStageDefinition(binding.Key, binding.Prompt, binding.Model, binding.Tools, binding.JobType) { Provider = binding.Provider },
             Handler = null,
             Handlers = [],
             Inputs = binding.Inputs,

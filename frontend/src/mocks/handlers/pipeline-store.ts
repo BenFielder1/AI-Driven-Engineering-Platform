@@ -1,6 +1,7 @@
 import type { Schemas } from '../../api/client'
 import { nextId } from './auth'
 import type { StoredProject } from './projects'
+import { usageTotals } from './usage'
 
 type Run = Schemas['PipelineRunDto']
 type Stage = Schemas['PipelineStageDto']
@@ -123,6 +124,8 @@ export function seedPipelineRun(project: StoredProject, script: RunScript, overr
     outputTokens,
     tokens: inputTokens + outputTokens,
     agentRuns: agentRuns.length,
+    // FR-605: the cached split and the runs of unknown cost (which `cost` leaves out).
+    ...usageTotals(agentRuns.map((t) => t.usage)),
     ...overrides,
   }
   const currentIndex = def.stages.findIndex((s) => s.id === script.current)
@@ -199,8 +202,13 @@ export function addTimelineEntries(stored: StoredPipelineRun, count: number, sta
 }
 
 /** Records prompt comparison rows for a pipeline on a project (FR-298). */
-export function seedPromptStats(project: StoredProject, pipelineId: string, rows: Schemas['PromptStatsDto'][]) {
-  pipelinesDb.promptStats.push(...rows.map((r) => ({ ...r, pipelineId, projectId: project.id })))
+/** FR-605: `costUnknownRuns` defaults to 0 (every run priced; `avgCost` averages the priced runs only). */
+export function seedPromptStats(
+  project: StoredProject,
+  pipelineId: string,
+  rows: (Omit<Schemas['PromptStatsDto'], 'costUnknownRuns'> & { costUnknownRuns?: number })[],
+) {
+  pipelinesDb.promptStats.push(...rows.map((r) => ({ costUnknownRuns: 0, ...r, pipelineId, projectId: project.id })))
 }
 
 /**

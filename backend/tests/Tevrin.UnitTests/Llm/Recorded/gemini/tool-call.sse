@@ -1,0 +1,2 @@
+data: {"candidates":[{"content":{"parts":[{"functionCall":{"id":"fc-1","name":"list_files","args":{"path":"."}},"thoughtSignature":"c2lnLXRvb2w="}],"role":"model"},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":200,"candidatesTokenCount":10,"totalTokenCount":212,"thoughtsTokenCount":2},"modelVersion":"gemini-4-carbon","responseId":"r-1"}
+

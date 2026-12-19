@@ -2,31 +2,38 @@ import type { Schemas } from '../../api/client'
 import { fixtureReviewDefinition, impulseCoachDefinition, sdlcDefinition } from './pipeline-definitions'
 import { seedPipelineRun, seedPromptStats, type StoredPipelineRun } from './pipeline-store'
 import type { StoredProject } from './projects'
+import { mockUsage, workedExampleUsage } from './usage'
 
 type Run = Schemas['PipelineRunDto']
 type Item = Omit<Schemas['PipelineTimelineItemDto'], 'id' | 'at'>
 
-const agentRun = (stageId: string, agentKey: string, extra: Partial<Item> = {}): Item => ({
-  kind: 'agent_run',
-  stageId,
-  agentKey,
-  agentRunStatus: 'succeeded',
-  model: 'claude-opus-5-5',
-  promptVersion: '1',
-  inputTokens: 1_200,
-  outputTokens: 800,
-  cost: 0.05,
-  durationMs: 12_000,
-  latencyMs: 900,
-  error: null,
-  input: `[system]\nYou are the ${agentKey}.\n\n[user]\nDo the ${stageId} work.`,
-  inputTruncated: false,
-  output: `Output of ${agentKey}.`,
-  outputTruncated: false,
-  // FR-393: the feedback the attempt was given (null: none).
-  feedback: null,
-  ...extra,
-})
+const agentRun = (stageId: string, agentKey: string, extra: Partial<Item> = {}): Item => {
+  const item: Item = {
+    kind: 'agent_run',
+    stageId,
+    agentKey,
+    agentRunStatus: 'succeeded',
+    model: 'claude-opus-5-5',
+    promptVersion: '1',
+    inputTokens: 1_200,
+    outputTokens: 800,
+    cost: 0.05,
+    durationMs: 12_000,
+    latencyMs: 900,
+    error: null,
+    input: `[system]\nYou are the ${agentKey}.\n\n[user]\nDo the ${stageId} work.`,
+    inputTruncated: false,
+    output: `Output of ${agentKey}.`,
+    outputTruncated: false,
+    // FR-393: the feedback the attempt was given (null: none).
+    feedback: null,
+    ...extra,
+  }
+  // FR-605: the usage behind the tokens and cost, unless the entry gives its own.
+  return extra.usage !== undefined
+    ? item
+    : { ...item, usage: mockUsage(item.inputTokens ?? 0, item.outputTokens ?? 0, item.cost ?? null) }
+}
 
 const entered = (stageId: string, iteration = 1, exitedAt: string | null = null): Item => ({
   kind: 'stage_entered',
@@ -144,6 +151,41 @@ export function seedFixtureRun(project: StoredProject, overrides: Partial<Run> =
     { agentKey: 'checker', promptVersion: '2', runs: 2, avgInputTokens: 1_480, avgOutputTokens: 400, avgCost: 0.03, avgLatencyMs: 750, avgDurationMs: 7_900, failureRate: 0, outcomes: [] },
   ])
   return stored
+}
+
+/**
+ * FR-602, FR-605: a fixture-review run in Check: the drafter on `claude-sonnet-5-5` with §4.134's worked example
+ * (520,000 input of which 400,000 cached and 100,000 written, 5,000 out, $0.38), then the checker on a model with no
+ * price (`cost: null`, "Cost unknown"). The run's `cost` leaves the checker out and `costUnknownRuns` is 1.
+ */
+export function seedUnknownCostRun(project: StoredProject, overrides: Partial<Run> = {}): StoredPipelineRun {
+  return seedPipelineRun(
+    project,
+    {
+      definition: fixtureReviewDefinition,
+      current: 'check',
+      packStatus: 'checking',
+      status: 'active',
+      checkpoint: 2,
+      completedStages: ['draft'],
+      timeline: [
+        entered('draft', 1, '2026-11-01T10:02:00.000Z'),
+        agentRun('draft', 'drafter', {
+          model: 'claude-sonnet-5-5',
+          inputTokens: workedExampleUsage.inputTokens,
+          outputTokens: workedExampleUsage.outputTokens,
+          cost: 0.38,
+          usage: workedExampleUsage,
+        }),
+        version('draft', 1, 'locked'),
+        transition('draft', 'check', 2),
+        entered('check'),
+        agentRun('check', 'checker', { model: 'unpriced-model-1', cost: null, usage: mockUsage(1_200, 800, null) }),
+      ],
+      artifacts: [{ key: 'draft', versions: [{ status: 'locked', content: '{"title":"Q3 summary","points":["a","b"]}' }] }],
+    },
+    overrides,
+  )
 }
 
 /**

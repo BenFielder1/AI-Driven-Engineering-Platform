@@ -192,7 +192,7 @@ describe('Agent runs page (FR-23)', () => {
     expect(field('Input tokens')).toHaveTextContent('3,412')
     expect(field('Output tokens')).toHaveTextContent('9,876')
     expect(field('Total tokens')).toHaveTextContent('13,288')
-    expect(field('Estimated cost')).toHaveTextContent('$0.211')
+    expect(field('Cost')).toHaveTextContent('$0.211')
     expect(field('Duration')).toHaveTextContent('48.3 s')
     expect(within(drawer).getByRole('link', { name: 'Project request v2' })).toHaveAttribute(
       'href',

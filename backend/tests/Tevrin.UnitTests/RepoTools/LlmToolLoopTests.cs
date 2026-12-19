@@ -12,7 +12,7 @@ using Tevrin.UnitTests.Agents;
 namespace Tevrin.UnitTests.RepoTools;
 
 /// <summary>
-/// FR-71: the tool loop through each provider's tool-use API (Anthropic Messages <c>tool_use</c>/<c>tool_result</c>, OpenAI
+/// FR-71: the tool loop through each provider's tool-use API (Anthropic Messages <c>tool_use</c>/<c>tool_result</c>, Chat
 /// <c>tool_calls</c>, Ollama), the Ollama context-only fallback, and the Fake provider's scripted calls. Only fake HTTP
 /// handlers; no test reaches a real provider (CLAUDE.md rule 11).
 /// </summary>
@@ -140,10 +140,10 @@ public sealed class LlmToolLoopTests : IDisposable
         Assert.Equal((27, 27), (result.Completion.InputTokens, result.Completion.OutputTokens));
     }
 
-    // ------------------------------------------------------------------ OpenAI
+    // ------------------------------------------------------------------ Chat Completions (Mistral, OpenRouter; FR-601)
 
     [Fact]
-    public async Task FR71_OpenAI_tool_loop_sends_function_tools_and_tool_messages()
+    public async Task FR71_ChatCompletions_tool_loop_sends_function_tools_and_tool_messages()
     {
         var handler = Sequence(
             """
@@ -155,7 +155,7 @@ public sealed class LlmToolLoopTests : IDisposable
             """
             {"choices":[{"message":{"role":"assistant","content":"Widgets."},"finish_reason":"stop"}],"usage":{"prompt_tokens":60,"completion_tokens":7}}
             """);
-        var provider = new OpenAiLlmProvider(new HttpClient(handler), Options());
+        var provider = new MistralLlmProvider(new HttpClient(handler), Options());
         var tools = new RepoToolSession(_root);
 
         var result = await LlmToolLoop.RunAsync(provider, Request(), tools, Ct);
@@ -179,14 +179,14 @@ public sealed class LlmToolLoopTests : IDisposable
     }
 
     [Fact]
-    public async Task FR71_OpenAI_malformed_arguments_reach_the_tool_as_INVALID_ARGUMENT()
+    public async Task FR71_ChatCompletions_malformed_arguments_reach_the_tool_as_INVALID_ARGUMENT()
     {
         var handler = Sequence(
             """{"choices":[{"message":{"tool_calls":[{"id":"c","type":"function","function":{"name":"read_file","arguments":"{oops"}}]},"finish_reason":"tool_calls"}],"usage":{}}""",
             """{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{}}""");
         var tools = new RepoToolSession(_root);
 
-        await LlmToolLoop.RunAsync(new OpenAiLlmProvider(new HttpClient(handler), Options()), Request(), tools, Ct);
+        await LlmToolLoop.RunAsync(new MistralLlmProvider(new HttpClient(handler), Options()), Request(), tools, Ct);
 
         Assert.Equal(RepoToolErrors.InvalidArgument, Assert.Single(tools.Calls).Error);
         var messages = JsonDocument.Parse(handler.Requests[1].Body).RootElement.GetProperty("messages").EnumerateArray().ToList();
@@ -346,13 +346,13 @@ public sealed class LlmToolLoopTests : IDisposable
     }
 
     [Fact]
-    public async Task FR23_OpenAI_answer_cut_off_by_length_is_continued()
+    public async Task FR23_ChatCompletions_answer_cut_off_by_length_is_continued()
     {
         var handler = Sequence(
             """{"choices":[{"message":{"content":"First half,"},"finish_reason":"length"}],"usage":{"prompt_tokens":10,"completion_tokens":5}}""",
             """{"choices":[{"message":{"content":" second half."},"finish_reason":"stop"}],"usage":{"prompt_tokens":15,"completion_tokens":3}}""");
 
-        var result = await LlmToolLoop.RunAsync(new OpenAiLlmProvider(new HttpClient(handler), Options()), Request(), null, Ct);
+        var result = await LlmToolLoop.RunAsync(new MistralLlmProvider(new HttpClient(handler), Options()), Request(), null, Ct);
 
         Assert.Equal(new LlmCompletion("First half, second half.", 25, 8, "stop"), result.Completion);
         var messages = JsonDocument.Parse(handler.Requests[1].Body).RootElement.GetProperty("messages").EnumerateArray().ToList();

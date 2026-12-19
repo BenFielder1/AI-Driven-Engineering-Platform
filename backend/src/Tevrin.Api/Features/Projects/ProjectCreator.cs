@@ -192,116 +192,6 @@ public sealed partial class ProjectCreator(
         }
     }
 
-    /// <summary>The new project's LLM settings (FR-159): provider, models, the bound connection, and whether it was the default.</summary>
-    internal sealed record LlmPlan(
-        LlmProvider Provider,
-        string DefaultModel,
-        IReadOnlyDictionary<string, string> ModelsByAgent,
-        LlmConnectionRef? Binding,
-        bool Defaulted);
-
-    /// <summary>
-    /// FR-157, FR-159, §4.24: the LLM settings of a project created by <paramref name="ownerId"/>.
-    /// <list type="bullet">
-    /// <item>No <paramref name="choice"/>: <see cref="ILlmProviderCatalog.DefaultForNewProject"/> for the creator's
-    /// connections (<c>LLM_PROVIDER_UNAVAILABLE</c> when no enabled provider is usable), with the provider's configured models.</item>
-    /// <item>A choice: the provider must be enabled (<c>LLM_PROVIDER_UNAVAILABLE</c>), the models non-blank (<c>VALIDATION</c>),
-    /// a sent connection the creator's own for that provider (<see cref="LlmConnectionRules.CanBind"/>: <c>NOT_FOUND</c>,
-    /// <c>CREDENTIAL_NOT_OWNER</c>, <c>VALIDATION</c>), and the provider usable by the creator (<c>LLM_PROVIDER_UNAVAILABLE</c>).</item>
-    /// </list>
-    /// A provider that needs a key and has no usable system key is bound to the sent connection, else to the creator's newest
-    /// valid connection for it, so the first run has a key (FR-79 binding semantics). Connections whose last check failed
-    /// (<c>invalid</c>) count for nothing here: not for availability, the default, or the fallback binding.
-    /// </summary>
-    internal async Task<Result<LlmPlan>> PlanLlmAsync(CreateProjectLlmRequest? choice, Guid ownerId, CancellationToken cancellationToken)
-    {
-        var connections = await db.LlmCredentials.AsNoTracking()
-            .Where(c => c.UserId == ownerId)
-            .OrderByDescending(c => c.CreatedAt)
-            .ThenByDescending(c => c.Id)
-            .Where(c => c.Status != LlmCredentialStatus.Invalid) // FR-159: an invalid connection doesn't make a provider usable
-            .Select(c => new { c.Id, c.UserId, c.Provider })
-            .ToListAsync(cancellationToken);
-        LlmConnectionRef? NewestConnection(LlmProvider provider) =>
-            connections
-                .Where(c => c.Provider == provider)
-                .Select(c => new LlmConnectionRef(c.Id, c.UserId, c.Provider))
-                .FirstOrDefault();
-        bool NeedsBinding(LlmProvider provider) => ProjectSettingsRules.RequiresApiKey(provider) && !llm.HasSystemKey(provider);
-
-        if (choice is null)
-        {
-            var chosen = llm.DefaultForNewProject([.. connections.Select(c => c.Provider)]);
-            if (chosen.IsFailure)
-            {
-                return Result.Failure<LlmPlan>(chosen.Error!);
-            }
-
-            var provider = chosen.Value;
-            return Result.Success(new LlmPlan(
-                provider,
-                llm.DefaultModel(provider),
-                llm.DefaultAgentModels(provider),
-                NeedsBinding(provider) ? NewestConnection(provider) : null,
-                Defaulted: true));
-        }
-
-        var enabled = LlmProviderRules.IsEnabled(choice.Provider, llm.IsEnabled(choice.Provider));
-        if (enabled.IsFailure)
-        {
-            return Result.Failure<LlmPlan>(enabled.Error!);
-        }
-
-        var sentModels = choice.ModelsByAgent is { } dto ? ProjectMapping.FromAgentModels(dto) : null;
-        var models = ProjectSettingsRules.ValidateLlm(
-            choice.Provider,
-            choice.DefaultModel,
-            sentModels?.ToDictionary(m => m.FieldName, m => m.Model),
-            hasSystemKey: true,
-            hasBindingAfter: true,
-            providerChanged: false,
-            prefix: "llm.");
-        if (models.IsFailure)
-        {
-            return Result.Failure<LlmPlan>(models.Error!);
-        }
-
-        LlmConnectionRef? binding = null;
-        if (choice.CredentialId is { } credentialId)
-        {
-            var connection = await db.LlmCredentials.AsNoTracking()
-                .Where(c => c.Id == credentialId)
-                .Select(c => new LlmConnectionRef(c.Id, c.UserId, c.Provider))
-                .FirstOrDefaultAsync(cancellationToken);
-            var allowed = LlmConnectionRules.CanBind(ownerId, ProjectRole.Owner, connection, choice.Provider);
-            if (allowed.IsFailure)
-            {
-                var error = allowed.Error!;
-                return Result.Failure<LlmPlan>(error.Code == ErrorCodes.Validation
-                    ? error with { Details = [.. error.Details.Select(d => "llm." + d)] }
-                    : error with { Field = "llm.credentialId" });
-            }
-
-            binding = connection;
-        }
-
-        var usable = LlmProviderRules.CanChoose(choice.Provider, llm.Availability(choice.Provider, connections.Count(c => c.Provider == choice.Provider)));
-        if (usable.IsFailure)
-        {
-            return Result.Failure<LlmPlan>(usable.Error!);
-        }
-
-        if (binding is null && NeedsBinding(choice.Provider))
-        {
-            binding = NewestConnection(choice.Provider);
-        }
-
-        var modelsByAgent = sentModels is not null
-            ? sentModels.Where(m => m.Model is not null).ToDictionary(m => m.Agent, m => m.Model!.Trim(), StringComparer.Ordinal)
-            : new Dictionary<string, string>(llm.DefaultAgentModels(choice.Provider), StringComparer.Ordinal);
-        return Result.Success(new LlmPlan(choice.Provider, choice.DefaultModel.Trim(), modelsByAgent, binding, Defaulted: false));
-    }
-
     /// <summary>What the repository gives the new project: its versions, base commit, default branch and the App repo.</summary>
     private sealed record RepositoryStart(
         SemVer DevelopmentVersion,
@@ -663,12 +553,13 @@ public sealed partial class ProjectCreator(
             ProjectId = project.Id,
             Provider = provider,
             DefaultModel = llmPlan.DefaultModel,
-            ModelsByAgent = new Dictionary<string, string>(llmPlan.ModelsByAgent, StringComparer.Ordinal),
+            ModelsByAgent = new Dictionary<string, Engine.Domain.Agents.LlmChoice>(llmPlan.Agents, StringComparer.Ordinal),
 
             // FR-79, FR-159: the binding Owner is the connection's owner (the creator).
             CredentialId = llmPlan.Binding?.Id,
             BoundByUserId = llmPlan.Binding?.UserId,
         });
+        AddConnections(project.Id, llmPlan);
         db.ProjectNotificationSettings.Add(new ProjectNotificationSettings { ProjectId = project.Id, Channels = [] });
         db.StateTransitions.Add(new StateTransition
         {

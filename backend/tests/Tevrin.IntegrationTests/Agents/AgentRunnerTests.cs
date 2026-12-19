@@ -26,7 +26,7 @@ namespace Tevrin.IntegrationTests.Agents;
 /// same assertions.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class AgentRunnerTests(TevrinApiFactory factory) : IDisposable
+public sealed partial class AgentRunnerTests(TevrinApiFactory factory) : IDisposable
 {
     private const string ProjectRequest = "# Todo API\n\n## Summary\nA small todo API.";
     private static readonly DateTimeOffset T0 = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
@@ -689,7 +689,7 @@ public sealed class AgentRunnerTests(TevrinApiFactory factory) : IDisposable
             var settings = await db.ProjectLlmSettings.SingleAsync(s => s.ProjectId == projectId, Ct);
             settings.Provider = provider;
             settings.DefaultModel = model;
-            settings.ModelsByAgent = new Dictionary<string, string>();
+            settings.ModelsByAgent = new Dictionary<string, Tevrin.Engine.Domain.Agents.LlmChoice>();
             // FR-79: the project's key is a connection of its earliest Owner, bound to the project.
             if (apiKey is null)
             {

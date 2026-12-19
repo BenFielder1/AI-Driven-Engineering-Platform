@@ -100,6 +100,54 @@ public static class UserPackAgents
         return definition with { Stages = [.. definition.Stages.Select(s => WithModel(s, models))] };
     }
 
+    /// <summary>
+    /// FR-609 (1.1.0): <paramref name="definition"/> with the provider choices of <paramref name="agents"/> written in: every
+    /// stage <c>agent:</c> and every <c>agents:</c> binding (validator, veto, judge, map and branch agents) whose pack agent
+    /// has a provider and a model gets both, unless the YAML wrote another model. Agents without a provider are left as
+    /// they are, so a pack whose agents have no provider choice compiles, and hashes, as before.
+    /// </summary>
+    public static PipelineDefinition WithAgentChoices(PipelineDefinition definition, IEnumerable<UserPackAgent> agents)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(agents);
+        var choices = agents
+            .Where(a => a.Provider is not null && !string.IsNullOrWhiteSpace(a.Model))
+            .GroupBy(a => a.Key, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => new LlmChoice(g.First().Provider!.Value, g.First().Model!.Trim()), StringComparer.Ordinal);
+        return choices.Count == 0 ? definition : definition with { Stages = [.. definition.Stages.Select(s => WithChoice(s, choices))] };
+    }
+
+    private static StageDefinition WithChoice(StageDefinition stage, IReadOnlyDictionary<string, LlmChoice> choices)
+    {
+        var result = stage;
+        if (stage.Agent is { Provider: null } agent && choices.TryGetValue(agent.Key, out var own)
+            && (agent.Model is null || string.Equals(agent.Model, own.Model, StringComparison.Ordinal)))
+        {
+            result = result with { Agent = agent with { Model = own.Model, Provider = own.Provider } };
+        }
+
+        if (stage.Agents.Count > 0)
+        {
+            result = result with
+            {
+                Agents = [.. stage.Agents.Select(b => b.Provider is null && choices.TryGetValue(b.Key, out var bound)
+                    && (b.Model is null || string.Equals(b.Model, bound.Model, StringComparison.Ordinal))
+                        ? b with { Model = bound.Model, Provider = bound.Provider }
+                        : b)],
+            };
+        }
+
+        return result.Parallel is { } parallel
+            ? result with
+            {
+                Parallel = parallel with
+                {
+                    Branches = [.. parallel.Branches.Select(branch => (IReadOnlyList<StageDefinition>)[.. branch.Select(s => WithChoice(s, choices))])],
+                },
+            }
+            : result;
+    }
+
     private static StageDefinition WithModel(StageDefinition stage, IReadOnlyDictionary<string, string?> models)
     {
         var withModel = stage.Agent is { Model: null } agent && models.GetValueOrDefault(agent.Key) is { Length: > 0 } model

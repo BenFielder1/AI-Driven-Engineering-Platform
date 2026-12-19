@@ -33,7 +33,7 @@ public static class ReviewEndpoints
                 (StatusCodes.Status202Accepted, "The review job was queued."),
                 (StatusCodes.Status403Forbidden, "FORBIDDEN: Viewers can't start a review."),
                 (StatusCodes.Status404NotFound, "NOT_FOUND: the project."),
-                (StatusCodes.Status409Conflict, "WRONG_PHASE (the project isn't in the review phase), REVIEW_IN_PROGRESS (a review job is already queued or running) or CONFLICT (a concurrent change)."));
+                (StatusCodes.Status409Conflict, "WRONG_PHASE (the project isn't in the review phase), REVIEW_IN_PROGRESS (a review job is already queued or running), CONFLICT (a concurrent change), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE."));
 
         group.MapGet("/compliance/latest", GetLatestCompliance)
             .WithName("GetLatestCompliance")
@@ -127,12 +127,19 @@ public static class ReviewEndpoints
         Guid id,
         IProjectAccess access,
         ReviewService reviews,
+        Infrastructure.Agents.IBuildLlmStartCheck llm,
         CancellationToken cancellationToken)
     {
         var grant = await access.CheckAsync(id, ProjectAction.TriggerReview, cancellationToken);
         if (grant.IsFailure)
         {
             return ApiProblems.FromError(grant.Error!);
+        }
+
+        // FR-610: the Code Review agent (and the build fixer, which uses its choice) must be able to run.
+        if (await llm.CheckBuildAsync(id, [Domain.Sdlc.SdlcAgents.CodeReview], cancellationToken) is { } refused)
+        {
+            return ApiProblems.FromError(refused);
         }
 
         var started = await reviews.StartAsync(id, cancellationToken);

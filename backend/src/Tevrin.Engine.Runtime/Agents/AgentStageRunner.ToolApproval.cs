@@ -244,16 +244,18 @@ public sealed partial class AgentStageRunner
         // §4.73 resumed: the state is cleared (saved with the run's next save) and the loop continues from the saved
         // messages, with no model call for the earlier turns.
         saved.ToolLoopState = null;
-        var request = new LlmRequest
-        {
-            Model = saved.Model,
-            System = state.System,
-            Messages = ToolLoopStates.Messages(state),
-            MaxTokens = options.MaxTokens,
-            ContextTokens = options.ContextTokens,
-            Agent = attempt.Agent.Key,
-            ApiKey = attempt.Llm!.ApiKey,
-        };
+        // FR-604: laid out as the first call was (the saved first user message is the stage's stable material).
+        var messages = ToolLoopStates.Messages(state);
+        var material = messages is [{ Role: LlmRole.User } first, ..] ? first.Content : null;
+        var request = LlmPromptLayout.Build(
+            new LlmPromptParts(state.System) { Material = material },
+            run.ProjectId,
+            attempt.Agent.Key,
+            saved.Model,
+            conversation: material is null ? messages : [.. messages.Skip(1)],
+            maxTokens: options.MaxTokens,
+            contextTokens: options.ContextTokens,
+            apiKey: attempt.Llm!.ApiKey);
         var answer = await CallAsync(attempt, extension, request, executor, options, cancellationToken, ToolLoopStates.Resume(state, decided, after));
         var artifactDefinition = attempt.Definition.FindArtifact(attempt.Stage.Output);
         var content = AgentStagePrompt.Content(artifactDefinition?.Format ?? ArtifactFormat.Markdown, answer.Completion.Text);

@@ -95,7 +95,8 @@ function EngineSettingsSections({ section }: { section: EngineSettingsSection })
       panel = <MembersTab />
       break
     case 'llm':
-      panel = <LlmTab projectId={project.id} canEdit={isOwner} />
+      // FR-608: the default and the connections its pack agents use; no Build agents.
+      panel = <LlmTab projectId={project.id} canEdit={isOwner} variant="engine" />
       break
     case 'notifications':
       panel = withSettings((s) => <NotificationsTab projectId={project.id} notifications={s.notifications} />)

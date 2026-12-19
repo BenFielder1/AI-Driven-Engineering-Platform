@@ -1,0 +1,68 @@
+# FR-603 (CI part): weekly model-catalog drift check. scripts/ci/check-model-catalog.mjs compares the catalog ids
+# (backend/src/Tevrin.Engine.Domain/Llm/catalog-ids.json) with each provider's list-models endpoint. When they differ it
+# opens one issue labelled `model-catalog`, or rewrites the body of the open one; when they don't, it only writes the
+# job summary (nothing is closed). Tevrin never switches a model by itself: the catalog is updated by hand.
+#   schedule            Mondays 06:00 UTC (scheduled runs use the workflow on the default branch)
+#   workflow_dispatch   on demand
+# Optional repository secrets (Settings -> Secrets and variables -> Actions), one read-only key per provider; a provider
+# whose secret is unset is skipped and the summary says so. OpenRouter's list is public and needs none.
+#   CATALOG_ANTHROPIC_API_KEY  CATALOG_OPENAI_API_KEY  CATALOG_GEMINI_API_KEY  CATALOG_XAI_API_KEY  CATALOG_MISTRAL_API_KEY
+# See docs/operations/ci.md.
+name: Model catalog drift
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: model-catalog
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift:
+    name: Compare the catalog with the providers' lists (FR-603)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+      - name: Compare (keys only in this step's environment)
+        id: check
+        env:
+          CATALOG_ANTHROPIC_API_KEY: ${{ secrets.CATALOG_ANTHROPIC_API_KEY }}
+          CATALOG_OPENAI_API_KEY: ${{ secrets.CATALOG_OPENAI_API_KEY }}
+          CATALOG_GEMINI_API_KEY: ${{ secrets.CATALOG_GEMINI_API_KEY }}
+          CATALOG_XAI_API_KEY: ${{ secrets.CATALOG_XAI_API_KEY }}
+          CATALOG_MISTRAL_API_KEY: ${{ secrets.CATALOG_MISTRAL_API_KEY }}
+        run: node scripts/ci/check-model-catalog.mjs --report "$RUNNER_TEMP/model-catalog.md"
+      - name: Open or update the model-catalog issue
+        if: steps.check.outputs.differences == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create model-catalog --color FBCA04 \
+            --description "Model catalog differs from the providers' lists (FR-603)" --force
+          number="$(gh issue list --label model-catalog --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file "$RUNNER_TEMP/model-catalog.md"
+            echo "Updated issue #$number" >> "$GITHUB_STEP_SUMMARY"
+          else
+            url="$(gh issue create --title "Model catalog differs from the providers' lists" \
+              --label model-catalog --body-file "$RUNNER_TEMP/model-catalog.md")"
+            echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # A provider call that failed (bad or expired key, outage) fails the run so it is noticed; the comparison of the
+      # other providers has already been reported above.
+      - name: Fail when a provider could not be checked
+        if: steps.check.outputs.errors == 'true'
+        run: |
+          echo "::error::At least one provider's model list could not be read; see the job summary."
+          exit 1

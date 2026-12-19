@@ -125,7 +125,7 @@ public sealed partial class EngineProjectCreator(TevrinDbContext db, ProjectCrea
                 ProjectId = project.Id,
                 Provider = llm.Value.Provider,
                 DefaultModel = llm.Value.DefaultModel,
-                ModelsByAgent = new Dictionary<string, string>(llm.Value.ModelsByAgent, StringComparer.Ordinal),
+                ModelsByAgent = new Dictionary<string, Engine.Domain.Agents.LlmChoice>(StringComparer.Ordinal), // FR-608: no Build agents
                 CredentialId = llm.Value.Binding?.Id,
                 BoundByUserId = llm.Value.Binding?.UserId,
             });

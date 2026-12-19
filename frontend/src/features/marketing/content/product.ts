@@ -121,7 +121,7 @@ export const platformSection: FeatureSection = {
     'Tevrin tells the people who need to act, and your scripts can call the same API the web app uses.',
   ],
   bullets: [
-    'LLM providers: Anthropic and OpenAI, plus a Fake provider for tests and development',
+    'LLM providers: Anthropic, OpenAI, Google Gemini, xAI Grok, Mistral and OpenRouter, plus a Fake provider for tests and development',
     'Notifications in the app, by email, in Slack or Microsoft Teams, and as signed webhooks',
     'Connections: your own LLM, Git host, tracker and platform keys, checked and stored encrypted',
     'Personal access tokens for scripts, revocable at any time',

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
+import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
 import { Alert } from '../../components/ui/alert'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
@@ -27,17 +28,7 @@ import { CodebaseSummarySection } from './codebase-summary-section'
 import { NeedsInputSection } from './needs-input'
 import { HOSTS_WAIT_REASON, ProfileEditor } from './profile-editor'
 import { HostPickers } from './profile-pickers'
-import {
-  confidenceLabels,
-  hasUnsupported,
-  hostsReady,
-  layerStatusLabels,
-  profileLayerLabels,
-  profileLayers,
-  structureRoleLabels,
-  withHost,
-  type StackProfileDocument,
-} from './stack-profile-format'
+import { confidenceLabels, hasUnsupported, hostsReady, layerStatusLabels, profileLayerLabels, profileLayers, structureRoleLabels, withHost, type StackProfileDocument } from './stack-profile-format'
 import { useProfileOptions } from './use-profile-options'
 
 const triggerLabels: Readonly<Record<string, string>> = {
@@ -147,7 +138,9 @@ function RunSection({
             )}
           </Alert>
         )}
-        {retry.isError && (
+        {retry.isError && isLlmRefusal(retry.error) ? (
+          <LlmRefusal error={retry.error} project={{ id: project.id, kind: 'build' }} title="We couldn't start the Stack Analyst" />
+        ) : retry.isError && (
           <Alert tone="error" role="alert" title="We couldn't start the Stack Analyst">
             <p>{errorMessage(retry.error, 'runStackAnalysis')}</p>
           </Alert>
@@ -590,7 +583,8 @@ export function AnalysisPage() {
               <p className="text-sm text-muted-foreground">
                 The stack is pinned. Deployment setup that is still running or skipped doesn&apos;t block this.
               </p>
-              {advance.isError && (
+              <LlmRefusal error={advance.error} project={{ id: project.id, kind: 'build' }} title="We couldn't continue to Refinement" />
+              {advance.isError && !isLlmRefusal(advance.error) && (
                 <Alert tone="error" role="alert" title="We couldn't continue to Refinement">
                   <p>{[errorMessage(advance.error), ...errorReasons(advance.error)].join(' ')}</p>
                 </Alert>

@@ -63,6 +63,7 @@ public static class ConsumerOpenApi
             options.AddSchemaTransformer(DescribeProblemDetails);
             options.AddDocumentTransformer((document, _, _) =>
             {
+                HideHostOnlyFields(document);
                 LineEndings.Normalise(document);
                 return Task.CompletedTask;
             });
@@ -114,6 +115,28 @@ public static class ConsumerOpenApi
                 Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" },
             };
         }
+    }
+
+    /// <summary>The timeline item's property that only the API host fills (FR-605: an agent run's usage).</summary>
+    public const string HostOnlyTimelineProperty = "usage";
+
+    /// <summary>
+    /// FR-605 (1.1.0): app runs show no tokens or cost (§4.111), so the timeline item's <c>usage</c> (never written here: it
+    /// is null and left out) isn't part of this contract, and neither is its schema.
+    /// </summary>
+    private static void HideHostOnlyFields(OpenApiDocument document)
+    {
+        if (document.Components?.Schemas is not { } schemas)
+        {
+            return;
+        }
+
+        if (schemas.TryGetValue(nameof(Tevrin.Engine.Api.PipelineTimelineItemDto), out var item) && item is OpenApiSchema { Properties: { } properties })
+        {
+            properties.Remove(HostOnlyTimelineProperty);
+        }
+
+        schemas.Remove(nameof(Tevrin.Engine.Api.AgentRunUsageDto));
     }
 
     /// <summary>ProblemDetails carry <c>errorCode</c> and <c>traceId</c> (§6).</summary>

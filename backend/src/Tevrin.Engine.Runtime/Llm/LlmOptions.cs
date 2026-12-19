@@ -6,21 +6,27 @@ namespace Tevrin.Engine.Runtime.Llm;
 /// <summary>
 /// System LLM configuration (section <c>Llm</c>, FR-22–FR-26, §11 Q4). Keys:
 /// <list type="bullet">
-/// <item><c>Llm:DefaultProvider</c> (anthropic|openai|ollama|fake, default anthropic);</item>
-/// <item><c>Llm:Providers:{Anthropic|OpenAI|Ollama|Fake}:DefaultModel</c> and <c>…:Models:{agent}</c>;</item>
-/// <item><c>Llm:Providers:Anthropic:ApiKey</c>, <c>Llm:Providers:OpenAI:ApiKey</c> (secrets: user-secrets / secrets.env only);</item>
+/// <item><c>Llm:DefaultProvider</c> (anthropic|openai|gemini|xai|mistral|openrouter|ollama|fake, default anthropic);</item>
+/// <item><c>Llm:Providers:{Anthropic|OpenAI|Gemini|Xai|Mistral|OpenRouter|Ollama|Fake}:DefaultModel</c> (default: the
+/// catalog's recommended model; OpenRouter has none). FR-606 (1.1.0): the per-agent <c>…:Models:{agent}</c> defaults are
+/// gone; an operator value left set is ignored, and every agent follows its project's default unless a user chose another;</item>
+/// <item><c>Llm:Providers:{Provider}:ApiKey</c> for the hosted providers (secrets: user-secrets / secrets.env only);</item>
 /// <item><c>Llm:AllowSystemKeys</c> (default <c>false</c>, D-V2-5): whether those system keys may be used at all, and then only
 /// for projects with no bound connection (FR-79);</item>
-/// <item><c>Llm:Providers:{Provider}:BaseUrl</c> (defaults: https://api.anthropic.com, https://api.openai.com/v1, and for
-/// Ollama http://localhost:11434 in the dev loop or http://host.docker.internal:11434 in a container);</item>
-/// <item><c>Llm:Pricing:{model-id}:InputPerMTok</c> / <c>OutputPerMTok</c> (USD per million tokens; unpriced models cost 0);</item>
+/// <item><c>Llm:Providers:{Provider}:BaseUrl</c>: an operator override (tests, a proxy), never a user setting (FR-601). The
+/// hosted providers' fixed addresses are https://api.anthropic.com, https://api.openai.com/v1,
+/// https://generativelanguage.googleapis.com, https://api.x.ai/v1, https://api.mistral.ai/v1 and
+/// https://openrouter.ai/api/v1; Ollama's is http://localhost:11434 in the dev loop or http://host.docker.internal:11434 in a
+/// container;</item>
+/// <item><c>Llm:Pricing:{model-id}:InputPerMTok</c> / <c>OutputPerMTok</c> (USD per million tokens) for models outside the
+/// model catalog (FR-602, <c>ModelCatalog</c>, which prices its own models);</item>
 /// <item><c>Llm:KeyCheckTimeout</c> (per key check, FR-78, default 00:00:15);</item>
 /// <item>FR-161: <c>Llm:RequestTimeout</c> (the whole of one streamed provider call, default 00:30:00) and
 /// <c>Llm:StreamIdleTimeout</c> (no stream data for this long fails the call, default 00:02:00);</item>
 /// <item>FR-157: <c>Llm:Providers:{Provider}:Enabled</c> (default <c>true</c>): a disabled provider is absent from every list,
 /// can't be chosen and fails the runs of projects still set to it;</item>
-/// <item>FR-158, FR-160: <c>Llm:Providers:{Provider}:Catalog:{n}:{Id, Name, MaxOutputTokens, ContextTokens, Recommended}</c>
-/// (the model catalog), <c>Llm:MaxOutputTokens</c> (default 16000: the output limit of models not in the catalog) and the
+/// <item>FR-158, FR-160, FR-602: <c>Llm:Providers:{Provider}:Catalog:{n}:{Id, Name, MaxOutputTokens, ContextTokens, Recommended}</c>
+/// (operator additions after the model catalog's own entries, <c>ModelCatalog</c>), <c>Llm:MaxOutputTokens</c> (default 16000: the output limit of models not in the catalog) and the
 /// optional <c>Llm:MaxOutputTokensCeiling</c> (caps every call's limit).</item>
 /// </list>
 /// Environment variables use <c>__</c>, e.g. <c>Llm__Providers__Anthropic__ApiKey</c>.
@@ -86,14 +92,40 @@ public sealed class LlmProvidersOptions
 
     public LlmProviderOptions OpenAI { get; set; } = new();
 
+    public LlmProviderOptions Gemini { get; set; } = new();
+
+    public LlmProviderOptions Xai { get; set; } = new();
+
+    public LlmProviderOptions Mistral { get; set; } = new();
+
+    public LlmProviderOptions OpenRouter { get; set; } = new();
+
     public LlmProviderOptions Ollama { get; set; } = new();
 
     public LlmProviderOptions Fake { get; set; } = new();
+
+    /// <summary>The configuration section name of a provider (<c>Llm:Providers:&lt;name&gt;</c>).</summary>
+    public static string SectionOf(LlmProvider provider) => provider switch
+    {
+        LlmProvider.Anthropic => nameof(Anthropic),
+        LlmProvider.Openai => nameof(OpenAI),
+        LlmProvider.Gemini => nameof(Gemini),
+        LlmProvider.Xai => nameof(Xai),
+        LlmProvider.Mistral => nameof(Mistral),
+        LlmProvider.Openrouter => nameof(OpenRouter),
+        LlmProvider.Ollama => nameof(Ollama),
+        LlmProvider.Fake => nameof(Fake),
+        _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, null),
+    };
 
     public LlmProviderOptions For(LlmProvider provider) => provider switch
     {
         LlmProvider.Anthropic => Anthropic,
         LlmProvider.Openai => OpenAI,
+        LlmProvider.Gemini => Gemini,
+        LlmProvider.Xai => Xai,
+        LlmProvider.Mistral => Mistral,
+        LlmProvider.Openrouter => OpenRouter,
         LlmProvider.Ollama => Ollama,
         LlmProvider.Fake => Fake,
         _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, null),
@@ -105,20 +137,18 @@ public sealed class LlmProviderOptions
     /// <summary>FR-157: whether the provider is offered and can be used on this deployment (default <c>true</c>).</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>FR-158, FR-160: the provider's model catalog (§4.24), shipped in <c>appsettings.json</c>.</summary>
+    /// <summary>FR-158, FR-160, FR-602: operator additions to the provider's model catalog (§4.24), listed after the
+    /// <c>ModelCatalog</c> entries; an id the model catalog already has is ignored.</summary>
     public List<LlmCatalogModelOptions> Catalog { get; set; } = [];
 
-    /// <summary>System API key (Anthropic, OpenAI). Never logged or returned.</summary>
+    /// <summary>System API key (hosted providers). Never logged or returned.</summary>
     public string? ApiKey { get; set; }
 
-    /// <summary>Endpoint override (all providers; Ollama has an environment-dependent default).</summary>
+    /// <summary>Operator endpoint override (tests, a proxy); the hosted providers default to their fixed address (FR-601),
+    /// Ollama to an environment-dependent one.</summary>
     public string? BaseUrl { get; set; }
 
     public string DefaultModel { get; set; } = string.Empty;
-
-    /// <summary>Default model per agent, keyed by the agent's configuration name. The host binds the names to agent keys
-    /// (the SDLC accepts the key or its 0.6.1 enum member name in any case; FR-274).</summary>
-    public Dictionary<string, string> Models { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>One model catalog entry (§4.24): <c>Llm:Providers:&lt;P&gt;:Catalog:&lt;n&gt;</c>.</summary>
@@ -137,7 +167,7 @@ public sealed class LlmCatalogModelOptions
 }
 
 /// <summary>What the system LLM configuration offers (FR-9, FR-22, FR-157, FR-158): the default provider, which providers
-/// have a system key, and the default models per provider and agent. The host implements it with its project rules
+/// have a system key, and the default model per provider (FR-606: no per-agent defaults). The host implements it with its project rules
 /// (<c>ILlmProviderCatalog</c>).</summary>
 public interface ILlmCatalog
 {
@@ -156,26 +186,34 @@ public interface ILlmCatalog
 
     string DefaultModel(LlmProvider provider);
 
-    /// <summary>Default models per agent for a provider, keyed by the agent key.</summary>
-    IReadOnlyDictionary<string, string> DefaultAgentModels(LlmProvider provider);
-
     /// <summary>FR-157: whether <c>Llm:Providers:&lt;P&gt;:Enabled</c> is on.</summary>
     bool IsEnabled(LlmProvider provider);
 
-    /// <summary>FR-157: the enabled providers, in declaration order (Anthropic, OpenAI, Ollama, Fake).</summary>
+    /// <summary>FR-157: the enabled providers, in <c>LlmProviderKeys.DisplayOrder</c>.</summary>
     IReadOnlyList<LlmProvider> EnabledProviders { get; }
 
-    /// <summary>FR-158, §4.24: the provider's model catalog, in configuration order.</summary>
+    /// <summary>FR-158, §4.24, FR-602: the provider's model catalog (the <c>ModelCatalog</c> entries, older ones included,
+    /// then operator additions).</summary>
     IReadOnlyList<LlmCatalogModel> Catalog(LlmProvider provider);
 
     /// <summary>The Ollama endpoint: <c>Llm:Providers:Ollama:BaseUrl</c>, else host.docker.internal in a container
     /// or localhost for the dev loop.</summary>
     Uri OllamaBaseUrl { get; }
 
-    /// <summary>The system API key of a provider (Anthropic, OpenAI), or <c>null</c> (none, or system keys not allowed).
+    /// <summary>The system API key of a hosted provider, or <c>null</c> (none, or system keys not allowed).
     /// Never log it.</summary>
     string? SystemApiKey(LlmProvider provider);
 
-    /// <summary>The configured price of a model (<c>Llm:Pricing</c>), or <c>null</c> when unpriced.</summary>
+    /// <summary>FR-602: the input and output price of a model today: the model catalog's, else <c>Llm:Pricing</c>'s, else
+    /// <c>null</c> (cost unknown).</summary>
     ModelPrice? PriceOf(string model);
+
+    /// <summary>
+    /// FR-605, §4.133: the full rate of a model of <paramref name="provider"/> on <paramref name="day"/> (the run's date):
+    /// nothing for a local provider (Ollama, Fake: no charge), else the model catalog's dated price, else
+    /// <c>Llm:Pricing</c>'s (input and output only, so cached and written tokens cost the input price), else <c>null</c>
+    /// (cost unknown; OpenRouter answers report their own cost). The default reads <see cref="PriceOf"/>.
+    /// </summary>
+    Tevrin.Engine.Domain.Llm.ModelRate? RateOn(LlmProvider provider, string model, DateOnly day) =>
+        provider is LlmProvider.Ollama or LlmProvider.Fake ? Tevrin.Engine.Domain.Llm.ModelRate.Free : PriceOf(model) is { } price ? new Tevrin.Engine.Domain.Llm.ModelRate(null, price.InputPerMTok, price.InputPerMTok, price.OutputPerMTok) : null;
 }

@@ -37,6 +37,10 @@ public static class ApiProblems
     /// <summary>FR-116: the broken rules on a <c>STACK_INCOMPATIBLE</c> problem, each <c>{layer, option, rule, reason}</c>.</summary>
     public const string ViolationsKey = "violations";
 
+    /// <summary>FR-610 (1.1.0): the agents a <c>PROVIDER_NOT_CONFIGURED</c> or <c>MODEL_UNAVAILABLE</c> problem names, each
+    /// <c>{agent, provider, model}</c>.</summary>
+    public const string AgentsKey = "agents";
+
     /// <summary>FR-134: the scopes Tevrin couldn't confirm on a <c>CONNECTION_SCOPE_INSUFFICIENT</c> problem (missing ones are in <c>details</c>).</summary>
     public const string UnverifiableScopesKey = "unverifiableScopes";
 
@@ -79,11 +83,19 @@ public static class ApiProblems
             extensions[ViolationsKey] = violations;
         }
 
+        if (error.LlmProblems.Count > 0)
+        {
+            extensions[AgentsKey] = error.LlmProblems.Select(p => new AgentLlmProblemDto(p.Agent, p.Provider.ToWire(), p.Model)).ToList();
+        }
+
         return TypedResults.Problem(
             title: error.Message,
             statusCode: StatusFor(error.Code),
             extensions: extensions);
     }
+
+    /// <summary>FR-610: one entry of a problem's <c>agents</c>: the agent key, the provider's wire value and the model.</summary>
+    public sealed record AgentLlmProblemDto(string Agent, string Provider, string Model);
 
     public static ProblemHttpResult Of(string code, string title) => FromError(new DomainError(code, title));
 

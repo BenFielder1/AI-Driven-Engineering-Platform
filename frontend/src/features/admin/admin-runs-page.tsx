@@ -14,6 +14,7 @@ import {
   llmProviderLabels,
   runStatusLabels,
 } from '../projects/labels'
+import { COST_UNKNOWN, RunUsage, usageCostText } from '../../components/shared/run-usage'
 import { formatCost, formatDateTime, formatDuration, formatNumber } from '../../lib/format'
 import { RelativeTime } from '../projects/relative-time'
 import { RunStatusBadge } from '../runs/run-badges'
@@ -78,9 +79,19 @@ function RunRow({ run, onOpen }: { run: AdminRun; onOpen: () => void }) {
         <span className="block text-xs text-muted-foreground">{llmProviderLabels[run.provider]}</span>
       </td>
       <td className={`${bodyCell} text-right tabular-nums`}>
-        {unfinished ? '—' : `${formatNumber(run.inputTokens)} / ${formatNumber(run.outputTokens)}`}
+        {unfinished ? (
+          '—'
+        ) : run.usage ? (
+          // FR-605: every input token / output, with the cached share under it.
+          <RunUsage usage={run.usage} variant="compact" />
+        ) : (
+          `${formatNumber(run.inputTokens)} / ${formatNumber(run.outputTokens)}`
+        )}
       </td>
-      <td className={`${bodyCell} text-right tabular-nums`}>{unfinished ? '—' : formatCost(run.costEstimate)}</td>
+      <td className={`${bodyCell} text-right tabular-nums`}>
+        {/* FR-602, FR-605: an unpriced model reads "Cost unknown", never $0.00. */}
+        {unfinished ? '—' : run.usage ? usageCostText(run.usage.cost) : run.costUnknown ? COST_UNKNOWN : formatCost(run.costEstimate)}
+      </td>
       <td className={`${bodyCell} text-right tabular-nums`}>{unfinished ? 'Running…' : formatDuration(run.durationMs)}</td>
       <td className={bodyCell}>
         <RunStatusBadge status={run.status} />

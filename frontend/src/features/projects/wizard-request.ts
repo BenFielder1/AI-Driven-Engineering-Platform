@@ -7,7 +7,8 @@ import { suggestVercelProjectName } from '../deployments/vercel-project-rules'
 import { stackFieldOfKey } from '../stack/stack-model'
 import { parsePicks, toSourceImportRequest } from '../trackers/tracker-picks'
 import { normalizeVersion } from '../versions/semver'
-import { releasedTagOf, toBudget, wizardAgentModelFields, type WizardValues } from './schemas'
+import { agentKeys } from './labels'
+import { releasedTagOf, toBudget, wizardAgentModelFields, wizardAgentProviderFields, wizardAgentWireKeys, type WizardValues } from './schemas'
 import { deploymentFieldIds } from './wizard-deployment-ids'
 import { hostFieldIds, hostFieldNames, type HostSlot } from './wizard-host-fields'
 import { llmFieldIds, llmFields, toLlmRequest } from './wizard-llm'
@@ -166,6 +167,18 @@ const serverFieldMap: Record<string, Field> = {
   // Per-agent models (`llm.modelsByAgent.codeGenerator` → the Code generator field).
   ...Object.fromEntries(
     Object.entries(wizardAgentModelFields).map(([agent, field]) => [`llm.modelsbyagent.${agent.toLowerCase()}`, field]),
+  ),
+  // FR-607: an agent's own choice (`llm.agents.code_review[.model]` → its provider or model field).
+  ...Object.fromEntries(
+    agentKeys.flatMap((agent) => {
+      const key = `llm.agents.${wizardAgentWireKeys[agent]}`
+      const provider = wizardAgentProviderFields[agent]
+      return [
+        [key, provider],
+        [`${key}.provider`, provider],
+        [`${key}.model`, wizardAgentModelFields[agent]],
+      ]
+    }),
   ),
 }
 

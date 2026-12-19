@@ -13,6 +13,9 @@ public static class EngineErrorCodes
     public const string ArtifactLocked = "ARTIFACT_LOCKED";
     public const string MissingInput = "MISSING_INPUT";
     public const string ProviderNotConfigured = "PROVIDER_NOT_CONFIGURED";
+
+    /// <summary>FR-610 (1.1.0): a chosen model is retired or the key can't use it.</summary>
+    public const string ModelUnavailable = "MODEL_UNAVAILABLE";
     public const string ProviderError = "PROVIDER_ERROR";
 
     // FR-287, FR-288: the pipeline state machine's codes (the values of 0.6.1's lifecycle codes).

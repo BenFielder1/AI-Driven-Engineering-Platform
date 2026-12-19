@@ -26,6 +26,17 @@ export const settingsContextMessages = {
     NOT_FOUND: "This channel no longer exists. The list now shows your current channels.",
     FORBIDDEN: "Test messages can only be sent from a signed-in browser session.",
   },
+  /**
+   * GET /api/me/connections/llm/{id}/models (FR-603). The picker falls back to Tevrin's catalog, so the copy says what
+   * the user still has and what to do.
+   */
+  llmModels: {
+    CREDENTIAL_INVALID:
+      "The provider rejected this connection's key, so we can't list the models it can use. Only Tevrin's catalog is shown. Add a new key under Connections.",
+    LLM_PROVIDER_UNAVAILABLE:
+      "We couldn't reach the provider to list the models this key can use. Only Tevrin's catalog is shown; try again in a moment.",
+    NOT_FOUND: "This connection no longer exists, so its models can't be listed. Choose another connection.",
+  },
   /** DELETE /api/me/notification-channels/{id} (FR-592). */
   personalChannelDelete: {
     NOT_FOUND: "This channel was already removed. The list now shows your current channels.",

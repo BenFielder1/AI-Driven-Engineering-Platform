@@ -6,7 +6,7 @@ import type { AppLlmBinding } from './llm-api'
 
 type LlmProvider = Schemas['LlmProvider']
 
-/** FR-497: Anthropic and OpenAI need one of the owner's connections; Ollama and Fake take none. */
+/** FR-497, FR-598: the hosted providers need one of the owner's connections; Ollama and Fake take none. */
 export const needsConnection = (p: LlmProvider | ''): p is LlmProvider => keyedProviders.some((k) => k === p)
 
 /** FR-497 (SPEC acceptance): the overview's note for an app with no binding. */

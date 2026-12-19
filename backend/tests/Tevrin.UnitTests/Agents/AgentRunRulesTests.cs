@@ -4,25 +4,28 @@ using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Jobs;
+using Tevrin.Engine.Domain.Llm;
 
 namespace Tevrin.UnitTests.Agents;
 
 /// <summary>FR-22, FR-23, FR-25, FR-26: model choice, cost, failure classification, run identity and the token budget.</summary>
 public class AgentRunRulesTests
 {
-    [Fact]
-    public void FR22_The_agents_own_model_wins_over_the_default_model()
-    {
-        var models = new Dictionary<string, string> { ["idea_refinement"] = "claude-sonnet-5-5" };
+    private static bool Connected(LlmProvider provider) => true;
 
-        Assert.Equal(new LlmChoice(LlmProvider.Anthropic, "claude-sonnet-5-5"), AgentModelRules.ChooseModel(SdlcAgents.IdeaRefinement, LlmProvider.Anthropic, "claude-opus-5-5", models));
-        Assert.Equal(new LlmChoice(LlmProvider.Anthropic, "claude-opus-5-5"), AgentModelRules.ChooseModel(SdlcAgents.SpecGenerator, LlmProvider.Anthropic, "claude-opus-5-5", models));
+    [Fact]
+    public void FR22_FR607_The_agents_own_choice_wins_over_the_default_model()
+    {
+        var choices = new Dictionary<string, LlmChoice> { ["idea_refinement"] = new(LlmProvider.Anthropic, "claude-sonnet-5-5") };
+
+        Assert.Equal(new LlmChoice(LlmProvider.Anthropic, "claude-sonnet-5-5"), AgentModelRules.Resolve(SdlcAgents.IdeaRefinement, LlmProvider.Anthropic, "claude-opus-5-5", choices, Connected).Choice);
+        Assert.Equal(new LlmChoice(LlmProvider.Anthropic, "claude-opus-5-5"), AgentModelRules.Resolve(SdlcAgents.SpecGenerator, LlmProvider.Anthropic, "claude-opus-5-5", choices, Connected).Choice);
     }
 
     [Fact]
     public void FR22_Ollama_example_uses_the_projects_model()
     {
-        var choice = AgentModelRules.ChooseModel(SdlcAgents.CodeGenerator, LlmProvider.Ollama, "qwen2.5-coder", new Dictionary<string, string>());
+        var choice = AgentModelRules.Resolve(SdlcAgents.CodeGenerator, LlmProvider.Ollama, "qwen2.5-coder", new Dictionary<string, LlmChoice>(), Connected).Choice;
 
         Assert.Equal(new LlmChoice(LlmProvider.Ollama, "qwen2.5-coder"), choice);
     }
@@ -30,10 +33,10 @@ public class AgentRunRulesTests
     [Fact]
     public void FR22_A_blank_agent_model_falls_back_to_the_default()
     {
-        var models = new Dictionary<string, string> { ["code_review"] = "  " };
+        var choices = new Dictionary<string, LlmChoice> { ["code_review"] = new(LlmProvider.Fake, "  ") };
 
-        Assert.Equal("fake-1", AgentModelRules.ChooseModel(SdlcAgents.CodeReview, LlmProvider.Fake, " fake-1 ", models).Model);
-        Assert.Equal("fake-1", AgentModelRules.ChooseModel(SdlcAgents.CodeReview, LlmProvider.Fake, "fake-1", null).Model);
+        Assert.Equal("fake-1", AgentModelRules.Resolve(SdlcAgents.CodeReview, LlmProvider.Fake, " fake-1 ", choices, Connected).Choice.Model);
+        Assert.Equal("fake-1", AgentModelRules.Resolve(SdlcAgents.CodeReview, LlmProvider.Fake, "fake-1", null, Connected).Choice.Model);
     }
 
     [Theory]
@@ -42,13 +45,13 @@ public class AgentRunRulesTests
     [InlineData(12_345, 6_789, 0.1852)] // 12,345 × 4 / 1M + 6,789 × 20 / 1M = 0.04938 + 0.13578 = 0.18516
     [InlineData(1, 1, 0.0)]
     public void FR23_Cost_estimate_is_tokens_times_price_per_million_rounded_to_4_dp(int input, int output, double expected) =>
-        Assert.Equal((decimal)expected, AgentRunRules.EstimateCost(input, output, new ModelPrice(4m, 20m)));
+        Assert.Equal((decimal)expected, UsageCost.Of([new LlmUsage(input, 0, 0, output)], new ModelRate(null, 4m, 4m, 20m)));
 
     [Fact]
-    public void FR23_An_unpriced_model_costs_nothing_and_cost_is_capped_at_the_column_precision()
+    public void FR23_FR605_An_unpriced_model_has_an_unknown_cost_and_cost_is_capped_at_the_column_precision()
     {
-        Assert.Equal(0m, AgentRunRules.EstimateCost(5000, 5000, null));
-        Assert.Equal(AgentRunRules.MaxCostEstimate, AgentRunRules.EstimateCost(int.MaxValue, int.MaxValue, new ModelPrice(1_000_000m, 1_000_000m)));
+        Assert.Null(UsageCost.Of([new LlmUsage(5000, 0, 0, 5000)], null));
+        Assert.Equal(UsageCost.MaxStoredCost, UsageCost.Of([new LlmUsage(int.MaxValue, 0, 0, int.MaxValue)], new ModelRate(null, 1_000_000m, 1_000_000m, 1_000_000m)));
     }
 
     [Theory]

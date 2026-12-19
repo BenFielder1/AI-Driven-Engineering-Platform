@@ -121,7 +121,7 @@ public sealed class ProjectSettingsTests(TevrinApiFactory factory)
     // ------------------------------------------------------------------ LLM (keys and bindings: Connections/LlmBindingTests)
 
     [Fact]
-    public async Task FR9_LLM_models_are_replaced_and_switching_provider_resets_the_models()
+    public async Task FR9_FR607_LLM_models_are_replaced_and_switching_provider_keeps_the_agents_own_choices()
     {
         using var fixture = await ProjectApi.FixtureAsync(factory);
 
@@ -134,7 +134,10 @@ public sealed class ProjectSettingsTests(TevrinApiFactory factory)
 
         Assert.Equal(("fake-2", "fake-3", "fake-3", (string?)null, false), (models.DefaultModel, models.ModelsByAgent.CodeGenerator, models.ModelsByAgent.CodeReview, models.ModelsByAgent.IdeaRefinement, models.HasApiKey));
         Assert.Equal((LlmProvider.Ollama, "qwen2.5-coder", false, (LlmBindingDto?)null), (ollama.Provider, ollama.DefaultModel, ollama.HasApiKey, ollama.Binding));
-        Assert.Null(ollama.ModelsByAgent.CodeGenerator);
+        Assert.Null(ollama.ModelsByAgent.CodeGenerator); // 1.1.x view: only choices on the default provider
+
+        // FR-607: a choice is a provider and a model, so it stays on fake when the default moves to ollama.
+        Assert.Equal(new AgentLlmChoiceDto { Provider = LlmProvider.Fake, Model = "fake-3" }, ollama.Agents["code_generator"]);
         Assert.False(ollama.Providers.Single(p => p.Provider == LlmProvider.Openai).Configured);
     }
 

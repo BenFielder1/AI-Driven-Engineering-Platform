@@ -153,13 +153,13 @@ public sealed class LlmBindingTests(TevrinApiFactory factory) : IDisposable
         using var fixture = await ProjectApi.FixtureAsync(app);
         var credential = await LlmStubs.CreateAsync(fixture.Owner.Client, "openai", OwnerKey, "Ana's key");
         await BindAsync(fixture, "openai", credential.Id, "gpt-5");
-        _openai.Enqueue(HttpStatusCode.OK, """{"choices":[{"message":{"content":"spec text"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":5}}""");
+        _openai.Enqueue(HttpStatusCode.OK, """{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"spec text"}]}],"usage":{"input_tokens":10,"output_tokens":5}}""");
 
         // The Contributor's action queues the job; the run never knows who asked, so the Owner's key pays (D-V2-5).
         var outcome = await RunAsync(app, Spec(fixture.Project.Id, NewJob(fixture.Project.Id)));
 
         var call = _openai.Requests[^1];
-        Assert.Equal(("https://llm-api.invalid/chat/completions", $"Bearer {OwnerKey}"), (call.Uri, call.Headers["Authorization"]));
+        Assert.Equal(("https://llm-api.invalid/responses", $"Bearer {OwnerKey}"), (call.Uri, call.Headers["Authorization"]));
         Assert.Equal(credential.Id, (await RunRowAsync(app, outcome.RunId)).CredentialId);
         var run = await ProjectApi.ReadAsync<AgentRunDetailDto>(await fixture.Contributor.Client.GetAsync(new Uri($"{fixture.Path}/runs/{outcome.RunId}", UriKind.Relative), Ct));
         Assert.Equal("Ana's key (••••e5f6)", run.CredentialLabel);
@@ -218,7 +218,7 @@ public sealed class LlmBindingTests(TevrinApiFactory factory) : IDisposable
         var credential = await LlmStubs.CreateAsync(binder.Client, "openai", OwnerKey);
         await BindAsync(fixture, "openai", credential.Id, "gpt-5", binder.Client);
         var earlier = NewJob(fixture.Project.Id);
-        _openai.Enqueue(HttpStatusCode.OK, """{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}""");
+        _openai.Enqueue(HttpStatusCode.OK, """{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":1,"output_tokens":1}}""");
         await RunAsync(app, Spec(fixture.Project.Id, earlier));
 
         var response = how switch
@@ -317,7 +317,7 @@ public sealed class LlmBindingTests(TevrinApiFactory factory) : IDisposable
         var forbidden = LlmStubs.App(factory, _anthropic, _openai, ("Llm:Providers:OpenAI:ApiKey", systemKey));
         var allowed = LlmStubs.App(factory, _anthropic, _openai, ("Llm:Providers:OpenAI:ApiKey", systemKey), ("Llm:AllowSystemKeys", "true"));
         using var fixture = await ProjectApi.FixtureAsync(allowed);
-        const string completion = """{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}""";
+        const string completion = """{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":1,"output_tokens":1}}""";
 
         // Allowed and nothing bound: OpenAI is configured by the system key, and runs use it without a connection.
         var settings = await ProjectApi.ReadAsync<LlmSettingsDto>(await ProjectApi.PatchAsync(fixture.Owner.Client, $"{fixture.Path}/settings/llm", new { provider = "openai", defaultModel = "gpt-5" }));

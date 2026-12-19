@@ -285,6 +285,9 @@ public static partial class ErrorCodes
     /// <summary>FR-22: the run's provider needs an API key and neither the project nor the system has one; never called.</summary>
     public const string ProviderNotConfigured = EngineErrorCodes.ProviderNotConfigured;
 
+    /// <summary>FR-610 (1.1.0): a chosen model is retired or the key can't use it; <c>agents</c> names the agent and model.</summary>
+    public const string ModelUnavailable = EngineErrorCodes.ModelUnavailable;
+
     /// <summary>FR-25: the provider failed (status, timeout or unreadable response); transient ones are retried first.</summary>
     public const string ProviderError = EngineErrorCodes.ProviderError;
 

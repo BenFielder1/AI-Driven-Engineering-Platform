@@ -54,7 +54,8 @@ public sealed class PipelineRunStarter(
     JobEnqueuer jobs,
     TimeProvider time,
     IProjectPackBindings? bindings = null,
-    UserPackRuns? userPacks = null)
+    UserPackRuns? userPacks = null,
+    Llm.ILlmStartCheck? llmCheck = null)
 {
     /// <summary>
     /// Creates the run (no subject, pinned to the pipeline's current definition hash, at its first start stage, checkpoint 1),
@@ -63,7 +64,8 @@ public sealed class PipelineRunStarter(
     /// <c>NOT_FOUND</c> (unknown pipeline), <c>PROJECT_KIND_MISMATCH</c> (FR-443), <c>RUN_CONTROLLED_BY_HOST</c>,
     /// <c>VALIDATION</c> (undeclared input key or approval
     /// mode the definition doesn't offer), <c>INPUT_INVALID</c> (details: the failing paths), <c>RUN_ALREADY_ACTIVE</c>,
-    /// <c>SOURCE_ARTIFACT_MISSING</c> (a project-scope artifact has no locked version).
+    /// <c>SOURCE_ARTIFACT_MISSING</c> (a project-scope artifact has no locked version), FR-610: <c>PROVIDER_NOT_CONFIGURED</c>
+    /// or <c>MODEL_UNAVAILABLE</c> (the host's <see cref="Llm.ILlmStartCheck"/>).
     /// </summary>
     public async Task<Result<PipelineRun>> StartAsync(StartPipelineRun request, CancellationToken cancellationToken)
     {
@@ -138,6 +140,12 @@ public sealed class PipelineRunStarter(
         if (mode is null)
         {
             return Result.Failure<PipelineRun>(new DomainError(EngineErrorCodes.Validation, "This pipeline doesn't offer that approval mode.") { Field = "approvalMode" });
+        }
+
+        // FR-610: an agent whose own provider has no usable connection, or a retired model, refuses the start.
+        if (llmCheck is not null && await llmCheck.CheckAsync(request.ProjectId, definition, cancellationToken) is { } llmRefused)
+        {
+            return Result.Failure<PipelineRun>(llmRefused);
         }
 
         var now = time.GetUtcNow();

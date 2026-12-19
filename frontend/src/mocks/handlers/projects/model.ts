@@ -3,8 +3,10 @@ import { compareSemVer, parseSemVer } from '../../../features/versions/semver'
 import type { ProjectRole } from '../../../lib/permissions'
 import { authDb, nextId } from '../auth'
 import { bindCredential, connectionsDb } from '../connections'
+import { keyedProviders } from '../../../features/projects/llm-provider-labels'
 import { isLlmProviderEnabled } from '../llm'
 import { pipelinesDb } from '../pipeline-store'
+import { bindForProvider, projectLlmDto } from '../project-llm'
 import { type Channel, emptyState, gitSettings, type LlmSettings, type Member, type Project, projectsDb, type ReleaseVersion, type State, type StoredChannel, type StoredMember, type StoredProject, type Summary } from './store'
 
 /** FR-436: release versions, project seeds and the project, member, LLM, channel and state DTOs. */
@@ -107,7 +109,7 @@ export function seedProject(
     createdAt: now,
     updatedAt: now,
     git: gitSettings(),
-    llm: { provider: 'anthropic', defaultModel: 'claude-opus-5-5', modelsByAgent: {}, hasApiKey: false, binding: null },
+    llm: { provider: 'anthropic', defaultModel: 'claude-opus-5-5', modelsByAgent: {}, agents: {}, hasApiKey: false, binding: null },
     channels: [],
     state: emptyState(),
     gates: [],
@@ -249,15 +251,11 @@ export function toMember(m: StoredMember): Member {
 /** FR-79: a provider is configured for a project by an allowed system key or a bound connection of that provider. */
 export function llmDto(project: StoredProject, canBind: boolean): LlmSettings {
   const binding = project.llm.binding
-  return {
-    ...project.llm,
-    hasApiKey: binding !== null,
-    canBind,
-    // FR-157: only providers enabled on this server are listed.
-    providers: projectsDb.providers
-      .filter((p) => isLlmProviderEnabled(p.provider))
-      .map((p) => ({ ...p, configured: p.configured || binding?.provider === p.provider })),
-  }
+  // FR-157: only providers enabled on this server are listed. FR-607: agents, agentKeys and connections (project-llm).
+  const providers = projectsDb.providers
+    .filter((p) => isLlmProviderEnabled(p.provider))
+    .map((p) => ({ ...p, configured: p.configured || binding?.provider === p.provider }))
+  return projectLlmDto(project, canBind, providers)
 }
 
 /**
@@ -268,16 +266,25 @@ export function applyCreateLlm(project: StoredProject, llm: Schemas['CreateProje
   project.llm.provider = llm.provider
   project.llm.defaultModel = llm.defaultModel.trim()
   project.llm.modelsByAgent = llm.modelsByAgent ?? {}
+  // FR-606, FR-607: only the agents given a provider and model of their own; the rest follow the default.
+  project.llm.agents = llm.agents ?? {}
   project.llm.binding = null
   const credential = llm.credentialId
     ? connectionsDb.credentials.find((c) => c.id === llm.credentialId)
-    : llm.provider === 'anthropic' || llm.provider === 'openai'
+    : keyedProviders.some((k) => k === llm.provider)
       ? connectionsDb.credentials.find((c) => c.userId === userId && c.provider === llm.provider)
       : undefined
   if (credential) {
     bindCredential(project, credential)
   }
   project.llm.hasApiKey = credential !== undefined
+  // An agent's other provider is bound to the caller's newest valid connection for it (FR-607).
+  for (const choice of Object.values(project.llm.agents)) {
+    const own = connectionsDb.credentials.find((c) => c.userId === userId && c.provider === choice.provider && c.status !== 'invalid')
+    if (choice.provider !== project.llm.provider && own) {
+      bindForProvider(project, own)
+    }
+  }
 }
 
 const urlIsSecret = (type: Channel['type']) => type === 'slack' || type === 'teams'

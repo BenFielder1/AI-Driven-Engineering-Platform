@@ -1,5 +1,6 @@
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Projects;
+using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 
 namespace Tevrin.UnitTests.Projects;
@@ -165,6 +166,42 @@ public class LlmProviderRulesTests
     }
 
     [Fact]
-    public void FR159_Preference_order_is_anthropic_openai_ollama_fake() =>
-        Assert.Equal(All, LlmProviderRules.PreferenceOrder);
+    public void FR159_FR598_Preference_order_is_the_hosted_providers_but_OpenRouter_then_ollama_and_fake() =>
+        Assert.Equal(
+            [LlmProvider.Anthropic, LlmProvider.Openai, LlmProvider.Gemini, LlmProvider.Xai, LlmProvider.Mistral, LlmProvider.Ollama, LlmProvider.Fake],
+            LlmProviderRules.PreferenceOrder);
+
+    [Fact]
+    public void FR159_FR598_a_user_with_only_an_OpenRouter_connection_gets_a_provider_with_a_default_model()
+    {
+        var availability = Availability([LlmProvider.Openrouter, LlmProvider.Ollama], connections: [LlmProvider.Openrouter]);
+
+        // OpenRouter has no default model (§4.133): it is never the default, even when configured; Ollama is next.
+        var result = ProjectSettingsRules.DefaultForNewProject(LlmProvider.Openrouter, availability, p => p != LlmProvider.Openrouter);
+
+        Assert.Equal(LlmProvider.Ollama, result.Value);
+    }
+
+    [Fact]
+    public void FR159_FR598_a_defaulted_provider_without_a_default_model_is_LLM_PROVIDER_UNAVAILABLE()
+    {
+        var blank = ProjectSettingsRules.DefaultedLlm(Result.Success(LlmProvider.Openrouter), _ => "");
+        var ok = ProjectSettingsRules.DefaultedLlm(Result.Success(LlmProvider.Gemini), _ => "gemini-4-carbon");
+
+        Assert.Equal(ErrorCodes.LlmProviderUnavailable, blank.Error?.Code);
+        Assert.Equal((LlmProvider.Gemini, "gemini-4-carbon"), ok.Value);
+    }
+
+    [Fact]
+    public void FR159_FR598_nothing_usable_with_a_default_model_is_LLM_PROVIDER_UNAVAILABLE()
+    {
+        var availability = new Dictionary<LlmProvider, LlmProviderAvailability?>
+        {
+            [LlmProvider.Openrouter] = new(true, LlmProviderReason.OwnConnection),
+        };
+
+        var result = ProjectSettingsRules.DefaultForNewProject(LlmProvider.Anthropic, availability, p => p != LlmProvider.Openrouter);
+
+        Assert.Equal(ErrorCodes.LlmProviderUnavailable, result.Error?.Code);
+    }
 }

@@ -289,19 +289,22 @@ public static partial class ProjectSettingsRules
 
     /// <summary>
     /// §4.24 (amends FR-5): the provider for a new project created by a user: the configured <c>DefaultProvider</c> if it's
-    /// enabled and usable by that user; otherwise the first enabled usable provider in the order Anthropic, OpenAI, Ollama,
-    /// Fake (<see cref="LlmProviderRules.PreferenceOrder"/>); otherwise <c>LLM_PROVIDER_UNAVAILABLE</c>. A disabled provider
-    /// is never chosen.
+    /// enabled and usable by that user; otherwise the first enabled usable provider in the order Anthropic, OpenAI, Gemini,
+    /// xAI, Mistral, Ollama, Fake (<see cref="LlmProviderRules.PreferenceOrder"/>); otherwise <c>LLM_PROVIDER_UNAVAILABLE</c>.
+    /// A disabled provider is never chosen, and neither is one without a default model (FR-598: OpenRouter, §4.133).
     /// </summary>
     /// <param name="configuredDefault"><c>Llm:DefaultProvider</c>.</param>
     /// <param name="availability">Each provider's <see cref="LlmProviderRules.Available"/> result for the user (missing or
     /// <c>null</c>: disabled).</param>
+    /// <param name="hasDefaultModel">Whether a provider has a default model (<c>null</c>: every provider has one).</param>
     public static Result<LlmProvider> DefaultForNewProject(
         LlmProvider configuredDefault,
-        IReadOnlyDictionary<LlmProvider, LlmProviderAvailability?> availability)
+        IReadOnlyDictionary<LlmProvider, LlmProviderAvailability?> availability,
+        Func<LlmProvider, bool>? hasDefaultModel = null)
     {
         ArgumentNullException.ThrowIfNull(availability);
-        bool Usable(LlmProvider provider) => availability.TryGetValue(provider, out var a) && a is { Usable: true };
+        bool Usable(LlmProvider provider) =>
+            availability.TryGetValue(provider, out var a) && a is { Usable: true } && (hasDefaultModel?.Invoke(provider) ?? true);
         if (Usable(configuredDefault))
         {
             return Result.Success(configuredDefault);
@@ -315,10 +318,32 @@ public static partial class ProjectSettingsRules
             }
         }
 
-        return Result.Failure<LlmProvider>(new DomainError(
-            ErrorCodes.LlmProviderUnavailable,
-            "No AI provider is available to you on this server. Add a connection under Account → Connections."));
+        return Result.Failure<LlmProvider>(NoProviderAvailable);
     }
+
+    /// <summary>
+    /// FR-159, FR-598: a new project's defaulted provider (<see cref="DefaultForNewProject"/>) and its default model, checked
+    /// like a chosen one (<see cref="ValidateLlm"/>). A provider without a default model (OpenRouter, §4.133) is never the
+    /// default, so a failing check means no usable provider: <c>LLM_PROVIDER_UNAVAILABLE</c>, as with no connection.
+    /// </summary>
+    public static Result<(LlmProvider Provider, string Model)> DefaultedLlm(Result<LlmProvider> chosen, Func<LlmProvider, string> defaultModel)
+    {
+        ArgumentNullException.ThrowIfNull(chosen);
+        ArgumentNullException.ThrowIfNull(defaultModel);
+        if (chosen.IsFailure)
+        {
+            return Result.Failure<(LlmProvider, string)>(chosen.Error!);
+        }
+
+        var model = defaultModel(chosen.Value);
+        return ValidateLlm(chosen.Value, model, null, hasSystemKey: true, hasBindingAfter: true, providerChanged: false).IsSuccess
+            ? Result.Success((chosen.Value, model))
+            : Result.Failure<(LlmProvider, string)>(NoProviderAvailable);
+    }
+
+    private static readonly DomainError NoProviderAvailable = new(
+        ErrorCodes.LlmProviderUnavailable,
+        "No AI provider is available to you on this server. Add a connection under Account → Connections.");
 
     /// <summary>
     /// NFR-SEC: a provider API key is sent as an HTTP header, so it may not contain whitespace or control characters

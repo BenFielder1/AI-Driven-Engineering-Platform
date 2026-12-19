@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import type { Schemas } from '../../api/client'
 import { antiforgeryFailure, authDb, currentUser, nextId, unauthenticated } from './auth'
 import { problem } from './problem'
+import { mockUsage } from './usage'
 
 type AdminEvent = Schemas['AdminEventDto']
 type AdminRun = Schemas['AdminAgentRunDto']
@@ -102,8 +103,14 @@ export function seedAdminRun(overrides: Partial<AdminRun> & Pick<AdminRun, 'proj
     error: null,
     createdAt,
     completedAt: createdAt,
+    costUnknown: false,
     ...overrides,
   }
+  // FR-605: a finished run's usage unless the test gives its own; `costUnknown` follows a null `usage.cost` (FR-602).
+  if (overrides.usage === undefined) {
+    run.usage = run.completedAt ? mockUsage(run.inputTokens, run.outputTokens, run.costUnknown ? null : run.costEstimate) : null
+  }
+  run.costUnknown = run.usage ? run.usage.cost === null : run.costUnknown
   adminDb.runs.push(run)
   return run
 }

@@ -1,0 +1,58 @@
+{
+  "models": [
+    {
+      "name": "models/gemini-4-carbon",
+      "version": "4.0",
+      "displayName": "Gemini 4 Carbon",
+      "inputTokenLimit": 1048576,
+      "outputTokenLimit": 65536,
+      "supportedGenerationMethods": [
+        "generateContent",
+        "countTokens",
+        "createCachedContent"
+      ]
+    },
+    {
+      "name": "models/gemini-embedding-3",
+      "version": "3",
+      "displayName": "Gemini Embedding 3",
+      "inputTokenLimit": 8192,
+      "outputTokenLimit": 1,
+      "supportedGenerationMethods": [
+        "embedContent"
+      ]
+    },
+    {
+      "name": "models/gemini-3.8-flash",
+      "version": "3.8",
+      "displayName": "Gemini 3.8 Flash",
+      "inputTokenLimit": 1048576,
+      "outputTokenLimit": 65536,
+      "supportedGenerationMethods": [
+        "generateContent",
+        "countTokens"
+      ]
+    },
+    {
+      "name": "models/gemini-4-carbon-image",
+      "version": "4.0",
+      "displayName": "Gemini 4 Carbon Image",
+      "inputTokenLimit": 65536,
+      "outputTokenLimit": 32768,
+      "supportedGenerationMethods": [
+        "generateContent",
+        "countTokens"
+      ]
+    },
+    {
+      "name": "models/gemini-4-neon-tts",
+      "version": "4.0",
+      "displayName": "Gemini 4 Neon TTS",
+      "inputTokenLimit": 8192,
+      "outputTokenLimit": 16384,
+      "supportedGenerationMethods": [
+        "generateContent"
+      ]
+    }
+  ]
+}

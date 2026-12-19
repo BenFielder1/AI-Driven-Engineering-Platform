@@ -257,8 +257,9 @@ describe('FR-560 proof strip', () => {
     const group = integrations.integrationGroups.find((g) => g.id === 'llm-providers')
     const usable = (group?.items ?? []).filter((i) => i.name !== 'Fake provider')
 
-    expect(usable.map((i) => i.name)).toEqual(['Anthropic', 'OpenAI'])
-    expect(texts).toContain(`${String(usable.length)} LLM providers`)
+    // FR-598: the six hosted providers.
+    expect(usable.map((i) => i.name)).toEqual(['Anthropic', 'OpenAI', 'Google Gemini', 'xAI Grok', 'Mistral', 'OpenRouter'])
+    expect(texts).toContain('6 LLM providers')
   })
 
   it('FR560_fixed_facts: the sample run and free-in-preview facts link to /demo and /pricing, and nothing else is claimed', () => {

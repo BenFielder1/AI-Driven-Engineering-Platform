@@ -266,7 +266,9 @@ test('S8_FR159: the AI model section chooses the Fake provider and fake-1, and t
   const fake = section.getByRole('radio', { name: 'Fake (testing)', exact: true })
   await fake.check()
   await expect(fake).toHaveAccessibleDescription('No key needed.')
-  await model.selectOption('fake-1')
+  // FR-603: the model picker is a searchable combobox; choose Fake's model from its list.
+  await model.fill('fake')
+  await section.getByRole('option', { name: /^Fake \(offline\)/ }).click()
   await expect(model).toHaveValue('fake-1')
 
   await page.getByRole('button', { name: 'Next', exact: true }).click()

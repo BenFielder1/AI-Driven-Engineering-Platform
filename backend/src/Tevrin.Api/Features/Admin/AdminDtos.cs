@@ -32,6 +32,8 @@ public sealed record AdminEventDto(
 /// One agent run in the cross-project admin run log (FR-23, FR-51): the project, agent, phase, step, provider, model,
 /// prompt template version, status, provider attempts, token counts, estimated cost in USD, duration and error. Input
 /// artifacts, feedback and output are on the project's run detail (<c>GET /api/projects/{id}/runs/{runId}</c>).
+/// <c>costEstimate</c> is 0 when the cost is unknown; FR-605 (1.1.0): see <c>usage.cost</c> (<c>null</c>: cost unknown) and
+/// <c>costUnknown</c>. <c>usage</c> splits the input tokens into uncached, cached and written, with the cached share.
 /// </summary>
 public sealed record AdminAgentRunDto(
     Guid Id,
@@ -51,7 +53,9 @@ public sealed record AdminAgentRunDto(
     long DurationMs,
     string? Error,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    bool CostUnknown = false,
+    Tevrin.Engine.Api.AgentRunUsageDto? Usage = null);
 
 /// <summary>
 /// A dead-lettered job (FR-51, §4.9): its type, project, status (<c>dead</c>, or <c>retried</c> once an Admin retried

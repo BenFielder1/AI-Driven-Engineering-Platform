@@ -13,8 +13,8 @@ public sealed class LlmCredential
 
     public Guid UserId { get; set; }
 
-    /// <summary>Only providers that need a key: <see cref="LlmProvider.Anthropic"/> or <see cref="LlmProvider.Openai"/>
-    /// (a check constraint enforces it).</summary>
+    /// <summary>Only providers that need a key (the hosted ones, <c>LlmProviderKeys.Required</c>; a check constraint
+    /// enforces it).</summary>
     public LlmProvider Provider { get; set; }
 
     public string Label { get; set; } = string.Empty;

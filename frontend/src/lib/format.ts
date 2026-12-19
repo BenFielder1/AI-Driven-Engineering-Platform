@@ -15,8 +15,26 @@ const costFormat = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 4,
 })
-/** Estimated USD cost of a run (D15: an estimate from configured prices; unpriced models cost $0.00). */
+/**
+ * USD cost of a run (D15: an estimate from the catalog's prices). FR-602: a model with no price has no cost: show
+ * "Cost unknown" (`usageCostText` in src/components/shared/run-usage.tsx), never $0.00.
+ */
 export const formatCost = (usd: number) => costFormat.format(usd)
+
+const percentFormat = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
+/**
+ * FR-605: a share from 0 to 1 as a percentage ("76.9%"). 100% and 0% only when exactly all or none: a share that would
+ * round to them reads ">99.9%" or "<0.1%".
+ */
+export function formatPercent(share: number): string {
+  if (share > 0 && share < 0.0005) {
+    return '<0.1%'
+  }
+  if (share < 1 && share >= 0.9995) {
+    return '>99.9%'
+  }
+  return percentFormat.format(share)
+}
 
 const dateTimeFormats = new Map<string, Intl.DateTimeFormat>()
 

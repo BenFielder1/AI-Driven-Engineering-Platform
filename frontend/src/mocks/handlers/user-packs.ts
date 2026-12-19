@@ -5,6 +5,7 @@ import { minimumTier, secretNamesIn, tierAllowed, toolMethods, urlProblem } from
 import { antiforgeryFailure } from './auth'
 import { intakeDefinition } from './engine-run-control'
 import { problem } from './problem'
+import { agentLlm } from './project-llm'
 import { access, record, type Access } from './projects'
 import { compiles, packReadiness, pipelineDiagnostics, pipelineNames, validateHandler } from './user-pack-canvas'
 import { checkRuleBody, readRuleFile, ruleDiagnostics, rulesBlockingRun, rulesReadiness } from './user-pack-rule-model'
@@ -142,7 +143,9 @@ function toComponent(kind: Kind, key: string, body: Record<string, unknown>, pre
         prompt,
         // FR-453: a changed prompt raises the prompt version by one.
         promptVersion: old ? (old.prompt === prompt ? old.promptVersion : old.promptVersion + 1) : 1,
-        model: typeof body.model === 'string' && body.model !== '' ? body.model : null,
+        // FR-609: `llm` is the agent's provider and model (null: the project default); the free-text model is
+        // deprecated and kept only when no `llm` is sent.
+        ...agentLlm(body, old),
         tools: Array.isArray(body.tools) ? (body.tools as string[]) : [],
         usedBy: [],
         version,
@@ -403,7 +406,7 @@ function readUpload({ name, text }: Upload): MockZip {
       return { problems: [{ path: name, message: "An agent file starts with front matter between '---' lines (title, description, model, tools), then the prompt." }] }
     }
     const title = /title:\s*(.+)/.exec(front[1] ?? '')?.[1]?.trim() ?? key
-    return { agents: [{ key, title, description: '', prompt: front[2] ?? '', promptVersion: 1, model: null, tools: [], usedBy: [], version: nextVersion() }] }
+    return { agents: [{ key, title, description: '', prompt: front[2] ?? '', promptVersion: 1, model: null, tools: [], usedBy: [], version: nextVersion(), llm: null, llmWarning: null }] }
   }
   if (name.endsWith('.tool.json')) {
     try {

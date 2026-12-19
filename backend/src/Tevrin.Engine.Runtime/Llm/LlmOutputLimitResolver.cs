@@ -11,8 +11,9 @@ namespace Tevrin.Engine.Runtime.Llm;
 public interface ILlmOutputLimits
 {
     /// <summary>
-    /// <see cref="LlmOutputLimits.Resolve"/> over the provider's catalog, the discovered limit of an unlisted Anthropic model
-    /// (looked up with <paramref name="apiKey"/>, cached; a failure is ignored), <c>Llm:MaxOutputTokensCeiling</c> and
+    /// <see cref="LlmOutputLimits.Resolve"/> over the provider's catalog, the discovered limit of a model whose limit the
+    /// catalog doesn't state (Anthropic <c>GET /v1/models/{id}</c>; Gemini and OpenRouter from their models list; looked up
+    /// with <paramref name="apiKey"/>, cached; a failure is ignored), <c>Llm:MaxOutputTokensCeiling</c> and
     /// <c>Llm:MaxOutputTokens</c>.
     /// </summary>
     Task<int> ResolveAsync(LlmProvider provider, string model, string? apiKey, CancellationToken cancellationToken);
@@ -30,7 +31,13 @@ public interface IAnthropicModelInfo
     Task<int?> MaxOutputTokensAsync(string model, string apiKey, CancellationToken cancellationToken);
 }
 
-public sealed class LlmOutputLimitResolver(ILlmCatalog catalog, IAnthropicModelInfo anthropic, IOptions<LlmOptions> options) : ILlmOutputLimits
+public sealed partial class LlmOutputLimitResolver(
+    ILlmCatalog catalog,
+    IAnthropicModelInfo anthropic,
+    ILlmModelLister lister,
+    ListedModelLimitCache listed,
+    IOptions<LlmOptions> options,
+    ILogger<LlmOutputLimitResolver> logger) : ILlmOutputLimits
 {
     public async Task<int> ResolveAsync(LlmProvider provider, string model, string? apiKey, CancellationToken cancellationToken)
     {
@@ -39,11 +46,72 @@ public sealed class LlmOutputLimitResolver(ILlmCatalog catalog, IAnthropicModelI
         int? discovered = null;
         if (LlmOutputLimits.NeedsDiscovery(provider, model, models) && !string.IsNullOrWhiteSpace(apiKey))
         {
-            discovered = await anthropic.MaxOutputTokensAsync(model.Trim(), apiKey.Trim(), cancellationToken);
+            discovered = provider == LlmProvider.Anthropic
+                ? await anthropic.MaxOutputTokensAsync(model.Trim(), apiKey.Trim(), cancellationToken)
+                : await ListedAsync(provider, model.Trim(), apiKey.Trim(), cancellationToken);
         }
 
         var settings = options.Value;
         return LlmOutputLimits.Resolve(provider, model, models, discovered, settings.MaxOutputTokensCeiling, settings.MaxOutputTokens);
+    }
+
+    /// <summary>§4.133: the model's maximum output from the provider's models list (Gemini, OpenRouter), kept 24 hours; a
+    /// failed listing is ignored and not kept.</summary>
+    private async Task<int?> ListedAsync(LlmProvider provider, string model, string apiKey, CancellationToken cancellationToken)
+    {
+        if (listed.TryGet(provider, model, out var cached))
+        {
+            return cached;
+        }
+
+        try
+        {
+            var models = await lister.ListAsync(provider, apiKey, cancellationToken);
+            listed.Set(provider, models);
+            return listed.TryGet(provider, model, out var found) ? found : null;
+        }
+        catch (LlmProviderException ex)
+        {
+            LogListFailed(logger, provider, model, ex.StatusCode);
+            return null;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Listing {Provider} models for the output limit of {Model} failed (status {StatusCode}); using the fallback output limit")]
+    private static partial void LogListFailed(ILogger logger, LlmProvider provider, string model, int? statusCode);
+}
+
+/// <summary>§4.133, FR-160: the maximum output the Gemini and OpenRouter models lists give, kept 24 hours per provider and
+/// model id (process-wide). A model the list gives no limit for isn't kept.</summary>
+public sealed class ListedModelLimitCache(TimeProvider time)
+{
+    public static readonly TimeSpan Lifetime = TimeSpan.FromHours(24);
+
+    private readonly ConcurrentDictionary<(LlmProvider Provider, string Model), (int MaxTokens, DateTimeOffset ExpiresAt)> _entries = new();
+
+    public bool TryGet(LlmProvider provider, string model, out int maxTokens)
+    {
+        if (_entries.TryGetValue((provider, model.ToLowerInvariant()), out var entry) && entry.ExpiresAt > time.GetUtcNow())
+        {
+            maxTokens = entry.MaxTokens;
+            return true;
+        }
+
+        maxTokens = 0;
+        return false;
+    }
+
+    public void Set(LlmProvider provider, IEnumerable<Tevrin.Engine.Domain.Llm.ProviderListedModel> models)
+    {
+        ArgumentNullException.ThrowIfNull(models);
+        var expiresAt = time.GetUtcNow() + Lifetime;
+        foreach (var model in models)
+        {
+            if (model.MaxOutputTokens is > 0 and var maxTokens)
+            {
+                _entries[(provider, model.Id.ToLowerInvariant())] = (maxTokens, expiresAt);
+            }
+        }
     }
 }
 

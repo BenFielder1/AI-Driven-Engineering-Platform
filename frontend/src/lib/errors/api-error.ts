@@ -21,9 +21,20 @@ export interface StackViolation {
   reason: string;
 }
 
+/**
+ * FR-610: an agent a PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE refusal names (ProblemDetails `agents`): its key, the
+ * provider's wire value (no usable connection) and the model (retired) it would run on.
+ */
+export interface RefusedAgent {
+  agent: string;
+  provider: string;
+  model: string;
+}
+
 interface ProblemBody {
   title?: string | null;
   violations?: unknown;
+  agents?: unknown;
   errorCode?: string;
   reason?: string;
   installUrl?: string;
@@ -53,6 +64,8 @@ export class ApiError extends Error {
   readonly unverifiableScopes: readonly string[];
   /** ProblemDetails `platform` (PLATFORM_* codes, FR-144): the platform id that fills `{platform}` in the copy. */
   readonly platform: string | null;
+  /** ProblemDetails `agents` (PROVIDER_NOT_CONFIGURED, MODEL_UNAVAILABLE, FR-610): the agents the refusal names. */
+  readonly agents: readonly RefusedAgent[];
 
   constructor(init: {
     status: number;
@@ -67,6 +80,7 @@ export class ApiError extends Error {
     violations?: readonly StackViolation[];
     unverifiableScopes?: readonly string[];
     platform?: string | null;
+    agents?: readonly RefusedAgent[];
   }) {
     super(init.title ?? `Request failed with HTTP ${String(init.status)}`);
     this.name = "ApiError";
@@ -81,6 +95,7 @@ export class ApiError extends Error {
     this.violations = init.violations ?? [];
     this.unverifiableScopes = init.unverifiableScopes ?? [];
     this.platform = init.platform ?? null;
+    this.agents = init.agents ?? [];
   }
 }
 
@@ -113,6 +128,7 @@ export function toApiError(error: unknown, response: Response): ApiError {
       ? body.unverifiableScopes.filter((d): d is string => typeof d === "string")
       : [],
     platform: typeof body.platform === "string" ? body.platform : null,
+    agents: parseAgents(body.agents),
   });
 }
 
@@ -126,6 +142,18 @@ function isViolation(value: unknown): value is StackViolation {
 
 function parseViolations(value: unknown): StackViolation[] {
   return Array.isArray(value) ? value.filter(isViolation) : [];
+}
+
+function isRefusedAgent(value: unknown): value is RefusedAgent {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const v = value as Record<string, unknown>;
+  return ["agent", "provider", "model"].every((k) => typeof v[k] === "string");
+}
+
+function parseAgents(value: unknown): RefusedAgent[] {
+  return Array.isArray(value) ? value.filter(isRefusedAgent) : [];
 }
 
 /** The value of a `key: value` entry in ProblemDetails `details` (e.g. `latestVersion: 5`), if present. */

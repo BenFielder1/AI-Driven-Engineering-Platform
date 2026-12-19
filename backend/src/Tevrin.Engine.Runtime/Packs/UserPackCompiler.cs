@@ -163,7 +163,7 @@ public static class UserPackCompiler
     private static PipelineDefinition Prepared(UserPackContent content, PipelineDefinition parsed)
     {
         var models = content.Agents.GroupBy(a => a.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Model, StringComparer.Ordinal);
-        return UserPackAgents.WithAgentModels(UserPackAgents.WithBindingJobTypes(parsed), models);
+        return UserPackAgents.WithAgentChoices(UserPackAgents.WithAgentModels(UserPackAgents.WithBindingJobTypes(parsed), models), content.Agents);
     }
 
     private static (PipelineDefinition? Definition, IReadOnlyList<UserPackDiagnostic> Diagnostics) CompileOne(
@@ -179,11 +179,13 @@ public static class UserPackCompiler
             }
 
             var canvas = CanvasCompiler.Compile(pipeline.Canvas, content, scope.PipelineId, pipeline.Title);
-            if (canvas.Definition is not { } compiled)
+            if (canvas.Definition is not { } canvasDefinition)
             {
                 return (null, [.. canvas.Diagnostics.Select(d => new UserPackDiagnostic(pipeline.Key, d.Code, d.Path, d.Message) { NodeId = d.NodeId, EdgeId = d.EdgeId })]);
             }
 
+            // FR-609: validator, veto and branch agents follow their own agent's provider choice.
+            var compiled = UserPackAgents.WithAgentChoices(canvasDefinition, content.Agents);
             var canvasErrors = Check(compiled, catalog, scope, []);
             return (compiled, [.. canvasErrors.Select(e => Of(e, canvas.NodeOf(e.Path)))]);
         }

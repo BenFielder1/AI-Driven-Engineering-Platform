@@ -3,7 +3,9 @@ import { http, HttpResponse } from 'msw'
 import type { Schemas } from '../../api/client'
 import { antiforgeryFailure, authDb, currentUser, nextId, unauthenticated } from './auth'
 import { isLlmProviderEnabled, llmProviderUnavailable } from './llm'
+import { keyedProviders } from '../../features/projects/llm-provider-labels'
 import { problem } from './problem'
+import { applyAgentLlm, unbindOther } from './project-llm'
 import { access, forbidden, llmDto, ownerMutation, projectsDb, record, type StoredProject } from './projects'
 
 type Credential = Schemas['LlmCredentialDto']
@@ -77,7 +79,7 @@ function toDto(c: StoredCredential): Credential {
     lastValidatedAt: c.lastValidatedAt,
     createdAt: c.createdAt,
     boundProjects: projectsDb.projects
-      .filter((p) => p.llm.binding?.credentialId === c.id)
+      .filter((p) => p.llm.binding?.credentialId === c.id || Object.values(p.llm.otherBindings ?? {}).some((b) => b.credentialId === c.id))
       .map((p) => ({ id: p.id, name: p.name })),
   }
 }
@@ -87,6 +89,11 @@ function syncBindings(c: StoredCredential) {
   for (const p of projectsDb.projects) {
     if (p.llm.binding?.credentialId === c.id) {
       p.llm.binding = { ...p.llm.binding, label: c.label, status: c.status }
+    }
+    for (const [provider, b] of Object.entries(p.llm.otherBindings ?? {})) {
+      if (b.credentialId === c.id) {
+        p.llm.otherBindings = { ...p.llm.otherBindings, [provider]: { ...b, label: c.label, status: c.status } }
+      }
     }
   }
 }
@@ -127,7 +134,7 @@ export const connectionHandlers = [
     }
     const body = (await record(request)) as Schemas['CreateLlmCredentialRequest']
     const errors: Record<string, string[]> = {}
-    if (body.provider !== 'anthropic' && body.provider !== 'openai') {
+    if (!keyedProviders.some((k) => k === body.provider)) {
       errors.provider = [`provider: ${body.provider} needs no key; it is always available.`]
     }
     if (!body.label.trim()) {
@@ -190,6 +197,7 @@ export const connectionHandlers = [
       if (p.llm.binding?.credentialId === c.id) {
         p.llm.binding = null
       }
+      p.llm.otherBindings = Object.fromEntries(Object.entries(p.llm.otherBindings ?? {}).filter(([, b]) => b.credentialId !== c.id))
     }
     connectionsDb.credentials = connectionsDb.credentials.filter((x) => x !== c)
     return new HttpResponse(null, { status: 204 })
@@ -264,13 +272,24 @@ export const connectionHandlers = [
         boundBy: { id: c.userId, name: user?.name ?? 'Unknown' },
       }
     } else if (body.credentialId === undefined && binding && binding.provider !== provider) {
-      // Changing the provider without a credentialId drops a binding of the old provider.
-      binding = null
+      // Changing the provider without a credentialId drops a binding of the old provider, unless an agent still uses
+      // it (it stays bound for them, FR-607); a connection already bound for the new provider is taken over.
+      const agentsAfter = body.agents ?? llm.agents
+      if (Object.values(agentsAfter).some((c) => c.provider === binding?.provider)) {
+        llm.otherBindings = { ...llm.otherBindings, [binding.provider]: binding }
+      }
+      binding = llm.otherBindings?.[provider] ?? null
+      unbindOther(a.project, provider)
     }
     llm.provider = provider
     llm.defaultModel = body.defaultModel ?? llm.defaultModel
     llm.modelsByAgent = body.modelsByAgent ?? llm.modelsByAgent
     llm.binding = binding
+    // FR-607: the other providers' connections and the agents' own choices (409 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE).
+    const refused = applyAgentLlm(a.project, body, a.userId)
+    if (refused) {
+      return refused
+    }
     return HttpResponse.json<LlmSettings>(llmDto(a.project, a.level === 'owner'))
   }),
 

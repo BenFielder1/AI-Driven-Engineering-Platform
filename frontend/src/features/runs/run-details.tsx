@@ -11,6 +11,7 @@ import {
   llmProviderLabels,
   phaseLabels,
 } from '../projects/labels'
+import { usageRows } from '../../components/shared/run-usage'
 import { formatCost, formatDuration, formatNumber } from '../../lib/format'
 import { checkpointLabel, useReleaseVersionNames } from '../versions/version-label'
 import { legacyPresetLabel, specialistText } from '../stack/legacy-preset'
@@ -72,10 +73,21 @@ function RunFields({ projectId, run }: { projectId: string; run: AgentRun }) {
         <Row term="Credential">{run.credentialLabel ?? 'Not recorded'}</Row>
         <Row term="Attempts">{run.attempts}</Row>
         <Row term="Repository tool calls">{formatNumber(run.toolCallCount)}</Row>
-        <Row term="Input tokens">{unfinished ? 'Not known yet' : formatNumber(run.inputTokens)}</Row>
-        <Row term="Output tokens">{unfinished ? 'Not known yet' : formatNumber(run.outputTokens)}</Row>
-        <Row term="Total tokens">{unfinished ? 'Not known yet' : formatNumber(run.inputTokens + run.outputTokens)}</Row>
-        <Row term="Estimated cost">{unfinished ? 'Not known yet' : formatCost(run.costEstimate)}</Row>
+        {!unfinished && run.usage ? (
+          // FR-605: the input split (uncached, cached, written), the cached share and the cost (FR-602: "Cost unknown").
+          usageRows(run.usage).map((row) => (
+            <Row key={row.term} term={row.term}>
+              {row.value}
+            </Row>
+          ))
+        ) : (
+          <>
+            <Row term="Input tokens">{unfinished ? 'Not known yet' : formatNumber(run.inputTokens)}</Row>
+            <Row term="Output tokens">{unfinished ? 'Not known yet' : formatNumber(run.outputTokens)}</Row>
+            <Row term="Total tokens">{unfinished ? 'Not known yet' : formatNumber(run.inputTokens + run.outputTokens)}</Row>
+            <Row term="Estimated cost">{unfinished ? 'Not known yet' : formatCost(run.costEstimate)}</Row>
+          </>
+        )}
         <Row term="Duration">{unfinished ? 'Running…' : formatDuration(run.durationMs)}</Row>
         <Row term="Started">
           <DateTime iso={run.createdAt} />

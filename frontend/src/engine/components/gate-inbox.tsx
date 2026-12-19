@@ -6,6 +6,7 @@ import { SelectField } from '../../components/ui/select-field'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { useGateInbox } from '../api/gate-hooks'
 import { usePipelines } from '../api/hooks'
+import { refusalProject } from '../../components/shared/llm-refusal'
 import type { GateInboxItem, PipelineDefinition } from '../api/types'
 import { GateDecision, type GateDecisionCopy } from './gate-decision'
 import { useGateCardFromHash } from './gate-anchor'
@@ -128,6 +129,7 @@ export function GateInbox({ links, decisionCopy, cannotDecideNote, onDecided }: 
           choice={open.choice}
           definition={open.definition}
           gateLabel={gateTitle(open.item, open.definition)}
+          projectKind={refusalProject(open.item.gate.projectId, open.item.projectKind).kind}
           copy={decisionCopy?.(open.item)}
           fallbackFocusRef={listRef}
           onClose={() => {

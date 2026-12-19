@@ -18,6 +18,8 @@ On a fresh install, Home shows a checklist: connect a Git host, add an AI provid
 
 An engine project uses the LLM set in its **Settings, LLM** tab. The deterministic **Fake** provider needs no key, and it is on by default in the dev loop (`Llm:Providers:Fake:Enabled`). Its answers are canned. It gives Markdown answers, and Fake doesn't know the official packs. So use Fake with your own pack (step 3), and use a real provider for an official pack (step 4). Add a key under **Settings, Connections**: see [LLM providers](../guides/llm-providers.md).
 
+**A model per agent (1.1.0, FR-606–FR-608).** The default provider and model are what every agent uses unless it names its own. In a Build project, an Owner can set each agent to **Use project default** or to a provider and model of its own under **Settings, LLM → Model per agent** (also in the new-project wizard's advanced section); build fix uses code review's choice. Only providers you have a valid key for are offered, and the project binds one connection per provider its agents use. In an engine project, each pack agent's LLM is set in the pack's agent editor, and **Settings, LLM** binds the default and a connection for each other provider those agents use. If an agent's provider has no usable connection or its model isn't available, the start (or gate decision) is refused, and nothing runs. The message names each agent and links to the fix.
+
 ## 3. A first engine project, blank on the canvas (works on Fake)
 
 This path reaches a completed run with no key, because every artefact is Markdown.

@@ -1,5 +1,6 @@
 import { useState, type RefObject } from 'react'
 
+import { LlmRefusal, useLlmRefusal } from '../../components/shared/llm-refusal'
 import { ErrorSummary, type SummaryError } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
 import { ModalDialog } from '../../components/ui/modal-dialog'
@@ -23,13 +24,16 @@ export interface SubmitInputDialogProps {
   /** The dialog's title and submit label (FR-389: the awaited input's title, else "Submit input"). */
   title?: string
   fallbackFocusRef?: RefObject<HTMLElement | null>
+  /** FR-610: the run's project kind, for a refusal's links (default `engine`). */
+  projectKind?: 'build' | 'engine' | 'other'
 }
 
 /**
  * FR-362 Submit input: a run waiting on input takes a version of one of its input artifacts, in the same editor as
  * Start run (FR-335). Errors use the shared copy (`submitPipelineInput`).
  */
-export function SubmitInputDialog({ run, inputs, artifacts, onClose, onSubmitted, title = 'Submit input', fallbackFocusRef }: SubmitInputDialogProps) {
+export function SubmitInputDialog({ run, inputs, artifacts, onClose, onSubmitted, title = 'Submit input', fallbackFocusRef, projectKind = 'engine' }: SubmitInputDialogProps) {
+  const llm = useLlmRefusal()
   const missing = inputs.find((a) => !artifacts?.some((r) => r.key === a.key && r.versions.length > 0))
   const [key, setKey] = useState((missing ?? inputs[0])?.key ?? '')
   const [summary, setSummary] = useState<SummaryError[]>([])
@@ -39,6 +43,7 @@ export function SubmitInputDialog({ run, inputs, artifacts, onClose, onSubmitted
 
   const onSubmit = async () => {
     setSummary([])
+    llm.clear()
     if (!artifact) {
       return
     }
@@ -54,7 +59,10 @@ export function SubmitInputDialog({ run, inputs, artifacts, onClose, onSubmitted
           onSubmitted(artifact.title)
         },
         onError: (error) => {
-          setSummary(runControlErrors(error, 'submitPipelineInput'))
+          // FR-610: the run continues with agents that may be refused for their LLM.
+          if (!llm.take(error)) {
+            setSummary(runControlErrors(error, 'submitPipelineInput'))
+          }
         },
       },
     )
@@ -79,6 +87,7 @@ export function SubmitInputDialog({ run, inputs, artifacts, onClose, onSubmitted
         className="flex flex-col gap-4"
       >
         <ErrorSummary title="We couldn't submit the input" errors={summary} />
+        <LlmRefusal error={llm.refusal} project={{ id: run.projectId, kind: projectKind }} title="We couldn't submit the input" />
         {inputs.length > 1 && (
           <SelectField
             label="Input"

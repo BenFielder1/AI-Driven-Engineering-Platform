@@ -62,11 +62,23 @@ public sealed class AgentRun
 
     public int Attempts { get; set; }
 
+    /// <summary>Every input token of the run's requests: uncached, read from the cache and written to it (FR-605: token
+    /// budgets count every token).</summary>
     public int InputTokens { get; set; }
+
+    /// <summary>FR-605 (M125): the input tokens read from the provider's prompt cache (part of <see cref="InputTokens"/>);
+    /// null on runs recorded before 1.1.0.</summary>
+    public int? CachedInputTokens { get; set; }
+
+    /// <summary>FR-605 (M125): the input tokens written to the provider's prompt cache (part of <see cref="InputTokens"/>);
+    /// null on runs recorded before 1.1.0.</summary>
+    public int? CacheWriteTokens { get; set; }
 
     public int OutputTokens { get; set; }
 
-    public decimal CostEstimate { get; set; }
+    /// <summary>FR-605, §4.134: the run's cost in USD; <c>null</c> when the model's price is unknown ("cost unknown",
+    /// FR-602, M125), never 0 for that.</summary>
+    public decimal? CostEstimate { get; set; } = 0m;
 
     public long DurationMs { get; set; }
 

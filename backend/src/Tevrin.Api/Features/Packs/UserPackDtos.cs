@@ -44,6 +44,10 @@ public sealed record UpdateUserPackRequest(string? Title, uint Version);
 /// FR-453: an agent. <c>promptVersion</c> goes up by one whenever the prompt text changes. <c>usedBy</c> is what uses it,
 /// the list a refused delete names (§4.103): the keys of the <c>yaml</c> pipelines whose stages bind it (by key or
 /// prompt), in key order, then the flows that arrange it as <c>flow &lt;key&gt;</c>, in key order.
+/// FR-609 (1.1.0): <c>llm</c> is the agent's LLM choice, part of the pack (<c>null</c>: the project default). A model saved
+/// before 1.1.0 without a provider is matched to one by the model catalog; one the catalog doesn't know is kept, shown in
+/// <c>model</c> with <c>llmWarning</c> and <c>llm</c> <c>null</c>, and runs on the project's provider as before.
+/// <c>model</c> is deprecated: read <c>llm</c>.
 /// </summary>
 public sealed record PackAgentDto(
     string Key,
@@ -54,13 +58,28 @@ public sealed record PackAgentDto(
     string? Model,
     IReadOnlyList<string> Tools,
     IReadOnlyList<string> UsedBy,
-    uint Version);
+    uint Version,
+    Projects.AgentLlmChoiceDto? Llm,
+    string? LlmWarning);
 
-/// <summary>FR-453: a new agent (key: lower-case kebab, 3–40 characters). <c>tools</c> name the pack's own tools.</summary>
-public sealed record CreatePackAgentRequest(string? Key, string? Title, string? Description, string? Prompt, string? Model, IReadOnlyList<string>? Tools);
+/// <summary>FR-453: a new agent (key: lower-case kebab, 3–40 characters). <c>tools</c> name the pack's own tools.
+/// FR-609: <c>llm</c> is the agent's provider and model (omitted or <c>null</c>: the project default); the free-text
+/// <c>model</c> is deprecated and used only when <c>llm</c> is absent.</summary>
+public sealed record CreatePackAgentRequest(
+    string? Key, string? Title, string? Description, string? Prompt, string? Model, IReadOnlyList<string>? Tools, Projects.AgentLlmChoiceDto? Llm = null);
 
-/// <summary>FR-453: replace an agent's fields; the key is the route's.</summary>
-public sealed record UpdatePackAgentRequest(string? Title, string? Description, string? Prompt, string? Model, IReadOnlyList<string>? Tools, uint Version);
+/// <summary>FR-453: replace an agent's fields; the key is the route's. FR-609: <c>llm</c> sets the provider and model;
+/// <c>useProjectDefault: true</c> clears them (the project default); with neither (nor the deprecated <c>model</c>) the
+/// saved choice is kept. A provider this deployment disabled is 400 <c>LLM_PROVIDER_UNAVAILABLE</c>.</summary>
+public sealed record UpdatePackAgentRequest(
+    string? Title,
+    string? Description,
+    string? Prompt,
+    string? Model,
+    IReadOnlyList<string>? Tools,
+    uint Version,
+    Projects.AgentLlmChoiceDto? Llm = null,
+    bool? UseProjectDefault = null);
 
 /// <summary>FR-454: an artefact template. <c>schema</c> is a JSON Schema (draft 2020-12) for a <c>json</c> template;
 /// <c>skeleton</c> the starting text of a <c>markdown</c> one. <c>usedBy</c> are the keys of the <c>yaml</c> pipelines that

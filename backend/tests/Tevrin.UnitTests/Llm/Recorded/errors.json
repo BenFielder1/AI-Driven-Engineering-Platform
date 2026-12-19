@@ -1,0 +1,172 @@
+{
+  "anthropic": {
+    "401": {
+      "type": "error",
+      "error": {
+        "type": "authentication_error",
+        "message": "invalid x-api-key"
+      }
+    },
+    "429": {
+      "type": "error",
+      "error": {
+        "type": "rate_limit_error",
+        "message": "Number of request tokens has exceeded your per-minute rate limit"
+      }
+    },
+    "500": {
+      "type": "error",
+      "error": {
+        "type": "api_error",
+        "message": "Internal server error"
+      }
+    },
+    "503": {
+      "type": "error",
+      "error": {
+        "type": "overloaded_error",
+        "message": "Overloaded"
+      }
+    }
+  },
+  "openai": {
+    "401": {
+      "error": {
+        "message": "Incorrect API key provided: sk-proj-****abcd.",
+        "type": "invalid_request_error",
+        "param": null,
+        "code": "invalid_api_key"
+      }
+    },
+    "429": {
+      "error": {
+        "message": "Rate limit reached for gpt-6.2-sol on tokens per min (TPM).",
+        "type": "tokens",
+        "param": null,
+        "code": "rate_limit_exceeded"
+      }
+    },
+    "500": {
+      "error": {
+        "message": "The server had an error while processing your request.",
+        "type": "server_error",
+        "param": null,
+        "code": null
+      }
+    },
+    "503": {
+      "error": {
+        "message": "The engine is currently overloaded, please try again later",
+        "type": "server_error",
+        "param": null,
+        "code": null
+      }
+    }
+  },
+  "xai": {
+    "401": {
+      "code": "Client specified an invalid argument",
+      "error": "Incorrect API key provided: xa***cd. You can obtain an API key from https://console.x.ai."
+    },
+    "429": {
+      "code": "Some resource has been exhausted",
+      "error": "Your team has reached its rate limit."
+    },
+    "500": {
+      "code": "Internal error",
+      "error": "Service temporarily unavailable."
+    },
+    "503": {
+      "code": "Unavailable",
+      "error": "The model is overloaded."
+    }
+  },
+  "gemini": {
+    "401": {
+      "error": {
+        "code": 400,
+        "message": "API key not valid. Please pass a valid API key.",
+        "status": "INVALID_ARGUMENT",
+        "details": [
+          {
+            "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+            "reason": "API_KEY_INVALID",
+            "domain": "googleapis.com",
+            "metadata": {
+              "service": "generativelanguage.googleapis.com"
+            }
+          }
+        ]
+      }
+    },
+    "429": {
+      "error": {
+        "code": 429,
+        "message": "Resource has been exhausted (e.g. check quota).",
+        "status": "RESOURCE_EXHAUSTED"
+      }
+    },
+    "500": {
+      "error": {
+        "code": 500,
+        "message": "An internal error has occurred.",
+        "status": "INTERNAL"
+      }
+    },
+    "503": {
+      "error": {
+        "code": 503,
+        "message": "The model is overloaded. Please try again later.",
+        "status": "UNAVAILABLE"
+      }
+    }
+  },
+  "mistral": {
+    "401": {
+      "message": "Unauthorized",
+      "request_id": "r0"
+    },
+    "429": {
+      "message": "Requests rate limit exceeded",
+      "request_id": "r1"
+    },
+    "500": {
+      "object": "error",
+      "message": "Internal server error",
+      "type": "internal_server_error",
+      "code": "3000"
+    },
+    "503": {
+      "object": "error",
+      "message": "Service unavailable",
+      "type": "service_unavailable",
+      "code": "3505"
+    }
+  },
+  "openrouter": {
+    "401": {
+      "error": {
+        "message": "No auth credentials found",
+        "code": 401
+      }
+    },
+    "429": {
+      "error": {
+        "message": "Rate limit exceeded: free-models-per-min.",
+        "code": 429
+      }
+    },
+    "500": {
+      "error": {
+        "message": "Internal Server Error",
+        "code": 500
+      }
+    },
+    "503": {
+      "error": {
+        "message": "No endpoints found that support the provided parameters.",
+        "code": 503
+      }
+    }
+  }
+}

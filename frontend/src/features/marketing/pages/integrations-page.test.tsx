@@ -15,7 +15,8 @@ afterEach(() => {
  * this list when they change, never to admit something unimplemented):
  * - Git hosts: `GitProvider` (GithubPat, GithubApp, Gitlab, Bitbucket, Local) in Tevrin.Domain/Entities/EntityEnums.cs
  * - Issue trackers: `TrackerProvider` (Jira, Linear, Github, Gitlab) in Tevrin.Domain/Trackers/SourceItem.cs
- * - LLM providers: `LlmProvider` (Anthropic, Openai, Ollama, Fake) in EntityEnums.cs. D-1.0.0-98: the Fake provider is
+ * - LLM providers: `LlmProvider` (Anthropic, Openai, Gemini, Xai, Mistral, Openrouter, Ollama, Fake) in
+ *   Tevrin.Engine.Domain/Entities/EntityEnums.cs (FR-598). D-1.0.0-98: the Fake provider is
  *   listed for tests and development, never as a way to try Tevrin (the hosted service turns it off, FR-157). FR-596: the
  *   local development server is supported but not listed on the marketing site
  * - Deployment platforms: `DeploymentProvider` (Vercel, Netlify, Cloudflare, Render, Railway, GithubPages; not Fake) in
@@ -28,7 +29,7 @@ afterEach(() => {
  *   RFC 7591 registration (Tevrin.Auth, FR-468, FR-474) and app webhooks (FR-498)
  */
 const BACKEND_SUPPORTED: Record<string, readonly string[]> = {
-  'llm-providers': ['Anthropic', 'OpenAI', 'Ollama', 'Fake provider'],
+  'llm-providers': ['Anthropic', 'OpenAI', 'Google Gemini', 'xAI Grok', 'Mistral', 'OpenRouter', 'Ollama', 'Fake provider'],
   'git-hosts': ['GitHub', 'GitLab', 'Bitbucket', 'Local Git'],
   'issue-trackers': ['Jira', 'Linear', 'GitHub Issues', 'GitLab Issues'],
   'deployment-platforms': ['Vercel', 'Netlify', 'Cloudflare', 'GitHub Pages', 'Render', 'Railway'],
@@ -79,6 +80,9 @@ describe('FR-215 Integrations', () => {
       Railway: brandIcons.railway,
       Supabase: brandIcons.supabase,
       Anthropic: brandIcons.anthropic,
+      'Google Gemini': brandIcons.gemini,
+      Mistral: brandIcons.mistral,
+      OpenRouter: brandIcons.openrouter,
     }
     const cards = screen.getAllByTestId('integration-card')
     for (const [name, path] of Object.entries(marked)) {

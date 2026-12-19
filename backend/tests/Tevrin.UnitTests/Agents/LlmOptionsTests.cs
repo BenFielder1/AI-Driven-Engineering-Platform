@@ -30,7 +30,7 @@ public sealed class LlmOptionsTests
         ["Llm:Providers:Anthropic:Catalog:1:ContextTokens"] = "200000",
     };
 
-    private static ServiceProvider Services(Dictionary<string, string?> settings, IAnthropicModelInfo? anthropic = null)
+    private static ServiceProvider Services(Dictionary<string, string?> settings, IAnthropicModelInfo? anthropic = null, ILlmModelLister? lister = null)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection();
@@ -40,6 +40,11 @@ public sealed class LlmOptionsTests
         if (anthropic is not null)
         {
             services.AddScoped(_ => anthropic);
+        }
+
+        if (lister is not null)
+        {
+            services.AddScoped(_ => lister);
         }
 
         return services.BuildServiceProvider();
@@ -82,6 +87,10 @@ public sealed class LlmOptionsTests
         var failures = Failures(With(
             ("Llm:Providers:Anthropic:Enabled", "false"),
             ("Llm:Providers:OpenAI:Enabled", "false"),
+            ("Llm:Providers:Gemini:Enabled", "false"),
+            ("Llm:Providers:Xai:Enabled", "false"),
+            ("Llm:Providers:Mistral:Enabled", "false"),
+            ("Llm:Providers:OpenRouter:Enabled", "false"),
             ("Llm:Providers:Ollama:Enabled", "false"),
             ("Llm:Providers:Fake:Enabled", "false")));
 
@@ -150,12 +159,13 @@ public sealed class LlmOptionsTests
     // ------------------------------------------------------------------ catalog (FR-157, FR-158)
 
     [Fact]
-    public void FR157_Railway_config_lists_only_Anthropic_and_OpenAI()
+    public void FR157_FR598_without_Ollama_and_Fake_only_the_hosted_providers_are_listed()
     {
         using var services = Services(With(("Llm:Providers:Ollama:Enabled", "false"), ("Llm:Providers:Fake:Enabled", "false")));
         var catalog = services.GetRequiredService<ILlmProviderCatalog>();
 
-        Assert.Equal([LlmProvider.Anthropic, LlmProvider.Openai], catalog.EnabledProviders);
+        // FR-598: the new hosted providers are on unless turned off (Llm:Providers:{Gemini,Xai,Mistral,OpenRouter}:Enabled).
+        Assert.Equal([LlmProvider.Anthropic, LlmProvider.Openai, LlmProvider.Gemini, LlmProvider.Xai, LlmProvider.Mistral, LlmProvider.Openrouter], catalog.EnabledProviders);
         Assert.Null(catalog.Availability(LlmProvider.Fake, 0));
         Assert.Equal(new LlmProviderAvailability(false, LlmProviderReason.NeedsConnection), catalog.Availability(LlmProvider.Anthropic, 0));
         Assert.Equal(Tevrin.Domain.Common.ErrorCodes.LlmProviderUnavailable, catalog.DefaultForNewProject([]).Error?.Code);
@@ -163,51 +173,64 @@ public sealed class LlmOptionsTests
     }
 
     [Fact]
-    public void FR158_The_catalog_is_read_from_configuration_and_names_default_to_the_id()
+    public void FR602_The_catalog_is_the_model_catalog_then_operator_additions_whose_names_default_to_the_id()
+    {
+        using var services = Services(With(("Llm:Providers:Anthropic:Catalog:2:Id", "claude-custom-1"), ("Llm:Providers:Anthropic:Catalog:2:MaxOutputTokens", "8000"), ("Llm:Providers:Anthropic:Catalog:2:ContextTokens", "100000")));
+        var catalog = services.GetRequiredService<ILlmProviderCatalog>();
+
+        var anthropic = catalog.Catalog(LlmProvider.Anthropic);
+
+        Assert.Equal(
+            [.. Tevrin.Engine.Domain.Llm.ModelCatalog.For(LlmProvider.Anthropic).Select(m => m.Id), "claude-custom-1"],
+            anthropic.Select(m => m.Id));
+        Assert.Equal(new Tevrin.Engine.Domain.Agents.LlmCatalogModel("claude-opus-5-5", "Claude Opus 5.5", 128_000, 1_000_000, true), anthropic[0]);
+        Assert.Equal(new Tevrin.Engine.Domain.Agents.LlmCatalogModel("claude-custom-1", "claude-custom-1", 8_000, 100_000, false), anthropic[^1]);
+
+        // A model whose output limit isn't stated gets Llm:MaxOutputTokens.
+        Assert.Equal(16_000, Assert.Single(catalog.Catalog(LlmProvider.Mistral)).MaxOutputTokens);
+    }
+
+    [Fact]
+    public void FR602_Defaults_and_prices_come_from_the_model_catalog()
     {
         using var services = Services(Base());
-        var catalog = services.GetRequiredService<ILlmProviderCatalog>().Catalog(LlmProvider.Anthropic);
+        var catalog = services.GetRequiredService<ILlmProviderCatalog>();
 
-        Assert.Equal(
-            [
-                new Tevrin.Engine.Domain.Agents.LlmCatalogModel("claude-opus-5-5", "Claude Opus 5.5", 128_000, 1_000_000, true),
-                new Tevrin.Engine.Domain.Agents.LlmCatalogModel("claude-haiku-4-5", "claude-haiku-4-5", 64_000, 200_000, false),
-            ],
-            catalog);
+        Assert.Equal(("gemini-4-carbon", "grok-4.7", "mistral-large-4-0", string.Empty), (catalog.DefaultModel(LlmProvider.Gemini), catalog.DefaultModel(LlmProvider.Xai), catalog.DefaultModel(LlmProvider.Mistral), catalog.DefaultModel(LlmProvider.Openrouter)));
+        Assert.Equal("claude-opus-5-5", catalog.DefaultModel(LlmProvider.Anthropic));
+        Assert.Equal(new Tevrin.Engine.Domain.Agents.ModelPrice(2m, 10m), catalog.PriceOf("claude-sonnet-5-5"));
+        Assert.Equal(new Tevrin.Engine.Domain.Agents.ModelPrice(0m, 0m), catalog.PriceOf("fake-1"));
+        Assert.Null(catalog.PriceOf("not-a-catalog-model"));
     }
 
     [Fact]
-    public void FR274_Models_per_agent_still_bind_by_the_0_6_1_enum_member_names()
+    public void FR605_The_rate_of_a_run_is_free_locally_else_the_catalog_price_on_its_date_else_the_configured_one_else_unknown()
     {
-        // appsettings.json, Railway and secrets.env.example name agents by the 0.6.1 AgentKind member (PascalCase,
-        // e.g. Llm__Providers__Anthropic__Models__StackAnalyst); the enum binding also took any case and the wire value.
-        using var services = Services(With(
-            ("Llm:Providers:Anthropic:Models:IdeaRefinement", "model-a"),
-            ("Llm:Providers:Anthropic:Models:StackAnalyst", "model-b"),
-            ("Llm:Providers:Anthropic:Models:codereview", "model-c"),
-            ("Llm:Providers:Anthropic:Models:build_fix", "model-d")));
+        using var services = Services(With(("Llm:Pricing:my-model:InputPerMTok", "3"), ("Llm:Pricing:my-model:OutputPerMTok", "9")));
+        var catalog = services.GetRequiredService<ILlmProviderCatalog>();
 
-        var models = services.GetRequiredService<ILlmProviderCatalog>().DefaultAgentModels(LlmProvider.Anthropic);
+        Assert.Equal(1.50m, catalog.RateOn(LlmProvider.Gemini, "gemini-3.8-flash", new DateOnly(2027, 1, 1))!.Input);
+        Assert.Equal(0.75m, catalog.RateOn(LlmProvider.Gemini, "gemini-3.8-flash", new DateOnly(2026, 12, 31))!.Input);
+        Assert.Equal(new Tevrin.Engine.Domain.Llm.ModelRate(null, 3m, 3m, 9m), catalog.RateOn(LlmProvider.Anthropic, "my-model", new DateOnly(2027, 1, 1)));
+        Assert.Null(catalog.RateOn(LlmProvider.Anthropic, "not-a-catalog-model", new DateOnly(2027, 1, 1)));
 
-        Assert.Equal(
-            new Dictionary<string, string>
-            {
-                [SdlcAgents.IdeaRefinement] = "model-a",
-                [SdlcAgents.StackAnalyst] = "model-b",
-                [SdlcAgents.CodeReview] = "model-c",
-                [SdlcAgents.BuildFix] = "model-d",
-            },
-            models);
+        // An OpenRouter model has no catalog price (its answers report their cost); every local model costs nothing.
+        Assert.Null(catalog.RateOn(LlmProvider.Openrouter, "z-ai/glm-5", new DateOnly(2027, 1, 1)));
+        Assert.Equal(Tevrin.Engine.Domain.Llm.ModelRate.Free, catalog.RateOn(LlmProvider.Ollama, "llama3.3:70b", new DateOnly(2027, 1, 1)));
+        Assert.Equal(Tevrin.Engine.Domain.Llm.ModelRate.Free, catalog.RateOn(LlmProvider.Fake, "fake-2", new DateOnly(2027, 1, 1)));
     }
 
     [Fact]
-    public void FR274_An_unknown_agent_name_still_fails_startup_and_lists_the_member_names()
+    public void FR606_Configured_per_agent_models_are_gone_an_old_value_is_ignored_and_doesnt_fail_startup()
     {
-        var failures = Failures(With(("Llm:Providers:Anthropic:Models:Reviewer", "claude-opus-5-5")));
-
-        Assert.Contains(
-            "Llm:Providers:Anthropic:Models:Reviewer is not an agent (IdeaRefinement, SpecGenerator, PlanGenerator, CodeGenerator, CodeReview, RepositoryAnalyst, StackAnalyst, BuildFix).",
-            failures);
+        // 1.1.0 removes Llm:Providers:<P>:Models:<agent>: every agent follows its project's default unless a user chose
+        // another. An operator value left set (Railway, secrets.env) binds to nothing.
+        var config = With(
+            ("Llm:Providers:Anthropic:Models:IdeaRefinement", "claude-sonnet-5-5"),
+            ("Llm:Providers:Anthropic:Models:Reviewer", "claude-opus-5-5"));
+        using var services = Services(config);
+        _ = services.GetRequiredService<IOptions<LlmOptions>>().Value; // validates: no failure
+        Assert.Equal("claude-opus-5-5", services.GetRequiredService<ILlmProviderCatalog>().DefaultModel(LlmProvider.Anthropic));
     }
 
     [Theory]
@@ -267,6 +290,56 @@ public sealed class LlmOptionsTests
         var limit = await scope.ServiceProvider.GetRequiredService<ILlmOutputLimits>().ResolveAsync(LlmProvider.Anthropic, "claude-new-x", apiKey: null, TestContext.Current.CancellationToken);
 
         Assert.Equal((12_000, 0), (limit, anthropic.Calls));
+    }
+
+    [Fact]
+    public async Task FR160_FR602_A_Gemini_model_uses_the_models_lists_output_limit_kept_24_hours()
+    {
+        var lister = new FakeModelLister([new("gemini-4-carbon", MaxOutputTokens: 65_536), new("gemini-4-neon")]);
+        await using var services = Services(Base(), lister: lister);
+        var ct = TestContext.Current.CancellationToken;
+
+        int[] limits = new int[3];
+        for (var i = 0; i < 2; i++)
+        {
+            await using var scope = services.CreateAsyncScope();
+            limits[i] = await scope.ServiceProvider.GetRequiredService<ILlmOutputLimits>().ResolveAsync(LlmProvider.Gemini, "gemini-4-carbon", "AIza-key", ct);
+        }
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            limits[2] = await scope.ServiceProvider.GetRequiredService<ILlmOutputLimits>().ResolveAsync(LlmProvider.Gemini, "gemini-4-neon", "AIza-key", ct);
+        }
+
+        // The listed limit, kept (one listing for carbon); neon has none listed, so the fallback applies.
+        Assert.Equal((65_536, 65_536, 16_000, 2), (limits[0], limits[1], limits[2], lister.Calls));
+    }
+
+    [Fact]
+    public async Task FR160_FR602_A_failed_OpenRouter_listing_falls_back_and_xAI_is_never_listed()
+    {
+        var lister = new FakeModelLister(null);
+        await using var services = Services(With(("Llm:MaxOutputTokens", "12000")), lister: lister);
+        await using var scope = services.CreateAsyncScope();
+        var limits = scope.ServiceProvider.GetRequiredService<ILlmOutputLimits>();
+
+        var openRouter = await limits.ResolveAsync(LlmProvider.Openrouter, "z-ai/glm-5", "sk-or-key", TestContext.Current.CancellationToken);
+        var xai = await limits.ResolveAsync(LlmProvider.Xai, "grok-4.7", "xai-key", TestContext.Current.CancellationToken);
+
+        Assert.Equal((12_000, 12_000, 1), (openRouter, xai, lister.Calls));
+    }
+
+    private sealed class FakeModelLister(Tevrin.Engine.Domain.Llm.ProviderListedModel[]? models) : ILlmModelLister
+    {
+        public int Calls { get; private set; }
+
+        public Task<IReadOnlyList<Tevrin.Engine.Domain.Llm.ProviderListedModel>> ListAsync(LlmProvider provider, string apiKey, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return models is null
+                ? Task.FromException<IReadOnlyList<Tevrin.Engine.Domain.Llm.ProviderListedModel>>(new LlmProviderException("unavailable", transient: true, 503))
+                : Task.FromResult<IReadOnlyList<Tevrin.Engine.Domain.Llm.ProviderListedModel>>(models);
+        }
     }
 
     private sealed class FakeAnthropicModelInfo(int? maxTokens) : IAnthropicModelInfo

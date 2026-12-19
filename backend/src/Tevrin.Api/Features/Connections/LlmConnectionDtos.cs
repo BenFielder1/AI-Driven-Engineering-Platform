@@ -29,7 +29,8 @@ public sealed record LlmCredentialDto(
 /// </summary>
 public sealed record LlmConnectionsDto(IReadOnlyList<LlmCredentialDto> Credentials, IReadOnlyList<LlmProvider> KeylessProviders);
 
-/// <summary>Add an LLM connection (FR-78): <c>anthropic</c> or <c>openai</c>, a label and the key. The key is checked with
+/// <summary>Add an LLM connection (FR-78, FR-598): a hosted provider (<c>anthropic</c>, <c>openai</c>, <c>gemini</c>,
+/// <c>xai</c>, <c>mistral</c> or <c>openrouter</c>), a label and the key. The key is checked with
 /// the provider before anything is saved.</summary>
 public sealed record CreateLlmCredentialRequest
 {

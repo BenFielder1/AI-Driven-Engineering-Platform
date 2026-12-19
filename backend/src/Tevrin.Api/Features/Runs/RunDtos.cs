@@ -19,6 +19,8 @@ public sealed record RunInputArtifactDto([WireEnum(typeof(SdlcArtifacts))] strin
 /// specialist (e.g. <c>db-engineer</c> for <c>data-engineer</c>); null otherwise. <c>toolCallCount</c> is
 /// the number of repo tool calls (FR-71). <c>credentialLabel</c> names the LLM connection that paid for the run,
 /// <c>Label (••••a1b2)</c> (FR-79, D-V2-5; null for a system key, a provider without a key, or a deleted connection).
+/// FR-605 (1.1.0): <c>usage</c> splits the input tokens into uncached, cached and written, with the cost (<c>null</c>: cost
+/// unknown) and the cached share; <c>costEstimate</c> is 0 when the cost is unknown: see <c>usage.cost</c>.
 /// </summary>
 public sealed record AgentRunDto(
     Guid Id,
@@ -46,11 +48,13 @@ public sealed record AgentRunDto(
     string? PresetVersion,
     int ToolCallCount,
     string? CredentialLabel,
-    string? LegacyAgentKey = null);
+    string? LegacyAgentKey = null,
+    Tevrin.Engine.Api.AgentRunUsageDto? Usage = null);
 
 /// <summary>
 /// An agent run with the provider's output text (FR-23). <c>output</c> is <c>null</c> until the run succeeds and is cut
-/// to the first 200,000 characters (<c>outputTruncated</c>). The 0.2.0 fields are as on <see cref="AgentRunDto"/>.
+/// to the first 200,000 characters (<c>outputTruncated</c>). The 0.2.0 fields are as on <see cref="AgentRunDto"/>;
+/// <c>costEstimate</c> is 0 when the cost is unknown: see <c>usage.cost</c> (FR-605).
 /// <c>toolCalls</c> is the run's repo tool log (FR-71: tool, arguments, bytes, truncated, error code) and <c>warnings</c>
 /// what was recorded on it (FR-70, FR-71): <c>tools_unsupported</c>, <c>snapshot_unavailable</c>,
 /// <c>summary_wait_timeout</c>, <c>summary_unavailable</c>, and <c>output_truncated</c> (FR-162). <c>continuations</c> is how
@@ -89,4 +93,5 @@ public sealed record AgentRunDetailDto(
     IReadOnlyList<string> Warnings,
     int? Continuations,
     int? MaxOutputTokens,
-    string? LegacyAgentKey = null);
+    string? LegacyAgentKey = null,
+    Tevrin.Engine.Api.AgentRunUsageDto? Usage = null);

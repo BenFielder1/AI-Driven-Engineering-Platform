@@ -1,9 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link } from '../../../lib/navigation'
 import { useState } from 'react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch, type UseFormSetError } from 'react-hook-form'
 import { toast } from 'sonner'
-import { z } from 'zod'
 
 import type { Schemas } from '../../../api/client'
 import { Alert, ErrorSummary } from '../../../components/ui/alert'
@@ -12,158 +10,64 @@ import { buttonClasses } from '../../../components/ui/button-classes'
 import { fieldErrorSummary } from '../../../components/ui/form-errors'
 import { SelectField } from '../../../components/ui/select-field'
 import { ErrorState, LoadingState } from '../../../components/ui/states'
-import { applyFieldErrors, errorMessage, isApiError } from '../../../lib/errors'
-import { bindingSummary, connectionLabel, credentialStatusLabels } from '../../connections/connection-format'
-import { keyedProviders, useLlmConnections, useLlmProviders, type LlmCredential } from '../../connections/connections-api'
-import { CredentialStatusBadge } from '../../connections/credential-status-badge'
-import { agentKeys, agentLabels, llmProviderLabels } from '../labels'
+import { applyFieldErrors, errorMessage, isApiError, llmRefusal, llmRefusalLine } from '../../../lib/errors'
+import { Link } from '../../../lib/navigation'
+import { connectionLabel, credentialStatusLabels } from '../../connections/connection-format'
+import { useLlmConnections, useLlmProviders, type LlmCredential } from '../../connections/connections-api'
+import { llmProviderLabels } from '../llm-provider-labels'
 import { ModelPicker } from '../model-picker'
 import { useLlmSettings, useUpdateLlmSettings, type LlmSettings } from '../projects-api'
-import { limits } from '../schemas'
+import { AgentsFieldset, OtherConnections } from './llm-agents-section'
+import {
+  agentErrorSummary,
+  agentsRequest,
+  connectionsRequest,
+  fieldIds,
+  isKeyed,
+  llmSchema,
+  providerTurnedOff,
+  toValues,
+  TURNED_OFF,
+  type LlmValues,
+} from './llm-form-model'
+import { BindingSummary, KeyWarning } from './llm-parts'
+import { LlmReadOnly } from './llm-read-only'
 
 type LlmProvider = Schemas['LlmProvider']
-type Binding = Schemas['LlmBindingDto']
 
-const isKeyed = (p: LlmProvider | '') => keyedProviders.some((k) => k === p)
-
-/** FR-157: the project's provider is turned off on this server (absent from `providers[]`). */
-const providerTurnedOff = (llm: LlmSettings) => !llm.providers.some((p) => p.provider === llm.provider)
-
-const TURNED_OFF = 'This provider is turned off on this server. Choose another provider.'
-
-const model = z.string().max(limits.modelMax, { error: `Model ids are at most ${String(limits.modelMax)} characters.` })
-
-const llmSchema = z.object({
-  /** '' when the project's provider is turned off on this server (FR-157): the Owner must choose another. */
-  provider: z
-    .enum(['anthropic', 'openai', 'ollama', 'fake', ''])
-    .refine((v) => v.length > 0, { error: 'Choose another provider: the current one is turned off on this server.' }),
-  defaultModel: model.refine((v) => v.trim() !== '', { error: 'Enter the default model id.' }),
-  ideaRefinement: model,
-  specGenerator: model,
-  planGenerator: model,
-  codeGenerator: model,
-  codeReview: model,
-  stackAnalyst: model,
-  /** The bound connection's id, or '' for none. */
-  credentialId: z.string(),
-})
-
-type LlmValues = z.infer<typeof llmSchema>
-
-const fieldIds = {
-  provider: 'llm-provider',
-  defaultModel: 'llm-default-model',
-  ideaRefinement: 'llm-model-ideaRefinement',
-  specGenerator: 'llm-model-specGenerator',
-  planGenerator: 'llm-model-planGenerator',
-  codeGenerator: 'llm-model-codeGenerator',
-  codeReview: 'llm-model-codeReview',
-  stackAnalyst: 'llm-model-stackAnalyst',
-  credentialId: 'llm-connection',
-} as const
-
-const toValues = (s: LlmSettings): LlmValues => ({
-  provider: providerTurnedOff(s) ? '' : s.provider,
-  defaultModel: s.defaultModel,
-  ideaRefinement: s.modelsByAgent.ideaRefinement ?? '',
-  specGenerator: s.modelsByAgent.specGenerator ?? '',
-  planGenerator: s.modelsByAgent.planGenerator ?? '',
-  codeGenerator: s.modelsByAgent.codeGenerator ?? '',
-  codeReview: s.modelsByAgent.codeReview ?? '',
-  stackAnalyst: s.modelsByAgent.stackAnalyst ?? '',
-  credentialId: s.binding?.credentialId ?? '',
-})
-
-/** The bound connection as every member sees it: "Anthropic · connected by Ana (••••a1b2)", its label and status. */
-function BindingSummary({ binding }: { binding: Binding }) {
-  return (
-    <div className="flex flex-col gap-1 text-sm" data-testid="llm-binding">
-      <span className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{bindingSummary(binding)}</span>
-        <CredentialStatusBadge status={binding.status} />
-      </span>
-      <span className="text-muted-foreground">Connection “{binding.label}”</span>
-    </div>
-  )
-}
-
-/** Warnings about the key runs would use for `provider` (FR-79): an invalid bound key, or none at all. */
-function KeyWarning({ llm, provider, binding }: { llm: LlmSettings; provider: LlmProvider; binding: Binding | null }) {
-  if (!isKeyed(provider)) {
-    return null
+/**
+ * FR-610: a refusal of the save (409 PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE) on the agents it names: the
+ * provider field for a missing connection, the model field for a retired model. Returns the lines for agents not in
+ * the form (none on a Build project).
+ */
+function applyRefusal(error: unknown, setError: UseFormSetError<LlmValues>, agentKeys: readonly string[]): string[] {
+  const refusal = llmRefusal(error)
+  if (!refusal) {
+    return []
   }
-  const name = llmProviderLabels[provider]
-  if (binding?.provider === provider) {
-    return binding.status === 'invalid' ? (
-      <Alert tone="warning" title="The bound key is invalid">
-        <p>
-          {name} rejected the bound connection&apos;s key, so runs fail. Its owner can add a new key under Connections and an
-          Owner can bind it here.
-        </p>
-      </Alert>
-    ) : null
+  const unmatched: string[] = []
+  for (const a of refusal.agents) {
+    const line = llmRefusalLine(refusal.code, a)
+    if (agentKeys.includes(a.agent)) {
+      setError(`agents.${a.agent}.${refusal.code === 'MODEL_UNAVAILABLE' ? 'model' : 'provider'}`, { type: 'server', message: line })
+    } else {
+      unmatched.push(line)
+    }
   }
-  const systemKey = llm.providers.find((p) => p.provider === provider)?.configured === true
-  return systemKey ? (
-    <Alert tone="info">
-      <p>No connection is bound, so runs use the server&apos;s {name} system key.</p>
-    </Alert>
-  ) : (
-    <Alert tone="warning" title="No LLM key for this project">
-      <p>
-        No {name} connection is bound, so agent runs fail (PROVIDER_NOT_CONFIGURED) unless an admin allows system keys. A
-        project Owner can bind one of their own connections here.
-      </p>
-    </Alert>
-  )
+  return unmatched
 }
 
-/** Read-only LLM settings for members who can't change them (FR-79: they can't bind or unbind). */
-function LlmReadOnly({ llm }: { llm: LlmSettings }) {
-  return (
-    <section aria-labelledby="llm-title" className="flex max-w-2xl flex-col gap-4">
-      <h2 id="llm-title" className="text-xl">
-        LLM
-      </h2>
-      <p className="text-sm text-muted-foreground">Only project Owners can change the LLM settings or the bound connection.</p>
-      {providerTurnedOff(llm) && (
-        <Alert tone="warning" title="Provider turned off">
-          <p>{TURNED_OFF} Agent runs of this project fail until a project Owner does.</p>
-        </Alert>
-      )}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-        <dt className="font-medium">Provider</dt>
-        <dd>{llmProviderLabels[llm.provider]}</dd>
-        <dt className="font-medium">Default model</dt>
-        <dd className="font-mono">{llm.defaultModel}</dd>
-        {agentKeys.map((agent) => {
-          const m = llm.modelsByAgent[agent]
-          return m ? (
-            <div key={agent} className="contents">
-              <dt className="font-medium">{agentLabels[agent]}</dt>
-              <dd className="font-mono">{m}</dd>
-            </div>
-          ) : null
-        })}
-      </dl>
-      <div className="flex flex-col gap-2">
-        <h3 className="label text-muted-foreground">Connection</h3>
-        {llm.binding ? <BindingSummary binding={llm.binding} /> : !isKeyed(llm.provider) && <p className="text-sm">{llmProviderLabels[llm.provider]} needs no key.</p>}
-        <KeyWarning llm={llm} provider={llm.provider} binding={llm.binding} />
-      </div>
-    </section>
-  )
-}
-
-function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSettings; canBind: boolean }) {
+function LlmForm({ projectId, llm, canBind, variant }: { projectId: string; llm: LlmSettings; canBind: boolean; variant: LlmVariant }) {
   const update = useUpdateLlmSettings(projectId)
   const unbind = useUpdateLlmSettings(projectId)
   const connections = useLlmConnections(canBind)
-  // FR-158: the model catalogs (enabled providers only) for the model pickers.
+  // FR-158: the model catalogs (enabled providers only) and, FR-607, which providers the caller can use.
   const catalogs = useLlmProviders()
   const turnedOff = providerTurnedOff(llm)
+  // FR-608: an engine project's agents choose in the pack; only a Build project lists its agents here.
+  const agentKeys = variant === 'build' ? llm.agentKeys : []
   const [serverErrors, setServerErrors] = useState<string[]>([])
+  const [initial, setInitial] = useState(() => toValues(llm))
   const {
     register,
     handleSubmit,
@@ -173,7 +77,7 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
     reset,
     control,
     formState: { errors, isSubmitted },
-  } = useForm<LlmValues>({ resolver: zodResolver(llmSchema), defaultValues: toValues(llm) })
+  } = useForm<LlmValues>({ resolver: zodResolver(llmSchema), defaultValues: initial })
 
   const provider = useWatch({ control, name: 'provider' })
   const credentialId = useWatch({ control, name: 'credentialId' })
@@ -189,29 +93,38 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
   const optionIds = new Set([...own.map((c) => c.id), ...(showCurrent ? [binding.credentialId] : [])])
   const effectiveCredential = optionIds.has(credentialId) ? credentialId : ''
   const selected = own.find((c) => c.id === effectiveCredential)
+  // FR-603: the models list comes from the chosen key when it's the caller's own (the endpoint is the key owner's).
+  const modelsConnection = isKeyed(provider) && selected ? selected.id : null
+
+  const saved = (s: LlmSettings) => {
+    const values = toValues(s)
+    setInitial(values)
+    reset(values)
+  }
 
   const onSubmit = handleSubmit((v) => {
     setServerErrors([])
-    const modelsByAgent: Schemas['AgentModelsDto'] = {}
-    for (const agent of agentKeys) {
-      modelsByAgent[agent] = v[agent].trim() || null
-    }
     if (v.provider === '') {
       return
     }
     const body: Schemas['UpdateLlmSettingsRequest'] = {
       provider: v.provider,
       defaultModel: v.defaultModel.trim(),
-      modelsByAgent,
+      // FR-607: the agents' own choices replace the stored ones; the rest use the project default.
+      ...(agentKeys.length > 0 ? { agents: agentsRequest(v) } : {}),
     }
-    const initial = binding?.credentialId ?? ''
+    const otherConnections = canBind ? connectionsRequest(v, initial, v.provider) : []
+    if (otherConnections.length > 0) {
+      body.connections = otherConnections
+    }
+    const initialCredential = binding?.credentialId ?? ''
     const next = isKeyed(v.provider) && optionIds.has(v.credentialId) ? v.credentialId : ''
-    if (canBind && next !== initial) {
+    if (canBind && next !== initialCredential) {
       body.credentialId = next === '' ? null : next
     }
     update.mutate(body, {
-      onSuccess: (saved) => {
-        reset(toValues(saved))
+      onSuccess: (s) => {
+        saved(s)
         toast.success('LLM settings saved.')
       },
       onError: (error) => {
@@ -222,6 +135,10 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
         }
         if (isApiError(error, 'CREDENTIAL_NOT_OWNER') || isApiError(error, 'NOT_FOUND')) {
           setError('credentialId', { type: 'server', message: errorMessage(error, 'llmBinding') })
+          return
+        }
+        if (llmRefusal(error)) {
+          setServerErrors(applyRefusal(error, setError, agentKeys))
           return
         }
         const unmatched = applyFieldErrors(error, setError, ['provider', 'defaultModel', 'credentialId'])
@@ -237,8 +154,8 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
     unbind.mutate(
       { credentialId: null },
       {
-        onSuccess: (saved) => {
-          reset({ ...getValues(), credentialId: saved.binding?.credentialId ?? '' })
+        onSuccess: (s) => {
+          reset({ ...getValues(), credentialId: s.binding?.credentialId ?? '' })
           toast.success('Connection unbound.')
         },
         onError: (error) => {
@@ -249,17 +166,23 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
   }
 
   const current = statusOf(provider)
+  const summary = [
+    ...serverErrors.map((message) => ({ message })),
+    ...(isSubmitted || errors.agents ? [...fieldErrorSummary(errors, fieldIds), ...agentErrorSummary(errors, agentKeys)] : []),
+  ]
 
   return (
     <form noValidate onSubmit={(e) => void onSubmit(e)} aria-labelledby="llm-title" className="max-w-2xl">
       <h2 id="llm-title" className="mb-4 text-xl">
         LLM
       </h2>
-      <ErrorSummary
-        title="We couldn't save the LLM settings"
-        errors={[...serverErrors.map((message) => ({ message })), ...(isSubmitted ? fieldErrorSummary(errors, fieldIds) : [])]}
-      />
+      <ErrorSummary title="We couldn't save the LLM settings" errors={summary} />
       <div className="mt-2 flex flex-col gap-5">
+        {variant === 'engine' && (
+          <p className="text-sm text-muted-foreground" data-testid="llm-engine-note">
+            Every agent of the pack uses this default unless its own LLM is set in the pack&apos;s agent editor.
+          </p>
+        )}
         {turnedOff && (
           <Alert tone="warning" title="Provider turned off">
             <p>
@@ -271,17 +194,17 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
         <SelectField
           id={fieldIds.provider}
           label="Provider"
-          hint="Anthropic and OpenAI use the connection bound below. Ollama and Fake need no key."
+          hint="The project default. Hosted providers use the connection bound below. Ollama and Fake need no key."
           error={errors.provider?.message}
           {...providerField}
           onChange={(e) => {
             const previous = statusOf(getValues('provider'))
             void providerField.onChange(e)
-            const next = statusOf(getValues('provider'))
+            const nextStatus = statusOf(getValues('provider'))
             const modelNow = getValues('defaultModel').trim()
             // A turned-off provider's model doesn't carry over (FR-157).
-            if (next && (turnedOff || modelNow === '' || modelNow === previous?.defaultModel)) {
-              setValue('defaultModel', next.defaultModel)
+            if (nextStatus && (turnedOff || modelNow === '' || modelNow === previous?.defaultModel)) {
+              setValue('defaultModel', nextStatus.defaultModel)
             }
           }}
         >
@@ -363,7 +286,7 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
             {catalogs.isError && (
               <p className="text-sm text-muted-foreground">The model catalog couldn&apos;t load, so enter model ids.</p>
             )}
-            {/* FR-159: the catalog picker (with max output tokens) plus "Other model id"; keyed by provider so it resets. */}
+            {/* FR-159, FR-603: the searchable model picker; keyed by provider so it resets. */}
             <Controller
               key={`default-${provider}`}
               control={control}
@@ -373,8 +296,13 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
                   ref={field.ref}
                   id={fieldIds.defaultModel}
                   label="Default model"
-                  hint={current ? `The system default for ${llmProviderLabels[current.provider]} is ${current.defaultModel}.` : undefined}
+                  hint={
+                    current?.defaultModel
+                      ? `The system default for ${llmProviderLabels[current.provider]} is ${current.defaultModel}.`
+                      : undefined
+                  }
                   catalog={catalogOf(provider)}
+                  connectionId={modelsConnection}
                   value={field.value}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
@@ -382,32 +310,12 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
                 />
               )}
             />
-            <fieldset className="flex flex-col gap-3 rounded-xl border border-border/60 p-4">
-              <legend className="px-1 text-sm font-medium">Model per agent (optional)</legend>
-              <p className="text-sm text-muted-foreground">Each agent uses the default model unless you pick another.</p>
-              {agentKeys.map((agent) => (
-                <Controller
-                  key={`${agent}-${provider}`}
-                  control={control}
-                  name={agent}
-                  render={({ field }) => (
-                    <ModelPicker
-                      ref={field.ref}
-                      id={fieldIds[agent]}
-                      label={agentLabels[agent]}
-                      catalog={catalogOf(provider)}
-                      value={field.value}
-                      onChange={field.onChange}
-                      onBlur={field.onBlur}
-                      error={errors[agent]?.message}
-                      emptyLabel="Use the default model"
-                    />
-                  )}
-                />
-              ))}
-            </fieldset>
           </>
         )}
+        {agentKeys.length > 0 && (
+          <AgentsFieldset llm={llm} control={control} errors={errors} options={catalogs.data} own={connections.data?.credentials ?? []} />
+        )}
+        <OtherConnections llm={llm} control={control} own={connections.data?.credentials} canBind={canBind} />
       </div>
       <div className="mt-6">
         <Button type="submit" pending={update.isPending} pendingLabel="Saving…">
@@ -418,12 +326,16 @@ function LlmForm({ projectId, llm, canBind }: { projectId: string; llm: LlmSetti
   )
 }
 
+/** A Build project's settings (agents listed, FR-607) or an engine project's (default and connections only, FR-608). */
+export type LlmVariant = 'build' | 'engine'
+
 /**
- * Settings → LLM (FR-9, FR-22, FR-79). Every member can read it (GET /settings/llm). Owners pick the provider and
- * models and bind one of their own connections; everyone else sees "Anthropic · connected by Ana (••••a1b2)".
- * `canEdit` is the changeSettings capability (Owners and Admins); binding additionally needs the API's `canBind`.
+ * Settings → LLM (FR-9, FR-22, FR-79, FR-606–FR-608). Every member can read it (GET /settings/llm). Owners pick the
+ * default provider and model, each Build agent's Use project default or own provider and model, and the connection
+ * bound for each provider; everyone else sees "Anthropic · connected by Ana (••••a1b2)". `canEdit` is the
+ * changeSettings capability (Owners and Admins); binding additionally needs the API's `canBind`.
  */
-export function LlmTab({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+export function LlmTab({ projectId, canEdit, variant = 'build' }: { projectId: string; canEdit: boolean; variant?: LlmVariant }) {
   const settings = useLlmSettings(projectId)
   if (settings.isPending) {
     return <LoadingState label="Loading the LLM settings…" />
@@ -432,9 +344,10 @@ export function LlmTab({ projectId, canEdit }: { projectId: string; canEdit: boo
     return <ErrorState error={settings.error} onRetry={() => void settings.refetch()} title="The LLM settings couldn't load" />
   }
   const llm = settings.data
+  const shown = variant === 'engine' ? { ...llm, agentKeys: [] } : llm
   return canEdit || llm.canBind ? (
-    <LlmForm projectId={projectId} llm={llm} canBind={llm.canBind} />
+    <LlmForm projectId={projectId} llm={shown} canBind={llm.canBind} variant={variant} />
   ) : (
-    <LlmReadOnly llm={llm} />
+    <LlmReadOnly llm={shown} />
   )
 }

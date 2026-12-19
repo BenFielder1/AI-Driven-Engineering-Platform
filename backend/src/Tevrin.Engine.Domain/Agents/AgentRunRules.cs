@@ -44,30 +44,10 @@ public static class TokenBudget
         CheckCanStart(budget, tokensUsedBeforeRun + runTokensSoFar);
 }
 
-/// <summary>FR-23–FR-25: cost estimates, failure classification and run identity. The model choice per agent is the
-/// host's (<c>AgentModelRules</c>).</summary>
+/// <summary>FR-25: failure classification and run identity. FR-23's cost is <c>UsageCost</c>'s (FR-605); the model choice
+/// per agent is the host's (<c>AgentModelRules</c>).</summary>
 public static class AgentRunRules
 {
-    /// <summary>The largest value <c>agent_runs.cost_estimate numeric(10,4)</c> can hold.</summary>
-    public const decimal MaxCostEstimate = 999_999.9999m;
-
-    /// <summary>
-    /// FR-23: cost = input × input price + output × output price, per million tokens, rounded to 4 dp (the column's
-    /// precision). An unpriced model costs 0.
-    /// </summary>
-    public static decimal EstimateCost(int inputTokens, int outputTokens, ModelPrice? price)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(inputTokens);
-        ArgumentOutOfRangeException.ThrowIfNegative(outputTokens);
-        if (price is null)
-        {
-            return 0m;
-        }
-
-        var cost = ((inputTokens * price.InputPerMTok) + (outputTokens * price.OutputPerMTok)) / 1_000_000m;
-        return Math.Min(Math.Round(cost, 4, MidpointRounding.AwayFromZero), MaxCostEstimate);
-    }
-
     /// <summary>
     /// FR-25: an HTTP status from a provider is transient (worth retrying) for 408, 425, 429 and every 5xx
     /// (including Anthropic's 529 "overloaded"). Other 4xx (auth, validation, unknown model) are permanent.

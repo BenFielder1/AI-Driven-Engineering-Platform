@@ -130,7 +130,9 @@ export const errorNextSteps = {
   PLAN_ORDER: "Reorder the steps, or approve the plan as it is.",
   MISSING_VERCEL_CONFIG: "Add vercel.json to a step, or approve the plan as it is.",
   TOOL_LIMIT: "Nothing to do; if the answer is incomplete, run the agent again.",
-  PROVIDER_NOT_CONFIGURED: "Ask an Owner to bind an LLM connection in Settings → LLM.",
+  PROVIDER_NOT_CONFIGURED:
+    "Ask an Owner to bind a connection for each provider in Settings → LLM, or set those agents to Use project default.",
+  MODEL_UNAVAILABLE: "Choose another model for the agents named, in Settings → LLM or the pack's agent editor.",
   PROVIDER_ERROR: "Run it again in a moment, or choose another model.",
   LLM_PROVIDER_UNAVAILABLE: "Choose another provider, or add a connection under Connections.",
   // Restore and stack

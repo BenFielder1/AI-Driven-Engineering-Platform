@@ -239,6 +239,54 @@ public sealed class RunControlTests(TevrinApiFactory factory)
         Assert.Equal(GenericRunStatus.Active, (await GetRunAsync(fixture.Owner.Client, run.Id)).Status);
     }
 
+    [Fact]
+    public async Task FR610_submitting_an_input_that_resumes_a_run_whose_agents_cant_run_is_409_and_saves_nothing()
+    {
+        await using var app = FixtureLinearApp.Create(factory);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
+        var run = await ProjectApi.ReadAsync<PipelineRunDto>(
+            await fixture.Contributor.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", new { pipelineId = FixtureLinearPack.PipelineId, approvalMode = "advisory" }, Ct),
+            HttpStatusCode.Created);
+        await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
+        await UnconfigureDefaultAsync(app, fixture.Project.Id);
+
+        await Problems.AssertAsync(
+            await fixture.Contributor.Client.PostAsJsonAsync($"/api/pipeline-runs/{run.Id}/inputs/brief", new { topic = "Tides" }, Ct),
+            HttpStatusCode.Conflict, ErrorCodes.ProviderNotConfigured);
+
+        Assert.Equal(GenericRunStatus.WaitingOnInput, (await GetRunAsync(fixture.Owner.Client, run.Id)).Status);
+        Assert.Empty(await FixtureLinearApp.QueuedDriverJobsAsync(app, fixture.Project.Id));
+        Assert.Equal(0, await ProjectApi.WithDbAsync(app, db => db.Artifacts.AsNoTracking().CountAsync(a => a.PipelineRunId == run.Id && a.Type == "brief", Ct)));
+    }
+
+    [Fact]
+    public async Task FR610_a_gate_rejection_that_ends_the_run_is_never_refused_but_an_approval_that_moves_it_on_is()
+    {
+        await using var app = FixtureLinearApp.Create(factory);
+        using var fixture = await ProjectApi.EngineFixtureAsync(app, FixtureLinearPack.PipelineId);
+        var run = await ProjectApi.ReadAsync<PipelineRunDto>(
+            await fixture.Owner.Client.PostAsJsonAsync($"{fixture.Path}/pipeline-runs", Start(), Ct), HttpStatusCode.Created);
+        await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
+        var gate = Assert.Single(await ProjectApi.ReadAsync<List<PipelineGateDto>>(await fixture.Owner.Client.GetAsync($"/api/pipeline-runs/{run.Id}/gates", Ct)));
+        await UnconfigureDefaultAsync(app, fixture.Project.Id);
+
+        await Problems.AssertAsync(
+            await fixture.Owner.Client.PostAsJsonAsync($"/api/pipeline-runs/{run.Id}/gates/{gate.Id}/approve", new { }, Ct),
+            HttpStatusCode.Conflict, ErrorCodes.ProviderNotConfigured);
+        await ProjectApi.ReadAsync<PipelineGateDto>(
+            await fixture.Owner.Client.PostAsJsonAsync($"/api/pipeline-runs/{run.Id}/gates/{gate.Id}/reject", new { comment = "No" }, Ct));
+
+        Assert.Equal(GenericRunStatus.Failed, (await GetRunAsync(fixture.Owner.Client, run.Id)).Status);
+    }
+
+    /// <summary>FR-610: the project's default provider needs a key and has none bound, so its agents can't run.</summary>
+    private static Task<int> UnconfigureDefaultAsync(WebApplicationFactory<Program> app, Guid projectId) =>
+        ProjectApi.WithDbAsync(app, db => db.ProjectLlmSettings.Where(s => s.ProjectId == projectId).ExecuteUpdateAsync(
+            u => u.SetProperty(s => s.Provider, Tevrin.Engine.Domain.Entities.LlmProvider.Anthropic)
+                .SetProperty(s => s.DefaultModel, "claude-opus-5-5")
+                .SetProperty(s => s.CredentialId, (Guid?)null),
+            Ct));
+
     private static async Task<PipelineRunDto> GetRunAsync(HttpClient client, Guid runId) =>
         await ProjectApi.ReadAsync<PipelineRunDto>(await client.GetAsync($"/api/pipeline-runs/{runId}", Ct));
 

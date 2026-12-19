@@ -88,7 +88,15 @@ describe('FR-497: the app’s LLM binding', () => {
       seedCredential({ userId: ownerId, provider: 'openai', label: 'OpenAI key', apiKey: 'sk-oai-2222' })
       seedCredential({ userId: other.id, provider: 'anthropic', label: 'Grace key', apiKey: 'sk-ant-3333' })
     })
-    expect(optionNames(within(form).getByLabelText('Provider'))).toEqual(['Anthropic', 'OpenAI', 'Ollama'])
+    expect(optionNames(within(form).getByLabelText('Provider'))).toEqual([
+      'Anthropic',
+      'OpenAI',
+      'Gemini',
+      'Grok (xAI)',
+      'Mistral',
+      'OpenRouter',
+      'Ollama',
+    ])
 
     await user.selectOptions(within(form).getByLabelText('Provider'), 'anthropic')
     expect(optionNames(within(form).getByLabelText('Anthropic connection'))).toEqual(['Work key (••••1111)'])

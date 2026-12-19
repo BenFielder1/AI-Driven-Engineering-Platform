@@ -5,7 +5,6 @@ using Tevrin.Domain.Projects;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
-using Tevrin.Infrastructure.Llm;
 
 namespace Tevrin.Api.Features.Projects;
 
@@ -84,23 +83,6 @@ internal static class ProjectMapping
             ExternalRepoId = s.ExternalRepoId,
             CommitCreditEnabled = s.CommitCreditEnabled,
         };
-
-    /// <param name="s">The project's LLM settings.</param>
-    /// <param name="catalog">The system LLM configuration.</param>
-    /// <param name="binding">The bound connection (FR-79), if any.</param>
-    /// <param name="canBind">Whether the caller is a project Owner.</param>
-    public static LlmSettingsDto ToDto(ProjectLlmSettings s, ILlmProviderCatalog catalog, LlmBindingDto? binding, bool canBind)
-    {
-        var bound = binding is not null && binding.Provider == s.Provider ? binding : null;
-        // FR-157: only the providers enabled on this deployment are listed.
-        var providers = catalog.EnabledProviders
-            .Select(p => new LlmProviderStatusDto(
-                p,
-                ProjectSettingsRules.IsConfigured(p, catalog.HasSystemKey(p), bound is not null && s.Provider == p),
-                catalog.DefaultModel(p)))
-            .ToList();
-        return new LlmSettingsDto(s.Provider, s.DefaultModel, ToAgentModels(s.ModelsByAgent), bound is not null, providers, bound, canBind);
-    }
 
     public static NotificationSettingsDto ToDto(ProjectNotificationSettings s) =>
         new([.. s.Channels.Select(ToDto)]);

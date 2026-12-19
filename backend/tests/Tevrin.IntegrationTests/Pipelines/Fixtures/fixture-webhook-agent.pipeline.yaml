@@ -1,0 +1,31 @@
+# Fixture pipeline (1.1.0 M126, FR-610): a webhook-triggered run whose first stage is an agent, so a call that would start
+# or feed a run is refused when that agent can't run. While a run is active a call submits a new payload (on_active: submit).
+pipeline: fixture-webhook-agent
+version: 1
+title: Fixture webhook agent
+trigger: { kind: webhook, input: payload, on_active: submit }
+approval_modes: [strict, advisory, autonomous]
+default_approval_mode: advisory
+start: [summarise]
+
+artifacts:
+  payload: { title: Payload, format: json, schema: payload.schema.json, approval: auto_lock, cascade: downstream, input: true }
+  summary: { title: Summary, format: markdown, approval: auto_lock, cascade: none }
+
+statuses:
+  summarising: { generic: active }
+  done:        { generic: completed }
+
+stages:
+  - id: summarise
+    title: Summarise
+    status: summarising
+    agent: { key: summariser, prompt: webhook.summarise }
+    inputs: [payload]
+    output: summary
+    requires:
+      - { input: payload }
+
+  - id: done
+    title: Done
+    status: done

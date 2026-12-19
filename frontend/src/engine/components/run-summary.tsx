@@ -4,7 +4,8 @@ import { SegmentIndicator } from '../../components/brand/segment-indicator'
 import type { RunWord } from '../../components/brand/segment-states'
 import { StatusWord } from '../../components/shared/status-badge'
 import type { DefinitionGraph, PipelineDefinition, PipelineRun, RunStage } from '../api/types'
-import { formatCost, formatDuration, formatNumber } from '../../lib/format'
+import { cachedShareText, totalCostText } from '../../components/shared/run-usage'
+import { formatDuration, formatNumber } from '../../lib/format'
 import { engineRunStatus } from '../../lib/status'
 import { definitionLabels } from '../labels'
 import { DateTime } from '../../components/shared/date-time'
@@ -67,8 +68,9 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
 /**
  * FR-306, FR-575: the run's summary in its header: the §4.126 indicator and the §4.127 status, the pipeline title, the
  * current stage (its definition title), the elapsed time, tokens and cost where recorded (the run has agent runs or
- * spend), the start time, checkpoint and the pinned definition's short hash. The approval mode a run was started with
- * isn't in the run's API, so the header has no approval-mode display (logged for 1.1.0).
+ * spend; FR-605: the cached split, and a note when some runs' cost is unknown), the start time, checkpoint and the
+ * pinned definition's short hash. The approval mode a run was started with isn't in the run's API, so the header has no
+ * approval-mode display (logged for 1.1.0).
  */
 export function RunSummary({
   run,
@@ -90,7 +92,10 @@ export function RunSummary({
   const status = engineRunStatus(run.status, canAct)
   const { n, c } = runProgress(graph, stages)
   const now = useNow(!ENDED.has(run.status))
-  const recorded = run.agentRuns > 0 || run.tokens > 0 || run.cost > 0
+  const unknownRuns = run.costUnknownRuns ?? 0
+  const recorded = run.agentRuns > 0 || run.tokens > 0 || run.cost > 0 || unknownRuns > 0
+  const cost = totalCostText(run.cost, unknownRuns)
+  const share = cachedShareText(run.cachedShare)
   return (
     <section aria-labelledby="run-summary-title" className="flex flex-col gap-2" data-testid="run-summary">
       <div className="flex flex-wrap items-center gap-2">
@@ -112,8 +117,21 @@ export function RunSummary({
               <span className="block text-xs text-muted-foreground">
                 {formatNumber(run.inputTokens)} in · {formatNumber(run.outputTokens)} out
               </span>
+              {(run.cachedInputTokens ?? 0) + (run.cacheWriteTokens ?? 0) > 0 && (
+                <span className="block text-xs text-muted-foreground" data-testid="run-cache-split">
+                  {formatNumber(run.cachedInputTokens ?? 0)} cached · {formatNumber(run.cacheWriteTokens ?? 0)} written
+                  {share && ` · ${share}`}
+                </span>
+              )}
             </Fact>
-            <Fact term="Cost">{formatCost(run.cost)}</Fact>
+            <Fact term="Cost">
+              <span data-testid="run-cost">{cost.value}</span>
+              {cost.note && (
+                <span className="block text-xs text-muted-foreground" data-testid="run-cost-note">
+                  {cost.note}
+                </span>
+              )}
+            </Fact>
           </>
         )}
         <Fact term="Started">

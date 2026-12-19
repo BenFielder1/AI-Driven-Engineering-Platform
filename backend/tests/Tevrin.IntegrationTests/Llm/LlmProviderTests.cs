@@ -31,25 +31,31 @@ public sealed class LlmProviderTests(TevrinApiFactory factory) : IDisposable
     // ------------------------------------------------------------------ GET /api/llm/providers (FR-158)
 
     [Fact]
-    public async Task FR158_CI_defaults_list_all_four_providers_with_catalogs_and_Fake_usable()
+    public async Task FR158_FR598_CI_defaults_list_every_provider_with_catalogs_and_Fake_usable()
     {
         using var user = await ApiSession.RegisterAsync(App());
 
         var providers = await ProvidersAsync(user);
 
-        Assert.Equal([LlmProvider.Anthropic, LlmProvider.Openai, LlmProvider.Ollama, LlmProvider.Fake], providers.Select(p => p.Provider));
+        Assert.Equal(
+            [LlmProvider.Anthropic, LlmProvider.Openai, LlmProvider.Gemini, LlmProvider.Xai, LlmProvider.Mistral, LlmProvider.Openrouter, LlmProvider.Ollama, LlmProvider.Fake],
+            providers.Select(p => p.Provider));
         var fake = providers.Single(p => p.Provider == LlmProvider.Fake);
         Assert.Equal((true, LlmProviderReason.Keyless, "fake-1"), (fake.Usable, fake.Reason, fake.DefaultModel));
         var anthropic = providers.Single(p => p.Provider == LlmProvider.Anthropic);
         Assert.Equal((false, LlmProviderReason.NeedsConnection, "claude-opus-5-5"), (anthropic.Usable, anthropic.Reason, anthropic.DefaultModel));
         Assert.Empty(anthropic.Connections);
-        Assert.Equal(new LlmModelDto("claude-opus-5-5", "Claude Opus 5.5", 128_000, 1_000_000, true), anthropic.Catalog[0]);
+        Assert.Equal(new LlmModelDto("claude-opus-5-5", "Claude Opus 5.5", 128_000, 1_000_000, true, true, new DateOnly(2027, 9, 22), false, false), anthropic.Catalog[0]);
         Assert.Equal(
-            ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-1", "claude-opus-5", "claude-sonnet-5", "claude-haiku-4-5"],
+            ["claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-1", "claude-opus-5", "claude-sonnet-5", "claude-haiku-4-5"],
             anthropic.Catalog.Select(m => m.Id));
-        Assert.Equal((64_000, 200_000), (anthropic.Catalog[^1].MaxOutputTokens, anthropic.Catalog[^1].ContextTokens));
-        Assert.Equal(["gpt-6-astra", "gpt-6.1-sol"], providers.Single(p => p.Provider == LlmProvider.Openai).Catalog.Select(m => m.Id));
-        Assert.Equal(new LlmModelDto("qwen2.5-coder", "Qwen2.5 Coder", 16_000, 32_768, false), Assert.Single(providers.Single(p => p.Provider == LlmProvider.Ollama).Catalog));
+        Assert.Equal((64_000, 200_000, false), (anthropic.Catalog[^1].MaxOutputTokens, anthropic.Catalog[^1].ContextTokens, anthropic.Catalog[^1].InPicker));
+        Assert.Equal(
+            ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-6-astra", "gpt-6.1-sol"],
+            providers.Single(p => p.Provider == LlmProvider.Openai).Catalog.Select(m => m.Id));
+        Assert.Equal(("gemini-4-carbon", false), (providers.Single(p => p.Provider == LlmProvider.Gemini).DefaultModel, providers.Single(p => p.Provider == LlmProvider.Gemini).Usable));
+        Assert.Empty(providers.Single(p => p.Provider == LlmProvider.Openrouter).Catalog);
+        Assert.Equal(new LlmModelDto("qwen2.5-coder", "Qwen2.5 Coder", 16_000, 32_768, false, true, null, false, false), Assert.Single(providers.Single(p => p.Provider == LlmProvider.Ollama).Catalog));
     }
 
     [Fact]
@@ -146,7 +152,7 @@ public sealed class LlmProviderTests(TevrinApiFactory factory) : IDisposable
         var connections = await ProjectApi.ReadAsync<LlmConnectionsDto>(await user.Client.GetAsync(new Uri("/api/me/connections/llm", UriKind.Relative), Ct));
 
         Assert.DoesNotContain(providers, p => p.Provider == LlmProvider.Fake);
-        Assert.Equal(3, providers.Count);
+        Assert.Equal(7, providers.Count); // six hosted providers and ollama (FR-598)
         await Problems.AssertAsync(refused, HttpStatusCode.BadRequest, ErrorCodes.LlmProviderUnavailable);
         Assert.Equal(LlmProvider.Ollama, settings.Provider);
         Assert.DoesNotContain(settings.Providers, p => p.Provider == LlmProvider.Fake);
@@ -180,11 +186,13 @@ public sealed class LlmProviderTests(TevrinApiFactory factory) : IDisposable
     }
 
     [Fact]
-    public async Task FR157_On_Railway_only_Anthropic_and_OpenAI_are_listed()
+    public async Task FR157_FR598_On_Railway_only_the_hosted_providers_are_listed()
     {
         using var user = await ApiSession.RegisterAsync(RailwayApp());
 
-        Assert.Equal([LlmProvider.Anthropic, LlmProvider.Openai], (await ProvidersAsync(user)).Select(p => p.Provider));
+        Assert.Equal(
+            [LlmProvider.Anthropic, LlmProvider.Openai, LlmProvider.Gemini, LlmProvider.Xai, LlmProvider.Mistral, LlmProvider.Openrouter],
+            (await ProvidersAsync(user)).Select(p => p.Provider));
     }
 
     // ------------------------------------------------------------------ Create with llm (FR-159)
@@ -203,7 +211,8 @@ public sealed class LlmProviderTests(TevrinApiFactory factory) : IDisposable
         var settings = await ProjectApi.ReadAsync<LlmSettingsDto>(await user.Client.GetAsync(new Uri($"/api/projects/{project.Id}/settings/llm", UriKind.Relative), Ct));
         Assert.Equal((LlmProvider.Anthropic, "claude-opus-5-5", true), (settings.Provider, settings.DefaultModel, settings.HasApiKey));
         Assert.Equal((connection.Id, user.User!.Id), (settings.Binding!.CredentialId, settings.Binding.BoundBy.Id));
-        Assert.Equal("claude-sonnet-5-5", settings.ModelsByAgent.IdeaRefinement); // omitted modelsByAgent: configured defaults
+        Assert.Null(settings.ModelsByAgent.IdeaRefinement); // FR-606: no configured per-agent defaults; every agent on the default
+        Assert.Empty(settings.Agents);
         var stored = await StoredAsync(app, project.Id);
         Assert.Equal((connection.Id, user.User.Id), (stored.CredentialId, stored.BoundByUserId));
     }
@@ -246,7 +255,7 @@ public sealed class LlmProviderTests(TevrinApiFactory factory) : IDisposable
 
         var stored = await StoredAsync(app, project.Id);
         Assert.Equal((LlmProvider.Ollama, "llama3.3", (Guid?)null), (stored.Provider, stored.DefaultModel, stored.CredentialId));
-        Assert.Equal(new Dictionary<string, string> { ["code_review"] = "qwen2.5-coder" }, stored.ModelsByAgent);
+        Assert.Equal(new Dictionary<string, Tevrin.Engine.Domain.Agents.LlmChoice> { ["code_review"] = new(LlmProvider.Ollama, "qwen2.5-coder") }, stored.ModelsByAgent);
     }
 
     [Fact]

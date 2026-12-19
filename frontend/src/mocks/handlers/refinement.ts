@@ -4,6 +4,7 @@ import type { Schemas } from '../../api/client'
 import { writerMutation, seedArtifact } from './artifacts'
 import { nextId } from './auth'
 import { addEvent } from './lifecycle'
+import { llmStartRefusal } from './project-llm'
 import { problem } from './problem'
 import { access, currentVersionId, record, type StoredProject, type StoredRefinementRound } from './projects'
 
@@ -217,6 +218,11 @@ export const refinementHandlers = [
     }
     if (p.refinementRounds.some(isPending)) {
       return problem(409, 'REFINEMENT_IN_PROGRESS', 'A refinement round is already queued or running.')
+    }
+    // FR-610: an agent's own provider without a usable connection, or a retired model, refuses the start.
+    const refused = llmStartRefusal(p, ['idea_refinement'])
+    if (refused) {
+      return refused
     }
     const inputs = body?.answers ?? []
     if (inputs.length > maxAnswers) {

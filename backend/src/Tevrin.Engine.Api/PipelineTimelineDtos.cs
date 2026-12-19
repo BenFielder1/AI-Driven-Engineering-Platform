@@ -60,6 +60,8 @@ public sealed record PipelineTimelineItemDto
 
     public int? OutputTokens { get; init; }
 
+    // FR-605 (1.1.0): on an agent_run, null when the model's price is unknown (see usage.cost); left undocumented so the
+    // consumer contract is unchanged.
     public decimal? Cost { get; init; }
 
     public long? DurationMs { get; init; }
@@ -143,6 +145,44 @@ public sealed record PipelineTimelineItemDto
 
     /// <summary>FR-356, FR-363: the role of the participant who spoke the turn.</summary>
     public string? TurnRole { get; init; }
+
+    /// <summary>FR-605 (1.1.0): on an <c>agent_run</c>, its tokens split into uncached, cached and written input, its cost
+    /// (<c>null</c>: cost unknown) and cached share; <c>null</c> on every other kind. Left out when null, so the consumer host
+    /// (which never fills it, FR-605) doesn't send it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AgentRunUsageDto? Usage { get; init; }
+}
+
+/// <summary>
+/// FR-605, §4.134 (1.1.0): an agent run's usage. <c>inputTokens</c> counts every input token (as token budgets do):
+/// <c>uncachedInputTokens</c> plus <c>cachedInputTokens</c> (read from the provider's prompt cache) plus
+/// <c>cacheWriteTokens</c> (written to it); the last two are <c>null</c> on runs recorded before 1.1.0. <c>cost</c> is in USD,
+/// <c>null</c> when the model's price is unknown ("cost unknown"). <c>cachedShare</c> is <c>cachedInputTokens / inputTokens</c>
+/// (0 to 1, 4 decimals), <c>null</c> when no input was sent or the split wasn't recorded.
+/// </summary>
+public sealed record AgentRunUsageDto(
+    int InputTokens,
+    int UncachedInputTokens,
+    int? CachedInputTokens,
+    int? CacheWriteTokens,
+    int OutputTokens,
+    decimal? Cost,
+    double? CachedShare)
+{
+    /// <summary>The usage of <paramref name="run"/> (<see cref="Tevrin.Engine.Domain.Llm.RunUsage.Of"/>).</summary>
+    public static AgentRunUsageDto Of(AgentRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return Of(run.InputTokens, run.CachedInputTokens, run.CacheWriteTokens, run.OutputTokens, run.CostEstimate);
+    }
+
+    /// <summary>The usage of a run's stored columns (for projections that don't load the run).</summary>
+    public static AgentRunUsageDto Of(int inputTokens, int? cachedInputTokens, int? cacheWriteTokens, int outputTokens, decimal? cost)
+    {
+        var usage = Tevrin.Engine.Domain.Llm.RunUsage.Of(inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens, cost);
+        return new AgentRunUsageDto(
+            usage.InputTokens, usage.UncachedInputTokens, usage.CachedInputTokens, usage.CacheWriteTokens, usage.OutputTokens, usage.Cost, usage.CachedShare);
+    }
 }
 
 /// <summary>A page of a run's timeline (FR-300) or replay (FR-303); <c>next</c> is the cursor of the following page, or <c>null</c>.</summary>

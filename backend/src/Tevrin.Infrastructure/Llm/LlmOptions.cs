@@ -4,13 +4,15 @@ using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Llm;
 using Tevrin.Engine.Runtime.Llm;
 
 namespace Tevrin.Infrastructure.Llm;
 
 /// <summary>
 /// Validates <see cref="LlmOptions"/> at start-up: a known, enabled default provider and at least one enabled provider
-/// (FR-157), a default model for every provider, and catalog entries with unique ids per provider and a positive output
+/// (FR-157), a default model for every provider but OpenRouter (configured, or the model catalog's recommended one,
+/// FR-602), and operator catalog entries with unique ids per provider and a positive output
 /// limit (FR-158, FR-160).
 /// </summary>
 internal sealed class LlmOptionsValidator : IValidateOptions<LlmOptions>
@@ -39,18 +41,11 @@ internal sealed class LlmOptionsValidator : IValidateOptions<LlmOptions>
 
         foreach (var provider in Enum.GetValues<LlmProvider>())
         {
-            var settings = options.Providers.For(provider);
-            if (string.IsNullOrWhiteSpace(settings.DefaultModel))
+            // FR-602: the catalog's recommended model is the default unless one is configured; OpenRouter has none (§4.133:
+            // the user picks).
+            if (provider != LlmProvider.Openrouter && string.IsNullOrWhiteSpace(LlmProviderCatalog.DefaultModelOf(options, provider)))
             {
-                failures.Add($"Llm:Providers:{provider}:DefaultModel is required.");
-            }
-
-            foreach (var agent in settings.Models.Keys)
-            {
-                if (!LlmProviderCatalog.TryParseAgent(agent, out _))
-                {
-                    failures.Add($"Llm:Providers:{provider}:Models:{agent} is not an agent ({string.Join(", ", SdlcAgents.All.Select(KeyNames.ToPascalCase))}).");
-                }
+                failures.Add($"Llm:Providers:{LlmProvidersOptions.SectionOf(provider)}:DefaultModel is required.");
             }
         }
 
@@ -155,7 +150,7 @@ public interface ILlmProviderCatalog : ILlmCatalog
     Result<LlmProvider> DefaultForNewProject(IReadOnlyCollection<LlmProvider> connectionProviders);
 }
 
-internal sealed class LlmProviderCatalog(IOptions<LlmOptions> options) : ILlmProviderCatalog
+internal sealed class LlmProviderCatalog(IOptions<LlmOptions> options, TimeProvider time) : ILlmProviderCatalog
 {
     private readonly LlmOptions _options = options.Value;
 
@@ -167,17 +162,26 @@ internal sealed class LlmProviderCatalog(IOptions<LlmOptions> options) : ILlmPro
 
     public bool IsEnabled(LlmProvider provider) => _options.Providers.For(provider).Enabled;
 
-    public IReadOnlyList<LlmProvider> EnabledProviders => [.. Enum.GetValues<LlmProvider>().Where(IsEnabled)];
+    public IReadOnlyList<LlmProvider> EnabledProviders => [.. LlmProviderKeys.DisplayOrder.Where(IsEnabled)];
 
-    public IReadOnlyList<LlmCatalogModel> Catalog(LlmProvider provider) =>
-        [.. _options.Providers.For(provider).Catalog
-            .Where(e => e is not null && !string.IsNullOrWhiteSpace(e.Id))
-            .Select(e => new LlmCatalogModel(
-                e.Id.Trim(),
-                string.IsNullOrWhiteSpace(e.Name) ? e.Id.Trim() : e.Name.Trim(),
-                e.MaxOutputTokens,
-                e.ContextTokens,
-                e.Recommended))];
+    /// <summary>FR-602: the model catalog's entries (a model with no stated output limit gets <c>Llm:MaxOutputTokens</c>),
+    /// then the operator's <c>Llm:Providers:&lt;P&gt;:Catalog</c> additions whose ids the model catalog doesn't have.</summary>
+    public IReadOnlyList<LlmCatalogModel> Catalog(LlmProvider provider)
+    {
+        var shipped = ModelCatalog.For(provider);
+        return
+        [
+            .. shipped.Select(m => m.ToLlmCatalogModel(_options.MaxOutputTokens)),
+            .. _options.Providers.For(provider).Catalog
+                .Where(e => e is not null && !string.IsNullOrWhiteSpace(e.Id) && !shipped.Any(m => string.Equals(m.Id, e.Id.Trim(), StringComparison.OrdinalIgnoreCase)))
+                .Select(e => new LlmCatalogModel(
+                    e.Id.Trim(),
+                    string.IsNullOrWhiteSpace(e.Name) ? e.Id.Trim() : e.Name.Trim(),
+                    e.MaxOutputTokens,
+                    e.ContextTokens,
+                    e.Recommended)),
+        ];
+    }
 
     public LlmProviderAvailability? Availability(LlmProvider provider, int userConnections) =>
         LlmProviderRules.Available(provider, IsEnabled(provider), IsSystemKeySet(provider), userConnections, AllowSystemKeys);
@@ -188,7 +192,7 @@ internal sealed class LlmProviderCatalog(IOptions<LlmOptions> options) : ILlmPro
         var availability = Enum.GetValues<LlmProvider>().ToDictionary(
             p => p,
             p => Availability(p, connectionProviders.Count(c => c == p)));
-        return ProjectSettingsRules.DefaultForNewProject(ConfiguredDefault, availability);
+        return ProjectSettingsRules.DefaultForNewProject(ConfiguredDefault, availability, p => !string.IsNullOrWhiteSpace(DefaultModel(p)));
     }
 
     public Uri OllamaBaseUrl => _options.ResolveOllamaBaseUrl();
@@ -200,10 +204,37 @@ internal sealed class LlmProviderCatalog(IOptions<LlmOptions> options) : ILlmPro
     {
         ArgumentNullException.ThrowIfNull(model);
         var key = model.Trim();
+
+        // FR-602: the model catalog's price today (a model marked unknown has none: cost unknown, never 0).
+        if (ModelCatalog.Find(key) is { } entry)
+        {
+            return entry.PriceOn(DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime)) is { } rate ? new ModelPrice(rate.Input, rate.Output) : null;
+        }
+
         var price = _options.Pricing.TryGetValue(key, out var exact)
             ? exact
             : _options.Pricing.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
         return price is null ? null : new ModelPrice(price.InputPerMTok, price.OutputPerMTok);
+    }
+
+    public ModelRate? RateOn(LlmProvider provider, string model, DateOnly day)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var key = model.Trim();
+
+        // FR-605: a local provider costs nothing, whatever the model.
+        if (provider is LlmProvider.Ollama or LlmProvider.Fake)
+        {
+            return ModelRate.Free;
+        }
+
+        // FR-605: the model catalog's price on the run's day (a model marked unknown has none: cost unknown, never 0).
+        if (ModelCatalog.Find(key) is { } entry)
+        {
+            return entry.PriceOn(day);
+        }
+
+        return PriceOf(key) is { } price ? new ModelRate(null, price.InputPerMTok, price.InputPerMTok, price.OutputPerMTok) : null;
     }
 
     public bool AllowSystemKeys => _options.AllowSystemKeys;
@@ -213,21 +244,14 @@ internal sealed class LlmProviderCatalog(IOptions<LlmOptions> options) : ILlmPro
     public bool IsSystemKeySet(LlmProvider provider) =>
         ProjectSettingsRules.RequiresApiKey(provider) && !string.IsNullOrWhiteSpace(_options.Providers.For(provider).ApiKey);
 
-    public string DefaultModel(LlmProvider provider) => _options.Providers.For(provider).DefaultModel;
+    public string DefaultModel(LlmProvider provider) => DefaultModelOf(_options, provider);
 
-    public IReadOnlyDictionary<string, string> DefaultAgentModels(LlmProvider provider)
-    {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (agent, model) in _options.Providers.For(provider).Models)
-        {
-            if (TryParseAgent(agent, out var key) && !string.IsNullOrWhiteSpace(model))
-            {
-                result[key] = model.Trim();
-            }
-        }
-
-        return result;
-    }
+    /// <summary>FR-602: <c>Llm:Providers:&lt;P&gt;:DefaultModel</c>, else the model catalog's recommended model for the
+    /// provider, else empty (OpenRouter: the user picks).</summary>
+    public static string DefaultModelOf(LlmOptions options, LlmProvider provider) =>
+        options.Providers.For(provider).DefaultModel is { Length: > 0 } configured && !string.IsNullOrWhiteSpace(configured)
+            ? configured.Trim()
+            : ModelCatalog.For(provider).FirstOrDefault(m => m.Recommended)?.Id ?? string.Empty;
 
     public static bool TryParseProvider(string? value, out LlmProvider provider) =>
         EnumStrings.TryParse(value?.Trim().ToLowerInvariant(), out provider);

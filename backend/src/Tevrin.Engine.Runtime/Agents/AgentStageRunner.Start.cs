@@ -4,6 +4,7 @@ using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
+using Tevrin.Engine.Domain.Llm;
 using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Jobs;
@@ -37,7 +38,10 @@ public sealed partial class AgentStageRunner
             return AgentRunMetadata.None;
         }
 
-        var resolved = await llm.ResolveAsync(run.ProjectId, attempt.Agent.Key, cancellationToken);
+        // §4.132: an agent's own provider choice (FR-609) is resolved with the project's connection for that provider.
+        var resolved = AgentLlmChoices.For(attempt.Definition, attempt.Agent) is { } own
+            ? await llm.ResolveAsync(run.ProjectId, attempt.Agent.Key, own, cancellationToken)
+            : await llm.ResolveAsync(run.ProjectId, attempt.Agent.Key, cancellationToken);
         attempt.Llm = resolved;
         var agentRun = NewAgentRun(run, attempt.Stage, attempt.Agent, resolved, promptVersion, attempt.Request.Feedback);
         if (attempt.Request.AgentRunId is { } id)

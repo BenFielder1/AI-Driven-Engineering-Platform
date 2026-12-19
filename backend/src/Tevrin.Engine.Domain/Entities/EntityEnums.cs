@@ -10,13 +10,19 @@ public enum AgentRunStatus
     Cancelled = 4,
 }
 
-/// <summary>LLM provider (FR-22). Wire values: <c>anthropic</c>, <c>openai</c>, <c>ollama</c>, <c>fake</c>.</summary>
+/// <summary>LLM provider (FR-22, FR-598). Wire values: <c>anthropic</c>, <c>openai</c>, <c>ollama</c>, <c>fake</c>, and from
+/// 1.1.0 <c>gemini</c>, <c>xai</c>, <c>mistral</c>, <c>openrouter</c> (numbers are storage order only; lists use
+/// <c>LlmProviderKeys.DisplayOrder</c>).</summary>
 public enum LlmProvider
 {
     Anthropic = 0,
     Openai = 1,
     Ollama = 2,
     Fake = 3,
+    Gemini = 4,
+    Xai = 5,
+    Mistral = 6,
+    Openrouter = 7,
 }
 
 /// <summary>Per-channel delivery state of a notification (FR-49).</summary>

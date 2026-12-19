@@ -9,7 +9,15 @@
 
 export { errorCodes, errorMessages, type ErrorCode } from "./errors/codes";
 export { contextualErrorMessages, messageFor, type ErrorContext } from "./errors/contexts";
-export { ApiError, detailValue, isApiError, toApiError, type StackViolation } from "./errors/api-error";
+export { ApiError, detailValue, isApiError, toApiError, type RefusedAgent, type StackViolation } from "./errors/api-error";
+export {
+  agentKeyLabel,
+  llmRefusal,
+  llmRefusalLine,
+  llmRefusalMessage,
+  providerLabel,
+  type LlmRefusalCode,
+} from "./errors/llm-refusal";
 export {
   connectionScopeMessage,
   gitHostFailureMessage,

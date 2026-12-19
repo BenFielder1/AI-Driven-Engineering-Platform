@@ -102,7 +102,7 @@ public class SdlcStackAnalystStageTests
         Assert.Equal((job.Id, "analysis", AgentRunStatus.Succeeded, (string?)null, (string?)null), (run.Id, run.Stage, run.Status, run.Error, run.UserFeedback));
         Assert.Equal(["RUN_STARTED", "RUN_COMPLETED", "ARTIFACT_CREATED", "STACK_PROFILE_CREATED"], harness.Data.Events.Select(e => e.Type));
         Assert.Equal(
-            TevrinJson.Serialize(new { runId = job.Id, agent = SdlcAgents.StackAnalyst, inputTokens = run.InputTokens, outputTokens = run.OutputTokens, costEstimate = run.CostEstimate, durationMs = run.DurationMs, warnings = new[] { AgentRunWarnings.SummaryUnavailable } }),
+            TevrinJson.Serialize(new { runId = job.Id, agent = SdlcAgents.StackAnalyst, inputTokens = run.InputTokens, outputTokens = run.OutputTokens, costEstimate = run.CostEstimate ?? 0m, costUnknown = run.CostEstimate is null, durationMs = run.DurationMs, warnings = new[] { AgentRunWarnings.SummaryUnavailable } }),
             harness.Data.Events[1].Payload);
         var draft = Assert.Single(harness.Store.Artifacts);
         Assert.Equal((SdlcArtifacts.StackProfile, (Guid?)job.Id, call.Spec.ToContent(SdlcAgentRuns.ReadOutput(run.Output)!.Text).Value), (draft.Type, draft.AgentRunId, draft.Content));

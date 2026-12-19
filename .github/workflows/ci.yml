@@ -279,6 +279,12 @@ jobs:
         run: bash scripts/ci/check-migration-baseline.test.sh
       - name: Snapshot re-baseline check works (FR-328)
         run: bash scripts/ci/check-snapshots-rebaseline.test.sh
+      # FR-603: the weekly drift workflow's comparison (model-catalog.yml), with fixture lists and a fake fetch.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+      - name: Model catalog drift comparison works (FR-603)
+        run: node --test scripts/ci/check-model-catalog.test.mjs
       - name: No leftover aide names (FR-329)
         run: |
           python3 scripts/ci/check-aide-names.py --self-test

@@ -50,6 +50,10 @@ public sealed class PackAgent
 
     public string? Model { get; set; }
 
+    /// <summary>FR-609 (1.1.0): the provider of the agent's LLM choice (with <see cref="Model"/>), or <c>null</c>: the
+    /// project default, or a model saved before 1.1.0 (matched to a provider by the catalog when shown and run).</summary>
+    public Tevrin.Engine.Domain.Entities.LlmProvider? Provider { get; set; }
+
     /// <summary>Keys of the pack's tools the agent may call (<c>jsonb</c> array).</summary>
     public IReadOnlyList<string> Tools { get; set; } = [];
 

@@ -95,7 +95,7 @@ public class SdlcPlanGeneratorStageTests
         Assert.Equal(4, PlanDocument.ParseMarkdown(draft.Content, MaxFiles).Value.Count);
         Assert.Equal(["RUN_STARTED", "RUN_COMPLETED", "ARTIFACT_CREATED"], harness.Data.Events.Select(e => e.Type));
         Assert.Equal(
-            TevrinJson.Serialize(new { runId = job.Id, agent = SdlcAgents.PlanGenerator, inputTokens = run.InputTokens, outputTokens = run.OutputTokens, costEstimate = run.CostEstimate, durationMs = run.DurationMs, warnings = Array.Empty<string>() }),
+            TevrinJson.Serialize(new { runId = job.Id, agent = SdlcAgents.PlanGenerator, inputTokens = run.InputTokens, outputTokens = run.OutputTokens, costEstimate = run.CostEstimate ?? 0m, costUnknown = run.CostEstimate is null, durationMs = run.DurationMs, warnings = Array.Empty<string>() }),
             harness.Data.Events[1].Payload);
         Assert.Equal((2, 0), (harness.Data.ProjectReads, harness.Context.Reads));
     }

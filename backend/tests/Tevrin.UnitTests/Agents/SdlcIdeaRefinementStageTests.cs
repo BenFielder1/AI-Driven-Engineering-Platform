@@ -92,7 +92,7 @@ public class SdlcIdeaRefinementStageTests
             TevrinJson.Serialize(new { runId = job.Id, jobId = job.Id, agent = SdlcAgents.IdeaRefinement, provider = "fake", model = "fake-1", promptVersion = template.Version, stepId = (Guid?)null, stack = (string?)null, agentKey = (string?)null, legacyAgentKey = (string?)null }),
             harness.Data.Events[0].Payload);
         Assert.Equal(
-            TevrinJson.Serialize(new { runId = job.Id, agent = SdlcAgents.IdeaRefinement, inputTokens = run.InputTokens, outputTokens = run.OutputTokens, costEstimate = run.CostEstimate, durationMs = run.DurationMs, warnings = new[] { AgentRunWarnings.SummaryWaitTimeout } }),
+            TevrinJson.Serialize(new { runId = job.Id, agent = SdlcAgents.IdeaRefinement, inputTokens = run.InputTokens, outputTokens = run.OutputTokens, costEstimate = run.CostEstimate ?? 0m, costUnknown = run.CostEstimate is null, durationMs = run.DurationMs, warnings = new[] { AgentRunWarnings.SummaryWaitTimeout } }),
             harness.Data.Events[1].Payload);
         var draft = Assert.Single(harness.Store.Artifacts);
         Assert.Equal((SdlcArtifacts.ProjectRequest, (Guid?)job.Id, RefinementRules.Parse(reply.Text).Value.ProjectRequest), (draft.Type, draft.AgentRunId, draft.Content));
