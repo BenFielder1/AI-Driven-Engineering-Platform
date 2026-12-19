@@ -86,12 +86,12 @@ public sealed partial class AgentRunnerTests(TevrinApiFactory factory) : IDispos
     }
 
     [Fact]
-    public async Task FR320_a_project_without_a_pipeline_run_gets_one_created_and_its_agent_runs_on_it()
+    public async Task FR614_a_project_without_a_pipeline_run_fails_its_agent_job_and_the_start_up_check_reports_it()
     {
         var app = App();
         using var fixture = await ProjectApi.FixtureAsync(app);
         var id = fixture.Project.Id;
-        var oldRunId = await ProjectApi.WithDbAsync(app, async db =>
+        await ProjectApi.WithDbAsync(app, async db =>
         {
             // A project that predates pipeline runs (0.6.1 data without a run).
             var runIds = await db.PipelineRuns.Where(r => r.ProjectId == id).Select(r => r.Id).ToListAsync(Ct);
@@ -103,14 +103,13 @@ public sealed partial class AgentRunnerTests(TevrinApiFactory factory) : IDispos
             return Assert.Single(runIds);
         });
 
-        var outcome = await RunAsync(app, Spec(id, NewJob(id)));
-
-        var created = await ProjectApi.WithDbAsync(app, db => db.PipelineRuns.AsNoTracking().Where(r => r.ProjectId == id).Select(r => r.Id).ToListAsync(Ct));
-        var newRunId = Assert.Single(created);
-        Assert.NotEqual(oldRunId, newRunId);
-        var run = await LoadRunAsync(outcome.RunId);
-        Assert.Equal((AgentRunStatus.Succeeded, (Guid?)newRunId), (run.Status, run.PipelineRunId));
-        Assert.Equal(1, _spec.Calls);
+        // FR-614 removed FR-294's lazy run creation: the job fails permanently with a clear error, without calling the
+        // provider or creating a run, and the start-up check lists the project (FR-615).
+        var failed = await Assert.ThrowsAsync<Tevrin.Engine.Runtime.Jobs.JobFailedException>(() => RunAsync(app, Spec(id, NewJob(id))));
+        Assert.Equal((SdlcAgentStageJob.NoRunMessage, false, ErrorCodes.InvalidState), (failed.Message, failed.Transient, failed.ErrorCode));
+        Assert.Equal(0, _spec.Calls);
+        Assert.Empty(await ProjectApi.WithDbAsync(app, db => db.PipelineRuns.AsNoTracking().Where(r => r.ProjectId == id).ToListAsync(Ct)));
+        Assert.Contains(id, (await ProjectApi.WithDbAsync(app, db => Tevrin.Infrastructure.Persistence.BuildRuns.WithoutRunAsync(db, int.MaxValue, Ct))).Ids);
     }
 
     [Fact]

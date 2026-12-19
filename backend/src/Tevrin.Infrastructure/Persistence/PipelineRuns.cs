@@ -94,6 +94,23 @@ public static class BuildRuns
         return run is null ? null : new BuildState(run);
     }
 
+    /// <summary>
+    /// FR-614, FR-29: makes the next save carry the run's <c>xmin</c>, so a phase, status or checkpoint change committed on
+    /// the run after <paramref name="state"/> was read fails that save with a concurrency conflict (409 <c>CONFLICT</c>, a
+    /// transient job failure) instead of committing work checked against a state that no longer holds. The run must be
+    /// tracked (<see cref="StateAsync"/> or <see cref="FindStateAsync(TevrinDbContext, Guid, CancellationToken)"/>).
+    /// </summary>
+    public static void GuardState(this TevrinDbContext db, BuildState state)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(state);
+        var entry = db.Entry(state.Run);
+        if (entry.State == EntityState.Unchanged)
+        {
+            entry.Property(r => r.Checkpoint).IsModified = true; // same value; the UPDATE's WHERE checks xmin
+        }
+    }
+
     private static Guid? Tracked(TevrinDbContext db, Guid projectId) =>
         db.Projects.Local.FirstOrDefault(p => p.Id == projectId)?.CurrentReleaseVersionId;
 

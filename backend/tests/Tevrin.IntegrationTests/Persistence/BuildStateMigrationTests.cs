@@ -87,7 +87,7 @@ public sealed class BuildStateMigrationTests(TevrinApiFactory factory)
             await db.Database.ExecuteSqlRawAsync(script, Ct); // idempotent
 #pragma warning restore EF1002
             return await db.Database.SqlQuery<Row>(
-                    $"SELECT current_phase AS \"Phase\", status AS \"Status\", checkpoint AS \"Checkpoint\", approval_mode AS \"Mode\", review_cycle AS \"Cycle\", extra_review_cycles AS \"Extra\" FROM projects WHERE id = {id}")
+                    $"SELECT current_phase AS phase, status, checkpoint, approval_mode AS mode, review_cycle AS cycle, extra_review_cycles AS extra FROM projects WHERE id = {id}")
                 .SingleAsync(Ct);
         });
 
@@ -107,7 +107,7 @@ public sealed class BuildStateMigrationTests(TevrinApiFactory factory)
             await db.Database.ExecuteSqlRawAsync(script, Ct);
 #pragma warning restore EF1002
             return await db.Database.SqlQuery<Row>(
-                    $"SELECT current_phase AS \"Phase\", status AS \"Status\", checkpoint AS \"Checkpoint\", approval_mode AS \"Mode\", review_cycle AS \"Cycle\", extra_review_cycles AS \"Extra\" FROM projects WHERE id = {id}")
+                    $"SELECT current_phase AS phase, status, checkpoint, approval_mode AS mode, review_cycle AS cycle, extra_review_cycles AS extra FROM projects WHERE id = {id}")
                 .SingleAsync(Ct);
         });
 
@@ -115,7 +115,7 @@ public sealed class BuildStateMigrationTests(TevrinApiFactory factory)
         Assert.Null(await ProjectApi.WithDbAsync(factory, db => db.ReadStateAsync(id, Ct)));
     }
 
-    /// <summary>The retired columns of one project row.</summary>
+    /// <summary>The retired columns of one project row (read by <c>SqlQuery</c>, so the columns are the snake_case names).</summary>
     private sealed record Row
     {
         public Row()

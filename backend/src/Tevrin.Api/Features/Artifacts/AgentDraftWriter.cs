@@ -14,9 +14,9 @@ namespace Tevrin.Api.Features.Artifacts;
 /// version = latest + 1 with the latest as parent, any open draft of the type superseded, and <c>ARTIFACT_CREATED</c>
 /// (author <c>agent</c>). Nothing is saved here: the caller saves it after the run's completion was committed.
 /// <para>
-/// The project row is loaded tracked and its <c>updated_at</c> bumped, so the save carries the project's <c>xmin</c>: a
-/// rollback, phase fallback or any other project change committed between the <see cref="SdlcArtifactRules.CanCreateDraft"/>
-/// check and the save makes it fail with a concurrency conflict instead of leaving a draft in a phase that no longer
+/// The project row and its current SDLC run are loaded tracked and both written, so the save carries both <c>xmin</c>s:
+/// a rollback, phase fallback (now committed on the run, FR-614) or any other project change committed between the
+/// <see cref="SdlcArtifactRules.CanCreateDraft"/> check and the save makes it fail with a concurrency conflict instead of leaving a draft in a phase that no longer
 /// allows it. Concurrent writers of the same type collide on the same <c>xmin</c>, the unique version or the superseded
 /// draft's <c>xmin</c>. The job retries transiently; the retry re-uses the succeeded run and re-checks the phase.
 /// </para>
@@ -44,7 +44,8 @@ public sealed class AgentDraftWriter(TevrinDbContext db, TimeProvider time)
             return null;
         }
 
-        project.UpdatedAt = time.GetUtcNow(); // xmin: the phase checked above must still hold when the draft commits
+        project.UpdatedAt = time.GetUtcNow(); // xmin: the version checked above must still be current when the draft commits
+        db.GuardState(build); // the run's xmin: the phase and status checked above must still hold (FR-614)
 
         var existing = await db.Artifacts.Sdlc().AsNoTracking()
             .Where(a => a.ProjectId == projectId && a.Type == type)
@@ -123,6 +124,7 @@ public sealed class AgentDraftWriter(TevrinDbContext db, TimeProvider time)
         }
 
         project.UpdatedAt = time.GetUtcNow(); // xmin: the version checked above must still be current when this commits
+        db.GuardState(build); // the run's xmin: the checkpoint read above must still hold (FR-614)
 
         var existing = await db.Artifacts.Sdlc().AsNoTracking()
             .Where(a => a.ProjectId == projectId && a.Type == type)
