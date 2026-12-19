@@ -1,6 +1,6 @@
 # Build progress (1.1.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875, merged in #106), then `build/tevrin-1.1.0-settings-ui` (PR 2: M121–M123, from `main` 6f773e56, merged in #107), then `build/tevrin-1.1.0-models` (PR 3: M124–M126, from `main` f6764df1) · Started: 2026-12-16 · Base: 865ae875
+Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875, merged in #106), then `build/tevrin-1.1.0-settings-ui` (PR 2: M121–M123, from `main` 6f773e56, merged in #107), then `build/tevrin-1.1.0-models` (PR 3: M124–M126, from `main` f6764df1, merged in #109), then `build/tevrin-1.1.0-state-store` (PR 4: M127–M128, from `main` ae0c7367) · Started: 2026-12-16 · Base: 865ae875
 
 1.1.0 ships as ten build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -52,9 +52,9 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-608 | Engine project LLM settings | 3.3 | frontend + backend | M126 | done | ff1a1bcb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50487601423) |
 | FR-609 | A model per pack agent | 3.3 | backend + frontend + data | M126 | done | ff1a1bcb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50487601423) |
 | FR-610 | Checked before a run starts | 3.3 | backend + frontend | M126 | done | ff1a1bcb, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50487601423) |
-| FR-611 | One set of gate routes | 3.4 | backend + frontend | M127 | todo | |
-| FR-612 | One set of run routes | 3.4 | backend + frontend | M127 | todo | |
-| FR-613 | Gate reminders for every gate | 3.4 | backend | M127 | todo | |
+| FR-611 | One set of gate routes | 3.4 | backend + frontend | M127 | in progress | |
+| FR-612 | One set of run routes | 3.4 | backend + frontend | M127 | in progress | |
+| FR-613 | Gate reminders for every gate | 3.4 | backend | M127 | in progress | |
 | FR-614 | The pipeline run is the only state | 3.4 | backend + data | M128 | todo | |
 | FR-615 | Removing the columns safely | 3.4 | data | M128 | todo | |
 | FR-616 | What is left is named | 3.4 | backend | M128 | todo | |
@@ -147,7 +147,9 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M124 Providers and catalog — FR-598–FR-603 — 94462941. §4.133 re-checked at each provider's pages on 2026-12-17 (6fa70307, D-1.1.0-28): every price matched; added cache writes, max output, OpenAI's 922K input and long-prompt rates, retirement dates, corrected older entries. Adapters for six hosted providers (OpenAI on the Responses API), one contract suite on recorded responses, the catalog, `GET /api/me/connections/llm/{id}/models`, migration M124LlmProviders, a searchable model picker with retirement badges, the weekly `model-catalog.yml` drift check. Backend review: 0 Critical, 2 Major (an OpenRouter-only user got a project with no model; a bad Grok key wasn't recognised), 6 Minor (out-of-picker defaults, non-chat models listed, output limits not read from providers, two catalog tier gaps, key fragments in drift issues) — fixed. Frontend review: 0 Critical, 1 Major (the active option wasn't scrolled into view), 5 Minor — fixed. CI on 94462941 failed two integration tests that still expected three providers; fixed in 17f254f1. CI green on 17f254f1: [run 50131975808](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50131975808)
 - [x] M125 Caching and cost — FR-604, FR-605 — 96192f85. Requests laid out under §4.134 (byte-stable prefix, Anthropic markers, OpenAI developer message, OpenAI/Grok cache key; golden prompts unchanged); runs store uncached, cached, cache-write and output tokens and the cost from the catalog price on the run's date; OpenRouter uses each answer's cost, Ollama and Fake cost 0, unknown prices show "Cost unknown"; migration M125RunUsage; the split and cache share on run pages, the run header, the admin run log and the prompt comparison. Backend review: 0 Critical, 1 Major (every OpenRouter run was "cost unknown"), 5 Minor (Ollama unknown, $0 for unknown on admin and the hub event, an always-null field on the consumer API, migration Down default, no end-to-end test) — fixed. Frontend review: 0 Critical, 0 Major, 4 Minor (wording and rounding) — fixed. CI green on 96192f85: [run 50383552901](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50383552901)
 - [x] M126 A model per agent — FR-606–FR-610 — ff1a1bcb. One project default; per-agent provider and model in Build settings and the wizard; engine project settings with a connection per other provider; the pack agent LLM field (1.0.0 hashes unchanged); 409 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE on every start, gate decision, advance, retry and input, with one shared refusal message; migration M126AgentModels; retired per-agent model variables removed from deploy config (still ignored by Railway's drift check). Backend review: 0 Critical, 1 Major (a system Admin who isn't an Owner could bind their own key to a project), 9 Minor (StackAnalyst values from operator config, lossy Down, rule 3 catalog-only, gate-approval starts unchecked, pack editor validation, bindings not following their agent, endpoint docs; two deviations recorded as D-1.1.0-29 and -30) — fixed. Final review: 0 Critical, 1 Major (submitting an input skipped the check), 4 Minor (a rejection that ends the run was refused, refusal links, warning copy, field errors) — fixed. CI on ff1a1bcb failed 9 migration tests that ran its SQL through string formatting; fixed in f5ec95f5. CI green on f5ec95f5: [run 50487601423](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50487601423)
-**PR 4: One state store** — M127–M128
+**PR 4: One state store** (`build/tevrin-1.1.0-state-store`)
+- [ ] M127 Shared routes and reminders — FR-611–FR-613 — in progress
+- [ ] M128 The run is the state — FR-614–FR-617 (after M127)
 **PR 5: Packs** — M129–M131
 **PR 6: Tevrin Build** — M132–M134
 **PR 7: Run controls** — M135–M136
