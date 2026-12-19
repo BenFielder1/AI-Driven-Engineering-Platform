@@ -45,13 +45,13 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-601 | Grok, Mistral and OpenRouter | 3.3 | backend | M124 | done | 94462941, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50131975808) |
 | FR-602 | Model catalog | 3.3 | backend | M124 | done | 94462941, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50131975808) |
 | FR-603 | Keeping models current | 3.3 | backend + frontend + CI | M124 | done | 94462941, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50131975808) |
-| FR-604 | Prompt caching | 3.3 | backend | M125 | in progress | |
-| FR-605 | Usage and cost | 3.3 | backend + frontend + data | M125 | in progress | |
-| FR-606 | One default | 3.3 | backend + data | M126 | todo | |
-| FR-607 | A model per Build agent, from any provider | 3.3 | backend + frontend + data | M126 | todo | |
-| FR-608 | Engine project LLM settings | 3.3 | frontend + backend | M126 | todo | |
-| FR-609 | A model per pack agent | 3.3 | backend + frontend + data | M126 | todo | |
-| FR-610 | Checked before a run starts | 3.3 | backend + frontend | M126 | todo | |
+| FR-604 | Prompt caching | 3.3 | backend | M125 | done | 96192f85, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50383552901) |
+| FR-605 | Usage and cost | 3.3 | backend + frontend + data | M125 | done | 96192f85, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50383552901) |
+| FR-606 | One default | 3.3 | backend + data | M126 | in progress | |
+| FR-607 | A model per Build agent, from any provider | 3.3 | backend + frontend + data | M126 | in progress | |
+| FR-608 | Engine project LLM settings | 3.3 | frontend + backend | M126 | in progress | |
+| FR-609 | A model per pack agent | 3.3 | backend + frontend + data | M126 | in progress | |
+| FR-610 | Checked before a run starts | 3.3 | backend + frontend | M126 | in progress | |
 | FR-611 | One set of gate routes | 3.4 | backend + frontend | M127 | todo | |
 | FR-612 | One set of run routes | 3.4 | backend + frontend | M127 | todo | |
 | FR-613 | Gate reminders for every gate | 3.4 | backend | M127 | todo | |
@@ -145,8 +145,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M123 Notifications — FR-591, FR-592 — backend in e577f529. Backend review: 3 Major (API tokens could edit rules, personal channels scoped to recipients, no membership check at send time), 6 Minor — fixed (D-1.1.0-27). Frontend d1b72e4e: /settings/notifications, personal channels, the mute list off Profile. Frontend review: 0 Critical, 2 Major (in-app couldn't be turned off on digest rows when email isn't set up; two sidebar links named "Notifications", now "Notification settings"), 6 Minor (focus, live error, server limit in copy, a stale list after a test, `Object.hasOwn`, more than 100 projects) — fixed. CI green on d1b72e4e: [run 50054453889](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50054453889)
 **PR 3: Models** (`build/tevrin-1.1.0-models`)
 - [x] M124 Providers and catalog — FR-598–FR-603 — 94462941. §4.133 re-checked at each provider's pages on 2026-12-17 (6fa70307, D-1.1.0-28): every price matched; added cache writes, max output, OpenAI's 922K input and long-prompt rates, retirement dates, corrected older entries. Adapters for six hosted providers (OpenAI on the Responses API), one contract suite on recorded responses, the catalog, `GET /api/me/connections/llm/{id}/models`, migration M124LlmProviders, a searchable model picker with retirement badges, the weekly `model-catalog.yml` drift check. Backend review: 0 Critical, 2 Major (an OpenRouter-only user got a project with no model; a bad Grok key wasn't recognised), 6 Minor (out-of-picker defaults, non-chat models listed, output limits not read from providers, two catalog tier gaps, key fragments in drift issues) — fixed. Frontend review: 0 Critical, 1 Major (the active option wasn't scrolled into view), 5 Minor — fixed. CI on 94462941 failed two integration tests that still expected three providers; fixed in 17f254f1. CI green on 17f254f1: [run 50131975808](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50131975808)
-- [ ] M125 Caching and cost — FR-604, FR-605 — in progress
-- [ ] M126 A model per agent — FR-606–FR-610
+- [x] M125 Caching and cost — FR-604, FR-605 — 96192f85. Requests laid out under §4.134 (byte-stable prefix, Anthropic markers, OpenAI developer message, OpenAI/Grok cache key; golden prompts unchanged); runs store uncached, cached, cache-write and output tokens and the cost from the catalog price on the run's date; OpenRouter uses each answer's cost, Ollama and Fake cost 0, unknown prices show "Cost unknown"; migration M125RunUsage; the split and cache share on run pages, the run header, the admin run log and the prompt comparison. Backend review: 0 Critical, 1 Major (every OpenRouter run was "cost unknown"), 5 Minor (Ollama unknown, $0 for unknown on admin and the hub event, an always-null field on the consumer API, migration Down default, no end-to-end test) — fixed. Frontend review: 0 Critical, 0 Major, 4 Minor (wording and rounding) — fixed. CI green on 96192f85: [run 50383552901](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50383552901)
+- [ ] M126 A model per agent — FR-606–FR-610 — in progress
 **PR 4: One state store** — M127–M128
 **PR 5: Packs** — M129–M131
 **PR 6: Tevrin Build** — M132–M134
