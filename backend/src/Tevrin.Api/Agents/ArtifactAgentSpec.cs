@@ -68,6 +68,10 @@ public sealed class AgentJobInputs(TevrinDbContext db, ArtifactIntegrityGuard in
     public Task<Project?> ProjectAsync(Guid projectId, CancellationToken cancellationToken) =>
         db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
 
+    /// <summary>FR-614: the project's state, read from its current run without tracking, or <c>null</c>.</summary>
+    public Task<BuildState?> StateAsync(Guid projectId, CancellationToken cancellationToken) =>
+        db.ReadStateAsync(projectId, cancellationToken);
+
     /// <summary>The current (highest locked) version of a type whose content still matches its hash, or <c>null</c>.</summary>
     public async Task<Artifact?> CurrentAsync(Guid projectId, string type, CancellationToken cancellationToken)
     {
@@ -129,16 +133,16 @@ public sealed class AgentJobInputs(TevrinDbContext db, ArtifactIntegrityGuard in
     /// is still in the producing phase (a stale job after a rollback or fallback does nothing); re-runs whenever a draft of
     /// the type may be created (<see cref="SdlcArtifactRules.CanCreateDraft"/>).
     /// </summary>
-    public static bool ShouldRun(LifecycleJobPayload payload, string type, Project project)
+    public static bool ShouldRun(LifecycleJobPayload payload, string type, BuildState state)
     {
         ArgumentNullException.ThrowIfNull(payload);
-        ArgumentNullException.ThrowIfNull(project);
-        if (SdlcArtifactRules.CanCreateDraft(type, project.CurrentPhase, project.Status).IsFailure)
+        ArgumentNullException.ThrowIfNull(state);
+        if (SdlcArtifactRules.CanCreateDraft(type, state.Phase, state.Status).IsFailure)
         {
             return false;
         }
 
-        return payload.Trigger != LifecycleJobPayload.StageEntered || project.CurrentPhase == SdlcArtifactRules.ProducingPhase(type);
+        return payload.Trigger != LifecycleJobPayload.StageEntered || state.Phase == SdlcArtifactRules.ProducingPhase(type);
     }
 
     /// <summary>FR-172: for a release version, when its oldest still-queued or running import was queued, and whether a failed import awaits a retry.</summary>

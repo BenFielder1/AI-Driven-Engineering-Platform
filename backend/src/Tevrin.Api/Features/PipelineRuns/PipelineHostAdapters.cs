@@ -77,8 +77,9 @@ internal sealed class ProjectRunAccessPolicy(IProjectAccess access, TevrinDbCont
     }
 }
 
-/// <summary>FR-301: engine gate decisions call <see cref="GateService"/> with the project gate endpoints' rule
-/// (<see cref="ProjectAction.DecideGate"/>), so rules, errors, follow-ups and audit are identical.</summary>
+/// <summary>FR-301, FR-611: a Build project's gates are decided by <see cref="GateService"/> with the Owner rule
+/// (<see cref="ProjectAction.DecideGate"/>), through the run's gate routes and one-click links alike
+/// (<see cref="Tevrin.Engine.Api.PipelineGateDecisions"/>).</summary>
 internal sealed class ProjectGateDecisionService(
     IProjectAccess access, ICurrentUser currentUser, GateService gates, TevrinDbContext db, SystemRoleLookup roles) : IGateDecisionService
 {
@@ -154,7 +155,8 @@ internal sealed class ProjectRunControlAccess(IProjectAccess access, ICurrentUse
     }
 
     public async Task<Tevrin.Engine.Domain.Gates.ApprovalMode> ProjectApprovalModeAsync(Guid projectId, CancellationToken cancellationToken) =>
-        await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => p.ApprovalMode).FirstAsync(cancellationToken);
+        await ProjectApprovalModes.OfAsync(db, projectId, cancellationToken)
+            ?? throw new InvalidOperationException($"Project {projectId} was not found.");
 
     /// <summary>FR-372: the users' display names (a project-artifact version's creator).</summary>
     public async Task<IReadOnlyDictionary<Guid, string>> UserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
@@ -164,9 +166,27 @@ internal sealed class ProjectRunControlAccess(IProjectAccess access, ICurrentUse
 /// <summary>FR-336, FR-337: a triggered run's approval mode is its project's.</summary>
 internal sealed class ProjectApprovalModes(TevrinDbContext db) : Tevrin.Engine.Runtime.Triggers.IProjectApprovalModes
 {
-    public async Task<Tevrin.Engine.Domain.Gates.ApprovalMode?> FindAsync(Guid projectId, CancellationToken cancellationToken) =>
-        await db.Projects.AsNoTracking().Where(p => p.Id == projectId)
-            .Select(p => (Tevrin.Engine.Domain.Gates.ApprovalMode?)p.ApprovalMode).FirstOrDefaultAsync(cancellationToken);
+    public Task<Tevrin.Engine.Domain.Gates.ApprovalMode?> FindAsync(Guid projectId, CancellationToken cancellationToken) =>
+        OfAsync(db, projectId, cancellationToken);
+
+    /// <summary>
+    /// The project's approval mode, or <c>null</c> for an unknown project. FR-614: a Build project's is on its current run;
+    /// an engine or app project's is its default for new runs (<see cref="Domain.Entities.Project.DefaultApprovalMode"/>).
+    /// </summary>
+    public static async Task<Tevrin.Engine.Domain.Gates.ApprovalMode?> OfAsync(TevrinDbContext db, Guid projectId, CancellationToken cancellationToken)
+    {
+        var project = await db.Projects.AsNoTracking().Where(p => p.Id == projectId)
+            .Select(p => new { p.Kind, p.DefaultApprovalMode }).FirstOrDefaultAsync(cancellationToken);
+        if (project is null)
+        {
+            return null;
+        }
+
+        var mode = project.Kind == Tevrin.Engine.Domain.Pipelines.ProjectKind.Sdlc
+            ? (await db.ReadStateAsync(projectId, cancellationToken))?.ApprovalMode
+            : project.DefaultApprovalMode;
+        return mode ?? Domain.Projects.ProjectDefaults.Mode;
+    }
 }
 
 /// <summary>FR-443: a project's kind and the engine pack id of the pack it is bound to (an official pack's slug).</summary>
@@ -230,6 +250,8 @@ public static class PipelineApiHosting
     {
         services.AddScoped<IRunAccessPolicy, ProjectRunAccessPolicy>();
         services.AddScoped<IGateDecisionService, ProjectGateDecisionService>();
+        services.AddScoped<IGateDetailsSource, SdlcGateDetails>(); // FR-611: the SDLC details of the run's gate DTOs
+        services.AddScoped<IAgentRunDetailsSource, Runs.SdlcAgentRunDetails>(); // FR-612: checkpoint, connection, legacy key
         services.AddScoped<IRunControlAccess, ProjectRunControlAccess>();
         services.AddScoped<Tevrin.Engine.Runtime.Triggers.IProjectApprovalModes, ProjectApprovalModes>();
         services.AddScoped<IProjectPackBindings, ProjectPackBindings>(); // FR-443: the kind rule on run starts and triggers

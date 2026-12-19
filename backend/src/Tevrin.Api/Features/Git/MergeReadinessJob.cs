@@ -35,7 +35,7 @@ public sealed partial class MergeReadinessJobHandler(TevrinDbContext db, MergeRe
 
         var pending = await db.ApprovalGates.Sdlc().AsNoTracking()
             .AnyAsync(g => g.Id == payload.GateId && g.ProjectId == payload.ProjectId && g.Status == GateStatus.Pending, cancellationToken);
-        var phase = await db.Projects.AsNoTracking().Where(p => p.Id == payload.ProjectId).Select(p => (Domain.Lifecycle.Phase?)p.CurrentPhase).FirstOrDefaultAsync(cancellationToken);
+        var phase = (await db.ReadStateAsync(payload.ProjectId, cancellationToken))?.Phase;
         if (!pending || phase is not { } current || MergeReadinessRules.CanCheck(current).IsFailure)
         {
             LogSkipped(logger, payload.ProjectId);

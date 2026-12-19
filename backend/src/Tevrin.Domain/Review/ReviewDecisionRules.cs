@@ -3,8 +3,8 @@ using Tevrin.Domain.Gates;
 namespace Tevrin.Domain.Review;
 
 /// <summary>
-/// Inputs to the §4.5 table: score s, threshold t, drift d, cycle c (the project's <c>review_cycle</c>),
-/// max cycles m = <c>max_review_cycles</c> + <c>extra_review_cycles</c>, and the previous cycle's score.
+/// Inputs to the §4.5 table: score s, threshold t, drift d, cycle c (the Build state's review cycle, on its run, FR-614),
+/// max cycles m = <c>max_review_cycles</c> + the run's <c>extra_review_cycles</c>, and the previous cycle's score.
 /// </summary>
 public sealed record ReviewDecisionInput(
     decimal Score,
@@ -19,8 +19,8 @@ public sealed record ReviewDecisionInput(
 }
 
 /// <summary>
-/// Review cycle counters on the project: <c>review_cycle</c> (current cycle; 0 = none yet; reset by rollback)
-/// and <c>extra_review_cycles</c> (raised by an escalation <c>continue</c>).
+/// Review cycle counters of a Build project, on its run (FR-614): the <c>review</c> loop counter (current cycle; 0 = none yet;
+/// reset by rollback) and <c>extra_review_cycles</c> (raised by an escalation <c>continue</c>).
 /// </summary>
 public static class ReviewCycleRules
 {

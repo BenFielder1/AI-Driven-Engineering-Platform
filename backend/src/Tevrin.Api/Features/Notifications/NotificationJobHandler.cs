@@ -20,7 +20,7 @@ namespace Tevrin.Api.Features.Notifications;
 /// <list type="number">
 /// <item>gate notifications of a gate that is no longer pending are dropped (it was decided before the job ran);</item>
 /// <item>a <c>gate_required</c> spec, plan or pre-release gate gets its one-click link pair (FR-48);</item>
-/// <item>the recipients (<see cref="NotificationRules.Recipients"/>: Owners, members, or Owners plus the importer of a failed
+/// <item>the recipients (<see cref="NotificationRules.Recipients"/>: Owners (FR-613: of an app's workspace, the app's owner), members, or Owners plus the importer of a failed
 /// tracker import, FR-193; for a personal notification, FR-92, its one user) are planned by
 /// <see cref="NotificationDeliveryPlanner"/> with their notification rules (FR-591, §4.142): the actor isn't told; an in-app
 /// notification for each whose rule has it on — unique per (user, key), so a redelivered job adds nothing; an email at once
@@ -167,6 +167,12 @@ public sealed partial class NotificationJobHandler(
             return composed.RecipientUserId is { } userId && await db.Users.AsNoTracking().AnyAsync(u => u.Id == userId, cancellationToken)
                 ? [userId]
                 : [];
+        }
+
+        // FR-613: what needs an Owner of an app's workspace goes to the app's owner (still a user).
+        if (scope == RecipientScope.Owners && composed.AppOwnerUserId is { } appOwner)
+        {
+            return await db.Users.AsNoTracking().AnyAsync(u => u.Id == appOwner, cancellationToken) ? [appOwner] : [];
         }
 
         // FR-193: OwnersAndUser adds the user the event names (the importer) while they are still a member, whatever their role.

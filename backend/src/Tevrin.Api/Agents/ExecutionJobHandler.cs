@@ -118,7 +118,7 @@ public sealed partial class SdlcExecutionStageHandler(
         ArgumentNullException.ThrowIfNull(job);
         var payload = Payload(job);
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == payload.ProjectId, cancellationToken);
-        if (project is null || project.CurrentPhase != Phase.Execution)
+        if (project is null || (await db.ReadStateAsync(project.Id, cancellationToken))?.Phase != Phase.Execution)
         {
             LogSkipped(logger, "the project is gone or not in execution");
             return;
@@ -301,7 +301,7 @@ public sealed partial class SdlcExecutionStageHandler(
         }
 
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
-        if (project is null || project.CurrentPhase != Phase.Execution)
+        if (project is null || (await db.FindStateAsync(project.Id, cancellationToken))?.Phase != Phase.Execution)
         {
             return;
         }
@@ -491,7 +491,7 @@ public sealed partial class SdlcExecutionStageHandler(
                 // Read now: the run's token count changed the project row since the job started.
                 var project = await db.Projects.FirstAsync(p => p.Id == projectId, cancellationToken);
                 writer.AddGate(
-                    project,
+                    project, await db.StateAsync(project, cancellationToken),
                     EngineGates.Escalation,
                     null,
                     SystemActor.Name,
@@ -597,9 +597,9 @@ public sealed class ExecutionContinuationHook(JobEnqueuer jobs) : IJobSucceededH
 
         var project = await db.Projects.AsNoTracking()
             .Where(p => p.Id == projectId)
-            .Select(p => new { p.CurrentPhase, p.ExecutionPaused })
+            .Select(p => new { p.ExecutionPaused })
             .FirstOrDefaultAsync(cancellationToken);
-        if (project is null || project.CurrentPhase != Phase.Execution
+        if (project is null || (await db.ReadStateAsync(projectId, cancellationToken))?.Phase != Phase.Execution
             || await ExecutionQueries.CurrentPlanIdAsync(db, projectId, cancellationToken) is not { } planId)
         {
             return;

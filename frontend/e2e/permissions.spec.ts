@@ -6,8 +6,10 @@ import {
   apiJson,
   createProjectViaApi,
   driveProject,
+  gateDecisionPath,
   registerViaApi,
   waitForPendingGate,
+  type Gate,
   type TestUser,
 } from './support/api.ts'
 
@@ -28,7 +30,7 @@ let contributor: Actor
 let viewer: Actor
 let outsider: Actor
 let projectId = ''
-let gateId = ''
+let gate: Gate = { id: '', runId: '', type: '', status: '' }
 let draftId = ''
 
 test.describe.configure({ mode: 'serial' })
@@ -55,7 +57,7 @@ test.beforeAll(async ({ browser }) => {
   const spec = await apiJson<{ id: string }>(owner.context, 'GET', `/api/projects/${projectId}/artifacts/technical_specification/latest`)
   await apiJson(owner.context, 'POST', `/api/projects/${projectId}/artifacts/${spec.id}/approve`, {})
   await apiJson(owner.context, 'POST', `/api/projects/${projectId}/phase/advance`, {})
-  gateId = (await waitForPendingGate(owner.context, projectId, 'spec_approval')).id
+  gate = await waitForPendingGate(owner.context, projectId, 'spec_approval')
   const draft = await apiJson<{ id: string }>(owner.context, 'POST', `/api/projects/${projectId}/artifacts/technical_specification`, {
     content: '# Spec\n\nA human edit waiting for approval.\n',
     baseVersion: 1,
@@ -111,12 +113,12 @@ test('§2: a Contributor can edit drafts but gate, approval and settings control
   await expect(page).toHaveURL(new RegExp(`/build/${projectId}/settings/general$`))
   await expect(page.getByRole('button', { name: 'Roll back…' })).toHaveCount(0)
 
-  expect((await api(context, 'POST', `/api/projects/${projectId}/gates/${gateId}/approve`, {})).status()).toBe(403)
+  expect((await api(context, 'POST', gateDecisionPath(gate), {})).status()).toBe(403)
   expect((await api(context, 'POST', `/api/projects/${projectId}/artifacts/${draftId}/approve`, {})).status()).toBe(403)
   expect((await api(context, 'POST', `/api/projects/${projectId}/rollback`, { targetCheckpoint: 1, reason: 'no' })).status()).toBe(403)
   expect((await api(context, 'PATCH', `/api/projects/${projectId}`, { name: 'Renamed' })).status()).toBe(403)
   expect((await api(context, 'GET', `/api/projects/${projectId}/settings`)).status()).toBe(403)
-  const problem = (await (await api(context, 'POST', `/api/projects/${projectId}/gates/${gateId}/approve`, {})).json()) as {
+  const problem = (await (await api(context, 'POST', gateDecisionPath(gate), {})).json()) as {
     errorCode?: string
   }
   expect(problem.errorCode).toBe('FORBIDDEN')
@@ -149,7 +151,7 @@ test('§2: a Viewer sees the project read-only — no advance, edit or run contr
     (await api(context, 'POST', `/api/projects/${projectId}/artifacts/technical_specification`, { content: '# x\n', baseVersion: 1 })).status(),
   ).toBe(403)
   expect((await api(context, 'POST', `/api/projects/${projectId}/execution/start`)).status()).toBe(403)
-  expect((await api(context, 'POST', `/api/projects/${projectId}/gates/${gateId}/approve`, {})).status()).toBe(403)
+  expect((await api(context, 'POST', gateDecisionPath(gate), {})).status()).toBe(403)
 })
 
 test('§2, §6: a non-member gets "not found" in the UI and 404 from the API, and the project is not listed', async () => {
@@ -160,7 +162,7 @@ test('§2, §6: a non-member gets "not found" in the UI and 404 from the API, an
 
   expect((await api(context, 'GET', `/api/projects/${projectId}`)).status()).toBe(404)
   expect((await api(context, 'GET', `/api/projects/${projectId}/state`)).status()).toBe(404)
-  expect((await api(context, 'POST', `/api/projects/${projectId}/gates/${gateId}/approve`, {})).status()).toBe(404)
+  expect((await api(context, 'POST', gateDecisionPath(gate), {})).status()).toBe(404)
   const list = await apiJson<{ items: { id: string }[] }>(context, 'GET', '/api/projects?limit=100')
   expect(list.items.map((p) => p.id)).not.toContain(projectId)
 })

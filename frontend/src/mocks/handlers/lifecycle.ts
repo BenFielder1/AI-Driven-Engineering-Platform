@@ -2,6 +2,8 @@ import { http, HttpResponse } from 'msw'
 
 import type { Schemas } from '../../api/client'
 import { antiforgeryFailure, authDb, nextId } from './auth'
+import { buildRunOf, toPipelineGate } from './build-run-registry'
+import { pipelinesDb } from './pipeline-store'
 import { problem } from './problem'
 import { access, currentVersionId, ownerMutation, record, stateDto, type Access, type StoredProject } from './projects'
 
@@ -12,6 +14,8 @@ type GateType = Schemas['GateType']
 type Actor = Schemas['ActorDto']
 type ActivityItem = Schemas['ActivityItemDto']
 type EventCategory = NonNullable<Schemas['EventCategory']>
+
+const gateStatuses: readonly Gate['status'][] = ['pending', 'approved', 'rejected', 'cancelled']
 
 /** §4.27: `analysis` comes first; only versions that infer their stack are in it. */
 const phases: readonly Phase[] = ['analysis', 'refinement', 'specification', 'planning', 'execution', 'review', 'release']
@@ -236,8 +240,8 @@ function writerMutation(request: Request, id: unknown): Access {
 
 const invalidDecision = (title: string) => problem(400, 'INVALID_DECISION', title)
 
-function findPendingGate(p: StoredProject, gateId: unknown): Gate | Response {
-  const gate = p.gates.find((g) => g.id === gateId)
+function findPendingGate(p: StoredProject, gateId: unknown, versionId: string): Gate | Response {
+  const gate = p.gates.find((g) => g.id === gateId && g.releaseVersionId === versionId)
   if (!gate) {
     return problem(404, 'NOT_FOUND', 'The gate was not found.')
   }
@@ -247,7 +251,7 @@ function findPendingGate(p: StoredProject, gateId: unknown): Gate | Response {
   return gate
 }
 
-function decide(gate: Gate, status: Gate['status'], userId: string, body: Schemas['DecideGateRequest'] | null) {
+function decide(gate: Gate, status: Gate['status'], userId: string, body: Schemas['DecidePipelineGateRequest'] | null) {
   gate.status = status
   gate.decidedAt = new Date().toISOString()
   gate.decidedBy = actorFor(userId)
@@ -303,29 +307,75 @@ export const lifecycleHandlers = [
     return HttpResponse.json<Schemas['AdvanceResultDto']>({ state: stateDto(p), gate: null })
   }),
 
-  // FR-12–FR-15: gates, newest first, optional status filter.
-  http.get('*/api/projects/:id/gates', ({ request, params }) => {
+  // FR-611: every gate of every run of the project (Build gates from the project store), newest first, optional status,
+  // at most `limit` (1–500, default 200).
+  http.get('*/api/projects/:id/pipeline-gates', ({ request, params }) => {
     const a = access(params.id)
     if (a instanceof Response) {
       return a
     }
     const q = new URL(request.url).searchParams
     const status = q.get('status')
-    const releaseVersionId = q.get('releaseVersionId')
-    return HttpResponse.json<Gate[]>(
-      a.project.gates.filter((g) => (!status || g.status === status) && (!releaseVersionId || g.releaseVersionId === releaseVersionId)),
+    const limit = q.get('limit') === null ? 200 : Number(q.get('limit'))
+    const errors: Record<string, string[]> = {}
+    if (status !== null && !gateStatuses.includes(status as Gate['status'])) {
+      errors.status = [`status must be one of ${gateStatuses.join(', ')}.`]
+    }
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+      errors.limit = ['limit must be between 1 and 500.']
+    }
+    if (Object.keys(errors).length > 0) {
+      return problem(400, 'VALIDATION', 'One or more validation errors occurred.', { errors })
+    }
+    const gates = [
+      ...a.project.gates.map((g) => toPipelineGate(a.project, g)),
+      ...pipelinesDb.runs.filter((r) => r.run.projectId === a.project.id).flatMap((r) => r.gates),
+    ]
+    return HttpResponse.json<Schemas['PipelineGateDto'][]>(
+      gates
+        .filter((g) => !status || g.status === status)
+        .sort((x, y) => y.createdAt.localeCompare(x.createdAt) || y.id.localeCompare(x.id))
+        .slice(0, limit),
     )
   }),
 
-  // FR-13, FR-14: approve (escalation gates take a decision).
-  http.post('*/api/projects/:id/gates/:gateId/approve', async ({ request, params }) => {
-    const a = ownerMutation(request, params.id)
+  // FR-12–FR-15, FR-611: a Build run's gates (its release version's), newest first, optional status filter; other runs
+  // fall through to the engine handlers.
+  http.get('*/api/pipeline-runs/:runId/gates', ({ request, params }) => {
+    const build = buildRunOf(params.runId)
+    if (!build) {
+      return undefined
+    }
+    const a = access(build.project.id)
     if (a instanceof Response) {
       return a
     }
-    const body = (await record(request)) as Schemas['DecideGateRequest'] | null
+    const status = new URL(request.url).searchParams.get('status')
+    if (status !== null && !gateStatuses.includes(status as Gate['status'])) {
+      return problem(400, 'VALIDATION', 'One or more validation errors occurred.', {
+        errors: { status: [`status must be one of ${gateStatuses.join(', ')}.`] },
+      })
+    }
+    return HttpResponse.json<Schemas['PipelineGateDto'][]>(
+      a.project.gates
+        .filter((g) => (!status || g.status === status) && g.releaseVersionId === build.versionId)
+        .map((g) => toPipelineGate(a.project, g)),
+    )
+  }),
+
+  // FR-13, FR-14, FR-611: approve a Build run's gate (escalation gates take a decision).
+  http.post('*/api/pipeline-runs/:runId/gates/:gateId/approve', async ({ request, params }) => {
+    const build = buildRunOf(params.runId)
+    if (!build) {
+      return undefined
+    }
+    const a = ownerMutation(request, build.project.id)
+    if (a instanceof Response) {
+      return a
+    }
+    const body = (await record(request)) as Schemas['DecidePipelineGateRequest'] | null
     const p = a.project
-    const gate = findPendingGate(p, params.gateId)
+    const gate = findPendingGate(p, params.gateId, build.versionId)
     if (gate instanceof Response) {
       return gate
     }
@@ -392,7 +442,7 @@ export const lifecycleHandlers = [
       } else {
         p.state.review.latestDecision = 'release_eligible'
       }
-      return HttpResponse.json<Gate>(gate)
+      return HttpResponse.json<Schemas['PipelineGateDto']>(toPipelineGate(p, gate))
     }
 
     if (body?.decision != null || body?.targetCheckpoint != null) {
@@ -407,18 +457,22 @@ export const lifecycleHandlers = [
       actor,
     })
     moveTo(p, gateEntering[gate.type], actor, 'forward')
-    return HttpResponse.json<Gate>(gate)
+    return HttpResponse.json<Schemas['PipelineGateDto']>(toPipelineGate(p, gate))
   }),
 
-  // FR-13: reject (not for escalation gates).
-  http.post('*/api/projects/:id/gates/:gateId/reject', async ({ request, params }) => {
-    const a = ownerMutation(request, params.id)
+  // FR-13, FR-611: reject a Build run's gate (not for escalation gates).
+  http.post('*/api/pipeline-runs/:runId/gates/:gateId/reject', async ({ request, params }) => {
+    const build = buildRunOf(params.runId)
+    if (!build) {
+      return undefined
+    }
+    const a = ownerMutation(request, build.project.id)
     if (a instanceof Response) {
       return a
     }
-    const body = (await record(request)) as Schemas['DecideGateRequest'] | null
+    const body = (await record(request)) as Schemas['DecidePipelineGateRequest'] | null
     const p = a.project
-    const gate = findPendingGate(p, params.gateId)
+    const gate = findPendingGate(p, params.gateId, build.versionId)
     if (gate instanceof Response) {
       return gate
     }
@@ -441,7 +495,7 @@ export const lifecycleHandlers = [
         summary: `${gate.type === 'spec_approval' ? 'Spec' : 'Plan'} generator re-running with feedback`,
       })
     }
-    return HttpResponse.json<Gate>(gate)
+    return HttpResponse.json<Schemas['PipelineGateDto']>(toPipelineGate(p, gate))
   }),
 
   // FR-50: activity feed, newest first; `before` is the previous page's `nextBefore`.

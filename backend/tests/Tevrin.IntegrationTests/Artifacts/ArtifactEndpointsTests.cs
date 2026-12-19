@@ -375,7 +375,7 @@ public sealed class ArtifactEndpointsTests(TevrinApiFactory factory)
         using var fixture = await ProjectApi.FixtureAsync(factory);
         var id = fixture.Project.Id;
         await LifecycleSeed.SetProjectAsync(factory, id, Phase.Review, 5, ApprovalMode.Advisory, reviewCycle: 2);
-        await ProjectApi.WithDbAsync(factory, db => db.Projects.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.ExtraReviewCycles, 1), Ct));
+        await BuildStateSeed.UpdateAsync(factory, id, (build, _) => build.ExtraReviewCycles = 1);
         await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.ProjectRequest);
         await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.TechnicalSpecification, version: 3, projectVersionAtCreation: 2);
         await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.ImplementationPlan, projectVersionAtCreation: 3);

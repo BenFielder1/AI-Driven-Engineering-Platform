@@ -26,7 +26,7 @@ public enum RunTransitionKind
 
 /// <summary>
 /// FR-287: a run's position. <see cref="Iterations"/> counts the entries into each stage by <c>advance</c> or <c>loop</c>
-/// since the run started or its loop state was last cleared (D-0.7.0-27: it follows 0.6.1's <c>projects.review_cycle</c>,
+/// since the run started or its loop state was last cleared (D-0.7.0-27: it counts as 0.6.1's <c>projects.review_cycle</c> did, and holds the Build review cycle since FR-614,
 /// so the SDLC's <c>review</c> count is the review cycle; a rollback restores it, a fallback clears it, a new run starts it
 /// again). A loop's cap is checked against the count of the stage that owns the loop.
 /// </summary>

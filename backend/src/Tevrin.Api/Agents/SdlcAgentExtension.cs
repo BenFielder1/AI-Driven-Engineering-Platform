@@ -64,6 +64,7 @@ public sealed partial class SdlcAgentExtension(
         SavingDraft = false;
         _deadLetter = false;
         hooks.StartProject = null;
+        hooks.StartPhase = null;
         if (attempt.Existing is not null)
         {
             return null;
@@ -71,6 +72,7 @@ public sealed partial class SdlcAgentExtension(
 
         // 0.6.1 read the project once at a run's start: its existence, budget, phase and version (shared with the hooks).
         hooks.StartProject = await data.ProjectAsync(attempt.Run.ProjectId, cancellationToken);
+        hooks.StartPhase = hooks.StartProject is null ? null : await data.PhaseAsync(attempt.Run.ProjectId, cancellationToken);
         return hooks.StartProject is null
             ? new AgentStageFailure(ErrorCodes.NotFound, "The project no longer exists.")
             : null;
@@ -103,8 +105,11 @@ public sealed partial class SdlcAgentExtension(
     {
         ArgumentNullException.ThrowIfNull(attempt);
         var request = CallOf(attempt).Request;
+        var started = hooks.StartProject is not null;
         var project = hooks.StartProject ?? await data.ProjectAsync(attempt.Run.ProjectId, cancellationToken)
             ?? throw new JobFailedException("The project no longer exists.", transient: false, ErrorCodes.NotFound);
+        var phase = (started ? hooks.StartPhase : await data.PhaseAsync(project.Id, cancellationToken))
+            ?? throw new JobFailedException("The project has no pipeline run.", transient: false, ErrorCodes.NotFound);
         attempt.AgentRun!.ReleaseVersionId = project.CurrentReleaseVersionId;
 
         var stamped = new AgentRun { Agent = request.Agent };
@@ -115,7 +120,7 @@ public sealed partial class SdlcAgentExtension(
             Packs = stamped.Packs,
             AgentKey = stamped.AgentKey,
             StepId = request.StepId,
-            Stage = project.CurrentPhase.ToWire(),
+            Stage = phase.ToWire(),
             InputArtifacts = request.InputArtifacts,
             SetsUserFeedback = true,
             UserFeedback = request.UserFeedback,

@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.Execution;
-using Tevrin.Api.Features.Gates;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Api.Features.Release;
 using Tevrin.Api.Features.Rollback;
@@ -16,6 +15,7 @@ using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Api;
 using Tevrin.Infrastructure.Agents;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.IntegrationTests.Support;
@@ -299,7 +299,7 @@ public sealed class ReleaseFlowTests(TevrinApiFactory factory)
         await LifecycleSeed.SetProjectAsync(factory, id, Phase.Review, 5, ApprovalMode.Advisory, reviewCycle: 1);
         await LifecycleSeed.AddReportAsync(factory, id, 5, Domain.Review.ReviewDecision.ReleaseEligible);
         var gate = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.PreRelease);
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"));
 
         await Problems.AssertAsync(await RetryAsync(fixture.Owner.Client, id), HttpStatusCode.Conflict, ErrorCodes.ReleaseInProgress);
 
@@ -321,7 +321,7 @@ public sealed class ReleaseFlowTests(TevrinApiFactory factory)
         await LifecycleSeed.AddTransitionAsync(factory, id, Phase.Planning, Phase.Execution, 4, DateTimeOffset.UtcNow.AddMinutes(-20));
         await LifecycleSeed.AddReportAsync(factory, id, 5, Domain.Review.ReviewDecision.ReleaseEligible);
         var gate = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.PreRelease);
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"));
         var job = Assert.Single(await LifecycleSeed.JobsAsync(factory, id), j => j.Type == SdlcJobTypes.Release);
 
         // Running: the merge can't be undone, so the rollback waits.
@@ -589,7 +589,7 @@ public sealed class ReleaseFlowTests(TevrinApiFactory factory)
         await LifecycleSeed.AddTransitionAsync(factory, id, Phase.Planning, Phase.Execution, 4, DateTimeOffset.UtcNow.AddMinutes(-20));
         await LifecycleSeed.AddReportAsync(factory, id, 5, Domain.Review.ReviewDecision.ReleaseEligible);
         var gate = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.PreRelease);
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"));
     }
 
     /// <summary>Waits until the rollback request is blocked on a row lock (its <c>FOR UPDATE</c> on the job rows).</summary>
@@ -654,7 +654,7 @@ public sealed class ReleaseFlowTests(TevrinApiFactory factory)
     {
         var gate = Assert.Single(await LifecycleSeed.GatesAsync(app, fixture.Project.Id), g => g.Status == GateStatus.Pending);
         Assert.Equal(SdlcGates.PreRelease, gate.Type);
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id, "approve"));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id, "approve"));
         var project = await LifecycleSeed.ProjectAsync(app, fixture.Project.Id);
         Assert.Equal((Phase.Release, ProjectStatus.Releasing, 6), (project.CurrentPhase, project.Status, project.Checkpoint));
     }

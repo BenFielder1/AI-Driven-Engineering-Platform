@@ -6,7 +6,8 @@ using Tevrin.Domain.Common;
 
 namespace Tevrin.Api.Errors;
 
-/// <summary>Maps exceptions to ProblemDetails: optimistic-concurrency failures → 409 <c>CONFLICT</c>, malformed
+/// <summary>Maps exceptions to ProblemDetails: optimistic-concurrency failures → 409 <c>CONFLICT</c>, a Build project with no
+/// pipeline run (FR-614, FR-615) → 409 <c>INVALID_STATE</c>, malformed
 /// requests → 400 <c>VALIDATION</c>, GitHub rate limits → 429 <c>GITHUB_RATE_LIMITED</c> with <c>Retry-After</c> (§4.14),
 /// everything else → 500 without exception details.</summary>
 public sealed partial class GlobalExceptionHandler(IProblemDetailsService problemDetails, ILogger<GlobalExceptionHandler> logger)
@@ -46,6 +47,8 @@ public sealed partial class GlobalExceptionHandler(IProblemDetailsService proble
                 "GitHub's API rate limit is exhausted. Try again after the time in Retry-After."),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, ErrorCodes.Conflict,
                 "The resource was changed by someone else. Reload and try again."),
+            Infrastructure.Persistence.BuildRunMissingException => (StatusCodes.Status409Conflict, ErrorCodes.InvalidState,
+                "This project has no pipeline run for its current version, so its lifecycle can't change. An administrator needs to restore it."),
             BadHttpRequestException bad => (bad.StatusCode, ApiProblems.DefaultCodeFor(bad.StatusCode), "The request is invalid."),
             _ => (StatusCodes.Status500InternalServerError, (string?)null, "An unexpected error occurred."),
         };

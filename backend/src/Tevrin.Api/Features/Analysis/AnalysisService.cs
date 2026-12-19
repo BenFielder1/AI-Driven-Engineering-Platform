@@ -51,6 +51,8 @@ public sealed partial class AnalysisService(
             return Result.Failure<AnalysisDto>(new DomainError(ErrorCodes.NotFound, "The project was not found."));
         }
 
+        var build = await db.ReadStateAsync(project.Id, cancellationToken) ?? throw new BuildRunMissingException(project.Id);
+
         var currentId = await db.CurrentReleaseVersionIdAsync(projectId, cancellationToken);
         var versionId = releaseVersionId ?? currentId;
         var version = versionId is { } wanted
@@ -73,7 +75,7 @@ public sealed partial class AnalysisService(
         {
             // D-V5-2: a manual (or no-stack) version shows only the summary; nothing to approve.
             return Result.Success(new AnalysisDto(
-                version.Id, version.Version, project.CurrentPhase, version.StackSource, hasCode, version.BaseCommitSha, summary,
+                version.Id, version.Version, build.Phase, version.StackSource, hasCode, version.BaseCommitSha, summary,
                 null, null, [], [], false, "This version's stack wasn't inferred.", false, null, null,
                 pinned.Composition is { } c ? StackMapping.ToDto(c) : null, previous, Deployment(null, pinned.Composition)));
         }
@@ -115,7 +117,7 @@ public sealed partial class AnalysisService(
             }).ToList();
         var unresolved = document is null ? [] : StackProfile.Unresolved(document);
         var (canApprove, blocked) = isCurrent
-            ? ApproveState(project, latest, document, unresolved)
+            ? ApproveState(build, latest, document, unresolved)
             : (false, $"This is version {version.Version}, not the project's current version; its profile is read-only here.");
 
         var repoHost = await stacks.RepoHostAsync(projectId, cancellationToken);
@@ -124,7 +126,7 @@ public sealed partial class AnalysisService(
         return Result.Success(new AnalysisDto(
             version.Id,
             version.Version,
-            project.CurrentPhase,
+            build.Phase,
             version.StackSource,
             hasCode,
             version.BaseCommitSha,
@@ -135,7 +137,7 @@ public sealed partial class AnalysisService(
             unresolved,
             canApprove,
             blocked,
-            isCurrent && project.CurrentPhase == Phase.Analysis && lockedExists && (pinned.Composition is not null || LockedGeneralist(latest, document)),
+            isCurrent && build.Phase == Phase.Analysis && lockedExists && (pinned.Composition is not null || LockedGeneralist(latest, document)),
             suggested is null ? null : StackProfileMapping.ToDto(suggested),
             selection,
             pinned.Composition is { } composition ? StackMapping.ToDto(composition) : null,
@@ -156,14 +158,16 @@ public sealed partial class AnalysisService(
             return Result.Failure<StackAnalysisQueuedDto>(new DomainError(ErrorCodes.NotFound, "The project was not found."));
         }
 
+        var build = await db.StateAsync(project, cancellationToken);
+
         var version = project.CurrentReleaseVersionId is { } versionId
             ? await db.ReleaseVersions.AsNoTracking().FirstOrDefaultAsync(v => v.Id == versionId, cancellationToken)
             : null;
-        if (project.CurrentPhase != Phase.Analysis || version is not { StackSource: StackSource.Infer } || !ReleaseVersionRules.IsDevelopment(version.Status))
+        if (build.Phase != Phase.Analysis || version is not { StackSource: StackSource.Infer } || !ReleaseVersionRules.IsDevelopment(version.Status))
         {
             return Result.Failure<StackAnalysisQueuedDto>(new DomainError(
                 ErrorCodes.WrongPhase,
-                $"The Stack Analyst runs only in the analysis phase of a version that infers its stack; the project is in {project.CurrentPhase.ToWire()}."));
+                $"The Stack Analyst runs only in the analysis phase of a version that infers its stack; the project is in {build.Phase.ToWire()}."));
         }
 
         var now = time.GetUtcNow();
@@ -189,7 +193,7 @@ public sealed partial class AnalysisService(
             return Result.Failure<StackAnalysisQueuedDto>(new DomainError(ErrorCodes.InvalidState, "The Stack Analyst is already queued or running. Wait for it to finish."));
         }
 
-        var job = jobs.Enqueue(SdlcJobTypes.StackAnalysis, new LifecycleJobPayload(projectId, project.Checkpoint, LifecycleJobPayload.UserRequested), projectId, now);
+        var job = jobs.Enqueue(SdlcJobTypes.StackAnalysis, new LifecycleJobPayload(projectId, build.Checkpoint, LifecycleJobPayload.UserRequested), projectId, now);
         project.UpdatedAt = now; // xmin: concurrent starts conflict instead of queueing two runs
         var saved = await LifecyclePersistence.SaveAsync(db, cancellationToken);
         if (saved.IsFailure)
@@ -202,7 +206,7 @@ public sealed partial class AnalysisService(
     }
 
     /// <summary>FR-181, FR-183: whether an Owner could approve now, and the reason as text when not.</summary>
-    private static (bool CanApprove, string? Reason) ApproveState(Project project, Artifact? latest, StackProfileDocument? document, IReadOnlyList<string> unresolved)
+    private static (bool CanApprove, string? Reason) ApproveState(BuildState build, Artifact? latest, StackProfileDocument? document, IReadOnlyList<string> unresolved)
     {
         if (latest is null)
         {
@@ -214,9 +218,9 @@ public sealed partial class AnalysisService(
             return (false, $"The latest profile (v{latest.Version}) is {latest.Status.ToWire()}, not a draft.");
         }
 
-        if (project.CurrentPhase != Phase.Analysis)
+        if (build.Phase != Phase.Analysis)
         {
-            return (false, $"The project is in {project.CurrentPhase.ToWire()}; the profile is decided during analysis.");
+            return (false, $"The project is in {build.Phase.ToWire()}; the profile is decided during analysis.");
         }
 
         if (document is null)

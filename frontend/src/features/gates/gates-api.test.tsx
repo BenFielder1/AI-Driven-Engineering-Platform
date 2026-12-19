@@ -4,10 +4,11 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { engineKeys } from '../../engine/api/keys'
+import { buildRunIdOf } from '../../mocks/handlers/build-run-registry'
 import { seedGate } from '../../mocks/handlers/lifecycle'
 import { seedProjectAs } from '../../test/artifacts'
 import { createTestQueryClient } from '../../test/render'
-import { useApproveGate, useRejectGate } from './gates-api'
+import { useApproveBuildGate, useRejectBuildGate } from './gates-api'
 
 function setup() {
   const queryClient = createTestQueryClient()
@@ -19,18 +20,19 @@ function setup() {
 const invalidatedInbox = (invalidate: ReturnType<typeof setup>['invalidate']) =>
   invalidate.mock.calls.some(([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(engineKeys.gateInboxAll()))
 
-describe('FR-307: project gate decisions refresh the Gate inbox', () => {
+describe('FR-307, FR-611: project gate decisions refresh the Gate inbox', () => {
   it.each(['approve', 'reject'] as const)('FR307_project_decision_invalidates_inbox: %s', async (action) => {
     const project = seedProjectAs('owner')
     const gate = seedGate(project, { type: 'spec_approval', artifactType: 'technical_specification', artifactVersion: 1 })
     const { invalidate, wrapper } = setup()
-    const { result } = renderHook(() => (action === 'approve' ? useApproveGate(project.id) : useRejectGate(project.id)), { wrapper })
+    const { result } = renderHook(() => (action === 'approve' ? useApproveBuildGate(project.id) : useRejectBuildGate(project.id)), { wrapper })
 
-    result.current.mutate({ gateId: gate.id, body: { comment: null } })
+    result.current.mutate({ gate: { id: gate.id, runId: buildRunIdOf(project, gate.releaseVersionId) }, body: { comment: null } })
     await waitFor(() => {
       expect(result.current.isIdle).toBe(false)
       expect(result.current.isPending).toBe(false)
     })
     expect(invalidatedInbox(invalidate)).toBe(true)
+    expect(result.current.isSuccess).toBe(true)
   })
 })

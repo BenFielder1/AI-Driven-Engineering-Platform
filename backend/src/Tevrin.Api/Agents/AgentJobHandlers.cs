@@ -40,9 +40,10 @@ public sealed class IdeaRefinementJobHandler(
         ArgumentNullException.ThrowIfNull(job);
         var payload = AgentJobInputs.Payload(job);
         var project = await inputs.ProjectAsync(payload.ProjectId, cancellationToken);
-        if (project is null || !AgentJobInputs.ShouldRun(payload, SdlcArtifacts.ProjectRequest, project))
+        var build = project is null ? null : await inputs.StateAsync(project.Id, cancellationToken);
+        if (project is null || build is null || !AgentJobInputs.ShouldRun(payload, SdlcArtifacts.ProjectRequest, build))
         {
-            AgentJobLog.Skipped(logger, job.Type, payload.Trigger, project?.CurrentPhase);
+            AgentJobLog.Skipped(logger, job.Type, payload.Trigger, build?.Phase);
             return;
         }
 
@@ -126,9 +127,10 @@ public sealed class SpecGenerationJobHandler(
         ArgumentNullException.ThrowIfNull(job);
         var payload = AgentJobInputs.Payload(job);
         var project = await inputs.ProjectAsync(payload.ProjectId, cancellationToken);
-        if (project is null || !AgentJobInputs.ShouldRun(payload, SdlcArtifacts.TechnicalSpecification, project))
+        var build = project is null ? null : await inputs.StateAsync(project.Id, cancellationToken);
+        if (project is null || build is null || !AgentJobInputs.ShouldRun(payload, SdlcArtifacts.TechnicalSpecification, build))
         {
-            AgentJobLog.Skipped(logger, job.Type, payload.Trigger, project?.CurrentPhase);
+            AgentJobLog.Skipped(logger, job.Type, payload.Trigger, build?.Phase);
             return;
         }
 
@@ -213,9 +215,10 @@ public sealed class PlanGenerationJobHandler(
         ArgumentNullException.ThrowIfNull(job);
         var payload = AgentJobInputs.Payload(job);
         var project = await inputs.ProjectAsync(payload.ProjectId, cancellationToken);
-        if (project is null || !AgentJobInputs.ShouldRun(payload, SdlcArtifacts.ImplementationPlan, project))
+        var build = project is null ? null : await inputs.StateAsync(project.Id, cancellationToken);
+        if (project is null || build is null || !AgentJobInputs.ShouldRun(payload, SdlcArtifacts.ImplementationPlan, build))
         {
-            AgentJobLog.Skipped(logger, job.Type, payload.Trigger, project?.CurrentPhase);
+            AgentJobLog.Skipped(logger, job.Type, payload.Trigger, build?.Phase);
             return;
         }
 

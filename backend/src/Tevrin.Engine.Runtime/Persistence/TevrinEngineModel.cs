@@ -367,6 +367,8 @@ public static class TevrinEngineModel
                 .IsRequired();
             // FR-343–FR-349, §5: revision count (0 for older rows) and a terminal outcome such as vetoed.
             b.Property(r => r.Revisions).HasDefaultValue(0);
+            // FR-614 (1.1.0): the SDLC's extra review cycles (0 for older rows and every other pipeline).
+            b.Property(r => r.ExtraReviewCycles).HasDefaultValue(0);
             b.Property(r => r.Outcome).HasMaxLength(EnumMaxLength);
             XminRowVersion(b.Property(r => r.RowVersion));
 

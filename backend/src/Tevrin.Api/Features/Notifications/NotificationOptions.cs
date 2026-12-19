@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tevrin.Engine.Domain.Notifications;
 using Tevrin.Engine.Runtime.Notifications;
 
@@ -65,11 +66,12 @@ public static class NotificationServiceCollectionExtensions
         services.AddScoped<INotificationChannelSender, TeamsChannelSender>();
         services.AddScoped<INotificationChannelSender, WebhookChannelSender>();
 
-        services.AddSingleton<IApprovalLinkPolicy, SdlcApprovalLinkPolicy>();
+        services.AddSingleton<IApprovalLinkPolicy, GateApprovalLinkPolicy>(); // FR-48, FR-613
         services.AddScoped<ApprovalLinkService>();
         services.AddScoped<NotificationComposer>();
         services.AddScoped<NotificationDispatcher>();
-        services.AddScoped<GateTimerService>();
+        services.AddScoped<IGateNotifications, HostGateNotifications>(); // FR-613: replaces the engine's default
+        services.TryAddScoped<GateTimerService>(); // FR-15, FR-613: the engine's timers, for every gate
         services.AddScoped<NotificationDigestService>();
         services.AddScoped<Trackers.TrackerConnectionExpirySweepService>();
         services.AddSingleton<NotificationSweeper>();

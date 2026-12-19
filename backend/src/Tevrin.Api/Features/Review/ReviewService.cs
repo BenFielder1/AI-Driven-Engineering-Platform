@@ -33,10 +33,11 @@ public sealed partial class ReviewService(TevrinDbContext db, JobEnqueuer jobs, 
             return Result.Failure<ReviewStartedDto>(new DomainError(ErrorCodes.NotFound, "The project was not found."));
         }
 
-        if (project.CurrentPhase != Phase.Review)
+        var build = await db.StateAsync(project, cancellationToken);
+        if (build.Phase != Phase.Review)
         {
             return Result.Failure<ReviewStartedDto>(new DomainError(
-                ErrorCodes.WrongPhase, $"Reviews run in the review phase; the project is in {project.CurrentPhase.ToWire()}."));
+                ErrorCodes.WrongPhase, $"Reviews run in the review phase; the project is in {build.Phase.ToWire()}."));
         }
 
         if (await ActiveAsync(db, projectId, cancellationToken))
@@ -48,7 +49,7 @@ public sealed partial class ReviewService(TevrinDbContext db, JobEnqueuer jobs, 
         project.UpdatedAt = now;
         var job = await jobs.EnqueueAsync(
             SdlcJobTypes.Review,
-            new LifecycleJobPayload(project.Id, project.Checkpoint, LifecycleJobPayload.UserRequested),
+            new LifecycleJobPayload(project.Id, build.Checkpoint, LifecycleJobPayload.UserRequested),
             project.Id,
             cancellationToken,
             now);
@@ -58,7 +59,7 @@ public sealed partial class ReviewService(TevrinDbContext db, JobEnqueuer jobs, 
             return Result.Failure<ReviewStartedDto>(saved.Error!);
         }
 
-        var cycle = ReviewCycleRules.NextCycle(project.ReviewCycle);
+        var cycle = ReviewCycleRules.NextCycle(build.ReviewCycle);
         LogQueued(logger, projectId, cycle);
         return Result.Success(new ReviewStartedDto(job.Id, cycle));
     }
@@ -264,11 +265,21 @@ public sealed class ReviewReader(TevrinDbContext db, ExecutionRunReader runs)
             ? ReviewTimeline.OfVersion(db, projectId, requested)
             : ReviewTimeline.Current(db, projectId, project.CurrentReleaseVersionId, project.Checkpoint, project.LastRollbackAt);
 
-    private Task<TimelineFacts?> ProjectAsync(Guid projectId, CancellationToken cancellationToken) =>
-        db.Projects.AsNoTracking()
+    private async Task<TimelineFacts?> ProjectAsync(Guid projectId, CancellationToken cancellationToken)
+    {
+        var project = await db.Projects.AsNoTracking()
             .Where(p => p.Id == projectId)
-            .Select(p => new TimelineFacts(p.Checkpoint, p.CurrentReleaseVersionId, p.LastRollbackAt, p.ComplianceThreshold))
+            .Select(p => new { p.CurrentReleaseVersionId, p.LastRollbackAt, p.ComplianceThreshold })
             .FirstOrDefaultAsync(cancellationToken);
+        if (project is null)
+        {
+            return null;
+        }
+
+        // FR-614: the checkpoint is the current run's (an engine project has none: the initial checkpoint).
+        var checkpoint = (await db.ReadStateAsync(projectId, cancellationToken))?.Checkpoint ?? LifecycleState.Initial.Version;
+        return new TimelineFacts(checkpoint, project.CurrentReleaseVersionId, project.LastRollbackAt, project.ComplianceThreshold);
+    }
 
     private sealed record TimelineFacts(int Checkpoint, Guid? CurrentReleaseVersionId, DateTimeOffset? LastRollbackAt, decimal ComplianceThreshold);
 

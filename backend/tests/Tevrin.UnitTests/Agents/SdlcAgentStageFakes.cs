@@ -61,7 +61,10 @@ internal sealed class MemoryAgentStageStore : IAgentStageStore
 /// <summary>The SDLC run data in memory: events as 0.6.1 stores them (<see cref="TevrinJson"/> payloads), commits, drafts.</summary>
 internal sealed class MemoryRunData(MemoryAgentStageStore store) : ISdlcAgentRunData
 {
-    public Project Project { get; } = new() { Name = "Demo", CurrentPhase = Domain.Lifecycle.Phase.Specification, Checkpoint = 2 };
+    public Project Project { get; } = new() { Name = "Demo" };
+
+    /// <summary>FR-614: the project's phase, as its run holds it.</summary>
+    public Domain.Lifecycle.Phase Phase { get; set; } = Domain.Lifecycle.Phase.Specification;
 
     public List<(string Type, string Payload)> Events { get; } = [];
 
@@ -80,6 +83,9 @@ internal sealed class MemoryRunData(MemoryAgentStageStore store) : ISdlcAgentRun
         ProjectReads++;
         return Task.FromResult<Project?>(Project);
     }
+
+    public Task<Domain.Lifecycle.Phase?> PhaseAsync(Guid projectId, CancellationToken cancellationToken) =>
+        Task.FromResult<Domain.Lifecycle.Phase?>(Phase);
 
     public void AddEvent(string type, Guid projectId, object payload, DateTimeOffset at) => Events.Add((type, TevrinJson.Serialize(payload)));
 

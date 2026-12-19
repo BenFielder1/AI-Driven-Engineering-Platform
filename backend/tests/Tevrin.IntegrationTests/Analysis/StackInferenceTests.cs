@@ -567,9 +567,7 @@ public sealed class StackInferenceTests(TevrinApiFactory factory) : IAsyncLifeti
             version.MergeCommitSha = version.BaseCommitSha;
             version.ReleasedAt = DateTimeOffset.UtcNow;
             var row = await db.Projects.SingleAsync(p => p.Id == project.Id, Ct);
-            row.CurrentPhase = Phase.Release;
-            row.Status = ProjectStatus.Released;
-            row.Checkpoint = 6;
+            await BuildStateSeed.MoveAsync(app, db, project.Id, new LifecycleState(Phase.Release, ProjectStatus.Released, 6));
             row.ReleasedVersion = version.Version;
             row.DevelopmentVersion = null;
             await db.SaveChangesAsync(Ct);

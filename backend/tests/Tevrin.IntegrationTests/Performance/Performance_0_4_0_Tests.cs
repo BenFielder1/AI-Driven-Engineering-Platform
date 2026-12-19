@@ -97,9 +97,6 @@ public sealed class Performance_0_4_0_Tests(TevrinApiFactory factory)
                     Name = $"Perf {i:D3} {Guid.NewGuid():N}",
                     Slug = $"perf-{Guid.NewGuid():N}",
                     Idea = "Measure the list.",
-                    CurrentPhase = Phase.Execution,
-                    Status = ProjectStatus.Building,
-                    Checkpoint = 4,
                     DevelopmentVersion = "0.1.0",
                     StackPacks = i % 2 == 0 ? ["fe-nextjs", "vcs-github"] : ["fe-vue", "data-supabase", "vcs-github"],
                     CreatedAt = at.AddSeconds(i),
@@ -109,6 +106,7 @@ public sealed class Performance_0_4_0_Tests(TevrinApiFactory factory)
                 project.CurrentReleaseVersionId = version.Id;
                 db.Projects.Add(project);
                 db.ReleaseVersions.Add(version);
+                await BuildStateSeed.StartAsync(factory, db, project.Id, version.Id, new LifecycleState(Phase.Execution, ProjectStatus.Building, 4), at);
                 db.ProjectMembers.Add(new ProjectMembership { ProjectId = project.Id, UserId = ownerId, Role = ProjectRole.Owner, CreatedAt = at });
             }
 

@@ -122,9 +122,10 @@ public sealed class LegacyRowsTests(TevrinApiFactory factory)
         Assert.Equal(
             [("project_request", "locked"), ("technical_specification", "rejected")],
             listed.EnumerateArray().Select(a => (a.GetProperty("type").GetString(), a.GetProperty("status").GetString())).Order());
-        var gateList = await ProjectApi.ReadAsync<JsonElement>(await fixture.Viewer.Client.GetAsync($"{fixture.Path}/gates", Ct));
+        // FR-611, FR-612: through the run of the release version (the 0.6.1 rows carry no run id).
+        var gateList = await ProjectApi.ReadAsync<JsonElement>(await RunRoutes.GatesAsync(fixture.Viewer.Client, id, releaseVersionId: versionId));
         Assert.Equal(["escalation", "spec_approval"], gateList.EnumerateArray().Select(g => g.GetProperty("type").GetString()!).Order(StringComparer.Ordinal));
-        var runPage = await ProjectApi.ReadAsync<JsonElement>(await fixture.Viewer.Client.GetAsync($"{fixture.Path}/runs", Ct));
+        var runPage = await ProjectApi.ReadAsync<JsonElement>(await RunRoutes.AgentRunsAsync(fixture.Viewer.Client, id, releaseVersionId: versionId));
         Assert.Equal(["idea_refinement", "spec_generator"], runPage.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("agent").GetString()!).Order(StringComparer.Ordinal));
 
         // The queued 0.6.1 jobs run. The spec job writes its draft; the stale refinement job reads its trigger as

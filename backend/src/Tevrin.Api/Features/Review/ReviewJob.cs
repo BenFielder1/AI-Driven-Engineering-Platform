@@ -83,7 +83,7 @@ internal sealed record ReviewAgentOutcome(AgentRunOutcome Run, CodeReviewResult 
 /// FR-38–FR-40: one review cycle (job <see cref="SdlcJobTypes.Review"/>, queued on entering review, by
 /// <c>POST /review</c>, or by an escalation <c>continue</c> with no optimisation plan to run).
 /// <list type="number">
-/// <item>Start the cycle once per job: <c>projects.review_cycle</c> + 1, pending <c>pre_release</c> and escalation gates of the
+/// <item>Start the cycle once per job: the run's review cycle (its <c>review</c> loop counter, FR-614) + 1, pending <c>pre_release</c> and escalation gates of the
 /// previous decision cancelled (superseded), and <c>REVIEW_STARTED</c>, in one transaction. A failure after this still shows
 /// as that cycle (<c>REVIEW_FAILED</c>, <see cref="ReviewJobEndedHook"/>).</item>
 /// <item>Read the project branch as committed (bounded: <see cref="ReviewLimits"/>; changed files first) and run the
@@ -142,7 +142,7 @@ public sealed partial class ReviewJobHandler(
         ArgumentNullException.ThrowIfNull(job);
         var payload = AgentJobInputs.Payload(job);
         var project = await inputs.ProjectAsync(payload.ProjectId, cancellationToken);
-        if (project is null || project.CurrentPhase != Phase.Review)
+        if (project is null || await db.ReadStateAsync(project.Id, cancellationToken) is not { } build || build.Phase != Phase.Review)
         {
             LogSkipped(logger, "the project is gone or not in review");
             return;
@@ -150,7 +150,7 @@ public sealed partial class ReviewJobHandler(
 
         if (payload.Trigger is LifecycleJobPayload.ArtifactRejected or LifecycleJobPayload.ArtifactCorrupted)
         {
-            await ReviseOptimizationPlanAsync(job, payload, project, cancellationToken);
+            await ReviseOptimizationPlanAsync(job, payload, project, build, cancellationToken);
             return;
         }
 
@@ -175,7 +175,7 @@ public sealed partial class ReviewJobHandler(
         var checks = await externalChecks.CollectAsync(project, payload, cancellationToken);
 
         // §4.5 row 4: the previous score is the latest earlier cycle's report in the current review timeline (§4.8).
-        var previous = await ReviewTimeline.Current(db, project)
+        var previous = await ReviewTimeline.Current(db, project, build)
             .Where(r => r.ReviewCycle < cycle)
             .NewestFirst()
             .FirstOrDefaultAsync(cancellationToken);
@@ -195,7 +195,7 @@ public sealed partial class ReviewJobHandler(
         // with that reason, and a reply still without steps escalates (RecordAsync).
         DomainError? MissingPlan(CodeReviewResult result)
         {
-            var decision = Assess(result, material, project, cycle, previous?.Score).Assessment.Decision.Decision;
+            var decision = Assess(result, material, project, build.ExtraReviewCycles, cycle, previous?.Score).Assessment.Decision.Decision;
             return ReviewAssessment.LacksOptimizationPlan(decision, result.OptimizationPlan.Count) ? ReviewAssessment.MissingOptimizationPlanError() : null;
         }
 
@@ -207,7 +207,7 @@ public sealed partial class ReviewJobHandler(
     private static IReadOnlyList<ReviewFinding> Handled(CodeReviewResult result, ReviewMaterial material) =>
         FindingSteps.Annotate(material.Findings, result.FindingOutcomes, material.Carried);
 
-    private static IterationReviewResult Assess(CodeReviewResult result, ReviewMaterial material, Project project, int cycle, decimal? previousScore) =>
+    private static IterationReviewResult Assess(CodeReviewResult result, ReviewMaterial material, Project project, int extraReviewCycles, int cycle, decimal? previousScore) =>
         IterationReviewScope.Assess(
             new ReviewAssessmentInput(
                 result,
@@ -215,7 +215,7 @@ public sealed partial class ReviewJobHandler(
                 project.ComplianceThreshold,
                 cycle,
                 project.MaxReviewCycles,
-                project.ExtraReviewCycles,
+                extraReviewCycles,
                 previousScore),
             material.Requirements);
 
@@ -251,13 +251,13 @@ public sealed partial class ReviewJobHandler(
         }
 
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == payload.ProjectId, cancellationToken);
-        if (project is null || project.CurrentPhase != Phase.Review)
+        if (project is null || await db.FindStateAsync(project.Id, cancellationToken) is not { } build || build.Phase != Phase.Review)
         {
             return null;
         }
 
         var now = time.GetUtcNow();
-        project.ReviewCycle = ReviewCycleRules.NextCycle(project.ReviewCycle);
+        build.ReviewCycle = ReviewCycleRules.NextCycle(build.ReviewCycle);
         project.UpdatedAt = now;
 
         // The decision gates of an earlier cycle no longer describe the code being reviewed: a new decision replaces them.
@@ -268,19 +268,19 @@ public sealed partial class ReviewJobHandler(
         {
             gate.Status = GateRules.Cancel(gate.Status);
             gate.DecidedAt = now;
-            gate.Comment = $"Cancelled: review cycle {project.ReviewCycle.ToString(CultureInfo.InvariantCulture)} started.";
-            db.AddEvent(EventTypes.GateCancelled, project.Id, new { gateId = gate.Id, type = gate.Type, cause = "review_started", cycle = project.ReviewCycle }, SystemActor.Name, now);
+            gate.Comment = $"Cancelled: review cycle {build.ReviewCycle.ToString(CultureInfo.InvariantCulture)} started.";
+            db.AddEvent(EventTypes.GateCancelled, project.Id, new { gateId = gate.Id, type = gate.Type, cause = "review_started", cycle = build.ReviewCycle }, SystemActor.Name, now);
         }
 
         db.AddEvent(
             EventTypes.ReviewStarted,
             project.Id,
-            new { jobId = job.Id, cycle = project.ReviewCycle, trigger = AgentJobTriggerWire.ToWire(payload.Trigger), checkpoint = project.Checkpoint, releaseVersionId = project.CurrentReleaseVersionId },
+            new { jobId = job.Id, cycle = build.ReviewCycle, trigger = AgentJobTriggerWire.ToWire(payload.Trigger), checkpoint = build.Checkpoint, releaseVersionId = project.CurrentReleaseVersionId },
             SystemActor.Name,
             now);
         await SaveAsync("starting the review cycle", cancellationToken);
-        LogCycleStarted(logger, project.ReviewCycle, payload.Trigger);
-        return project.ReviewCycle;
+        LogCycleStarted(logger, build.ReviewCycle, payload.Trigger);
+        return build.ReviewCycle;
     }
 
     /// <param name="project">The project in review.</param>
@@ -548,7 +548,7 @@ public sealed partial class ReviewJobHandler(
         var utcNow = time.GetUtcNow();
         var now = utcNow.AddTicks(-(utcNow.Ticks % EventLog.Step.Ticks));
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == job.ProjectId, cancellationToken);
-        if (project is null || project.CurrentPhase != Phase.Review || project.ReviewCycle != cycle)
+        if (project is null || await db.FindStateAsync(project.Id, cancellationToken) is not { } build || build.Phase != Phase.Review || build.ReviewCycle != cycle)
         {
             // A rollback (which resets the cycle) or another review happened meanwhile: this result is stale.
             LogSkipped(logger, "the review was superseded while it ran");
@@ -564,7 +564,7 @@ public sealed partial class ReviewJobHandler(
         project.UpdatedAt = now;
         // Still no optimisation steps after the corrective re-run: a human decides (escalation no_optimization_plan).
         // §4.13: scored on the reply as scoped to the iteration; its regressions are stored with the report.
-        var scoped = Assess(outcome.Result, material, project, cycle, previousScore);
+        var scoped = Assess(outcome.Result, material, project, build.ExtraReviewCycles, cycle, previousScore);
         var assessment = ReviewAssessment.RequireOptimizationPlan(scoped.Assessment, outcome.Result.OptimizationPlan.Count);
         var decision = assessment.Decision;
 
@@ -579,7 +579,7 @@ public sealed partial class ReviewJobHandler(
             ProjectId = project.Id,
             ReleaseVersionId = project.CurrentReleaseVersionId ?? Guid.Empty,
             ReviewCycle = cycle,
-            Checkpoint = project.Checkpoint,
+            Checkpoint = build.Checkpoint,
             Score = assessment.Overall,
             CategoryScores = assessment.Categories,
             Violations = assessment.Violations,
@@ -609,11 +609,11 @@ public sealed partial class ReviewJobHandler(
         {
             case ReviewDecision.ReleaseEligible:
                 // FR-39: release still needs the pre_release gate, in every approval mode (§4.2).
-                writer.AddGate(project, SdlcGates.PreRelease, null, SystemActor.Name, now, $"Review cycle {cycle.ToString(CultureInfo.InvariantCulture)}: score {score} meets the threshold {threshold}");
+                writer.AddGate(project, build, SdlcGates.PreRelease, null, SystemActor.Name, now, $"Review cycle {cycle.ToString(CultureInfo.InvariantCulture)}: score {score} meets the threshold {threshold}");
                 break;
             case ReviewDecision.EscalationRequired:
                 writer.AddGate(
-                    project,
+                    project, build,
                     EngineGates.Escalation,
                     null,
                     SystemActor.Name,
@@ -633,7 +633,7 @@ public sealed partial class ReviewJobHandler(
                 jobId = job.Id,
                 reportId = report.Id,
                 cycle,
-                checkpoint = project.Checkpoint,
+                checkpoint = build.Checkpoint,
                 releaseVersionId = project.CurrentReleaseVersionId,
                 overallScore = assessment.Overall,
                 threshold = project.ComplianceThreshold,
@@ -654,10 +654,10 @@ public sealed partial class ReviewJobHandler(
     }
 
     /// <summary>FR-17/FR-20 for the optimisation plan: revise the plan of the latest report's cycle with the feedback.</summary>
-    private async Task ReviseOptimizationPlanAsync(JobExecution job, LifecycleJobPayload payload, Project project, CancellationToken cancellationToken)
+    private async Task ReviseOptimizationPlanAsync(JobExecution job, LifecycleJobPayload payload, Project project, BuildState build, CancellationToken cancellationToken)
     {
-        var report = await ReviewTimeline.Current(db, project).NewestFirst().FirstOrDefaultAsync(cancellationToken);
-        if (report is null || report.Decision == ReviewDecision.ReleaseEligible || report.ReviewCycle != project.ReviewCycle)
+        var report = await ReviewTimeline.Current(db, project, build).NewestFirst().FirstOrDefaultAsync(cancellationToken);
+        if (report is null || report.Decision == ReviewDecision.ReleaseEligible || report.ReviewCycle != build.ReviewCycle)
         {
             LogSkipped(logger, "there is no current review whose optimisation plan can be revised");
             return;
@@ -665,7 +665,7 @@ public sealed partial class ReviewJobHandler(
 
         // FR-239, FR-240: the cycle's failure findings (as recorded) still get their evidence blocks in the revised plan, and
         // the failures repeated from the cycle before keep their marks.
-        var before = await ReviewTimeline.Current(db, project)
+        var before = await ReviewTimeline.Current(db, project, build)
             .Where(r => r.ReviewCycle < report.ReviewCycle)
             .NewestFirst()
             .FirstOrDefaultAsync(cancellationToken);
@@ -932,7 +932,7 @@ public sealed class ReviewJobEndedHook(TimeProvider time) : IJobEndedHook
         }
 
         var cycle = await ReviewEvents.StartedCycleAsync(db, projectId, job.JobId, cancellationToken)
-            ?? await db.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => (int?)p.ReviewCycle).FirstOrDefaultAsync(cancellationToken);
+            ?? (await db.ReadStateAsync(projectId, cancellationToken))?.ReviewCycle;
         if (cycle is null)
         {
             return; // the project is gone

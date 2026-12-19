@@ -54,9 +54,10 @@ public sealed partial class StackAnalysisJobHandler(
         ArgumentNullException.ThrowIfNull(job);
         var payload = AgentJobInputs.Payload(job);
         var project = await inputs.ProjectAsync(payload.ProjectId, cancellationToken);
-        if (project is null || !AgentJobInputs.ShouldRun(payload, SdlcArtifacts.StackProfile, project))
+        var build = project is null ? null : await inputs.StateAsync(project.Id, cancellationToken);
+        if (project is null || build is null || !AgentJobInputs.ShouldRun(payload, SdlcArtifacts.StackProfile, build))
         {
-            AgentJobLog.Skipped(logger, job.Type, payload.Trigger, project?.CurrentPhase);
+            AgentJobLog.Skipped(logger, job.Type, payload.Trigger, build?.Phase);
             return;
         }
 
@@ -261,9 +262,10 @@ public sealed class StackAnalysisTrigger(TimeProvider time) : IJobSucceededHook,
 
         var project = await db.Projects.AsNoTracking()
             .Where(p => p.Id == payload.ProjectId)
-            .Select(p => new { p.Id, p.CurrentPhase, p.CurrentReleaseVersionId, p.Checkpoint })
+            .Select(p => new { p.Id, p.CurrentReleaseVersionId })
             .FirstOrDefaultAsync(cancellationToken);
-        if (project is null || project.CurrentReleaseVersionId != payload.ReleaseVersionId || project.CurrentPhase != Phase.Analysis)
+        var build = project is null ? null : await db.ReadStateAsync(project.Id, cancellationToken);
+        if (project is null || build is null || project.CurrentReleaseVersionId != payload.ReleaseVersionId || build.Phase != Phase.Analysis)
         {
             return;
         }
@@ -288,7 +290,7 @@ public sealed class StackAnalysisTrigger(TimeProvider time) : IJobSucceededHook,
         db.Jobs.Add(new Job
         {
             Type = SdlcJobTypes.StackAnalysis,
-            Payload = TevrinJson.Serialize(new LifecycleJobPayload(project.Id, project.Checkpoint, LifecycleJobPayload.StageEntered)),
+            Payload = TevrinJson.Serialize(new LifecycleJobPayload(project.Id, build.Checkpoint, LifecycleJobPayload.StageEntered)),
             ProjectId = project.Id,
             Status = JobStatus.Queued,
             Attempts = 0,

@@ -12,6 +12,7 @@ using Tevrin.Domain.Entities;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
+using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Stack;
 using Tevrin.IntegrationTests.Support;
 
@@ -333,8 +334,10 @@ public sealed class ProjectStackTests(TevrinApiFactory factory)
                 Ct);
             var released = await db.ReleaseVersions.Where(v => v.ProjectId == projectId).Select(v => v.Version).SingleAsync(Ct);
             await db.Projects.Where(p => p.Id == projectId).ExecuteUpdateAsync(
-                s => s.SetProperty(p => p.CurrentPhase, Phase.Release).SetProperty(p => p.Status, ProjectStatus.Released)
-                    .SetProperty(p => p.ReleasedVersion, released).SetProperty(p => p.DevelopmentVersion, (string?)null),
+                s => s.SetProperty(p => p.ReleasedVersion, released).SetProperty(p => p.DevelopmentVersion, (string?)null),
                 Ct);
+            var build = await db.FindStateAsync(projectId, Ct) ?? throw new InvalidOperationException("The project has no run.");
+            await BuildStateSeed.MoveAsync(factory, db, projectId, new LifecycleState(Phase.Release, ProjectStatus.Released, build.Checkpoint));
+            await db.SaveChangesAsync(Ct);
         });
 }

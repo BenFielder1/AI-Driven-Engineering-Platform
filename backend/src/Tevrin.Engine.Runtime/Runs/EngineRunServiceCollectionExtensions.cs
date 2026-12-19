@@ -10,7 +10,7 @@ public static class EngineRunServiceCollectionExtensions
 {
     /// <summary>
     /// The run driver (<see cref="EngineRunDriver"/>, the handler of <c>stage.run</c>), <see cref="PipelineRunStarter"/> and
-    /// <see cref="EngineRunControl"/> and (FR-352) <see cref="ProjectArtifacts"/> (scoped), and the triggers (schedules with the <c>trigger.fire</c> handler, webhooks). Needs the job queue, agent stages and stage handlers.
+    /// <see cref="EngineRunControl"/> and (FR-352) <see cref="ProjectArtifacts"/> (scoped), the gate timers and the default gate notifications (FR-613), and the triggers (schedules with the <c>trigger.fire</c> handler, webhooks). Needs the job queue, agent stages and stage handlers.
     /// </summary>
     public static IServiceCollection AddEngineRunDriver(this IServiceCollection services)
     {
@@ -19,6 +19,10 @@ public static class EngineRunServiceCollectionExtensions
         services.TryAddScoped<EngineRunControl>();
         services.TryAddScoped<ProjectArtifacts>();
         services.TryAddScoped<AgentFeedbackEntries>();
+
+        // FR-613: gate notifications go through the host's hook (none by default); the gate timers cover every gate.
+        services.TryAddScoped<Notifications.IGateNotifications, Notifications.NoGateNotifications>();
+        services.TryAddScoped<Notifications.GateTimerService>();
         services.AddJobHandler<StageRunJobHandler>(EngineJobTypes.StageRun);
 
         // FR-359: a stage.run job that ends without succeeding closes the destructive calls it saved.

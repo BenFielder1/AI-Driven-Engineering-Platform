@@ -52,6 +52,10 @@ public sealed partial class BuildCheckService(TevrinDbContext db, JobEnqueuer jo
     /// <summary>The pull request job's trigger after an exhausted check whose fix steps were dropped (escalation <c>continue</c>).</summary>
     public const string ExhaustedTrigger = "build_check_exhausted";
 
+    /// <summary>FR-614: the project's review cycle, from its current run (tracked when this unit of work holds it).</summary>
+    private async Task<int> ReviewCycleAsync(Project project, CancellationToken cancellationToken) =>
+        (await db.FindStateAsync(project.Id, cancellationToken))?.ReviewCycle ?? 0;
+
     /// <summary>
     /// §4.47: what the pull request job does for <paramref name="headSha"/> of the version in the project's current review
     /// cycle (the attempt count resets each cycle). Only checks in force count: superseded ones (before a rollback or an
@@ -65,7 +69,8 @@ public sealed partial class BuildCheckService(TevrinDbContext db, JobEnqueuer jo
             return BuildCheckGate.Off;
         }
 
-        var latest = await InForce(releaseVersionId, project.ReviewCycle)
+        var cycle = await ReviewCycleAsync(project, cancellationToken);
+        var latest = await InForce(releaseVersionId, cycle)
             .Where(c => c.Status != BuildCheckStatus.Cancelled)
             .OrderByDescending(c => c.Attempt)
             .FirstOrDefaultAsync(cancellationToken);
@@ -98,12 +103,13 @@ public sealed partial class BuildCheckService(TevrinDbContext db, JobEnqueuer jo
     {
         ArgumentNullException.ThrowIfNull(project);
         var existing = await db.BuildChecks.AsNoTracking().Where(c => c.ReleaseVersionId == releaseVersionId).ToListAsync(cancellationToken);
+        var cycle = await ReviewCycleAsync(project, cancellationToken);
         var check = new BuildCheck
         {
             ProjectId = project.Id,
             ReleaseVersionId = releaseVersionId,
-            ReviewCycle = project.ReviewCycle,
-            Attempt = BuildCheckRules.NextAttempt(existing, project.ReviewCycle),
+            ReviewCycle = cycle,
+            Attempt = BuildCheckRules.NextAttempt(existing, cycle),
             HeadSha = headSha.Trim(),
             Status = BuildCheckStatus.Waiting,
             StartedAt = now,

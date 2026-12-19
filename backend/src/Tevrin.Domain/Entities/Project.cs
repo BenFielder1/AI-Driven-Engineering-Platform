@@ -1,11 +1,14 @@
-using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Domain.Entities;
 
-/// <summary>The project aggregate (FR-5, §4.1). Phase and status change only through the lifecycle state machine.</summary>
+/// <summary>
+/// The project aggregate (FR-5, §4.1). FR-614 (1.1.0): a Build project's phase, status, checkpoint, approval mode and review
+/// counts live only on its pipeline run (<see cref="Lifecycle.BuildState"/>) and change only through the lifecycle state
+/// machine; the old <c>projects</c> columns are unmapped from this type and kept, nullable, until PR 7 drops them (FR-615).
+/// </summary>
 public sealed class Project
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
@@ -24,13 +27,6 @@ public sealed class Project
 
     /// <summary>FR-440, FR-441: the pack an engine or app project runs (<see cref="PackRecord"/>); <c>null</c> for SDLC projects.</summary>
     public Guid? PackId { get; init; }
-
-    public Phase CurrentPhase { get; set; } = Phase.Refinement;
-
-    public ProjectStatus Status { get; set; } = ProjectStatus.Active;
-
-    /// <summary>The lifecycle checkpoint within the current release version (§4.10; 0.1.0's "project version").</summary>
-    public int Checkpoint { get; set; } = ProjectDefaults.InitialVersion;
 
     /// <summary>The release version the lifecycle state belongs to (the one in development, or the latest released).</summary>
     public Guid? CurrentReleaseVersionId { get; set; }
@@ -53,7 +49,12 @@ public sealed class Project
     /// </summary>
     public IReadOnlyList<string> StackPacks { get; set; } = [];
 
-    public ApprovalMode ApprovalMode { get; set; } = ProjectDefaults.Mode;
+    /// <summary>
+    /// Engine and app projects (FR-440): the approval mode a new run starts with when its request names none (column
+    /// <c>approval_mode</c>). <c>null</c> for Build projects, whose approval mode is on their run (FR-614). PR 7's pipeline
+    /// defaults replace it (FR-652).
+    /// </summary>
+    public ApprovalMode? DefaultApprovalMode { get; set; }
 
     public decimal ComplianceThreshold { get; set; } = ProjectDefaults.ComplianceThreshold;
 
@@ -63,12 +64,6 @@ public sealed class Project
 
     /// <summary>FR-258: build-fix attempts per review cycle (0–10); 0 turns the build check off.</summary>
     public int MaxBuildFixAttempts { get; set; } = ProjectDefaults.MaxBuildFixAttempts;
-
-    /// <summary>Current review cycle (0 before the first review, §4.5 <c>c</c>).</summary>
-    public int ReviewCycle { get; set; }
-
-    /// <summary>Extra cycles granted by escalation <c>continue</c> decisions (FR-14); added to max review cycles.</summary>
-    public int ExtraReviewCycles { get; set; }
 
     public long? TokenBudget { get; set; }
 

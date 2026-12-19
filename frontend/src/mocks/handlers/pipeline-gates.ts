@@ -2,10 +2,11 @@ import { http, HttpResponse } from 'msw'
 
 import type { Schemas } from '../../api/client'
 import { currentUser, unauthenticated } from './auth'
-import { pipelineDefinitions } from './pipeline-definitions'
+import { pipelineDefinitions, sdlcDefinition } from './pipeline-definitions'
 import { pipelinesDb } from './pipeline-store'
 import { problem } from './problem'
-import { access, isOwnerLevel, ownerMutation, record } from './projects'
+import { toPipelineGate } from './build-run-registry'
+import { access, isOwnerLevel, ownerMutation, projectsDb, record } from './projects'
 
 type Gate = Schemas['PipelineGateDto']
 type InboxItem = Schemas['PipelineGateInboxItemDto']
@@ -32,6 +33,25 @@ function visiblePendingGates(pipelineId: string | null, gateType: string | null)
           pipelineId: stored.run.pipelineId,
           pipelineTitle: title,
           // The project gate rule: Owners (and Admins) decide.
+          canDecide: isOwnerLevel(a),
+        })
+      }
+    }
+  }
+  // FR-611: Build projects' gates are their runs' gates, so the inbox lists them too.
+  for (const project of projectsDb.projects.filter((p) => p.kind === 'sdlc')) {
+    const a = access(project.id)
+    if (a instanceof Response || (pipelineId !== null && pipelineId !== sdlcDefinition.pipelineId)) {
+      continue
+    }
+    for (const gate of project.gates) {
+      if (gate.status === 'pending' && (gateType === null || gate.type === gateType)) {
+        items.push({
+          gate: toPipelineGate(project, gate),
+          projectName: project.name,
+          projectKind: project.kind,
+          pipelineId: sdlcDefinition.pipelineId,
+          pipelineTitle: sdlcDefinition.title,
           canDecide: isOwnerLevel(a),
         })
       }

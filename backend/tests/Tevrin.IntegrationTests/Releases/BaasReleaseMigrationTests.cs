@@ -292,8 +292,10 @@ public sealed class BaasReleaseMigrationTests(TevrinApiFactory factory)
         Assert.Equal((true, false), (dto.PreviewMigrationsEnabled, dto.DeploymentsEnabled));
         await using (var scope = app.Services.CreateAsyncScope())
         {
-            var project = await scope.ServiceProvider.GetRequiredService<TevrinDbContext>().Projects.AsNoTracking().SingleAsync(p => p.Id == id, Ct);
-            var collected = await scope.ServiceProvider.GetRequiredService<PreviewCollector>().CollectAsync(project, new LifecycleJobPayload(id, project.Checkpoint, "test"), Ct);
+            var scoped = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
+            var project = await scoped.Projects.AsNoTracking().SingleAsync(p => p.Id == id, Ct);
+            var checkpoint = (await scoped.ReadStateAsync(id, Ct))!.Checkpoint;
+            var collected = await scope.ServiceProvider.GetRequiredService<PreviewCollector>().CollectAsync(project, new LifecycleJobPayload(id, checkpoint, "test"), Ct);
             Assert.Equal(DeploymentStatus.Ready, collected!.Check.Status);
         }
 

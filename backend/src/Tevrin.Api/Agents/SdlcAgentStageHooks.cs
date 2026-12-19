@@ -1,4 +1,5 @@
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
@@ -17,6 +18,9 @@ public sealed class SdlcAgentStageHooks(ISdlcAgentRunData data) : IAgentStageHoo
 {
     /// <summary>The project as the attempt's start read it once (<see cref="SdlcAgentExtension.CheckBeforeRunAsync"/>), or <c>null</c>.</summary>
     public Project? StartProject { get; set; }
+
+    /// <summary>FR-614: the project's phase as the attempt's start read it (from its run), or <c>null</c>.</summary>
+    public Phase? StartPhase { get; set; }
 
     /// <summary>The project's budget and use as the last start check read them (for its <c>BUDGET_EXCEEDED</c> event).</summary>
     public (long? TokenBudget, long TokensUsed) StartBudget { get; private set; }

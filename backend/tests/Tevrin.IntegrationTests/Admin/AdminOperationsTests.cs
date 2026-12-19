@@ -310,6 +310,11 @@ public sealed class AdminOperationsTests(TevrinApiFactory factory)
         var failedRun = Assert.Single(failed.Items);
         Assert.Equal((SdlcAgents.PlanGenerator, "PROVIDER_ERROR: 503", 120, 80, 0.0123m, 4567L), (failedRun.Agent, failedRun.Error, failedRun.InputTokens, failedRun.OutputTokens, failedRun.CostEstimate, failedRun.DurationMs));
         Assert.Equal(projectB, Assert.Single(openai.Items).ProjectId);
+        // FR-612: each run names its pipeline run (the project's run of its release version), so the drawer opens it.
+        var runOfA = await ProjectApi.WithDbAsync(factory, db => db.PipelineRuns.AsNoTracking()
+            .Where(r => r.ProjectId == projectA && r.SubjectId != null).Select(r => (Guid?)r.Id).SingleAsync(Ct));
+        Assert.All(ofA.Items, r => Assert.Equal(runOfA, r.PipelineRunId));
+        Assert.NotNull(runOfA);
         Assert.Equal(SdlcAgents.SpecGenerator, Assert.Single(spec.Items).Agent);
         Assert.Equal((3, 1), (page2.Total, page2.Items.Count));
         Assert.Equal(SdlcAgents.SpecGenerator, page2.Items[0].Agent);

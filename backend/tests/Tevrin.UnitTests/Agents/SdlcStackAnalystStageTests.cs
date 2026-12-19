@@ -81,7 +81,7 @@ public class SdlcStackAnalystStageTests
     private static SdlcAgentStageHarness Harness()
     {
         var harness = new SdlcAgentStageHarness(SdlcAgents.StackAnalyst, [], [null]);
-        harness.Data.Project.CurrentPhase = Domain.Lifecycle.Phase.Analysis;
+        harness.Data.Phase = Domain.Lifecycle.Phase.Analysis;
         return harness;
     }
 

@@ -1,27 +1,25 @@
 import { Link } from '../../lib/navigation'
 import type { ReactNode } from 'react'
 
-import type { Schemas } from '../../api/client'
-
 import { Alert } from '../../components/ui/alert'
 import { ErrorState, LoadingState } from '../../components/ui/states'
-import {
-  agentKindLabels,
-  artifactTypeLabels,
-  llmProviderLabels,
-  phaseLabels,
-} from '../projects/labels'
+import { artifactTypeLabels, llmProviderLabels } from '../projects/labels'
 import { usageRows } from '../../components/shared/run-usage'
-import { formatCost, formatDuration, formatNumber } from '../../lib/format'
+import { formatDuration, formatNumber } from '../../lib/format'
 import { checkpointLabel, useReleaseVersionNames } from '../versions/version-label'
 import { legacyPresetLabel, specialistText } from '../stack/legacy-preset'
 import { RunStatusBadge } from './run-badges'
 import { describeRunError, formatPromptVersion, isUnfinished, runWarningText } from './run-format'
-import { useRun, type AgentRun } from './runs-api'
+import {
+  agentLabel,
+  isArtifactType,
+  stageLabel,
+  useRun,
+  type AgentRun,
+  type AgentRunDetail,
+} from './runs-api'
 import { ToolCallsTable } from './tool-calls'
 import { DateTime } from '../../components/shared/date-time'
-
-type AgentRunDetail = Schemas['AgentRunDetailDto']
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -51,9 +49,9 @@ function RunFields({ projectId, run }: { projectId: string; run: AgentRun }) {
         <Row term="Status">
           <RunStatusBadge status={run.status} />
         </Row>
-        <Row term="Agent">{agentKindLabels[run.agent]}</Row>
+        <Row term="Agent">{agentLabel(run.agent)}</Row>
         {run.agentKey && <Row term="Specialist">{specialistText(run.agentKey, run.legacyAgentKey)}</Row>}
-        <Row term="Phase">{phaseLabels[run.phase]}</Row>
+        <Row term="Phase">{stageLabel(run.stageId)}</Row>
         {run.checkpoint !== null ? (
           <Row term="Release version">{checkpointLabel(versionName, run.checkpoint)}</Row>
         ) : (
@@ -69,11 +67,11 @@ function RunFields({ projectId, run }: { projectId: string; run: AgentRun }) {
         <Row term="Model">
           <code>{run.model}</code>
         </Row>
-        <Row term="Prompt template">{`${agentKindLabels[run.agent]} ${formatPromptVersion(run.promptVersion)}`}</Row>
+        <Row term="Prompt template">{`${agentLabel(run.agent)} ${formatPromptVersion(run.promptVersion)}`}</Row>
         <Row term="Credential">{run.credentialLabel ?? 'Not recorded'}</Row>
         <Row term="Attempts">{run.attempts}</Row>
         <Row term="Repository tool calls">{formatNumber(run.toolCallCount)}</Row>
-        {!unfinished && run.usage ? (
+        {!unfinished ? (
           // FR-605: the input split (uncached, cached, written), the cached share and the cost (FR-602: "Cost unknown").
           usageRows(run.usage).map((row) => (
             <Row key={row.term} term={row.term}>
@@ -82,10 +80,10 @@ function RunFields({ projectId, run }: { projectId: string; run: AgentRun }) {
           ))
         ) : (
           <>
-            <Row term="Input tokens">{unfinished ? 'Not known yet' : formatNumber(run.inputTokens)}</Row>
-            <Row term="Output tokens">{unfinished ? 'Not known yet' : formatNumber(run.outputTokens)}</Row>
-            <Row term="Total tokens">{unfinished ? 'Not known yet' : formatNumber(run.inputTokens + run.outputTokens)}</Row>
-            <Row term="Estimated cost">{unfinished ? 'Not known yet' : formatCost(run.costEstimate)}</Row>
+            <Row term="Input tokens">Not known yet</Row>
+            <Row term="Output tokens">Not known yet</Row>
+            <Row term="Total tokens">Not known yet</Row>
+            <Row term="Estimated cost">Not known yet</Row>
           </>
         )}
         <Row term="Duration">{unfinished ? 'Running…' : formatDuration(run.durationMs)}</Row>
@@ -103,15 +101,21 @@ function RunFields({ projectId, run }: { projectId: string; run: AgentRun }) {
         ) : (
           <ul className="flex flex-col gap-1 text-sm">
             {run.inputArtifacts.map((a) => (
-              <li key={`${a.type}-${String(a.version)}`}>
-                <Link
-                  to="/build/$projectId/artifacts/$type"
-                  params={{ projectId, type: a.type }}
-                  search={{ version: a.version }}
-                  className="text-primary underline"
-                >
-                  {artifactTypeLabels[a.type]} v{a.version}
-                </Link>
+              <li key={`${a.key}-${String(a.version)}`}>
+                {isArtifactType(a.key) ? (
+                  <Link
+                    to="/build/$projectId/artifacts/$type"
+                    params={{ projectId, type: a.key }}
+                    search={{ version: a.version }}
+                    className="text-primary underline"
+                  >
+                    {artifactTypeLabels[a.key]} v{a.version}
+                  </Link>
+                ) : (
+                  <span>
+                    {a.key} v{a.version}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -236,7 +240,7 @@ function RunOutput({ projectId, runId, run }: { projectId: string; runId: string
  */
 export function RunDetails({ projectId, runId, summary }: { projectId: string; runId: string; summary: AgentRun | undefined }) {
   const detail = useRun(projectId, runId)
-  const run = detail.data ?? summary
+  const run = detail.data?.run ?? summary
   if (!run) {
     if (detail.isError) {
       return <ErrorState error={detail.error} onRetry={() => void detail.refetch()} title="The run couldn't load" />

@@ -64,7 +64,7 @@ public class SdlcIdeaRefinementStageTests
     private static SdlcAgentStageHarness Harness(params string?[] replies)
     {
         var harness = new SdlcAgentStageHarness(SdlcAgents.IdeaRefinement, [], replies);
-        harness.Data.Project.CurrentPhase = Domain.Lifecycle.Phase.Refinement;
+        harness.Data.Phase = Domain.Lifecycle.Phase.Refinement;
         return harness;
     }
 

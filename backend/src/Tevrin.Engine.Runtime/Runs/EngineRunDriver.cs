@@ -219,7 +219,7 @@ public sealed partial class EngineRunDriver(
                 // The run row is written with the gate, so a concurrent cancel or rollback (which change the run) makes this
                 // save fail on the run's xmin instead of leaving a pending gate on a run that moved on.
                 EngineRunMoves.Touch(db, run);
-                db.ApprovalGates.Add(new ApprovalGate
+                var raised = db.ApprovalGates.Add(new ApprovalGate
                 {
                     ProjectId = run.ProjectId,
                     ReleaseVersionId = run.SubjectId,
@@ -227,7 +227,8 @@ public sealed partial class EngineRunDriver(
                     Type = raise.GateType,
                     Status = GateStatus.Pending,
                     CreatedAt = time.GetUtcNow(),
-                });
+                }).Entity;
+                await GateNotifications.OpenedAsync(run, raised, cancellationToken); // FR-613: saved with the gate
                 await db.SaveChangesAsync(cancellationToken);
                 return (false, null);
 
@@ -381,10 +382,6 @@ public sealed partial class EngineRunDriver(
         }
     }
 
-    /// <summary>FR-347, FR-344, FR-348: a backward move (in the caller's save).</summary>
-    private Task BackAsync(PipelineRun run, PipelineDefinition definition, BackwardMove move, CancellationToken cancellationToken) =>
-        EngineRunMoves.BackAsync(db, jobs, run, definition, move, PipelineTransitionKinds.Route, time.GetUtcNow(), cancellationToken);
-
     /// <summary>§4.62 steps 5–6: advance and queue the driver, or complete the run (one save; the run's xmin guards it).</summary>
     private async Task MoveOnAsync(PipelineRun run, PipelineDefinition definition, CancellationToken cancellationToken)
     {
@@ -520,7 +517,8 @@ public static class EngineRunMoves
         BackwardMove move,
         string kind,
         DateTimeOffset now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Notifications.IGateNotifications? notifications = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(run);
@@ -538,7 +536,7 @@ public static class EngineRunMoves
                 if (!await db.ApprovalGates.AnyAsync(
                     g => g.PipelineRunId == run.Id && g.Type == EngineGates.Escalation && g.Status == GateStatus.Pending, cancellationToken))
                 {
-                    db.ApprovalGates.Add(new ApprovalGate
+                    var escalation = new ApprovalGate
                     {
                         ProjectId = run.ProjectId,
                         ReleaseVersionId = run.SubjectId,
@@ -546,7 +544,9 @@ public static class EngineRunMoves
                         Type = EngineGates.Escalation,
                         Status = GateStatus.Pending,
                         CreatedAt = now,
-                    });
+                    };
+                    db.ApprovalGates.Add(escalation);
+                    await (notifications?.OpenedAsync(run, escalation, cancellationToken) ?? Task.CompletedTask); // FR-613
                 }
 
                 break;

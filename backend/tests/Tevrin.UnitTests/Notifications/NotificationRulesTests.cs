@@ -108,6 +108,32 @@ public class NotificationRulesTests
     public void FR48_One_click_links_exist_only_for_spec_plan_and_pre_release_gates(string type, bool expected) =>
         Assert.Equal(expected, NotificationRules.OffersApprovalLinks(type));
 
+    [Theory]
+    [InlineData(SdlcGates.SpecApproval, true)]
+    [InlineData(SdlcGates.PreRelease, true)]
+    [InlineData("plan_approval", true)]
+    [InlineData("approve_cover_letter", true)]
+    [InlineData(EngineGates.Escalation, false)]
+    [InlineData(EngineGates.ToolApproval, false)]
+    [InlineData(EngineGates.VariantSelect, false)]
+    public void FR613_The_host_offers_links_for_Build_project_gates_and_every_pack_s_approval_gates(string type, bool expected) =>
+        Assert.Equal(expected, new Tevrin.Api.Features.Notifications.GateApprovalLinkPolicy().OffersApprovalLinks(type));
+
+    [Fact]
+    public void FR613_A_gate_notification_opens_the_page_the_gate_is_decided_on()
+    {
+        var project = Guid.CreateVersion7();
+        var run = Guid.CreateVersion7();
+        var app = Guid.CreateVersion7();
+
+        Assert.Equal($"/build/{project}", NotificationRules.GateLinkPath(Tevrin.Engine.Domain.Pipelines.ProjectKind.Sdlc, project, run, null));
+        Assert.Equal($"/engine/{project}/runs/{run}", NotificationRules.GateLinkPath(Tevrin.Engine.Domain.Pipelines.ProjectKind.Engine, project, run, null));
+        Assert.Equal($"/engine/{project}", NotificationRules.GateLinkPath(Tevrin.Engine.Domain.Pipelines.ProjectKind.Engine, project, null, null));
+        Assert.Equal($"/apps/{app}/runs/{run}", NotificationRules.GateLinkPath(Tevrin.Engine.Domain.Pipelines.ProjectKind.App, project, run, app));
+        Assert.Equal("/gates", NotificationRules.GateLinkPath(Tevrin.Engine.Domain.Pipelines.ProjectKind.App, project, run, null));
+        Assert.Equal("/gates", NotificationRules.GateLinkPath(Tevrin.Engine.Domain.Pipelines.ProjectKind.App, project, null, app));
+    }
+
     [Fact]
     public void FR47_Links_open_app_pages_never_approval_tokens()
     {

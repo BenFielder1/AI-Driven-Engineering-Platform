@@ -69,7 +69,7 @@ export const projectContextMessages = {
       "This plan's plan block is invalid, so it can't be approved. Edit it as a new draft and fix these problems.",
   },
   /** POST /api/projects/:id/execution/start · /pause · /resume (FR-31, FR-37); the unmet conditions are in `details`. */
-  /** POST /api/projects/:id/gates/:gateId/approve on a step_blocked escalation (FR-33): accept is refused there. */
+  /** POST /api/pipeline-runs/:runId/gates/:gateId/approve (FR-611) on a Build step_blocked escalation (FR-33): accept is refused there. */
   stepEscalationDecision: {
     INVALID_DECISION:
       "That decision isn't available for a blocked step. Choose Continue to retry the step, or Roll back to a checkpoint below the current one.",

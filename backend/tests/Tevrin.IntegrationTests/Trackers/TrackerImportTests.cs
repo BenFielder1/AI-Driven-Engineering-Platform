@@ -584,7 +584,7 @@ public sealed class TrackerImportTests(TevrinApiFactory factory)
 
     private static async Task<IReadOnlyList<string>> WarningsOfAsync(ApiSession user, Guid projectId, Guid runId)
     {
-        var dto = await ProjectApi.ReadAsync<JsonElement>(await user.Client.GetAsync(U($"/api/projects/{projectId}/runs/{runId}"), Ct));
+        var dto = await ProjectApi.ReadAsync<JsonElement>(await RunRoutes.AgentRunAsync(user.Client, projectId, runId));
         return [.. dto.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()!)];
     }
 

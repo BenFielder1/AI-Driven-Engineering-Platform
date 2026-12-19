@@ -9,7 +9,6 @@ using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Agents;
 using Tevrin.Engine.Runtime.Jobs;
-using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.Persistence;
 
@@ -19,8 +18,8 @@ namespace Tevrin.Api.Agents;
 public abstract record SdlcStageTarget
 {
     /// <summary>
-    /// The project has no pipeline run, even after <see cref="SdlcStageLocator"/> created its missing one (FR-294's lazy
-    /// backfill): it has no release version.
+    /// The project has no pipeline run for its current release version (FR-614: runs start with the project or the version;
+    /// the start-up check reports a Build project without one, FR-615).
     /// </summary>
     public sealed record NoRun : SdlcStageTarget;
 
@@ -45,12 +44,10 @@ public interface ISdlcStageLocator
 /// <summary>
 /// <see cref="ISdlcStageLocator"/> on the database (one run-row read) and <see cref="PipelineDefinitionResolver"/>, as
 /// <see cref="SdlcLifecycle.PinnedAsync"/> resolves a move's definition: registered, or stored with every name registered.
-/// FR-320: a project that predates runs gets its missing run here, for that project only, as the save interceptor's lazy
-/// backfill creates it (FR-294: superseded runs closed, ended stage executions closed, missing runs created, pinned to the
-/// current SDLC definition). Rows aren't linked: a raw update would change the <c>xmin</c> of rows the job may hold.
+/// FR-614 removed the lazy backfill that created a missing run here.
 /// </summary>
-public sealed partial class SdlcStageLocator(
-    TevrinDbContext db, PipelineDefinitionResolver definitions, PipelineRegistry registry, TimeProvider time, ILogger<SdlcStageLocator> logger) : ISdlcStageLocator
+public sealed class SdlcStageLocator(
+    TevrinDbContext db, PipelineDefinitionResolver definitions, PipelineRegistry registry) : ISdlcStageLocator
 {
     public async Task<SdlcStageTarget> LocateAsync(Guid projectId, string agent, CancellationToken cancellationToken)
     {
@@ -60,20 +57,6 @@ public sealed partial class SdlcStageLocator(
         }
 
         var run = await RunAsync(subject, cancellationToken);
-        if (run is null && registry.TryGet(SdlcPack.PipelineId, out var sdlc))
-        {
-            var now = time.GetUtcNow();
-            await PipelineRunBackfill.CloseSupersededAsync(db, sdlc, projectId, null, now, cancellationToken);
-            await StageExecutionWriter.CloseEndedAsync(db, projectId, now, cancellationToken);
-            var created = await PipelineRunBackfill.CreateRunsAsync(db, sdlc, projectId, now, cancellationToken);
-            if (created > 0)
-            {
-                LogCreated(logger, projectId, created);
-            }
-
-            run = await RunAsync(subject, cancellationToken);
-        }
-
         if (run is null)
         {
             return new SdlcStageTarget.NoRun();
@@ -111,9 +94,6 @@ public sealed partial class SdlcStageLocator(
 
     private sealed record RunRow(Guid Id, string DefinitionHash);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Project {ProjectId} had no pipeline run for its current version; the backfill created {Created} run(s) (FR-294)")]
-    private static partial void LogCreated(ILogger logger, Guid projectId, int created);
-
     /// <summary>D-0.7.0-42: the stage whose primary agent, or one of whose <c>agents:</c> bindings, is <paramref name="agent"/>.</summary>
     public static string? StageOf(PipelineDefinition definition, string agent)
     {
@@ -133,8 +113,7 @@ public sealed partial class SdlcStageLocator(
 /// other moves;</item>
 /// <item>the pinned definition binds no stage to the agent: <c>DEFINITION_UNAVAILABLE</c> too (this build can't run the
 /// agent on that definition);</item>
-/// <item>the project still has no run once <see cref="SdlcStageLocator"/> created its missing one (no release version):
-/// <c>INVALID_STATE</c>.</item>
+/// <item>the project has no run for its current release version: <c>INVALID_STATE</c>.</item>
 /// </list>
 /// </summary>
 public sealed partial class SdlcAgentStageJob(

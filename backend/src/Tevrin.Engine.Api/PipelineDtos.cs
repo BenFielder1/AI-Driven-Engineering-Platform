@@ -160,6 +160,10 @@ public sealed record PipelineRunDto(
     /// <summary>FR-464 (1.0.0): the user pack version a run of a user pack is pinned to; <c>null</c> for official packs.</summary>
     public Guid? PackVersionId { get; init; }
 
+    /// <summary>FR-612 (1.1.0): the run's subject (a Build project's release version, §4.10, so its pages pick the run of a
+    /// version); <c>null</c> for a run without one.</summary>
+    public Guid? SubjectId { get; init; }
+
     /// <summary>FR-605 (1.1.0): the input tokens of the run's agent runs read from the prompt cache (part of
     /// <c>inputTokens</c>).</summary>
     public long CachedInputTokens { get; init; }
@@ -226,7 +230,8 @@ public sealed record PipelineMapItemPageDto(PipelineMapProgressDto Progress, IRe
 /// <summary>
 /// FR-301: a gate of a run. <c>stageId</c> is the stage that declares the gate type (when one does);
 /// <c>artifactKey</c>/<c>artifactVersion</c> name the gated artifact. Decided gates carry <c>decidedAt</c>,
-/// <c>decidedByUserId</c>, <c>comment</c> and an escalation's <c>decision</c>.
+/// <c>decidedByUserId</c>, <c>comment</c> and an escalation's <c>decision</c>. FR-15, FR-611: <c>overdue</c> is true while
+/// the gate is pending and 72 hours old (or was flagged so).
 /// </summary>
 public sealed record PipelineGateDto(
     Guid Id,
@@ -261,6 +266,32 @@ public sealed record PipelineGateDto(
 
     /// <summary>FR-494: the label the app gave with its decision (<c>decidedBy</c>); <c>null</c> otherwise.</summary>
     public string? DecidedByLabel { get; init; }
+
+    /// <summary>FR-611 (1.1.0): the name of the user who decided (<c>decidedByUserId</c>; "Deleted user" when the account is
+    /// gone); <c>null</c> while pending or when an app decided.</summary>
+    public string? DecidedByName { get; init; }
+
+    /// <summary>FR-611, FR-15: when the gate's 24-hour reminder was sent; <c>null</c> before.</summary>
+    public DateTimeOffset? RemindedAt { get; init; }
+
+    /// <summary>FR-611: the run's subject the gate belongs to (a Build project's release version, §4.10); <c>null</c> for a
+    /// run without a subject.</summary>
+    public Guid? ReleaseVersionId { get; init; }
+
+    /// <summary>FR-611: a human-readable context line from the pack (e.g. "Approve the technical specification v2 to enter
+    /// planning."); <c>null</c> when the pack gives none.</summary>
+    public string? Reason { get; init; }
+
+    /// <summary>FR-611: an escalation's cause as the pack names it (the SDLC's <c>low_score</c>, <c>severe_drift</c>,
+    /// <c>max_cycles</c>, <c>no_improvement</c>, <c>no_optimization_plan</c>, <c>step_blocked</c>); <c>null</c> otherwise.</summary>
+    public string? EscalationReason { get; init; }
+
+    /// <summary>FR-611, FR-33: the execution step an escalation was raised for (a blocked step), with its number; both
+    /// <c>null</c> otherwise.</summary>
+    public Guid? ExecutionStepId { get; init; }
+
+    /// <summary>FR-611, FR-33: the number of <c>executionStepId</c>'s step.</summary>
+    public int? StepNumber { get; init; }
 }
 
 /// <summary>Approve or reject a gate through the engine (FR-301): the same fields and limits as the project gate endpoints.</summary>

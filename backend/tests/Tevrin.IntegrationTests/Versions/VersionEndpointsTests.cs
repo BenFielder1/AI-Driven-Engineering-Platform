@@ -12,6 +12,7 @@ using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Git;
+using Tevrin.Infrastructure.Persistence;
 using Tevrin.IntegrationTests.Support;
 
 namespace Tevrin.IntegrationTests.Versions;
@@ -81,8 +82,8 @@ public sealed class VersionEndpointsTests(TevrinApiFactory factory)
         await ProjectApi.WithDbAsync(factory, async db =>
         {
             await db.ReleaseVersions.Where(v => v.ProjectId == id).ExecuteUpdateAsync(s => s.SetProperty(v => v.Status, ReleaseVersionStatus.AwaitingMerge), Ct);
-            await db.Projects.Where(p => p.Id == id).ExecuteUpdateAsync(
-                s => s.SetProperty(p => p.CurrentPhase, Phase.Release).SetProperty(p => p.Status, ProjectStatus.Releasing).SetProperty(p => p.Checkpoint, 6), Ct);
+            await BuildStateSeed.MoveAsync(factory, db, id, new LifecycleState(Phase.Release, ProjectStatus.Releasing, 6));
+            await db.SaveChangesAsync(Ct);
         });
 
         await Problems.AssertAsync(await StartAsync(fixture.Owner.Client, id, "1.2.0"), HttpStatusCode.Conflict, ErrorCodes.ReleaseNotMerged);
@@ -113,8 +114,10 @@ public sealed class VersionEndpointsTests(TevrinApiFactory factory)
             await db.ReleaseVersions.Where(v => v.ProjectId == id).ExecuteUpdateAsync(
                 s => s.SetProperty(v => v.Status, ReleaseVersionStatus.Released).SetProperty(v => v.Tag, "v1.0.0"), Ct);
             await db.Projects.Where(p => p.Id == id).ExecuteUpdateAsync(
-                s => s.SetProperty(p => p.CurrentPhase, Phase.Release).SetProperty(p => p.Status, ProjectStatus.Released)
-                    .SetProperty(p => p.ReleasedVersion, "1.0.0").SetProperty(p => p.DevelopmentVersion, (string?)null), Ct);
+                s => s.SetProperty(p => p.ReleasedVersion, "1.0.0").SetProperty(p => p.DevelopmentVersion, (string?)null), Ct);
+            var build = await db.FindStateAsync(id, Ct) ?? throw new InvalidOperationException("The project has no run.");
+            await BuildStateSeed.MoveAsync(factory, db, id, new LifecycleState(Phase.Release, ProjectStatus.Released, build.Checkpoint));
+            await db.SaveChangesAsync(Ct);
         });
         await ProjectApi.ReadAsync<StartReleaseVersionResultDto>(await StartAsync(fixture.Owner.Client, id, "1.1.0"), HttpStatusCode.Created);
 
@@ -436,9 +439,7 @@ public sealed class VersionEndpointsTests(TevrinApiFactory factory)
             version.MergeCommitSha = MergeSha;
             version.ReleasedAt = t0.AddMinutes(10);
             var project = await db.Projects.SingleAsync(p => p.Id == projectId, Ct);
-            project.CurrentPhase = Phase.Release;
-            project.Status = ProjectStatus.Released;
-            project.Checkpoint = 6;
+            await BuildStateSeed.MoveAsync(factory, db, projectId, new LifecycleState(Phase.Release, ProjectStatus.Released, 6));
             project.ReleasedVersion = version.Version;
             project.DevelopmentVersion = null;
             await db.SaveChangesAsync(Ct);

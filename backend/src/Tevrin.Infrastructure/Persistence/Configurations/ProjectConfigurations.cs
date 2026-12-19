@@ -29,8 +29,10 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(p => p.Slug).HasMaxLength(100).IsRequired();
         builder.Property(p => p.Idea).IsRequired();
         builder.Property(p => p.ComplianceThreshold).HasPrecision(3, 2);
-        builder.Property(p => p.ReviewCycle).HasDefaultValue(0);
-        builder.Property(p => p.ExtraReviewCycles).HasDefaultValue(0);
+        RetiredBuildColumns.Map(builder);
+
+        // FR-614: engine and app projects keep their default approval mode in approval_mode; Build projects leave it null.
+        builder.Property(p => p.DefaultApprovalMode).HasColumnName("approval_mode");
 
         // FR-258, §5: existing rows get 5. The sentinel is the default, so an explicit 0 (check off) is still written.
         builder.Property(p => p.MaxBuildFixAttempts)
@@ -57,11 +59,38 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         // DEFERRABLE INITIALLY DEFERRED and created in SQL by the ReleaseVersions migration, not mapped as a relationship:
         // a project and its first version reference each other and are inserted in one SaveChanges.
 
-        builder.HasIndex(p => new { p.Status, p.CurrentPhase });
+        builder.HasIndex(RetiredBuildColumns.Status, RetiredBuildColumns.CurrentPhase);
         builder.HasIndex(p => p.CurrentReleaseVersionId);
 
         // §5: the project list filter ?pack= (stack_packs @> ARRAY[pack]).
         builder.HasIndex(p => p.StackPacks).HasMethod("gin").HasDatabaseName("ix_projects_stack_packs");
+    }
+}
+
+/// <summary>
+/// FR-614, FR-615 (1.1.0, PR 4): the <c>projects</c> columns that held a Build project's lifecycle state before it moved to
+/// the pipeline run (<c>approval_mode</c> stays mapped for engine and app projects, <see cref="Project.DefaultApprovalMode"/>,
+/// and is null for Build projects). They are shadow properties, nullable, so the schema keeps them for a rollback to the previous release
+/// (<c>deploy/scripts/rollback-1.1.0-state.sql</c> copies the runs' state back onto them); no code reads or writes them,
+/// and PR 7 drops them (M135). New rows leave them null (the review counters take their column default, 0).
+/// </summary>
+internal static class RetiredBuildColumns
+{
+    public const string CurrentPhase = "CurrentPhase";
+    public const string Status = "Status";
+    public const string Checkpoint = "Checkpoint";
+    public const string ReviewCycle = "ReviewCycle";
+    public const string ExtraReviewCycles = "ExtraReviewCycles";
+
+    private const int EnumMaxLength = 32;
+
+    public static void Map(EntityTypeBuilder<Project> builder)
+    {
+        builder.Property<string?>(CurrentPhase).HasMaxLength(EnumMaxLength);
+        builder.Property<string?>(Status).HasMaxLength(EnumMaxLength);
+        builder.Property<int?>(Checkpoint);
+        builder.Property<int?>(ReviewCycle).HasDefaultValue(0);
+        builder.Property<int?>(ExtraReviewCycles).HasDefaultValue(0);
     }
 }
 

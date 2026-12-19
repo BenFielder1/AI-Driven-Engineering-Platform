@@ -89,7 +89,7 @@ public sealed class EngineProjectTests(TevrinApiFactory factory)
         using var fixture = await ProjectApi.EngineFixtureAsync(factory, CoachPack.PackId);
         var owner = fixture.Owner.Client;
 
-        foreach (var path in new[] { "/git/pull-request", "/stack", "/settings/deployment", "/deployments", "/migrations", "/settings/deployment/env", "/versions", "/artifacts", "/gates", "/runs", "/releases", "/rollbacks", "/checkpoints" })
+        foreach (var path in new[] { "/git/pull-request", "/stack", "/settings/deployment", "/deployments", "/migrations", "/settings/deployment/env", "/versions", "/artifacts", "/releases", "/rollbacks", "/checkpoints" })
         {
             await Problems.AssertAsync(await owner.GetAsync($"{fixture.Path}{path}", Ct), HttpStatusCode.Conflict, ErrorCodes.ProjectKindMismatch);
         }

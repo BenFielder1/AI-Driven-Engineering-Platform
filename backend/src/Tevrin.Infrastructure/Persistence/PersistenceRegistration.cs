@@ -3,7 +3,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tevrin.Engine.Runtime.Persistence;
-using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Infrastructure.Security;
 
 namespace Tevrin.Infrastructure.Persistence;
@@ -67,24 +66,25 @@ public static class PersistenceRegistration
             // §4.10: new projects get their first release version; version-scoped rows left unstamped get the current one.
             options.AddInterceptors(sp.GetRequiredService<ReleaseVersionStampingInterceptor>());
 
-            // FR-292, FR-294: the project's pipeline run follows it, and new rows get their run (after the version stamping).
-            options.AddInterceptors(sp.GetRequiredService<PipelineRunSyncInterceptor>());
+            // FR-292, FR-297: new rows get their release version's run, and stage executions are recorded (after the version
+            // stamping). FR-614: nothing copies lifecycle state; it lives on the run.
+            options.AddInterceptors(sp.GetRequiredService<PipelineRunLinkInterceptor>());
 
-            // §8: a span per stage execution once the save that closes it commits (after the run sync, which closes them).
+            // §8: a span per stage execution once the save that closes it commits (after the run links, which close them).
             options.AddInterceptors(sp.GetRequiredService<StageExecutionTracingInterceptor>());
         });
 
         // D-0.7.0-20: the engine reaches its tables through the same scoped context (one unit of work).
         services.AddScoped<IEngineDbContext>(sp => sp.GetRequiredService<TevrinDbContext>());
 
-        // The interceptors and what they need. The pipeline registry is optional: a host without packs syncs no runs.
+        // The interceptors and what they need.
         services.TryAddSingleton<IProjectEventPublisher, NullProjectEventPublisher>();
         services.TryAddSingleton<ProjectEventPublishingInterceptor>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<NotificationOutboxInterceptor>();
         services.TryAddSingleton<ReleaseVersionStampingInterceptor>();
         services.TryAddSingleton<StageExecutionTracingInterceptor>();
-        services.TryAddSingleton(sp => new PipelineRunSyncInterceptor(sp.GetService<PipelineRegistryHost>(), sp.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton<PipelineRunLinkInterceptor>();
         return services;
     }
 }

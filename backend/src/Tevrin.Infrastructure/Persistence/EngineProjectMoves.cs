@@ -136,7 +136,8 @@ public static class EngineProjectMoveRunner
             Kind = ProjectKind.Engine,
             PackId = pack.Id,
             Name = EngineProjectRules.MovedProjectName(source.Name, pack.Title),
-            ApprovalMode = source.ApprovalMode,
+            // FR-614: the Build project's approval mode is on its run.
+            DefaultApprovalMode = (await db.ReadStateAsync(source.Id, cancellationToken))?.ApprovalMode ?? ProjectDefaults.Mode,
             TokenBudget = source.TokenBudget,
             CreatedAt = now,
             UpdatedAt = now,

@@ -5,6 +5,7 @@ using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Runtime.Agents;
+using Tevrin.Engine.Runtime.Notifications;
 using Tevrin.Infrastructure.Persistence;
 
 namespace Tevrin.Api.Agents;
@@ -119,12 +120,7 @@ public sealed class PipelineAgentStageHooks(SdlcAgentStageHooks sdlc, IServicePr
             return sdlc.OnGateCreatedAsync(run, gate, reason, cancellationToken);
         }
 
-        Db.AddEvent(
-            EventTypes.GateCreated,
-            run.ProjectId,
-            new { pipelineId = run.PipelineId, pipelineRunId = run.Id, gateId = gate.Id, type = gate.Type, stage = run.CurrentStage },
-            SystemActor.Name,
-            time.GetUtcNow());
-        return Task.CompletedTask;
+        // FR-613: announced as every gate the engine raises is (GATE_CREATED, whose notification has the one-click links).
+        return services.GetRequiredService<IGateNotifications>().OpenedAsync(run, gate, cancellationToken);
     }
 }

@@ -104,10 +104,12 @@ public sealed partial class DevSeeder
     private static async Task<bool> IsUntouchedAsync(TevrinDbContext db, Project project, AppUser admin, CancellationToken cancellationToken)
     {
         var id = project.Id;
+        var build = await db.ReadStateAsync(id, cancellationToken);
         if (project.Name != DemoProjectName
-            || project.CurrentPhase != Phase.Refinement
-            || project.Status != ProjectStatus.Active
-            || project.Checkpoint != LifecycleState.Initial.Version
+            || build is null
+            || build.Phase != Phase.Refinement
+            || build.Status != ProjectStatus.Active
+            || build.Checkpoint != LifecycleState.Initial.Version
             || project.ReleasedVersion is not null)
         {
             return false;
@@ -326,8 +328,8 @@ public sealed partial class DevSeeder
         version.ReleasedAt = now;
 
         var tracked = await db.Projects.FirstAsync(p => p.Id == project.Id, cancellationToken);
-        tracked.CurrentPhase = Phase.Release;
-        tracked.Status = ProjectStatus.Released;
+        var checkpoint = (await db.StateAsync(tracked, cancellationToken)).Checkpoint;
+        await SeedMoveAsync(services, db, tracked, Phase.Release, ProjectStatus.Released, checkpoint, now, cancellationToken);
         tracked.ReleasedVersion = DemoReleasedVersion;
         tracked.DevelopmentVersion = null;
         tracked.UpdatedAt = now;
@@ -339,7 +341,7 @@ public sealed partial class DevSeeder
             ToPhase = Phase.Release,
             Actor = SystemActor.Name,
             Reason = DemoReleasedReason,
-            Checkpoint = tracked.Checkpoint,
+            Checkpoint = checkpoint,
             Kind = PipelineTransitionKinds.Advance, // a seeded forward shortcut
             CreatedAt = now,
         });
@@ -347,7 +349,7 @@ public sealed partial class DevSeeder
         {
             ProjectId = project.Id,
             ReleaseVersionId = version.Id,
-            Checkpoint = tracked.Checkpoint,
+            Checkpoint = checkpoint,
             Tag = tag,
             MergeCommitSha = commit,
             Status = ReleaseStatus.Succeeded,

@@ -3,9 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Tevrin.Api.Features.Admin;
 using Tevrin.Api.Features.Execution;
-using Tevrin.Api.Features.Runs;
 using Tevrin.Api.Features.Stack;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
@@ -152,9 +150,9 @@ public sealed class PresetRetirementTests(TevrinApiFactory factory)
         var step = await ProjectApi.WithDbAsync(app, db => db.ExecutionSteps.AsNoTracking().SingleAsync(s => s.Id == steps[3].Id, Ct));
         Assert.Equal((StepStatus.Completed, "data-engineer", "db-engineer"), (step.Status, step.AgentKey, step.LegacyAgentKey));
 
-        var dto = await ProjectApi.ReadAsync<AgentRunDetailDto>(await fixture.Owner.Client.GetAsync($"{fixture.Path}/runs/{run.Id}", Ct), HttpStatusCode.OK);
+        var dto = (await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunDetailDto>(await RunRoutes.AgentRunAsync(fixture.Owner.Client, fixture.Project.Id, run.Id), HttpStatusCode.OK)).Run;
         Assert.Equal(("data-engineer", "db-engineer"), (dto.AgentKey, dto.LegacyAgentKey));
-        var list = await ProjectApi.ReadAsync<PagedResult<AgentRunDto>>(await fixture.Owner.Client.GetAsync($"{fixture.Path}/runs", Ct), HttpStatusCode.OK);
+        var list = await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunPageDto>(await RunRoutes.AgentRunsAsync(fixture.Owner.Client, fixture.Project.Id), HttpStatusCode.OK);
         Assert.Equal("db-engineer", list.Items.Single(r => r.Id == run.Id).LegacyAgentKey);
     }
 
@@ -172,8 +170,8 @@ public sealed class PresetRetirementTests(TevrinApiFactory factory)
 
         var run = (await AgentJobs.RunsAsync(app, id)).Single(r => r.StepId == steps[0].Id);
         Assert.Equal("data-engineer", run.AgentKey);
-        var dto = await ProjectApi.ReadAsync<AgentRunDetailDto>(await fixture.Owner.Client.GetAsync($"{fixture.Path}/runs/{run.Id}", Ct), HttpStatusCode.OK);
-        Assert.Equal("db-engineer", dto.LegacyAgentKey);
+        var dto = await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunDetailDto>(await RunRoutes.AgentRunAsync(fixture.Owner.Client, fixture.Project.Id, run.Id), HttpStatusCode.OK);
+        Assert.Equal("db-engineer", dto.Run.LegacyAgentKey);
         Assert.DoesNotContain(AgentRunWarnings.LegacyAgentMapped, dto.Warnings);
     }
 }

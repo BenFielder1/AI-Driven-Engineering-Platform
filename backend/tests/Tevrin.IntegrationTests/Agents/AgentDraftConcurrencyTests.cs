@@ -15,7 +15,7 @@ using Tevrin.IntegrationTests.Support;
 namespace Tevrin.IntegrationTests.Agents;
 
 /// <summary>
-/// FR-26, FR-29, §4.9: an agent draft is saved under the project's <c>xmin</c>. A project change committed between the
+/// FR-26, FR-29, §4.9, FR-614: an agent draft is saved under the project's and its run's <c>xmin</c>. A change committed between the
 /// phase check and the save (a rollback or fallback, or any concurrent write) fails the save transiently; the retry
 /// re-uses the succeeded run (no second provider call, tokens counted once) and re-checks the phase.
 /// </summary>
@@ -85,7 +85,7 @@ public sealed class AgentDraftConcurrencyTests(TevrinApiFactory factory)
     public async Task FR29_A_phase_change_committed_while_the_plan_draft_is_saved_leaves_no_stale_draft()
     {
         var responder = new CountingResponder(new FakePlanGeneratorResponder());
-        var rival = new DraftSaveRival(factory.ConnectionString, "UPDATE projects SET current_phase = 'specification' WHERE id = @id");
+        var rival = new DraftSaveRival(factory.ConnectionString, "UPDATE pipeline_runs SET current_stage = 'specification' WHERE project_id = @id AND pipeline_id = 'sdlc'");
         await using var app = WithRival(AgentJobs.WithResponders(factory, responder), rival);
         using var fixture = await ProjectApi.FixtureAsync(app);
         var id = fixture.Project.Id;
@@ -124,7 +124,7 @@ public sealed class AgentDraftConcurrencyTests(TevrinApiFactory factory)
         app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.ConfigureDbContext<TevrinDbContext>(o => o.AddInterceptors(rival))));
 
     /// <summary>
-    /// Runs <paramref name="sql"/> against the project from another connection once, just before the first agent draft is
+    /// Runs <paramref name="sql"/> against the project (or its run) from another connection once, just before the first agent draft is
     /// saved (after the writer's phase check), so the save meets a project row that changed underneath it.
     /// </summary>
     private sealed class DraftSaveRival(string connectionString, string sql) : SaveChangesInterceptor

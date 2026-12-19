@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { escalationDecisions } from '../projects/labels'
 
-/** DecideGateRequest.comment maxLength. */
+/** DecidePipelineGateRequest.comment maxLength. */
 export const GATE_COMMENT_MAX = 4000
 
 export const commentSchema = z.object({

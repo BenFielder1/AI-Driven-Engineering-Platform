@@ -103,7 +103,7 @@ public sealed class SpecAndPlanAgentTests(TevrinApiFactory factory)
         var spec = await LifecycleSeed.AddArtifactAsync(app, id, SdlcArtifacts.TechnicalSpecification, content: "## 1. Overview\nThe first spec.", projectVersionAtCreation: 2);
         var gate = (await ProjectApi.ReadAsync<AdvanceResultDto>(await LifecycleSeed.AdvanceAsync(fixture.Contributor.Client, id))).Gate!;
 
-        await ProjectApi.ReadAsync<Tevrin.Api.Features.Gates.GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "reject", new { comment = "Add rate limits" }));
+        await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "reject", new { comment = "Add rate limits" }));
         var job = Assert.Single(await AgentJobs.RunQueuedAsync(app, id));
 
         Assert.Equal((SdlcJobTypes.SpecGeneration, JobStatus.Succeeded), (job.Type, job.Status));
@@ -262,7 +262,7 @@ public sealed class SpecAndPlanAgentTests(TevrinApiFactory factory)
         await LifecycleSeed.PrepareWorkingCopyAsync(app, id);
         var gate = (await ProjectApi.ReadAsync<AdvanceResultDto>(await LifecycleSeed.AdvanceAsync(fixture.Contributor.Client, id))).Gate!;
 
-        await ProjectApi.ReadAsync<Tevrin.Api.Features.Gates.GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "reject", new { comment = "split step 4" }));
+        await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "reject", new { comment = "split step 4" }));
         var job = Assert.Single(await AgentJobs.RunQueuedAsync(app, id));
 
         Assert.Equal((SdlcJobTypes.PlanGeneration, JobStatus.Succeeded), (job.Type, job.Status));

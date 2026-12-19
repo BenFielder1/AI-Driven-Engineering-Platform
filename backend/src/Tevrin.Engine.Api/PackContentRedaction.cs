@@ -67,6 +67,23 @@ public static partial class PackContentRedaction
         return gate.Payload is null ? gate : gate with { Payload = gate.Payload with { Handler = null, Payload = null } };
     }
 
+    /// <summary>FR-612, FR-500: a page of agent runs without the feedback they were given, errors only as their code.</summary>
+    public static PipelineAgentRunPageDto AgentRuns(PipelineAgentRunPageDto page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return page with { Items = [.. page.Items.Select(RunSummary)] };
+    }
+
+    /// <summary>FR-612, FR-500: an agent run without its output, feedback and tool calls, its error only as its code.</summary>
+    public static PipelineAgentRunDetailDto AgentRun(PipelineAgentRunDetailDto detail)
+    {
+        ArgumentNullException.ThrowIfNull(detail);
+        return detail with { Run = RunSummary(detail.Run), Output = null, OutputTruncated = false, ToolCalls = [] };
+    }
+
+    private static PipelineAgentRunDto RunSummary(PipelineAgentRunDto run) =>
+        run with { UserFeedback = null, Error = ErrorCode(run.Error, AgentFailed) };
+
     public static PipelineMapItemPageDto MapItems(PipelineMapItemPageDto page)
     {
         ArgumentNullException.ThrowIfNull(page);

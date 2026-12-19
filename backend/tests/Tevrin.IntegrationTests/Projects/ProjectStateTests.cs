@@ -9,6 +9,7 @@ using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Review;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Infrastructure.Persistence;
 using Tevrin.IntegrationTests.Support;
 
 namespace Tevrin.IntegrationTests.Projects;
@@ -87,9 +88,10 @@ public sealed class ProjectStateTests(TevrinApiFactory factory)
         ProjectApi.WithDbAsync(factory, async db =>
         {
             var now = DateTimeOffset.UtcNow;
-            await db.Projects.Where(p => p.Id == projectId).ExecuteUpdateAsync(
-                s => s.SetProperty(p => p.Checkpoint, 4).SetProperty(p => p.ReviewCycle, 1).SetProperty(p => p.ExtraReviewCycles, 1),
-                Ct);
+            var build = await db.FindStateAsync(projectId, Ct) ?? throw new InvalidOperationException("The project has no run.");
+            build.Run.Checkpoint = 4;
+            build.ReviewCycle = 1;
+            build.ExtraReviewCycles = 1;
 
             Artifact NewArtifact(string type, int version, ArtifactStatus status, TimeSpan age, Guid? runId = null) => new()
             {

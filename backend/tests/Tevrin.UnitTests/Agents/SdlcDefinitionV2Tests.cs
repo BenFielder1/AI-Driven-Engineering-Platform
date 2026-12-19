@@ -217,7 +217,7 @@ public class SdlcDefinitionV2Tests
     private static SdlcAgentStageHarness PlanHarness(params string?[] replies)
     {
         var harness = new SdlcAgentStageHarness(SdlcAgents.PlanGenerator, [], replies);
-        harness.Data.Project.CurrentPhase = Domain.Lifecycle.Phase.Planning;
+        harness.Data.Phase = Domain.Lifecycle.Phase.Planning;
         return harness;
     }
 

@@ -22,11 +22,14 @@ public sealed class SdlcRunSettingsProvider(TevrinDbContext db) : IRunSettingsPr
             return null;
         }
 
-        var cycles = await db.Projects.AsNoTracking()
+        var max = await db.Projects.AsNoTracking()
             .Where(p => p.Id == projectId)
-            .Select(p => new { p.MaxReviewCycles, p.ExtraReviewCycles, p.ReviewCycle })
+            .Select(p => (int?)p.MaxReviewCycles)
             .SingleOrDefaultAsync(cancellationToken);
-        return cycles is null ? null : SdlcReviewLoop.ReviewCycles(cycles.MaxReviewCycles, cycles.ExtraReviewCycles, cycles.ReviewCycle);
+        // FR-614: the review counts are the current run's.
+        return max is { } maxCycles && await db.ReadStateAsync(projectId, cancellationToken) is { } build
+            ? SdlcReviewLoop.ReviewCycles(maxCycles, build.ExtraReviewCycles, build.ReviewCycle)
+            : null;
     }
 }
 

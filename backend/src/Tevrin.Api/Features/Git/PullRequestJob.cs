@@ -60,7 +60,7 @@ public sealed class PullRequestJobs(TevrinDbContext db, JobEnqueuer jobs)
         var steps = planId is { } plan ? await ExecutionQueries.CurrentStepsAsync(db, plan, track: false, cancellationToken) : [];
         var recorded = planId is { } current && await PullRequestQueries.RecordedForPlanAsync(db, project.Id, current, cancellationToken);
         var facts = new PullRequestFacts(
-            project.CurrentPhase,
+            (await db.StateAsync(project, cancellationToken)).Phase,
             planId is not null,
             ExecutionRules.AllCompleted([.. steps.Select(s => s.Status)]),
             recorded,
@@ -144,7 +144,7 @@ public sealed partial class PullRequestJobHandler(
 
         var project = before.Project!;
         var steps = before.Steps!;
-        if (project.CurrentPhase == Phase.Review && before.Recorded)
+        if (before.Build!.Phase == Phase.Review && before.Recorded)
         {
             LogSkipped(logger, "the pull request for this plan is already recorded");
             return;
@@ -165,7 +165,7 @@ public sealed partial class PullRequestJobHandler(
             throw new JobFailedException($"The project branch could not be pushed: {published.Reason}", published.Transient, published.ErrorCode);
         }
 
-        var input = await DescriptionInputAsync(project, payload.PlanArtifactId, steps, cancellationToken);
+        var input = await DescriptionInputAsync(project, before.Build!.Checkpoint, payload.PlanArtifactId, steps, cancellationToken);
         var body = PullRequestDescription.Body(input);
         if (working.Provider.Kind is GitProvider.GithubApp or GitProvider.Gitlab or GitProvider.Bitbucket)
         {
@@ -202,6 +202,7 @@ public sealed partial class PullRequestJobHandler(
         }
 
         var project = after.Project!;
+        var build = after.Build!;
         project.UpdatedAt = now;
         var settings = await db.ProjectGitSettings.FirstAsync(s => s.ProjectId == project.Id, cancellationToken);
         if (settings.Provider != working.Provider.Kind
@@ -229,7 +230,7 @@ public sealed partial class PullRequestJobHandler(
 
             // FR-254, §4.47: after execution, a build check of the head runs before Review. A check already waiting (or its
             // fix being planned) only records the PR; a finished check of this head advances with no new rollout.
-            gate = project.CurrentPhase == Phase.Execution
+            gate = build.Phase == Phase.Execution
                 ? await buildChecks.GateAsync(project, version.Id, head, cancellationToken)
                 : BuildChecks.BuildCheckGate.Off;
             if (head is not null && gate is not (BuildChecks.BuildCheckGate.Advance or BuildChecks.BuildCheckGate.Pending))
@@ -263,7 +264,7 @@ public sealed partial class PullRequestJobHandler(
         }
 
         LogOpened(logger, working.Provider.Kind, opened.Number, opened.Reused);
-        if (project.CurrentPhase != Phase.Execution)
+        if (build.Phase != Phase.Execution)
         {
             // Review: the project is already there (a writer advanced by hand, or this is a retry); only record the PR.
             await SaveAsync(cancellationToken);
@@ -331,7 +332,9 @@ public sealed partial class PullRequestJobHandler(
     {
         var projects = track ? db.Projects : db.Projects.AsNoTracking();
         var project = await projects.FirstOrDefaultAsync(p => p.Id == payload.ProjectId, cancellationToken);
-        if (project is null || project.CurrentPhase is not (Phase.Execution or Phase.Review))
+        var build = project is null ? null
+            : track ? await db.FindStateAsync(project.Id, cancellationToken) : await db.ReadStateAsync(project.Id, cancellationToken);
+        if (project is null || build is null || build.Phase is not (Phase.Execution or Phase.Review))
         {
             return Check.Skipped("the project is gone or not in execution or review");
         }
@@ -349,10 +352,10 @@ public sealed partial class PullRequestJobHandler(
         }
 
         var recorded = await PullRequestQueries.RecordedForPlanAsync(db, project.Id, payload.PlanArtifactId, cancellationToken);
-        return new Check(project, steps, recorded, null);
+        return new Check(project, build, steps, recorded, null);
     }
 
-    private async Task<PullRequestInput> DescriptionInputAsync(Project project, Guid planId, List<ExecutionStep> steps, CancellationToken cancellationToken)
+    private async Task<PullRequestInput> DescriptionInputAsync(Project project, int checkpoint, Guid planId, List<ExecutionStep> steps, CancellationToken cancellationToken)
     {
         var spec = await inputs.CurrentAsync(project.Id, SdlcArtifacts.TechnicalSpecification, cancellationToken);
         var plan = await db.Artifacts.Sdlc().AsNoTracking()
@@ -362,7 +365,7 @@ public sealed partial class PullRequestJobHandler(
         return new PullRequestInput(
             project.Id,
             project.Name,
-            project.Checkpoint,
+            checkpoint,
             spec?.Content,
             spec?.Version,
             plan.Type,
@@ -413,9 +416,9 @@ public sealed partial class PullRequestJobHandler(
         }
     }
 
-    private sealed record Check(Project? Project, List<ExecutionStep>? Steps, bool Recorded, string? Skip)
+    private sealed record Check(Project? Project, BuildState? Build, List<ExecutionStep>? Steps, bool Recorded, string? Skip)
     {
-        public static Check Skipped(string reason) => new(null, null, false, reason);
+        public static Check Skipped(string reason) => new(null, null, null, false, reason);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Pull request job did nothing: {Reason}")]

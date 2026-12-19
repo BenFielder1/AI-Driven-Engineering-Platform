@@ -81,7 +81,7 @@ public sealed partial class DevSeeder
         const int planningCheckpoint = 3;
         AddLockedArtifact(db, project, versionId, SdlcArtifacts.ProjectRequest, 1, PresetDemoRequest(), admin.Id, now);
         AddLockedArtifact(db, project, versionId, SdlcArtifacts.TechnicalSpecification, 2, PresetDemoSpecification(await SpecSectionsAsync(services, version, cancellationToken)), admin.Id, now);
-        EnterPhase(services, db, project, versionId, Phase.Planning, planningCheckpoint, DemoPresetReason, now);
+        await EnterPhaseAsync(services, db, project, versionId, Phase.Planning, planningCheckpoint, DemoPresetReason, now, cancellationToken);
         await services.GetRequiredService<JobEnqueuer>().EnqueueAsync(
             SdlcJobTypes.PlanGeneration,
             new LifecycleJobPayload(projectId, planningCheckpoint, LifecycleJobPayload.StageEntered),
@@ -137,7 +137,7 @@ public sealed partial class DevSeeder
         var versionId = project.CurrentReleaseVersionId!.Value;
         const int specificationCheckpoint = 2;
         AddLockedArtifact(db, project, versionId, SdlcArtifacts.ProjectRequest, 1, BaasDemoRequest(), admin.Id, now);
-        EnterPhase(services, db, project, versionId, Phase.Specification, specificationCheckpoint, DemoBaasReason, now);
+        await EnterPhaseAsync(services, db, project, versionId, Phase.Specification, specificationCheckpoint, DemoBaasReason, now, cancellationToken);
         await services.GetRequiredService<JobEnqueuer>().EnqueueAsync(
             SdlcJobTypes.SpecGeneration,
             new LifecycleJobPayload(projectId, specificationCheckpoint, LifecycleJobPayload.StageEntered),
@@ -202,9 +202,7 @@ public sealed partial class DevSeeder
 
         // Rule 8, FR-178: like a project created with "Infer", the version starts in analysis: its creation transition (from no
         // phase) goes into analysis, and no refinement → analysis transition is recorded.
-        project.CurrentPhase = Phase.Analysis;
-        project.Status = SdlcStages.StatusFor(services.GetRequiredService<Pipelines.SdlcLifecycle>().Definition, Phase.Analysis);
-        project.UpdatedAt = now;
+        await SeedMoveAsync(services, db, project, Phase.Analysis, null, checkpoint, now, cancellationToken);
         var creation = await db.StateTransitions.SingleAsync(t => t.ProjectId == projectId && t.ReleaseVersionId == versionId && t.FromPhase == null, cancellationToken);
         creation.ToPhase = Phase.Analysis;
 
@@ -363,13 +361,25 @@ public sealed partial class DevSeeder
         }
     }
 
-    /// <summary>The seed shortcut into <paramref name="phase"/> at <paramref name="checkpoint"/>: one seeded transition from refinement.</summary>
-    private static void EnterPhase(IServiceProvider services, TevrinDbContext db, Project project, Guid versionId, Phase phase, int checkpoint, string reason, DateTimeOffset now)
+    /// <summary>
+    /// FR-614: a seed shortcut moves the project's run (its state) to <paramref name="phase"/> at <paramref name="checkpoint"/>,
+    /// with <paramref name="status"/> or the phase's status in the run's definition, and touches the project.
+    /// </summary>
+    private static async Task SeedMoveAsync(
+        IServiceProvider services, TevrinDbContext db, Project project, Phase phase, ProjectStatus? status, int checkpoint, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        project.CurrentPhase = phase;
-        project.Status = SdlcStages.StatusFor(services.GetRequiredService<Pipelines.SdlcLifecycle>().Definition, phase);
-        project.Checkpoint = checkpoint;
+        var lifecycle = services.GetRequiredService<Pipelines.SdlcLifecycle>();
+        var build = await db.StateAsync(project, cancellationToken);
+        var definition = lifecycle.DefinitionOf(build.Run);
+        build.MoveTo(new LifecycleState(phase, status ?? SdlcStages.StatusFor(definition, phase), checkpoint), definition, now);
         project.UpdatedAt = now;
+    }
+
+    /// <summary>The seed shortcut into <paramref name="phase"/> at <paramref name="checkpoint"/>: one seeded transition from refinement.</summary>
+    private static async Task EnterPhaseAsync(
+        IServiceProvider services, TevrinDbContext db, Project project, Guid versionId, Phase phase, int checkpoint, string reason, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await SeedMoveAsync(services, db, project, phase, null, checkpoint, now, cancellationToken);
         db.StateTransitions.Add(new StateTransition
         {
             ProjectId = project.Id,

@@ -50,7 +50,9 @@ public sealed partial class MergeReadinessService(
             return Result.Failure<MergeReadinessDto>(new DomainError(ErrorCodes.NotFound, "The project was not found."));
         }
 
-        var allowed = MergeReadinessRules.CanCheck(project.CurrentPhase);
+        var allowed = await db.ReadStateAsync(projectId, cancellationToken) is { } build
+            ? MergeReadinessRules.CanCheck(build.Phase)
+            : Result.Failure(new DomainError(ErrorCodes.NotFound, "The project was not found."));
         if (allowed.IsFailure)
         {
             return Result.Failure<MergeReadinessDto>(allowed.Error!);

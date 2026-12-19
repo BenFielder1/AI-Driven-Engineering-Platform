@@ -844,7 +844,7 @@ A JSON artefact, written from a published version, with keys in a fixed order:
 | AgentRun (`agent_runs`) | + `cached_input_tokens?`, `cache_write_tokens?`, `continuation_of?`; `cost_estimate` becomes nullable (null = cost unknown, FR-602) | | 3, 6 | null on old runs; DTOs keep `costEstimate` as a number (0 when unknown) and add `usage.cost` and `costUnknown` |
 | PackAgent (`pack_agents`) | + `provider?` | | 3 | |
 | PipelineRun (`pipeline_runs`) | takes the Build state still held only on the project (extra review cycles) | | 4 | FR-614 |
-| Project (`projects`) | phase, status, checkpoint, approval mode and review columns: unused and nullable in PR 4, **dropped in PR 7** | | 4, 7 | FR-615 |
+| Project (`projects`) | phase, status, checkpoint and review columns: unused and nullable in PR 4, **dropped in PR 7**; `approval_mode` stays as the default mode of engine and app projects until `pipeline_defaults` (D-1.1.0-32) | | 4, 7 | FR-615 |
 | Pack (`packs`) | + `origin_pack_id?`, `origin_version_id?`, `origin_content_hash?`, `reuse_policy` | default `none` | 5, 8 | a copy's row belongs to its engine project |
 | PackRule (`pack_rules`) | `type` adds `render` | | 5 | |
 | ExecutionStep (`execution_steps`) | + `sections`, `reads`, `shared` (jsonb), `base_commit?`, `checkpoint_ref?`, `hand_off?`, `continuations` | | 6 | edits are kept as a commit on a private ref in the working copy |
@@ -882,6 +882,9 @@ Changes to `api` are additive, **except the two removals marked Breaking** (D-1.
 | GET, PATCH | `/api/projects/{id}/settings/llm` | adds `connections` and `agents: { key: { provider, model } }`; the old `modelsByAgent` is still read and accepted in 1.1.x | `PROVIDER_NOT_CONFIGURED → 409`, `MODEL_UNAVAILABLE → 409` | Viewer / Owner |
 | ~~all~~ | ~~`/api/projects/{id}/gates…`~~ | **Breaking:** removed for `/api/pipeline-runs/{runId}/gates…` | 404 | |
 | ~~all~~ | ~~`/api/projects/{id}/runs…`~~ | **Breaking:** removed for the engine's routes | 404 | |
+| GET | `/api/pipeline-runs/{runId}/agent-runs`, `…/agent-runs/{agentRunId}` | the run's agent runs (filter `agent`, `page`, `limit`) with tokens, usage, tool calls and output; replaces the Build runs routes (D-1.1.0-31) | `VALIDATION → 400`, `NOT_FOUND → 404` | Viewer |
+| GET | `/api/projects/{id}/pipeline-gates` | every gate of every run of the project, newest first; optional `status`; `limit` 1–500, default 200 | `VALIDATION → 400`, `NOT_FOUND → 404` | Viewer |
+| GET | `/api/agent-runs/{agentRunId}` | one agent run by its id, with the pipeline run it belongs to | `NOT_FOUND → 404` | Viewer of its project |
 | GET | `/api/waiting` | pending gates and inputs | | signed in |
 | GET | `/api/engine-projects/{id}/pack/summary` | the Pack page, for any pack | `NOT_FOUND → 404` | Viewer |
 | POST | `…/pack/discard-changes`, `…/pack/update` | follow the origin again; move to a newer version | `CONFLICT → 409`, `PACK_VERSION_UNAVAILABLE → 409` | Owner / Contributor |
@@ -1051,8 +1054,9 @@ Twelve projects (seven source, five test) become two, so the solution loses ten.
 
 | Finding | Evidence | Action |
 | --- | --- | --- |
-| Build state is stored twice | `projects` columns and `pipeline_runs`, copied by `PipelineRunSyncInterceptor` (in a 474-line file); 17 folders read the project's phase | FR-614 |
-| Duplicate routes | `/api/projects/{id}/gates` calls the same `GateService` as the engine's route | FR-611, FR-612 |
+| Build state is stored twice | `projects` columns and `pipeline_runs`, copied by `PipelineRunSyncInterceptor` (in a 474-line file); 17 folders read the project's phase | FR-614. **PR 4 (M128):** the interceptor and lazy backfill are gone; state lives only on the run. Lines removed: `Infrastructure/Persistence` −372, `Api/Features` −369, `Api/Pipelines` −110, `Api/Agents` −48, `Domain/Entities` −16; 953 removed and 1,163 added outside migrations (explicit run starts, `BuildState`, the start-up check) |
+| Duplicate routes | `/api/projects/{id}/gates` calls the same `GateService` as the engine's route | FR-611, FR-612. **PR 4 (M127):** removed |
+| What `Tevrin.Api/Agents` still holds | after PR 4 every type in it has a caller: the SDLC stage hooks, the agent job handlers registered in `Jobs/SdlcJobHandlers.cs`, the execution handler and repo tools | FR-616: nothing left to delete there |
 | 21 compiled items left in the official packs | D-1.0.0-58's exact wording and order rule | FR-621 |
 | No prompt caching at all; cached tokens ignored | no `cache_control` in the code; only `input_tokens` and `output_tokens` are read | FR-604, FR-605 |
 | Every step gets the whole request, spec and plan, on every turn | `SdlcExecutionStageHandler.RequestAsync` | FR-628 |
@@ -1069,7 +1073,7 @@ Twelve projects (seven source, five test) become two, so the solution loses ten.
 As 1.0.0 §9.5, with no new service or domain.
 
 - **Configuration:** `Llm__Providers__{Gemini,Xai,Mistral,OpenRouter}__Enabled`, `Llm__ToolLoop__*`, `Auth__McpAudience`, `Consumer__Mcp__Enabled`, and the coding agents' client ids and redirect addresses. `.railway/railway.ts` adds catalog models by position (index 7 and 2) today; those entries go, as the catalog now holds them.
-- **Deploy order** stays `api`, `auth`, `web`, `consumer-api`. PR 4 removes routes the old web app calls, so its pages may show an error for the minute between the two deploys.
+- **Deploy order** stays `api`, `auth`, `web`, `consumer-api`. PR 4 removes routes the old web app calls, so its pages may show an error for the minute between the two deploys. PR 4 also turns on gate reminders for engine and app projects: on the first sweep after it deploys, every engine or app gate already pending over 24 hours gets one reminder, and over 72 hours one overdue notice, including stale gates from 1.0.0.
 - **Disk:** up to three worktrees per running project on `api`'s `/data` volume. The host refuses to start a parallel step below 1 GB free and runs steps one at a time.
 - **Email:** optional, as before.
 - **Seed data (Development and E2E):** adds a user pack with an in-process fake MCP server, an edited official copy, a publisher page, and a linked Build project.
@@ -1110,6 +1114,9 @@ As 1.0.0 §9.5, with no new service or domain.
 | D-1.1.0-28 | §4.133 was re-checked at the providers' own pages on 2026-12-17. Every listed price matched; the check added cache-write prices, maximum output, OpenAI's 922K input limit and long-prompt rates, Anthropic's earliest retirement dates, the 1.25× Gemini 4 write charge for all three Gemini 4 models, and corrected the older entries. OpenAI's retention is set with `prompt_cache_options.ttl` (`30m`); `prompt_cache_key` is still sent for OpenAI and Grok | Claude (M124) | checked |
 | D-1.1.0-29 | A project's default provider keeps its connection where 1.0.0 stored it, on the project's LLM settings; `project_llm_connections` holds only the connections of other providers an agent uses, so the M126 migration copies nothing. Stored refinement and stack analyst choices equal to the 1.0.0 configured or default value for that provider are deleted (FR-606) | Claude (M126) | assumed |
 | D-1.1.0-30 | FR-610 also refuses a start when the project's default provider has no usable connection, naming the agents that would run on it; Ollama and Fake need no key. Every stage start, including those started by a gate approval and retries, runs the same check. An installed pack's or app's agent choice counts as offered when the catalog or the bound key's model list has it (§4.132 rule 3) | Claude (M126) | assumed |
+| D-1.1.0-31 | With the Build gate routes gone (D-1.1.0-1), the approval-link view and confirm routes serve gates of every project kind: the view's `gateType` is a string and it gains `gateTitle`, `runId`, `projectKind` and `pagePath`, and confirming returns the engine gate. Only the web app calls these routes. Agent runs are read per pipeline run (`/api/pipeline-runs/{runId}/agent-runs`); an `agent` filter naming no known agent gives an empty page, not 400. Gates raised by the engine driver now write `GATE_CREATED` like Build gates | Claude (M127) | assumed |
+| D-1.1.0-32 | Build projects read their approval mode only from the run (FR-614), but `projects.approval_mode` stays mapped as engine and app projects' default mode until PR 7 moves it to `pipeline_defaults` (FR-652). It becomes nullable with the other columns | Claude (M128) | assumed |
+| D-1.1.0-33 | FR-614 amends 0.7.0's FR-294 and FR-320 (D-0.7.0-28): an SDLC agent job for a Build project with no run no longer creates one. It fails with `INVALID_STATE`, and the start-up check (FR-615) reports the project. Agent drafts are checked against the run's `xmin` as well as the project's, so a phase change on the run still voids a draft saved at the same moment (FR-29) | Claude (M128) | assumed |
 
 ## 11. Open questions
 

@@ -6,7 +6,6 @@ using Tevrin.Api.Jobs;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
-using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Releases;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Runtime.Jobs;
@@ -68,13 +67,14 @@ public sealed partial class ReleaseJobHandler(
         ArgumentNullException.ThrowIfNull(job);
         var payload = Payload(job);
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == payload.ProjectId, cancellationToken);
-        if (project is null || !ReleaseRules.ShouldRun(State(project), payload.ProjectVersion))
+        var build = project is null ? null : await db.ReadStateAsync(project.Id, cancellationToken);
+        if (project is null || build is null || !ReleaseRules.ShouldRun(build.Lifecycle, payload.ProjectVersion))
         {
             LogSkipped(logger, "the project is gone, not releasing, or at another version");
             return;
         }
 
-        var release = await AttemptAsync(project, cancellationToken);
+        var release = await AttemptAsync(project, build.Checkpoint, cancellationToken);
         if (release is null)
         {
             LogSkipped(logger, "the latest release attempt of this version is not in progress");
@@ -191,9 +191,9 @@ public sealed partial class ReleaseJobHandler(
     }
 
     /// <summary>The in-progress attempt at the project's version; a job queued without one (e.g. before this phase) gets one.</summary>
-    private async Task<ReleaseEntity?> AttemptAsync(Project project, CancellationToken cancellationToken)
+    private async Task<ReleaseEntity?> AttemptAsync(Project project, int checkpoint, CancellationToken cancellationToken)
     {
-        var latest = await ReleaseRecords.LatestAtAsync(db, project.Id, project.Checkpoint, track: false, cancellationToken);
+        var latest = await ReleaseRecords.LatestAtAsync(db, project.Id, checkpoint, track: false, cancellationToken);
         if (latest is not null)
         {
             return latest.Status == ReleaseStatus.InProgress ? latest : null;
@@ -214,7 +214,8 @@ public sealed partial class ReleaseJobHandler(
     {
         db.ChangeTracker.Clear();
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
-        if (project is null || !ReleaseRules.ShouldRun(State(project), projectVersion))
+        if (project is null || await db.FindStateAsync(projectId, cancellationToken) is not { } build
+            || !ReleaseRules.ShouldRun(build.Lifecycle, projectVersion))
         {
             return false;
         }
@@ -474,8 +475,6 @@ public sealed partial class ReleaseJobHandler(
             throw new JobFailedException(saved.Error!.Message, transient: true, saved.Error.Code);
         }
     }
-
-    private static LifecycleState State(Project project) => new(project.CurrentPhase, project.Status, project.Checkpoint);
 
     private static LifecycleJobPayload Payload(JobExecution job)
     {

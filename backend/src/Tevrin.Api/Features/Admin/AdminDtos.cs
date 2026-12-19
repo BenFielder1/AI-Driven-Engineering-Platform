@@ -31,7 +31,9 @@ public sealed record AdminEventDto(
 /// <summary>
 /// One agent run in the cross-project admin run log (FR-23, FR-51): the project, agent, phase, step, provider, model,
 /// prompt template version, status, provider attempts, token counts, estimated cost in USD, duration and error. Input
-/// artifacts, feedback and output are on the project's run detail (<c>GET /api/projects/{id}/runs/{runId}</c>).
+/// artifacts, feedback and output are on the run's agent-run detail (FR-612, 1.1.0:
+/// <c>GET /api/pipeline-runs/{pipelineRunId}/agent-runs/{id}</c>); <c>pipelineRunId</c> is the pipeline run the agent run
+/// belongs to (<c>null</c> for a row recorded before runs were linked).
 /// <c>costEstimate</c> is 0 when the cost is unknown; FR-605 (1.1.0): see <c>usage.cost</c> (<c>null</c>: cost unknown) and
 /// <c>costUnknown</c>. <c>usage</c> splits the input tokens into uncached, cached and written, with the cached share.
 /// </summary>
@@ -55,7 +57,11 @@ public sealed record AdminAgentRunDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? CompletedAt,
     bool CostUnknown = false,
-    Tevrin.Engine.Api.AgentRunUsageDto? Usage = null);
+    Tevrin.Engine.Api.AgentRunUsageDto? Usage = null)
+{
+    /// <summary>FR-612 (1.1.0): the pipeline run the agent run belongs to, so the run log opens that run.</summary>
+    public Guid? PipelineRunId { get; init; }
+}
 
 /// <summary>
 /// A dead-lettered job (FR-51, §4.9): its type, project, status (<c>dead</c>, or <c>retried</c> once an Admin retried

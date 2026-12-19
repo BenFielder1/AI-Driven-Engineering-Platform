@@ -9,7 +9,7 @@ import { RelativeTime } from '../projects/relative-time'
 import { RunStatusBadge } from '../runs/run-badges'
 import { isUnfinished } from '../runs/run-format'
 import { specialistText } from '../stack/legacy-preset'
-import { useRuns } from '../runs/runs-api'
+import { useRunScope, useRuns } from '../runs/runs-api'
 import { StageSection } from './stage-section'
 
 /** Runs listed on a stage page; the Agent runs page has the rest. */
@@ -17,8 +17,8 @@ const STAGE_RUNS_SHOWN = 5
 
 /** FR-55: the stage's agent runs (newest first) for the release version on screen, each linking to its details. */
 export function StageRuns({ agent }: { agent: Schemas['AgentKind'] }) {
-  const { project, releaseVersionId } = useProjectAccess()
-  const runs = useRuns(project.id, agent, 1, releaseVersionId)
+  const { project } = useProjectAccess()
+  const runs = useRuns(useRunScope(), agent, 1)
   const label = agentKindLabels[agent]
 
   let body

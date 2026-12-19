@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Features.Gates;
 using Tevrin.Api.Features.Lifecycle;
@@ -8,6 +9,7 @@ using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Review;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Api;
 using Tevrin.IntegrationTests.Support;
 
 namespace Tevrin.IntegrationTests.Gates;
@@ -25,11 +27,11 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         var id = fixture.Project.Id;
         var gate = await PendingSpecGateAsync(fixture);
 
-        var decided = await ProjectApi.ReadAsync<GateDto>(
+        var decided = await ProjectApi.ReadAsync<PipelineGateDto>(
             await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { comment = "Ship it" }));
 
         Assert.Equal((GateStatus.Approved, "Ship it", (EscalationDecision?)null), (decided.Status, decided.Comment, decided.Decision));
-        Assert.Equal((fixture.Owner.User!.Id, fixture.Owner.User.Name, false), (decided.DecidedBy!.Id!.Value, decided.DecidedBy.Name, decided.DecidedBy.IsSystem));
+        Assert.Equal(((Guid?)fixture.Owner.User!.Id, fixture.Owner.User.Name), (decided.DecidedByUserId, decided.DecidedByName));
         Assert.NotNull(decided.DecidedAt);
 
         var project = await LifecycleSeed.ProjectAsync(factory, id);
@@ -76,7 +78,7 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         var created = Assert.Single(await LifecycleSeed.EventsAsync(factory, id, EventTypes.GateCreated));
         Assert.Equal("Spec reviewed with the team", LifecycleSeed.Payload(created.Payload).GetProperty("reason").GetString());
 
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { comment = "Ship it" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { comment = "Ship it" }));
 
         var transition = (await LifecycleSeed.TransitionsAsync(factory, id))[^1];
         Assert.Equal((Phase.Planning, "Spec reviewed with the team (spec_approval gate approved: Ship it)"), (transition.ToPhase, transition.Reason));
@@ -94,7 +96,7 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         var id = fixture.Project.Id;
         var gate = await PendingSpecGateAsync(fixture, reason);
 
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { comment }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { comment }));
 
         Assert.Equal(expected, (await LifecycleSeed.TransitionsAsync(factory, id))[^1].Reason);
     }
@@ -108,7 +110,7 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         var gate = (await ProjectApi.ReadAsync<AdvanceResultDto>(await LifecycleSeed.AdvanceAsync(fixture.Contributor.Client, id))).Gate!;
         Assert.Equal(SdlcGates.PlanApproval, gate.Type);
 
-        var decided = await ProjectApi.ReadAsync<GateDto>(
+        var decided = await ProjectApi.ReadAsync<PipelineGateDto>(
             await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "reject", new { comment = "split step 4" }));
 
         Assert.Equal((GateStatus.Rejected, "split step 4"), (decided.Status, decided.Comment));
@@ -133,7 +135,7 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         using var fixture = await ProjectApi.FixtureAsync(factory);
         var gate = await PendingSpecGateAsync(fixture);
 
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id, "reject", new { comment = "Add auth" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id, "reject", new { comment = "Add auth" }));
 
         Assert.Equal([SdlcJobTypes.SpecGeneration], (await LifecycleSeed.JobsAsync(factory, fixture.Project.Id)).Select(j => j.Type));
     }
@@ -147,11 +149,54 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         await LifecycleSeed.AddReportAsync(factory, id, 5, ReviewDecision.ReleaseEligible);
         var gate = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.PreRelease);
 
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve"));
 
         var project = await LifecycleSeed.ProjectAsync(factory, id);
         Assert.Equal((Phase.Release, ProjectStatus.Releasing, 6), (project.CurrentPhase, project.Status, project.Checkpoint));
         Assert.Equal([SdlcJobTypes.Release], (await LifecycleSeed.JobsAsync(factory, id)).Select(j => j.Type));
+    }
+
+    [Fact]
+    public async Task FR611_A_gate_recorded_before_runs_were_linked_is_decided_on_its_release_version_s_run_with_its_details()
+    {
+        using var fixture = await ProjectApi.FixtureAsync(factory);
+        var id = fixture.Project.Id;
+        await LifecycleSeed.SetProjectAsync(factory, id, Phase.Review, 5, ApprovalMode.Advisory, reviewCycle: 1);
+        await LifecycleSeed.AddReportAsync(factory, id, 5, ReviewDecision.ReleaseEligible);
+        var gate = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.PreRelease);
+        await ProjectApi.WithDbAsync(factory, db => db.ApprovalGates.Where(g => g.Id == gate.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(g => g.PipelineRunId, (Guid?)null), Ct));
+        var runId = await RunRoutes.RunIdAsync(fixture.Owner.Client, id, fixture.Project.ReleaseVersionId);
+
+        var listed = Assert.Single(await ProjectApi.ReadAsync<List<PipelineGateDto>>(await RunRoutes.GatesAsync(fixture.Viewer.Client, id)));
+        var decided = await ProjectApi.ReadAsync<PipelineGateDto>(
+            await fixture.Owner.Client.PostAsJsonAsync($"/api/pipeline-runs/{runId}/gates/{gate.Id}/approve", new { }, Ct));
+
+        foreach (var dto in new[] { listed, decided })
+        {
+            Assert.Equal((gate.Id, runId, "Approve to enter release and merge and tag the project branch."), (dto.Id, dto.RunId, dto.Reason));
+            Assert.Equal(fixture.Project.ReleaseVersionId, dto.ReleaseVersionId);
+        }
+
+        Assert.Equal(GateStatus.Approved, decided.Status);
+        Assert.Equal(Phase.Release, (await LifecycleSeed.ProjectAsync(factory, id)).CurrentPhase);
+    }
+
+    [Fact]
+    public async Task FR611_An_unlinked_escalation_keeps_its_cause_when_decided_on_the_run()
+    {
+        using var fixture = await ProjectApi.FixtureAsync(factory);
+        var id = fixture.Project.Id;
+        var gate = await EscalatedReviewAsync(id);
+        await ProjectApi.WithDbAsync(factory, db => db.ApprovalGates.Where(g => g.Id == gate.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(g => g.PipelineRunId, (Guid?)null), Ct));
+        var runId = await RunRoutes.RunIdAsync(fixture.Owner.Client, id, fixture.Project.ReleaseVersionId);
+
+        var decided = await ProjectApi.ReadAsync<PipelineGateDto>(
+            await fixture.Owner.Client.PostAsJsonAsync($"/api/pipeline-runs/{runId}/gates/{gate.Id}/approve", new { decision = "continue" }, Ct));
+
+        Assert.Equal((runId, "max_cycles", (EscalationDecision?)EscalationDecision.Continue), (decided.RunId, decided.EscalationReason, decided.Decision));
+        Assert.NotNull(decided.Reason);
     }
 
     [Fact]
@@ -175,7 +220,7 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
     {
         using var fixture = await ProjectApi.FixtureAsync(factory);
         var gate = await PendingSpecGateAsync(fixture);
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id, "approve"));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id, "approve"));
 
         await Problems.AssertAsync(
             await LifecycleSeed.DecideAsync(fixture.Owner.Client, fixture.Project.Id, gate.Id, "approve"), HttpStatusCode.Conflict, ErrorCodes.GateNotPending);
@@ -198,7 +243,7 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR13_Gates_are_listed_newest_first_and_filtered_by_status()
+    public async Task FR13_FR611_Gates_are_listed_on_the_run_newest_first_and_filtered_by_status()
     {
         using var fixture = await ProjectApi.FixtureAsync(factory);
         var id = fixture.Project.Id;
@@ -207,32 +252,31 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
             .ExecuteUpdateAsync(s => s.SetProperty(g => g.Status, GateStatus.Rejected), Ct));
         var overdue = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.PlanApproval, createdAt: DateTimeOffset.UtcNow.AddHours(-73));
         var fresh = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.PreRelease);
+        var runId = await RunRoutes.RunIdAsync(fixture.Viewer.Client, id);
 
-        var all = await ProjectApi.ReadAsync<List<GateDto>>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/gates", UriKind.Relative), Ct));
-        var pending = await ProjectApi.ReadAsync<List<GateDto>>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/gates?status=pending", UriKind.Relative), Ct));
+        var all = await ProjectApi.ReadAsync<List<PipelineGateDto>>(await RunRoutes.GatesAsync(fixture.Viewer.Client, id));
+        var pending = await ProjectApi.ReadAsync<List<PipelineGateDto>>(await RunRoutes.GatesAsync(fixture.Viewer.Client, id, "status=pending"));
 
         Assert.Equal([fresh.Id, overdue.Id, old.Id], all.Select(g => g.Id));
         Assert.Equal([fresh.Id, overdue.Id], pending.Select(g => g.Id));
         Assert.Equal([false, true], pending.Select(g => g.Overdue));
         Assert.False(all[2].Overdue); // decided gates are never overdue
+        Assert.All(all, g => Assert.Equal((runId, id), (g.RunId, g.ProjectId)));
+        await Problems.AssertAsync(await RunRoutes.GatesAsync(fixture.Viewer.Client, id, "status=nope"), HttpStatusCode.BadRequest, ErrorCodes.Validation);
         await Problems.AssertAsync(
-            await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/gates?status=nope", UriKind.Relative), Ct), HttpStatusCode.BadRequest, ErrorCodes.Validation);
-        await Problems.AssertAsync(
-            await fixture.Outsider.Client.GetAsync(new Uri($"{fixture.Path}/gates", UriKind.Relative), Ct), HttpStatusCode.NotFound, ErrorCodes.NotFound);
+            await fixture.Outsider.Client.GetAsync(new Uri($"/api/pipeline-runs/{runId}/gates", UriKind.Relative), Ct), HttpStatusCode.NotFound, ErrorCodes.NotFound);
     }
 
     [Fact]
-    public async Task FR62_Gates_are_filtered_by_release_version()
+    public async Task FR62_FR611_Each_release_version_s_gates_are_listed_on_its_own_run()
     {
         using var fixture = await ProjectApi.FixtureAsync(factory);
         var id = fixture.Project.Id;
         var current = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.PreRelease);
-        var earlier = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.SpecApproval, createdAt: DateTimeOffset.UtcNow.AddDays(-6));
-        var currentVersion = Guid.Empty;
-        var releasedVersion = Guid.Empty;
-        await ProjectApi.WithDbAsync(factory, async db =>
+        var (currentVersion, releasedVersion, earlierId) = await ProjectApi.WithDbAsync(factory, async db =>
         {
-            currentVersion = await db.Projects.AsNoTracking().Where(p => p.Id == id).Select(p => p.CurrentReleaseVersionId!.Value).SingleAsync(Ct);
+            var currentVersion = await db.Projects.AsNoTracking().Where(p => p.Id == id).Select(p => p.CurrentReleaseVersionId!.Value).SingleAsync(Ct);
+            var sdlcRun = await db.PipelineRuns.AsNoTracking().SingleAsync(r => r.ProjectId == id && r.SubjectId == currentVersion, Ct);
             var released = new Domain.Entities.ReleaseVersion
             {
                 ProjectId = id,
@@ -244,21 +288,44 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
                 ReleasedAt = DateTimeOffset.UtcNow.AddDays(-6),
             };
             db.ReleaseVersions.Add(released);
+            // §4.10: each release version has its own run; the earlier version's gate belongs to that run.
+            var releasedRun = new Tevrin.Engine.Domain.Entities.PipelineRun
+            {
+                ProjectId = id,
+                PipelineId = sdlcRun.PipelineId,
+                DefinitionHash = sdlcRun.DefinitionHash,
+                SubjectId = released.Id,
+                CurrentStage = "release",
+                PackStatus = "released",
+                Status = Tevrin.Engine.Domain.Pipelines.GenericRunStatus.Completed,
+                ApprovalMode = sdlcRun.ApprovalMode,
+                StartedAt = DateTimeOffset.UtcNow.AddDays(-7),
+                CompletedAt = DateTimeOffset.UtcNow.AddDays(-6),
+            };
+            db.PipelineRuns.Add(releasedRun);
+            var earlier = new Tevrin.Engine.Domain.Entities.ApprovalGate
+            {
+                ProjectId = id,
+                ReleaseVersionId = released.Id,
+                PipelineRunId = releasedRun.Id,
+                Type = SdlcGates.SpecApproval,
+                CreatedAt = DateTimeOffset.UtcNow.AddDays(-6),
+            };
+            db.ApprovalGates.Add(earlier);
             await db.SaveChangesAsync(Ct);
-            releasedVersion = released.Id;
-            await db.ApprovalGates.Where(g => g.Id == earlier.Id).ExecuteUpdateAsync(s => s.SetProperty(g => g.ReleaseVersionId, released.Id), Ct);
+            return (currentVersion, released.Id, earlier.Id);
         });
 
-        var ofCurrent = await ProjectApi.ReadAsync<List<GateDto>>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/gates?releaseVersionId={currentVersion}", UriKind.Relative), Ct));
-        var ofReleased = await ProjectApi.ReadAsync<List<GateDto>>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/gates?releaseVersionId={releasedVersion}&status=pending", UriKind.Relative), Ct));
-        var ofUnknown = await ProjectApi.ReadAsync<List<GateDto>>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/gates?releaseVersionId={Guid.NewGuid()}", UriKind.Relative), Ct));
+        var ofCurrent = await ProjectApi.ReadAsync<List<PipelineGateDto>>(await RunRoutes.GatesAsync(fixture.Viewer.Client, id, releaseVersionId: currentVersion));
+        var ofReleased = await ProjectApi.ReadAsync<List<PipelineGateDto>>(await RunRoutes.GatesAsync(fixture.Viewer.Client, id, "status=pending", releasedVersion));
 
         Assert.Equal([current.Id], ofCurrent.Select(g => g.Id));
-        Assert.Equal([earlier.Id], ofReleased.Select(g => g.Id));
-        Assert.Equal(releasedVersion, ofReleased[0].ReleaseVersionId);
-        Assert.Empty(ofUnknown);
-        using var malformed = await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/gates?releaseVersionId=nope", UriKind.Relative), Ct);
-        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        Assert.Equal([earlierId], ofReleased.Select(g => g.Id));
+        Assert.Equal((Guid?)releasedVersion, ofReleased[0].ReleaseVersionId);
+        Assert.Equal((Guid?)currentVersion, ofCurrent[0].ReleaseVersionId);
+        // An unknown run is 404 (the run routes have no release-version filter: the page picks the version's run).
+        using var unknown = await fixture.Viewer.Client.GetAsync(new Uri($"/api/pipeline-runs/{Guid.NewGuid()}/gates", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }
 
     [Fact]
@@ -268,10 +335,10 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         var id = fixture.Project.Id;
         var gate = await EscalatedReviewAsync(id);
 
-        var decided = await ProjectApi.ReadAsync<GateDto>(
+        var decided = await ProjectApi.ReadAsync<PipelineGateDto>(
             await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue", comment = "One more try" }));
 
-        Assert.Equal((GateStatus.Approved, (EscalationDecision?)EscalationDecision.Continue, "One more try", (EscalationReason?)EscalationReason.MaxCycles),
+        Assert.Equal((GateStatus.Approved, (EscalationDecision?)EscalationDecision.Continue, "One more try", "max_cycles"),
             (decided.Status, decided.Decision, decided.Comment, decided.EscalationReason));
         var project = await LifecycleSeed.ProjectAsync(factory, id);
         Assert.Equal((1, Phase.Review), (project.ExtraReviewCycles, project.CurrentPhase)); // no optimisation plan approved yet
@@ -289,7 +356,7 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         await LifecycleSeed.AddStepsAsync(factory, id, optimisation.Id, 2);
         await LifecycleSeed.PrepareWorkingCopyAsync(factory, id);
 
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
 
         var project = await LifecycleSeed.ProjectAsync(factory, id);
         Assert.Equal((Phase.Execution, ProjectStatus.Building, 5, 1), (project.CurrentPhase, project.Status, project.Checkpoint, project.ExtraReviewCycles));
@@ -302,7 +369,7 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         var id = fixture.Project.Id;
         var gate = await EscalatedReviewAsync(id);
 
-        var decided = await ProjectApi.ReadAsync<GateDto>(
+        var decided = await ProjectApi.ReadAsync<PipelineGateDto>(
             await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "accept", comment = "Good enough for v1" }));
 
         Assert.Equal(((EscalationDecision?)EscalationDecision.Accept, "Good enough for v1"), (decided.Decision, decided.Comment));
@@ -310,7 +377,7 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         Assert.Equal(SdlcGates.PreRelease, preRelease.Type);
 
         // The accepted escalation satisfies the release entry condition (§4.1).
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, preRelease.Id, "approve"));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, preRelease.Id, "approve"));
         var project = await LifecycleSeed.ProjectAsync(factory, id);
         Assert.Equal((Phase.Release, ProjectStatus.Releasing, 6), (project.CurrentPhase, project.Status, project.Checkpoint));
     }
@@ -332,14 +399,14 @@ public sealed class GateDecisionTests(TevrinApiFactory factory)
         var optimisationSteps = await LifecycleSeed.AddStepsAsync(factory, id, optimisation.Id, 2);
         var gate = await EscalatedReviewAsync(id);
         var otherGate = await LifecycleSeed.AddGateAsync(factory, id, SdlcGates.PreRelease);
-        await ProjectApi.WithDbAsync(factory, db => db.Projects.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.ExtraReviewCycles, 2), Ct));
+        await BuildStateSeed.UpdateAsync(factory, id, (build, _) => build.ExtraReviewCycles = 2);
         await ProjectApi.WithDbAsync(factory, async db =>
         {
             db.Jobs.Add(new Tevrin.Engine.Domain.Entities.Job { Type = SdlcJobTypes.Review, ProjectId = id, RunAfter = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(Ct);
         });
 
-        var decided = await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(
+        var decided = await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(
             fixture.Owner.Client, id, gate.Id, "approve", new { decision = "rollback", targetCheckpoint = 3, comment = "Plan was wrong" }));
 
         Assert.Equal(((EscalationDecision?)EscalationDecision.Rollback, (int?)3), (decided.Decision, decided.TargetCheckpoint));

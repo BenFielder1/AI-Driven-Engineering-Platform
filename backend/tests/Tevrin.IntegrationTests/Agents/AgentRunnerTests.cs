@@ -10,7 +10,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Tevrin.Api.Agents;
 using Tevrin.Api.Features.Projects;
-using Tevrin.Api.Features.Runs;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Sdlc;
@@ -68,16 +67,17 @@ public sealed partial class AgentRunnerTests(TevrinApiFactory factory) : IDispos
 
         Assert.Equal(1, _spec.Calls);
         Assert.Contains("Add rate limits.", _spec.LastRequest!.System + _spec.LastRequest.Messages[0].Content, StringComparison.Ordinal);
-        var run = await ProjectApi.ReadAsync<AgentRunDetailDto>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/runs/{outcome.RunId}", UriKind.Relative), Ct));
+        var detail = await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunDetailDto>(await RunRoutes.AgentRunAsync(fixture.Viewer.Client, fixture.Project.Id, outcome.RunId));
+        var run = detail.Run;
         Assert.Equal(job.Id, run.Id); // one run row per job
-        Assert.Equal((SdlcAgents.SpecGenerator, Tevrin.Domain.Lifecycle.Phase.Refinement, LlmProvider.Fake, "fake-1", "7"), (run.Agent, run.Phase, run.Provider, run.Model, run.PromptVersion)); // FR-199: v7
-        Assert.Equal([new RunInputArtifactDto(SdlcArtifacts.ProjectRequest, 2)], run.InputArtifacts);
+        Assert.Equal((SdlcAgents.SpecGenerator, "refinement", LlmProvider.Fake, "fake-1", "7"), (run.Agent, run.StageId, run.Provider, run.Model, run.PromptVersion)); // FR-199: v7
+        Assert.Equal([new Tevrin.Engine.Api.PipelineAgentRunInputDto(SdlcArtifacts.ProjectRequest, 2)], run.InputArtifacts);
         Assert.Equal((AgentRunStatus.Succeeded, 1, (string?)null), (run.Status, run.Attempts, run.Error));
         Assert.True(run.InputTokens > 0 && run.OutputTokens > 0);
         Assert.True(run.DurationMs >= 0);
         Assert.Equal(0m, run.CostEstimate); // fake-1 is priced at 0
         Assert.Equal("Add rate limits.", run.UserFeedback);
-        Assert.Equal("## 1. Overview\nA fake spec.", run.Output);
+        Assert.Equal("## 1. Overview\nA fake spec.", detail.Output);
         Assert.NotNull(run.CompletedAt);
 
         var state = await ProjectApi.ReadAsync<ProjectStateDto>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/state", UriKind.Relative), Ct));
@@ -86,12 +86,12 @@ public sealed partial class AgentRunnerTests(TevrinApiFactory factory) : IDispos
     }
 
     [Fact]
-    public async Task FR320_a_project_without_a_pipeline_run_gets_one_created_and_its_agent_runs_on_it()
+    public async Task FR614_a_project_without_a_pipeline_run_fails_its_agent_job_and_the_start_up_check_reports_it()
     {
         var app = App();
         using var fixture = await ProjectApi.FixtureAsync(app);
         var id = fixture.Project.Id;
-        var oldRunId = await ProjectApi.WithDbAsync(app, async db =>
+        await ProjectApi.WithDbAsync(app, async db =>
         {
             // A project that predates pipeline runs (0.6.1 data without a run).
             var runIds = await db.PipelineRuns.Where(r => r.ProjectId == id).Select(r => r.Id).ToListAsync(Ct);
@@ -103,14 +103,13 @@ public sealed partial class AgentRunnerTests(TevrinApiFactory factory) : IDispos
             return Assert.Single(runIds);
         });
 
-        var outcome = await RunAsync(app, Spec(id, NewJob(id)));
-
-        var created = await ProjectApi.WithDbAsync(app, db => db.PipelineRuns.AsNoTracking().Where(r => r.ProjectId == id).Select(r => r.Id).ToListAsync(Ct));
-        var newRunId = Assert.Single(created);
-        Assert.NotEqual(oldRunId, newRunId);
-        var run = await LoadRunAsync(outcome.RunId);
-        Assert.Equal((AgentRunStatus.Succeeded, (Guid?)newRunId), (run.Status, run.PipelineRunId));
-        Assert.Equal(1, _spec.Calls);
+        // FR-614 removed FR-294's lazy run creation: the job fails permanently with a clear error, without calling the
+        // provider or creating a run, and the start-up check lists the project (FR-615).
+        var failed = await Assert.ThrowsAsync<Tevrin.Engine.Runtime.Jobs.JobFailedException>(() => RunAsync(app, Spec(id, NewJob(id))));
+        Assert.Equal((SdlcAgentStageJob.NoRunMessage, false, ErrorCodes.InvalidState), (failed.Message, failed.Transient, failed.ErrorCode));
+        Assert.Equal(0, _spec.Calls);
+        Assert.Empty(await ProjectApi.WithDbAsync(app, db => db.PipelineRuns.AsNoTracking().Where(r => r.ProjectId == id).ToListAsync(Ct)));
+        Assert.Contains(id, (await ProjectApi.WithDbAsync(app, db => Tevrin.Infrastructure.Persistence.BuildRuns.WithoutRunAsync(db, int.MaxValue, Ct))).Ids);
     }
 
     [Fact]
@@ -177,7 +176,7 @@ public sealed partial class AgentRunnerTests(TevrinApiFactory factory) : IDispos
 
         var sent = Assert.Single(_anthropic.Requests); // a listed model: no discovery lookup
         Assert.Equal(128_000, JsonDocument.Parse(sent.Body).RootElement.GetProperty("max_tokens").GetInt32());
-        var run = await ProjectApi.ReadAsync<AgentRunDetailDto>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/runs/{outcome.RunId}", UriKind.Relative), Ct));
+        var run = await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunDetailDto>(await RunRoutes.AgentRunAsync(fixture.Viewer.Client, fixture.Project.Id, outcome.RunId));
         Assert.Equal(128_000, run.MaxOutputTokens);
     }
 
@@ -214,10 +213,10 @@ public sealed partial class AgentRunnerTests(TevrinApiFactory factory) : IDispos
         Assert.Equal(2, _anthropic.Requests.Count);
         Assert.True(JsonDocument.Parse(_anthropic.Requests[0].Body).RootElement.GetProperty("stream").GetBoolean());
         Assert.Equal("## 1. Overview Part one and part two.", outcome.Text);
-        var run = await ProjectApi.ReadAsync<AgentRunDetailDto>(await fixture.Viewer.Client.GetAsync(new Uri($"{fixture.Path}/runs/{outcome.RunId}", UriKind.Relative), Ct));
+        var run = await ProjectApi.ReadAsync<Tevrin.Engine.Api.PipelineAgentRunDetailDto>(await RunRoutes.AgentRunAsync(fixture.Viewer.Client, fixture.Project.Id, outcome.RunId));
         Assert.Equal((1, 128_000), (run.Continuations, run.MaxOutputTokens));
         Assert.Empty(run.Warnings);
-        Assert.Equal((220, 1_040), (run.InputTokens, run.OutputTokens));
+        Assert.Equal((220, 1_040), (run.Run.InputTokens, run.Run.OutputTokens));
     }
 
     [Fact]

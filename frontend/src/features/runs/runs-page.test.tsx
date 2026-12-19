@@ -170,7 +170,7 @@ describe('Agent runs page (FR-23)', () => {
     const project = seedProjectAs('viewer', (p) => {
       seedRun(p, {
         agent: 'spec_generator',
-        inputArtifacts: [{ type: 'project_request', version: 2 }],
+        inputArtifacts: [{ key: 'project_request', version: 2 }],
         output: '# Inventory tracker: technical specification\n\n## 1. Overview',
       })
     })
@@ -356,7 +356,7 @@ describe('Agent runs page (FR-23)', () => {
     expect(screen.getByText('No agent runs yet')).toBeInTheDocument()
     first.unmount()
 
-    server.use(http.get('*/api/projects/:id/runs', () => problem(500, 'VALIDATION', 'boom')))
+    server.use(http.get('*/api/pipeline-runs/:runId/agent-runs', () => problem(500, 'VALIDATION', 'boom')))
     const failing = await openRuns(empty)
     expect(await screen.findByRole('alert')).toHaveTextContent("The runs couldn't load")
     failing.unmount()

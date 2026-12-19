@@ -24,13 +24,8 @@ public sealed class ProjectListKpiTests(TevrinApiFactory factory)
         var gated = await ProjectApi.CreateAsync(owner.Client, $"kpi-{tag}-gated");
         await ProjectApi.CreateAsync(other.Client, $"kpi-{tag}-not-mine");
 
-        await ProjectApi.WithDbAsync(factory, async db =>
-        {
-            await db.Projects.Where(p => p.Id == reviewing.Id)
-                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProjectStatus.Reviewing).SetProperty(p => p.CurrentPhase, Phase.Review), Ct);
-            await db.Projects.Where(p => p.Id == released.Id)
-                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProjectStatus.Released).SetProperty(p => p.CurrentPhase, Phase.Release), Ct);
-        });
+        await BuildStateSeed.MoveAsync(factory, reviewing.Id, Phase.Review, ProjectStatus.Reviewing);
+        await BuildStateSeed.MoveAsync(factory, released.Id, Phase.Release, ProjectStatus.Released);
         await LifecycleSeed.AddGateAsync(factory, gated.Id, SdlcGates.SpecApproval);
         await LifecycleSeed.AddGateAsync(factory, gated.Id, SdlcGates.PlanApproval);
         var decided = await LifecycleSeed.AddGateAsync(factory, reviewing.Id, SdlcGates.PreRelease);

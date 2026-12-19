@@ -27,6 +27,8 @@ public static partial class PipelineRunEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        MapProjectReads(app);
+
         var runs = app.MapGroup("/api/pipeline-runs/{runId:guid}")
             .WithTags("Pipeline runs")
             .RequireAuthorization()
@@ -62,22 +64,24 @@ public static partial class PipelineRunEndpoints
             .Produces<PipelineArtifactDiffDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest);
         runs.MapGet("/gates", ListGates).WithName("ListPipelineRunGates")
-            .WithSummary("FR-301: the run's gates, newest first.")
-            .Produces<IReadOnlyList<PipelineGateDto>>();
+            .WithSummary("FR-301: the run's gates, newest first; FR-611: only those with the given status (pending, approved, rejected, cancelled). 400 VALIDATION for an unknown status.")
+            .Produces<IReadOnlyList<PipelineGateDto>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
 
         runs.MapPost("/gates/{gateId:guid}/approve", ApproveGate).WithName("ApprovePipelineRunGate")
-            .WithSummary("FR-301: approve a pending gate of the run, exactly as the project gate endpoint (same rules, errors, follow-ups and audit). 403 FORBIDDEN, 409 GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION, INVALID_DECISION or INVALID_TARGET_VERSION, 429 RATE_LIMITED.")
+            .WithSummary("FR-301: approve a pending gate of the run (FR-611: the one gate route, for Build and engine projects alike; the same rules, errors, follow-ups and audit as a one-click approval link). 403 FORBIDDEN, 409 GATE_NOT_PENDING, PHASE_PRECONDITION_FAILED, WRONG_PHASE, ROLLBACK_BLOCKED, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION, INVALID_DECISION or INVALID_TARGET_VERSION, 429 RATE_LIMITED.")
             .Produces<PipelineGateDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
         runs.MapPost("/gates/{gateId:guid}/reject", RejectGate).WithName("RejectPipelineRunGate")
-            .WithSummary("FR-301: reject a pending gate of the run, exactly as the project gate endpoint. 403 FORBIDDEN, 409 GATE_NOT_PENDING, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION or INVALID_DECISION.")
+            .WithSummary("FR-301: reject a pending gate of the run (FR-611: as approve, and as a one-click approval link). 403 FORBIDDEN, 409 GATE_NOT_PENDING, CONFLICT, DEFINITION_UNAVAILABLE, PROVIDER_NOT_CONFIGURED or MODEL_UNAVAILABLE (FR-610), 400 VALIDATION or INVALID_DECISION.")
             .Produces<PipelineGateDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        MapAgentRuns(runs);
         MapRunControl(app, runs);
         MapOutcomes(runs);
         MapTriggers(app);
@@ -225,21 +229,6 @@ public static partial class PipelineRunEndpoints
 
         var diff = await reader.DiffAsync(run, key, older, newer, cancellationToken);
         return diff.IsFailure ? problems.FromError(diff.Error!) : TypedResults.Ok(diff.Value);
-    }
-
-    private static async Task<Results<Ok<IReadOnlyList<PipelineGateDto>>, ProblemHttpResult>> ListGates(
-        Guid runId, IRunAccessPolicy access, PipelineRunReader reader, IEngineProblems problems, CancellationToken cancellationToken)
-    {
-        var (run, problem) = await VisibleRunAsync(runId, access, reader, problems, cancellationToken);
-        if (run is null)
-        {
-            return problem!;
-        }
-
-        // FR-500, §8: in an app workspace running a pack the caller didn't publish, gates lose the pack's content.
-        var gates = await reader.GatesAsync(run, cancellationToken);
-        return TypedResults.Ok<IReadOnlyList<PipelineGateDto>>(
-            await access.CanReadPackContentAsync(run.ProjectId, cancellationToken) ? gates : [.. gates.Select(PackContentRedaction.Gate)]);
     }
 
     /// <summary>The run when it exists and the caller can view its project; else the 404 (or 401) problem.</summary>

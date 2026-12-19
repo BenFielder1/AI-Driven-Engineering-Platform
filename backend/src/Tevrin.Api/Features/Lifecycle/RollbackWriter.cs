@@ -99,7 +99,7 @@ public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, B
         Pipelines.SdlcRun run;
         if (pinned is not null)
         {
-            run = Pipelines.SdlcLifecycle.Refresh(db, pinned, project);
+            run = Pipelines.SdlcLifecycle.Refresh(pinned);
         }
         else
         {
@@ -137,8 +137,7 @@ public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, B
 
         var plan = planned.Value;
         await writer.ApplyAsync(project, plan.Transition, actor, now, cancellationToken);
-        project.ReviewCycle = plan.ReviewCycle;
-        project.ExtraReviewCycles = 0; // §4.8: the review state is cleared, including cycles granted by escalation continue
+        run.Build.ClearReviewState(plan.ReviewCycle); // §4.8: the review state is cleared, including cycles granted by escalation continue
         project.LastRollbackAt = now;
 
         var invalidated = plan.InvalidatedArtifactIds.ToHashSet();

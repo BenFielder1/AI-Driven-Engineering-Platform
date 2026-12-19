@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Features.BuildChecks;
 using Tevrin.Api.Features.Execution;
-using Tevrin.Api.Features.Gates;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Deployments;
@@ -17,6 +16,7 @@ using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Review;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Api;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Infrastructure.Agents;
 using Tevrin.Infrastructure.Persistence.Conversion;
@@ -503,7 +503,7 @@ public sealed class BuildCheckTests(TevrinApiFactory factory)
 
         // §4.47: "continue" on the blocked build-fix step exhausts the check; Review starts with the failures.
         var gate = Assert.Single(await LifecycleSeed.GatesAsync(app, id), g => g.Status == GateStatus.Pending);
-        await ProjectApi.ReadAsync<GateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
+        await ProjectApi.ReadAsync<PipelineGateDto>(await LifecycleSeed.DecideAsync(fixture.Owner.Client, id, gate.Id, "approve", new { decision = "continue" }));
         var continued = Assert.Single(await ChecksAsync(app, id), c => c.Id == current.Id);
         Assert.Equal((BuildCheckStatus.Exhausted, (BuildCheckEndReason?)BuildCheckEndReason.EscalationContinue), (continued.Status, continued.EndReason));
         Assert.Equal(StepStatus.Invalidated, (await ProjectApi.WithDbAsync(app, db => db.ExecutionSteps.AsNoTracking().SingleAsync(s => s.Id == step.Id, Ct))).Status);
@@ -783,8 +783,7 @@ public sealed class BuildCheckTests(TevrinApiFactory factory)
         var job = Assert.Single(await QueuedAsync(app, id, SdlcJobTypes.BuildCheck));
 
         // A writer advanced to review by hand while the check waited (execution stopped).
-        await ProjectApi.WithDbAsync(app, db => db.Projects.Where(p => p.Id == id)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.CurrentPhase, Phase.Review).SetProperty(p => p.Status, ProjectStatus.Reviewing), Ct));
+        await BuildStateSeed.MoveAsync(app, id, Phase.Review, ProjectStatus.Reviewing);
         Assert.False(await DeploymentHarness.RunOnceAsync(app, job.Id));
 
         var check = Assert.Single(await ChecksAsync(app, id));

@@ -41,7 +41,8 @@ public sealed class EngineRunControl(
     JobEnqueuer jobs,
     IEnumerable<IRunSettingsProvider> settings,
     TimeProvider time,
-    Llm.ILlmStartCheck? llmCheck = null)
+    Llm.ILlmStartCheck? llmCheck = null,
+    Notifications.IGateNotifications? gateNotifications = null)
 {
     /// <summary>PostgreSQL's unique_violation SQLSTATE.</summary>
     private const string UniqueViolation = "23505";
@@ -387,7 +388,7 @@ public sealed class EngineRunControl(
             case GateRejection.Reenter reenter:
                 // FR-348: on_reject is a backward transition, counted against limits.revisions.
                 var move = RunDriverRules.Revise(definition, reenter.State, run.Revisions);
-                await EngineRunMoves.BackAsync(db, jobs, run, definition, move, PipelineTransitionKinds.Loop, now, cancellationToken);
+                await EngineRunMoves.BackAsync(db, jobs, run, definition, move, PipelineTransitionKinds.Loop, now, cancellationToken, gateNotifications);
                 break;
 
             case GateRejection.FailRun:

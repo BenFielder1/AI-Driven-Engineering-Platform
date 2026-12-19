@@ -80,7 +80,7 @@ public sealed partial class SdlcBuildCheckStageHandler(
 
         var now = time.GetUtcNow();
         var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == check.ProjectId, cancellationToken);
-        if (project is null || project.CurrentPhase != Phase.Execution
+        if (project is null || (await db.FindStateAsync(project.Id, cancellationToken))?.Phase != Phase.Execution
             || (project.CurrentReleaseVersionId ?? await db.CurrentReleaseVersionIdAsync(project.Id, cancellationToken)) != check.ReleaseVersionId)
         {
             // §4.47: execution was stopped (the project left execution) or the version changed.

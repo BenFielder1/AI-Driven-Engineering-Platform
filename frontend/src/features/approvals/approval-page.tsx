@@ -16,7 +16,7 @@ import { useDocumentTitle } from '../../lib/use-document-title'
 import { authKeys } from '../auth/auth-api'
 import { approveEffect, rejectEffect } from '../gates/gate-effects'
 import { commentSchema, GATE_COMMENT_MAX } from '../gates/gate-schemas'
-import type { Gate } from '../gates/gates-api'
+import type { PipelineGate } from '../gates/gates-api'
 import { approvalDecisionLabels, artifactTypeLabels, gateTypeLabels } from '../projects/labels'
 import { formatDateTime } from '../../lib/format'
 import { RelativeTime } from '../projects/relative-time'
@@ -73,6 +73,45 @@ function FocusHeading({ children }: { children: string }) {
   )
 }
 
+const isSdlcGate = (type: string): type is keyof typeof gateTypeLabels => Object.hasOwn(gateTypeLabels, type)
+const isSdlcStageGate = (type: string): type is keyof typeof approveEffect => Object.hasOwn(approveEffect, type)
+
+/** FR-613: the gate's name: a Build gate's lifecycle label, any other pack's gate title. */
+export function gateLabel(view: Pick<ApprovalLinkView, 'gateType' | 'gateTitle' | 'projectKind'>): string {
+  return view.projectKind === 'sdlc' && isSdlcGate(view.gateType) ? gateTypeLabels[view.gateType] : view.gateTitle
+}
+
+/** The app sections a gate's page can be in. */
+const GATE_PAGE = /^\/(build|engine|apps|gates)(\/|$)/
+// A backslash, a doubled slash or a control character could turn the path into another origin.
+// eslint-disable-next-line no-control-regex
+const UNSAFE = /[\\\u0000-\u001f\u007f]|\/\//
+
+/** Whether `path` is a same-origin app path (also once percent-decoded, so `%2F%2F` or `%5C` can't sneak through). */
+export function isSafeGatePagePath(path: string): boolean {
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(path)
+  } catch {
+    return false
+  }
+  return [path, decoded].every((p) => GATE_PAGE.test(p) && !UNSAFE.test(p))
+}
+
+/**
+ * FR-613: the page the gate is shown on (a Build project's page, an engine run page or an app's run page). Anything
+ * else falls back as the backend does: the project's page, or the gate inbox for an app's gate.
+ */
+export function gatePagePath(view: Pick<ApprovalLinkView, 'pagePath' | 'projectId' | 'projectKind'>): string {
+  if (isSafeGatePagePath(view.pagePath)) {
+    return view.pagePath
+  }
+  if (view.projectKind === 'engine') {
+    return `/engine/${view.projectId}`
+  }
+  return view.projectKind === 'app' ? '/gates' : `/build/${view.projectId}`
+}
+
 function TerminalState({ code, view }: { code: Terminal; view?: ApprovalLinkView }) {
   return (
     <>
@@ -82,12 +121,12 @@ function TerminalState({ code, view }: { code: Terminal; view?: ApprovalLinkView
       </Alert>
       <div className="mt-4 flex flex-wrap gap-2">
         {view && code !== 'FORBIDDEN' ? (
-          <Link to="/build/$projectId" params={{ projectId: view.projectId }} className={buttonClasses('secondary')}>
+          <Link to={gatePagePath(view)} className={buttonClasses('secondary')}>
             Open {view.projectName}
           </Link>
         ) : (
-          <Link to="/build" className={buttonClasses('secondary')}>
-            Go to build projects
+          <Link to="/home" className={buttonClasses('secondary')}>
+            Go to Home
           </Link>
         )}
       </div>
@@ -101,12 +140,12 @@ function Summary({ view }: { view: ApprovalLinkView }) {
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
       <dt className="text-muted-foreground">Project</dt>
       <dd className="break-words">
-        <Link to="/build/$projectId" params={{ projectId: view.projectId }} className="font-medium text-primary underline">
+        <Link to={gatePagePath(view)} className="font-medium text-primary underline">
           {view.projectName}
         </Link>
       </dd>
       <dt className="text-muted-foreground">Gate</dt>
-      <dd>{gateTypeLabels[view.gateType]}</dd>
+      <dd>{gateLabel(view)}</dd>
       <dt className="text-muted-foreground">Decision</dt>
       <dd className="font-semibold">{approvalDecisionLabels[view.decision]}</dd>
       {a && (
@@ -126,8 +165,9 @@ function Summary({ view }: { view: ApprovalLinkView }) {
   )
 }
 
+/** A Build stage gate's effect (SPEC §4.2); other packs' gates say theirs on the gate's page. */
 const effectOf = (view: ApprovalLinkView) => {
-  if (view.gateType === 'escalation') {
+  if (view.projectKind !== 'sdlc' || !isSdlcStageGate(view.gateType)) {
     return null
   }
   return view.decision === 'approve' ? approveEffect[view.gateType] : rejectEffect[view.gateType]
@@ -140,9 +180,9 @@ function ConfirmForm({
 }: {
   token: string
   view: ApprovalLinkView
-  onDone: (result: { gate: Gate } | { terminal: Terminal }) => void
+  onDone: (result: { gate: PipelineGate } | { terminal: Terminal }) => void
 }) {
-  const confirm = useConfirmApprovalLink(token, view.projectId)
+  const confirm = useConfirmApprovalLink(token, view.projectId, view.runId)
   const [serverErrors, setServerErrors] = useState<string[]>([])
   const reject = view.decision === 'reject'
   const {
@@ -203,7 +243,7 @@ function ConfirmForm({
         >
           {reject ? 'Confirm rejection' : 'Confirm approval'}
         </Button>
-        <Link to="/build/$projectId" params={{ projectId: view.projectId }} className={buttonClasses('secondary')}>
+        <Link to={gatePagePath(view)} className={buttonClasses('secondary')}>
           Cancel
         </Link>
       </div>
@@ -220,7 +260,7 @@ export function ApprovalPage({ token }: { token: string }) {
   const router = useAppRouter()
   const queryClient = useQueryClient()
   const link = useApprovalLink(token)
-  const [result, setResult] = useState<{ gate: Gate } | { terminal: Terminal } | null>(null)
+  const [result, setResult] = useState<{ gate: PipelineGate } | { terminal: Terminal } | null>(null)
   const unauthenticated = link.isError && isApiError(link.error, 'UNAUTHENTICATED')
 
   // The app's global 401 handler (main.tsx) does the same; this keeps the page correct on its own. Signing in returns
@@ -254,7 +294,7 @@ export function ApprovalPage({ token }: { token: string }) {
   } else if (result && 'terminal' in result) {
     content = <TerminalState code={result.terminal} view={link.data} />
   } else if (result) {
-    const label = gateTypeLabels[result.gate.type]
+    const label = gateLabel(link.data)
     content = (
       <>
         <FocusHeading>{result.gate.status === 'rejected' ? `${label} rejected` : `${label} approved`}</FocusHeading>
@@ -263,11 +303,7 @@ export function ApprovalPage({ token }: { token: string }) {
             Your decision on {link.data.projectName} was recorded. This link can&apos;t be used again.
           </p>
         </Alert>
-        <Link
-          to="/build/$projectId"
-          params={{ projectId: link.data.projectId }}
-          className={buttonClasses('primary', 'mt-4')}
-        >
+        <Link to={gatePagePath(link.data)} className={buttonClasses('primary', 'mt-4')}>
           Open {link.data.projectName}
         </Link>
       </>
@@ -278,7 +314,7 @@ export function ApprovalPage({ token }: { token: string }) {
     const view = link.data
     content = (
       <>
-        <PageHeader title={`${approvalDecisionLabels[view.decision]} ${gateTypeLabels[view.gateType].toLowerCase()}?`} />
+        <PageHeader title={`${approvalDecisionLabels[view.decision]} ${gateLabel(view).toLowerCase()}?`} />
         <section aria-label="Approval summary" className={cn(panelClass, 'p-4')}>
           <Summary view={view} />
         </section>

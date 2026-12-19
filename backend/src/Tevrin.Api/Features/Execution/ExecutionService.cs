@@ -87,7 +87,7 @@ public sealed partial class ExecutionService(
             return NotFound();
         }
 
-        var allowed = ExecutionRules.CheckPause(project.CurrentPhase);
+        var allowed = ExecutionRules.CheckPause((await db.StateAsync(project, cancellationToken)).Phase);
         if (allowed.IsFailure)
         {
             LogRefused(logger, projectId, "pause", allowed.Error!.Code);
@@ -159,7 +159,8 @@ public sealed partial class ExecutionService(
 
         var planId = await ExecutionQueries.CurrentPlanIdAsync(db, projectId, cancellationToken);
         var steps = planId is { } id ? await ExecutionQueries.CurrentStepsAsync(db, id, track: false, cancellationToken) : [];
-        var facts = new ExecutionFacts(project.CurrentPhase, planId is not null, [.. steps.Select(ExecutionQueries.ToState)], project.TokenBudget, project.TokensUsed);
+        var phase = (await db.StateAsync(project, cancellationToken)).Phase;
+        var facts = new ExecutionFacts(phase, planId is not null, [.. steps.Select(ExecutionQueries.ToState)], project.TokenBudget, project.TokensUsed);
         return (project, facts, await ExecutionQueries.JobActiveAsync(db, projectId, cancellationToken));
     }
 

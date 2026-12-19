@@ -2,7 +2,6 @@ using System.Net;
 using Tevrin.Api.Errors;
 using Tevrin.Api.Features.Artifacts;
 using Tevrin.Api.Features.Refinement;
-using Tevrin.Api.Features.Runs;
 using Tevrin.Domain.Common;
 using Tevrin.IntegrationTests.Artifacts;
 using Tevrin.IntegrationTests.Support;
@@ -61,7 +60,7 @@ public sealed class StagePagesContractTests(TevrinApiFactory factory)
     [InlineData("not json", 0)]
     [InlineData(null, 0)]
     public void FR71_Tool_call_count_is_the_length_of_the_tool_call_array(string? json, int expected) =>
-        Assert.Equal(expected, RunEndpoints.ToolCallCount(json));
+        Assert.Equal(expected, Tevrin.Engine.Api.AgentRunOutput.ToolCallCount(json));
 
     private static Task<HttpResponseMessage> GetAsync(HttpClient client, string path) =>
         client.GetAsync(new Uri(path, UriKind.Relative), Ct);

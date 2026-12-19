@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Features.Artifacts;
 using Tevrin.Domain.Access;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Lifecycle;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Infrastructure.Persistence;
 
@@ -15,6 +16,9 @@ public interface ISdlcAgentRunData
 {
     /// <summary>The project, without tracking, or <c>null</c>.</summary>
     Task<Project?> ProjectAsync(Guid projectId, CancellationToken cancellationToken);
+
+    /// <summary>FR-614: the project's phase, read from its current run without tracking, or <c>null</c>.</summary>
+    Task<Phase?> PhaseAsync(Guid projectId, CancellationToken cancellationToken);
 
     /// <summary>Adds an event by the system actor (saved with the next save).</summary>
     void AddEvent(string type, Guid projectId, object payload, DateTimeOffset at);
@@ -41,6 +45,9 @@ public sealed class SdlcAgentRunData(TevrinDbContext db, AgentDraftWriter drafts
 {
     public Task<Project?> ProjectAsync(Guid projectId, CancellationToken cancellationToken) =>
         db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
+
+    public async Task<Phase?> PhaseAsync(Guid projectId, CancellationToken cancellationToken) =>
+        (await db.ReadStateAsync(projectId, cancellationToken))?.Phase;
 
     public void AddEvent(string type, Guid projectId, object payload, DateTimeOffset at) =>
         db.AddEvent(type, projectId, payload, SystemActor.Name, at);

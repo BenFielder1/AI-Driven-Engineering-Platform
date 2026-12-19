@@ -136,7 +136,7 @@ describe('Overview → Pending gates (FR-13, FR-15)', () => {
 
   it('FR-13: GATE_NOT_PENDING (decided elsewhere) is mapped in the dialog', async () => {
     server.use(
-      http.post('*/api/projects/:id/gates/:gateId/approve', () =>
+      http.post('*/api/pipeline-runs/:runId/gates/:gateId/approve', () =>
         problem(409, 'GATE_NOT_PENDING', 'Only pending gates can be decided.'),
       ),
     )
@@ -278,7 +278,7 @@ describe('Overview → Escalation decision (FR-14)', () => {
 
   it('FR33_step_blocked_invalid_decision_has_step_specific_copy', async () => {
     server.use(
-      http.post('*/api/projects/:id/gates/:gateId/approve', () =>
+      http.post('*/api/pipeline-runs/:runId/gates/:gateId/approve', () =>
         problem(400, 'INVALID_DECISION', 'A blocked step can be continued (retried) or rolled back, not accepted.'),
       ),
     )
@@ -349,7 +349,7 @@ describe('Overview → Escalation decision (FR-14)', () => {
 
   it('FR-14: INVALID_DECISION from the server is mapped', async () => {
     server.use(
-      http.post('*/api/projects/:id/gates/:gateId/approve', () =>
+      http.post('*/api/pipeline-runs/:runId/gates/:gateId/approve', () =>
         problem(400, 'INVALID_DECISION', 'That decision is not valid.'),
       ),
     )

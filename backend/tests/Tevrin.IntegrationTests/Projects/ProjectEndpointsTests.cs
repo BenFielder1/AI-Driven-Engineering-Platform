@@ -311,8 +311,7 @@ public sealed class ProjectEndpointsTests(TevrinApiFactory factory)
         using var owner = await ApiSession.RegisterAsync(factory);
         var moved = await ProjectApi.CreateAsync(owner.Client, $"{prefix} moved");
         await ProjectApi.CreateAsync(owner.Client, $"{prefix} still");
-        await ProjectApi.WithDbAsync(factory, db => db.Projects.Where(p => p.Id == moved.Id)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.CurrentPhase, Phase.Planning).SetProperty(p => p.Status, ProjectStatus.RolledBack), Ct));
+        await BuildStateSeed.MoveAsync(factory, moved.Id, Phase.Planning, ProjectStatus.RolledBack);
 
         var planning = await ListAsync(owner.Client, $"search={prefix}&phase=planning");
         var rolledBack = await ListAsync(owner.Client, $"search={prefix}&status=rolled_back");

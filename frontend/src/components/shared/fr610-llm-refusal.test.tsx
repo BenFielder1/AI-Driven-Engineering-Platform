@@ -128,7 +128,7 @@ describe('FR-610: a run start refused for its agents’ LLM', () => {
       seedGate(p, { type: 'spec_approval' })
     })
     server.use(
-      http.post('*/api/projects/:id/gates/:gateId/approve', () =>
+      http.post('*/api/pipeline-runs/:runId/gates/:gateId/approve', () =>
         llmRefused('PROVIDER_NOT_CONFIGURED', [{ agent: 'plan_generator', provider: 'gemini', model: 'gemini-4-carbon' }]),
       ),
     )
