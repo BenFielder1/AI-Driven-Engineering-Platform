@@ -113,7 +113,8 @@ public sealed class RunEndpointsTests(TevrinApiFactory factory)
         var viaRun = await ProjectApi.ReadAsync<PipelineAgentRunDetailDto>(await AgentRunAsync(fixture.Viewer.Client, runId, run.Id));
 
         Assert.Equal((run.Id, runId, "## 1. Overview"), (detail.Run.Id, detail.Run.RunId, detail.Output));
-        Assert.Equal(viaRun.Run, detail.Run);
+        // Records holding lists compare those by reference: compare the wire form.
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(viaRun, ApiSession.Json), System.Text.Json.JsonSerializer.Serialize(detail, ApiSession.Json));
         // Someone who can't see the project, another project's member, an unknown id and a signed-out caller learn nothing.
         await Problems.AssertAsync(await fixture.Outsider.Client.GetAsync(byId, Ct), HttpStatusCode.NotFound, "NOT_FOUND");
         await Problems.AssertAsync(await other.Owner.Client.GetAsync(byId, Ct), HttpStatusCode.NotFound, "NOT_FOUND");

@@ -56,8 +56,9 @@ public sealed class GateDecisionPathTests(TevrinApiFactory factory)
         ProjectFixture[] fixtures = [viaInbox, viaRunPage, viaLink];
         for (var i = 0; i < decided.Length; i++)
         {
+            // The definition puts spec_approval on the stage whose entry it guards (planning), as plan_approval is execution's.
             Assert.Equal(
-                (SdlcGates.SpecApproval, GateStatus.Approved, "Go", (Guid?)fixtures[i].Owner.User!.Id, fixtures[i].Owner.User!.Name, "specification"),
+                (SdlcGates.SpecApproval, GateStatus.Approved, "Go", (Guid?)fixtures[i].Owner.User!.Id, fixtures[i].Owner.User!.Name, "planning"),
                 (decided[i].Type, decided[i].Status, decided[i].Comment, decided[i].DecidedByUserId, decided[i].DecidedByName, decided[i].StageId));
             Assert.Equal(await RunRoutes.RunIdAsync(fixtures[i].Owner.Client, fixtures[i].Project.Id), decided[i].RunId);
         }
