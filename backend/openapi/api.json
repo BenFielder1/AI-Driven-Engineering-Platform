@@ -920,6 +920,40 @@
         }
       }
     },
+    "/api/packs/built-ins": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-622: every official pack's built-ins (the parts still written in C#), each with its pack, name, kind (guard or handler), title, description and the inputs it reads (any signed-in user). A user pack naming one gets DEF_USER_PACK_CODE.",
+        "operationId": "ListPackBuiltIns",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackBuiltInDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/stack": {
       "get": {
         "tags": [
@@ -36547,6 +36581,55 @@
           }
         },
         "description": "FR-454: an artefact template. `schema` is a JSON Schema (draft 2020-12) for a `json` template;\n    `skeleton` the starting text of a `markdown` one. `usedBy` are the keys of the `yaml` pipelines that\n    declare it, in key order (§4.103: a used template can't be deleted)."
+      },
+      "PackBuiltInDto": {
+        "required": [
+          "packId",
+          "name",
+          "kind",
+          "title",
+          "description",
+          "inputs",
+          "providers"
+        ],
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PackBuiltInKindDto"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-622 (1.1.0): an official pack's built-in: its pack, registered name, kind, title, a description of what it\n    does, the run's artifacts it reads (`inputs`, artifact keys) and the outside data providers it calls\n    (`providers`, e.g. `Polymarket`; empty when it calls none)."
+      },
+      "PackBuiltInKindDto": {
+        "enum": [
+          "guard",
+          "handler"
+        ],
+        "description": "FR-622 (1.1.0): whether a built-in is a check on a stage (`guard`) or a stage's handler (`handler`)."
       },
       "PackComponentRefDto": {
         "required": [

@@ -1,10 +1,15 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Domain.Rules;
+using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Pipelines;
 using Tevrin.Engine.Runtime.Rules;
+using Tevrin.Engine.Runtime.Tools;
 
 namespace Tevrin.Packs.Forecasting.Tests;
 
@@ -53,8 +58,36 @@ internal static class ForecastingRuleHarness
     /// <summary>The check rule <paramref name="key"/> as a guard reading <paramref name="inputs"/>.</summary>
     public static IGuard Guard(string key, FakeInputs inputs) => new RuleGuard((CheckRule)Rule(key), inputs);
 
+    /// <summary>The check rule <paramref name="key"/>'s full result (findings, error and steps) with <paramref name="output"/>
+    /// as the stage output.</summary>
+    public static CheckRuleResult Evaluate(string key, FakeInputs inputs, string? output)
+    {
+        var rule = (CheckRule)Rule(key);
+        var facts = output is null ? FactBag.Empty : FactBag.Empty.With(new StageOutputFact("out", ArtifactFormat.Json, output));
+        var resolved = InputsAsync(rule, inputs, Guid.CreateVersion7(), facts, Ct).GetAwaiter().GetResult();
+        return CheckRuleEvaluator.Evaluate(rule, resolved.IsSuccess ? resolved.Value : throw new InvalidOperationException(resolved.Error!.Message), Ct);
+    }
+
     /// <summary>The computation <paramref name="key"/> as a stage handler reading <paramref name="inputs"/>.</summary>
     public static IStageHandler Handler(string key, FakeInputs inputs) => new RuleHandler((ComputeRule)Rule(key), inputs);
+
+    /// <summary>
+    /// FR-620, FR-621 (1.1.0): the computation <paramref name="key"/> whose inputs name data sources, as the engine runs it:
+    /// each data source sends its requests through <paramref name="transport"/> (the fake hosts; nothing leaves the test) to
+    /// the pack's <c>BASE_URL</c> (its default, Polymarket's Gamma API), and <c>now</c> is <paramref name="now"/>.
+    /// </summary>
+    public static IStageHandler FetchHandler(string key, FakeInputs inputs, IHttpToolTransport transport, DateTimeOffset now)
+    {
+        var registry = new PipelineRegistry([new ForecastingPack()], [], Array.Empty<JobHandlerRegistration>());
+        var secrets = new OfficialPackSecrets([new OfficialSecretFallback(ForecastingPack.PackId, "BASE_URL", "MarketData:Polymarket:BaseUrl", GammaBase)]);
+        var runner = new DataSourceRunner(new PublicResolver(), transport, Options.Create(new HttpToolOptions()), TimeProvider.System, NullLogger<DataSourceRunner>.Instance);
+        // The engine database is only read for a user pack's secrets; an official pack's come from configuration.
+        var handlers = new RuleStageHandlers(registry, null!, secrets, runner);
+        return new RuleHandler((ComputeRule)Rule(key), inputs, now, handlers.Bind(ForecastingPack.PackId, Rule(key)));
+    }
+
+    /// <summary>The Gamma API's public base, the forecasting pack's <c>BASE_URL</c> default.</summary>
+    public const string GammaBase = "https://gamma-api.polymarket.com";
 
     /// <summary><c>market-open</c>'s findings for a stored <c>market</c> on a run started at <paramref name="started"/>.</summary>
     public static IReadOnlyList<string> MarketOpen(string market, DateTimeOffset started) =>
@@ -113,7 +146,7 @@ internal static class ForecastingRuleHarness
 
     /// <summary>The rule's declared inputs as the engine builds them, from <paramref name="inputs"/> and the context.</summary>
     private static async Task<Result<JsonElement>> InputsAsync(
-        RuleDefinition rule, FakeInputs inputs, Guid runId, FactBag facts, CancellationToken cancellationToken)
+        RuleDefinition rule, FakeInputs inputs, Guid runId, FactBag facts, CancellationToken cancellationToken, DateTimeOffset? now = null)
     {
         var declared = rule.Inputs ?? new DeclaredInputs([]);
         var data = new Dictionary<string, InputData>(StringComparer.Ordinal);
@@ -128,6 +161,10 @@ internal static class ForecastingRuleHarness
                 case DeclaredInputKind.Artifact:
                     data[input.Name] = new InputData.Text(await inputs.ReadArtifactAsync(runId, input.Artifact!, cancellationToken), ArtifactFormat.Json);
                     break;
+                case DeclaredInputKind.ParseError:
+                    data[input.Name] = new InputData.ParseFailure(
+                        DeclaredInputValues.ParseProblem(input.Artifact!, await inputs.ReadArtifactAsync(runId, input.Artifact!, cancellationToken)));
+                    break;
                 case DeclaredInputKind.Aggregate:
                     data[input.Name] = new InputData.Entries(facts.Get<AggregateListFact>()?.Items ?? [], null);
                     break;
@@ -136,6 +173,13 @@ internal static class ForecastingRuleHarness
                     break;
                 case DeclaredInputKind.Run:
                     noStart = input;
+                    break;
+                case DeclaredInputKind.Now:
+                    data[input.Name] = new InputData.Clock(now ?? throw new InvalidOperationException($"{rule.Key} reads now: give the harness a clock."));
+                    break;
+                case DeclaredInputKind.Fetch:
+                    // FR-620: filled in by the computation's stage once its data source has run.
+                    data[input.Name] = new InputData.Pending();
                     break;
                 default:
                     throw new NotSupportedException($"The forecasting harness doesn't supply {input.Kind} inputs.");
@@ -174,18 +218,26 @@ internal static class ForecastingRuleHarness
         }
     }
 
-    /// <summary>A computation as the engine runs it where a handler is named.</summary>
-    private sealed class RuleHandler(ComputeRule rule, FakeInputs inputs) : IStageHandler
+    /// <summary>A computation as the engine runs it where a handler is named (<paramref name="bound"/>: the engine's binding,
+    /// which runs its data sources first).</summary>
+    private sealed class RuleHandler(ComputeRule rule, FakeInputs inputs, DateTimeOffset? now = null, IStageHandler? bound = null) : IStageHandler
     {
         public async Task<StageHandlerResult> ExecuteAsync(StageHandlerContext context, CancellationToken cancellationToken)
         {
-            var resolved = await InputsAsync(rule, inputs, context.RunId, context.Facts, cancellationToken);
+            var resolved = await InputsAsync(rule, inputs, context.RunId, context.Facts, cancellationToken, now);
             if (!resolved.IsSuccess)
             {
                 return new StageHandlerResult(StageHandlerOutcome.Failed, resolved.Error!.Message) { ErrorCode = resolved.Error.Code };
             }
 
-            return await new ComputeStageHandler(rule, ForecastingPack.PackId).ExecuteAsync(context with { Facts = context.Facts.With(new DeclaredInputsFact(resolved.Value)) }, cancellationToken);
+            var handler = bound ?? new ComputeStageHandler(rule, ForecastingPack.PackId);
+            return await handler.ExecuteAsync(context with { Facts = context.Facts.With(new DeclaredInputsFact(resolved.Value)) }, cancellationToken);
         }
+    }
+
+    /// <summary>Every host resolves to a public documentation address (no lookup leaves the test).</summary>
+    private sealed class PublicResolver : IHostAddressResolver
+    {
+        public Task<IPAddress[]> ResolveAsync(string host, CancellationToken cancellationToken) => Task.FromResult(new[] { IPAddress.Parse("93.184.216.34") });
     }
 }

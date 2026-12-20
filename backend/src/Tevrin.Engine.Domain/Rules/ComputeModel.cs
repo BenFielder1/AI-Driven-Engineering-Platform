@@ -103,9 +103,16 @@ public enum FetchFailure
     NotFound = 1,
 }
 
-/// <summary>FR-619: a data source's <c>fail_when: { when, message, error? }</c>, checked over the inputs and every response
-/// before the shape: when <c>when</c> is true the stage fails with the message, as <see cref="Error"/>.</summary>
-public sealed record FetchFailWhen(RuleFormula When, MessageTemplate Message, FetchFailure Error);
+/// <summary>FR-619: one of a data source's <c>fail_when: { when, message, error? }</c>, checked over the inputs and every
+/// response before the shape: when <c>when</c> is true the stage fails with the message, as <see cref="Error"/>.
+/// <see cref="At"/> is where it was written (<c>fail_when</c>, or <c>fail_when[i]</c> in the list form, FR-620).</summary>
+public sealed record FetchFailWhen(RuleFormula When, MessageTemplate Message, FetchFailure Error)
+{
+    public string At { get; init; } = "fail_when";
+}
+
+/// <summary>FR-619, FR-620: the <c>fail_when</c> that held: its message and which stage error it raises.</summary>
+public sealed record FetchFailed(string Message, FetchFailure Error);
 
 /// <summary>FR-517: an official definition's own codes for a data source's failures (<c>error_codes: { not_found,
 /// unavailable }</c>).</summary>
@@ -124,8 +131,9 @@ public sealed record FetchRule(string Key, FetchBase Base, IReadOnlyList<FetchRe
 
     public FetchErrorCodes? ErrorCodes { get; init; }
 
-    /// <summary>FR-619: <c>fail_when</c>, or <c>null</c>.</summary>
-    public FetchFailWhen? FailWhen { get; init; }
+    /// <summary>FR-619, FR-620 (1.1.0): <c>fail_when</c>, in order (empty when there is none): the single form is a list of
+    /// one, and the list form holds 1 to <see cref="RuleParser.MaxFailWhen"/>. The first that holds fails the stage.</summary>
+    public IReadOnlyList<FetchFailWhen> FailWhen { get; init; } = [];
 
     /// <summary>The <see cref="RuleScopeNames"/> its formulas read.</summary>
     public IReadOnlyList<string> PlaceNames { get; init; } = [];

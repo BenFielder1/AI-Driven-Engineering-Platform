@@ -17,7 +17,7 @@ public class ResolveTests
     private static Dictionary<string, string> Run() => new()
     {
         [ForecastingArtifacts.ForecastRequest] = S.Request(),
-        [ForecastingArtifacts.Market] = MarketSnapshotRules.MarketJson(S.Market()),
+        [ForecastingArtifacts.Market] = S.MarketJson(S.Market()),
         [ForecastingArtifacts.Consensus] = S.ConsensusA,
     };
 
@@ -28,7 +28,7 @@ public class ResolveTests
     {
         var run = Run();
         run.Remove(ForecastingArtifacts.Consensus);
-        run[ForecastingArtifacts.Market] = MarketSnapshotRules.MarketJson(closed ? S.Market(closed: true) : S.Event(4));
+        run[ForecastingArtifacts.Market] = S.MarketJson(closed ? S.Market(closed: true) : S.Event(4));
         var markets = new FakeMarkets(_ => S.Market(true, MarketResolution.Yes));
 
         var result = await new ResolveHandler(new FakeInputs(run), markets).ExecuteAsync(Check(), Ct);

@@ -319,4 +319,25 @@ public sealed class UserPackRuleTests(TevrinApiFactory factory)
         using var anonymous = factory.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/rules/catalogue", Ct)).StatusCode);
     }
+
+    [Fact]
+    public async Task FR622_any_signed_in_user_lists_the_built_ins_and_anonymous_gets_401()
+    {
+        var user = await ApiSession.RegisterAsync(factory);
+
+        using var response = await user.Client.GetAsync("/api/packs/built-ins", Ct);
+        var raw = await response.Content.ReadAsStringAsync(Ct);
+        var builtIns = await ProjectApi.ReadAsync<List<PackBuiltInDto>>(response);
+
+        Assert.Equal(Tevrin.Packs.PackBuiltIns.All.Select(b => b.Name), builtIns.Select(b => b.Name));
+        var resolve = Assert.Single(builtIns, b => b.Name == "forecasting.resolve");
+        Assert.Equal(("forecasting", PackBuiltInKindDto.Handler, "Check the resolution"), (resolve.PackId, resolve.Kind, resolve.Title));
+        Assert.Contains("market", resolve.Inputs);
+        Assert.Equal(["Polymarket"], resolve.Providers);
+        var grounding = Assert.Single(builtIns, b => b.Name == "markets.case-grounding");
+        Assert.Equal((PackBuiltInKindDto.Guard, 0), (grounding.Kind, grounding.Providers.Count));
+        Assert.Contains("\"kind\":\"guard\"", raw, StringComparison.Ordinal);
+        using var anonymous = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/packs/built-ins", Ct)).StatusCode);
+    }
 }

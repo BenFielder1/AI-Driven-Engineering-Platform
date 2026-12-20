@@ -1,0 +1,88 @@
+# FR-410, FR-411, 0.9.0 §4.93 (1.1.0 FR-621: converted from forecasting.market-price, which aliases it): market_price,
+# { yesPrice, volume, fetchedAt }, from what polymarket-price read: the Yes outcome's price (outcomes and outcomePrices
+# read as market-snapshot reads them), the volume (volumeNum, else volume; an event's own volume when it has several
+# markets; a number or numeric text, else null) and the engine's clock in UTC to the second. Its own stage, so the price
+# is its own artifact, which the forecasters never get (FR-413). A market with no Yes price (not binary, or an event with
+# several markets) fails the stage, as does an answer that can't be read.
+key: market-price
+type: compute
+title: Read the price
+inputs:
+  request: { artifact: forecast_request, optional: true }
+  market: { artifact: market, optional: true }
+  now: now
+  source: { fetch: polymarket-price }
+let:
+  r: >-
+    market != null && market.slug >= "" && market.slug != "" && (market.eventMarkets == null || market.eventMarkets == 1)
+    ? market.slug : request == null || !(request.market >= "") ? "" : trim(request.market)
+  found: source.found
+  fo: >-
+    first([found].filter(f, f != null && !(f >= "") && !(f <= 0 || f > 0) && f != true && f != false
+    && size(flatten([f])) == 1 && flatten([f])[0] == f))
+  is_event: >-
+    matches(r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+event/+[a-z0-9][a-z0-9-]{0,199}/*([?#].*)?$")
+    || matches(r, "^[a-z0-9][a-z0-9-]{0,199}$") && fo != null
+    && ("markets" in fo || !("question" in fo) && !("outcomes" in fo) && !("outcomePrices" in fo))
+  fm: found.markets
+  markets: >-
+    is_event && fm != null && !(fm >= "") && !(fm <= 0 || fm > 0) && fm != true && fm != false
+    && (size(fm) == 0 || flatten([fm])[0] != fm) ? fm : []
+  n: size(markets)
+  whole: is_event && n > 1
+  m: 'is_event ? (n == 1 ? markets[0] : null) : found'
+  m_obj: >-
+    m != null && !(m >= "") && !(m <= 0 || m > 0) && m != true && m != false && size(flatten([m])) == 1 && flatten([m])[0] == m
+  o: 'whole ? found : m'
+  oc_raw: 'whole ? [] : m.outcomes >= "" ? parse_json(m.outcomes) : m.outcomes == null ? [] : m.outcomes'
+  oc_list: >-
+    oc_raw != null && !(oc_raw >= "") && !(oc_raw <= 0 || oc_raw > 0) && oc_raw != true && oc_raw != false
+    && !(size(flatten([oc_raw])) == 1 && flatten([oc_raw])[0] == oc_raw)
+  outcomes: 'oc_list ? oc_raw.map(x, x >= "" ? x : to_text(x)) : null'
+  pc_raw: 'whole ? [] : m.outcomePrices >= "" ? parse_json(m.outcomePrices) : m.outcomePrices == null ? [] : m.outcomePrices'
+  pc_list: >-
+    pc_raw != null && !(pc_raw >= "") && !(pc_raw <= 0 || pc_raw > 0) && pc_raw != true && pc_raw != false
+    && !(size(flatten([pc_raw])) == 1 && flatten([pc_raw])[0] == pc_raw)
+  prices: >-
+    pc_list ? pc_raw.map(x, first([x >= "" ? parse_json(trim(x)) : x].map(v, v <= 0 || v > 0 ? v : null))) : null
+  pairs: >-
+    outcomes == null || prices == null ? [] : range(min([size(outcomes), size(prices)])).map(i, {"o": outcomes[i], "p": prices[i]})
+  yes: first(pairs.filter(x, x.o == "Yes").map(x, x.p))
+  volume: >-
+    first((whole ? [found.volume] : [m.volumeNum, m.volume]).map(x,
+    x <= 0 || x > 0 ? x : x >= "" ? first([parse_json(trim(x))].map(v, v <= 0 || v > 0 ? v : null)) : null).filter(x, x != null))
+  problem: >-
+    fo == null ? "Polymarket's answer couldn't be read: " + (is_event ? "the event isn't a JSON object." : "the market isn't a JSON object.")
+    : is_event && !(found.slug >= "") ? "Polymarket's answer couldn't be read: the event has no slug."
+    : !whole && !m_obj ? "Polymarket's answer couldn't be read: the market isn't a JSON object."
+    : !whole && !(m.slug >= "") ? "Polymarket's answer couldn't be read: the market has no slug."
+    : outcomes == null ? "Polymarket's answer couldn't be read: the market's outcomes isn't a JSON array."
+    : prices == null ? "Polymarket's answer couldn't be read: the market's outcomePrices isn't a JSON array."
+    : yes == null ? "market " + o.slug + " has no Yes price."
+    : null
+fail_when:
+  when: problem != null
+  message: "forecasting.market-price: {problem}"
+output:
+  format: compact
+  value:
+    yesPrice: yes
+    volume: volume
+    fetchedAt: truncate(now, 19) + "Z"
+examples:
+  - name: the snapshot's market, read again
+    inputs:
+      request: { market: "https://polymarket.com/event/weather" }
+      market: { slug: will-it-rain, question: q, rules: r, endDate: null, outcomes: ["Yes", "No"], closed: false, resolution: null,
+        eventSlug: weather, eventMarkets: 1 }
+      now: "2026-12-01T10:00:00.25Z"
+      source:
+        found: { slug: will-it-rain, outcomes: "[\"Yes\", \"No\"]", outcomePrices: "[\"0.48\", \"0.52\"]", volume: "125000.5", volumeNum: 125000.5 }
+    output: { yesPrice: 0.48, volume: 125000.5, fetchedAt: "2026-12-01T10:00:00Z" }
+  - name: a market with no Yes outcome
+    inputs:
+      request: { market: which-borough }
+      now: "2026-12-01T10:00:00Z"
+      source:
+        found: { slug: which-borough, outcomes: ["Camden", "Hackney"], outcomePrices: ["0.4", "0.6"] }
+    findings: ["forecasting.market-price: market which-borough has no Yes price."]

@@ -63,18 +63,30 @@ public sealed class FetchEvaluation
             ? PlanRequest(fallback, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"requests[{index}].fallback"), baseUrl)
             : throw new ArgumentOutOfRangeException(nameof(index), index, "The request has no fallback.");
 
-    /// <summary>FR-619: <c>fail_when</c>'s message when it holds (after every response is added), else <c>null</c>; a formula
-    /// error is <see cref="Error"/>.</summary>
-    public string? Failure()
+    /// <summary>FR-619, FR-620: the first <c>fail_when</c> that holds (after every response is added), in order, with its
+    /// message and error, else <c>null</c>; a formula error is <see cref="Error"/>.</summary>
+    public FetchFailed? Failure()
     {
-        if (Error is not null || _rule.FailWhen is not { } failure)
+        if (Error is not null)
         {
             return null;
         }
 
-        string? message = null;
-        Guard(() => message = _run.Holds(failure.When) ? Cut(_run.Message(failure.Message, "fail_when.message")) : null);
-        return Error is null ? message : null;
+        foreach (var failure in _rule.FailWhen)
+        {
+            FetchFailed? failed = null;
+            if (!Guard(() => failed = _run.Holds(failure.When) ? new FetchFailed(Cut(_run.Message(failure.Message, failure.At + ".message")), failure.Error) : null))
+            {
+                return null;
+            }
+
+            if (failed is not null)
+            {
+                return failed;
+            }
+        }
+
+        return null;
     }
 
     private static string Cut(string message) =>

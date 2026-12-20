@@ -41,37 +41,3 @@ public sealed record MarketSnapshot(
             Num(root, "eventMarkets") is { } markets ? (int)markets : null);
     }
 }
-
-/// <summary>FR-412: one news brief fact: a claim grounded in a verbatim quote of a news item.</summary>
-public sealed record NewsFact(string Id, string Claim, string NewsId, string Quote);
-
-/// <summary>§5.3 <c>news_brief</c>: what the grounding guard reads.</summary>
-public sealed record NewsBrief(IReadOnlyList<NewsFact> Facts)
-{
-    public static NewsBrief Read(string? json)
-    {
-        using var document = Parse(json, ForecastingArtifacts.NewsBrief);
-        return new NewsBrief([.. Arr(document.RootElement, "facts").Select(f => new NewsFact(
-            Str(f, "id") ?? string.Empty, Str(f, "claim") ?? string.Empty, Str(f, "newsId") ?? string.Empty, Str(f, "quote") ?? string.Empty))]);
-    }
-}
-
-/// <summary>The pack's decimal rules: §4.96 rounds half up (away from zero) with decimal arithmetic.</summary>
-public static class ForecastingNumbers
-{
-    /// <summary><paramref name="value"/> rounded half up to <paramref name="places"/>, keeping that many places (so
-    /// <c>0.16</c> to 3 places is <c>0.160</c>, and is written so).</summary>
-    public static decimal Round(decimal value, int places)
-    {
-        var rounded = decimal.Round(value, places, MidpointRounding.AwayFromZero);
-        return rounded + new decimal(0, 0, 0, false, (byte)places);
-    }
-
-    /// <summary>A score from the engine (a <see cref="double"/>) as a decimal, to the 15 significant digits a double
-    /// carries, so <c>0.16000000000000003</c> is <c>0.16</c>.</summary>
-    public static decimal FromScore(double value) => decimal.Parse(value.ToString("G15", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
-
-    /// <summary>A UTC timestamp as stored in the artifacts (<c>2026-12-02T10:00:00Z</c>).</summary>
-    public static string Timestamp(DateTimeOffset value) =>
-        value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-}

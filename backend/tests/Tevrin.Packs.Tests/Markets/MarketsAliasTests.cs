@@ -16,6 +16,9 @@ public class MarketsAliasTests
     /// <summary>The 0.9.0 (version 1) <c>market-research</c> definition's hash, as runs started on 0.9.0 pinned it.</summary>
     public const string MarketResearch090Hash = "38199de2369e3669a9685af775ca0b9ab8ecb41b14e3d0fd56563f6ebc6dc5ee";
 
+    /// <summary>The 1.0.0 (version 2) <c>market-research</c> definition's hash, as runs started on 1.0.0 pinned it.</summary>
+    public const string MarketResearch100Hash = "5b359fa6244def9473c9257bc370021b49cd1d7bdb976090fe2dd68547273a10";
+
     private static PipelineRegistry Registry() => new([new MarketsPack()], [], Array.Empty<JobHandlerRegistration>());
 
     /// <summary>The 0.9.0 definition read back as the resolver reads a stored row (canonical JSON checked against its hash).</summary>
@@ -42,7 +45,8 @@ public class MarketsAliasTests
         Assert.Equal(UserPackRuleType.Compute, rules[MarketsRules.Aliases[MarketsHandlerNames.Record]].Type);
         Assert.DoesNotContain(MarketsGuardNames.Universe, pack.Guards);
         Assert.DoesNotContain(MarketsHandlerNames.Record, pack.Handlers);
-        Assert.Equal([MarketsGuardNames.CaseGrounding, MarketsGuardNames.RiskLimits], pack.Guards);
+        Assert.Equal(UserPackRuleType.Check, rules[MarketsRules.Aliases[MarketsGuardNames.RiskLimits]].Type);
+        Assert.Equal([MarketsGuardNames.CaseGrounding], pack.Guards);
         Assert.Equal([MarketsHandlerNames.PriceSnapshot, MarketsHandlerNames.Grade], pack.Handlers);
     }
 
@@ -52,7 +56,7 @@ public class MarketsAliasTests
         var registry = Registry();
         Assert.True(registry.TryGet(MarketsPack.PipelineId, out var current));
 
-        Assert.Equal(2, current.Definition!.Version);
+        Assert.Equal(3, current.Definition!.Version);
         Assert.Equal(1, Stored090().Version);
         Assert.NotEqual(MarketResearch090Hash, current.Hash);
     }
@@ -65,7 +69,7 @@ public class MarketsAliasTests
 
         Assert.Empty(PipelineDefinitionResolver.MissingNames(registry, stored, MarketsPack.PackId));
         Assert.True(PipelineDefinitionResolver.IsRunnable(registry, stored, MarketsPack.PackId));
-        Assert.Equal(["guard:markets.universe", "handler:markets.record"], PipelineDefinitionResolver.MissingNames(registry, stored));
+        Assert.Equal(["guard:markets.universe", "guard:markets.risk-limits", "handler:markets.record"], PipelineDefinitionResolver.MissingNames(registry, stored));
     }
 
     [Fact]
@@ -93,5 +97,21 @@ public class MarketsAliasTests
     public void FR519_a_converted_checks_findings_keep_the_0_9_0_name()
     {
         Assert.Equal(MarketsGuardNames.Universe, RuleAliases.Label(MarketsRules.Universe, Registry().AliasesOf(MarketsPack.PackId)));
+    }
+
+    [Fact]
+    public void FR621_FR627_the_1_0_0_definition_is_runnable_through_the_aliases_and_checks_the_risk_limits_with_the_rule()
+    {
+        var registry = Registry();
+        var parsed = PipelineDefinitionLoader.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "market-research.1.0.0.pipeline.yaml")));
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(MarketResearch100Hash, DefinitionHash.Compute(parsed.Definition!));
+        var stored = Assert.IsType<PipelineDefinition>(PipelineDefinitionResolver.ParseStored(MarketResearch100Hash, DefinitionHash.CanonicalJson(parsed.Definition!)));
+        Assert.True(registry.TryGet(MarketsPack.PipelineId, out var current));
+
+        Assert.True(PipelineDefinitionResolver.IsRunnable(registry, stored, MarketsPack.PackId));
+        Assert.Equal(
+            current.Definition!.Stages.Single(s => s.Id == "propose").Validate,
+            registry.WithAliases(stored, MarketsPack.PackId).Stages.Single(s => s.Id == "propose").Validate);
     }
 }

@@ -133,8 +133,13 @@ public sealed partial class ForecastPackTests
         Assert.Empty(await FixtureLinearApp.QueuedFollowUpJobsAsync(app, fixture.Project.Id));
     }
 
-    [Fact]
-    public async Task FR416_the_worked_example_gives_the_expected_calibration_stats()
+    /// <summary>FR-416; FR-627 (1.1.0): also for a calibration run pinned to the 1.0.0 definition (version 1), whose
+    /// <c>forecasting.calibration-stats</c> stage, with its own <c>from_runs</c> input, runs the calibration-stats
+    /// computation through the alias and its <c>runs</c> input: the same stats.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FR416_FR627_the_worked_example_gives_the_expected_calibration_stats(bool pinnedTo100)
     {
         // §4.96: run A (example A, Yes), run B (0.20, 0.35 and 0.10 against a price of 0.30, No) and run C (unresolved).
         var script = new Script();
@@ -156,6 +161,7 @@ public sealed partial class ForecastPackTests
             .WithWebHostBuilder(b => b.ConfigureTestServices(s =>
             {
                 s.AddSingleton<IPredictionMarketSource>(markets);
+                s.AddSingleton<Tevrin.Engine.Runtime.Tools.IHttpToolTransport>(markets);
                 s.AddSingleton<TimeProvider>(clock);
             }));
         using var fixture = await ProjectApi.EngineFixtureAsync(app, ForecastingPack.PackId);
@@ -171,7 +177,17 @@ public sealed partial class ForecastPackTests
             await fixture.Contributor.Client.PostAsJsonAsync(
                 $"{fixture.Path}/pipeline-runs", new { pipelineId = ForecastingPack.CalibrationPipelineId, approvalMode = "autonomous" }, Ct),
             HttpStatusCode.Created);
+        if (pinnedTo100)
+        {
+            await PinAsync(app, calibration.Id, "forecast-calibration.1.0.0.pipeline.yaml", Calibration100Hash);
+        }
+
         await FixtureLinearApp.DriveAsync(app, fixture.Project.Id);
+
+        if (pinnedTo100)
+        {
+            Assert.Equal(Calibration100Hash, (await RowAsync(app, calibration.Id)).DefinitionHash);
+        }
 
         Assert.Equal(GenericRunStatus.Completed, (await RowAsync(app, calibration.Id)).Status);
         Assert.Equal(S.CalibrationStatsExpected, Assert.Single(await ArtifactsAsync(app, calibration.Id, ForecastingArtifacts.CalibrationStats)).Content);

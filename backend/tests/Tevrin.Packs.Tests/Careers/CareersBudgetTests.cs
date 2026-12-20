@@ -10,6 +10,8 @@ public class CareersBudgetTests
 {
     private const int Headroom = FormulaLimits.MaxCheckRuleSteps / 2;
 
+    private static readonly string PastedText = string.Join(" ", Enumerable.Repeat("We are hiring a platform engineer.", 120));
+
     private static readonly DateTimeOffset Start = new(2027, 1, 10, 9, 0, 0, TimeSpan.Zero);
 
     /// <summary>A master CV of 30 roles of 20 achievements each (with metrics), 60 skills, 10 education and 10
@@ -79,8 +81,8 @@ public class CareersBudgetTests
     [InlineData(false)]
     public void FR382_FR621_the_duplicate_veto_over_2000_other_runs_stays_well_inside_the_budget(bool withUrls)
     {
-        // 2,000 other runs in the 180 days (from_runs lists the newest 1,000), each with its posting and job; one of them,
-        // the newest, is the same posting.
+        // 2,000 other runs in the 180 days (from_runs lists the newest 1,000), each with its posting (with 4,000
+        // characters of pasted text, so the list is several MB) and job; one of them, the newest, is the same posting.
         var others = Enumerable.Range(0, 2000).Select(i =>
         {
             var same = i == 0;
@@ -88,7 +90,7 @@ public class CareersBudgetTests
             var job = same ? CareersSamples.Job : $$"""{ "company": "Company {{i}}", "title": "Engineer" }""";
             return new PriorPosting(
                 Guid.CreateVersion7(), Start.AddMinutes(-(i + 1) * 60), GenericRunStatus.Completed,
-                new JsonObject { ["text"] = "x", ["url"] = url }.ToJsonString(), job);
+                new JsonObject { ["text"] = PastedText, ["url"] = url }.ToJsonString(), job);
         }).ToList();
         var posting = new JsonObject { ["text"] = "x", ["url"] = withUrls ? "https://www.example.com/jobs/1/" : null }.ToJsonString();
         var inputs = new FakeInputs(new() { [CareersArtifacts.JobPosting] = posting, [CareersArtifacts.Job] = CareersSamples.Job });

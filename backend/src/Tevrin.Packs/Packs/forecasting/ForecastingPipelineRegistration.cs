@@ -12,7 +12,8 @@ namespace Tevrin.Packs.Forecasting;
 /// <see cref="IPredictionMarketSource"/>, lives in Tevrin.Infrastructure and the host binds it. Its agent stages run on the generic agent stage job with the generic
 /// hooks. Nothing is external: the pack has no tools and no external handlers, and the desk never bets (D-0.9.0-18).
 /// FR-518 (1.0.0): the market-open veto, the combine computation and the spread rule are the pack's rules, which the engine
-/// runs itself; only the units that stay compiled are bound here.
+/// runs itself; 1.1.0 (FR-621) adds the news grounding check, the calibration stats and the snapshot and price stages (data
+/// sources and computations). Only the daily resolve check stays compiled and is bound here (an FR-622 built-in).
 /// </summary>
 public sealed class ForecastingPipelineRegistration : IPackServices
 {
@@ -21,13 +22,7 @@ public sealed class ForecastingPipelineRegistration : IPackServices
     public void AddServices(IServiceCollection services)
     {
         services.AddScoped<IForecastingInputsSource, ForecastingInputsSource>();
-
-        services.AddPipelineGuard<NewsGroundingGuard>(ForecastingGuardNames.NewsGrounding);
-
-        services.AddPipelineStageHandler<MarketSnapshotHandler>(ForecastingHandlerNames.MarketSnapshot);
-        services.AddPipelineStageHandler<MarketPriceHandler>(ForecastingHandlerNames.MarketPrice);
         services.AddPipelineStageHandler<ResolveHandler>(ForecastingHandlerNames.Resolve);
-        services.AddPipelineStageHandler<CalibrationStatsHandler>(ForecastingHandlerNames.CalibrationStats);
     }
 }
 
@@ -44,5 +39,4 @@ public sealed class ForecastingInputsSource(IEngineDbContext db) : PackInputsSou
         var run = await FindRunAsync(runId, cancellationToken);
         return run is null ? null : (await CurrentAsync(run, artifactKey, cancellationToken))?.Content;
     }
-
 }

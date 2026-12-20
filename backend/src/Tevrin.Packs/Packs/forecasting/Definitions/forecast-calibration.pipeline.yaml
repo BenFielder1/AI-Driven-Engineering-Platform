@@ -3,8 +3,10 @@
 # outcomes (FR-376), and computes calibration_stats (§4.96): Brier means per forecaster, for the desk and the market,
 # the desk's skill against the market, and the desk's predictions in tenths. The calibration writer summarises them.
 # No gates.
+# 1.1.0 (FR-621, version 2): the stats are the calibration-stats computation, which declares its from_runs input; runs
+# pinned to version 1 reach it through the alias from forecasting.calibration-stats (FR-627).
 pipeline: forecast-calibration
-version: 1
+version: 2
 title: Forecast calibration
 triggers:
   - { kind: manual }
@@ -26,9 +28,7 @@ stages:
   - id: stats
     title: Collect the stats
     status: collecting
-    handler: forecasting.calibration-stats
-    inputs:
-      - from_runs: { pipeline: forecast, artifact: consensus, window: 400d, status: completed, with_outcomes: true }
+    compute: calibration-stats
     output: calibration_stats
 
   - id: write

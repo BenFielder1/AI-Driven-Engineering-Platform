@@ -107,7 +107,7 @@ public class MarketsDefinitionTests
         var propose = Stages()["propose"];
         var risk = Assert.Single(propose.Agents);
 
-        Assert.Equal([new StageValidation(MarketsGuardNames.RiskLimits)], propose.Validate);
+        Assert.Equal([new StageValidation(null) { Rule = MarketsRules.RiskLimits }], propose.Validate);
         Assert.Equal(new OnInvalidPolicy(true, 3, InvalidOutcome.Escalate), propose.OnInvalid);
         Assert.Equal([new VetoDefinition(null, MarketsAgents.RiskManager)], propose.Veto);
         Assert.Equal(OnVetoDefinition.EndVetoed, propose.OnVeto);

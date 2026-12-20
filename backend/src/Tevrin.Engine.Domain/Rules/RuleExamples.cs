@@ -103,7 +103,7 @@ internal static class RuleExamples
         // FR-619: fail_when, over the inputs and every response, before the shape.
         if (run.Failure() is { } failure)
         {
-            return ([failure], null);
+            return ([failure.Message], null);
         }
 
         var output = run.Error is null ? run.Output() : null;

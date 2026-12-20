@@ -70,7 +70,7 @@ public class CombineTests
     [Fact]
     public async Task FR414_the_handler_reads_the_list_and_the_price_and_the_guard_warns_without_failing_the_stage()
     {
-        var inputs = new FakeInputs(new() { [ForecastingArtifacts.MarketPrice] = MarketSnapshotRules.PriceJson(S.Market(), S.EndDate) });
+        var inputs = new FakeInputs(new() { [ForecastingArtifacts.MarketPrice] = S.PriceJson(S.Market(), S.EndDate) });
         var context = new StageHandlerContext(Guid.CreateVersion7(), Guid.CreateVersion7(), "combine", FactBag.Empty.With(List(S.ExampleA)));
 
         var done = await ForecastingRuleHarness.Handler(ForecastingRules.Combine, inputs).ExecuteAsync(context, Ct);

@@ -3,12 +3,14 @@
 # scout's job. The run is a duplicate of every other job-application run of the project that isn't cancelled, started in
 # the 180 days before this run's start (inclusive) and before it (an equal start is broken by run id, which is
 # time-ordered), with the same identity; runs that ended vetoed count. allowDuplicate skips the check. One finding per
-# such run, oldest first. Another run's posting or job that isn't a JSON object gives it no identity, as in 0.9.0.
+# such run, oldest first. Another run's posting and job are schema-checked JSON objects when stored (current_only leaves
+# out corrupted ones), so they are read as such without serialising them.
 # FR-619: the other runs come from from_runs with their run ids, starts and statuses, each run's current posting and job
 # (current_only: not rejected, invalidated or corrupted, as 0.9.0's history read them). The 181-day window (placed by
 # completion, or by start while a run is active) holds every run that started in the 180 days before this run's start,
 # since the veto runs on scout, the run's first stage; the start window is applied here, to the timestamp (a key of its
-# date-time and 7 fraction digits). The jobs are indexed by run once (group_by), so the check is linear in the runs.
+# date-time and 7 fraction digits). Each other run is cut to its identity first, and the jobs are indexed by run once
+# (group_by), so the check is linear in the runs and builds no list of whole postings.
 key: duplicate-posting
 type: check
 title: The posting isn't a duplicate
@@ -40,19 +42,17 @@ checks:
                     "t": to_text(job.title) == job.title ? lower(trim(job.title)) : ""}].map(n, n.c == "" && n.t == "" ? null : n.c + "|" + n.t)),
         "start": truncate(run.startedAt, 19) + truncate((contains(run.startedAt, ".") ? split(split(split(run.startedAt, ".")[1], "Z")[0], "+")[0] : "") + "0000000", 7),
         "since": first([add_days(run.startedAt, -180)].map(s, truncate(s, 19) + truncate((contains(s, ".") ? split(split(split(s, ".")[1], "Z")[0], "+")[0] : "") + "0000000", 7))),
-        "jobs": group_by((jobs == null ? [] : jobs).filter(j, starts_with(to_text(j.content), "{") && to_text(j.content) != j.content).map(j, {"r": j.runId, "c": j.content}), "r")
+        "jobs": group_by((jobs == null ? [] : jobs).map(j, {"r": j.runId, "i": j.content != null ? first([{"c": to_text(j.content.company) == j.content.company ? lower(trim(j.content.company)) : "", "t": to_text(j.content.title) == j.content.title ? lower(trim(j.content.title)) : ""}].map(n, n.c == "" && n.t == "" ? null : n.c + "|" + n.t)) : null}), "r")
       }].map(me, me.id == null ? [] : sort_by((postings == null ? [] : postings)
-        .filter(p, p.runId != run.id && starts_with(to_text(p.content), "{") && to_text(p.content) != p.content)
-        .map(p, {"p": p, "k": truncate(p.startedAt, 19) + truncate((contains(p.startedAt, ".") ? split(split(split(p.startedAt, ".")[1], "Z")[0], "+")[0] : "") + "0000000", 7)})
-        .filter(x, x.k >= me.since && (x.k < me.start || (x.k == me.start && x.p.runId < run.id)))
+        .map(p, {"r": p.runId, "s": p.startedAt, "k": truncate(p.startedAt, 19) + truncate((contains(p.startedAt, ".") ? split(split(split(p.startedAt, ".")[1], "Z")[0], "+")[0] : "") + "0000000", 7),
+          "u": p.content != null && to_text(p.content.url) == p.content.url && trim(p.content.url) != "" ? url_identity(p.content.url) : null,
+          "o": p.content != null})
+        .filter(x, x.r != run.id && x.o && x.k >= me.since && (x.k < me.start || (x.k == me.start && x.r < run.id)))
         .map(x, {
-          "runId": x.p.runId,
-          "startedAt": x.p.startedAt,
-          "order": x.k + x.p.runId,
-          "id": to_text(x.p.content.url) == x.p.content.url && trim(x.p.content.url) != "" ? url_identity(x.p.content.url)
-            : !has(me.jobs, x.p.runId) ? null
-            : first([me.jobs[x.p.runId][0].c].map(jc, first([{"c": to_text(jc.company) == jc.company ? lower(trim(jc.company)) : "",
-                "t": to_text(jc.title) == jc.title ? lower(trim(jc.title)) : ""}].map(n, n.c == "" && n.t == "" ? null : n.c + "|" + n.t))))})
+          "runId": x.r,
+          "startedAt": x.s,
+          "order": x.k + x.r,
+          "id": x.u != null ? x.u : !has(me.jobs, x.r) ? null : me.jobs[x.r][0].i})
         .filter(d, d.id == me.id), "order")))
     as: d
     that: "false"

@@ -42,6 +42,9 @@
     <None Include="Careers/Golden/*.md;Studio/Golden/*.md" Link="Golden/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- FR-509, FR-519 (1.0.0): each pack's 0.9.0 definitions, as runs pinned to them stored them, copied to Fixtures/. -->
     <None Include="*/Fixtures/*.yaml" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- FR-621 (1.1.0): the recorded-shape Gamma answers the Polymarket adapter's tests use, which the forecasting data
+         sources are checked against too. -->
+    <None Include="../Tevrin.UnitTests/MarketData/Fixtures/polymarket-*.json" Link="Fixtures/Gamma/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

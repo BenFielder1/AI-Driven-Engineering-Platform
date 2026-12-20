@@ -347,6 +347,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/packs/built-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-622: every official pack's built-ins (the parts still written in C#), each with its pack, name, kind (guard or handler), title, description and the inputs it reads (any signed-in user). A user pack naming one gets DEF_USER_PACK_CODE. */
+        get: operations["ListPackBuiltIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/stack": {
         parameters: {
             query?: never;
@@ -8311,6 +8328,25 @@ export interface components {
             version: number;
         };
         /**
+         * @description FR-622 (1.1.0): an official pack's built-in: its pack, registered name, kind, title, a description of what it
+         *         does, the run's artifacts it reads (`inputs`, artifact keys) and the outside data providers it calls
+         *         (`providers`, e.g. `Polymarket`; empty when it calls none).
+         */
+        PackBuiltInDto: {
+            packId: string;
+            name: string;
+            kind: components["schemas"]["PackBuiltInKindDto"];
+            title: string;
+            description: string;
+            inputs: string[];
+            providers: string[];
+        };
+        /**
+         * @description FR-622 (1.1.0): whether a built-in is a check on a stage (`guard`) or a stage's handler (`handler`).
+         * @enum {unknown}
+         */
+        PackBuiltInKindDto: "guard" | "handler";
+        /**
          * @description FR-462: a component by kind (`agent`, `artifact`, `tool`, `rule`, `flow`,
          *         `pipeline`) and key.
          */
@@ -12882,6 +12918,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleCatalogueDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPackBuiltIns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackBuiltInDto"][];
                 };
             };
             /** @description Unauthorized */

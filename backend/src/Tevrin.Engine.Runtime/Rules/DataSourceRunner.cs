@@ -158,12 +158,12 @@ public sealed partial class DataSourceRunner(
             }
         }
 
-        // FR-619: fail_when, over the inputs and every response, before the shape.
+        // FR-619, FR-620: fail_when, over the inputs and every response, before the shape: the first that holds, as its error.
         if (evaluation.Failure() is { } failure)
         {
-            return rule.FailWhen!.Error == FetchFailure.NotFound
-                ? Ended(DataSourceOutcome.NotFound, rule.ErrorCodes?.NotFound ?? EngineErrorCodes.FetchNotFound, failure)
-                : Ended(DataSourceOutcome.Unavailable, Unavailable(rule), failure);
+            return failure.Error == FetchFailure.NotFound
+                ? Ended(DataSourceOutcome.NotFound, rule.ErrorCodes?.NotFound ?? EngineErrorCodes.FetchNotFound, failure.Message)
+                : Ended(DataSourceOutcome.Unavailable, Unavailable(rule), failure.Message);
         }
 
         if (evaluation.Error is not null)

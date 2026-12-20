@@ -73,12 +73,13 @@ public class ForecastDefinitionTests
         var snapshot = stages["snapshot"];
         var price = stages["price"];
 
-        Assert.Equal((ForecastingHandlerNames.MarketSnapshot, ForecastingArtifacts.Market), (snapshot.Handler, snapshot.Output));
+        // FR-621 (1.1.0): both are computations over a Polymarket data source.
+        Assert.Equal((RuleHandlers.Name(UserPackRuleType.Compute, ForecastingRules.MarketSnapshot), ForecastingArtifacts.Market), (snapshot.Handler, snapshot.Output));
         Assert.Equal([ForecastingArtifacts.ForecastRequest], snapshot.Inputs);
         Assert.Equal<StageRequirement>([new InputRequirement(ForecastingArtifacts.ForecastRequest)], snapshot.Requires);
         Assert.Equal([new VetoDefinition(null, null) { Rule = ForecastingRules.MarketOpen }], snapshot.Veto);
         Assert.Equal(OnVetoDefinition.EndVetoed, snapshot.OnVeto);
-        Assert.Equal((ForecastingHandlerNames.MarketPrice, ForecastingArtifacts.MarketPrice), (price.Handler, price.Output));
+        Assert.Equal((RuleHandlers.Name(UserPackRuleType.Compute, ForecastingRules.MarketPrice), ForecastingArtifacts.MarketPrice), (price.Handler, price.Output));
     }
 
     [Fact]
@@ -88,7 +89,7 @@ public class ForecastDefinitionTests
 
         Assert.Equal((ForecastingAgents.NewsAnalyst, ForecastingPrompts.NewsAnalyst, ForecastingArtifacts.NewsBrief), (news.Agent!.Key, news.Agent.Prompt, news.Output));
         Assert.Equal([ForecastingArtifacts.Market, ForecastingArtifacts.ForecastRequest], news.Inputs);
-        Assert.Equal([new StageValidation(ForecastingGuardNames.NewsGrounding)], news.Validate);
+        Assert.Equal([new StageValidation(null) { Rule = ForecastingRules.NewsGrounding }], news.Validate);
         Assert.Equal(new OnInvalidPolicy(true, 3, InvalidOutcome.Escalate), news.OnInvalid);
     }
 
@@ -155,11 +156,15 @@ public class ForecastDefinitionTests
         var stages = Stages(ForecastingPack.CalibrationPipelineId);
 
         Assert.Equal([TriggerKind.Manual, TriggerKind.Schedule], definition.DeclaredTriggers.Select(t => t.Kind));
-        var runs = Assert.Single(stages["stats"].FromRuns);
+        // FR-621 (1.1.0): the computation declares the from_runs input itself.
+        Assert.Empty(stages["stats"].FromRuns);
+        var runs = Assert.Single(ForecastingRuleHarness.Rule(ForecastingRules.CalibrationStats).Inputs!.Entries).FromRuns!;
         Assert.Equal(
             (ForecastingPack.ForecastPipelineId, ForecastingArtifacts.Consensus, "400d", GenericRunStatus.Completed, true),
             (runs.Pipeline, runs.Artifact, runs.Window, runs.Status, runs.WithOutcomes));
-        Assert.Equal((ForecastingHandlerNames.CalibrationStats, ForecastingArtifacts.CalibrationStats), (stages["stats"].Handler, stages["stats"].Output));
+        Assert.Equal(
+            (RuleHandlers.Name(UserPackRuleType.Compute, ForecastingRules.CalibrationStats), ForecastingArtifacts.CalibrationStats),
+            (stages["stats"].Handler, stages["stats"].Output));
         Assert.Equal((ForecastingAgents.CalibrationWriter, ForecastingArtifacts.CalibrationReport), (stages["write"].Agent!.Key, stages["write"].Output));
         Assert.Equal(ArtifactFormat.Markdown, definition.FindArtifact(ForecastingArtifacts.CalibrationReport)!.Format);
         Assert.All(definition.Stages, s => Assert.Null(s.Gate));

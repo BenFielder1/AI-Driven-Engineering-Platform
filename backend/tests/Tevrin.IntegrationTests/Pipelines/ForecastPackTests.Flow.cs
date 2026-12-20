@@ -49,7 +49,8 @@ public sealed partial class ForecastPackTests
             .Where(j => j.ProjectId == fixture.Project.Id && j.Status == JobStatus.Failed).SingleAsync(Ct));
         // The job fails with the stage error code (its last error starts with it), as other stage errors do.
         Assert.StartsWith(MarketDataErrorCodes.NotFound, job.LastError, StringComparison.Ordinal);
-        Assert.Contains("Polymarket has no market 'no-such-market'.", job.LastError, StringComparison.Ordinal);
+        // FR-621 (1.1.0): the message is the data source's (which request found nothing), the code is kept.
+        Assert.Contains("Data source 'polymarket-market' request 'found' found nothing (HTTP 404).", job.LastError, StringComparison.Ordinal);
         Assert.Empty(await ArtifactsAsync(app, runId, ForecastingArtifacts.Market));
     }
 
@@ -70,7 +71,9 @@ public sealed partial class ForecastPackTests
         var page = await ProjectApi.ReadAsync<PipelineTimelinePageDto>(
             await fixture.Viewer.Client.GetAsync($"/api/pipeline-runs/{runId}/timeline", Ct));
         var snapshot = Assert.Single(page.Items, i => i.Kind == PipelineTimelineKind.StageEntered && i.StageId == "snapshot");
-        Assert.Equal("MARKET_DATA_NOT_FOUND: Polymarket has no market 'no-such-market'.", snapshot.Error);
+        Assert.Equal(
+            "MARKET_DATA_NOT_FOUND: market-snapshot input 'source': Data source 'polymarket-market' request 'found' found nothing (HTTP 404).",
+            snapshot.Error);
         Assert.DoesNotContain(page.Items, i => i.Kind == PipelineTimelineKind.StageEntered && i.StageId != "snapshot");
     }
 

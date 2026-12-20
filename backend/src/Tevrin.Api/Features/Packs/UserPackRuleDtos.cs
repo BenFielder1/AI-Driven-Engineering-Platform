@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Tevrin.Engine.Domain.Packs;
 
 namespace Tevrin.Api.Features.Packs;
@@ -105,3 +106,25 @@ public sealed record RuleCatalogueDto(
 
 /// <summary>FR-467, FR-514: a rule's problem count on the readiness checklist (a failing example is one).</summary>
 public sealed record RuleReadinessDto(string Key, string Title, int Errors);
+
+/// <summary>FR-622 (1.1.0): whether a built-in is a check on a stage (<c>guard</c>) or a stage's handler (<c>handler</c>).</summary>
+public enum PackBuiltInKindDto
+{
+    [JsonStringEnumMemberName("guard")]
+    Guard = 0,
+
+    [JsonStringEnumMemberName("handler")]
+    Handler = 1,
+}
+
+/// <summary>FR-622 (1.1.0): an official pack's built-in: its pack, registered name, kind, title, a description of what it
+/// does, the run's artifacts it reads (<c>inputs</c>, artifact keys) and the outside data providers it calls
+/// (<c>providers</c>, e.g. <c>Polymarket</c>; empty when it calls none).</summary>
+public sealed record PackBuiltInDto(
+    string PackId,
+    string Name,
+    PackBuiltInKindDto Kind,
+    string Title,
+    string Description,
+    IReadOnlyList<string> Inputs,
+    IReadOnlyList<string> Providers);

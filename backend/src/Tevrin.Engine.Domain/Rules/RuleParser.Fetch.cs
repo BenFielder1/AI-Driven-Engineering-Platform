@@ -24,6 +24,7 @@ namespace Tevrin.Engine.Domain.Rules;
 /// <item>FR-619 (1.1.0, §4.130): a request may have its own <c>base</c> (another fixed host, so one data source reaches
 /// several) and a <c>fallback: { path, params?, headers?, not_found?, base? }</c>, sent instead when it answers one of its
 /// <c>not_found</c> statuses; the fallback's response takes the request's name. <c>fail_when: { when, message, error? }</c>
+/// (FR-620: or a list of 1 to 5 of them, checked in order, the first that holds failing the stage)
 /// fails the stage after the requests (over the inputs and responses) with the message, as <c>error: unavailable</c>
 /// (the default) or <c>not_found</c>.</item>
 /// </list>
@@ -33,6 +34,9 @@ public static partial class RuleParser
 {
     /// <summary>FR-516: the most requests one data source makes.</summary>
     public const int MaxRequests = 3;
+
+    /// <summary>FR-620: the most entries a data source's <c>fail_when</c> list has.</summary>
+    public const int MaxFailWhen = 5;
 
     /// <summary>The most headers one request sets.</summary>
     public const int MaxRequestHeaders = 20;
@@ -72,10 +76,10 @@ public static partial class RuleParser
             }
         }
 
-        FetchFailWhen? failWhen = null;
+        List<FetchFailWhen> failWhen = [];
         if (definition.TryGetProperty("fail_when", out var fw) && fw.ValueKind != JsonValueKind.Null)
         {
-            failWhen = ReadFetchFailure(reader, fw, scope);
+            failWhen = ReadFetchFailures(reader, fw, scope);
         }
 
         RuleOutputNode? shape = null;
@@ -103,37 +107,65 @@ public static partial class RuleParser
         };
     }
 
-    /// <summary>FR-619: <c>fail_when: { when, message, error? }</c>.</summary>
-    private static FetchFailWhen? ReadFetchFailure(DefinitionReader reader, JsonElement failure, ScopeNames scope)
+    /// <summary>FR-619, FR-620: <c>fail_when</c>, one <c>{ when, message, error? }</c> or a list of 1 to
+    /// <see cref="MaxFailWhen"/> of them (each problem's path is <c>fail_when[i].…</c>).</summary>
+    private static List<FetchFailWhen> ReadFetchFailures(DefinitionReader reader, JsonElement failures, ScopeNames scope)
+    {
+        if (failures.ValueKind != JsonValueKind.Array)
+        {
+            return ReadFetchFailure(reader, failures, "fail_when", scope) is { } one ? [one] : [];
+        }
+
+        if (failures.GetArrayLength() is 0 or > MaxFailWhen)
+        {
+            reader.Error("fail_when", $"'fail_when' is one {{ when, message, error }} or a list of 1 to {MaxFailWhen} of them.");
+            return [];
+        }
+
+        var list = new List<FetchFailWhen>();
+        var index = 0;
+        foreach (var item in failures.EnumerateArray())
+        {
+            if (ReadFetchFailure(reader, item, string.Create(CultureInfo.InvariantCulture, $"fail_when[{index++}]"), scope) is { } failure)
+            {
+                list.Add(failure);
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>FR-619: one <c>{ when, message, error? }</c> at <paramref name="at"/>.</summary>
+    private static FetchFailWhen? ReadFetchFailure(DefinitionReader reader, JsonElement failure, string at, ScopeNames scope)
     {
         if (failure.ValueKind != JsonValueKind.Object)
         {
-            reader.Error("fail_when", "'fail_when' is a mapping: { when, message, error }.");
+            reader.Error(at, $"'{at}' is a mapping: {{ when, message, error }}.");
             return null;
         }
 
-        reader.UnknownKeys(failure, ["when", "message", "error"], "'fail_when'", "fail_when.");
+        reader.UnknownKeys(failure, ["when", "message", "error"], $"'{at}'", at + ".");
         var when = failure.TryGetProperty("when", out var w) && w.ValueKind != JsonValueKind.Null
-            ? reader.Formula(w, "fail_when.when", scope.Names)
-            : reader.Missing("fail_when.when", "'when' is required: the condition that fails the stage.");
+            ? reader.Formula(w, at + ".when", scope.Names)
+            : reader.Missing(at + ".when", "'when' is required: the condition that fails the stage.");
         MessageTemplate? message = null;
         if (failure.TryGetProperty("message", out var m))
         {
-            message = reader.Message(m, "fail_when.message", scope.Names);
+            message = reader.Message(m, at + ".message", scope.Names);
         }
         else
         {
-            reader.Error("fail_when.message", "'message' is required: the stage error's text.");
+            reader.Error(at + ".message", "'message' is required: the stage error's text.");
         }
 
         var error = FetchFailure.Unavailable;
         if (failure.TryGetProperty("error", out var e) && e.ValueKind != JsonValueKind.Null
             && (e.ValueKind != JsonValueKind.String || !Common.EnumStrings.TryParse(e.GetString(), out error)))
         {
-            reader.Error("fail_when.error", "'error' is unavailable or not_found.");
+            reader.Error(at + ".error", "'error' is unavailable or not_found.");
         }
 
-        return when is null || message is null ? null : new FetchFailWhen(when, message, error);
+        return when is null || message is null ? null : new FetchFailWhen(when, message, error) { At = at };
     }
 
     private static FetchBase? ReadBase(DefinitionReader reader, JsonElement definition, string path, RuleOrigin origin, List<RuleDiagnostic> errors)

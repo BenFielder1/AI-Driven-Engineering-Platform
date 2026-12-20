@@ -30,6 +30,10 @@
     <None Include="../Tevrin.Packs.Tests/Studio/Fixtures/content-studio.0.9.0.pipeline.yaml" Link="Pipelines/Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- FR-519 (1.0.0): the 0.9.0 forecast definition a forecast run is pinned to. -->
     <None Include="../Tevrin.Packs.Tests/Forecasting/Fixtures/forecast.0.9.0.pipeline.yaml" Link="Pipelines/Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- FR-627 (1.1.0): the 1.0.0 forecast definition a forecast run is pinned to. -->
+    <None Include="../Tevrin.Packs.Tests/Forecasting/Fixtures/forecast.1.0.0.pipeline.yaml" Link="Pipelines/Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- FR-627 (1.1.0): the 1.0.0 forecast-calibration definition a calibration run is pinned to. -->
+    <None Include="../Tevrin.Packs.Tests/Forecasting/Fixtures/forecast-calibration.1.0.0.pipeline.yaml" Link="Pipelines/Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- FR-519 (1.0.0): the 0.9.0 market-research definition a market research run is pinned to. -->
     <None Include="../Tevrin.Packs.Tests/Markets/Fixtures/market-research.0.9.0.pipeline.yaml" Link="Pipelines/Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- FR-331, FR-332: the engine-controlled fixture-linear pipeline, shared with the engine tests (FR-352: and fixture-cv). -->

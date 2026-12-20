@@ -1,0 +1,141 @@
+# FR-411, 0.9.0 §4.93 (1.1.0 FR-621: converted from forecasting.market-snapshot, which aliases it): the market artifact,
+# from what polymarket-market read (no price). A market gives { slug, question, rules (its description), endDate,
+# outcomes, closed, resolution }, plus eventSlug when an event/<e>/<m> URL named it. An event with one market gives that
+# market with eventSlug and eventMarkets 1; an event with several gives the event itself (its title, description, end and
+# closed, no outcomes, no resolution) with eventSlug and eventMarkets, so the market-open veto ends the run (O2).
+# Gamma sends outcomes and outcomePrices as JSON-encoded arrays ("[\"Yes\", \"No\"]") or arrays, and numbers as numbers or
+# text. endDate (else endDateIso) is written in UTC to the second (a date alone is its midnight, an offset is moved to
+# UTC). A closed market's resolution comes from its settled prices: Yes 1 / No 0 is yes, 0 / 1 no, 0.5 / 0.5 void,
+# anything else (or a UMA status other than resolved) null. An answer that can't be read fails the data source first
+# (MARKET_DATA_UNAVAILABLE); the checks here only guard the shape.
+key: market-snapshot
+type: compute
+title: Read the market
+inputs:
+  request: { artifact: forecast_request, optional: true }
+  source: { fetch: polymarket-market }
+let:
+  r: 'request == null || !(request.market >= "") ? "" : trim(request.market)'
+  found: source.found
+  # The answer when it is an object (0.9.0: anything else can't be read).
+  fo: >-
+    first([found].filter(f, f != null && !(f >= "") && !(f <= 0 || f > 0) && f != true && f != false
+    && size(flatten([f])) == 1 && flatten([f])[0] == f))
+  # A bare slug's answer is the event's when it has markets, or none of a market's question, outcomes and outcomePrices.
+  is_event: >-
+    matches(r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+event/+[a-z0-9][a-z0-9-]{0,199}/*([?#].*)?$")
+    || matches(r, "^[a-z0-9][a-z0-9-]{0,199}$") && fo != null
+    && ("markets" in fo || !("question" in fo) && !("outcomes" in fo) && !("outcomePrices" in fo))
+  fm: found.markets
+  markets: >-
+    is_event && fm != null && !(fm >= "") && !(fm <= 0 || fm > 0) && fm != true && fm != false
+    && (size(fm) == 0 || flatten([fm])[0] != fm) ? fm : []
+  n: size(markets)
+  whole: is_event && n > 1
+  m: 'is_event ? (n == 1 ? markets[0] : null) : found'
+  m_obj: >-
+    m != null && !(m >= "") && !(m <= 0 || m > 0) && m != true && m != false && size(flatten([m])) == 1 && flatten([m])[0] == m
+  o: 'whole ? found : m'
+  event_slug: >-
+    is_event ? (found.slug >= "" ? found.slug : null)
+    : matches(r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+event/+[a-z0-9][a-z0-9-]{0,199}/+[a-z0-9][a-z0-9-]{0,199}/*([?#].*)?$")
+    ? first([split(split(split(r, "#")[0], "?")[0], "/").filter(s, s != "")].map(p, p[size(p) - 2])) : null
+  oc_raw: 'whole ? [] : m.outcomes >= "" ? parse_json(m.outcomes) : m.outcomes == null ? [] : m.outcomes'
+  oc_list: >-
+    oc_raw != null && !(oc_raw >= "") && !(oc_raw <= 0 || oc_raw > 0) && oc_raw != true && oc_raw != false
+    && !(size(flatten([oc_raw])) == 1 && flatten([oc_raw])[0] == oc_raw)
+  outcomes: 'oc_list ? oc_raw.map(x, x >= "" ? x : to_text(x)) : null'
+  pc_raw: 'whole ? [] : m.outcomePrices >= "" ? parse_json(m.outcomePrices) : m.outcomePrices == null ? [] : m.outcomePrices'
+  pc_list: >-
+    pc_raw != null && !(pc_raw >= "") && !(pc_raw <= 0 || pc_raw > 0) && pc_raw != true && pc_raw != false
+    && !(size(flatten([pc_raw])) == 1 && flatten([pc_raw])[0] == pc_raw)
+  prices: >-
+    pc_list ? pc_raw.map(x, first([x >= "" ? parse_json(trim(x)) : x].map(v, v <= 0 || v > 0 ? v : null))) : null
+  pairs: >-
+    outcomes == null || prices == null ? [] : range(min([size(outcomes), size(prices)])).map(i, {"o": outcomes[i], "p": prices[i]})
+  yes: first(pairs.filter(x, x.o == "Yes").map(x, x.p))
+  no: first(pairs.filter(x, x.o == "No").map(x, x.p))
+  closed: o.closed == true
+  settled: '!(m.umaResolutionStatus >= "") || equals_ignore_case(m.umaResolutionStatus, "resolved")'
+  resolution: >-
+    whole || !closed || !settled ? null
+    : yes == 1 && no == 0 ? "yes" : yes == 0 && no == 1 ? "no" : yes == 0.5 && no == 0.5 ? "void" : null
+  # The end date in UTC to the second, as 0.9.0 wrote it: endDate, else endDateIso (an event's endDate), the first that is
+  # an ISO 8601 date or date-time. A date alone is its midnight; a date-time without an offset is UTC; one with an offset is
+  # moved to UTC (add_days(x, 0) writes it as yyyy-MM-ddTHH:mm:ss[.f]+hh:mm, which is then read field by field).
+  end_raw: 'first((whole ? [found.endDate] : [m.endDate, m.endDateIso]).filter(x, x >= "" && date(x) != null))'
+  end_day: 'end_raw != null && matches(trim(end_raw), "^[0-9]{4}-[0-9]{2}-[0-9]{2}$")'
+  end_at: 'end_raw == null || end_day ? null : add_days(end_raw, 0)'
+  end_t: 'end_at == null ? [] : split(split(end_at, "T")[1], ":")'
+  end_neg: 'size(end_t) == 4 && contains(end_t[2], "-")'
+  end_s: 'size(end_t) == 4 ? split(end_t[2], end_neg ? "-" : "+") : []'
+  end_min: >-
+    size(end_s) == 2 ? (parse_json("1" + end_t[0]) - 100) * 60 + parse_json("1" + end_t[1]) - 100
+    - (end_neg ? -1 : 1) * ((parse_json("1" + end_s[1]) - 100) * 60 + parse_json("1" + end_t[3]) - 100) : null
+  end_shift: 'end_min == null ? 0 : end_min < 0 ? -1 : end_min >= 1440 ? 1 : 0'
+  end_utc: 'end_min == null ? null : end_min - end_shift * 1440'
+  end_h: 'end_utc == null ? null : floor(end_utc / 60)'
+  end_m: 'end_utc == null ? null : end_utc - end_h * 60'
+  end: >-
+    end_raw == null ? null : end_day ? trim(end_raw) + "T00:00:00Z"
+    : end_utc == null ? null
+    : add_days(truncate(end_at, 10), end_shift) + "T" + (end_h < 10 ? "0" : "") + to_text(end_h) + ":"
+      + (end_m < 10 ? "0" : "") + to_text(end_m) + ":" + truncate(end_s[0], 2) + "Z"
+  question: 'whole ? (found.title >= "" ? found.title : "") : (m.question >= "" ? m.question : "")'
+  rules_text: 'whole ? (found.description >= "" ? found.description : "") : (m.description >= "" ? m.description : "")'
+  # 0.9.0's order of checks. polymarket-market fails these first, with MARKET_DATA_UNAVAILABLE; they only guard the shape.
+  problem: >-
+    fo == null ? (is_event ? "the event isn't a JSON object." : "the market isn't a JSON object.")
+    : is_event && !(found.slug >= "") ? "the event has no slug."
+    : !whole && !m_obj ? "the market isn't a JSON object."
+    : !whole && !(m.slug >= "") ? "the market has no slug."
+    : outcomes == null ? "the market's outcomes isn't a JSON array."
+    : prices == null ? "the market's outcomePrices isn't a JSON array."
+    : null
+fail_when:
+  when: problem != null
+  message: "Polymarket's answer couldn't be read: {problem}"
+output:
+  format: compact
+  value: >-
+    whole ? {"slug": o.slug, "question": question, "rules": rules_text, "endDate": end, "outcomes": [], "closed": closed,
+      "resolution": null, "eventSlug": o.slug, "eventMarkets": n}
+    : is_event ? {"slug": o.slug, "question": question, "rules": rules_text, "endDate": end, "outcomes": outcomes,
+      "closed": closed, "resolution": resolution, "eventSlug": event_slug, "eventMarkets": 1}
+    : event_slug != null ? {"slug": o.slug, "question": question, "rules": rules_text, "endDate": end, "outcomes": outcomes,
+      "closed": closed, "resolution": resolution, "eventSlug": event_slug}
+    : {"slug": o.slug, "question": question, "rules": rules_text, "endDate": end, "outcomes": outcomes, "closed": closed,
+      "resolution": resolution}
+examples:
+  - name: an open binary market, outcomes and prices as Gamma's encoded arrays
+    inputs:
+      request: { market: will-it-rain }
+      source:
+        found: { slug: will-it-rain, question: "Will it rain?", description: "Resolves Yes on rain.", endDate: "2031-06-30T12:00:00.000Z",
+          outcomes: "[\"Yes\", \"No\"]", outcomePrices: "[\"0.48\", \"0.52\"]", closed: false, umaResolutionStatus: null }
+    output: { slug: will-it-rain, question: "Will it rain?", rules: "Resolves Yes on rain.", endDate: "2031-06-30T12:00:00Z",
+      outcomes: ["Yes", "No"], closed: false, resolution: null }
+  - name: a closed market settled No, found by its event URL
+    inputs:
+      request: { market: "https://polymarket.com/event/weather/will-it-rain" }
+      source:
+        found: { slug: will-it-rain, question: q, description: d, endDateIso: "2031-06-30", outcomes: ["Yes", "No"],
+          outcomePrices: ["0", "1"], closed: true, umaResolutionStatus: resolved }
+    output: { slug: will-it-rain, question: q, rules: d, endDate: "2031-06-30T00:00:00Z", outcomes: ["Yes", "No"], closed: true,
+      resolution: "no", eventSlug: weather }
+  - name: an event with several markets is the event itself
+    inputs:
+      request: { market: weather }
+      source:
+        found: { slug: weather, title: "London weather", description: d, endDate: "2031-06-30T12:00:00Z", closed: false,
+          markets: [ { slug: a }, { slug: b } ] }
+    output: { slug: weather, question: "London weather", rules: d, endDate: "2031-06-30T12:00:00Z", outcomes: [], closed: false,
+      resolution: null, eventSlug: weather, eventMarkets: 2 }
+  - name: an end date with an offset is written in UTC
+    inputs:
+      request: { market: will-it-rain }
+      source:
+        found: { slug: will-it-rain, question: q, description: d, endDate: "2031-07-01T02:30:15.5+05:00",
+          outcomes: ["Yes", "No"], outcomePrices: ["0.5", "0.5"], closed: false }
+    output: { slug: will-it-rain, question: q, rules: d, endDate: "2031-06-30T21:30:15Z", outcomes: ["Yes", "No"], closed: false,
+      resolution: null }

@@ -108,11 +108,12 @@ public static class MarketsGuardNames
     /// <summary>§4.98 C1–C3: validates <c>scan</c>, the cases and the rebuttals.</summary>
     public const string CaseGrounding = "markets.case-grounding";
 
-    /// <summary>§4.99 K1–K5: validates <c>proposal</c>.</summary>
+    /// <summary>§4.99 K1–K5: 0.9.0's and 1.0.0's check of <c>proposal</c>; an alias of <see cref="MarketsRules.RiskLimits"/>
+    /// (1.1.0).</summary>
     public const string RiskLimits = "markets.risk-limits";
 
     /// <summary>The guards the pack registers (compiled).</summary>
-    public static IReadOnlyList<string> All { get; } = [CaseGrounding, RiskLimits];
+    public static IReadOnlyList<string> All { get; } = [CaseGrounding];
 }
 
 /// <summary>FR-422, FR-425, FR-426: the stage handler names. None is external: nothing is traded (FR-425). FR-518 (1.0.0):

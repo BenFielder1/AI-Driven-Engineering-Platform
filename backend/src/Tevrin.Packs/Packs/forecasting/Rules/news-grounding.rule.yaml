@@ -1,0 +1,112 @@
+# FR-412, 0.9.0 §4.95 N1–N3 (1.1.0 FR-621: converted from forecasting.news-grounding, which aliases it): validates the
+# news analyst's news_brief (the stage output) against the run's forecast_request. With no news items, facts must be
+# empty (N1 alone). Otherwise, for each fact: N1, it cites a news item of the request (the first with that id); else N2,
+# its normalised quote (10–500 characters) is in that item's normalised text; N3, every number in its claim is among
+# its quote's numbers, each value once, named by its digits as written ("1,200"). A fact is named by its id, or
+# facts[<i>] when the id is blank. An id, claim, newsId or quote is a non-blank string (as 0.9.0 read them).
+# The brief is a JSON object when it is none of null, text, a number, true, false or a list (a list wraps in [brief] as its
+# own items; a map, as one item that isn't null and has no [0]): tested without writing the brief out as text, which a
+# brief at the schema's size (60 facts of 2,000-character claims and quotes) would make longer than a formula may build.
+key: news-grounding
+type: check
+title: News facts are grounded in the pasted news
+inputs:
+  brief: output
+  request: { artifact: forecast_request, optional: true }
+  request_error: { parse_error: forecast_request }
+checks:
+  - kind: require
+    that: brief != null
+    message: "forecasting.news-grounding: there is no news_brief to check."
+  - kind: require
+    when: brief != null
+    that: request != null
+    message: "forecasting.news-grounding: the run has no forecast_request."
+  - kind: require
+    when: brief != null && request != null
+    that: request_error == null
+    message: "forecasting.news-grounding: {request_error}"
+  - kind: require
+    when: brief != null && request != null && request_error == null
+    that: >-
+      !(brief >= "") && !(brief <= 0 || brief > 0) && brief != true && brief != false
+      && size(flatten([brief])) == 1 && flatten([brief])[0] != null && brief[0] == null
+    message: "forecasting.news-grounding: news_brief is not a JSON object."
+  - id: N1
+    kind: each
+    when: >-
+      brief != null && request != null && request_error == null && !(brief >= "") && !(brief <= 0 || brief > 0) && brief != true
+      && brief != false && size(flatten([brief])) == 1 && flatten([brief])[0] != null && brief[0] == null
+    over: >-
+      first([{"news": (request.news == null ? [] : request.news), "facts": (brief.facts == null ? [] : brief.facts)}].map(x,
+        size(x.news) == 0 ? (size(x.facts) > 0 ? ["the request has no news items, so facts must be empty; there are " + to_text(size(x.facts))] : [])
+        : first([group_by(x.news.map(n, {"k": n.id >= "" && trim(n.id) != "" ? n.id : "", "t": n.text >= "" && trim(n.text) != "" ? n.text : ""}), "k")].map(g,
+          flatten(range(size(x.facts)).map(k, first([{
+            "n": x.facts[k].id >= "" && trim(x.facts[k].id) != "" ? x.facts[k].id : "facts[" + to_text(k) + "]",
+            "nid": x.facts[k].newsId >= "" && trim(x.facts[k].newsId) != "" ? x.facts[k].newsId : "",
+            "q": normalise(x.facts[k].quote >= "" && trim(x.facts[k].quote) != "" ? x.facts[k].quote : "")
+          }].map(f, !has(g, f.nid) ? [f.n + " cites news item \"" + f.nid + "\", which isn't in the request"] : []))))))))
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: N2
+    kind: each
+    when: >-
+      brief != null && request != null && request_error == null && !(brief >= "") && !(brief <= 0 || brief > 0) && brief != true
+      && brief != false && size(flatten([brief])) == 1 && flatten([brief])[0] != null && brief[0] == null
+    over: >-
+      first([{"news": (request.news == null ? [] : request.news), "facts": (brief.facts == null ? [] : brief.facts)}].map(x,
+        size(x.news) == 0 ? []
+        : first([group_by(x.news.map(n, {"k": n.id >= "" && trim(n.id) != "" ? n.id : "", "t": n.text >= "" && trim(n.text) != "" ? n.text : ""}), "k")].map(g,
+          flatten(range(size(x.facts)).map(k, first([{
+            "n": x.facts[k].id >= "" && trim(x.facts[k].id) != "" ? x.facts[k].id : "facts[" + to_text(k) + "]",
+            "nid": x.facts[k].newsId >= "" && trim(x.facts[k].newsId) != "" ? x.facts[k].newsId : "",
+            "q": normalise(x.facts[k].quote >= "" && trim(x.facts[k].quote) != "" ? x.facts[k].quote : "")
+          }].map(f, !has(g, f.nid) ? []
+            : length(f.q) < 10 || length(f.q) > 500 ? [f.n + "'s quote is " + to_text(length(f.q)) + " characters; quote 10–500"]
+            : contains(normalise(g[f.nid][0].t), f.q) ? []
+            : [f.n + "'s quote isn't in news item " + f.nid]))))))))
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: N3
+    kind: numbers_grounded
+    when: >-
+      brief != null && request != null && request_error == null && !(brief >= "") && !(brief <= 0 || brief > 0) && brief != true
+      && brief != false && size(flatten([brief])) == 1 && flatten([brief])[0] != null && brief[0] == null
+      && size(request.news == null ? [] : request.news) > 0
+    over: >-
+      first([(brief.facts == null ? [] : brief.facts)].map(fs, range(size(fs)).map(k, {
+        "n": fs[k].id >= "" && trim(fs[k].id) != "" ? fs[k].id : "facts[" + to_text(k) + "]",
+        "c": fs[k].claim >= "" ? fs[k].claim : "",
+        "q": fs[k].quote >= "" ? fs[k].quote : ""})))
+    as: x
+    text: x.c
+    sources: x.q
+    message: "{x.n} states \"{value}\", which isn't in its quote"
+examples:
+  - name: a grounded fact passes
+    inputs:
+      brief: { facts: [ { id: f1, claim: "Rain is 70 percent likely", newsId: n1, quote: "chance of rain in London on Friday at 70%" } ] }
+      request: { market: m, news: [ { id: n1, text: "Forecasters put the chance of rain in London on Friday at 70%." } ] }
+      request_error: null
+    findings: []
+  - name: an unknown item, a quote not in the item and a number not in the quote
+    inputs:
+      brief:
+        facts:
+          - { id: f1, claim: "Rain", newsId: n9, quote: "chance of rain in London" }
+          - { id: f2, claim: "It rose to 75%", newsId: n1, quote: "chance of a downpour on Friday at 70%" }
+      request: { market: m, news: [ { id: n1, text: "Forecasters put the chance of rain in London on Friday at 70%." } ] }
+      request_error: null
+    findings:
+      - "N1: f1 cites news item \"n9\", which isn't in the request"
+      - "N2: f2's quote isn't in news item n1"
+      - "N3: f2 states \"75\", which isn't in its quote"
+  - name: no news items and some facts
+    inputs:
+      brief: { facts: [ { id: f1, claim: "Rain", newsId: n1, quote: "chance of rain in London" } ] }
+      request: { market: m, news: [] }
+      request_error: null
+    findings:
+      - "N1: the request has no news items, so facts must be empty; there are 1"

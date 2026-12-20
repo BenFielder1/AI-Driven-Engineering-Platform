@@ -183,7 +183,7 @@ internal static class RulesReferenceDoc
 
         - A request may have its own `base`, another fixed host, so one data source can reach several hosts.
         - A request may have a `fallback: { path, params?, headers?, not_found?, base? }`, sent instead when the request answers one of its `not_found` statuses; the fallback's response takes the request's name, and a fallback without a `base` goes where the request goes. Only the fallback's own `not_found` then means "not found".
-        - `fail_when: { when, message, error? }` is checked after the requests, over the inputs and every response: when `when` is true the stage fails with the message, as `FETCH_UNAVAILABLE` (`error: unavailable`, the default) or `FETCH_NOT_FOUND` (`error: not_found`).
+        - `fail_when: { when, message, error? }` is checked after the requests, over the inputs and every response: when `when` is true the stage fails with the message, as `FETCH_UNAVAILABLE` (`error: unavailable`, the default) or `FETCH_NOT_FOUND` (`error: not_found`). `fail_when` may also be a list of 1 to 5 of them, checked in order: the first whose `when` is true fails the stage, with its own message and error.
 
         ```yaml
         requests:

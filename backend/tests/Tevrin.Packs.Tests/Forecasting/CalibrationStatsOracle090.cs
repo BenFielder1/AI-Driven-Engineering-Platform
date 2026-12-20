@@ -1,10 +1,12 @@
 using System.Text.Json;
 using Tevrin.Engine.Domain.Pipelines;
 
-namespace Tevrin.Packs.Forecasting;
+namespace Tevrin.Packs.Forecasting.Tests;
+
+// FR-621 (1.1.0): 0.9.0's calibration stats, kept as the oracle the calibration-stats rule is compared with.
 
 /// <summary>§4.96: a group's count and mean Brier score (<c>null</c> when it's empty).</summary>
-public sealed record BrierMean(int N, decimal? MeanBrier, decimal Sum)
+internal sealed record BrierMean(int N, decimal? MeanBrier, decimal Sum)
 {
     public static BrierMean Of(IEnumerable<decimal> scores)
     {
@@ -20,10 +22,10 @@ public sealed record BrierMean(int N, decimal? MeanBrier, decimal Sum)
 }
 
 /// <summary>§4.96: one tenth of the desk's predictions, <c>[From, From + 0.1)</c> (the last includes 1.0).</summary>
-public sealed record CalibrationBucket(decimal From, int N, decimal MeanPrediction, decimal HitRate);
+internal sealed record CalibrationBucket(decimal From, int N, decimal MeanPrediction, decimal HitRate);
 
 /// <summary>§4.96: <c>calibration_stats</c>.</summary>
-public sealed record CalibrationStats(
+internal sealed record CalibrationStats(
     int Resolved,
     int Unresolved,
     IReadOnlyList<(string Agent, BrierMean Mean)> Forecasters,
@@ -32,7 +34,7 @@ public sealed record CalibrationStats(
     decimal? Skill,
     IReadOnlyList<CalibrationBucket> Buckets)
 {
-    public string ToJson() => MarketSnapshotRules.Write(w =>
+    public string ToJson() => Write(w =>
     {
         w.WriteNumber("resolved", Resolved);
         w.WriteNumber("unresolved", Unresolved);
@@ -69,6 +71,19 @@ public sealed record CalibrationStats(
         w.WriteEndArray();
     });
 
+    private static string Write(Action<Utf8JsonWriter> body)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        {
+            writer.WriteStartObject();
+            body(writer);
+            writer.WriteEndObject();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+    }
+
     private static void WriteMean(Utf8JsonWriter w, string name, BrierMean mean)
     {
         w.WriteStartObject(name);
@@ -92,7 +107,7 @@ public sealed record CalibrationStats(
 /// 1 − desk mean ÷ market mean from the unrounded means, to 3 places (<c>null</c> when either n is 0 or the market mean
 /// is 0); the buckets hold the desk's predictions in tenths, leaving empty ones out.
 /// </summary>
-public static class CalibrationStatsRules
+internal static class CalibrationStatsRules
 {
     public const int Places = 4;
 
@@ -144,25 +159,5 @@ public static class CalibrationStatsRules
         }
 
         return ForecastingAgents.Forecasters.Count;
-    }
-}
-
-/// <summary>
-/// FR-416: <c>forecasting.calibration-stats</c>. It reads the stage's <c>from_runs</c> list of completed <c>forecast</c>
-/// runs' <c>consensus</c> with their current declared outcomes (a <see cref="RunsInputFact"/>), and completes with
-/// <c>calibration_stats</c>.
-/// </summary>
-public sealed class CalibrationStatsHandler : IStageHandler
-{
-    public Task<StageHandlerResult> ExecuteAsync(StageHandlerContext context, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        if (context.Facts.Get<RunsInputFact>()?.For(ForecastingPack.ForecastPipelineId, ForecastingArtifacts.Consensus) is not { } list)
-        {
-            return Task.FromResult(ForecastingResults.Failed("forecasting.calibration-stats: the stage has no consensus list."));
-        }
-
-        var runs = list.Items.Select(i => i.Outcomes ?? []).ToList();
-        return Task.FromResult(ForecastingResults.Completed(CalibrationStatsRules.Compute(runs).ToJson()));
     }
 }
