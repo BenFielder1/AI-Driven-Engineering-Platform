@@ -110,79 +110,39 @@ public sealed partial class DataSourceRunner(
 
         var values = await secrets.Lookup(rule.SecretNames, cancellationToken);
         secretValues.AddRange(values.Values.Select(v => v.Value).Where(v => v.Length > 0));
-        if (rule.Base.Secret is { } baseSecret && !values.ContainsKey(baseSecret))
-        {
-            return SecretMissing(rule, secrets, Ended, $"Data source '{rule.Key}': the secret '{baseSecret}' has no value.");
-        }
-
-        var baseUrl = rule.Base.Secret is { } name ? values[name].Value : rule.Base.Url!;
-        if (BaseProblem(baseUrl) is { } baseProblem)
-        {
-            // Only a secret base can be unusable: a fixed one was checked when the rule was saved.
-            return baseProblem.Blocked
-                ? Ended(DataSourceOutcome.Blocked, EngineErrorCodes.ToolCallBlocked, $"Data source '{rule.Key}': {baseProblem.Message}")
-                : Ended(DataSourceOutcome.Unavailable, Unavailable(rule), $"Data source '{rule.Key}': {baseProblem.Message}");
-        }
-
         for (var i = 0; i < rule.Requests.Count; i++)
         {
             var request = rule.Requests[i];
-            if (evaluation.Plan(i, baseUrl) is not { } plan)
+            var sent = await SendRequestAsync(rule, request, evaluation.Plan, i, values, secrets, calls, Ended, cancellationToken);
+            if (sent.Ended is { } ended)
+            {
+                return ended;
+            }
+
+            if (sent.Evaluation)
             {
                 return FormulaFailed();
             }
 
-            if (plan.Url.Length > HttpToolRules.MaxUrlLength)
+            var response = sent.Response!;
+            if (sent.NotFound && request.Fallback is { } fallback)
             {
-                return Ended(DataSourceOutcome.Refused, EngineErrorCodes.Validation,
-                    $"Data source '{rule.Key}' request '{request.Name}': the filled URL is {plan.Url.Length} characters; at most {HttpToolRules.MaxUrlLength} are allowed.");
+                // FR-619: the request answered "not found": its fallback is sent instead, and its answer takes the name.
+                var again = await SendRequestAsync(rule, fallback, evaluation.PlanFallback, i, values, secrets, calls, Ended, cancellationToken);
+                if (again.Ended is { } stopped)
+                {
+                    return stopped;
+                }
+
+                if (again.Evaluation)
+                {
+                    return FormulaFailed();
+                }
+
+                (response, sent) = (again.Response!, again);
             }
 
-            var (url, problem) = HttpToolRules.ParseUrl(plan.Url);
-            if (url is null || !Uri.TryCreate(plan.Url, UriKind.Absolute, out var absolute) || absolute.Port != HttpToolRules.HttpsPort)
-            {
-                return Ended(DataSourceOutcome.Refused, EngineErrorCodes.Validation,
-                    $"Data source '{rule.Key}' request '{request.Name}': the filled URL isn't valid ({problem ?? "not an https URL"}).");
-            }
-
-            var host = url.Host.Trim('[', ']');
-            var names = request.Headers.Select(h => h.Secret).Append(rule.Base.Secret).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-            var refusal = secrets.ConfirmHosts
-                ? PackSecretHosts.Refusal(names, host, values)
-                : names.FirstOrDefault(n => !values.ContainsKey(n)) is { } unset ? $"The secret '{unset}' has no value." : null;
-            if (refusal is not null)
-            {
-                LogSecretRefused(logger, rule.Key, request.Name, host);
-                return SecretMissing(rule, secrets, Ended, $"Data source '{rule.Key}' request '{request.Name}': {refusal}");
-            }
-
-            var call = new HttpToolCallDetail("GET", HttpToolResults.Redact(absolute.AbsoluteUri, secretValues), RecordedHeaders(request.Headers))
-            {
-                SecretSources = PackSecretSources.Of(names, values), // FR-524: whose values, never the values
-            };
-            var (addresses, blockedReason, unreachable) = await HttpAddressCheck.CheckAsync(resolver, options.Value, time, host, url.LiteralAddress, cancellationToken);
-            if (blockedReason is not null)
-            {
-                LogBlocked(logger, rule.Key, request.Name, host);
-                calls.Add(call with { ErrorCode = EngineErrorCodes.ToolCallBlocked });
-                return Ended(DataSourceOutcome.Blocked, EngineErrorCodes.ToolCallBlocked, $"Data source '{rule.Key}' request '{request.Name}': {blockedReason}");
-            }
-
-            if (addresses is null)
-            {
-                calls.Add(call with { ErrorCode = HttpToolResults.Unreachable });
-                return Ended(DataSourceOutcome.Unavailable, Unavailable(rule), $"Data source '{rule.Key}' request '{request.Name}': {unreachable}");
-            }
-
-            var headers = request.Headers.ToDictionary(h => h.Name, h => h.Secret is { } s ? values[s].Value : h.Text!, StringComparer.OrdinalIgnoreCase);
-            var (response, attempts, failure) = await SendAsync(rule.Key, request.Name, host, absolute, headers, addresses, cancellationToken);
-            calls.Add(call with { Status = response?.Status, Attempts = attempts, ErrorCode = failure is null ? null : HttpToolResults.Unreachable });
-            if (response is null)
-            {
-                return Ended(DataSourceOutcome.Unavailable, Unavailable(rule), $"Data source '{rule.Key}' request '{request.Name}': {failure}");
-            }
-
-            if (plan.NotFound.Contains(response.Status))
+            if (sent.NotFound)
             {
                 return Ended(DataSourceOutcome.NotFound, rule.ErrorCodes?.NotFound ?? EngineErrorCodes.FetchNotFound,
                     $"Data source '{rule.Key}' request '{request.Name}' found nothing (HTTP {response.Status}).");
@@ -198,8 +158,116 @@ public sealed partial class DataSourceRunner(
             }
         }
 
+        // FR-619: fail_when, over the inputs and every response, before the shape.
+        if (evaluation.Failure() is { } failure)
+        {
+            return rule.FailWhen!.Error == FetchFailure.NotFound
+                ? Ended(DataSourceOutcome.NotFound, rule.ErrorCodes?.NotFound ?? EngineErrorCodes.FetchNotFound, failure)
+                : Ended(DataSourceOutcome.Unavailable, Unavailable(rule), failure);
+        }
+
+        if (evaluation.Error is not null)
+        {
+            return FormulaFailed();
+        }
+
         var output = evaluation.Output();
         return output is null ? FormulaFailed() : Ended(DataSourceOutcome.Completed, null, string.Empty, output);
+    }
+
+    /// <summary>How one request (or its fallback) went: the run ended (<see cref="Ended"/>), a formula failed
+    /// (<see cref="Evaluation"/>), or it answered (<see cref="Response"/>, <see cref="NotFound"/> when the status is one it
+    /// lists as "not found").</summary>
+    private sealed record Sent(DataSourceResult? Ended, bool Evaluation, HttpToolResponse? Response, bool NotFound);
+
+    /// <summary>
+    /// FR-516, FR-619: plans and sends one request to its own base (or the data source's): the base resolved (a secret's
+    /// value) and checked, the filled URL checked, the secrets it names confirmed for its host, the host checked before
+    /// connecting; then sent, recorded in <paramref name="calls"/>.
+    /// </summary>
+    private async Task<Sent> SendRequestAsync(
+        FetchRule rule,
+        FetchRequest request,
+        Func<int, string, FetchRequestPlan?> plan,
+        int index,
+        IReadOnlyDictionary<string, PackSecretValue> values,
+        DataSourceSecrets secrets,
+        List<HttpToolCallDetail> calls,
+        Func<DataSourceOutcome, string?, string, string?, DataSourceResult> ended,
+        CancellationToken cancellationToken)
+    {
+        var fetchBase = rule.BaseOf(request);
+        if (fetchBase.Secret is { } baseSecret && !values.ContainsKey(baseSecret))
+        {
+            return new Sent(SecretMissing(rule, secrets, ended, $"Data source '{rule.Key}': the secret '{baseSecret}' has no value."), false, null, false);
+        }
+
+        var baseUrl = fetchBase.Secret is { } name ? values[name].Value : fetchBase.Url!;
+        if (BaseProblem(baseUrl) is { } baseProblem)
+        {
+            // Only a secret base can be unusable: a fixed one was checked when the rule was saved.
+            return new Sent(baseProblem.Blocked
+                ? ended(DataSourceOutcome.Blocked, EngineErrorCodes.ToolCallBlocked, $"Data source '{rule.Key}': {baseProblem.Message}", null)
+                : ended(DataSourceOutcome.Unavailable, Unavailable(rule), $"Data source '{rule.Key}': {baseProblem.Message}", null), false, null, false);
+        }
+
+        if (plan(index, baseUrl) is not { } planned)
+        {
+            return new Sent(null, true, null, false);
+        }
+
+        if (planned.Url.Length > HttpToolRules.MaxUrlLength)
+        {
+            return new Sent(ended(DataSourceOutcome.Refused, EngineErrorCodes.Validation,
+                $"Data source '{rule.Key}' request '{request.Name}': the filled URL is {planned.Url.Length} characters; at most {HttpToolRules.MaxUrlLength} are allowed.", null), false, null, false);
+        }
+
+        var (url, problem) = HttpToolRules.ParseUrl(planned.Url);
+        if (url is null || !Uri.TryCreate(planned.Url, UriKind.Absolute, out var absolute) || absolute.Port != HttpToolRules.HttpsPort)
+        {
+            return new Sent(ended(DataSourceOutcome.Refused, EngineErrorCodes.Validation,
+                $"Data source '{rule.Key}' request '{request.Name}': the filled URL isn't valid ({problem ?? "not an https URL"}).", null), false, null, false);
+        }
+
+        var host = url.Host.Trim('[', ']');
+        var names = request.Headers.Select(h => h.Secret).Append(fetchBase.Secret).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        var refusal = secrets.ConfirmHosts
+            ? PackSecretHosts.Refusal(names, host, values)
+            : names.FirstOrDefault(n => !values.ContainsKey(n)) is { } unset ? $"The secret '{unset}' has no value." : null;
+        if (refusal is not null)
+        {
+            LogSecretRefused(logger, rule.Key, request.Name, host);
+            return new Sent(SecretMissing(rule, secrets, ended, $"Data source '{rule.Key}' request '{request.Name}': {refusal}"), false, null, false);
+        }
+
+        var secretValues = values.Values.Select(v => v.Value).Where(v => v.Length > 0).ToList();
+        var call = new HttpToolCallDetail("GET", HttpToolResults.Redact(absolute.AbsoluteUri, secretValues), RecordedHeaders(request.Headers))
+        {
+            SecretSources = PackSecretSources.Of(names, values), // FR-524: whose values, never the values
+        };
+        var (addresses, blockedReason, unreachable) = await HttpAddressCheck.CheckAsync(resolver, options.Value, time, host, url.LiteralAddress, cancellationToken);
+        if (blockedReason is not null)
+        {
+            LogBlocked(logger, rule.Key, request.Name, host);
+            calls.Add(call with { ErrorCode = EngineErrorCodes.ToolCallBlocked });
+            return new Sent(ended(DataSourceOutcome.Blocked, EngineErrorCodes.ToolCallBlocked, $"Data source '{rule.Key}' request '{request.Name}': {blockedReason}", null), false, null, false);
+        }
+
+        if (addresses is null)
+        {
+            calls.Add(call with { ErrorCode = HttpToolResults.Unreachable });
+            return new Sent(ended(DataSourceOutcome.Unavailable, Unavailable(rule), $"Data source '{rule.Key}' request '{request.Name}': {unreachable}", null), false, null, false);
+        }
+
+        var headers = request.Headers.ToDictionary(h => h.Name, h => h.Secret is { } s ? values[s].Value : h.Text!, StringComparer.OrdinalIgnoreCase);
+        var (response, attempts, failure) = await SendAsync(rule.Key, request.Name, host, absolute, headers, addresses, cancellationToken);
+        calls.Add(call with { Status = response?.Status, Attempts = attempts, ErrorCode = failure is null ? null : HttpToolResults.Unreachable });
+        if (response is null)
+        {
+            return new Sent(ended(DataSourceOutcome.Unavailable, Unavailable(rule), $"Data source '{rule.Key}' request '{request.Name}': {failure}", null), false, null, false);
+        }
+
+        return new Sent(null, false, response, planned.NotFound.Contains(response.Status));
     }
 
     /// <summary>

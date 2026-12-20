@@ -5,8 +5,8 @@ namespace Tevrin.Engine.Domain.Rules;
 
 /// <summary>
 /// FR-514, FR-515, FR-516: running a computation's or data source's example. A computation runs on the example's inputs; a
-/// data source runs on its inputs and <c>responses</c> (each request's response by name, in request order; no request is
-/// sent), then its shape. The example passes when its <c>findings</c> are the stage error (none when it completes or waits)
+/// data source runs on its inputs and <c>responses</c> (each request's response by name, in request order, the answer of
+/// its fallback when it has one; no request is sent), then its <c>fail_when</c> and shape. The example passes when its <c>findings</c> are the stage error (none when it completes or waits)
 /// and, when it gives an <c>output</c>, the output is that JSON value (maps compared by entries, numbers by value).
 /// </summary>
 internal static class RuleExamples
@@ -18,6 +18,7 @@ internal static class RuleExamples
         {
             ComputeRule compute => Run(compute, example, cancellationToken),
             FetchRule fetch => Run(fetch, example, cancellationToken),
+            RenderRule render => Run(render, example, cancellationToken),
             _ => ([], null),
         };
         if (!findings.SequenceEqual(example.Findings, StringComparer.Ordinal))
@@ -25,7 +26,7 @@ internal static class RuleExamples
             return Failed(rule, example, $"expects {Describe(example.Findings)} but the rule gives {Describe(findings)}");
         }
 
-        if (example.Output is { } expected && !SameJson(expected, output))
+        if (example.Output is { } expected && !(rule is RenderRule ? SameText(expected, output) : SameJson(expected, output)))
         {
             return Failed(rule, example, $"expects the output {Short(expected.GetRawText())} but the rule writes {Short(output ?? "nothing")}");
         }
@@ -63,6 +64,18 @@ internal static class RuleExamples
         return result.State == ComputeState.Failed ? ([result.Message!], null) : ([], result.Output);
     }
 
+    /// <summary>FR-618: a template rule's example: its <c>RENDER_FAILED</c> message as the one finding, else the document.</summary>
+    internal static (IReadOnlyList<string> Findings, string? Output) Run(RenderRule rule, RuleExample example, CancellationToken cancellationToken)
+    {
+        var result = RenderRuleEvaluator.Evaluate(rule, example.Inputs, PlaceOf(rule.PlaceNames, example.Inputs), cancellationToken);
+        return result.Completed ? ([], result.Output) : ([result.Message!], null);
+    }
+
+    /// <summary>FR-618: a document is compared as text: the expected output is a JSON string equal to it (or <c>null</c>
+    /// for none).</summary>
+    internal static bool SameText(JsonElement expected, string? output) =>
+        output is null ? expected.ValueKind == JsonValueKind.Null : expected.ValueKind == JsonValueKind.String && expected.GetString() == output;
+
     internal static (IReadOnlyList<string> Findings, string? Output) Run(FetchRule rule, RuleExample example, CancellationToken cancellationToken)
     {
         var run = FetchEvaluation.Start(rule, example.Inputs, PlaceOf(rule.PlaceNames, example.Inputs), cancellationToken);
@@ -87,7 +100,13 @@ internal static class RuleExamples
             }
         }
 
-        var output = run.Output();
+        // FR-619: fail_when, over the inputs and every response, before the shape.
+        if (run.Failure() is { } failure)
+        {
+            return ([failure], null);
+        }
+
+        var output = run.Error is null ? run.Output() : null;
         return run.ErrorMessage is { } error ? ([error], null) : ([], output);
     }
 

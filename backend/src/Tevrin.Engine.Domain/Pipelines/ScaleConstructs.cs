@@ -148,4 +148,23 @@ public sealed record RunsInputDefinition(string Pipeline, string Artifact, strin
     /// <summary>FR-376 (0.9.0): <c>with_outcomes: true</c> adds each run's current declared outcome scores to its list
     /// item. Absent from the canonical form when <c>false</c>.</summary>
     public bool WithOutcomes { get; init; }
+
+    /// <summary>FR-619 (1.1.0, §4.130): <c>statuses: [completed, vetoed, …]</c>, the runs to list by how they stand
+    /// (<see cref="RunsInputRules.Statuses"/>), in place of <see cref="Status"/>; <c>null</c> when not written (then
+    /// <see cref="Status"/> alone, as before). Absent from the canonical form when <c>null</c>.</summary>
+    public IReadOnlyList<string>? Statuses { get; init; }
+
+    /// <summary>FR-619: where <see cref="Window"/> is measured back from: now (the default, absent from the canonical form)
+    /// or the current run's start (<c>anchor: run_start</c>).</summary>
+    public RunsWindowAnchor Anchor { get; init; } = RunsWindowAnchor.Now;
+}
+
+/// <summary>FR-619 (1.1.0): where a <c>from_runs</c> window is measured back from.</summary>
+public enum RunsWindowAnchor
+{
+    /// <summary>The time the list is read.</summary>
+    Now = 0,
+
+    /// <summary>The current run's start, so the list doesn't change as the run goes on.</summary>
+    RunStart = 1,
 }

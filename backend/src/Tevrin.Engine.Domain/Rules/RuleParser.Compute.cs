@@ -17,6 +17,9 @@ public static partial class RuleParser
     /// <summary>The most <c>let</c> names one computation declares.</summary>
     public const int MaxLets = 50;
 
+    /// <summary>FR-620: the most data sources (<c>{ fetch: &lt;key&gt; }</c> inputs) one computation runs.</summary>
+    public const int MaxFetchInputs = 3;
+
     /// <summary>The most outcomes one computation records.</summary>
     public const int MaxOutcomes = 20;
 
@@ -32,33 +35,15 @@ public static partial class RuleParser
     {
         var reader = new DefinitionReader(errors);
         reader.UnknownKeys(definition, ComputeKeys, "a computation");
-        var inputs = definition.TryGetProperty("inputs", out var i) && i.ValueKind != JsonValueKind.Null ? RuleInputsJson.Parse(i, "inputs", errors) : null;
+        var inputs = definition.TryGetProperty("inputs", out var i) && i.ValueKind != JsonValueKind.Null ? RuleInputsJson.Parse(i, "inputs", errors, allowFetch: true) : null;
+        if ((inputs?.Entries.Count(e => e.Kind == DeclaredInputKind.Fetch) ?? 0) > MaxFetchInputs)
+        {
+            reader.Error("inputs", $"A computation runs at most {MaxFetchInputs} data sources ('fetch' inputs).");
+        }
+
         var scope = new ScopeNames(inputs);
         reader.Scope = scope;
-        var lets = new List<RuleLet>();
-        if (definition.TryGetProperty("let", out var letJson) && letJson.ValueKind != JsonValueKind.Null)
-        {
-            var entries = reader.Entries(letJson, "let", "formula") ?? [];
-            if (entries.Count > MaxLets)
-            {
-                reader.Error("let", $"A computation declares at most {MaxLets} 'let' names, not {entries.Count}.");
-            }
-
-            foreach (var (name, value, path) in entries.Take(MaxLets))
-            {
-                if (!reader.NewName(name, path, scope))
-                {
-                    continue;
-                }
-
-                if (reader.Formula(value, path, scope.Names) is { } formula)
-                {
-                    lets.Add(new RuleLet(name, formula));
-                }
-
-                scope.Add(name);
-            }
-        }
+        var lets = ReadLets(reader, definition, scope, "A computation");
 
         ComputeOutput? output = null;
         if (definition.TryGetProperty("output", out var o) && o.ValueKind != JsonValueKind.Null)
@@ -92,6 +77,39 @@ public static partial class RuleParser
             Outcomes = outcomes,
             PlaceNames = scope.PlaceNamesRead(),
         };
+    }
+
+    /// <summary>A rule's <c>let</c> names, in order, each added to <paramref name="scope"/> for the formulas after it.</summary>
+    private static List<RuleLet> ReadLets(DefinitionReader reader, JsonElement definition, ScopeNames scope, string what)
+    {
+        var lets = new List<RuleLet>();
+        if (!definition.TryGetProperty("let", out var letJson) || letJson.ValueKind == JsonValueKind.Null)
+        {
+            return lets;
+        }
+
+        var entries = reader.Entries(letJson, "let", "formula") ?? [];
+        if (entries.Count > MaxLets)
+        {
+            reader.Error("let", $"{what} declares at most {MaxLets} 'let' names, not {entries.Count}.");
+        }
+
+        foreach (var (name, value, path) in entries.Take(MaxLets))
+        {
+            if (!reader.NewName(name, path, scope))
+            {
+                continue;
+            }
+
+            if (reader.Formula(value, path, scope.Names) is { } formula)
+            {
+                lets.Add(new RuleLet(name, formula));
+            }
+
+            scope.Add(name);
+        }
+
+        return lets;
     }
 
     private static ComputeOutput? ReadOutput(DefinitionReader reader, JsonElement output, ScopeNames scope)

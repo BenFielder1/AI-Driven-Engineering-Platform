@@ -29,6 +29,15 @@ public enum DeclaredInputKind
     /// <summary><c>{ validator_warnings: &lt;artifact key&gt; }</c>: the warnings the validator agents recorded for that
     /// artifact's current version (FR-350).</summary>
     ValidatorWarnings = 7,
+
+    /// <summary>FR-619 (1.1.0, §4.130): <c>{ parse_error: &lt;artifact key&gt; }</c>: why that artifact's current version
+    /// can't be read as a JSON object (<c>"job is not valid JSON: …"</c>, <c>"… is empty."</c>, <c>"… is not a JSON
+    /// object."</c>), or <c>null</c> when it can or the run has no version, so a check can report it.</summary>
+    ParseError = 8,
+
+    /// <summary>FR-620 (1.1.0): <c>{ fetch: &lt;data source key&gt; }</c>, in a computation only: the data source runs first,
+    /// with the computation's inputs, and its output (parsed) is the value, so one stage fetches then computes.</summary>
+    Fetch = 9,
 }
 
 /// <summary>FR-509, §4.120: which version of an artifact a <see cref="DeclaredInputKind.Artifact"/> input reads.</summary>
@@ -61,6 +70,9 @@ public sealed record DeclaredInput(string Name, DeclaredInputKind Kind)
     public bool Optional { get; init; }
 
     public RunsInputDefinition? FromRuns { get; init; }
+
+    /// <summary>FR-620: the data source a <see cref="DeclaredInputKind.Fetch"/> input runs.</summary>
+    public string? Rule { get; init; }
 }
 
 /// <summary>
@@ -109,6 +121,8 @@ public static partial class DeclaredInputRules
     public const string OptionalKey = "optional";
     public const string FromRunsKey = "from_runs";
     public const string ValidatorWarningsKey = "validator_warnings";
+    public const string ParseErrorKey = "parse_error";
+    public const string FetchKey = "fetch";
 
     /// <summary>The key a declaration is written under.</summary>
     public const string InputsKey = "inputs";
@@ -167,6 +181,8 @@ public static partial class DeclaredInputRules
                 return $"Input '{input.Name}' reads the pinned version of '{input.Artifact}', which isn't 'scope: project'; only project-scope artifacts are pinned.";
             case DeclaredInputKind.Artifact when input is { Version: InputVersion.All, Optional: true }:
                 return $"Input '{input.Name}' reads every version of '{input.Artifact}', an empty list when there is none, so it can't be optional.";
+            case DeclaredInputKind.Fetch when place is not InputPlace.Handler:
+                return $"Input '{input.Name}' runs data source '{input.Rule}', which only a computation named by a stage's 'compute:' can do.";
             default:
                 return null;
         }

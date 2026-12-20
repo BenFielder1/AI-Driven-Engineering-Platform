@@ -114,6 +114,7 @@ export const errorNextSteps = {
   EXTERNAL_ACTION_REJECTED: "Approve the action next time if it should be sent, or start a new run.",
   FORMULA_EVAL: "Open the rule on the Rules page and check it with its examples.",
   FORMULA_LIMIT: "Simplify the rule or its inputs on the Rules page.",
+  RENDER_FAILED: "Open the template rule on the Rules page and check its preview with the example inputs.",
   FETCH_NOT_FOUND: "Check the values the data source was given, then start a new run.",
   FETCH_UNAVAILABLE: "Start a new run once the data source is reachable.",
   MARKET_DATA_UNAVAILABLE: "Check the market data settings, then start a new run.",

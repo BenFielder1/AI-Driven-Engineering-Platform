@@ -1,4 +1,5 @@
 import type { Schemas } from '../../api/client'
+import { renderDiagnostics, runRender } from './user-pack-render-model'
 import { userPacksDb, type MockRule, type StoredUserPack } from './user-pack-store'
 
 /**
@@ -34,6 +35,8 @@ export const mockRuleCatalogue: Schemas['RuleCatalogueDto'] = {
     { name: 'require', parameters: [param('that', 'formula', true, false, 'The condition that must be true.')], findingWhen: "'that' isn't true", messageValues: [], example: "{ id: R1, kind: require, that: 'size(plan.items) > 0', message: \"the plan has no items\" }", exampleFinding: 'R1: the plan has no items' },
     { name: 'each', parameters: [over, as, where, param('that', 'formula', true, true, 'The condition each item must meet.')], findingWhen: "for an item passing 'where', 'that' isn't true", messageValues: ['path'], example: "{ id: S1, kind: each, over: script.lines, as: l, where: 'l.kind == \"claim\"', that: 'size(l.factIds) > 0', message: \"{path} is a claim with no fact\" }", exampleFinding: 'S1: lines[1] is a claim with no fact' },
     { name: 'references', parameters: [{ ...over, required: false }, { ...as, required: false }, where, param('ids', 'formula', true, true, 'The ids to check (a list).'), param('in', 'formula', true, true, 'The valid ids (a list).')], findingWhen: "an id isn't in the valid list (one finding per missing id)", messageValues: ['path', 'id'], example: "{ id: S2, kind: references, over: script.lines, as: l, ids: l.factIds, in: 'notes.facts.map(f, f.id)', message: \"{path} cites {id}\" }", exampleFinding: 'S2: lines[0] cites f9' },
+    // FR-619 (1.1.0, D-1.1.0-34): `as_written` quotes the number as written.
+    { name: 'numbers_grounded', parameters: [param('text', 'formula', true, false, 'The text whose numbers must appear in the sources.'), param('sources', 'formula', true, false, 'The numbers the text may use (a list).'), param('as_written', 'flag', false, false, "{value} is the number as written, with its currency symbol and suffix ('45%', '£1.2m'), not its digits alone.")], findingWhen: "a number in the text isn't in the sources", messageValues: ['value'], example: '{ id: N1, kind: numbers_grounded, text: letter.body, sources: cv.numbers, as_written: true, message: "{value} isn\'t in the CV" }', exampleFinding: "N1: 45% isn't in the CV" },
     { name: 'length', parameters: [param('value', 'formula', true, false, 'The text or list to measure.'), param('unit', 'unit', true, false, 'characters, words or items.'), param('min', 'formula', false, false, 'The least length.'), param('max', 'formula', false, false, 'The most length.')], findingWhen: 'the length is outside the range', messageValues: ['length', 'min', 'max'], example: '{ id: L1, kind: length, value: script.title, unit: characters, max: 60, message: "the title is {length} characters" }', exampleFinding: 'L1: the title is 72 characters' },
   ],
   functions: [
@@ -41,6 +44,10 @@ export const mockRuleCatalogue: Schemas['RuleCatalogueDto'] = {
     fn('sum', 'Numbers', 'sum(list)', 'number', 'The sum of a list of numbers.', 'sum([1, 2, 3])', '6', [['list', 'list', 'A list of numbers.']]),
     fn('size', 'Lists and maps', 'size(value)', 'number', 'The number of items, entries or characters; 0 for null.', 'size([1, 2, 3])', '3', [['value', 'list, map or string', 'The value; null counts as empty.']]),
     fn('first', 'Lists and maps', 'first(list)', 'any', 'The first item, or null for an empty list.', 'first([4, 5])', '4', [['list', 'list', 'The list; null counts as empty.']]),
+    // FR-619 (1.1.0, §4.130): the functions the remaining official checks need.
+    fn('group_by', 'Lists and maps', 'group_by(list, key)', 'map', 'The items grouped by the value of one of their keys, in first-seen order.', 'group_by([{k:"a"},{k:"b"},{k:"a"}], "k")', '{"a":[…],"b":[…]}', [['list', 'list', 'A list of maps.'], ['key', 'string', 'The key to group by.']]),
+    fn('equals_ignore_case', 'Text', 'equals_ignore_case(a, b)', 'boolean', 'Whether two texts are equal ignoring case (ordinal).', 'equals_ignore_case("Straße", "STRASSE")', 'false', [['a', 'string', 'A text.'], ['b', 'string', 'Another text.']]),
+    fn('week_start', 'Dates', 'week_start(date)', 'string', 'The Monday of the date’s week.', 'week_start("2026-12-16")', '"2026-12-14"', [['date', 'string', 'A date, yyyy-MM-dd.']]),
     fn('lower', 'Text', 'lower(text)', 'string', 'The text in lower case.', 'lower("AbC")', '"abc"', [['text', 'string', 'The text; null reads as empty.']]),
   ],
   macros: [
@@ -80,6 +87,10 @@ function formulaProblem(formula: string): { code: string; position: number; mess
 /** The definition's own problems (RuleValidation without the examples). */
 function definitionDiagnostics(definition: Record<string, unknown>, type: string): Diagnostic[] {
   const out: Diagnostic[] = []
+  // FR-618: a template rule's format and template.
+  if (type === 'render') {
+    return renderDiagnostics(definition)
+  }
   // RuleParser: compute and fetch rules (M95) aren't read yet.
   if (type !== 'check') {
     out.push({ code: 'DEF_PARSE', path: 'type', message: `'${type}' rules aren't supported yet; only 'check' rules run.`, position: null })
@@ -104,7 +115,10 @@ function definitionDiagnostics(definition: Record<string, unknown>, type: string
 }
 
 /** A rule's run on some inputs (by `userPacksDb.ruleRuns`): the default trace has each check's formulas, all true. */
-export function runRule(key: string, definition: unknown, inputs: unknown): TestResult {
+export function runRule(key: string, definition: unknown, inputs: unknown, type = 'check'): TestResult {
+  if (type === 'render' && isRecord(definition)) {
+    return { ...runRender(key, definition, inputs), ...userPacksDb.ruleRuns[key]?.(inputs, definition) }
+  }
   const checks = isRecord(definition) && Array.isArray(definition.checks) ? definition.checks.filter(isRecord) : []
   const trace = checks.flatMap((c, i) =>
     Object.entries(c)
@@ -127,7 +141,7 @@ export function ruleDiagnostics(rule: Pick<MockRule, 'key' | 'type' | 'definitio
   const examples = Array.isArray(rule.examples) ? rule.examples.filter(isRecord) : []
   return examples.flatMap((e) => {
     const expected = Array.isArray(e.findings) ? e.findings.map(String) : []
-    const found = runRule(rule.key, rule.definition, e.inputs).findings
+    const found = runRule(rule.key, rule.definition, e.inputs, rule.type).findings
     const name = String(e.name)
     return sameList(found, expected)
       ? []
@@ -138,8 +152,8 @@ export function ruleDiagnostics(rule: Pick<MockRule, 'key' | 'type' | 'definitio
 /** What a save refuses: field errors (VALIDATION), or a LIMIT_EXCEEDED reason. A failing example is kept. */
 export function checkRuleBody(body: Record<string, unknown>): { errors: Record<string, string[]> } | { limit: string } {
   const errors: Record<string, string[]> = {}
-  if (!['check', 'compute', 'fetch'].includes(String(body.type))) {
-    errors.type = ['The type is check, compute or fetch.']
+  if (!['check', 'compute', 'fetch', 'render'].includes(String(body.type))) {
+    errors.type = ['The type is check, compute, fetch or render.']
   }
   if (!isRecord(body.definition)) {
     errors.definition = ['The definition is a JSON object: { inputs, checks }.']

@@ -70,12 +70,20 @@ public static partial class PipelineDefinitionValidator
             {
                 ComputeRule c => c.PlaceNames,
                 FetchRule f => f.PlaceNames,
+                RenderRule r => r.PlaceNames,
                 _ => [],
             };
             foreach (var name in placeNames.Where(n => !Supplies(place, n)))
             {
                 Add(DefinitionErrorCodes.RuleInput, path,
                     $"Rule '{key}' reads '{name}', which only a {(name == RuleScopeNames.Items ? "'reduce'" : "'map'")} supplies.");
+            }
+
+            // FR-618: a template rule writes Markdown or text, so the stage's own output can't be a JSON artifact.
+            if (rule is RenderRule && place == InputPlace.Handler && definition.FindArtifact(stage.Output) is { Format: ArtifactFormat.Json } json)
+            {
+                Add(DefinitionErrorCodes.RuleInput, path,
+                    $"Rule '{key}' writes a Markdown or text document, but stage '{stage.Id}' outputs '{json.Key}', a JSON artifact.");
             }
 
             if (rule is ComputeRule compute)

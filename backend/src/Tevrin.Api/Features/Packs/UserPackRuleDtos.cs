@@ -28,7 +28,8 @@ public sealed record PackRuleDto(
     IReadOnlyList<string> UsedBy,
     uint Version);
 
-/// <summary>FR-513: a new rule (key: lower-case kebab, 2–40 characters). Only <c>check</c> rules run until M95.</summary>
+/// <summary>FR-513: a new rule (key: lower-case kebab, 2–40 characters). <c>type</c> is <c>check</c>, <c>compute</c>,
+/// <c>fetch</c> or (FR-618, 1.1.0) <c>render</c>: <c>{ inputs?, let?, format: markdown | text, template }</c>.</summary>
 public sealed record CreatePackRuleRequest(string? Key, UserPackRuleType Type, string? Title, JsonElement? Definition, JsonElement? Examples);
 
 /// <summary>FR-513: replace a rule's fields; the key is the route's.</summary>
@@ -53,7 +54,8 @@ public sealed record RuleTraceEntryDto(string Path, string? Item, string Formula
 
 /// <summary>
 /// FR-514: a rule test. When the rule has definition problems, <c>diagnostics</c> lists them and nothing runs. Otherwise
-/// <c>findings</c> (check order, then document order), <c>output</c> (a computation's artefact; <c>null</c> for a check),
+/// <c>findings</c> (check order, then document order), <c>output</c> (a computation's artefact; FR-618: a template rule's
+/// document, as a JSON string, which the Rules page shows as its live preview; <c>null</c> for a check),
 /// the <c>trace</c> of each formula (at most 500 entries), the formula <c>error</c> that stopped it, whether it stopped on a
 /// bound (<c>limitHit</c>, FR-521) and the steps it took. For a saved example, <c>expected</c> are its findings and
 /// <c>passed</c> whether they match; otherwise <c>passed</c> is "no findings".

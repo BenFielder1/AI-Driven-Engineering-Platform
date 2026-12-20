@@ -21,6 +21,11 @@ namespace Tevrin.Engine.Domain.Rules;
 /// <item><c>shape</c> is an output tree over the inputs and every response; <c>format</c> is <c>indented</c> (default) or
 /// <c>compact</c>.</item>
 /// <item><c>error_codes: { not_found, unavailable }</c> maps the failures to an official pack's own codes (FR-517).</item>
+/// <item>FR-619 (1.1.0, §4.130): a request may have its own <c>base</c> (another fixed host, so one data source reaches
+/// several) and a <c>fallback: { path, params?, headers?, not_found?, base? }</c>, sent instead when it answers one of its
+/// <c>not_found</c> statuses; the fallback's response takes the request's name. <c>fail_when: { when, message, error? }</c>
+/// fails the stage after the requests (over the inputs and responses) with the message, as <c>error: unavailable</c>
+/// (the default) or <c>not_found</c>.</item>
 /// </list>
 /// A user pack's rule with <c>error_codes</c> or a secret <c>base</c> is <c>DEF_USER_PACK_FIELD</c>.
 /// </summary>
@@ -32,7 +37,11 @@ public static partial class RuleParser
     /// <summary>The most headers one request sets.</summary>
     public const int MaxRequestHeaders = 20;
 
-    private static readonly string[] FetchKeys = ["key", "type", "inputs", "base", "requests", "shape", "format", "error_codes"];
+    private static readonly string[] FetchKeys = ["key", "type", "inputs", "base", "requests", "shape", "format", "error_codes", "fail_when"];
+
+    private static readonly string[] RequestKeys = ["name", "path", "params", "headers", "not_found", "base", "fallback"];
+
+    private static readonly string[] FallbackKeys = ["path", "params", "headers", "not_found", "base"];
 
     /// <summary>The secret named by <c>secret("NAME")</c>, or <c>null</c> when <paramref name="text"/> isn't that form.</summary>
     public static string? SecretOf(string? text) =>
@@ -45,7 +54,7 @@ public static partial class RuleParser
         var inputs = definition.TryGetProperty("inputs", out var i) && i.ValueKind != JsonValueKind.Null ? RuleInputsJson.Parse(i, "inputs", errors) : null;
         var scope = new ScopeNames(inputs);
         reader.Scope = scope;
-        var fetchBase = ReadBase(reader, definition, origin, errors);
+        var fetchBase = ReadBase(reader, definition, "base", origin, errors);
         var requests = new List<FetchRequest>();
         if (!definition.TryGetProperty("requests", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() is 0 or > MaxRequests)
         {
@@ -56,11 +65,17 @@ public static partial class RuleParser
             var index = 0;
             foreach (var item in list.EnumerateArray())
             {
-                if (ReadRequest(reader, item, string.Create(CultureInfo.InvariantCulture, $"requests[{index++}]"), scope) is { } request)
+                if (ReadRequest(reader, item, string.Create(CultureInfo.InvariantCulture, $"requests[{index++}]"), scope, origin, errors) is { } request)
                 {
                     requests.Add(request);
                 }
             }
+        }
+
+        FetchFailWhen? failWhen = null;
+        if (definition.TryGetProperty("fail_when", out var fw) && fw.ValueKind != JsonValueKind.Null)
+        {
+            failWhen = ReadFetchFailure(reader, fw, scope);
         }
 
         RuleOutputNode? shape = null;
@@ -83,15 +98,49 @@ public static partial class RuleParser
             Shape = shape,
             Format = format,
             ErrorCodes = codes,
+            FailWhen = failWhen,
             PlaceNames = scope.PlaceNamesRead(),
         };
     }
 
-    private static FetchBase? ReadBase(DefinitionReader reader, JsonElement definition, RuleOrigin origin, List<RuleDiagnostic> errors)
+    /// <summary>FR-619: <c>fail_when: { when, message, error? }</c>.</summary>
+    private static FetchFailWhen? ReadFetchFailure(DefinitionReader reader, JsonElement failure, ScopeNames scope)
+    {
+        if (failure.ValueKind != JsonValueKind.Object)
+        {
+            reader.Error("fail_when", "'fail_when' is a mapping: { when, message, error }.");
+            return null;
+        }
+
+        reader.UnknownKeys(failure, ["when", "message", "error"], "'fail_when'", "fail_when.");
+        var when = failure.TryGetProperty("when", out var w) && w.ValueKind != JsonValueKind.Null
+            ? reader.Formula(w, "fail_when.when", scope.Names)
+            : reader.Missing("fail_when.when", "'when' is required: the condition that fails the stage.");
+        MessageTemplate? message = null;
+        if (failure.TryGetProperty("message", out var m))
+        {
+            message = reader.Message(m, "fail_when.message", scope.Names);
+        }
+        else
+        {
+            reader.Error("fail_when.message", "'message' is required: the stage error's text.");
+        }
+
+        var error = FetchFailure.Unavailable;
+        if (failure.TryGetProperty("error", out var e) && e.ValueKind != JsonValueKind.Null
+            && (e.ValueKind != JsonValueKind.String || !Common.EnumStrings.TryParse(e.GetString(), out error)))
+        {
+            reader.Error("fail_when.error", "'error' is unavailable or not_found.");
+        }
+
+        return when is null || message is null ? null : new FetchFailWhen(when, message, error);
+    }
+
+    private static FetchBase? ReadBase(DefinitionReader reader, JsonElement definition, string path, RuleOrigin origin, List<RuleDiagnostic> errors)
     {
         if (!definition.TryGetProperty("base", out var b) || b.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(b.GetString()))
         {
-            reader.Error("base", "'base' is required: a fixed https://host URL, or secret(\"NAME\") in an official pack.");
+            reader.Error(path, "'base' is required: a fixed https://host URL, or secret(\"NAME\") in an official pack.");
             return null;
         }
 
@@ -100,40 +149,40 @@ public static partial class RuleParser
         {
             if (SecretOf(text) is not { } secret)
             {
-                reader.Error("base", "A secret base is written secret(\"NAME\"): letters, digits and underscores.");
+                reader.Error(path, "A secret base is written secret(\"NAME\"): letters, digits and underscores.");
                 return null;
             }
 
             return origin == RuleOrigin.Official
                 ? new FetchBase(null, secret)
-                : UserField<FetchBase>(errors, "base", "A user pack's data source has a fixed https:// base; only an official pack's data source may take its base from secret(\"NAME\"), so a user pack's hosts can be confirmed.");
+                : UserField<FetchBase>(errors, path, "A user pack's data source has a fixed https:// base; only an official pack's data source may take its base from secret(\"NAME\"), so a user pack's hosts can be confirmed.");
         }
 
         var (url, problem) = HttpToolRules.ParseUrl(text);
         if (url is null)
         {
-            reader.Error("base", problem!);
+            reader.Error(path, problem!);
             return null;
         }
 
         if (url.Placeholders.Count > 0 || url.PathAndQuery.Contains('?', StringComparison.Ordinal))
         {
-            reader.Error("base", "'base' is a fixed URL: no placeholders or query; requests add the path.");
+            reader.Error(path, "'base' is a fixed URL: no placeholders or query; requests add the path.");
             return null;
         }
 
         return new FetchBase(text.TrimEnd('/'), null);
     }
 
-    private static FetchRequest? ReadRequest(DefinitionReader reader, JsonElement item, string path, ScopeNames scope)
+    private static FetchRequest? ReadRequest(DefinitionReader reader, JsonElement item, string path, ScopeNames scope, RuleOrigin origin, List<RuleDiagnostic> errors)
     {
         if (item.ValueKind != JsonValueKind.Object)
         {
-            reader.Error(path, "A request is { name, path, params, headers, not_found }.");
+            reader.Error(path, "A request is { name, path, params, headers, not_found, base, fallback }.");
             return null;
         }
 
-        reader.UnknownKeys(item, ["name", "path", "params", "headers", "not_found"], "a request", path + ".");
+        reader.UnknownKeys(item, RequestKeys, "a request", path + ".");
         var name = item.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()! : null;
         if (name is null)
         {
@@ -142,6 +191,44 @@ public static partial class RuleParser
         else if (!reader.NewName(name, path + ".name", scope))
         {
             name = null;
+        }
+
+        var request = ReadCall(reader, item, path, name, scope, origin, errors);
+        FetchRequest? fallback = null;
+        if (item.TryGetProperty("fallback", out var f) && f.ValueKind != JsonValueKind.Null)
+        {
+            if (f.ValueKind != JsonValueKind.Object)
+            {
+                reader.Error(path + ".fallback", "'fallback' is a request without a name: { path, params, headers, not_found, base }.");
+            }
+            else
+            {
+                reader.UnknownKeys(f, FallbackKeys, "a fallback", path + ".fallback.");
+                fallback = ReadCall(reader, f, path + ".fallback", name, scope, origin, errors);
+                if (request is { NotFound.Count: 0 })
+                {
+                    reader.Error(path + ".not_found", "A request with a 'fallback' lists the 'not_found' statuses that send it.");
+                }
+            }
+        }
+
+        if (name is not null)
+        {
+            scope.Add(name); // Later requests and the shape read this response.
+        }
+
+        // A fallback without its own base goes where the request it replaces goes.
+        return request is null ? null : request with { Fallback = fallback is null ? null : fallback with { Base = fallback.Base ?? request.Base } };
+    }
+
+    /// <summary>A request's call: its path and params, headers, "not found" statuses and own base.</summary>
+    private static FetchRequest? ReadCall(
+        DefinitionReader reader, JsonElement item, string path, string? name, ScopeNames scope, RuleOrigin origin, List<RuleDiagnostic> errors)
+    {
+        FetchBase? ownBase = null;
+        if (item.TryGetProperty("base", out var b) && b.ValueKind != JsonValueKind.Null)
+        {
+            ownBase = ReadBase(reader, item, path + ".base", origin, errors);
         }
 
         var template = item.TryGetProperty("path", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString()! : null;
@@ -171,12 +258,7 @@ public static partial class RuleParser
 
         var headers = ReadHeaders(reader, item, path + ".headers");
         var notFound = ReadStatuses(reader, item, path + ".not_found");
-        if (name is not null)
-        {
-            scope.Add(name); // Later requests and the shape read this response.
-        }
-
-        return name is null || template is null ? null : new FetchRequest(name, template, parameters, headers, notFound);
+        return name is null || template is null ? null : new FetchRequest(name, template, parameters, headers, notFound) { Base = ownBase };
     }
 
     private static List<string> PathPlaceholders(DefinitionReader reader, string? template, string path)

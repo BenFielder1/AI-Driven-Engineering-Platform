@@ -128,6 +128,9 @@ public static partial class PipelineDefinitionValidator
                     case DeclaredInputKind.ValidatorWarnings:
                         CheckArtifactRef(input.Artifact ?? string.Empty, at + "." + DeclaredInputRules.ValidatorWarningsKey);
                         break;
+                    case DeclaredInputKind.ParseError:
+                        CheckArtifactRef(input.Artifact ?? string.Empty, at + "." + DeclaredInputRules.ParseErrorKey);
+                        break;
                     case DeclaredInputKind.FromRuns when input.FromRuns is { } runs:
                         CheckFromRuns(runs, at + "." + DeclaredInputRules.FromRunsKey);
                         break;

@@ -46,6 +46,14 @@ public static class FormulaLimits
     /// <summary>Steps per evaluation: one per node visited and one per macro iteration.</summary>
     public const int MaxSteps = 100_000;
 
+    /// <summary>FR-619 (1.1.0, §4.130): a check rule's step budget, shared by all of its checks (the
+    /// <see cref="MaxWork"/> limit still applies).</summary>
+    public const int MaxCheckRuleSteps = 1_000_000;
+
+    /// <summary>FR-618 (1.1.0, §4.129): a template rule's step budget, shared by every formula of one render (the
+    /// <see cref="MaxWork"/> limit still applies).</summary>
+    public const int MaxRenderSteps = 1_000_000;
+
     /// <summary>The longest string a formula may build, in characters.</summary>
     public const int MaxStringLength = 100_000;
 

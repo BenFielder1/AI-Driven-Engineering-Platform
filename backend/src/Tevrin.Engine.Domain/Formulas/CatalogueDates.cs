@@ -31,6 +31,9 @@ internal static class CatalogueDates
         F(G, "add_days", "add_days(date, n)", [Date("date"), P("n", "number", "Whole days to add (negative to subtract).")], "string or null",
             "The date n days later, written as it came: a date as yyyy-MM-dd, a date-time with its offset.",
             ("add_days(\"2026-02-27\", 2)", "\"2026-03-01\""), AddDays),
+        F(G, "week_start", "week_start(date)", [Date("date")], "string or null",
+            "The Monday of the date's week (yyyy-MM-dd); a date-time counts by its calendar date in its own offset (1.1.0 §4.130).",
+            ("week_start(\"2026-12-16\")", "\"2026-12-14\""), WeekStart),
         F(FormulaCatalogue.JsonGroup, "parse_json", "parse_json(text)", [P("text", "string", "JSON text.")], "any",
             "The value of a JSON text (numbers as decimals); null when it doesn't parse.", ("parse_json(\"[\\\"Yes\\\",\\\"No\\\"]\")", "[\"Yes\",\"No\"]"),
             ParseJson),
@@ -73,6 +76,26 @@ internal static class CatalogueDates
         {
             var moved = date.Value.AddDays(days);
             return Str(moved.ToString(date.DateOnly ? DateFormat : DateTimeFormat, CultureInfo.InvariantCulture));
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            throw c.Fail("the date is out of range");
+        }
+    }
+
+    /// <summary>FR-619: the Monday on or before the date's calendar date (weeks start on Monday, ISO 8601).</summary>
+    private static FormulaValue WeekStart(FunctionCall c)
+    {
+        if (Read(c, 0) is not { } date)
+        {
+            return FormulaValue.Null;
+        }
+
+        var day = DateOnly.FromDateTime(date.Value.DateTime);
+        var back = ((int)day.DayOfWeek + 6) % 7; // Monday 0 … Sunday 6
+        try
+        {
+            return Str(day.AddDays(-back).ToString(DateFormat, CultureInfo.InvariantCulture));
         }
         catch (ArgumentOutOfRangeException)
         {

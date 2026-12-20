@@ -64,7 +64,7 @@ public static class RuleAliases
         /// <c>null</c>.</summary>
         private string? Handler(string? handler) =>
             handler is not null && aliases.TryGetValue(handler, out var key) && rules.TryGetValue(key, out var rule)
-                && rule.Type is UserPackRuleType.Compute or UserPackRuleType.Fetch
+                && rule.Type is UserPackRuleType.Compute or UserPackRuleType.Fetch or UserPackRuleType.Render
                 ? Mark(RuleHandlers.Name(rule.Type, key))
                 : null;
 

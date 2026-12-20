@@ -81,7 +81,31 @@ public sealed record FetchHeader(string Name, string? Text, string? Secret);
 /// and to <c>shape</c>), the <see cref="Path"/> appended to <c>base</c> with <c>{name}</c> placeholders filled from
 /// <see cref="Params"/> (percent-encoded; path and query only), its headers, and the statuses that mean "not found".
 /// </summary>
-public sealed record FetchRequest(string Name, string Path, IReadOnlyList<RuleLet> Params, IReadOnlyList<FetchHeader> Headers, IReadOnlyList<int> NotFound);
+public sealed record FetchRequest(string Name, string Path, IReadOnlyList<RuleLet> Params, IReadOnlyList<FetchHeader> Headers, IReadOnlyList<int> NotFound)
+{
+    /// <summary>FR-619 (1.1.0, §4.130): this request's own <c>base</c>, another fixed https host (or, in an official pack,
+    /// a secret); <c>null</c> for the data source's <c>base</c>. So one data source can reach several hosts.</summary>
+    public FetchBase? Base { get; init; }
+
+    /// <summary>FR-619: the request sent instead when this one answers a <see cref="NotFound"/> status (a market's slug
+    /// that is an event's): its response takes this request's name. Only its own <c>not_found</c> then means "not
+    /// found". <c>null</c> when there is none.</summary>
+    public FetchRequest? Fallback { get; init; }
+}
+
+/// <summary>FR-619 (1.1.0, §4.130): which stage error a data source's <c>fail_when</c> raises.</summary>
+public enum FetchFailure
+{
+    /// <summary><c>FETCH_UNAVAILABLE</c> (or the official rule's own code).</summary>
+    Unavailable = 0,
+
+    /// <summary><c>FETCH_NOT_FOUND</c> (or the official rule's own code).</summary>
+    NotFound = 1,
+}
+
+/// <summary>FR-619: a data source's <c>fail_when: { when, message, error? }</c>, checked over the inputs and every response
+/// before the shape: when <c>when</c> is true the stage fails with the message, as <see cref="Error"/>.</summary>
+public sealed record FetchFailWhen(RuleFormula When, MessageTemplate Message, FetchFailure Error);
 
 /// <summary>FR-517: an official definition's own codes for a data source's failures (<c>error_codes: { not_found,
 /// unavailable }</c>).</summary>
@@ -100,13 +124,35 @@ public sealed record FetchRule(string Key, FetchBase Base, IReadOnlyList<FetchRe
 
     public FetchErrorCodes? ErrorCodes { get; init; }
 
+    /// <summary>FR-619: <c>fail_when</c>, or <c>null</c>.</summary>
+    public FetchFailWhen? FailWhen { get; init; }
+
     /// <summary>The <see cref="RuleScopeNames"/> its formulas read.</summary>
     public IReadOnlyList<string> PlaceNames { get; init; } = [];
 
-    /// <summary>The secrets it names (<c>base</c> and headers), distinct, sorted.</summary>
+    /// <summary>Every request it may send, in order, each followed by its fallback.</summary>
+    public IEnumerable<FetchRequest> AllRequests => Requests.SelectMany(r => r.Fallback is { } f ? [r, f] : new[] { r });
+
+    /// <summary>The base request <paramref name="request"/> is sent to: its own, else the data source's.</summary>
+    public FetchBase BaseOf(FetchRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Base ?? Base;
+    }
+
+    /// <summary>The secrets it names (every <c>base</c> and header), distinct, sorted.</summary>
     public IReadOnlyList<string> SecretNames =>
-        [.. new[] { Base.Secret }.Concat(Requests.SelectMany(r => r.Headers.Select(h => h.Secret))).OfType<string>()
+        [.. new[] { Base.Secret }.Concat(AllRequests.SelectMany(r => r.Headers.Select(h => h.Secret).Append(r.Base?.Secret))).OfType<string>()
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    /// <summary>FR-619: each fixed host it reaches (<c>null</c> for a secret base) with the secrets it sends there, in order
+    /// of first use: what a pack's secrets are confirmed for and its listing shows.</summary>
+    public IReadOnlyList<(string? Host, IReadOnlyList<string> Secrets)> Hosts =>
+        [.. AllRequests
+            .Select(r => (Base: BaseOf(r), Request: r))
+            .GroupBy(x => x.Base.Url is { } url ? Packs.PackSecretHosts.HostOf(url) : null)
+            .Select(g => (g.Key, (IReadOnlyList<string>)[.. g.SelectMany(x => x.Request.Headers.Select(h => h.Secret).Append(x.Base.Secret)).OfType<string>()
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]))];
 }
 
 /// <summary>FR-517: where a rule comes from, which decides the fields it may use: an official pack's rule file may map

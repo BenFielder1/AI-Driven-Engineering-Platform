@@ -40,6 +40,10 @@ internal static class CatalogueLists
         F(G, "has", "has(map, key)", [P("map", "map", "The map; null has no keys."), P("key", "string", "The key.")], "boolean",
             "Whether the map has the key (even with a null value).", ("has({ \"a\": null }, \"a\")", "true"),
             c => FormulaValue.FromBoolean(MapOrEmpty(c).Has(c.Text(1)))),
+        F(G, "group_by", "group_by(list, key)", [P("list", "list", "A list of maps; null counts as empty."), P("key", "string", "The field to group by.")], "map",
+            "The maps grouped by a field's value: one entry per value (a string, or a number as text) in order of first appearance, each the list of its maps in order. Maps without the field (or with null) are left out (1.1.0 §4.130).",
+            ("group_by([{ \"k\": \"a\", \"v\": 1 }, { \"k\": \"b\", \"v\": 2 }, { \"k\": \"a\", \"v\": 3 }], \"k\")",
+                "{\"a\":[{\"k\":\"a\",\"v\":1},{\"k\":\"a\",\"v\":3}],\"b\":[{\"k\":\"b\",\"v\":2}]}"), GroupBy),
     ];
 
     /// <summary>The order of two numbers or two strings; <c>null</c> when they can't be ordered (other kinds, or mixed).</summary>
@@ -92,6 +96,45 @@ internal static class CatalogueLists
             .OrderBy(k => k.Key is FormulaNull ? 1 : 0)
             .ThenBy(k => k.Key, Comparer<FormulaValue>.Create((a, b) => Compare(a, b) ?? 0))
             .Select(k => k.Item));
+    }
+
+    /// <summary>FR-619: groups in order of first appearance, items in list order.</summary>
+    private static FormulaValue GroupBy(FunctionCall c)
+    {
+        var items = c.ListOrEmpty(0);
+        var key = c.Text(1);
+        var groups = new Dictionary<string, List<FormulaValue>>(StringComparer.Ordinal);
+        var order = new List<string>();
+        foreach (var item in items)
+        {
+            if (item is not FormulaMap map)
+            {
+                throw c.Fail($"argument 1 must be a list of maps, but holds a {item.KindName}");
+            }
+
+            var group = map.Get(key) switch
+            {
+                FormulaString s => s.Value,
+                FormulaNumber n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                FormulaNull => null,
+                var other => throw c.Fail($"the field \"{key}\" must be a string or a number, not {other.KindName}"),
+            };
+            if (group is null)
+            {
+                continue;
+            }
+
+            if (!groups.TryGetValue(group, out var list))
+            {
+                groups[group] = list = [];
+                order.Add(group);
+            }
+
+            list.Add(item);
+        }
+
+        c.Budget.Charge(items.Count, c.Position);
+        return FormulaValue.FromMap(order.Select(g => new KeyValuePair<string, FormulaValue>(g, List(groups[g]))));
     }
 
     private static void CheckOrderable(FunctionCall c, IReadOnlyList<FormulaValue> values, string what)

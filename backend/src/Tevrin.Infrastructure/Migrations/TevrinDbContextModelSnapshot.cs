@@ -2862,7 +2862,7 @@ namespace Tevrin.Infrastructure.Migrations
 
                     b.ToTable("pack_rules", null, t =>
                         {
-                            t.HasCheckConstraint("ck_pack_rules_type", "type IN ('check', 'compute', 'fetch')");
+                            t.HasCheckConstraint("ck_pack_rules_type", "type IN ('check', 'compute', 'fetch', 'render')");
                         });
                 });
 

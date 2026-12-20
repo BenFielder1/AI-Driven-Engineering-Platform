@@ -15,25 +15,32 @@ export interface CatalogFlow extends CatalogItem {
   /** A debate's branch names (for `branchOutputs`). */
   branches: string[]
 }
-/** FR-513, FR-515, FR-516: what a rule is for: a check (validation, requirements, veto), a computation or a data source. */
-export type CatalogRuleType = 'check' | 'compute' | 'fetch'
+/**
+ * FR-513, FR-515, FR-516, FR-618: what a rule is for: a check (validation, requirements, veto), a computation, a data
+ * source or a template.
+ */
+export type CatalogRuleType = 'check' | 'compute' | 'fetch' | 'render'
 /** FR-513: a rule of the pack, with where its page is (the host's route, so the engine stays route-agnostic). */
 export interface CatalogRule extends CatalogItem {
   type: CatalogRuleType
   link: { to: string; params: Readonly<Record<string, string>> }
 }
 /** FR-569: an agent, with its role card's data when the host has it (the inspector shows the card). */
+/** FR-618: an artefact template, with its format (a Render node writes only Markdown or text artefacts). */
+export interface CatalogArtifact extends CatalogItem {
+  format?: string
+}
 export interface CatalogAgent extends CatalogItem {
   role?: AgentRole
 }
 /** What the host pack has, for the palette and the inspector's choices. Pack-agnostic: the host fills it. */
 export interface CanvasCatalog {
   agents: CatalogAgent[]
-  artifacts: CatalogItem[]
+  artifacts: CatalogArtifact[]
   flows: CatalogFlow[]
   /**
    * FR-513, FR-515, FR-516 (M95): the pack's rules. The inspector offers the check rules for a node's validation,
-   * requirements and veto, and the compute and fetch rules for Compute and Data source nodes.
+   * requirements and veto, and the compute, fetch and render rules for Compute, Data source and Render nodes.
    */
   rules?: CatalogRule[]
 }
@@ -51,7 +58,8 @@ const itemClass =
 /**
  * FR-461: the palette. Each item adds its node: drag it onto the canvas, or press Enter (or click) to place it next to
  * the selected node. A pack agent adds an Agent node using it, a flow a Flow node, an artefact template an Agent node
- * that produces it, and (FR-515, FR-516) a compute or fetch rule a Compute or Data source node running it.
+ * that produces it, and (FR-515, FR-516, FR-618) a compute, fetch or render rule a Compute, Data source or Render node
+ * running it.
  */
 export function Palette({ catalog, dispatch }: { catalog: CanvasCatalog; dispatch: (action: EditorAction) => void }) {
   const base: Entry[] = nodeTypes.map((type: CanvasNodeType) => ({ id: type, label: nodeTypeLabels[type], name: `Add ${nodeTypeLabels[type]} node`, payload: { nodeType: type } }))
@@ -76,6 +84,12 @@ export function Palette({ catalog, dispatch }: { catalog: CanvasCatalog; dispatc
       entries: (catalog.rules ?? [])
         .filter((r) => r.type === 'fetch')
         .map((r) => ({ id: `fetch-${r.key}`, label: r.title, name: `Add Data source node ${r.title}`, payload: { nodeType: 'fetch', preset: { rule: r.key } } })),
+    },
+    {
+      title: 'Template rules',
+      entries: (catalog.rules ?? [])
+        .filter((r) => r.type === 'render')
+        .map((r) => ({ id: `render-${r.key}`, label: r.title, name: `Add Render node ${r.title}`, payload: { nodeType: 'render', preset: { rule: r.key } } })),
     },
     {
       title: 'Artefact templates',

@@ -26,7 +26,7 @@ public static class RuleFiles
 
     /// <summary>The definition's top-level members in file order (check, then computation, then data source fields).</summary>
     private static readonly string[] TopLevelOrder =
-        ["inputs", "checks", "let", "base", "requests", "output", "shape", "format", "fail_when", "wait_when", "outcomes", "error_codes"];
+        ["inputs", "checks", "let", "base", "requests", "output", "shape", "format", "fail_when", "wait_when", "outcomes", "template", "error_codes"];
 
     /// <summary>Members whose mappings keep their declared order (FR-515, FR-516: the output is written in that order).</summary>
     private static readonly string[] OrderedMembers = ["let", "output", "shape"];

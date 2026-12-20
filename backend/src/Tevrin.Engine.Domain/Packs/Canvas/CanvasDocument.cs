@@ -14,6 +14,33 @@ public enum CanvasNodeType
     End = 3,
     Compute = 4,
     Fetch = 5,
+
+    /// <summary>FR-618 (1.1.0): the palette's Render node, a template rule writing a Markdown or text artefact
+    /// (<c>render: &lt;key&gt;</c>).</summary>
+    Render = 6,
+}
+
+/// <summary>FR-515, FR-516, FR-618: the rule nodes (Compute, Data source, Render) and the rule type each runs.</summary>
+public static class CanvasRuleNodes
+{
+    /// <summary>Whether <paramref name="type"/> runs a rule as a handler stage.</summary>
+    public static bool IsRuleNode(CanvasNodeType type) => type is CanvasNodeType.Compute or CanvasNodeType.Fetch or CanvasNodeType.Render;
+
+    /// <summary>The rule type a rule node runs.</summary>
+    public static UserPackRuleType RuleTypeOf(CanvasNodeType type) => type switch
+    {
+        CanvasNodeType.Fetch => UserPackRuleType.Fetch,
+        CanvasNodeType.Render => UserPackRuleType.Render,
+        _ => UserPackRuleType.Compute,
+    };
+
+    /// <summary>The node that runs a rule of <paramref name="type"/>.</summary>
+    public static CanvasNodeType NodeTypeOf(UserPackRuleType type) => type switch
+    {
+        UserPackRuleType.Fetch => CanvasNodeType.Fetch,
+        UserPackRuleType.Render => CanvasNodeType.Render,
+        _ => CanvasNodeType.Compute,
+    };
 }
 
 /// <summary>FR-459, §4.106: why a run moves along a canvas edge. <see cref="Success"/> is the forward flow;
@@ -116,7 +143,7 @@ public sealed record CanvasNode(string Id, CanvasNodeType Type, CanvasPosition P
     public IEnumerable<string> RuleKeys => Type switch
     {
         CanvasNodeType.Agent => Data.Requires.Concat(Data.Validators).Concat(Data.Veto).Select(c => c.Rule).OfType<string>(),
-        CanvasNodeType.Compute or CanvasNodeType.Fetch => Data.Requires.Select(c => c.Rule).Append(Data.Rule).OfType<string>(),
+        CanvasNodeType.Compute or CanvasNodeType.Fetch or CanvasNodeType.Render => Data.Requires.Select(c => c.Rule).Append(Data.Rule).OfType<string>(),
         _ => [],
     };
 }

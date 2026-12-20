@@ -138,6 +138,17 @@ public sealed class InputResolver(IDeclaredInputsStore store, TimeProvider time)
                     : await store.CurrentAsync(run, input.Artifact!, cancellationToken);
                 return new InputData.Text(version?.Content, artifact?.Format);
 
+            case DeclaredInputKind.ParseError:
+                // FR-619: why the current version can't be read as a JSON object (null when it can, or there is none).
+                var current = definition.FindArtifact(input.Artifact)?.Scope == ArtifactScope.Project
+                    ? await store.PinnedAsync(run, input.Artifact!, cancellationToken)
+                    : await store.CurrentAsync(run, input.Artifact!, cancellationToken);
+                return new InputData.ParseFailure(DeclaredInputValues.ParseProblem(input.Artifact!, current?.Content));
+
+            case DeclaredInputKind.Fetch:
+                // FR-620: filled in by the computation's stage once its data source has run.
+                return new InputData.Pending();
+
             case DeclaredInputKind.FromRuns:
                 var runs = input.FromRuns!;
                 var list = await RunsInputs.LoadAsync(store.Stages, run, request.Stage with { FromRuns = [runs with { Position = 0 }] }, now, cancellationToken);
@@ -158,8 +169,8 @@ public sealed class InputResolver(IDeclaredInputsStore store, TimeProvider time)
 
             default:
                 // validator_warnings: the warnings stored on the agent run that produced the artifact's current version.
-                var current = await store.CurrentAsync(run, input.Artifact!, cancellationToken);
-                var stored = current?.AgentRunId is { } agentRunId ? await store.StoredFindingsAsync(run, agentRunId, cancellationToken) : null;
+                var latest = await store.CurrentAsync(run, input.Artifact!, cancellationToken);
+                var stored = latest?.AgentRunId is { } agentRunId ? await store.StoredFindingsAsync(run, agentRunId, cancellationToken) : null;
                 return new InputData.Warnings(ValidatorWarning.Parse(stored));
         }
     }

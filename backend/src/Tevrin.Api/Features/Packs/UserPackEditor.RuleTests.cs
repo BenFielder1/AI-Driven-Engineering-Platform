@@ -2,7 +2,6 @@ using System.Text.Json;
 using Tevrin.Domain.Common;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Formulas;
-using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Rules;
 using Tevrin.Engine.Runtime.Rules;
 using Tevrin.Infrastructure.Persistence;
@@ -22,12 +21,12 @@ namespace Tevrin.Api.Features.Packs;
 /// </summary>
 internal sealed partial class UserPackEditor
 {
-    private static PackRuleTestResultDto TestCompute(string key, ComputeRule rule, JsonElement inputs, RuleExample? example)
+    private static PackRuleTestResultDto TestCompute(string key, ComputeRule rule, JsonElement inputs, RuleExample? example, CancellationToken cancellationToken)
     {
         ComputeRuleResult result;
         try
         {
-            result = RuleValidation.Test(rule, inputs, CancellationToken.None);
+            result = RuleValidation.Test(rule, inputs, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -38,6 +37,30 @@ internal sealed partial class UserPackEditor
         IReadOnlyList<string> findings = result.State == ComputeState.Failed ? [result.Message ?? key] : [];
         var output = result.State == ComputeState.Completed ? result.Output : null;
         return TestResult(findings, output, result.Trace, result.Error, result.Steps, example);
+    }
+
+    /// <summary>FR-618: a template rule's test: its document as <c>output</c> (a JSON string), or its <c>RENDER_FAILED</c>
+    /// message as the one finding. Pure: nothing is sent, nothing is stored.</summary>
+    private static PackRuleTestResultDto TestRender(string key, RenderRule rule, JsonElement inputs, RuleExample? example, CancellationToken cancellationToken)
+    {
+        RenderRuleResult result;
+        try
+        {
+            result = RuleValidation.Test(rule, inputs, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var error = new FormulaError(FormulaErrorCodes.Eval, "The template couldn't be filled in.");
+            result = new RenderRuleResult(null, 0, []) { Error = error, Message = $"{key}: {ErrorCodes.RenderFailed}: {error.Message}" };
+        }
+
+        IReadOnlyList<string> findings = result.Completed ? [] : [result.Message!];
+        var output = result.Output is { } text ? JsonSerializer.SerializeToElement(text) : (JsonElement?)null;
+        var passed = example is null
+            ? findings.Count == 0
+            : findings.SequenceEqual(example.Findings, StringComparer.Ordinal) && RuleValidation.SameText(example.Output, result.Output);
+        return new PackRuleTestResultDto(
+            [], findings, output, UserPackRuleTrace.Of(result.Trace), ToDto(result.Error), result.LimitHit, result.Steps, example?.Findings, passed);
     }
 
     private async Task<Result<PackRuleTestResultDto>> TestFetchAsync(
@@ -73,7 +96,8 @@ internal sealed partial class UserPackEditor
             new
             {
                 rule = key,
-                host = rule.Base.Url is { } url ? PackSecretHosts.HostOf(url) : null,
+                host = rule.Hosts.Select(h => h.Host).FirstOrDefault(h => h is not null),
+                hosts = rule.Hosts.Select(h => h.Host).OfType<string>().ToList(),
                 outcome = result.Outcome.ToWire(),
                 errorCode = result.ErrorCode,
             },

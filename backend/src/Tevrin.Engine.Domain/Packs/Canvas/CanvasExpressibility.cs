@@ -65,7 +65,7 @@ public static class CanvasExpressibility
             Add(stage.Agent is null && stage.Gate is null && stage.Handler is null, "a manual stage");
             Add(content is not null && stage.Inputs.Count == 0 && RuleHandlers.Parse(stage.Handler) is { } named
                 && CanvasAnalysis.DefaultInputs(content.Rules.FirstOrDefault(r => string.Equals(r.Key, named.Key, StringComparison.Ordinal))).Count > 0,
-                "a compute or fetch stage without inputs whose rule reads artefacts");
+                "a compute, fetch or render stage without inputs whose rule reads artefacts");
         }
 
         return reasons;
@@ -150,7 +150,7 @@ public static class CanvasExpressibility
 
     /// <summary>FR-515, FR-516: a <c>compute:</c> or <c>fetch:</c> stage as a Compute or Data source node.</summary>
     private static CanvasNode RuleNode(StageDefinition stage, UserPackRuleType type, string rule, int layer) =>
-        new(stage.Id, type == UserPackRuleType.Fetch ? CanvasNodeType.Fetch : CanvasNodeType.Compute, Position(layer, 0), new CanvasNodeData
+        new(stage.Id, CanvasRuleNodes.NodeTypeOf(type), Position(layer, 0), new CanvasNodeData
         {
             Title = stage.Title,
             Rule = rule,

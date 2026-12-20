@@ -6,14 +6,14 @@ import type { Schemas } from '../../../api/client'
  * canvas show for a node or an edge.
  */
 
-export type CanvasNodeType = 'agent' | 'gate' | 'flow' | 'compute' | 'fetch' | 'end'
+export type CanvasNodeType = 'agent' | 'gate' | 'flow' | 'compute' | 'fetch' | 'render' | 'end'
 export type CanvasEdgeKind = 'success' | 'reject' | 'veto'
 export type ToolPolicy = 'read' | 'write' | 'destructive'
 export type ApprovalMode = 'strict' | 'advisory' | 'autonomous'
 export type InvalidThen = 'escalate' | 'fail'
 export type EndStatus = 'completed' | 'failed'
 
-export const nodeTypes: readonly CanvasNodeType[] = ['agent', 'gate', 'flow', 'compute', 'fetch', 'end']
+export const nodeTypes: readonly CanvasNodeType[] = ['agent', 'gate', 'flow', 'compute', 'fetch', 'render', 'end']
 export const edgeKinds: readonly CanvasEdgeKind[] = ['success', 'reject', 'veto']
 export const toolPolicies: readonly ToolPolicy[] = ['read', 'write', 'destructive']
 export const approvalModes: readonly ApprovalMode[] = ['strict', 'advisory', 'autonomous']
@@ -38,9 +38,9 @@ export interface CanvasNodeData {
   validators?: CheckEntry[]
   onInvalid?: { retry: number; then: InvalidThen }
   veto?: CheckEntry[]
-  /** FR-513: check rules that must find nothing before the stage starts (agent, compute and fetch nodes). */
+  /** FR-513: check rules that must find nothing before the stage starts (agent, compute, fetch and render nodes). */
   requires?: RuleEntry[]
-  /** FR-515, FR-516: a compute or fetch node's rule key. */
+  /** FR-515, FR-516, FR-618: a compute, fetch or render node's rule key. */
   rule?: string
   toolPolicy?: ToolPolicy
   gateType?: string
@@ -95,7 +95,7 @@ export const emptyDocument = (): CanvasDocument => ({ nodes: [], edges: [] })
 /** §4.106: a node id is a stage id. */
 export const nodeIdPattern = /^[a-z][a-z0-9_]{1,39}$/
 
-export const nodeTypeLabels: Record<CanvasNodeType, string> = { agent: 'Agent', gate: 'Gate', flow: 'Flow', compute: 'Compute', fetch: 'Data source', end: 'End' }
+export const nodeTypeLabels: Record<CanvasNodeType, string> = { agent: 'Agent', gate: 'Gate', flow: 'Flow', compute: 'Compute', fetch: 'Data source', render: 'Render', end: 'End' }
 export const edgeKindLabels: Record<CanvasEdgeKind, string> = { success: 'success', reject: 'reject', veto: 'veto' }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -134,8 +134,9 @@ export function withChecks<T extends CheckEntry>(list: readonly T[] | undefined,
   return [...kept, ...added]
 }
 
-const runsRule = (type: CanvasNodeType) => type === 'compute' || type === 'fetch'
-/** Whether a node's `requires` compiles (agent, compute and fetch nodes); `validators` and `veto` compile on agents only. */
+/** FR-515, FR-516, FR-618: the nodes that run a rule as their stage (Compute, Data source, Render). */
+export const runsRule = (type: CanvasNodeType) => type === 'compute' || type === 'fetch' || type === 'render'
+/** Whether a node's `requires` compiles (agent and rule nodes); `validators` and `veto` compile on agents only. */
 export const takesRequires = (type: CanvasNodeType) => type === 'agent' || runsRule(type)
 
 /**
@@ -278,6 +279,7 @@ export function defaultData(type: CanvasNodeType, preset: CanvasNodeData = {}): 
     flow: { flow: '', inputs: [], output: '' },
     compute: { rule: '', inputs: [], output: '' },
     fetch: { rule: '', inputs: [], output: '' },
+    render: { rule: '', inputs: [], output: '' },
     end: { status: 'completed' },
   }
   return { ...base[type], ...preset }
@@ -336,6 +338,8 @@ export function nodeDetail(node: CanvasNode): string | null {
       return node.data.rule ? `compute rule ${node.data.rule}` : 'no compute rule chosen'
     case 'fetch':
       return node.data.rule ? `data source rule ${node.data.rule}` : 'no data source rule chosen'
+    case 'render':
+      return node.data.rule ? `template rule ${node.data.rule}` : 'no template rule chosen'
     case 'end':
       return node.data.status === 'failed' ? 'run fails' : 'run completes'
   }

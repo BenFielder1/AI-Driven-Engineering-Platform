@@ -5897,7 +5897,10 @@ export interface components {
             yaml: null | string;
             canvas?: unknown;
         };
-        /** @description FR-513: a new rule (key: lower-case kebab, 2–40 characters). Only `check` rules run until M95. */
+        /**
+         * @description FR-513: a new rule (key: lower-case kebab, 2–40 characters). `type` is `check`, `compute`,
+         *         `fetch` or (FR-618, 1.1.0) `render`: `{ inputs?, let?, format: markdown | text, template }`.
+         */
         CreatePackRuleRequest: {
             key: null | string;
             type: components["schemas"]["UserPackRuleType"];
@@ -8473,7 +8476,8 @@ export interface components {
         };
         /**
          * @description FR-514: a rule test. When the rule has definition problems, `diagnostics` lists them and nothing runs. Otherwise
-         *     `findings` (check order, then document order), `output` (a computation's artefact; `null` for a check),
+         *     `findings` (check order, then document order), `output` (a computation's artefact; FR-618: a template rule's
+         *     document, as a JSON string, which the Rules page shows as its live preview; `null` for a check),
          *     the `trace` of each formula (at most 500 entries), the formula `error` that stopped it, whether it stopped on a
          *     bound (`limitHit`, FR-521) and the steps it took. For a saved example, `expected` are its findings and
          *     `passed` whether they match; otherwise `passed` is "no findings".
@@ -12036,7 +12040,7 @@ export interface components {
          * @description FR-513 (PR 4): what a rule is.
          * @enum {unknown}
          */
-        UserPackRuleType: "check" | "compute" | "fetch";
+        UserPackRuleType: "check" | "compute" | "fetch" | "render";
         /**
          * @description FR-590 (1.1.0): the signed-in user's preferences (defaults when none were saved). `updatedAt` is when they were
          *     last saved, or `null` when the user never saved any, so a client can tell "never saved" (keep a

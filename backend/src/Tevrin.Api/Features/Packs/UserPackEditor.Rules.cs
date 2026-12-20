@@ -122,12 +122,18 @@ internal sealed partial class UserPackEditor
         // FR-515, FR-516: a computation returns its output; a data source runs its requests (or an example's responses).
         if (parsed.Diagnostics.Count == 0 && parsed.Rule is ComputeRule compute)
         {
-            return Result.Success(TestCompute(key, compute, inputs, chosen));
+            return Result.Success(TestCompute(key, compute, inputs, chosen, cancellationToken));
         }
 
         if (parsed.Diagnostics.Count == 0 && parsed.Rule is FetchRule fetch)
         {
             return await TestFetchAsync(projectId, pack.Value.Id, key, fetch, inputs, chosen, cancellationToken);
+        }
+
+        // FR-618: a template rule returns its document (the Rules page's live preview sends the unsaved definition).
+        if (parsed.Diagnostics.Count == 0 && parsed.Rule is RenderRule render)
+        {
+            return Result.Success(TestRender(key, render, inputs, chosen, cancellationToken));
         }
 
         if (parsed.Rule is not CheckRule rule || parsed.Diagnostics.Count > 0)

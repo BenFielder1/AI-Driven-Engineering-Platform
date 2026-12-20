@@ -78,6 +78,10 @@ public sealed record CheckDefinition(CheckKind Kind, int Index, MessageTemplate 
     /// −2.8, 0.9.0 D-0.9.0-30).</summary>
     public bool AllowAbsolute { get; init; }
 
+    /// <summary>FR-619 (1.1.0, §4.130): <c>numbers_grounded</c>'s <c>{value}</c> is the number as written, with its currency
+    /// symbol and suffix (<c>45%</c>, <c>£1.2m</c>), not its digits alone (<c>45</c>).</summary>
+    public bool AsWritten { get; init; }
+
     public string? ItemPath { get; init; }
 
     /// <summary>The path of the check in its rule (<c>checks[2]</c>).</summary>

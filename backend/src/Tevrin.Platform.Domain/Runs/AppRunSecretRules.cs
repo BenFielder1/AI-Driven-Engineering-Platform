@@ -22,7 +22,9 @@ public static class AppRunSecretRules
         ArgumentNullException.ThrowIfNull(pipeline);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(rules);
-        var fetches = rules.OfType<FetchRule>().ToDictionary(r => r.Key, StringComparer.Ordinal);
+        var list = rules.ToList();
+        var fetches = list.OfType<FetchRule>().ToDictionary(r => r.Key, StringComparer.Ordinal);
+        var computes = list.OfType<ComputeRule>().ToDictionary(r => r.Key, StringComparer.Ordinal);
         var names = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var stage in pipeline.AllStages)
         {
@@ -39,6 +41,17 @@ public static class AppRunSecretRules
                 if (RuleHandlers.Parse(handler) is { Type: UserPackRuleType.Fetch } rule && fetches.TryGetValue(rule.Key, out var fetch))
                 {
                     names.UnionWith(fetch.SecretNames);
+                }
+                else if (RuleHandlers.Parse(handler) is { Type: UserPackRuleType.Compute } compute && computes.TryGetValue(compute.Key, out var computation))
+                {
+                    // FR-620: a computation's data sources run in its stage.
+                    foreach (var source in (computation.Inputs?.Entries ?? []).Where(e => e.Kind == DeclaredInputKind.Fetch))
+                    {
+                        if (source.Rule is not null && fetches.TryGetValue(source.Rule, out var input))
+                        {
+                            names.UnionWith(input.SecretNames);
+                        }
+                    }
                 }
             }
         }

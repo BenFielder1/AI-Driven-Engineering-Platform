@@ -8,7 +8,8 @@ namespace Tevrin.Engine.Domain.Rules;
 /// FR-512, FR-521, §4.119 (1.0.0): evaluates a check rule over its input values, pure and deterministic. Checks run in
 /// order; a check whose <c>when</c> isn't <c>true</c> is skipped; a per-item check goes through <c>over</c>'s items in
 /// order, skipping those whose <c>where</c> isn't <c>true</c>. So findings come in check order, then document order.
-/// Every formula of one evaluation shares one budget (§4.117's steps and work), each item is a step, and the evaluation is
+/// Every formula of one evaluation shares one budget (1.1.0 §4.130: <see cref="FormulaLimits.MaxCheckRuleSteps"/> steps,
+/// and §4.117's work), each item is a step, and the evaluation is
 /// cancellable. A run-time formula error stops it (<see cref="CheckRuleResult.Error"/>, and the finding
 /// <c>&lt;rule key&gt;: &lt;error&gt;</c>); nothing throws but cancellation: an input that can't be read (a JSON number out of
 /// range) or any other failure is <c>FORMULA_EVAL</c>. Output is bounded too: each rendered message is charged to the work
@@ -37,7 +38,7 @@ public static partial class CheckRuleEvaluator
         ArgumentNullException.ThrowIfNull(inputs);
         cancellationToken.ThrowIfCancellationRequested();
         var values = rule.InputNames.ToDictionary(n => n, n => inputs.TryGetValue(n, out var v) ? v : FormulaValue.Null, StringComparer.Ordinal);
-        var run = new Evaluation(rule, values, new EvaluationBudget(cancellationToken), options ?? RuleEvaluationOptions.Default);
+        var run = new Evaluation(rule, values, new EvaluationBudget(cancellationToken, FormulaLimits.MaxCheckRuleSteps), options ?? RuleEvaluationOptions.Default);
         return run.Execute();
     }
 

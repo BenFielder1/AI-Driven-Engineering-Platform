@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
 import type { Schemas } from '../../api/client'
-import { isRuleEntry, nodeRuleKeys, takesRequires, readCanvasDocument, type CanvasDocument, type CanvasNode, type CheckEntry } from '../../engine/canvas/editor/canvas-document'
+import { isRuleEntry, nodeRuleKeys, runsRule, takesRequires, readCanvasDocument, type CanvasDocument, type CanvasNode, type CheckEntry } from '../../engine/canvas/editor/canvas-document'
 import { secretNamesIn } from '../../features/pack-builder/tools/tool-model'
 import { problem } from './problem'
 import { access, record } from './projects'
@@ -44,13 +44,20 @@ export function ruleArtefacts(rule: Pick<MockRule, 'definition'> | undefined, re
 /** As CanvasAnalysis.InputsOf: a node's inputs, or a compute or fetch node's rule's required artefacts when it has none. */
 function inputsOf(node: CanvasNode, rules: readonly MockRule[]): { keys: string[]; fromRule: boolean } {
   const own = node.data.inputs ?? []
-  if (own.length > 0 || (node.type !== 'compute' && node.type !== 'fetch') || !node.data.rule) {
+  if (own.length > 0 || !runsRule(node.type) || !node.data.rule) {
     return { keys: own, fromRule: false }
   }
   return { keys: ruleArtefacts(rules.find((r) => r.key === node.data.rule)), fromRule: true }
 }
 
-const ruleTypeWords = { compute: "a Compute node runs a 'compute' rule", fetch: "a Data source node runs a 'fetch' rule", check: "a validator, veto or requirement names a 'check' rule" } as const
+const ruleTypeWords = {
+  compute: "a Compute node runs a 'compute' rule",
+  fetch: "a Data source node runs a 'fetch' rule",
+  render: "a Render node runs a 'render' rule",
+  check: "a validator, veto or requirement names a 'check' rule",
+} as const
+/** FR-618: what a rule node without its rule is told to choose. */
+const ruleChoice = { compute: "the computation ('compute' rule)", fetch: "the data source ('fetch' rule)", render: "the template ('render' rule)" } as const
 
 /** §4.106's structural diagnostics and the user-pack references of one canvas document. */
 export function canvasDiagnostics(doc: CanvasDocument, pack: Pick<StoredUserPack, 'agents' | 'artifacts' | 'flows'> & { rules?: MockRule[] }): Diagnostic[] {
@@ -90,12 +97,16 @@ export function canvasDiagnostics(doc: CanvasDocument, pack: Pick<StoredUserPack
       checks('veto', n.data.veto)
       checks('requires', n.data.requires)
     }
-    if (n.type === 'compute' || n.type === 'fetch') {
+    if (n.type === 'compute' || n.type === 'fetch' || n.type === 'render') {
       if (n.data.rule) {
         rule('rule', n.data.rule, n.type)
       } else {
-        const what = n.type === 'fetch' ? "the data source ('fetch' rule)" : "the computation ('compute' rule)"
-        out.push(diag('DEF_PARSE', `nodes[${String(i)}].data.rule`, `Choose ${what} this node runs.`, n.id))
+        out.push(diag('DEF_PARSE', `nodes[${String(i)}].data.rule`, `Choose ${ruleChoice[n.type]} this node runs.`, n.id))
+      }
+      const json = n.type === 'render' && n.data.rule ? pack.artifacts.find((t) => t.key === n.data.output && t.format === 'json') : undefined
+      if (json) {
+        // FR-618, as PipelineDefinitionValidator.RuleHandlers: a template writes Markdown or text, not JSON.
+        out.push(diag('DEF_RULE_INPUT', `nodes[${String(i)}].data.output`, `Rule '${n.data.rule ?? ''}' writes a Markdown or text document, but stage '${n.id}' outputs '${json.key}', a JSON artifact.`, n.id))
       }
       if (n.data.output) {
         ref('output', n.data.output, pack.artifacts, 'artefact templates')
@@ -200,7 +211,7 @@ export function canvasDiagnostics(doc: CanvasDocument, pack: Pick<StoredUserPack
     return false
   }
   doc.nodes.forEach((n, i) => {
-    if (n.type !== 'compute' && n.type !== 'fetch') {
+    if (!runsRule(n.type)) {
       return
     }
     const { keys, fromRule } = inputsOf(n, rules)

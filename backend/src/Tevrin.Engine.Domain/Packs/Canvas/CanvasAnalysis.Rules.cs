@@ -21,7 +21,7 @@ internal sealed partial class CanvasAnalysis
     /// artefacts its rule declares, in declared order.</summary>
     public IReadOnlyList<string> InputsOf(CanvasNode node)
     {
-        if (node.Data.Inputs.Count > 0 || node.Type is not (CanvasNodeType.Compute or CanvasNodeType.Fetch) || node.Data.Rule is null)
+        if (node.Data.Inputs.Count > 0 || !CanvasRuleNodes.IsRuleNode(node.Type) || node.Data.Rule is null)
         {
             return node.Data.Inputs;
         }
@@ -57,7 +57,7 @@ internal sealed partial class CanvasAnalysis
     /// be dropped by the compiler, so each is <c>DEF_PARSE</c> on the node (and isn't a use of its rule or agent).</summary>
     private static void NoPlaceFor(At at, CanvasNode node)
     {
-        (string Name, IReadOnlyList<CanvasCheck> Entries)[] lists = node.Type is CanvasNodeType.Compute or CanvasNodeType.Fetch
+        (string Name, IReadOnlyList<CanvasCheck> Entries)[] lists = CanvasRuleNodes.IsRuleNode(node.Type)
             ? [("validators", node.Data.Validators), ("veto", node.Data.Veto)]
             : [("validators", node.Data.Validators), ("veto", node.Data.Veto), ("requires", node.Data.Requires)];
         foreach (var (name, _) in lists.Where(l => l.Entries.Count > 0))
@@ -77,16 +77,19 @@ internal sealed partial class CanvasAnalysis
         RuleParser.Parse(rule.Key, rule.Type, rule.Definition) is { IsValid: true } ok ? ok.Rule : null;
 
     private static IEnumerable<DeclaredInput> ArtefactInputs(RuleDefinition? rule) =>
-        (rule?.Inputs?.Entries ?? []).Where(i => i.Kind is DeclaredInputKind.Artifact or DeclaredInputKind.ValidatorWarnings && i.Artifact is not null);
+        (rule?.Inputs?.Entries ?? []).Where(i => i.Kind is DeclaredInputKind.Artifact or DeclaredInputKind.ValidatorWarnings or DeclaredInputKind.ParseError && i.Artifact is not null);
 
     private void RuleNode(At at, CanvasNode node)
     {
-        var type = node.Type == CanvasNodeType.Fetch ? UserPackRuleType.Fetch : UserPackRuleType.Compute;
+        var type = CanvasRuleNodes.RuleTypeOf(node.Type);
         if (node.Data.Rule is not { } rule)
         {
-            at.Add(DefinitionErrorCodes.Parse, ".data.rule", type == UserPackRuleType.Fetch
-                ? "Choose the data source ('fetch' rule) this node runs."
-                : "Choose the computation ('compute' rule) this node runs.");
+            at.Add(DefinitionErrorCodes.Parse, ".data.rule", type switch
+            {
+                UserPackRuleType.Fetch => "Choose the data source ('fetch' rule) this node runs.",
+                UserPackRuleType.Render => "Choose the template ('render' rule) this node runs.",
+                _ => "Choose the computation ('compute' rule) this node runs.",
+            });
         }
         else
         {
@@ -111,6 +114,7 @@ internal sealed partial class CanvasAnalysis
             {
                 UserPackRuleType.Compute => "a Compute node runs a 'compute' rule",
                 UserPackRuleType.Fetch => "a Data source node runs a 'fetch' rule",
+                UserPackRuleType.Render => "a Render node runs a 'render' rule",
                 _ => "a validator, veto or requirement names a 'check' rule",
             };
             at.Add(DefinitionErrorCodes.RuleInput, field, $"Rule '{key}' is a '{Common.EnumStrings.ToWire(rule.Type)}' rule; {place}.");

@@ -103,7 +103,8 @@ public static class RuleReferences
                 var runnable = rules.TryGetValue(key, out var rule)
                     && rule.Type == type
                     && (rule.Inputs?.Entries ?? []).All(input =>
-                        (input.Kind is not (DeclaredInputKind.Artifact or DeclaredInputKind.ValidatorWarnings) || definition.FindArtifact(input.Artifact) is not null)
+                        (input.Kind is not (DeclaredInputKind.Artifact or DeclaredInputKind.ValidatorWarnings or DeclaredInputKind.ParseError) || definition.FindArtifact(input.Artifact) is not null)
+                        && (input.Kind != DeclaredInputKind.Fetch || (input.Rule is not null && rules.GetValueOrDefault(input.Rule) is Rules.FetchRule))
                         && DeclaredInputRules.Problem(place, input, stage, definition) is null);
                 if (!runnable && !unrunnable.Contains(key, StringComparer.Ordinal))
                 {

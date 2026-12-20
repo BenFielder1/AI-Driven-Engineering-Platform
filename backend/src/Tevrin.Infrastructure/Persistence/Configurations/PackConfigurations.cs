@@ -134,7 +134,7 @@ internal sealed class PackRuleConfiguration : IEntityTypeConfiguration<PackRule>
 {
     public void Configure(EntityTypeBuilder<PackRule> builder)
     {
-        builder.ToTable("pack_rules", t => t.HasCheckConstraint("ck_pack_rules_type", "type IN ('check', 'compute', 'fetch')"));
+        builder.ToTable("pack_rules", t => t.HasCheckConstraint("ck_pack_rules_type", "type IN ('check', 'compute', 'fetch', 'render')"));
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.Key).HasMaxLength(PackComponentLimits.KeyMaxLength).IsRequired();

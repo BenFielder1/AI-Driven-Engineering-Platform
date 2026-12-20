@@ -62,6 +62,10 @@ public static class RuleDefinitionForm
                 Replace(output, ValueKey, value => Tree(value, toList));
             }
         }
+        else if (type == UserPackRuleType.Render)
+        {
+            Replace(definition, "let", value => Entries(value, toList, tree: false)); // FR-618: as a computation's
+        }
         else
         {
             Replace(definition, "shape", value => Tree(value, toList));

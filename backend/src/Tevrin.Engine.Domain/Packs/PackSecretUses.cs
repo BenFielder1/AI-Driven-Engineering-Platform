@@ -20,9 +20,10 @@ public static class PackSecretUses
         var uses = tools.Select(t => new PackSecretUse(PackComponentKind.Tool, t.Key, PackSecretHosts.HostOf(t.Url), t.SecretNames)).ToList();
         foreach (var rule in (rules ?? []).Where(r => r.Type == UserPackRuleType.Fetch))
         {
-            if (RuleParser.Parse(rule.Key, rule.Type, rule.Definition).Rule is FetchRule fetch && fetch.SecretNames.Count > 0)
+            if (RuleParser.Parse(rule.Key, rule.Type, rule.Definition).Rule is FetchRule fetch)
             {
-                uses.Add(new PackSecretUse(PackComponentKind.Rule, fetch.Key, fetch.Base.Url is { } url ? PackSecretHosts.HostOf(url) : null, fetch.SecretNames));
+                // FR-619: one use per host it reaches with the secrets it sends there.
+                uses.AddRange(fetch.Hosts.Where(h => h.Secrets.Count > 0).Select(h => new PackSecretUse(PackComponentKind.Rule, fetch.Key, h.Host, h.Secrets)));
             }
         }
 

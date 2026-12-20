@@ -40,6 +40,21 @@ const components: Components = {
   pre: CodeBlock,
 }
 
+type AnchorProps = ComponentPropsWithoutRef<'a'> & { node?: unknown }
+
+/**
+ * FR-618 (§4.129): a template's document keeps only `https`, `http` and `mailto` links, and loads no image (not even a
+ * same-origin one): any other link reads as its text, an image as its alt text.
+ */
+const strictUrlTransform: UrlTransform = (url, key) => (key === 'href' && /^(?:https?:|mailto:)/i.test(url.trim()) ? url : null)
+
+function StrictAnchor(props: AnchorProps) {
+  const rest = withoutNode(props)
+  return rest.href ? <a {...rest} rel="noopener noreferrer nofollow" /> : <span>{rest.children}</span>
+}
+
+const strictComponents: Components = { ...components, a: StrictAnchor }
+
 type PreProps = ComponentPropsWithoutRef<'pre'> & { node?: unknown }
 
 /** The fenced block's language, from the `language-xxx` class react-markdown puts on the inner `<code>`. */
@@ -109,9 +124,12 @@ export function MarkdownView({
   content,
   label,
   remarkPlugins = [],
+  strictLinks = false,
 }: {
   content: string
   label: string
+  /** FR-618: links only to `https`, `http` and `mailto`, and no images (a template rule's preview). */
+  strictLinks?: boolean
   /**
    * Extra remark plugins after remark-gfm, e.g. the SDLC's `remarkHeadingIds` (the anchor ids of `markdownOutline`; one
    * document per page, so ids stay unique).
@@ -122,8 +140,8 @@ export function MarkdownView({
     <article aria-label={label} className="markdown-body">
       <Markdown
         remarkPlugins={[remarkGfm, ...remarkPlugins]}
-        components={components}
-        urlTransform={urlTransform}
+        components={strictLinks ? strictComponents : components}
+        urlTransform={strictLinks ? strictUrlTransform : urlTransform}
         skipHtml
       >
         {content}

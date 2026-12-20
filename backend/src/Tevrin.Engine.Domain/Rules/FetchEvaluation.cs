@@ -53,7 +53,34 @@ public sealed class FetchEvaluation
 
     /// <summary>Request <paramref name="index"/> against <paramref name="baseUrl"/> (the fixed base or the secret's value), or
     /// <c>null</c> when a param's formula fails (<see cref="Error"/>).</summary>
-    public FetchRequestPlan? Plan(int index, string baseUrl)
+    public FetchRequestPlan? Plan(int index, string baseUrl) =>
+        PlanRequest(_rule.Requests[index], string.Create(System.Globalization.CultureInfo.InvariantCulture, $"requests[{index}]"), baseUrl);
+
+    /// <summary>FR-619: request <paramref name="index"/>'s fallback against <paramref name="baseUrl"/> (its own base, or the
+    /// data source's), or <c>null</c> when a param's formula fails.</summary>
+    public FetchRequestPlan? PlanFallback(int index, string baseUrl) =>
+        _rule.Requests[index].Fallback is { } fallback
+            ? PlanRequest(fallback, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"requests[{index}].fallback"), baseUrl)
+            : throw new ArgumentOutOfRangeException(nameof(index), index, "The request has no fallback.");
+
+    /// <summary>FR-619: <c>fail_when</c>'s message when it holds (after every response is added), else <c>null</c>; a formula
+    /// error is <see cref="Error"/>.</summary>
+    public string? Failure()
+    {
+        if (Error is not null || _rule.FailWhen is not { } failure)
+        {
+            return null;
+        }
+
+        string? message = null;
+        Guard(() => message = _run.Holds(failure.When) ? Cut(_run.Message(failure.Message, "fail_when.message")) : null);
+        return Error is null ? message : null;
+    }
+
+    private static string Cut(string message) =>
+        message.Length > CheckRuleEvaluator.MaxMessageLength ? message[..(CheckRuleEvaluator.MaxMessageLength - 1)] + "…" : message;
+
+    private FetchRequestPlan? PlanRequest(FetchRequest request, string at, string baseUrl)
     {
         ArgumentNullException.ThrowIfNull(baseUrl);
         if (Error is not null)
@@ -61,7 +88,6 @@ public sealed class FetchEvaluation
             return null;
         }
 
-        var request = _rule.Requests[index];
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         if (!Guard(() =>
         {
@@ -82,14 +108,14 @@ public sealed class FetchEvaluation
 
         if (values.FirstOrDefault(v => HttpToolRules.IsDotSegment(v.Value)) is { Key: { } dotted } entry)
         {
-            Refused = $"{_rule.Key}: requests[{index}].params.{dotted} is '{entry.Value}', which a URL path or query can't take";
+            Refused = $"{_rule.Key}: {at}.params.{dotted} is '{entry.Value}', which a URL path or query can't take";
             return null;
         }
 
         var (path, missing) = HttpToolRules.Fill(request.Path, values);
         if (path is null)
         {
-            Error = new FormulaError(FormulaErrorCodes.Eval, $"requests[{index}].path: the placeholder {{{missing}}} has no param");
+            Error = new FormulaError(FormulaErrorCodes.Eval, $"{at}.path: the placeholder {{{missing}}} has no param");
             return null;
         }
 

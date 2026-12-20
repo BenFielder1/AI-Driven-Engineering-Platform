@@ -113,7 +113,7 @@ public static class CanvasCompiler
                     case CanvasNodeType.Gate:
                         Add(stages, statuses, node, [GateStage(node)]);
                         break;
-                    case CanvasNodeType.Compute or CanvasNodeType.Fetch:
+                    case CanvasNodeType.Compute or CanvasNodeType.Fetch or CanvasNodeType.Render:
                         Add(stages, statuses, node, [RuleStage(node)]);
                         break;
                     case CanvasNodeType.Flow:
@@ -233,7 +233,7 @@ public static class CanvasCompiler
         /// <c>fetch: &lt;key&gt;</c>), with its inputs (<see cref="CanvasAnalysis.InputsOf"/>), output and requirements.</summary>
         private StageDefinition RuleStage(CanvasNode node)
         {
-            var type = node.Type == CanvasNodeType.Fetch ? Packs.UserPackRuleType.Fetch : Packs.UserPackRuleType.Compute;
+            var type = CanvasRuleNodes.RuleTypeOf(node.Type);
             return Stage(node) with
             {
                 Handler = RuleHandlers.Name(type, node.Data.Rule!),

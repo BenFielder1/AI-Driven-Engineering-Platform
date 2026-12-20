@@ -98,7 +98,7 @@ public static class PackListingDetail
     /// <summary>Each call: the host it reaches and the secrets it sends there.</summary>
     private static List<(string? Host, IReadOnlyList<string> Secrets)> Calls(IEnumerable<UserPackTool> tools, IEnumerable<RuleDefinition> rules) =>
         [.. tools.Select(t => (Host: PackSecretHosts.HostOf(t.Url), Secrets: t.SecretNames))
-            .Concat(rules.OfType<FetchRule>().Select(f => (Host: f.Base.Url is { } url ? PackSecretHosts.HostOf(url) : null, Secrets: f.SecretNames)))];
+            .Concat(rules.OfType<FetchRule>().SelectMany(f => f.Hosts))];
 
     private static List<ListingSecret> Secrets(List<(string? Host, IReadOnlyList<string> Secrets)> calls, IEnumerable<UserPackSecret> secrets)
     {

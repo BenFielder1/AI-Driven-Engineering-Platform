@@ -130,6 +130,7 @@ Finds something when a number in 'text' isn't among the sources' numbers (each u
 | `sources` | formula | yes | yes | The texts (their numbers) or numbers that ground it (a list, or one text). |
 | `skip_windows` | `true` or `false` | no | no | Leave lengths of time ('30-day', '3 months') out of the text's numbers. |
 | `allow_absolute` | `true` or `false` | no | no | A number also matches a source number's absolute value (2.8 matches -2.8). |
+| `as_written` | `true` or `false` | no | no | {value} is the number as written, with its currency symbol and suffix ('45%', '£1.2m'), not its digits alone. |
 
 Message values: `{path}`, `{value}`.
 
@@ -444,6 +445,17 @@ Example: `values({ "a": 1, "b": 2 })` gives `[1,2]`.
 
 Example: `has({ "a": null }, "a")` gives `true`.
 
+#### `group_by`
+
+`group_by(list, key)` returns map. The maps grouped by a field's value: one entry per value (a string, or a number as text) in order of first appearance, each the list of its maps in order. Maps without the field (or with null) are left out (1.1.0 §4.130).
+
+| Parameter | Type | Optional | Description |
+| --- | --- | --- | --- |
+| `list` | list | no | A list of maps; null counts as empty. |
+| `key` | string | no | The field to group by. |
+
+Example: `group_by([{ "k": "a", "v": 1 }, { "k": "b", "v": 2 }, { "k": "a", "v": 3 }], "k")` gives `{"a":[{"k":"a","v":1},{"k":"a","v":3}],"b":[{"k":"b","v":2}]}`.
+
 ### Text
 
 #### `lower`
@@ -518,6 +530,17 @@ Example: `starts_with("f12", "f")` gives `true`.
 | `suffix` | string | no | The end to check. |
 
 Example: `ends_with("report.pdf", ".pdf")` gives `true`.
+
+#### `equals_ignore_case`
+
+`equals_ignore_case(a, b)` returns boolean. Whether the texts are equal ignoring case, character by character (ordinal: "Straße" isn't "STRASSE") (1.1.0 §4.130).
+
+| Parameter | Type | Optional | Description |
+| --- | --- | --- | --- |
+| `a` | string | no | A text; null reads as empty. |
+| `b` | string | no | A text; null reads as empty. |
+
+Example: `equals_ignore_case("Rust", "RUST")` gives `true`.
 
 #### `split`
 
@@ -670,6 +693,16 @@ Example: `hours_between("2026-03-01T08:00:00Z", "2026-03-01T20:30:00Z")` gives `
 
 Example: `add_days("2026-02-27", 2)` gives `"2026-03-01"`.
 
+#### `week_start`
+
+`week_start(date)` returns string or null. The Monday of the date's week (yyyy-MM-dd); a date-time counts by its calendar date in its own offset (1.1.0 §4.130).
+
+| Parameter | Type | Optional | Description |
+| --- | --- | --- | --- |
+| `date` | string | no | An ISO 8601 date or date-time. |
+
+Example: `week_start("2026-12-16")` gives `"2026-12-14"`.
+
 ### JSON
 
 #### `parse_json`
@@ -743,5 +776,72 @@ Example: `[1, 2, 3].map(x, x * 10)` gives `[10,20,30]`.
 | `condition` | boolean | no | Evaluated once per item. |
 
 Example: `[1, 2, 3].filter(x, x != 2)` gives `[1,3]`.
+
+## Rule inputs
+
+Every rule type declares `inputs`, each a name the formulas read:
+
+| Input | Value |
+| --- | --- |
+| `output` | The stage's own output. |
+| `{ artifact: <key> }` | The run's current version of the artefact (`optional: true` allows none). |
+| `{ parse_error: <key> }` | `null` when the artefact's current version is a JSON object (or there is none), else why not: `"<key> is empty."`, `"<key> is not valid JSON: …"` or `"<key> is not a JSON object."` (1.1.0). |
+| `{ from_runs: { pipeline, artifact, window, … } }` | The artefact's final version from the project's earlier runs of the pipeline within the window, newest first, at most 1,000 runs (below). |
+| `{ fetch: <key> }` | A computation only: the output of data source `<key>`, run first with the computation's inputs (1.1.0, below). |
+
+`from_runs` takes `status` (one run status, default `completed`, which includes vetoed runs) or, from 1.1.0, `statuses`: a list of `completed` (completed, not vetoed), `vetoed`, `failed`, `cancelled` and `active` (not ended). With `statuses` a run is placed in the window by its completion, or by its start while it hasn't ended, and each item also has `runId`, `startedAt`, `completedAt` (`null` while active) and `status`. `anchor: run_start` measures the window back from the current run's start, and ends it there, so the list doesn't change as the run goes on; the default is `anchor: now`. `with_outcomes: true` adds each run's declared outcome scores.
+
+```yaml
+inputs:
+  past: { from_runs: { pipeline: job-application, artifact: job_posting, window: 30d, statuses: [completed, vetoed], anchor: run_start } }
+```
+
+## Template rules
+
+A `render` rule (1.1.0) writes a document: `inputs`, optional `let` (named formulas, in order), `format` (`markdown` or `text`) and `template`. A stage names it with `render: <key>`, and its output artefact is Markdown.
+
+- `{{ formula }}` inserts a value: a string as it is, a number without trailing zeros, `true` or `false`; `null` inserts nothing; a list or map is an error.
+- `{{#if formula}} … {{else}} … {{/if}}`: the condition is `true`, or `false`/`null` for the `else` part; anything else is an error.
+- `{{#each formula as name}} … {{else}} … {{/each}}` goes through a list (`null` is empty; the `else` part runs for an empty list); inside it `name_index` counts from 0.
+- Blocks nest up to 8 deep. A block tag alone on its line leaves no blank line.
+- In `markdown`, inserted text has Markdown control characters backslash-escaped, `&`, `<` and `>` as entities, and line breaks as spaces. `{{ md(formula) }}` inserts Markdown as it is, without raw HTML. In the whole document a link keeps only `https`, `http` and `mailto`; any other link keeps its text only, and a `javascript:`, `vbscript:` or `data:` scheme left anywhere is broken.
+- A `text` template inserts values as they are; written into a Markdown artefact by a stage, it has no raw HTML and the same link rules.
+- Limits: the template is at most 60,000 characters, the document at most 1 MB, 1,000,000 steps, 10,000 items per `each`. There are no includes, user functions or I/O.
+- A template that doesn't parse is `FORMULA_SYNTAX` (with its position) when saved; one that can't be filled in is `RENDER_FAILED` at run time, and the stage fails.
+
+| Template | Inputs | Output |
+| --- | --- | --- |
+| `Hi {{ name }}` | `name = "Sam"` | `Hi Sam` |
+| `{{#each xs as x}}- {{ x }}\n{{/each}}` | `xs = ["a", "b"]` | `- a\n- b\n` |
+| `{{#if n > 3}}many{{else}}few{{/if}}` | `n = 2` | `few` |
+| `{{ t }}` (markdown) | `t = "*x* <b>"` | `\*x\* &lt;b&gt;` |
+| `{{ m }}` | `m = { "a": 1 }` | `RENDER_FAILED` |
+| `{{#if x}}` | | `FORMULA_SYNTAX` (block not closed) |
+
+## Data sources and computations
+
+A check rule's checks share 1,000,000 steps (1.1.0); the 10,000,000-unit work limit still applies.
+
+A data source (`fetch`) sends its `requests` in order to its `base`, a fixed `https://` host. From 1.1.0:
+
+- A request may have its own `base`, another fixed host, so one data source can reach several hosts.
+- A request may have a `fallback: { path, params?, headers?, not_found?, base? }`, sent instead when the request answers one of its `not_found` statuses; the fallback's response takes the request's name, and a fallback without a `base` goes where the request goes. Only the fallback's own `not_found` then means "not found".
+- `fail_when: { when, message, error? }` is checked after the requests, over the inputs and every response: when `when` is true the stage fails with the message, as `FETCH_UNAVAILABLE` (`error: unavailable`, the default) or `FETCH_NOT_FOUND` (`error: not_found`).
+
+```yaml
+requests:
+  - name: market
+    path: /markets/{slug}
+    params: { slug: question.slug }
+    not_found: [404]
+    fallback: { path: /events/{slug}, params: { slug: question.slug }, not_found: [404] }
+  - name: book
+    base: https://clob.example.com
+    path: /book/{id}
+    params: { id: market.id }
+fail_when: { when: 'market.closed == true', message: "{question.slug} has closed", error: not_found }
+```
+
+A computation (`compute`) may name up to 3 data sources as inputs, `name: { fetch: <key> }` (1.1.0). Each runs first, in order, with the computation's inputs (so every input the data source declares must be declared the same way by the computation), and its output becomes the input's value. A data source that fails fails the stage with its error. In a follow-up stage, `wait_when` then waits, and the next follow-up asks the data source again.
 
 {% endraw %}

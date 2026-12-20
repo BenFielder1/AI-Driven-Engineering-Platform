@@ -114,23 +114,34 @@ function ConnectTo({ node, doc, dispatch }: { node: CanvasNode; doc: CanvasDocum
   )
 }
 
+/** FR-515, FR-516, FR-618: what each rule node's rule picker says. */
+const ruleNodeCopy = {
+  compute: { label: 'Compute rule', hint: "The pack's compute rule this node runs.", missing: 'not a compute rule of this pack' },
+  fetch: { label: 'Data source rule', hint: "The pack's fetch rule this node runs: it only reads, so it needs no approval.", missing: 'not a fetch rule of this pack' },
+  render: { label: 'Template rule', hint: "The pack's render rule this node runs: it builds a Markdown or text document.", missing: 'not a render rule of this pack' },
+} as const
+
 /**
- * FR-515, FR-516 (M95): a Compute or Data source node: the rule it runs (a `compute` or `fetch` rule of the pack,
- * linked to its page), its output artefact, optional inputs (none: the artefacts the rule requires) and requirements.
+ * FR-515, FR-516 (M95), FR-618 (1.1.0): a Compute, Data source or Render node: the rule it runs (a `compute`, `fetch` or
+ * `render` rule of the pack, linked to its page), its output artefact (for a Render node, a Markdown or text one), optional
+ * inputs (none: the artefacts the rule requires) and requirements.
  */
-function RuleNodeFields({ node, catalog, diagnostics, patch }: { node: CanvasNode; catalog: CanvasCatalog; diagnostics: readonly CanvasDiagnostic[]; patch: Patch }) {
+function RuleNodeFields({ node, catalog, diagnostics, patch }: { node: CanvasNode & { type: keyof typeof ruleNodeCopy }; catalog: CanvasCatalog; diagnostics: readonly CanvasDiagnostic[]; patch: Patch }) {
   const d = node.data
-  const compute = node.type === 'compute'
-  const options = rulesOfType(catalog.rules, compute ? 'compute' : 'fetch')
+  const copy = ruleNodeCopy[node.type]
+  const options = rulesOfType(catalog.rules, node.type)
   const chosen = options.find((r) => r.key === d.rule)
+  const render = node.type === 'render'
+  // A template writes a document, so a JSON artefact can't be its output (the API says so too: DEF_RULE_INPUT).
+  const outputs = render ? catalog.artifacts.filter((a) => a.format !== 'json') : catalog.artifacts
   return (
     <>
       <KeySelect
-        label={compute ? 'Compute rule' : 'Data source rule'}
-        hint={compute ? "The pack's compute rule this node runs." : "The pack's fetch rule this node runs: it only reads, so it needs no approval."}
+        label={copy.label}
+        hint={copy.hint}
         options={options}
         value={d.rule ?? ''}
-        missing={compute ? 'not a compute rule of this pack' : 'not a fetch rule of this pack'}
+        missing={copy.missing}
         diagnostics={fieldDiagnostics(diagnostics, 'rule')}
         onChange={(v) => { patch('rule', v) }}
       />
@@ -141,7 +152,15 @@ function RuleNodeFields({ node, catalog, diagnostics, patch }: { node: CanvasNod
           </Link>
         </p>
       )}
-      <KeySelect label="Output artefact" options={catalog.artifacts} value={d.output ?? ''} diagnostics={fieldDiagnostics(diagnostics, 'output')} onChange={(v) => { patch('output', v) }} />
+      <KeySelect
+        label="Output artefact"
+        hint={render ? 'A Markdown or text artefact: a template writes a document, not JSON.' : undefined}
+        options={outputs}
+        value={d.output ?? ''}
+        missing={render && catalog.artifacts.some((a) => a.key === d.output) ? 'a JSON artefact: choose a Markdown or text one' : undefined}
+        diagnostics={fieldDiagnostics(diagnostics, 'output')}
+        onChange={(v) => { patch('output', v) }}
+      />
       <CheckList
         legend="Inputs"
         hint="Leave all unchecked to read the artefacts the rule requires, in the order it declares them."
@@ -264,7 +283,8 @@ function NodeFields({ node, catalog, diagnostics, set }: { node: CanvasNode; cat
       )
     case 'compute':
     case 'fetch':
-      return <RuleNodeFields node={node} catalog={catalog} diagnostics={diagnostics} patch={patch} />
+    case 'render':
+      return <RuleNodeFields node={{ ...node, type: node.type }} catalog={catalog} diagnostics={diagnostics} patch={patch} />
     case 'flow': {
       const flow = catalog.flows.find((f) => f.key === d.flow)
       return (
@@ -334,7 +354,7 @@ function EdgeFields({ edge, doc, dispatch }: { edge: CanvasEdge; doc: CanvasDocu
  * FR-461: the inspector edits the selected node (agent, inputs, output artefact, validator agents and retry policy, veto,
  * gate type, approval modes and description, tool policy) or edge (kind, loop cap), and connects the selected node by
  * keyboard. FR-569: an agent node shows its agent's role card. FR-513 (M95, D-1.0.0-57): an agent node also picks the pack's check rules for its validation, requirements and
- * veto, and a Compute or Data source node its rule (FR-515, FR-516); the API's problems at those fields show under them. Read-only for a Viewer (the fields are disabled; the outline still lists everything).
+ * veto, and a Compute, Data source or Render node its rule (FR-515, FR-516, FR-618); the API's problems at those fields show under them. Read-only for a Viewer (the fields are disabled; the outline still lists everything).
  */
 export function Inspector({
   doc,

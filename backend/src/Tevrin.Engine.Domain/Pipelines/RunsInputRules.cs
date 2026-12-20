@@ -11,6 +11,9 @@ namespace Tevrin.Engine.Domain.Pipelines;
 public sealed record RunsInputCandidate(
     Guid RunId, string PipelineId, GenericRunStatus Status, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, string Content)
 {
+    /// <summary>FR-619: the run's outcome (<c>vetoed</c>, or <c>null</c>), which tells a vetoed run from a completed one.</summary>
+    public string? Outcome { get; init; }
+
     public Artifacts.ArtifactStatus ArtifactStatus { get; init; } = Artifacts.ArtifactStatus.Locked;
 
     public string ContentHash { get; init; } = string.Empty;
@@ -28,6 +31,11 @@ public sealed record RunOutcome(string Metric, double Value, double? Prediction,
     /// <summary>FR-396 (0.9.0): the fan-out branch the score is about (agent key or <c>sample-&lt;n&gt;</c>); <c>null</c> otherwise.</summary>
     public string? Branch { get; init; }
 }
+
+/// <summary>FR-619 (1.1.0, §4.130): the run a <c>from_runs</c> list item came from: its id, start, completion and how it
+/// stands (<see cref="RunsInputRules.StatusOf"/>), written into a declared input's item as <c>runId</c>,
+/// <c>startedAt</c>, <c>completedAt</c> and <c>status</c>.</summary>
+public sealed record RunsItemRun(Guid RunId, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, string Status);
 
 /// <summary>FR-357: the list one <c>from_runs</c> input collected (FR-346 shape), with the placeholder an agent reads it as.</summary>
 public sealed record RunsInputList(RunsInputDefinition Input, string Placeholder, IReadOnlyList<AggregateItem> Items);
@@ -64,11 +72,80 @@ public static class RunsInputRules
         return Agents.AgentPromptPlaceholders.Of(input.Artifact) + RunsSuffix;
     }
 
-    /// <summary>The earliest completion time in the window, or <c>null</c> when the window isn't a valid duration.</summary>
-    public static DateTimeOffset? Since(RunsInputDefinition input, DateTimeOffset now)
+    /// <summary>FR-619: a run listed by <c>statuses</c> that completed after a veto.</summary>
+    public const string VetoedStatus = OnVetoDefinition.Vetoed;
+
+    /// <summary>FR-619: in <c>statuses</c>, every run that hasn't ended (active, running, waiting on a gate or an input).</summary>
+    public const string ActiveStatus = "active";
+
+    /// <summary>FR-619 (1.1.0, §4.130): what <c>statuses</c> may list: <c>completed</c> (completed, not vetoed),
+    /// <c>vetoed</c> (completed after a veto), <c>failed</c>, <c>cancelled</c> and <c>active</c> (not ended).</summary>
+    public static IReadOnlyList<string> Statuses { get; } = ["completed", VetoedStatus, "failed", "cancelled", ActiveStatus];
+
+    /// <summary>FR-619: the generic statuses a <c>statuses</c> list names besides <c>completed</c> and <c>vetoed</c>, and
+    /// whether it lists completed and vetoed runs.</summary>
+    public static (IReadOnlyList<GenericRunStatus> Others, bool Completed, bool Vetoed) StatusFilter(IReadOnlyList<string> statuses)
+    {
+        ArgumentNullException.ThrowIfNull(statuses);
+        var others = new List<GenericRunStatus>();
+        if (statuses.Contains("failed"))
+        {
+            others.Add(GenericRunStatus.Failed);
+        }
+
+        if (statuses.Contains("cancelled"))
+        {
+            others.Add(GenericRunStatus.Cancelled);
+        }
+
+        if (statuses.Contains(ActiveStatus))
+        {
+            others.AddRange([GenericRunStatus.Active, GenericRunStatus.Running, GenericRunStatus.WaitingOnGate, GenericRunStatus.WaitingOnInput]);
+        }
+
+        return (others, statuses.Contains("completed"), statuses.Contains(VetoedStatus));
+    }
+
+    /// <summary>FR-619: how a run stands, as <c>statuses</c> and a list item's <c>status</c> name it.</summary>
+    public static string StatusOf(GenericRunStatus status, string? outcome) => status switch
+    {
+        GenericRunStatus.Completed when string.Equals(outcome, VetoedStatus, StringComparison.Ordinal) => VetoedStatus,
+        GenericRunStatus.Completed => "completed",
+        GenericRunStatus.Failed => "failed",
+        GenericRunStatus.Cancelled => "cancelled",
+        _ => ActiveStatus,
+    };
+
+    /// <summary>Whether a run of <paramref name="status"/> and <paramref name="outcome"/> is one <paramref name="input"/>
+    /// lists: its <c>statuses</c>, or else its one <c>status</c> (a vetoed run is <c>completed</c> there, as before).</summary>
+    public static bool Matches(RunsInputDefinition input, GenericRunStatus status, string? outcome)
     {
         ArgumentNullException.ThrowIfNull(input);
-        return FollowUpRules.ParseDuration(input.Window) is { } window ? now - window : null;
+        return input.Statuses is { } statuses ? statuses.Contains(StatusOf(status, outcome), StringComparer.Ordinal) : status == input.Status;
+    }
+
+    /// <summary>The time a run is placed in the window by: its completion; with <c>statuses</c>, its start until it ends.</summary>
+    public static DateTimeOffset? WindowTime(RunsInputDefinition input, DateTimeOffset startedAt, DateTimeOffset? completedAt)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return input.Statuses is null ? completedAt : completedAt ?? startedAt;
+    }
+
+    /// <summary>The earliest completion time in the window, or <c>null</c> when the window isn't a valid duration. FR-619:
+    /// with <c>anchor: run_start</c> it is measured back from <paramref name="runStartedAt"/> (the current run's start).</summary>
+    public static DateTimeOffset? Since(RunsInputDefinition input, DateTimeOffset now, DateTimeOffset? runStartedAt = null)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var anchor = input.Anchor == RunsWindowAnchor.RunStart && runStartedAt is { } start ? start : now;
+        return FollowUpRules.ParseDuration(input.Window) is { } window ? anchor - window : null;
+    }
+
+    /// <summary>FR-619: the latest time in the window: now, or with <c>anchor: run_start</c> the current run's start, so
+    /// the list stays the same however long the run goes on.</summary>
+    public static DateTimeOffset Until(RunsInputDefinition input, DateTimeOffset now, DateTimeOffset? runStartedAt = null)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return input.Anchor == RunsWindowAnchor.RunStart && runStartedAt is { } start && start < now ? start : now;
     }
 
     /// <summary>An item's label: its run's start time in UTC.</summary>
@@ -80,26 +157,30 @@ public static class RunsInputRules
     /// newest completion first (then newest start), capped at <see cref="RunsInputDefinition.MaxRuns"/>.
     /// </summary>
     public static IReadOnlyList<AggregateItem> Select(
-        RunsInputDefinition input, IEnumerable<RunsInputCandidate> candidates, Guid currentRunId, DateTimeOffset now)
+        RunsInputDefinition input, IEnumerable<RunsInputCandidate> candidates, Guid currentRunId, DateTimeOffset now, DateTimeOffset? runStartedAt = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(candidates);
-        if (Since(input, now) is not { } since)
+        if (Since(input, now, runStartedAt) is not { } since)
         {
             return [];
         }
 
+        var until = Until(input, now, runStartedAt);
         return [.. candidates
             .Where(c => c.RunId != currentRunId
                 && string.Equals(c.PipelineId, input.Pipeline, StringComparison.Ordinal)
-                && c.Status == input.Status
-                && c.CompletedAt is { } at && at >= since && at <= now)
-            .OrderByDescending(c => c.CompletedAt)
+                && Matches(input, c.Status, c.Outcome)
+                && WindowTime(input, c.StartedAt, c.CompletedAt) is { } at && at >= since && at <= until)
+            .OrderByDescending(c => WindowTime(input, c.StartedAt, c.CompletedAt))
             .ThenByDescending(c => c.StartedAt)
             .Take(RunsInputDefinition.MaxRuns)
             .Select(c => new AggregateItem(Label(c.StartedAt), c.Content)
             {
                 Outcomes = input.WithOutcomes ? [.. c.Outcomes.OrderBy(o => o.Metric, StringComparer.Ordinal).ThenBy(o => o.Branch, StringComparer.Ordinal)] : null,
+                // FR-619: an input with statuses also gives each item its run (id, start, completion, status); the
+                // legacy form keeps its items as before.
+                Run = input.Statuses is null ? null : new RunsItemRun(c.RunId, c.StartedAt, c.CompletedAt, StatusOf(c.Status, c.Outcome)),
             })];
     }
 
