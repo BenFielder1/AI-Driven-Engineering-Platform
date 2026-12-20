@@ -15,8 +15,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- FR-579: each pack folder's files, embedded as Packs/<pack id>/<kind>/<file> (EmbeddedPack.FolderOf). -->
-    <EmbeddedResource Include="Packs/**/Definitions/*.yaml;Packs/**/Schemas/*.json;Packs/**/Prompts/*.md;Packs/**/Rules/*.rule.yaml"
+    <!-- FR-579, FR-623: each pack folder's files in the 1.0.0 import format, embedded as Packs/<pack id>/<path>
+         (EmbeddedPack.FolderOf): tevrin-pack.yaml, agents/*.md, artifacts/*.schema.json, rules/*.rule.yaml and
+         pipelines/*.pipeline.yaml. -->
+    <EmbeddedResource Include="Packs/**/tevrin-pack.yaml;Packs/**/agents/*.md;Packs/**/artifacts/*.schema.json;Packs/**/rules/*.rule.yaml;Packs/**/pipelines/*.pipeline.yaml"
                       LogicalName="Packs/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
   </ItemGroup>
 

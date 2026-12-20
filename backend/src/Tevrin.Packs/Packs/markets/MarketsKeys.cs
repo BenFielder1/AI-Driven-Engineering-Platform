@@ -62,7 +62,7 @@ public static class MarketsArtifacts
     /// <summary>FR-427: the 32-day post-mortem's output.</summary>
     public const string Postmortem = "postmortem";
 
-    /// <summary>Every artifact is JSON, each with a schema in <c>Schemas/</c>.</summary>
+    /// <summary>Every artifact is JSON, each with a schema in <c>artifacts/</c>.</summary>
     public static IReadOnlyList<string> Json { get; } =
     [
         DeskProfile, Portfolio, ResearchRequest, PriceSnapshot, Scan, BullCase, BearCase, BullRebuttal, BearRebuttal, Proposal,
@@ -140,7 +140,7 @@ public static class MarketsJobTypes
     public static IReadOnlyList<string> All { get; } = [RiskReview];
 }
 
-/// <summary>FR-418: the prompt template names (embedded as <c>Prompts/&lt;name&gt;.md</c>) and the context names the host
+/// <summary>FR-418: the prompt template names (from <c>agents/&lt;key&gt;.md</c>, FR-623) and the context names the host
 /// supplies.</summary>
 public static class MarketsPrompts
 {

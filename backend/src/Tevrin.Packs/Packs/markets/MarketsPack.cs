@@ -25,10 +25,6 @@ public sealed class MarketsPack : EmbeddedPack
 
     protected override IEnumerable<string> Definitions => [DefinitionName];
 
-    protected override IEnumerable<string> Schemas => MarketsArtifacts.Json.Select(MarketsArtifacts.SchemaOf);
-
-    protected override IEnumerable<string> Prompts => MarketsPrompts.All;
-
     protected override IEnumerable<string> ContextNames => MarketsPrompts.ContextNames;
 
     protected override IEnumerable<string> JobTypes => MarketsJobTypes.All;
@@ -37,15 +33,12 @@ public sealed class MarketsPack : EmbeddedPack
 
     protected override IEnumerable<string> Handlers => MarketsHandlerNames.All;
 
-    /// <summary>FR-518 (1.0.0): the rules that replaced the converted guard and handler.</summary>
-    protected override IEnumerable<string> Rules => MarketsRules.All;
-
     /// <summary>FR-519 (1.0.0): each converted 0.9.0 name and its rule, so runs pinned to 0.9.0 keep working.</summary>
     protected override IEnumerable<KeyValuePair<string, string>> Aliases => MarketsRules.Aliases;
 
     /// <summary>An embedded definition, by its name (<see cref="DefinitionName"/>).</summary>
-    public static Stream OpenDefinition(string name) => OpenPackResource(typeof(MarketsPack).Assembly, PackId, DefinitionsFolder + name);
+    public static Stream OpenDefinition(string name) => OpenPackResource(typeof(MarketsPack).Assembly, PackId, PipelinesFolder + name);
 
-    /// <summary>The text (UTF-8) of a resource in the pack's folder (e.g. <c>Definitions/&lt;file&gt;</c>).</summary>
+    /// <summary>The text (UTF-8) of a resource in the pack's folder (e.g. <c>pipelines/&lt;file&gt;</c>).</summary>
     public static string ReadText(string resource) => ReadPackResource(typeof(MarketsPack).Assembly, PackId, resource);
 }

@@ -18,7 +18,7 @@ The forecasting desk pack (`forecasting`) runs on the [pipeline engine](../guide
 
 ### `forecast`
 
-**Rules and compiled code.** In 1.0.0 three items became [rules](../guides/rules-and-formulas.md), files in `backend/src/Tevrin.Packs/Packs/forecasting/Rules/`. `forecast` is now version 2 and names them directly. `forecast-calibration` is unchanged (version 1).
+**Rules and compiled code.** In 1.0.0 three items became [rules](../guides/rules-and-formulas.md), files in `backend/src/Tevrin.Packs/Packs/forecasting/rules/`. `forecast` is now version 2 and names them directly. `forecast-calibration` is unchanged (version 1).
 
 | Item | Now | Kind | File |
 | --- | --- | --- | --- |

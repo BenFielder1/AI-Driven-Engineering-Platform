@@ -1,6 +1,6 @@
 /**
  * FR-559, FR-561, D-1.0.0-97: the job-application pipeline as the hero run and the sample run draw it. Stage ids and
- * titles are the careers pack's (backend/src/Tevrin.Packs/Packs/careers/Definitions/job-application.pipeline.yaml, version 2);
+ * titles are the careers pack's (backend/src/Tevrin.Packs/Packs/careers/pipelines/job-application.pipeline.yaml, version 2);
  * `by` names who does the work, agents as roles (the stage's agent, or the rule or step that runs it). Kept apart from
  * demo-run.ts so `/` doesn't load the sample run's fixture data.
  */

@@ -61,7 +61,7 @@ public partial class MarketsPackRegistrationTests
             Assert.Empty(stage.Agent?.Tools ?? []);
             Assert.All(stage.Agents, binding => Assert.Empty(binding.Tools));
         });
-        Assert.DoesNotContain("tools:", MarketsPack.ReadText("Definitions/" + MarketsPack.DefinitionName), StringComparison.Ordinal);
+        Assert.DoesNotContain("tools:", MarketsPack.ReadText(EmbeddedPack.PipelinesFolder + MarketsPack.DefinitionName), StringComparison.Ordinal);
     }
 
     /// <summary>FR-425: no pack source places, changes or reads an order or a position at a broker.</summary>

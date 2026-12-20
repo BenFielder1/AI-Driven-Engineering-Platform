@@ -1,7 +1,7 @@
 namespace Tevrin.Packs.Careers;
 
 /// <summary>FR-378: the prompt template names the definitions' agents use (one per agent, embedded as
-/// <c>Prompts/&lt;name&gt;.md</c>). FR-385, D-0.9.0-13: the one fact-checker prompt serves both <c>cv-fact-checker</c> and
+/// <c>agents/&lt;key&gt;.md</c>, FR-623). FR-385, D-0.9.0-13: the one fact-checker prompt serves both <c>cv-fact-checker</c> and
 /// <c>letter-fact-checker</c>, so it declares no <c>agent:</c> in its front matter.</summary>
 public static class CareersPrompts
 {

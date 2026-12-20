@@ -3,7 +3,7 @@ import { packDocsUrl, type OfficialPackId } from './site-nav'
 /**
  * FR-543, §7.1 coverage (Packs → `/product/packs#<pack>`): the five official packs. Each states its job as an outcome,
  * names its agents as roles, and names where a person decides. Sources: the packs' definitions
- * (backend/src/Tevrin.Packs/Packs/*\/Definitions/*.pipeline.yaml: stage titles, agents and gates) and their docs guides.
+ * (backend/src/Tevrin.Packs/Packs/*\/pipelines/*.pipeline.yaml: stage titles, agents and gates) and their docs guides.
  * The home page's pack cards (FR-542 §4) and proof strip (FR-560, "5 official packs") read this list.
  */
 export interface OfficialPack {

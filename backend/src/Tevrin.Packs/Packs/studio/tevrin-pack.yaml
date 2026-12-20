@@ -1,0 +1,18 @@
+# FR-623 (1.1.0): the studio pack in the 1.0.0 import format (tevrin-pack.yaml, agents/, artifacts/, rules/,
+# pipelines/). Tevrin reads this folder with the same reader as a user pack's import. The artefact settings here are
+# what a copy of the pack starts with; the official pipelines declare their own.
+format: 1
+title: Content studio
+
+artifacts:
+  channel_profile: { title: Channel profile, format: json, approval: required, cascade: none, scope: project }
+  content_brief:   { title: Content brief, format: json, approval: auto_lock, cascade: downstream, input: true }
+  topic:           { title: Topic, format: json, approval: auto_lock, cascade: downstream }
+  research_notes:  { title: Research notes, format: json, approval: auto_lock, cascade: downstream }
+  script:          { title: Script, format: json, approval: auto_lock, cascade: downstream }
+  edit_review:     { title: Edit review, format: json, approval: auto_lock, cascade: none }
+  package:         { title: Title and thumbnail, format: json, approval: auto_lock, cascade: downstream }
+  production_pack: { title: Production pack, format: markdown, approval: required, cascade: downstream }
+
+pipelines:
+  content-studio: { title: Content studio }

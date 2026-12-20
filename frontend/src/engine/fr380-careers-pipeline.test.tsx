@@ -40,12 +40,12 @@ describe('FR-380: the engine UI renders the careers pack from its definitions (F
 
   it('FR380_mock_definitions_match_the_pack: stage order from the YAML, schemas copied verbatim', () => {
     for (const def of [jobApplicationDefinition, jobDigestDefinition]) {
-      const yaml = readFileSync(join(packDir, 'Definitions', `${def.pipelineId}.pipeline.yaml`), 'utf8')
+      const yaml = readFileSync(join(packDir, 'pipelines', `${def.pipelineId}.pipeline.yaml`), 'utf8')
       expect([...yaml.matchAll(/^ {2}- id: (\S+)$/gm)].map((m) => m[1])).toEqual(def.stages.map((s) => s.id))
       expect([...yaml.matchAll(/^ {2}(\w+): +\{ title: ([^,]+),/gm)].map((m) => [m[1], m[2]])).toEqual(def.artifacts.map((a) => [a.key, a.title]))
     }
-    for (const file of readdirSync(join(packDir, 'Schemas'))) {
-      expect(readFileSync(join(mockSchemas, file), 'utf8'), file).toBe(readFileSync(join(packDir, 'Schemas', file), 'utf8'))
+    for (const file of readdirSync(join(packDir, 'artifacts'))) {
+      expect(readFileSync(join(mockSchemas, file), 'utf8'), file).toBe(readFileSync(join(packDir, 'artifacts', file), 'utf8'))
     }
   })
 

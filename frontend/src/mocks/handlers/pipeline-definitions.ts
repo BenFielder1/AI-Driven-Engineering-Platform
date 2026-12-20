@@ -128,7 +128,7 @@ export const fixtureReviewDefinition: Definition = {
 const next = (to: string): Stage['transitions'][number] => ({ kind: 'next', to, on: null, title: null, maxIterations: null, maxIterationsSetting: null })
 
 /**
- * FR-339: the Impulse coaching pack's definition (backend src/Tevrin.Packs/Packs/coach/Definitions/impulse-coach.pipeline.yaml),
+ * FR-339: the Impulse coaching pack's definition (backend src/Tevrin.Packs/Packs/coach/pipelines/impulse-coach.pipeline.yaml),
  * as GET /definitions/{hash} returns it (PipelineDtoMapper: implicit `next` transitions, artifact `scope`). analyse →
  * plan (Velocity-guarded, retry then escalate) → review (`plan_approval` gate on the plan draft) → write. The engine UI
  * renders it with no coach-specific code in src/engine.

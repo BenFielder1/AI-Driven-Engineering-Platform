@@ -18,7 +18,7 @@ The job applications pack (`careers`) is the third pack on the [pipeline engine]
 
 The pack has two pipelines. The engine controls both.
 
-**Rules and compiled code.** In 1.0.0 four items became [rules](../guides/rules-and-formulas.md), files in `backend/src/Tevrin.Packs/Packs/careers/Rules/`. `job-application` is now version 2, and it names them directly.
+**Rules and compiled code.** In 1.0.0 four items became [rules](../guides/rules-and-formulas.md), files in `backend/src/Tevrin.Packs/Packs/careers/rules/`. `job-application` is now version 2, and it names them directly.
 
 | Item | Now | Kind | File |
 | --- | --- | --- | --- |
@@ -57,7 +57,7 @@ A summary of your recent applications. It starts by hand or on a schedule. It ha
 
 ## Artifacts and schemas
 
-The JSON Schemas are in `backend/src/Tevrin.Packs/Packs/careers/Schemas/`. They are the authority. The tables show the main fields, with required ones in bold.
+The JSON Schemas are in `backend/src/Tevrin.Packs/Packs/careers/artifacts/`. They are the authority. The tables show the main fields, with required ones in bold.
 
 ### Project artifacts (you write these)
 

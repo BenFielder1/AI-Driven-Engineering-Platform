@@ -1,7 +1,7 @@
 namespace Tevrin.Packs.Forecasting;
 
 /// <summary>
-/// FR-518 (1.0.0, §4.121): the forecasting rules, embedded as <c>Rules/&lt;key&gt;.rule.yaml</c>, and FR-519's aliases from
+/// FR-518 (1.0.0, §4.121): the forecasting rules, embedded as <c>rules/&lt;key&gt;.rule.yaml</c>, and FR-519's aliases from
 /// each 0.9.0 guard or handler name they replaced. A run pinned to the 0.9.0 <c>forecast</c> definition runs these rules
 /// where it names the old names, and a check rule's findings keep the old name (<c>forecasting.market-open: O1: …</c>).
 /// 1.1.0 (FR-621): the snapshot and price stages are data sources (<c>polymarket-market</c>, <c>polymarket-price</c>) read

@@ -16,7 +16,7 @@ The content studio pack (`studio`) runs on the [pipeline engine](../guides/pipel
 
 ## The pipeline: `content-studio`
 
-**Rules and compiled code.** In 1.0.0 one item became a [rule](../guides/rules-and-formulas.md): `brief-limits`, a check in `backend/src/Tevrin.Packs/Packs/studio/Rules/brief-limits.rule.yaml`. `content-studio` is now version 2 and names it directly. A run pinned to the 0.9.0 definition (version 1) uses the old `studio.brief-limits` name, which resolves through an alias to the rule, with the same findings. The other items (`repeat-topic`, `research-grounding`, `script-traceability`, `package-rules` and `render`) are still compiled guards and handlers, unchanged.
+**Rules and compiled code.** In 1.0.0 one item became a [rule](../guides/rules-and-formulas.md): `brief-limits`, a check in `backend/src/Tevrin.Packs/Packs/studio/rules/brief-limits.rule.yaml`. `content-studio` is now version 2 and names it directly. A run pinned to the 0.9.0 definition (version 1) uses the old `studio.brief-limits` name, which resolves through an alias to the rule, with the same findings. The other items (`repeat-topic`, `research-grounding`, `script-traceability`, `package-rules` and `render`) are still compiled guards and handlers, unchanged.
 
 One run makes one video. A project can have many runs at once (`concurrency: { runs: many }`). A run starts by hand or from a signed webhook whose body is the `content_brief`. The approval modes are `strict` and `advisory` (the default).
 

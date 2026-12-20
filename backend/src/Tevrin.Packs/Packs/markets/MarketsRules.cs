@@ -1,7 +1,7 @@
 namespace Tevrin.Packs.Markets;
 
 /// <summary>
-/// FR-518 (1.0.0, §4.121): the market research rules, embedded as <c>Rules/&lt;key&gt;.rule.yaml</c>, and FR-519's aliases
+/// FR-518 (1.0.0, §4.121): the market research rules, embedded as <c>rules/&lt;key&gt;.rule.yaml</c>, and FR-519's aliases
 /// from each 0.9.0 guard or handler name they replaced. A run pinned to the 0.9.0 <c>market-research</c> definition runs
 /// these rules where it names the old names, and a check rule's findings keep the old name
 /// (<c>markets.universe: U2: …</c>). Stay compiled, each because it can't give 0.9.0's findings or artefacts on every input

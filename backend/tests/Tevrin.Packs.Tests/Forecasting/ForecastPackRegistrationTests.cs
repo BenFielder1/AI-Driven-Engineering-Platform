@@ -57,7 +57,7 @@ public class ForecastPackRegistrationTests
             Assert.All(stage.Agents, binding => Assert.Empty(binding.Tools));
         });
         Assert.All(ForecastingPack.DefinitionNames, name =>
-            Assert.DoesNotContain("tools:", ForecastingPack.ReadText("Definitions/" + name), StringComparison.Ordinal));
+            Assert.DoesNotContain("tools:", ForecastingPack.ReadText(EmbeddedPack.PipelinesFolder + name), StringComparison.Ordinal));
     }
 
     [Fact]

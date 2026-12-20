@@ -258,7 +258,7 @@ public class CareersDefinitionTests
                 Assert.All(stage.Agents, binding => Assert.Empty(binding.Tools));
             }
 
-            var yaml = CareersPack.ReadText("Definitions/" + pipeline + ".pipeline.yaml");
+            var yaml = CareersPack.ReadText(EmbeddedPack.PipelinesFolder + pipeline + ".pipeline.yaml");
             Assert.DoesNotContain("tools:", yaml, StringComparison.Ordinal);
         }
     }
@@ -279,7 +279,8 @@ public class CareersDefinitionTests
         Assert.Empty(pack.Handlers);
 
         // FR-518 (1.0.0): the converted items are rules of the pack, which load with their examples passing.
-        Assert.Equal(CareersRules.All.Select(r => r + ".rule.yaml"), pack.Rules.Select(r => r.Name));
+        // FR-623: the folder's rule files register in file name order.
+        Assert.Equal(CareersRules.All.Select(r => r + ".rule.yaml").Order(StringComparer.Ordinal), pack.Rules.Select(r => r.Name));
         Assert.Equal(CareersRules.All.Order(StringComparer.Ordinal), registry.RulesOf(CareersPack.PackId).Rules.Keys.Order(StringComparer.Ordinal));
         Assert.True(registry.IsValid, string.Join(" | ", registry.Errors.Select(e => e.Error.ToString())));
     }

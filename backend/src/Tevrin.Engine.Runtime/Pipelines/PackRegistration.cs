@@ -193,6 +193,32 @@ public sealed class PackRegistration : IPackRegistry
         _aliases[name] = rule;
     }
 
+    /// <summary>FR-623: the folder's files, read by the import reader (<see cref="Packs.PackFolderReader"/>), become the
+    /// pack's definitions, schemas, prompt templates and rule files.</summary>
+    public void AddPackFiles(IReadOnlyList<PackFileText> files)
+    {
+        var content = Packs.PackFolderReader.Load(PackId, files);
+        foreach (var (name, yaml) in content.Definitions)
+        {
+            AddDefinition(name, yaml);
+        }
+
+        foreach (var (name, json) in content.Schemas)
+        {
+            AddSchema(name, json);
+        }
+
+        foreach (var (name, template) in content.Prompts)
+        {
+            AddPrompt(name, template);
+        }
+
+        foreach (var (name, yaml) in content.Rules)
+        {
+            AddRule(name, yaml);
+        }
+    }
+
     private string Namespaced(string name)
     {
         PipelineNames.EnsureComponentName(name);

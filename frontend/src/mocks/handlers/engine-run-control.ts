@@ -14,7 +14,7 @@ type Feedback = Schemas['AgentFeedbackDto']
 type Schedule = Schemas['PipelineScheduleDto']
 type Webhook = Schemas['PipelineWebhookDto']
 
-/** The Impulse coaching pack's session_log schema (backend src/Tevrin.Packs/Packs/coach/Schemas/session_log.schema.json). */
+/** The Impulse coaching pack's session_log schema (backend src/Tevrin.Packs/Packs/coach/artifacts/session_log.schema.json). */
 export const sessionLogSchema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'Session log',

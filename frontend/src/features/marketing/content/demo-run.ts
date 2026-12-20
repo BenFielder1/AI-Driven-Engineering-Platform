@@ -5,7 +5,7 @@ import { jobApplicationStages, type JobStage } from './hero-run'
  * FR-561 (D-1.0.0-92, D-1.0.0-97): the sample run on `/demo`, a recorded-style replay of one job-application run with
  * example data. Everything here is made up (the candidate, the company, the posting) and labelled as a sample; nothing
  * is fetched. The stages are the careers pack's (hero-run.ts), and every JSON artefact validates against its schema in
- * backend/src/Tevrin.Packs/Packs/careers/Schemas/ (demo-run.test.ts). The fit is what the pack's fit-score rule computes from
+ * backend/src/Tevrin.Packs/Packs/careers/artifacts/ (demo-run.test.ts). The fit is what the pack's fit-score rule computes from
  * the job and the fit assessment, and the record is what its track rule writes. The Markdown application pack follows
  * the render step's layout (Tevrin.Packs.Tests/Careers/Golden/application_pack.md).
  */
@@ -68,7 +68,7 @@ const fitAssessment = {
 }
 
 /**
- * The fit-score rule (Rules/fit-score.rule.yaml) on the job and the assessment: musts weigh 3 and nice to haves 1; met
+ * The fit-score rule (rules/fit-score.rule.yaml) on the job and the assessment: musts weigh 3 and nice to haves 1; met
  * counts 1, partial 0.5 and missing 0. (3 + 3 + 1.5 + 1 + 0) / 11 = 77, strong. demo-run.test.ts recomputes it.
  */
 const fit = {
@@ -174,7 +174,7 @@ Sam Rivera
 
 const submission = { status: 'sent', sentAt: SENT_AT, channel: 'portal', notes: 'Sent through the Fernhill Foods careers site.' }
 
-/** The track rule (Rules/track.rule.yaml): applied when sent, with the posting URL, the fit and the run id. */
+/** The track rule (rules/track.rule.yaml): applied when sent, with the posting URL, the fit and the run id. */
 const applicationRecord = {
   status: 'applied',
   company: job.company,

@@ -1,0 +1,21 @@
+# FR-623 (1.1.0): the forecasting pack in the 1.0.0 import format (tevrin-pack.yaml, agents/, artifacts/, rules/,
+# pipelines/). Tevrin reads this folder with the same reader as a user pack's import. The artefact settings here are
+# what a copy of the pack starts with; the official pipelines declare their own.
+format: 1
+title: Forecasting desk
+
+artifacts:
+  calibration_stats:  { title: Calibration stats, format: json, approval: auto_lock, cascade: downstream }
+  calibration_report: { title: Calibration report, format: markdown, approval: auto_lock, cascade: none }
+  forecast_request:   { title: Forecast request, format: json, approval: auto_lock, cascade: downstream, input: true }
+  market:             { title: Market, format: json, approval: auto_lock, cascade: downstream }
+  market_price:       { title: Market price, format: json, approval: auto_lock, cascade: downstream }
+  news_brief:         { title: News brief, format: json, approval: auto_lock, cascade: downstream }
+  forecast:           { title: Forecast, format: json, approval: auto_lock, cascade: downstream }
+  consensus:          { title: Consensus, format: json, approval: auto_lock, cascade: downstream }
+  forecast_brief:     { title: Forecast brief, format: markdown, approval: auto_lock, cascade: none }
+  resolution:         { title: Resolution, format: json, approval: auto_lock, cascade: none }
+
+pipelines:
+  forecast-calibration: { title: Forecast calibration }
+  forecast: { title: Forecast }

@@ -1,7 +1,7 @@
 namespace Tevrin.Packs.Studio;
 
 /// <summary>
-/// FR-518 (1.0.0, §4.121) and FR-621 (1.1.0, §4.130): the studio rules, embedded as <c>Rules/&lt;key&gt;.rule.yaml</c>, and
+/// FR-518 (1.0.0, §4.121) and FR-621 (1.1.0, §4.130): the studio rules, embedded as <c>rules/&lt;key&gt;.rule.yaml</c>, and
 /// FR-519's and FR-627's aliases from each 0.9.0 or 1.0.0 guard or handler name they replaced. A run pinned to an earlier
 /// <c>content-studio</c> definition runs these rules where it names the old names.
 /// </summary>

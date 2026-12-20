@@ -39,7 +39,7 @@ A webhook call or schedule fire while a run is active is skipped. [Triggers and 
 
 ## Artifacts and schemas
 
-All artifacts are JSON. The schemas are in `backend/src/Tevrin.Packs/Packs/coach/Schemas/`.
+All artifacts are JSON. The schemas are in `backend/src/Tevrin.Packs/Packs/coach/artifacts/`.
 
 | Artifact | Kind | Fields (required in bold) |
 | --- | --- | --- |

@@ -1,0 +1,25 @@
+# FR-623 (1.1.0): the careers pack in the 1.0.0 import format (tevrin-pack.yaml, agents/, artifacts/, rules/,
+# pipelines/). Tevrin reads this folder with the same reader as a user pack's import. The artefact settings here are
+# what a copy of the pack starts with; the official pipelines declare their own.
+format: 1
+title: Job applications
+
+artifacts:
+  master_cv:          { title: Master CV, format: json, approval: required, cascade: none, scope: project }
+  candidate_contact:  { title: Contact details, format: json, approval: required, cascade: none, scope: project }
+  search_profile:     { title: Search profile, format: json, approval: required, cascade: none, scope: project }
+  job_posting:        { title: Job posting, format: json, approval: auto_lock, cascade: downstream, input: true }
+  submission:         { title: Mark sent, format: json, approval: auto_lock, cascade: none, input: true }
+  job:                { title: Job, format: json, approval: auto_lock, cascade: downstream }
+  fit_assessment:     { title: Fit assessment, format: json, approval: auto_lock, cascade: downstream }
+  fit:                { title: Fit, format: json, approval: auto_lock, cascade: downstream }
+  tailored_cv:        { title: Tailored CV, format: json, approval: auto_lock, cascade: downstream }
+  cover_letter:       { title: Cover letter, format: json, approval: auto_lock, cascade: downstream }
+  application_pack:   { title: Application pack, format: markdown, approval: required, cascade: downstream }
+  application_record: { title: Application record, format: json, approval: auto_lock, cascade: none }
+  digest_stats:       { title: Digest stats, format: json, approval: auto_lock, cascade: downstream }
+  digest:             { title: Digest, format: markdown, approval: auto_lock, cascade: none }
+
+pipelines:
+  job-application: { title: Job application }
+  job-digest: { title: Job applications digest }

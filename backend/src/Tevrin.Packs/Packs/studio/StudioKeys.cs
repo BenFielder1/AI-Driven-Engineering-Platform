@@ -45,7 +45,7 @@ public static class StudioArtifacts
     /// <summary>For review: Markdown, approval required (FR-405).</summary>
     public const string ProductionPack = "production_pack";
 
-    /// <summary>The JSON artifacts, each with a schema in <c>Schemas/</c>.</summary>
+    /// <summary>The JSON artifacts, each with a schema in <c>artifacts/</c>.</summary>
     public static IReadOnlyList<string> Json { get; } = [ChannelProfile, ContentBrief, Topic, ResearchNotes, Script, EditReview, Package];
 
     /// <summary>The Markdown artifacts (no schema).</summary>
@@ -105,7 +105,7 @@ public static class StudioJobTypes
 }
 
 /// <summary>FR-398: the prompt template names the definition's agents use (one per agent, embedded as
-/// <c>Prompts/&lt;name&gt;.md</c>).</summary>
+/// <c>agents/&lt;key&gt;.md</c>, FR-623).</summary>
 public static class StudioPrompts
 {
     public const string TopicScout = "studio.topic-scout";

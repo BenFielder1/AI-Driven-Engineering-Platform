@@ -190,7 +190,7 @@ The sum is 60 + 45.5 = 105.5. The discount is 10.55, and the total 94.95. A deci
   output: order_total
 ```
 
-In the canvas, use the **Palette** entry **Add Compute node**, then choose the rule in the inspector's **Compute rule** field. For a real one, see the `fit-score` rule in `backend/src/Tevrin.Packs/Packs/careers/Rules/fit-score.rule.yaml`.
+In the canvas, use the **Palette** entry **Add Compute node**, then choose the rule in the inspector's **Compute rule** field. For a real one, see the `fit-score` rule in `backend/src/Tevrin.Packs/Packs/careers/rules/fit-score.rule.yaml`.
 
 ## Walkthrough 3: a data source
 
@@ -333,7 +333,7 @@ In a check, `FORMULA_EVAL` and `FORMULA_LIMIT` become a finding, `<rule key>: <e
 ## Where to go next
 
 - The [Rules and formulas reference](../reference/rules.md) lists every check kind and function, with examples. CI regenerates it from the code.
-- The `Rules/*.rule.yaml` files in each official pack are working examples. `fit-threshold` is a check, `fit-score` a computation. Each also holds its examples.
+- The `rules/*.rule.yaml` files in each official pack are working examples. `fit-threshold` is a check, `fit-score` a computation. Each also holds its examples.
 - [Pipelines and packs](pipelines-and-packs.md) covers definitions and pack building.
 
 {% endraw %}

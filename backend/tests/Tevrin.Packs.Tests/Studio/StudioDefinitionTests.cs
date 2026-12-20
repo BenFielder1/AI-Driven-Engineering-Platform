@@ -204,7 +204,7 @@ public class StudioDefinitionTests
             Assert.All(stage.Agents, binding => Assert.Empty(binding.Tools));
         }
 
-        Assert.DoesNotContain("tools:", StudioPack.ReadText("Definitions/" + StudioPack.DefinitionName), StringComparison.Ordinal);
+        Assert.DoesNotContain("tools:", StudioPack.ReadText(EmbeddedPack.PipelinesFolder + StudioPack.DefinitionName), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -222,7 +222,8 @@ public class StudioDefinitionTests
         Assert.Empty(pack.Handlers);
 
         // FR-518 (1.0.0): the converted items are rules of the pack, which load with their examples passing.
-        Assert.Equal(StudioRules.All.Select(r => r + ".rule.yaml"), pack.Rules.Select(r => r.Name));
+        // FR-623: the folder's rule files register in file name order.
+        Assert.Equal(StudioRules.All.Select(r => r + ".rule.yaml").Order(StringComparer.Ordinal), pack.Rules.Select(r => r.Name));
         Assert.Equal(StudioRules.All.Order(StringComparer.Ordinal), registry.RulesOf(StudioPack.PackId).Rules.Keys.Order(StringComparer.Ordinal));
         Assert.True(registry.IsValid, string.Join(" | ", registry.Errors.Select(e => e.Error.ToString())));
     }

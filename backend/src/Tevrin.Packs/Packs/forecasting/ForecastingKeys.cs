@@ -57,7 +57,7 @@ public static class ForecastingArtifacts
 
     public const string CalibrationReport = "calibration_report";
 
-    /// <summary>The JSON artifacts, each with a schema in <c>Schemas/</c>.</summary>
+    /// <summary>The JSON artifacts, each with a schema in <c>artifacts/</c>.</summary>
     public static IReadOnlyList<string> Json { get; } =
         [ForecastRequest, Market, MarketPrice, NewsBrief, Forecast, Consensus, Resolution, CalibrationStats];
 
@@ -147,7 +147,7 @@ public static class ForecastingJobTypes
     public static IReadOnlyList<string> All { get; } = [BaseRate, News, Skeptic];
 }
 
-/// <summary>FR-407: the prompt template names (embedded as <c>Prompts/&lt;name&gt;.md</c>).</summary>
+/// <summary>FR-407: the prompt template names (from <c>agents/&lt;key&gt;.md</c>, FR-623).</summary>
 public static class ForecastingPrompts
 {
     public const string NewsAnalyst = "forecasting.news-analyst";

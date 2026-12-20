@@ -10,6 +10,11 @@ public sealed record ImportedAgent(
 {
     /// <summary>FR-609 (1.1.0): the front matter's <c>provider</c> (with <see cref="Model"/>), or <c>null</c>.</summary>
     public Tevrin.Engine.Domain.Entities.LlmProvider? Provider { get; init; }
+
+    /// <summary>FR-623 (1.1.0): the front matter names the agent's <c>key</c>. An official pack's prompt template is then
+    /// for that agent only (its <c>agent:</c>); without it the template may serve several agents (a shared validator
+    /// prompt).</summary>
+    public bool DeclaresKey { get; init; }
 }
 
 /// <summary>FR-454: a template's settings from the manifest's <c>artifacts:</c> entry.</summary>

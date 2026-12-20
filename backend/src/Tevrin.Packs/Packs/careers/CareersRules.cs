@@ -1,7 +1,7 @@
 namespace Tevrin.Packs.Careers;
 
 /// <summary>
-/// FR-518 (1.0.0, §4.121) and FR-621 (1.1.0, §4.130): the careers rules, embedded as <c>Rules/&lt;key&gt;.rule.yaml</c>, and
+/// FR-518 (1.0.0, §4.121) and FR-621 (1.1.0, §4.130): the careers rules, embedded as <c>rules/&lt;key&gt;.rule.yaml</c>, and
 /// FR-519's and FR-627's aliases from each 0.9.0 or 1.0.0 guard or handler name they replaced. A run pinned to the 0.9.0 <c>job-application</c> definition runs these
 /// rules where it names the old names, and a check rule's findings keep the old name (<c>careers.fit-threshold: F1: …</c>).
 /// </summary>
