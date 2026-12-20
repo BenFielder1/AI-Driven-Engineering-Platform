@@ -154,7 +154,7 @@ internal static class RuleInputsJson
             return null;
         }
 
-        string[] allowed = ["pipeline", "artifact", "window", "status", "statuses", "anchor", "with_outcomes"];
+        string[] allowed = ["pipeline", "artifact", "window", "status", "statuses", "anchor", "with_outcomes", "current_only"];
         foreach (var unknown in runs.EnumerateObject().Where(p => !allowed.Contains(p.Name, StringComparer.Ordinal)))
         {
             errors.Add(new RuleDiagnostic(DefinitionErrorCodes.Parse, path + "." + unknown.Name, $"Unknown key '{unknown.Name}'."));
@@ -199,6 +199,7 @@ internal static class RuleInputsJson
             WithOutcomes = runs.TryGetProperty("with_outcomes", out var w) && w.ValueKind == JsonValueKind.True,
             Statuses = statuses,
             Anchor = anchor,
+            CurrentOnly = runs.TryGetProperty("current_only", out var c) && c.ValueKind == JsonValueKind.True,
         };
         return new DeclaredInput(name, DeclaredInputKind.FromRuns) { FromRuns = definition };
     }

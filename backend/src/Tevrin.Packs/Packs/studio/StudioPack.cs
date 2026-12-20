@@ -4,11 +4,11 @@ namespace Tevrin.Packs.Studio;
 
 /// <summary>
 /// FR-398: the content studio pack. It registers <c>Definitions/content-studio.pipeline.yaml</c>, the JSON artifacts'
-/// schemas, the agents' prompt templates, the fact-checker binding's job type, its guard and handler names, and (1.0.0,
-/// FR-518, FR-519) its rule files and the aliases from the converted 0.9.0 names. FR-405:
-/// it registers no tools, and its handler isn't external, so nothing is published or fetched (D-0.9.0-17). It references
-/// only the engine (D-0.7.0-23); the host binds the guards and the handler by name. The pipeline is engine-controlled
-/// (the default <see cref="IPipelinePack.RunControlOf"/>).
+/// schemas, the agents' prompt templates, the fact-checker binding's job type and its rule files. FR-621 (1.1.0): its guards
+/// and its render handler are rules now, so it registers no guards or handlers; the 0.9.0 names (<c>studio.render</c>, …)
+/// are aliases of the rules (<see cref="StudioRules.Aliases"/>), so runs pinned to 0.9.0 or 1.0.0 definitions still
+/// resolve. FR-405: it registers no tools, so nothing is published or fetched (D-0.9.0-17). It references only the engine
+/// (D-0.7.0-23). The pipeline is engine-controlled (the default <see cref="IPipelinePack.RunControlOf"/>).
 /// </summary>
 public sealed class StudioPack : EmbeddedPack
 {
@@ -29,10 +29,6 @@ public sealed class StudioPack : EmbeddedPack
     protected override IEnumerable<string> Prompts => StudioPrompts.All;
 
     protected override IEnumerable<string> JobTypes => StudioJobTypes.All;
-
-    protected override IEnumerable<string> Guards => StudioGuardNames.All;
-
-    protected override IEnumerable<string> Handlers => StudioHandlerNames.All;
 
     /// <summary>FR-518 (1.0.0): the rules that replaced the converted guards.</summary>
     protected override IEnumerable<string> Rules => StudioRules.All;

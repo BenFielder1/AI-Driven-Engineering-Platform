@@ -27,11 +27,14 @@ public class DeclaredInputsHashTests
         // 1.0.0 M96 (FR-518): changed on purpose, not by declared inputs: version 2 names the careers rules (and declares no
         // inputs: the rules declare their own). Runs pinned to the 0.9.0 hash 24c9d20b… resolve through the aliases (FR-519).
         { "careers", "job-application.pipeline.yaml", GateDescriptionTests.JobApplicationHash },
-        { "careers", "job-digest.pipeline.yaml", "10abccfb2b49e6b57b2df63512c86788bc4363721aab4bceaa8b9565c6d733d5" },
+        // 1.1.0 M130 (FR-621): changed on purpose: version 2 computes the stats with the digest-stats rule; runs pinned to
+        // 10abccfb… resolve through the alias (FR-627).
+        { "careers", "job-digest.pipeline.yaml", GateDescriptionTests.JobDigestHash },
         // 1.0.0 M96 (FR-518): changed on purpose, not by declared inputs: version 2 names the brief-limits rule (which
         // declares its own inputs). Runs pinned to the 0.9.0 hash 924480f4… resolve through the alias (FR-519,
-        // StudioAliasTests).
-        { "studio", "content-studio.pipeline.yaml", "bc3244d569fb211ef36107443f8728cbcd25dd6650b6ea2e81e03ce57511c57d" },
+        // StudioAliasTests). 1.1.0 M130 (FR-621): changed on purpose again: version 3 names the rules that replaced the rest
+        // of the studio guards and the render; runs pinned to bc3244d5… resolve through the aliases (FR-627).
+        { "studio", "content-studio.pipeline.yaml", "80df7602f6ce644fd063b865dcb31d54d3d79f445a07255bb1ad7a2f507e1e88" },
         // 1.0.0 M97 (FR-518): changed on purpose, not by declared inputs: version 2 names the market-open, combine and
         // spread rules (which declare their own inputs). Runs pinned to the 0.9.0 hash 7a4ed9e7… resolve through the aliases
         // (FR-519, ForecastingAliasTests).

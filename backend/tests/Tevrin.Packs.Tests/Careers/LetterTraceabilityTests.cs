@@ -1,13 +1,14 @@
 namespace Tevrin.Packs.Careers.Tests;
 
-/// <summary>FR-386, §4.81: the cover letter rules L1–L4.</summary>
+/// <summary>FR-386, §4.81: the cover letter rules L1–L4. FR-621 (1.1.0): the <c>letter-traceability</c> rule (the alias of
+/// <c>careers.letter-traceability</c>), run through <see cref="CareersRuleHarness"/>.</summary>
 public class LetterTraceabilityTests
 {
-    private static readonly MasterCv Master = MasterCv.Read(CareersSamples.MasterCv);
+    /// <summary>§4.81 L3 (D-0.9.0-14): the phrases an employer name must directly follow to be named as the company being
+    /// applied to.</summary>
+    private static readonly string[] ApplyingPhrases = ["join", "joining", "apply to", "applying to", "role at", "position at", "opportunity at", "team at"];
 
-    private static readonly Job InitechJob = Job.Read(CareersSamples.Job);
-
-    private static IReadOnlyList<string> Check(string letter) => LetterTraceabilityRules.Check(CoverLetter.Read(letter), InitechJob, Master);
+    private static IReadOnlyList<string> Check(string letter) => CareersRuleHarness.LetterTraceability(letter, CareersSamples.Job, CareersSamples.MasterCv);
 
     [Fact]
     public void FR386_a_traceable_letter_passes()
@@ -43,10 +44,7 @@ public class LetterTraceabilityTests
     {
         Assert.Equal(
             ["L3: the letter never names Initech", "L3: paragraphs[0] names Globex as the company being applied to (\"I would love to join Globex.\")"],
-            LetterTraceabilityRules.Check(
-                CoverLetter.Read(CareersSamples.CoverLetter(opening: "I would love to join Globex.").Replace("Dear Initech hiring team,", "Dear hiring team,", StringComparison.Ordinal)),
-                InitechJob,
-                Master));
+            Check(CareersSamples.CoverLetter(opening: "I would love to join Globex.").Replace("Dear Initech hiring team,", "Dear hiring team,", StringComparison.Ordinal)));
 
         // D-0.9.0-14: a past employer named as where the candidate worked passes ("At Acme Ltd I…", "a role with Globex"),
         // and a partial word ("Globexample") never matches.
@@ -58,7 +56,7 @@ public class LetterTraceabilityTests
     [Fact]
     public void FR386_L3_D_0_9_0_14_a_past_employer_directly_after_an_applying_phrase_fails()
     {
-        foreach (var phrase in LetterTraceabilityRules.ApplyingPhrases)
+        foreach (var phrase in ApplyingPhrases)
         {
             var sentence = $"I would value the chance to {phrase} Acme Ltd.";
             Assert.Equal(
@@ -85,11 +83,11 @@ public class LetterTraceabilityTests
     {
         var ct = TestContext.Current.CancellationToken;
         var inputs = new FakeInputs(new() { [CareersArtifacts.MasterCv] = CareersSamples.MasterCv, [CareersArtifacts.Job] = CareersSamples.Job });
-        var guard = new LetterTraceabilityGuard(inputs);
+        var guard = CareersRuleHarness.Guard(CareersRules.LetterTraceability, inputs);
 
         Assert.True((await guard.EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "letter", CareersArtifacts.CoverLetter, CareersSamples.CoverLetter()), ct)).Ok);
         Assert.Single((await guard.EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "letter", CareersArtifacts.CoverLetter, CareersSamples.CoverLetter(fillers: 1)), ct)).Reasons);
-        Assert.False((await new LetterTraceabilityGuard(new FakeInputs([])).EvaluateAsync(
+        Assert.False((await CareersRuleHarness.Guard(CareersRules.LetterTraceability, new FakeInputs([])).EvaluateAsync(
             CareersSamples.Guard(Guid.CreateVersion7(), "letter", CareersArtifacts.CoverLetter, CareersSamples.CoverLetter()), ct)).Ok);
     }
 }

@@ -1,27 +1,43 @@
+using System.Text.Json.Nodes;
+using Tevrin.Engine.Domain.Formulas;
 using S = Tevrin.IntegrationTests.Pipelines.StudioFlowSamples;
 
 namespace Tevrin.Packs.Studio.Tests;
 
-/// <summary>FR-402, §4.90: the script traceability rules S1–S6, from the worked example.</summary>
+/// <summary>FR-402, §4.90: the script traceability rules S1–S6, from the worked example. FR-621 (1.1.0): the
+/// <c>script-traceability</c> rule (the alias of <c>studio.script-traceability</c>), run through
+/// <see cref="StudioRuleHarness"/>; findings come check by check (S1 … S6), each in line order.</summary>
 public class ScriptTraceabilityTests
 {
-    private static readonly ResearchNotes Notes = ResearchNotes.Read(S.Notes);
-
-    private static readonly ChannelProfile Channel = ChannelProfile.Read(S.ChannelProfile);
-
     /// <summary>The sample brief targets 1 minute (0.8–1.2 at 150 wpm).</summary>
-    private static readonly ContentBrief Brief = ContentBrief.Read(S.Brief());
+    private static readonly string Brief = S.Brief();
 
-    private static IReadOnlyList<string> Check(string script, ContentBrief? brief = null) =>
-        ScriptTraceabilityRules.Check(Script.Read(script), Notes, Channel, brief ?? Brief);
+    /// <summary>The sample brief without a target (so the channel's 8 minutes apply).</summary>
+    private static string NoTarget()
+    {
+        var json = JsonNode.Parse(S.Brief())!.AsObject();
+        json.Remove("targetMinutes");
+        return json.ToJsonString();
+    }
+
+    private static IReadOnlyList<string> Check(string script, string? brief = null) =>
+        StudioRuleHarness.Check(StudioRules.ScriptTraceability, script, new Dictionary<string, string>
+        {
+            [StudioArtifacts.ResearchNotes] = S.Notes,
+            [StudioArtifacts.ChannelProfile] = S.ChannelProfile,
+            [StudioArtifacts.ContentBrief] = brief ?? Brief,
+        });
+
+    private static int Words(string script) => Script.Read(script).SpokenTexts().Sum(t => FormulaText.Words(t));
 
     [Fact]
     public void FR402_S1_S3_the_4_90_attempt_1_is_rejected_by_the_guard()
     {
+        // FR-621: check order (S1 before S3), not line order.
         Assert.Equal(
         [
-            "S3: sections[0].lines[1] states \"2.1\", which isn't in its facts (f1)",
             "S1: sections[0].lines[2] is a claim with no fact ids",
+            "S3: sections[0].lines[1] states \"2.1\", which isn't in its facts (f1)",
         ],
             Check(S.ScriptAttemptOne));
     }
@@ -38,23 +54,33 @@ public class ScriptTraceabilityTests
     [Fact]
     public void FR402_S5_1230_words_at_150_wpm_is_inside_a_target_of_8_and_1500_words_is_outside()
     {
-        var eight = ContentBrief.Read(S.Brief()) with { TargetMinutes = null };
-        var fits = Script.Read(S.Script(1230, S.Line("claim", "UK inflation fell to 2.3% in April 2024.", "f1")));
-        var tooLong = Script.Read(S.Script(1500, S.Line("claim", "UK inflation fell to 2.3% in April 2024.", "f1")));
+        var eight = NoTarget();
+        var fits = S.Script(1230, S.Line("claim", "UK inflation fell to 2.3% in April 2024.", "f1"));
+        var tooLong = S.Script(1500, S.Line("claim", "UK inflation fell to 2.3% in April 2024.", "f1"));
 
-        Assert.Equal(1230, ScriptTraceabilityRules.Words(fits));
-        Assert.Equal(8.2m, ScriptTraceabilityRules.Runtime(fits, Channel));
-        Assert.Empty(ScriptTraceabilityRules.Check(fits, Notes, Channel, eight));
+        Assert.Equal(1230, Words(fits));
+        Assert.Equal(8.2m, Words(fits) / ChannelProfile.Read(S.ChannelProfile).WordsPerMinute);
+        Assert.Empty(Check(fits, eight));
 
-        Assert.Equal(1500, ScriptTraceabilityRules.Words(tooLong));
-        Assert.Equal(["S5: runtime 10.0 min is outside 6.4–9.6"], ScriptTraceabilityRules.Check(tooLong, Notes, Channel, eight));
+        Assert.Equal(1500, Words(tooLong));
+        Assert.Equal(["S5: runtime 10.0 min is outside 6.4–9.6"], Check(tooLong, eight));
     }
 
     [Fact]
     public void FR402_S5_the_brief_target_wins_over_the_channel_default_and_the_defaults_are_150_wpm_and_8_minutes()
     {
-        Assert.Equal(["S5: runtime 1.0 min is outside 6.4–9.6"], Check(S.ScriptFinal, Brief with { TargetMinutes = null }));
+        Assert.Equal(["S5: runtime 1.0 min is outside 6.4–9.6"], Check(S.ScriptFinal, NoTarget()));
         Assert.Equal((150m, 8m), (ChannelProfile.Read("""{ "channelName": "c", "audience": "a" }""").WordsPerMinute, ChannelProfile.Default.DefaultMinutes));
+
+        // Without words per minute or a default length, the rule applies 150 and 8 too: 1,230 words are 8.2 minutes.
+        var bare = StudioRuleHarness.Check(StudioRules.ScriptTraceability, S.Script(1230, S.Line("claim", "UK inflation fell to 2.3% in April 2024.", "f1")),
+            new Dictionary<string, string>
+            {
+                [StudioArtifacts.ResearchNotes] = S.Notes,
+                [StudioArtifacts.ChannelProfile] = """{ "channelName": "c", "audience": "a" }""",
+                [StudioArtifacts.ContentBrief] = NoTarget(),
+            });
+        Assert.Empty(bare);
     }
 
     [Fact]
@@ -77,10 +103,10 @@ public class ScriptTraceabilityTests
     [Fact]
     public void FR402_S3_S4_window_lengths_are_ignored()
     {
-        Assert.Equal(["12", "30", "5"], StudioText.Numbers("12 months, a 30-day window, 5 years").Select(n => n.Raw));
-        Assert.Empty(StudioText.NumbersOutsideWindows("12 months, a 30-day window, 5 years, 2 weeks and a 3-week, 6-month or 10-year plan"));
-        Assert.Equal(["2"], StudioText.NumbersOutsideWindows("2 years? No: 2 cuts").Select(n => n.Raw));
-        Assert.Equal(["1"], StudioText.NumbersOutsideWindows("1 year").Select(n => n.Raw));
+        Assert.Equal([12m, 30m, 5m], FormulaText.Numbers("12 months, a 30-day window, 5 years").Select(n => n.Value));
+        Assert.Empty(FormulaText.Numbers("12 months, a 30-day window, 5 years, 2 weeks and a 3-week, 6-month or 10-year plan", skipWindows: true));
+        Assert.Equal([2m], FormulaText.Numbers("2 years? No: 2 cuts", skipWindows: true).Select(n => n.Value));
+        Assert.Equal([1m], FormulaText.Numbers("1 year", skipWindows: true).Select(n => n.Value));
 
         Assert.Empty(Check(S.Script(
             150,
@@ -100,5 +126,33 @@ public class ScriptTraceabilityTests
         Assert.Equal(["S4: outro (cta) states \"2.3\"; a figure must be a cited claim"], Check(json.ToJsonString()));
         json["outro"]!["factIds"] = new System.Text.Json.Nodes.JsonArray("f1");
         Assert.Equal(["S3: outro states \"4\", which isn't in its facts (f1)"], Check(json.ToJsonString()));
+    }
+
+    [Fact]
+    public void FR402_FR621_a_long_script_within_the_schema_fits_the_step_budget()
+    {
+        // §4.130: the check rule's budget is 1,000,000 steps. 30 sections of 20 claim lines, each citing 3 of 100 facts.
+        var facts = new JsonArray([.. Enumerable.Range(1, 100).Select(i => (JsonNode)S.Fact($"f{i}", $"In 2024 the rate was {i}.5%", "s1", "inflation fell to 2.3%"))]);
+        var sections = new JsonArray([.. Enumerable.Range(0, 30).Select(i => (JsonNode)new JsonObject
+        {
+            ["id"] = $"s{i}",
+            ["heading"] = $"Part {i}",
+            ["lines"] = new JsonArray([.. Enumerable.Range(0, 20).Select(j => (JsonNode)S.Line("claim", $"In 2024 the rate was {(j % 100) + 1}.5%, then {((j + 1) % 100) + 1}.5%.", $"f{(j % 100) + 1}", $"f{((j + 1) % 100) + 1}", $"f{((j + 2) % 100) + 1}"))]),
+        })]);
+        var script = new JsonObject
+        {
+            ["hook"] = new JsonObject { ["text"] = "In 2024 the rate was 1.5%.", ["factIds"] = new JsonArray("f1") },
+            ["sections"] = sections,
+            ["outro"] = new JsonObject { ["text"] = "Bye.", ["factIds"] = new JsonArray() },
+        }.ToJsonString();
+
+        var findings = StudioRuleHarness.Check(StudioRules.ScriptTraceability, script, new Dictionary<string, string>
+        {
+            [StudioArtifacts.ResearchNotes] = new JsonObject { ["facts"] = facts }.ToJsonString(),
+            [StudioArtifacts.ChannelProfile] = S.ChannelProfile,
+            [StudioArtifacts.ContentBrief] = NoTarget(),
+        });
+
+        Assert.DoesNotContain(findings, f => f.Contains("FORMULA", StringComparison.Ordinal) || f.Contains("budget", StringComparison.OrdinalIgnoreCase));
     }
 }

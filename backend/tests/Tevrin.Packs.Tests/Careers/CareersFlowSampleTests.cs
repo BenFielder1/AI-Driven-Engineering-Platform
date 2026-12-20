@@ -12,14 +12,13 @@ namespace Tevrin.Packs.Careers.Tests;
 /// FR-378–FR-390: the end-to-end tests' artifacts and scripted Fake replies (<see cref="CareersFlowSamples"/>, linked from
 /// the integration tests) match the pack's schemas, and the pack's rules pass or fail them exactly where the §4.78–§4.84
 /// examples say, so those tests (CI only) drive what the examples describe. The handlers' outputs match their schemas too,
-/// since the engine checks a handler stage's output like an agent's (D-0.9.0-13).
+/// since the engine checks a handler stage's output like an agent's (D-0.9.0-13). FR-621 (1.1.0): every check and
+/// computation is a rule, run through <see cref="CareersRuleHarness"/>.
 /// </summary>
 public class CareersFlowSampleTests
 {
     private static readonly ArtifactSchemas Schemas =
         new(new PipelineRegistry([new CareersPack()], [], Array.Empty<JobHandlerRegistration>()));
-
-    private static readonly MasterCv Master = MasterCv.Read(CareersFlowSamples.MasterCv);
 
     private static void Valid(string artifact, string content) =>
         Assert.Empty(Schemas.Validate(CareersPack.PackId, CareersArtifacts.SchemaOf(artifact), content).Select(f => f.ToString()));
@@ -59,8 +58,8 @@ public class CareersFlowSampleTests
         Valid(CareersArtifacts.ApplicationRecord, CareersRuleHarness.Track(
             Guid.CreateVersion7(), job, fit, posting, """{ "status": "sent", "sentAt": "2030-12-01T09:00:00Z", "channel": "portal", "notes": "Via the portal." }"""));
         Valid(CareersArtifacts.ApplicationRecord, CareersRuleHarness.Track(Guid.CreateVersion7(), job, fit, null, """{ "status": "not_sent" }"""));
-        Valid(CareersArtifacts.DigestStats, DigestStatsRules.Compute(DigestRecords(), 30, CareersFlowSamples.DigestStageTime));
-        Valid(CareersArtifacts.DigestStats, DigestStatsRules.Compute([], 30, CareersFlowSamples.DigestStageTime));
+        Valid(CareersArtifacts.DigestStats, CareersRuleHarness.DigestStats(DigestRecords(), CareersFlowSamples.DigestStageTime));
+        Valid(CareersArtifacts.DigestStats, CareersRuleHarness.DigestStats([], CareersFlowSamples.DigestStageTime));
     }
 
     [Fact]
@@ -73,11 +72,18 @@ public class CareersFlowSampleTests
     }
 
     [Fact]
-    public void FR382_the_two_urls_have_one_identity()
+    public async Task FR382_the_two_urls_have_one_identity()
     {
-        Assert.Equal(
-            PostingIdentity.Of(CareersFlowSamples.Posting(CareersFlowSamples.FirstUrl), CareersFlowSamples.JobA),
-            PostingIdentity.Of(CareersFlowSamples.Posting(CareersFlowSamples.SecondUrl), CareersFlowSamples.JobA));
+        var first = Guid.Parse("01900000-0000-7000-8000-000000000001");
+        var start = new DateTimeOffset(2030, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var inputs = new FakeInputs(new() { [CareersArtifacts.JobPosting] = CareersFlowSamples.Posting(CareersFlowSamples.SecondUrl), [CareersArtifacts.Job] = CareersFlowSamples.JobA });
+        var history = new PostingHistory(start,
+            [new PriorPosting(first, start.AddDays(-1), GenericRunStatus.Completed, CareersFlowSamples.Posting(CareersFlowSamples.FirstUrl), CareersFlowSamples.JobA)]);
+
+        var result = await CareersRuleHarness.Guard(CareersRules.DuplicatePosting, inputs, new FakeHistory(history))
+            .EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "scout"), TestContext.Current.CancellationToken);
+
+        Assert.Single(result.Reasons);
     }
 
     [Fact]
@@ -87,8 +93,8 @@ public class CareersFlowSampleTests
         var jobB = Job.Read(CareersFlowSamples.JobB);
         var profile = SearchProfile.Read(CareersFlowSamples.SearchProfile);
 
-        Assert.Empty(FitRules.Evidence(jobA, FitAssessment.Read(CareersFlowSamples.FitA), Master));
-        Assert.Empty(FitRules.Evidence(jobB, FitAssessment.Read(CareersFlowSamples.FitB), Master));
+        Assert.Empty(CareersRuleHarness.FitEvidence(CareersFlowSamples.FitA, CareersFlowSamples.JobA, CareersFlowSamples.MasterCv));
+        Assert.Empty(CareersRuleHarness.FitEvidence(CareersFlowSamples.FitB, CareersFlowSamples.JobB, CareersFlowSamples.MasterCv));
         var a = CareersRuleHarness.FitScore(jobA, FitAssessment.Read(CareersFlowSamples.FitA));
         var b = CareersRuleHarness.FitScore(jobB, FitAssessment.Read(CareersFlowSamples.FitB));
         Assert.Equal((50, "weak"), (a.Score, a.Band));
@@ -105,15 +111,15 @@ public class CareersFlowSampleTests
                 "T3: experience[0].title is \"Lead Engineer\" but role acme's is \"Senior Engineer\"",
                 "T5: experience[0].bullets[1] states \"45%\", which isn't in its sources (acme-a2: \"Contributed to the CI migration, cutting build time by 40%\")",
             ],
-            CvTraceabilityRules.Check(TailoredCv.Read(CareersFlowSamples.AttemptOneCv), Master));
-        Assert.Empty(CvTraceabilityRules.Check(TailoredCv.Read(CareersFlowSamples.AttemptTwoCv), Master));
-        Assert.Empty(CvTraceabilityRules.Check(TailoredCv.Read(CareersFlowSamples.TailoredCv()), Master));
+            CareersRuleHarness.CvTraceability(CareersFlowSamples.AttemptOneCv, CareersFlowSamples.MasterCv));
+        Assert.Empty(CareersRuleHarness.CvTraceability(CareersFlowSamples.AttemptTwoCv, CareersFlowSamples.MasterCv));
+        Assert.Empty(CareersRuleHarness.CvTraceability(CareersFlowSamples.TailoredCv(), CareersFlowSamples.MasterCv));
     }
 
     [Fact]
     public void FR386_the_letter_passes_L1_to_L4_naming_a_past_employer_only_as_where_the_candidate_worked()
     {
-        Assert.Empty(LetterTraceabilityRules.Check(CoverLetter.Read(CareersFlowSamples.CoverLetter), Job.Read(CareersFlowSamples.JobB), Master));
+        Assert.Empty(CareersRuleHarness.LetterTraceability(CareersFlowSamples.CoverLetter, CareersFlowSamples.JobB, CareersFlowSamples.MasterCv));
     }
 
     [Fact]
@@ -133,20 +139,20 @@ public class CareersFlowSampleTests
     [Fact]
     public void FR390_the_seeded_records_give_the_expected_digest_stats()
     {
-        var stats = DigestStatsRules.Compute(DigestRecords(), 30, CareersFlowSamples.DigestStageTime);
+        var stats = CareersRuleHarness.DigestStats(DigestRecords(), CareersFlowSamples.DigestStageTime);
 
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(CareersFlowSamples.ExpectedDigestStats), JsonNode.Parse(stats)), stats);
     }
 
     /// <summary>The digest's list as the engine builds it from the seeded runs: newest completion first (each completed an
     /// hour after it was sent, or started), labelled with the run's start, with its current declared outcomes.</summary>
-    private static List<DigestRecord> DigestRecords() =>
+    private static List<AggregateItem> DigestRecords() =>
         [.. CareersFlowSamples.DigestRecords
             .OrderByDescending(r => (r.SentAt ?? r.Start).AddHours(1))
-            .Select(r => DigestRecord.Read(new AggregateItem(RunsInputRules.Label(r.Start), CareersFlowSamples.ApplicationRecord(r.Company, r.Fit, r.SentAt, Guid.CreateVersion7()))
+            .Select(r => new AggregateItem(RunsInputRules.Label(r.Start), CareersFlowSamples.ApplicationRecord(r.Company, r.Fit, r.SentAt, Guid.CreateVersion7()))
             {
                 Outcomes = Outcomes(r.Company, r.Interview, r.Offer),
-            }))];
+            })];
 
     private static List<RunOutcome> Outcomes(string company, double? interview, double? offer)
     {

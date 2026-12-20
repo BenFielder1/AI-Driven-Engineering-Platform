@@ -109,7 +109,7 @@ public sealed record Script(ScriptLine Hook, IReadOnlyList<ScriptSection> Sectio
         [.. Sections.SelectMany(s => s.Lines).Prepend(Hook).Append(Outro)
             .SelectMany(l => l.FactIds)
             .Distinct(StringComparer.Ordinal)
-            .OrderBy(StudioText.FactOrder)
+            .OrderBy(StudioTestText.FactOrder)
             .ThenBy(id => id, StringComparer.Ordinal)];
 
     private static ScriptLine Part(JsonElement part, string kind) =>
@@ -130,4 +130,12 @@ public sealed record Package(string Title, string ThumbnailText, string Thumbnai
             Str(root, "description") ?? string.Empty,
             Strings(root, "factIds"));
     }
+}
+
+/// <summary>Test helpers for the studio's text rules, as the rules apply them.</summary>
+public static class StudioTestText
+{
+    /// <summary>A fact id's number (<c>f12</c> → 12); other ids sort last.</summary>
+    public static int FactOrder(string id) =>
+        id is { Length: > 1 } && id[0] == 'f' && int.TryParse(id.AsSpan(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : int.MaxValue;
 }

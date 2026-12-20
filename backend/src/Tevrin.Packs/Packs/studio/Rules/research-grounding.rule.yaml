@@ -1,0 +1,107 @@
+# FR-401, 0.9.0 §4.89 R1–R4 (1.1.0 FR-621: converted from studio.research-grounding, which aliases it): validates the
+# researcher's research_notes (the stage output) against the run's content_brief. Each fact quotes a pasted source
+# verbatim (after normalise), and its claim states no number its quote doesn't. R1: ids are f1, f2, … and unique, and
+# there are 3–60 facts. R2: sourceId is a brief source's id, and the normalised quote (10–500 characters) is in that
+# source's normalised text. R3: every number in the claim is among its quote's numbers (no window exception), named as written. R4: every
+# claim is 1–400 characters (trimmed). A fact is named by its id, or facts[<i>] when the id isn't of the form f<n>.
+# Findings come check by check, each in fact order.
+key: research-grounding
+type: check
+title: Research facts are grounded in the sources
+inputs:
+  notes: output
+  brief: { artifact: content_brief, optional: true }
+  brief_error: { parse_error: content_brief }
+checks:
+  - kind: require
+    that: notes != null
+    message: "studio.research-grounding: there are no research_notes to check."
+  - kind: require
+    when: notes != null
+    that: brief != null
+    message: "studio.research-grounding: the run has no content_brief."
+  - kind: require
+    when: notes != null && brief != null
+    that: starts_with(to_text(notes), "{") && to_text(notes) != notes
+    message: "studio.research-grounding: research_notes is not a JSON object."
+  - kind: require
+    when: notes != null && brief != null && starts_with(to_text(notes), "{") && to_text(notes) != notes
+    that: brief_error == null
+    message: "studio.research-grounding: {brief_error}"
+  - id: R1
+    kind: each
+    when: notes != null && brief != null && brief_error == null && starts_with(to_text(notes), "{") && to_text(notes) != notes
+    over: >-
+      first([(notes.facts == null ? [] : notes.facts).map(f, to_text(f.id) == f.id ? f.id : "")].map(ids,
+        (size(ids) < 3 || size(ids) > 60 ? ["there are " + to_text(size(ids)) + " facts; give 3–60"] : [])
+        + distinct(ids).map(i, {"i": i, "n": size(ids.filter(x, x == i))}).filter(g, g.n > 1)
+          .map(g, "id \"" + g.i + "\" is used " + to_text(g.n) + " times")
+        + range(size(ids)).filter(k, !matches(ids[k], "^f[1-9][0-9]{0,2}$"))
+          .map(k, "facts[" + to_text(k) + "]'s id \"" + ids[k] + "\" isn't of the form f1, f2, …")))
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: R2
+    kind: each
+    when: notes != null && brief != null && brief_error == null && starts_with(to_text(notes), "{") && to_text(notes) != notes
+    over: >-
+      first([(notes.facts == null ? [] : notes.facts)].map(fs, flatten(range(size(fs)).map(k, first([{
+        "n": to_text(fs[k].id) == fs[k].id && matches(fs[k].id, "^f[1-9][0-9]{0,2}$") ? fs[k].id : "facts[" + to_text(k) + "]",
+        "sid": to_text(fs[k].sourceId) == fs[k].sourceId ? fs[k].sourceId : "",
+        "q": normalise(to_text(fs[k].quote) == fs[k].quote ? fs[k].quote : "")
+      }].map(x, first([first((brief.sources == null ? [] : brief.sources).filter(s, (to_text(s.id) == s.id ? s.id : "") == x.sid))].map(src,
+        src == null ? [x.n + " cites source \"" + x.sid + "\", which isn't in the content brief"]
+        : length(x.q) < 10 || length(x.q) > 500 ? [x.n + "'s quote is " + to_text(length(x.q)) + " characters; quote 10–500"]
+        : contains(normalise(to_text(src.text) == src.text ? src.text : ""), x.q) ? []
+        : [x.n + "'s quote isn't in source " + x.sid]))))))))
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: R3
+    kind: numbers_grounded
+    when: notes != null && brief != null && brief_error == null && starts_with(to_text(notes), "{") && to_text(notes) != notes
+    over: >-
+      first([(notes.facts == null ? [] : notes.facts)].map(fs, range(size(fs)).map(k, {
+        "n": to_text(fs[k].id) == fs[k].id && matches(fs[k].id, "^f[1-9][0-9]{0,2}$") ? fs[k].id : "facts[" + to_text(k) + "]",
+        "c": to_text(fs[k].claim) == fs[k].claim ? fs[k].claim : "",
+        "q": to_text(fs[k].quote) == fs[k].quote ? fs[k].quote : ""})))
+    as: x
+    text: x.c
+    sources: x.q
+    message: "{x.n} states \"{value}\", which isn't in its quote"
+  - id: R4
+    kind: each
+    when: notes != null && brief != null && brief_error == null && starts_with(to_text(notes), "{") && to_text(notes) != notes
+    over: >-
+      first([(notes.facts == null ? [] : notes.facts)].map(fs, range(size(fs))
+        .map(k, {
+          "n": to_text(fs[k].id) == fs[k].id && matches(fs[k].id, "^f[1-9][0-9]{0,2}$") ? fs[k].id : "facts[" + to_text(k) + "]",
+          "c": length(trim(to_text(fs[k].claim) == fs[k].claim ? fs[k].claim : ""))})
+        .filter(x, x.c == 0 || x.c > 400)
+        .map(x, x.n + "'s claim is " + to_text(x.c) + " characters; write 1–400")))
+    as: m
+    that: "false"
+    message: "{m}"
+examples:
+  - name: grounded facts pass
+    inputs:
+      notes:
+        facts:
+          - { id: f1, claim: "UK inflation fell to 2.3% in April 2024", sourceId: s1, quote: "inflation fell to 2.3% in April 2024" }
+          - { id: f2, claim: "The Bank of England held rates at 5.25%", sourceId: s1, quote: "held Bank Rate at 5.25%" }
+          - { id: f3, claim: "Prices still rose", sourceId: s1, quote: "prices are still rising" }
+      brief: { sources: [ { id: s1, title: t, text: "UK CPI inflation fell to 2.3% in April 2024. The MPC held Bank Rate at 5.25%. But prices are still rising." } ] }
+      brief_error: null
+    findings: []
+  - name: a number not in the quote, a quote not in the source, and too few facts
+    inputs:
+      notes:
+        facts:
+          - { id: f1, claim: "Inflation fell to 2.1%", sourceId: s1, quote: "inflation fell to 2.3% in April 2024" }
+          - { id: f2, claim: "Rates were held", sourceId: s1, quote: "rates were cut sharply" }
+      brief: { sources: [ { id: s1, title: t, text: "UK CPI inflation fell to 2.3% in April 2024." } ] }
+      brief_error: null
+    findings:
+      - "R1: there are 2 facts; give 3–60"
+      - "R2: f2's quote isn't in source s1"
+      - "R3: f1 states \"2.1\", which isn't in its quote"

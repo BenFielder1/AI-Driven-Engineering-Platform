@@ -1,0 +1,128 @@
+# FR-387, 0.9.0 §4.82 (1.1.0 FR-621, §4.129: converted from careers.render-application, which aliases it): the application
+# pack, a text template written into the Markdown artefact application_pack (so raw HTML and unsafe links are removed). The
+# layout is 0.9.0's: the review block (fit, posting URL, the fact-checkers' warnings on the run's current tailored_cv and
+# cover_letter, tailor's first), the CV (contact line, Summary, Experience, Education, Certifications, Skills; an empty
+# section is left out) and the cover letter. Dates render as Mar 2021 – Jun 2024, or Mar 2021 – present with no end (a
+# bare year, or any other text, as written). The posting URL is the posting's url, else the job's applyUrl. Each text is
+# trimmed and its line breaks are single spaces.
+key: render-application
+type: render
+title: Application pack
+inputs:
+  cv: { artifact: tailored_cv }
+  letter: { artifact: cover_letter }
+  contact: { artifact: candidate_contact }
+  job: { artifact: job }
+  fit: { artifact: fit }
+  posting: { artifact: job_posting, optional: true }
+  cv_warnings: { validator_warnings: tailored_cv }
+  letter_warnings: { validator_warnings: cover_letter }
+let:
+  months: '{"01":"Jan","02":"Feb","03":"Mar","04":"Apr","05":"May","06":"Jun","07":"Jul","08":"Aug","09":"Sep","10":"Oct","11":"Nov","12":"Dec"}'
+  title: 'join(split(trim(to_text(job.title)==job.title?job.title:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")'
+  company: 'join(split(trim(to_text(job.company)==job.company?job.company:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")'
+  url: 'first([(to_text(posting.url)==posting.url&&trim(posting.url)!=""?posting.url:null)!=null?posting.url:job.applyUrl].map(u,join(split(trim(to_text(u)==u?u:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")))'
+  warnings: '((cv_warnings==null?[]:cv_warnings).map(w,{"s":"tailor","w":w})+(letter_warnings==null?[]:letter_warnings).map(w,{"s":"letter","w":w})).map(x,{"where":join([x.s,join(split(trim(to_text(x.w.path)==x.w.path?x.w.path:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")].filter(s,s!="")," "),"reason":join(split(trim(to_text(x.w.reason)==x.w.reason?x.w.reason:""),"\n").map(p,trim(p)).filter(p,p!=""), " "),"claim":join(split(trim(to_text(x.w.claim)==x.w.claim?x.w.claim:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")})'
+  name: 'join(split(trim(to_text(contact.name)==contact.name?contact.name:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")'
+  headline: 'join(split(trim(to_text(cv.headline)==cv.headline?cv.headline:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")'
+  contact_line: 'join(([contact.email,contact.phone,contact.location]+(contact.links==null?[]:contact.links)).map(t,join(split(trim(to_text(t)==t?t:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")).filter(t,t!="")," · ")'
+  summary: 'join((cv.summary==null?[]:cv.summary).map(l,join(split(trim(to_text(l.text)==l.text?l.text:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")).filter(t,t!="")," ")'
+  roles: '(cv.experience==null?[]:cv.experience).map(r,{"title":join(split(trim(to_text(r.title)==r.title?r.title:""),"\n").map(p,trim(p)).filter(p,p!=""), " "),"employer":join(split(trim(to_text(r.employer)==r.employer?r.employer:""),"\n").map(p,trim(p)).filter(p,p!=""), " "),"dates":first([[first([join(split(trim(to_text(r.start)==r.start?r.start:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")].map(t,matches(t,"^[0-9]{4}-(0[1-9]|1[0-2])(-[0-9]{2})?$")?months[split(t,"-")[1]]+" "+split(t,"-")[0]:t)),first([join(split(trim(to_text(r.end)==r.end?r.end:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")].map(t,matches(t,"^[0-9]{4}-(0[1-9]|1[0-2])(-[0-9]{2})?$")?months[split(t,"-")[1]]+" "+split(t,"-")[0]:t))]].map(d,d[0]==""?d[1]:d[1]==""?d[0]+" – present":d[0]+" – "+d[1])),"bullets":(r.bullets==null?[]:r.bullets).map(b,join(split(trim(to_text(b.text)==b.text?b.text:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")).filter(t,t!="")})'
+  education: '(cv.education==null?[]:cv.education).map(e,first([first([[first([join(split(trim(to_text(e.start)==e.start?e.start:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")].map(t,matches(t,"^[0-9]{4}-(0[1-9]|1[0-2])(-[0-9]{2})?$")?months[split(t,"-")[1]]+" "+split(t,"-")[0]:t)),first([join(split(trim(to_text(e.end)==e.end?e.end:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")].map(t,matches(t,"^[0-9]{4}-(0[1-9]|1[0-2])(-[0-9]{2})?$")?months[split(t,"-")[1]]+" "+split(t,"-")[0]:t))]].map(d,d[0]==""?d[1]:d[1]==""?d[0]+" – present":d[0]+" – "+d[1]))].map(d,"- "+join(split(trim(to_text(e.qualification)==e.qualification?e.qualification:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")+", "+join(split(trim(to_text(e.institution)==e.institution?e.institution:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")+(d==""?"":" ("+d+")"))))'
+  certifications: '(cv.certifications==null?[]:cv.certifications).map(c,first([[join(split(trim(to_text(c.issuer)==c.issuer?c.issuer:""),"\n").map(p,trim(p)).filter(p,p!=""), " "),first([join(split(trim(to_text(c.date)==c.date?c.date:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")].map(t,matches(t,"^[0-9]{4}-(0[1-9]|1[0-2])(-[0-9]{2})?$")?months[split(t,"-")[1]]+" "+split(t,"-")[0]:t))]].map(d,"- "+join(split(trim(to_text(c.name)==c.name?c.name:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")+(d[0]==""?"":", "+d[0])+(d[1]==""?"":" ("+d[1]+")"))))'
+  skills: 'join((cv.skills==null?[]:cv.skills).map(s,join(split(trim(to_text(s.name)==s.name?s.name:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")).filter(t,t!="")," · ")'
+  greeting: 'join(split(trim(to_text(letter.greeting)==letter.greeting?letter.greeting:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")'
+  paragraphs: '(letter.paragraphs==null?[]:letter.paragraphs).map(p,join(split(trim(to_text(p.text)==p.text?p.text:""),"\n").map(p,trim(p)).filter(p,p!=""), " ")).filter(t,t!="")'
+  sign_off: 'join([join(split(trim(to_text(letter.signOff)==letter.signOff?letter.signOff:""),"\n").map(p,trim(p)).filter(p,p!=""), " "),name].filter(t,t!=""),"\n")'
+format: text
+template: |
+  # Application: {{ title }}, {{ company }}
+
+  > Fit {{ fit.score == null ? 0 : fit.score }} ({{ fit.band }}) · {{ url == "" ? "no URL" : url }} · Review before sending: Tevrin sends nothing.
+  > Fact-checker warnings: {{ size(warnings) == 0 ? "none" : to_text(size(warnings)) }}
+  {{#each warnings as w}}
+  > - {{ w.where }}: {{ w.reason }}{{ w.claim == "" ? "" : " (\"" + w.claim + "\")" }}
+  {{/each}}
+
+  ---
+
+  # {{ name }}
+  {{#if headline != ""}}
+  {{ headline }}
+  {{/if}}
+  {{#if contact_line != ""}}
+  {{ contact_line }}
+  {{/if}}
+  {{#if summary != ""}}
+
+  ## Summary
+
+  {{ summary }}
+  {{/if}}
+  {{#if size(roles) > 0}}
+
+  ## Experience
+  {{#each roles as r}}
+
+  ### {{ r.title }}, {{ r.employer }}
+  {{#if r.dates != ""}}
+  {{ r.dates }}
+  {{/if}}
+  {{#if size(r.bullets) > 0}}
+
+  {{#each r.bullets as b}}
+  - {{ b }}
+  {{/each}}
+  {{/if}}
+  {{/each}}
+  {{/if}}
+  {{#if size(education) > 0}}
+
+  ## Education
+
+  {{#each education as e}}
+  {{ e }}
+  {{/each}}
+  {{/if}}
+  {{#if size(certifications) > 0}}
+
+  ## Certifications
+
+  {{#each certifications as c}}
+  {{ c }}
+  {{/each}}
+  {{/if}}
+  {{#if skills != ""}}
+
+  ## Skills
+
+  {{ skills }}
+  {{/if}}
+
+  ---
+
+  # Cover letter
+  {{#if greeting != ""}}
+
+  {{ greeting }}
+  {{/if}}
+  {{#each paragraphs as p}}
+
+  {{ p }}
+  {{/each}}
+  {{#if sign_off != ""}}
+
+  {{ sign_off }}
+  {{/if}}
+examples:
+  - name: empty sections are left out, and dates render as months
+    inputs:
+      cv: { headline: Engineer, experience: [ { roleId: acme, employer: Acme Ltd, title: Engineer, start: "2021-03", bullets: [] } ] }
+      letter: { greeting: "Hello,", paragraphs: [ { text: "Text.", sources: [] } ], signOff: "Thanks," }
+      contact: { name: Sam, phone: "+44 1", links: [] }
+      job: { company: Initech, title: Engineer, requirements: [] }
+      fit: { score: 61, band: good }
+      posting: null
+      cv_warnings: []
+      letter_warnings: []
+    output: "# Application: Engineer, Initech\n\n> Fit 61 (good) · no URL · Review before sending: Tevrin sends nothing.\n> Fact-checker warnings: none\n\n---\n\n# Sam\nEngineer\n+44 1\n\n## Experience\n\n### Engineer, Acme Ltd\nMar 2021 – present\n\n---\n\n# Cover letter\n\nHello,\n\nText.\n\nThanks,\nSam\n"

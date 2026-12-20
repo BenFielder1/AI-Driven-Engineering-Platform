@@ -4,7 +4,7 @@ using S = Tevrin.IntegrationTests.Pipelines.StudioFlowSamples;
 namespace Tevrin.Packs.Studio.Tests;
 
 /// <summary>FR-404, §4.91 P2: <c>studio.package-rules</c> quotes an unsupported number exactly as written (thousands
-/// separators and trailing zeros kept).</summary>
+/// separators and trailing zeros kept). FR-621 (1.1.0): the <c>package-rules</c> rule.</summary>
 public class PackageRulesNumberTextTests
 {
     [Fact]
@@ -18,6 +18,6 @@ public class PackageRulesNumberTextTests
                 "P2: title states \"1,200\", which isn't in its facts (f1)",
                 "P2: description states \"2.50\", which isn't in its facts (f1)",
             ],
-            PackageRules.Check(Package.Read(json.ToJsonString()), ResearchNotes.Read(S.Notes), ChannelProfile.Read(S.ChannelProfile)));
+            PackageRulesTests.Check(json.ToJsonString()));
     }
 }

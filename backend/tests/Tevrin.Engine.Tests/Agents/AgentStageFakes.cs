@@ -76,7 +76,8 @@ internal sealed class InMemoryAgentStageStore : IAgentStageStore
         RunsReads.Add((input, since));
         Artifact? Final(PipelineRun r) => Artifacts
             .Where(a => a.PipelineRunId == r.Id && a.ProjectId == run.ProjectId && a.Type == input.Artifact
-                && (a.Variant is null || FollowUpRules.IsLabel(a.Variant)) && a.ItemIndex is null && a.Status != ArtifactStatus.Superseded)
+                && (a.Variant is null || FollowUpRules.IsLabel(a.Variant)) && a.ItemIndex is null && a.Status != ArtifactStatus.Superseded
+                && (!input.CurrentOnly || a.Status is not (ArtifactStatus.Rejected or ArtifactStatus.Invalidated or ArtifactStatus.Corrupted)))
             .OrderBy(a => a.Variant is null ? 0 : 1).ThenByDescending(a => a.Version).ThenByDescending(a => a.CreatedAt)
             .FirstOrDefault();
         return Task.FromResult<IReadOnlyList<RunsInputCandidate>>([.. Runs

@@ -173,11 +173,11 @@ public static partial class PipelineDefinitionLoader
         }
 
         /// <summary>FR-357: <c>{ pipeline, artifact, window, status, with_outcomes }</c>, <c>status</c> defaulting to
-        /// <c>completed</c>; FR-619 (1.1.0) adds <c>statuses</c> (in place of <c>status</c>) and <c>anchor</c>. The validator
+        /// <c>completed</c>; FR-619 (1.1.0) adds <c>statuses</c> (in place of <c>status</c>), <c>anchor</c> and <c>current_only</c>. The validator
         /// checks the rest.</summary>
         private RunsInputDefinition RunsInput(YamlMapping map, string path, int position)
         {
-            var obj = Object(map, path, ["pipeline", "artifact", "window", "status", "statuses", "anchor", "with_outcomes"]);
+            var obj = Object(map, path, ["pipeline", "artifact", "window", "status", "statuses", "anchor", "with_outcomes", "current_only"]);
             if (obj.Get("status") is not null && obj.Get("statuses") is not null)
             {
                 Error(Join(path, "statuses"), "Write 'status' or 'statuses', not both.");
@@ -190,6 +190,7 @@ public static partial class PipelineDefinitionLoader
                 WithOutcomes = obj.Bool("with_outcomes") ?? false,
                 Statuses = obj.Get("statuses") is null ? null : obj.StringList("statuses"),
                 Anchor = obj.Enum<RunsWindowAnchor>("anchor") ?? RunsWindowAnchor.Now,
+                CurrentOnly = obj.Bool("current_only") ?? false,
             };
         }
     }

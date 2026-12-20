@@ -6,8 +6,10 @@
 # Nothing leaves Tevrin: no stage lists tools, and no handler is external (FR-388).
 # 1.0.0 (FR-518, version 2): the master CV check, fit score, threshold and tracker are rules of the pack
 # (Rules/*.rule.yaml); runs pinned to version 1 run them through the aliases from the 0.9.0 names (FR-519).
+# 1.1.0 (FR-621, version 3): the duplicate veto, the fit evidence, CV and letter traceability checks and the review pack
+# are rules too, so the pack has no compiled code; runs pinned to versions 1 and 2 reach them through the aliases (FR-627).
 pipeline: job-application
-version: 2
+version: 3
 title: Job application
 triggers:
   - { kind: manual }
@@ -53,7 +55,7 @@ stages:
       - { input: job_posting }
       - { rule: master-cv-valid }
     veto:
-      - { guard: careers.duplicate-posting }
+      - { rule: duplicate-posting }
     on_veto: { end: vetoed }
 
   - id: assess
@@ -63,7 +65,7 @@ stages:
     inputs: [job, master_cv, search_profile]
     output: fit_assessment
     validate:
-      - { guard: careers.fit-evidence }
+      - { rule: fit-evidence }
     on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
 
   - id: score
@@ -85,7 +87,7 @@ stages:
     agents:
       - { key: cv-fact-checker, job_type: careers.cv-fact-check, prompt: careers.fact-checker, inputs: [master_cv, job] }
     validate:
-      - { guard: careers.cv-traceability }
+      - { rule: cv-traceability }
       - { agent: cv-fact-checker }
     on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
     feedback: { inject: true, limit: 20 }
@@ -99,7 +101,7 @@ stages:
     agents:
       - { key: letter-fact-checker, job_type: careers.letter-fact-check, prompt: careers.fact-checker, inputs: [master_cv, job] }
     validate:
-      - { guard: careers.letter-traceability }
+      - { rule: letter-traceability }
       - { agent: letter-fact-checker }
     on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
     feedback: { inject: true, limit: 20 }
@@ -107,7 +109,7 @@ stages:
   - id: render
     title: Render the application
     status: rendering
-    handler: careers.render-application
+    render: render-application
     inputs: [tailored_cv, cover_letter, candidate_contact, job, fit]
     output: application_pack
 

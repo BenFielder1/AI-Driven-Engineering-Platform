@@ -35,6 +35,11 @@ public static partial class DefinitionHash
             from["anchor"] = runs.Anchor.ToWire();
         }
 
+        if (runs.CurrentOnly)
+        {
+            from["current_only"] = true;
+        }
+
         return from;
     }
 

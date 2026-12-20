@@ -21,9 +21,11 @@ public class GateDescriptionTests
     /// <summary>1.0.0 M96 (FR-518): changed on purpose. <c>job-application</c> version 2 names the careers rules that replaced
     /// four guards and handlers (fit-evidence stays a compiled guard, D-1.0.0-58), so it has a new hash; the 0.9.0 hash
     /// (<c>24c9d20b…</c>) still resolves from the stored definitions through the aliases (FR-519, <c>CareersAliasTests</c>).
-    /// The description itself still changes no hash.</summary>
-    public const string JobApplicationHash = "91ccd9a80dfc3ba6548d19b70fc0ea96e6997a10e84bb5806b3b51d637c840f1";
-    public const string JobDigestHash = "10abccfb2b49e6b57b2df63512c86788bc4363721aab4bceaa8b9565c6d733d5";
+    /// The description itself still changes no hash. 1.1.0 M130 (FR-621): changed on purpose again. Version 3 names the
+    /// rules that replaced the rest of the careers guards and handlers; the 1.0.0 hashes (<c>91ccd9a8…</c>, and
+    /// <c>10abccfb…</c> for <c>job-digest</c>, now version 2) still resolve through the aliases (FR-627, <c>CareersAliasTests</c>).</summary>
+    public const string JobApplicationHash = "3b26a130564eec490883a01495304a3ae3d63e1c0507d33a69d024623610c024";
+    public const string JobDigestHash = "11e37676b6164264cf0802270398aaf3984aa3652054b2f27399258e37284783";
 
     private const string GateLine = "gate: { type: report_approval, modes: [strict], approves: report }";
 

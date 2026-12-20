@@ -1,8 +1,12 @@
+using System.Text.Json.Nodes;
+using Tevrin.Engine.Domain.Formulas;
 using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Packs.Careers.Tests;
 
-/// <summary>FR-382, §4.78: posting identity and the <c>careers.duplicate-posting</c> veto.</summary>
+/// <summary>FR-382, §4.78: posting identity and the duplicate-posting veto. FR-621 (1.1.0): the veto is the
+/// <c>duplicate-posting</c> rule (the alias of <c>careers.duplicate-posting</c>), run through <see cref="CareersRuleHarness"/>
+/// over the same posting, job and history; the URL normalisation is the formula function <c>url_identity</c>.</summary>
 public class DuplicatePostingTests
 {
     private const string ExampleUrl = "https://www.Example.com/jobs/123/?utm_source=li&b=2&a=1#apply";
@@ -15,11 +19,28 @@ public class DuplicatePostingTests
 
     private static readonly Guid Current = Guid.Parse("01900000-0000-7000-8000-000000000009");
 
+    /// <summary>Another run with a posting identity (its <c>job_posting</c>'s url).</summary>
+    private sealed record PriorIdentity(Guid RunId, DateTimeOffset StartedAt, GenericRunStatus Status, string? Identity, bool Vetoed = false);
+
+    /// <summary>The veto's findings for run <paramref name="runId"/> started at <paramref name="startedAt"/>, whose posting
+    /// has the identity <paramref name="identity"/>, among <paramref name="others"/>.</summary>
+    private static IReadOnlyList<string> Check(Guid runId, DateTimeOffset startedAt, string identity, bool allowDuplicate, IEnumerable<PriorIdentity> others)
+    {
+        static string Posting(string? url, bool allow = false) =>
+            new JsonObject { ["text"] = "x", ["url"] = url, ["allowDuplicate"] = allow }.ToJsonString();
+
+        var inputs = new FakeInputs(new() { [CareersArtifacts.JobPosting] = Posting(identity, allowDuplicate), [CareersArtifacts.Job] = CareersSamples.Job });
+        var history = new PostingHistory(startedAt, [.. others.Select(o => new PriorPosting(o.RunId, o.StartedAt, o.Status, Posting(o.Identity), null) { Vetoed = o.Vetoed })]);
+        var result = CareersRuleHarness.Guard(CareersRules.DuplicatePosting, inputs, new FakeHistory(history))
+            .EvaluateAsync(CareersSamples.Guard(runId, "scout"), TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+        return result.Reasons;
+    }
+
     [Fact]
     public void FR382_worked_example_urls_have_the_same_identity()
     {
-        Assert.Equal(PostingIdentity.NormaliseUrl(SameUrl), PostingIdentity.NormaliseUrl(ExampleUrl));
-        Assert.Equal("https://example.com/jobs/123?a=1&b=2", PostingIdentity.NormaliseUrl(ExampleUrl));
+        Assert.Equal(FormulaText.UrlIdentity(SameUrl), FormulaText.UrlIdentity(ExampleUrl));
+        Assert.Equal("https://example.com/jobs/123?a=1&b=2", FormulaText.UrlIdentity(ExampleUrl));
     }
 
     [Fact]
@@ -27,26 +48,34 @@ public class DuplicatePostingTests
     {
         Assert.Equal(
             "https://jobs.example.com/view?id=7&team=core",
-            PostingIdentity.NormaliseUrl("HTTPS://Jobs.Example.com/view/?team=core&ref=feed&source=x&trk=y&UTM_medium=z&id=7"));
-        Assert.Equal("http://example.com:8080/a", PostingIdentity.NormaliseUrl("http://www.example.com:8080/a/"));
-        Assert.Equal("not a url", PostingIdentity.NormaliseUrl("  not a url "));
+            FormulaText.UrlIdentity("HTTPS://Jobs.Example.com/view/?team=core&ref=feed&source=x&trk=y&UTM_medium=z&id=7"));
+        Assert.Equal("http://example.com:8080/a", FormulaText.UrlIdentity("http://www.example.com:8080/a/"));
+        Assert.Equal("not a url", FormulaText.UrlIdentity("  not a url "));
     }
 
     [Fact]
-    public void FR382_without_a_url_the_identity_is_company_and_title_from_the_job()
+    public async Task FR382_without_a_url_the_identity_is_company_and_title_from_the_job()
     {
-        Assert.Equal("initech|platform engineer", PostingIdentity.Of(null, "  Initech ", "Platform Engineer "));
-        Assert.Equal("initech|platform engineer", PostingIdentity.Of("""{ "text": "x" }""", CareersSamples.Job));
-        Assert.Equal("https://initech.example/jobs/42", PostingIdentity.Of(CareersSamples.JobPosting, CareersSamples.Job));
-        Assert.Null(PostingIdentity.Of(null, null, " "));
+        var ct = TestContext.Current.CancellationToken;
+        var prior = new PostingHistory(Start, [new PriorPosting(Earlier, Start.AddDays(-1), GenericRunStatus.Completed, """{ "text": "z" }""", CareersSamples.Job)]);
+        var trimmed = new FakeInputs(new() { [CareersArtifacts.JobPosting] = """{ "text": "x" }""", [CareersArtifacts.Job] = """{ "company": "  Initech ", "title": "Platform Engineer " }""" });
+        var withUrl = new FakeInputs(new() { [CareersArtifacts.JobPosting] = CareersSamples.JobPosting, [CareersArtifacts.Job] = CareersSamples.Job });
+        var blank = new FakeInputs(new() { [CareersArtifacts.JobPosting] = """{ "text": "x" }""", [CareersArtifacts.Job] = """{ "title": " " }""" });
+        var blankHistory = new PostingHistory(Start, [new PriorPosting(Earlier, Start.AddDays(-1), GenericRunStatus.Completed, """{ "text": "z" }""", """{ "title": " " }""")]);
+
+        // "initech|platform engineer" on both sides; a posting with a url is identified by it, not by the job; no url and no
+        // company or title is no identity.
+        Assert.Single((await CareersRuleHarness.Guard(CareersRules.DuplicatePosting, trimmed, new FakeHistory(prior)).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Reasons);
+        Assert.Empty((await CareersRuleHarness.Guard(CareersRules.DuplicatePosting, withUrl, new FakeHistory(prior)).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Reasons);
+        Assert.Empty((await CareersRuleHarness.Guard(CareersRules.DuplicatePosting, blank, new FakeHistory(blankHistory)).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Reasons);
     }
 
     [Fact]
     public void FR382_worked_example_vetoes_the_second_posting_naming_the_first_run()
     {
-        var first = new PriorIdentity(Earlier, new DateTimeOffset(2026, 11, 20, 8, 30, 0, TimeSpan.Zero), GenericRunStatus.Completed, PostingIdentity.NormaliseUrl(ExampleUrl));
+        var first = new PriorIdentity(Earlier, new DateTimeOffset(2026, 11, 20, 8, 30, 0, TimeSpan.Zero), GenericRunStatus.Completed, ExampleUrl);
 
-        var findings = DuplicatePostingRules.Check(Current, Start, PostingIdentity.NormaliseUrl(SameUrl), allowDuplicate: false, [first]);
+        var findings = Check(Current, Start, SameUrl, allowDuplicate: false, [first]);
 
         Assert.Equal([$"D1: same posting as run {Earlier} started 2026-11-20"], findings);
     }
@@ -56,20 +85,21 @@ public class DuplicatePostingTests
     {
         var first = new PriorIdentity(Earlier, Start.AddDays(-1), GenericRunStatus.Completed, "x");
 
-        Assert.Empty(DuplicatePostingRules.Check(Current, Start, "x", allowDuplicate: true, [first]));
+        Assert.Empty(Check(Current, Start, "x", allowDuplicate: true, [first]));
     }
 
     [Theory]
-    [InlineData(GenericRunStatus.Completed, true)] // includes runs that ended vetoed
-    [InlineData(GenericRunStatus.Failed, true)]
-    [InlineData(GenericRunStatus.WaitingOnInput, true)]
-    [InlineData(GenericRunStatus.Active, true)]
-    [InlineData(GenericRunStatus.Cancelled, false)]
-    public void FR382_every_non_cancelled_run_counts(GenericRunStatus status, bool duplicate)
+    [InlineData(GenericRunStatus.Completed, false, true)]
+    [InlineData(GenericRunStatus.Completed, true, true)] // a run that ended vetoed
+    [InlineData(GenericRunStatus.Failed, false, true)]
+    [InlineData(GenericRunStatus.WaitingOnInput, false, true)]
+    [InlineData(GenericRunStatus.Active, false, true)]
+    [InlineData(GenericRunStatus.Cancelled, false, false)]
+    public void FR382_every_non_cancelled_run_counts(GenericRunStatus status, bool vetoed, bool duplicate)
     {
-        var other = new PriorIdentity(Earlier, Start.AddDays(-3), status, "x");
+        var other = new PriorIdentity(Earlier, Start.AddDays(-3), status, "x", vetoed);
 
-        Assert.Equal(duplicate, DuplicatePostingRules.Check(Current, Start, "x", false, [other]).Count == 1);
+        Assert.Equal(duplicate, Check(Current, Start, "x", false, [other]).Count == 1);
     }
 
     [Fact]
@@ -77,13 +107,13 @@ public class DuplicatePostingTests
     {
         PriorIdentity At(Guid id, DateTimeOffset at) => new(id, at, GenericRunStatus.Completed, "x");
 
-        Assert.Single(DuplicatePostingRules.Check(Current, Start, "x", false, [At(Earlier, Start.AddDays(-180))]));
-        Assert.Empty(DuplicatePostingRules.Check(Current, Start, "x", false, [At(Earlier, Start.AddDays(-180).AddSeconds(-1))]));
-        Assert.Empty(DuplicatePostingRules.Check(Current, Start, "x", false, [At(Guid.CreateVersion7(), Start.AddMinutes(1))]));
-        Assert.Single(DuplicatePostingRules.Check(Current, Start, "x", false, [At(Earlier, Start)]));
-        Assert.Empty(DuplicatePostingRules.Check(Earlier, Start, "x", false, [At(Current, Start)]));
-        Assert.Empty(DuplicatePostingRules.Check(Current, Start, "x", false, [At(Current, Start.AddDays(-1))]));
-        Assert.Empty(DuplicatePostingRules.Check(Current, Start, "y", false, [At(Earlier, Start.AddDays(-1))]));
+        Assert.Single(Check(Current, Start, "x", false, [At(Earlier, Start.AddDays(-180))]));
+        Assert.Empty(Check(Current, Start, "x", false, [At(Earlier, Start.AddDays(-180).AddSeconds(-1))]));
+        Assert.Empty(Check(Current, Start, "x", false, [At(Guid.CreateVersion7(), Start.AddMinutes(1))]));
+        Assert.Single(Check(Current, Start, "x", false, [At(Earlier, Start)]));
+        Assert.Empty(Check(Earlier, Start, "x", false, [At(Current, Start)]));
+        Assert.Empty(Check(Current, Start, "x", false, [At(Current, Start.AddDays(-1))]));
+        Assert.Empty(Check(Current, Start, "y", false, [At(Earlier, Start.AddDays(-1))]));
     }
 
     [Fact]
@@ -98,13 +128,13 @@ public class DuplicatePostingTests
             new PriorPosting(Guid.CreateVersion7(), Start.AddDays(-2), GenericRunStatus.Failed, "not json", null),
         ]);
 
-        var result = await new DuplicatePostingGuard(inputs, new FakeHistory(history)).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct);
+        var result = await CareersRuleHarness.Guard(CareersRules.DuplicatePosting, inputs, new FakeHistory(history)).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct);
 
         Assert.False(result.Ok);
         Assert.Equal([$"D1: same posting as run {Earlier} started 2026-11-20"], result.Reasons);
 
         var allowed = new FakeInputs(new() { [CareersArtifacts.JobPosting] = """{ "text": "x", "url": "https://example.com/jobs/123", "allowDuplicate": true }""" });
-        Assert.True((await new DuplicatePostingGuard(allowed, new FakeHistory(history)).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Ok);
+        Assert.True((await CareersRuleHarness.Guard(CareersRules.DuplicatePosting, allowed, new FakeHistory(history)).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Ok);
     }
 
     [Fact]
@@ -113,7 +143,7 @@ public class DuplicatePostingTests
         var inputs = new FakeInputs(new() { [CareersArtifacts.JobPosting] = """{ "text": "x" }""", [CareersArtifacts.Job] = CareersSamples.Job });
         var history = new PostingHistory(Start, [new PriorPosting(Earlier, Start.AddDays(-10), GenericRunStatus.Completed, """{ "text": "z" }""", CareersSamples.Job)]);
 
-        var result = await new DuplicatePostingGuard(inputs, new FakeHistory(history))
+        var result = await CareersRuleHarness.Guard(CareersRules.DuplicatePosting, inputs, new FakeHistory(history))
             .EvaluateAsync(CareersSamples.Guard(Current, "scout"), TestContext.Current.CancellationToken);
 
         Assert.Single(result.Reasons);
@@ -125,9 +155,9 @@ public class DuplicatePostingTests
         var ct = TestContext.Current.CancellationToken;
         var history = new FakeHistory(new PostingHistory(Start, []));
 
-        Assert.False((await new DuplicatePostingGuard(new FakeInputs([]), history).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Ok);
+        Assert.False((await CareersRuleHarness.Guard(CareersRules.DuplicatePosting, new FakeInputs([]), history).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Ok);
         var inputs = new FakeInputs(new() { [CareersArtifacts.JobPosting] = CareersSamples.JobPosting });
-        Assert.False((await new DuplicatePostingGuard(inputs, new FakeHistory(null)).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Ok);
-        Assert.True((await new DuplicatePostingGuard(inputs, history).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Ok);
+        Assert.False((await CareersRuleHarness.Guard(CareersRules.DuplicatePosting, inputs, new FakeHistory(null)).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Ok);
+        Assert.True((await CareersRuleHarness.Guard(CareersRules.DuplicatePosting, inputs, history).EvaluateAsync(CareersSamples.Guard(Current, "scout"), ct)).Ok);
     }
 }

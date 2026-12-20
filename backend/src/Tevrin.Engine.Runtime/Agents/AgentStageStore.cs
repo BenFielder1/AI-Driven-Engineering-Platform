@@ -262,6 +262,7 @@ public sealed class EngineAgentStageStore(IEngineDbContext db) : IAgentStageStor
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(input);
         var (projectId, runId, pipelineId, status, key) = (run.ProjectId, run.Id, input.Pipeline, input.Status, input.Artifact);
+        var currentOnly = input.CurrentOnly;
         const string followUp = FollowUpRules.LabelPrefix;
 
         // One bounded query: the matching runs (newest completion first, capped) with a correlated subquery for each one's
@@ -299,7 +300,8 @@ public sealed class EngineAgentStageStore(IEngineDbContext db) : IAgentStageStor
 
         var rows = await matching
             .Where(r => db.Artifacts.Any(a => a.PipelineRunId == r.Id && a.ProjectId == projectId && a.Type == key
-                && (a.Variant == null || a.Variant.StartsWith(followUp)) && a.ItemIndex == null && a.Status != ArtifactStatus.Superseded))
+                && (a.Variant == null || a.Variant.StartsWith(followUp)) && a.ItemIndex == null && a.Status != ArtifactStatus.Superseded
+                && (!currentOnly || (a.Status != ArtifactStatus.Rejected && a.Status != ArtifactStatus.Invalidated && a.Status != ArtifactStatus.Corrupted))))
             .Take(RunsInputDefinition.MaxRuns)
             .Select(r => new
             {
@@ -310,7 +312,8 @@ public sealed class EngineAgentStageStore(IEngineDbContext db) : IAgentStageStor
                 r.CompletedAt,
                 Final = db.Artifacts
                     .Where(a => a.PipelineRunId == r.Id && a.ProjectId == projectId && a.Type == key
-                        && (a.Variant == null || a.Variant.StartsWith(followUp)) && a.ItemIndex == null && a.Status != ArtifactStatus.Superseded)
+                        && (a.Variant == null || a.Variant.StartsWith(followUp)) && a.ItemIndex == null && a.Status != ArtifactStatus.Superseded
+                && (!currentOnly || (a.Status != ArtifactStatus.Rejected && a.Status != ArtifactStatus.Invalidated && a.Status != ArtifactStatus.Corrupted)))
                     .OrderBy(a => a.Variant == null ? 0 : 1).ThenByDescending(a => a.Version).ThenByDescending(a => a.CreatedAt)
                     .Select(a => new { a.Content, a.ContentHash, a.Status })
                     .FirstOrDefault(),

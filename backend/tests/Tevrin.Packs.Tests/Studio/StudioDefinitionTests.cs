@@ -2,6 +2,7 @@ using System.Text.Json;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
+using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Pipelines;
@@ -84,7 +85,7 @@ public class StudioDefinitionTests
             (runs.Pipeline, runs.Artifact, runs.Window, runs.Status));
         Assert.Equal<StageRequirement>(
             [new InputRequirement(StudioArtifacts.ContentBrief), new RuleRequirement(StudioRules.BriefLimits)], scout.Requires);
-        Assert.Equal([new VetoDefinition(StudioGuardNames.RepeatTopic, null)], scout.Veto);
+        Assert.Equal([new VetoDefinition(null, null) { Rule = StudioRules.RepeatTopic }], scout.Veto);
         Assert.Equal(OnVetoDefinition.EndVetoed, scout.OnVeto);
     }
 
@@ -95,7 +96,7 @@ public class StudioDefinitionTests
 
         Assert.Equal((StudioAgents.Researcher, StudioArtifacts.ResearchNotes), (research.Agent!.Key, research.Output));
         Assert.Equal([StudioArtifacts.ContentBrief, StudioArtifacts.Topic], research.Inputs);
-        Assert.Equal([new StageValidation(StudioGuardNames.ResearchGrounding)], research.Validate);
+        Assert.Equal([new StageValidation(null) { Rule = StudioRules.ResearchGrounding }], research.Validate);
         Assert.Equal(new OnInvalidPolicy(true, 3, InvalidOutcome.Escalate), research.OnInvalid);
         Assert.Equal(new FeedbackInjectionDefinition(true, 10), research.Feedback);
     }
@@ -107,7 +108,7 @@ public class StudioDefinitionTests
 
         Assert.Equal((StudioAgents.ScriptWriter, StudioArtifacts.Script), (write.Agent!.Key, write.Output));
         Assert.Equal([StudioArtifacts.Topic, StudioArtifacts.ResearchNotes, StudioArtifacts.ChannelProfile], write.Inputs);
-        Assert.Equal([StudioGuardNames.ScriptTraceability, null], write.Validate.Select(v => v.Guard));
+        Assert.Equal([StudioRules.ScriptTraceability, null], write.Validate.Select(v => v.Rule));
         Assert.Equal([null, StudioAgents.ScriptFactChecker], write.Validate.Select(v => v.Agent));
         Assert.Equal(new OnInvalidPolicy(true, 3, InvalidOutcome.Escalate), write.OnInvalid);
         Assert.Equal(new FeedbackInjectionDefinition(true, 10), write.Feedback);
@@ -137,7 +138,7 @@ public class StudioDefinitionTests
         Assert.Equal((StudioAgents.Packager, StudioArtifacts.Package), (package.Agent!.Key, package.Output));
         Assert.Equal([StudioArtifacts.Topic, StudioArtifacts.ResearchNotes, StudioArtifacts.Script, StudioArtifacts.ChannelProfile], package.Inputs);
         Assert.Equal(new VariantsDefinition(3, null), package.Variants);
-        Assert.Equal([new StageValidation(StudioGuardNames.PackageRules)], package.Validate);
+        Assert.Equal([new StageValidation(null) { Rule = StudioRules.PackageRules }], package.Validate);
         Assert.Equal(new OnInvalidPolicy(true, 2, InvalidOutcome.Fail), package.OnInvalid);
     }
 
@@ -148,7 +149,7 @@ public class StudioDefinitionTests
         var render = stages["render"];
         var review = stages["review"];
 
-        Assert.Equal((StudioHandlerNames.Render, StudioArtifacts.ProductionPack), (render.Handler, render.Output));
+        Assert.Equal((RuleHandlers.Name(UserPackRuleType.Render, StudioRules.Render), StudioArtifacts.ProductionPack), (render.Handler, render.Output));
         Assert.Equal(
             [StudioArtifacts.Topic, StudioArtifacts.Script, StudioArtifacts.ResearchNotes, StudioArtifacts.Package, StudioArtifacts.ContentBrief],
             render.Inputs);
@@ -193,10 +194,10 @@ public class StudioDefinitionTests
         var pack = Assert.Single(registry.Packs);
 
         Assert.Empty(pack.Tools);
-        Assert.Equal(StudioHandlerNames.All, pack.Handlers.Order(StringComparer.Ordinal));
+        // FR-621 (1.1.0): the render is a rule, so the pack registers no handler.
+        Assert.Empty(pack.Handlers);
         Assert.Empty(pack.ExternalHandlers);
         Assert.Empty(pack.ExternalTools);
-        Assert.All(StudioHandlerNames.All, h => Assert.False(registry.IsExternal(PipelineComponentKind.StageHandler, h), h));
         foreach (var stage in Definition().Stages)
         {
             Assert.Empty(stage.Agent?.Tools ?? []);
@@ -216,9 +217,9 @@ public class StudioDefinitionTests
         Assert.Equal(StudioArtifacts.Json.Select(StudioArtifacts.SchemaOf).Order(StringComparer.Ordinal), pack.Schemas.Keys.Order(StringComparer.Ordinal));
         Assert.All(pack.Schemas.Values, json => JsonDocument.Parse(json).Dispose());
         Assert.Equal(StudioPrompts.All.Order(StringComparer.Ordinal), pack.Prompts.Keys.Order(StringComparer.Ordinal));
-        Assert.All(StudioGuardNames.All, g => Assert.True(registry.Registers(PipelineComponentKind.Guard, g), g));
-        Assert.All(StudioHandlerNames.All, h => Assert.True(registry.Registers(PipelineComponentKind.StageHandler, h), h));
-        Assert.All(StudioGuardNames.All.Concat(StudioHandlerNames.All), n => Assert.StartsWith(StudioPack.PackId + ".", n, StringComparison.Ordinal));
+        // FR-621 (1.1.0): every guard and handler is a rule; the pack registers none.
+        Assert.Empty(pack.Guards);
+        Assert.Empty(pack.Handlers);
 
         // FR-518 (1.0.0): the converted items are rules of the pack, which load with their examples passing.
         Assert.Equal(StudioRules.All.Select(r => r + ".rule.yaml"), pack.Rules.Select(r => r.Name));

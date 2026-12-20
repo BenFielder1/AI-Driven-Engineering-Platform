@@ -157,6 +157,11 @@ public sealed record RunsInputDefinition(string Pipeline, string Artifact, strin
     /// <summary>FR-619: where <see cref="Window"/> is measured back from: now (the default, absent from the canonical form)
     /// or the current run's start (<c>anchor: run_start</c>).</summary>
     public RunsWindowAnchor Anchor { get; init; } = RunsWindowAnchor.Now;
+
+    /// <summary>FR-619 (1.1.0, M130): <c>current_only: true</c> takes each run's newest version of the artifact that is still
+    /// current (not rejected, invalidated or corrupted, as well as not superseded), as the 0.9.0 careers history read it;
+    /// <c>false</c> (the default, absent from the canonical form) takes its newest version that isn't superseded.</summary>
+    public bool CurrentOnly { get; init; }
 }
 
 /// <summary>FR-619 (1.1.0): where a <c>from_runs</c> window is measured back from.</summary>

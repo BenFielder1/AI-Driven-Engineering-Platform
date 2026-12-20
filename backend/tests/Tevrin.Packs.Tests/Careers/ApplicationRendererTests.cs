@@ -3,7 +3,8 @@ using Tevrin.Engine.Domain.Pipelines;
 
 namespace Tevrin.Packs.Careers.Tests;
 
-/// <summary>FR-387, §4.82: <c>careers.render-application</c>: the fixed layout, deterministic bytes, and a golden sample.</summary>
+/// <summary>FR-387, §4.82: <c>careers.render-application</c>: the fixed layout, deterministic bytes, and a golden sample.
+/// FR-621 (1.1.0): it is the <c>render-application</c> template (§4.129), run through <see cref="CareersRuleHarness"/>.</summary>
 public class ApplicationRendererTests
 {
     private static readonly FactCheckWarning[] Warnings =
@@ -23,7 +24,7 @@ public class ApplicationRendererTests
 
     private static async Task<string> RenderAsync(FakeInputs inputs)
     {
-        var result = await new RenderApplicationHandler(inputs).ExecuteAsync(CareersSamples.Handler(Guid.CreateVersion7(), "render"), TestContext.Current.CancellationToken);
+        var result = await CareersRuleHarness.Handler(CareersRules.RenderApplication, inputs).ExecuteAsync(CareersSamples.Handler(Guid.CreateVersion7(), "render"), TestContext.Current.CancellationToken);
         Assert.Equal(StageHandlerOutcome.Completed, result.Outcome);
         return result.Output!;
     }
@@ -69,17 +70,16 @@ public class ApplicationRendererTests
     }
 
     [Fact]
-    public void FR387_empty_sections_are_left_out_and_dates_render_as_months()
+    public async Task FR387_empty_sections_are_left_out_and_dates_render_as_months()
     {
-        var cv = new TailoredCv("Engineer", [], [new CvRole("acme", "Acme Ltd", "Engineer", "2021-03", null, [])], [], [], []);
-        var pack = ApplicationRenderer.Render(new ApplicationInputs(
-            cv,
-            new CoverLetter("Hello,", [new LetterParagraph("Text.", [])], "Thanks,"),
-            new CandidateContact("Sam", null, "+44 1", null, []),
-            new Job("Initech", "Engineer", [], null),
-            new FitResult(61, "good", 1, 0, 0, [], []),
-            null,
-            []));
+        var pack = await RenderAsync(new FakeInputs(new()
+        {
+            [CareersArtifacts.TailoredCv] = """{ "headline": "Engineer", "experience": [ { "roleId": "acme", "employer": "Acme Ltd", "title": "Engineer", "start": "2021-03", "bullets": [] } ] }""",
+            [CareersArtifacts.CoverLetter] = """{ "greeting": "Hello,", "paragraphs": [ { "text": "Text.", "sources": [] } ], "signOff": "Thanks," }""",
+            [CareersArtifacts.CandidateContact] = """{ "name": "Sam", "phone": "+44 1", "links": [] }""",
+            [CareersArtifacts.Job] = """{ "company": "Initech", "title": "Engineer", "requirements": [] }""",
+            [CareersArtifacts.Fit] = """{ "score": 61, "band": "good" }""",
+        }, []));
 
         Assert.Contains("> Fit 61 (good) · no URL · Review", pack, StringComparison.Ordinal);
         Assert.Contains("### Engineer, Acme Ltd\nMar 2021 – present", pack, StringComparison.Ordinal);
@@ -87,15 +87,27 @@ public class ApplicationRendererTests
         Assert.DoesNotContain("## Education", pack, StringComparison.Ordinal);
         Assert.DoesNotContain("## Certifications", pack, StringComparison.Ordinal);
         Assert.DoesNotContain("## Skills", pack, StringComparison.Ordinal);
-        Assert.Equal("Mar 2021 – Jun 2024", ApplicationRenderer.Dates("2021-03", "2024-06"));
-        Assert.Equal("Dec 2019", ApplicationRenderer.Date("2019-12"));
-        Assert.Equal("2019", ApplicationRenderer.Date("2019"));
+
+        var dated = await RenderAsync(new FakeInputs(new()
+        {
+            [CareersArtifacts.TailoredCv] = """
+                { "headline": "Engineer", "experience": [ { "roleId": "acme", "employer": "Acme Ltd", "title": "Engineer", "start": "2021-03", "end": "2024-06", "bullets": [] } ],
+                  "certifications": [ { "name": "A", "date": "2019-12", "sources": [] }, { "name": "B", "date": "2019", "sources": [] } ] }
+                """,
+            [CareersArtifacts.CoverLetter] = """{ "greeting": "Hello,", "paragraphs": [], "signOff": "Thanks," }""",
+            [CareersArtifacts.CandidateContact] = """{ "name": "Sam" }""",
+            [CareersArtifacts.Job] = """{ "company": "Initech", "title": "Engineer" }""",
+            [CareersArtifacts.Fit] = """{ "score": 61, "band": "good" }""",
+        }, []));
+        Assert.Contains("Mar 2021 – Jun 2024", dated, StringComparison.Ordinal);
+        Assert.Contains("- A (Dec 2019)", dated, StringComparison.Ordinal);
+        Assert.Contains("- B (2019)", dated, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task FR387_render_fails_without_its_inputs()
     {
-        var result = await new RenderApplicationHandler(new FakeInputs([]))
+        var result = await CareersRuleHarness.Handler(CareersRules.RenderApplication, new FakeInputs([]))
             .ExecuteAsync(CareersSamples.Handler(Guid.CreateVersion7(), "render"), TestContext.Current.CancellationToken);
 
         Assert.Equal(StageHandlerOutcome.Failed, result.Outcome);

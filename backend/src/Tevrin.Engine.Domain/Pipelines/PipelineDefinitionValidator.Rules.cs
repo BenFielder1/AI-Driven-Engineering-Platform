@@ -166,7 +166,7 @@ public static partial class PipelineDefinitionValidator
             {
                 (null, null) => true,
                 ({ } x, { } y) => x.Pipeline == y.Pipeline && x.Artifact == y.Artifact && x.Window == y.Window && x.Status == y.Status
-                    && x.WithOutcomes == y.WithOutcomes && x.Anchor == y.Anchor
+                    && x.WithOutcomes == y.WithOutcomes && x.Anchor == y.Anchor && x.CurrentOnly == y.CurrentOnly
                     && (x.Statuses ?? []).SequenceEqual(y.Statuses ?? [], StringComparer.Ordinal) && (x.Statuses is null) == (y.Statuses is null),
                 _ => false,
             };

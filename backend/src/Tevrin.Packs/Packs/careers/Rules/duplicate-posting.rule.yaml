@@ -1,0 +1,100 @@
+# FR-382, 0.9.0 §4.78 (1.1.0 FR-621: converted from careers.duplicate-posting, which aliases it): a veto on scout. A
+# posting's identity is its url normalised (url_identity), else lower(trim(company)) + "|" + lower(trim(title)) from the
+# scout's job. The run is a duplicate of every other job-application run of the project that isn't cancelled, started in
+# the 180 days before this run's start (inclusive) and before it (an equal start is broken by run id, which is
+# time-ordered), with the same identity; runs that ended vetoed count. allowDuplicate skips the check. One finding per
+# such run, oldest first. Another run's posting or job that isn't a JSON object gives it no identity, as in 0.9.0.
+# FR-619: the other runs come from from_runs with their run ids, starts and statuses, each run's current posting and job
+# (current_only: not rejected, invalidated or corrupted, as 0.9.0's history read them). The 181-day window (placed by
+# completion, or by start while a run is active) holds every run that started in the 180 days before this run's start,
+# since the veto runs on scout, the run's first stage; the start window is applied here, to the timestamp (a key of its
+# date-time and 7 fraction digits). The jobs are indexed by run once (group_by), so the check is linear in the runs.
+key: duplicate-posting
+type: check
+title: The posting isn't a duplicate
+inputs:
+  posting: { artifact: job_posting, optional: true }
+  job: { artifact: job, optional: true }
+  posting_error: { parse_error: job_posting }
+  job_error: { parse_error: job }
+  run: run
+  postings: { from_runs: { pipeline: job-application, artifact: job_posting, window: 181d, statuses: [completed, vetoed, failed, active], current_only: true } }
+  jobs: { from_runs: { pipeline: job-application, artifact: job, window: 181d, statuses: [completed, vetoed, failed, active], current_only: true } }
+checks:
+  - kind: require
+    that: posting != null && posting_error == null
+    message: "careers.duplicate-posting: {posting == null ? \"the run has no job_posting.\" : posting_error}"
+  - kind: require
+    when: posting != null && posting_error == null && posting.allowDuplicate != true && !(to_text(posting.url) == posting.url && trim(posting.url) != "")
+    that: job_error == null
+    message: "careers.duplicate-posting: {job_error}"
+  - id: D1
+    kind: each
+    when: >-
+      posting != null && posting_error == null && posting.allowDuplicate != true
+      && ((to_text(posting.url) == posting.url && trim(posting.url) != "") || job_error == null)
+    over: >-
+      first([{
+        "id": to_text(posting.url) == posting.url && trim(posting.url) != "" ? url_identity(posting.url)
+          : first([{"c": to_text(job.company) == job.company ? lower(trim(job.company)) : "",
+                    "t": to_text(job.title) == job.title ? lower(trim(job.title)) : ""}].map(n, n.c == "" && n.t == "" ? null : n.c + "|" + n.t)),
+        "start": truncate(run.startedAt, 19) + truncate((contains(run.startedAt, ".") ? split(split(split(run.startedAt, ".")[1], "Z")[0], "+")[0] : "") + "0000000", 7),
+        "since": first([add_days(run.startedAt, -180)].map(s, truncate(s, 19) + truncate((contains(s, ".") ? split(split(split(s, ".")[1], "Z")[0], "+")[0] : "") + "0000000", 7))),
+        "jobs": group_by((jobs == null ? [] : jobs).filter(j, starts_with(to_text(j.content), "{") && to_text(j.content) != j.content).map(j, {"r": j.runId, "c": j.content}), "r")
+      }].map(me, me.id == null ? [] : sort_by((postings == null ? [] : postings)
+        .filter(p, p.runId != run.id && starts_with(to_text(p.content), "{") && to_text(p.content) != p.content)
+        .map(p, {"p": p, "k": truncate(p.startedAt, 19) + truncate((contains(p.startedAt, ".") ? split(split(split(p.startedAt, ".")[1], "Z")[0], "+")[0] : "") + "0000000", 7)})
+        .filter(x, x.k >= me.since && (x.k < me.start || (x.k == me.start && x.p.runId < run.id)))
+        .map(x, {
+          "runId": x.p.runId,
+          "startedAt": x.p.startedAt,
+          "order": x.k + x.p.runId,
+          "id": to_text(x.p.content.url) == x.p.content.url && trim(x.p.content.url) != "" ? url_identity(x.p.content.url)
+            : !has(me.jobs, x.p.runId) ? null
+            : first([me.jobs[x.p.runId][0].c].map(jc, first([{"c": to_text(jc.company) == jc.company ? lower(trim(jc.company)) : "",
+                "t": to_text(jc.title) == jc.title ? lower(trim(jc.title)) : ""}].map(n, n.c == "" && n.t == "" ? null : n.c + "|" + n.t))))})
+        .filter(d, d.id == me.id), "order")))
+    as: d
+    that: "false"
+    message: "same posting as run {d.runId} started {date(d.startedAt)}"
+examples:
+  - name: the second posting of the worked example is vetoed, naming the first run (FR-382)
+    inputs:
+      posting: { text: x, url: "https://example.com/jobs/123?a=1&b=2" }
+      job: { company: Initech, title: Platform Engineer }
+      posting_error: null
+      job_error: null
+      run: { id: 01900000-0000-7000-8000-000000000009, startedAt: "2027-01-10T09:00:00Z" }
+      postings:
+        - { label: "2026-11-20T08:30:00Z", content: { text: y, url: "https://www.Example.com/jobs/123/?utm_source=li&b=2&a=1#apply" },
+            runId: 01900000-0000-7000-8000-000000000001, startedAt: "2026-11-20T08:30:00Z", completedAt: "2026-11-20T09:00:00Z", status: vetoed }
+        - { label: "2026-07-14T08:59:59Z", content: { text: z, url: "https://example.com/jobs/123?a=1&b=2" },
+            runId: 01900000-0000-7000-8000-000000000002, startedAt: "2026-07-14T08:59:59Z", completedAt: "2026-07-15T09:00:00Z", status: completed }
+      jobs: []
+    findings: ["D1: same posting as run 01900000-0000-7000-8000-000000000001 started 2026-11-20"]
+  - name: allowDuplicate continues
+    inputs:
+      posting: { text: x, url: "https://example.com/jobs/123", allowDuplicate: true }
+      job: null
+      posting_error: null
+      job_error: null
+      run: { id: 01900000-0000-7000-8000-000000000009, startedAt: "2027-01-10T09:00:00Z" }
+      postings:
+        - { label: "2027-01-09T09:00:00Z", content: { text: y, url: "https://example.com/jobs/123" },
+            runId: 01900000-0000-7000-8000-000000000001, startedAt: "2027-01-09T09:00:00Z", completedAt: null, status: active }
+      jobs: []
+    findings: []
+  - name: by company and title when there is no URL
+    inputs:
+      posting: { text: x }
+      job: { company: " Initech ", title: "Platform Engineer " }
+      posting_error: null
+      job_error: null
+      run: { id: 01900000-0000-7000-8000-000000000009, startedAt: "2027-01-10T09:00:00Z" }
+      postings:
+        - { label: "2026-12-31T09:00:00Z", content: { text: z }, runId: 01900000-0000-7000-8000-000000000001,
+            startedAt: "2026-12-31T09:00:00.5Z", completedAt: "2026-12-31T10:00:00Z", status: failed }
+      jobs:
+        - { label: "2026-12-31T09:00:00Z", content: { company: initech, title: platform engineer }, runId: 01900000-0000-7000-8000-000000000001,
+            startedAt: "2026-12-31T09:00:00.5Z", completedAt: "2026-12-31T10:00:00Z", status: failed }
+    findings: ["D1: same posting as run 01900000-0000-7000-8000-000000000001 started 2026-12-31"]

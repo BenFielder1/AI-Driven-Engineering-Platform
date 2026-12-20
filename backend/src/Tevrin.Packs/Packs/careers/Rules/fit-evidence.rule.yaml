@@ -1,0 +1,120 @@
+# FR-383, 0.9.0 §4.79 E1–E3 (1.1.0 FR-621: converted from careers.fit-evidence, which aliases it): validates the fit
+# scorer's fit_assessment (the stage output) against the run's job and pinned master_cv. E1: every requirement id is
+# matched exactly once, and no match names an id that isn't a requirement. E2: every met or partial match has evidence.
+# E3: every evidence id is a master CV id. One finding per instance, in check order then document order. An id, a match
+# level or an evidence item is a non-blank string (as 0.9.0 read them). FR-619: the parse error inputs replace 0.9.0's
+# parser message for a job or master CV that isn't a JSON object.
+key: fit-evidence
+type: check
+title: Fit evidence is traceable
+inputs:
+  assessment: output
+  job: { artifact: job, optional: true }
+  master: { artifact: master_cv, optional: true }
+  job_error: { parse_error: job }
+  master_error: { parse_error: master_cv }
+checks:
+  - kind: require
+    that: assessment != null
+    message: "careers.fit-evidence: there is no fit_assessment to check."
+  - kind: require
+    when: assessment != null
+    that: job != null && master != null
+    message: "careers.fit-evidence: the run has no {job == null ? \"job\" : \"master_cv\"}."
+  - kind: require
+    when: job != null && master != null
+    that: job_error == null && master_error == null
+    message: "careers.fit-evidence: {job_error != null ? job_error : master_error}"
+  - kind: require
+    when: assessment != null
+    that: starts_with(to_text(assessment), "{") && to_text(assessment) != assessment
+    message: "careers.fit-evidence: fit_assessment is not a JSON object."
+  - id: E1
+    kind: each
+    when: >-
+      job_error == null && master_error == null && job != null && master != null
+      && starts_with(to_text(assessment), "{") && to_text(assessment) != assessment
+    over: >-
+      first([{
+        "reqs": (job.requirements == null ? [] : job.requirements).map(r, to_text(r.id) == r.id && trim(r.id) != "" ? r.id : ""),
+        "rids": (assessment.matches == null ? [] : assessment.matches).map(m, to_text(m.requirementId) == m.requirementId && trim(m.requirementId) != "" ? m.requirementId : "")
+      }].map(s,
+        s.reqs.map(id, {"id": id, "n": size(s.rids.filter(r, r == id))}).filter(x, x.n != 1)
+          .map(x, x.n == 0 ? "requirement " + x.id + " has no match" : "requirement " + x.id + " is matched " + to_text(x.n) + " times")
+        + range(size(s.rids)).filter(i, !(s.rids[i] in s.reqs))
+          .map(i, "matches[" + to_text(i) + "] names requirement \"" + s.rids[i] + "\", which isn't a requirement of the job")))
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: E2
+    kind: each
+    when: >-
+      job_error == null && master_error == null && job != null && master != null
+      && starts_with(to_text(assessment), "{") && to_text(assessment) != assessment
+    over: >-
+      first([assessment.matches == null ? [] : assessment.matches].map(ms,
+        range(size(ms))
+          .filter(i, (ms[i].match == "met" || ms[i].match == "partial")
+            && size((ms[i].evidence == null ? [] : ms[i].evidence).filter(e, to_text(e) == e)) == 0)
+          .map(i, "matches[" + to_text(i) + "] (" + (to_text(ms[i].requirementId) == ms[i].requirementId && trim(ms[i].requirementId) != "" ? ms[i].requirementId : "")
+            + ") is " + ms[i].match + " but has no evidence")))
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: E3
+    kind: each
+    when: >-
+      job_error == null && master_error == null && job != null && master != null
+      && starts_with(to_text(assessment), "{") && to_text(assessment) != assessment
+    over: >-
+      first([{
+        "ms": assessment.matches == null ? [] : assessment.matches,
+        "ids": (range(size(master.summary)).map(i, master.summary[i].id)
+          + flatten(range(size(master.roles)).map(i, [master.roles[i].id] + range(size(master.roles[i].achievements)).map(j, master.roles[i].achievements[j].id)))
+          + range(size(master.education)).map(i, master.education[i].id)
+          + range(size(master.certifications)).map(i, master.certifications[i].id)
+          + range(size(master.projects)).map(i, master.projects[i].id)
+          + range(size(master.skills)).map(i, master.skills[i].id))
+          .filter(x, to_text(x) == x && trim(x) != "")
+      }].map(s, flatten(range(size(s.ms)).map(i,
+        first([(s.ms[i].evidence == null ? [] : s.ms[i].evidence).filter(e, to_text(e) == e)].map(ev,
+          range(size(ev)).filter(j, !(ev[j] in s.ids))
+            .map(j, "matches[" + to_text(i) + "].evidence[" + to_text(j) + "] \"" + ev[j] + "\" isn't in the master CV")))))))
+    as: m
+    that: "false"
+    message: "{m}"
+examples:
+  - name: every requirement matched once with master CV evidence
+    inputs:
+      assessment: { matches: [ { requirementId: r1, match: met, evidence: [acme-a1] }, { requirementId: r2, match: missing } ] }
+      job: { company: Initech, title: Engineer, requirements: [ { id: r1, text: C#, kind: must }, { id: r2, text: CI, kind: nice } ] }
+      master: { roles: [ { id: acme, achievements: [ { id: acme-a1 } ] } ] }
+      job_error: null
+      master_error: null
+    findings: []
+  - name: one finding per instance (FR-383)
+    inputs:
+      assessment:
+        matches:
+          - { requirementId: r1, match: met, evidence: [acme-a1, nope-1] }
+          - { requirementId: r1, match: partial, evidence: [acme-a2] }
+          - { requirementId: r9, match: missing, evidence: [] }
+          - { requirementId: r3, match: partial, evidence: [] }
+      job: { requirements: [ { id: r1, kind: must }, { id: r2, kind: must }, { id: r3, kind: nice } ] }
+      master: { roles: [ { id: acme, achievements: [ { id: acme-a1 }, { id: acme-a2 } ] } ] }
+      job_error: null
+      master_error: null
+    findings:
+      - "E1: requirement r1 is matched 2 times"
+      - "E1: requirement r2 has no match"
+      - "E1: matches[2] names requirement \"r9\", which isn't a requirement of the job"
+      - "E2: matches[3] (r3) is partial but has no evidence"
+      - "E3: matches[0].evidence[1] \"nope-1\" isn't in the master CV"
+  - name: an output that isn't a JSON object
+    inputs:
+      assessment: "{"
+      job: { requirements: [] }
+      master: { roles: [] }
+      job_error: null
+      master_error: null
+    findings: ["careers.fit-evidence: fit_assessment is not a JSON object."]

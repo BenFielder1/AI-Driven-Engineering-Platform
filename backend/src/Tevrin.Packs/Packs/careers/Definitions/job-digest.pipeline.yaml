@@ -1,8 +1,10 @@
 # FR-390 (M77): a digest of recent applications, engine-controlled, started by hand or on a schedule (e.g. `0 8 * * 1`).
 # The stats handler reads the final application_record of each job-application run completed in the last 30 days, with
 # its current declared outcomes (FR-376), and computes digest_stats (§4.84); the digest writer summarises them. No gates.
+# 1.1.0 (FR-621, version 2): the stats are the digest-stats computation, which declares its from_runs input itself; runs
+# pinned to version 1 reach it through the alias from careers.digest-stats (FR-627).
 pipeline: job-digest
-version: 1
+version: 2
 title: Job applications digest
 triggers:
   - { kind: manual }
@@ -24,9 +26,7 @@ stages:
   - id: stats
     title: Collect the stats
     status: collecting
-    handler: careers.digest-stats
-    inputs:
-      - from_runs: { pipeline: job-application, artifact: application_record, window: 30d, status: completed, with_outcomes: true }
+    compute: digest-stats
     output: digest_stats
 
   - id: write

@@ -1,0 +1,60 @@
+# FR-390, 0.9.0 §4.84 (1.1.0 FR-621: converted from careers.digest-stats, which aliases it): the digest stats of the
+# application_records of the job-application runs completed in the last 30 days, with their current declared outcomes.
+# Status, the first that matches: not_sent (the record's status); offer when offer = 1; interviewing when interview = 1;
+# rejected when interview = 0; no_response when sentAt is 21 days or more before now; else applied. sent counts every
+# status but not_sent; responseRate = (interviewing + offer + rejected) / sent to 2 places (0 when nothing was sent);
+# meanFit of the sent records and meanFitInterviewed (interview = 1) to 2 places, or null; brier.interview the mean current
+# interview score to 4 places, or null. fitScore is the record's number cut to a whole number (0 when it isn't one); a
+# blank company or title is "". applications newest first by the instant of sentAt, else of its run's start (whole hours
+# from hours_between, then the minutes and seconds within the hour less the offset's minutes, so +05:30 orders right);
+# ties keep the list's order (newest completion first).
+key: digest-stats
+type: compute
+title: Digest stats
+inputs:
+  records: { from_runs: { pipeline: job-application, artifact: application_record, window: 30d, status: completed, with_outcomes: true } }
+  now: now
+let:
+  rows: 'range(size(records)).map(i,first([{"c":records[i].content,"label":records[i].label,"o":(records[i].outcomes==null?[]:records[i].outcomes)}].map(r,first([{"interview":first(r.o.filter(o,o.metric=="interview")),"offer":first(r.o.filter(o,o.metric=="offer")),"sent":(to_text(r.c.sentAt)==r.c.sentAt&&trim(r.c.sentAt)!=""?r.c.sentAt:null)}].map(x,{"i":i,"company":(to_text(r.c.company)==r.c.company&&trim(r.c.company)!=""?r.c.company:null),"title":(to_text(r.c.title)==r.c.title&&trim(r.c.title)!=""?r.c.title:null),"fit":first([r.c.fitScore].map(f,to_text(f)!=f&&matches(to_text(f),"^-?[0-9]")?(f<0?-floor(-f):floor(f)):0)),"sentAt":x.sent,"start":r.label,"o":r.o,"interviewed":x.interview!=null&&x.interview.value==1,"status":r.c.status=="not_sent"?"not_sent":x.offer!=null&&x.offer.value==1?"offer":x.interview!=null&&x.interview.value==1?"interviewing":x.interview!=null&&x.interview.value==0?"rejected":x.sent!=null&&hours_between(x.sent,now)!=null&&hours_between(x.sent,now)>=504?"no_response":"applied"})))))'
+  sent: 'rows.filter(r,r.status!="not_sent")'
+  interviewed: 'rows.filter(r,r.interviewed)'
+  scores: 'flatten(rows.map(r,r.o.filter(o,o.metric=="interview").map(o,o.score)))'
+  ordered: 'sort_by(rows.map(r,{"r":r,"k":r.i-1000000*first([r.sentAt!=null&&hours_between("1000-01-01T00:00:00Z",r.sentAt)!=null?r.sentAt:hours_between("1000-01-01T00:00:00Z",r.start)!=null?r.start:null].map(t,t==null?-1:(hours_between("1000-01-01T00:00:00Z",t)*3600+first([contains(t,"T")?split(t,"T")[1]:contains(trim(t)," ")?split(trim(t)," ")[1]:""].map(tt,first([{"c":split(split(split(split(tt,"Z")[0],"z")[0],"+")[0],"-")[0],"o":contains(tt,"+")?"+"+split(tt,"+")[1]:contains(tt,"-")?"-"+split(tt,"-")[1]:""}].map(z,first([split(z.c,":")].map(cp,first([{"mm":size(cp)>=2?first(numbers(cp[1])):0,"ss":size(cp)>=3?first(numbers(cp[2])):0,"om":z.o==""?0:(starts_with(z.o,"-")?-1:1)*(contains(z.o,":")?first(numbers(split(z.o,":")[1])):first(numbers(z.o))%100)}].map(v,(((v.mm-v.om)*60+v.ss)%3600+3600)%3600)))))))))*10000000))}),"k").map(x,x.r)'
+fail_when:
+  when: 'records.exists(r, !(starts_with(to_text(r.content), "{") && to_text(r.content) != r.content))'
+  message: "careers.digest-stats: application_record is not a JSON object."
+output:
+  format: indented
+  value:
+    windowDays: "30"
+    counts:
+      applied: 'size(rows.filter(r, r.status == "applied"))'
+      no_response: 'size(rows.filter(r, r.status == "no_response"))'
+      interviewing: 'size(rows.filter(r, r.status == "interviewing"))'
+      rejected: 'size(rows.filter(r, r.status == "rejected"))'
+      offer: 'size(rows.filter(r, r.status == "offer"))'
+      not_sent: 'size(rows.filter(r, r.status == "not_sent"))'
+    sent: size(sent)
+    responseRate: 'size(sent) == 0 ? 0 : round(size(sent.filter(r, r.status == "interviewing" || r.status == "offer" || r.status == "rejected")) / size(sent), 2)'
+    meanFit: 'size(sent) == 0 ? null : round(mean(sent.map(r, r.fit)), 2)'
+    meanFitInterviewed: 'size(interviewed) == 0 ? null : round(mean(interviewed.map(r, r.fit)), 2)'
+    brier:
+      interview: 'size(scores) == 0 ? null : round(mean(scores), 4)'
+    applications: >-
+      ordered.map(r, {"company": r.company == null ? "" : r.company, "title": r.title == null ? "" : r.title, "status": r.status,
+      "fitScore": r.fit, "sentAt": r.status == "not_sent" ? null : r.sentAt})
+examples:
+  - name: nothing sent gives rate 0 and null means
+    inputs:
+      records: [ { label: "2026-12-01T00:00:00Z", content: { status: not_sent, company: E, title: Engineer, fitScore: 62 }, outcomes: [] } ]
+      now: "2026-12-21T09:00:00Z"
+    findings: []
+    output:
+      windowDays: 30
+      counts: { applied: 0, no_response: 0, interviewing: 0, rejected: 0, offer: 0, not_sent: 1 }
+      sent: 0
+      responseRate: 0
+      meanFit: null
+      meanFitInterviewed: null
+      brier: { interview: null }
+      applications: [ { company: E, title: Engineer, status: not_sent, fitScore: 62, sentAt: null } ]

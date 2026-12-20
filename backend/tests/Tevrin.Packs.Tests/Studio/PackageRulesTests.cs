@@ -3,14 +3,16 @@ using S = Tevrin.IntegrationTests.Pipelines.StudioFlowSamples;
 
 namespace Tevrin.Packs.Studio.Tests;
 
-/// <summary>FR-404, §4.91: the package rules P1–P3, from the worked example.</summary>
+/// <summary>FR-404, §4.91: the package rules P1–P3, from the worked example. FR-621 (1.1.0): the <c>package-rules</c> rule
+/// (the alias of <c>studio.package-rules</c>), run through <see cref="StudioRuleHarness"/>.</summary>
 public class PackageRulesTests
 {
-    private static readonly ResearchNotes Notes = ResearchNotes.Read(S.Notes);
-
-    private static readonly ChannelProfile Channel = ChannelProfile.Read(S.ChannelProfile);
-
-    private static IReadOnlyList<string> Check(string package) => PackageRules.Check(Package.Read(package), Notes, Channel);
+    internal static IReadOnlyList<string> Check(string package) =>
+        StudioRuleHarness.Check(StudioRules.PackageRules, package, new Dictionary<string, string>
+        {
+            [StudioArtifacts.ResearchNotes] = S.Notes,
+            [StudioArtifacts.ChannelProfile] = S.ChannelProfile,
+        });
 
     private static string With(string field, JsonNode value)
     {

@@ -1,0 +1,81 @@
+# FR-404, 0.9.0 §4.91 P1–P3 (1.1.0 FR-621: converted from studio.package-rules, which aliases it): validates each
+# packager variant (the stage output of that variant's attempt) against the run's research_notes and pinned
+# channel_profile. P1: the trimmed title is 20–70 characters, thumbnailText 1–5 words, the trimmed thumbnailBrief at most
+# 500 characters and the trimmed description at most 1,000. P2: every factIds entry is a research fact, and every number
+# in the title, thumbnail text and description (window lengths aside) is among the numbers of the cited facts' claims.
+# P3: no banned phrase (ignoring case) in the title, thumbnail text, thumbnail brief or description.
+key: package-rules
+type: check
+title: The package follows the rules
+inputs:
+  package: output
+  notes: { artifact: research_notes, optional: true }
+  channel: { artifact: channel_profile, optional: true }
+  notes_error: { parse_error: research_notes }
+  channel_error: { parse_error: channel_profile }
+checks:
+  - kind: require
+    that: package != null
+    message: "studio.package-rules: there is no package to check."
+  - kind: require
+    when: package != null
+    that: notes != null
+    message: "studio.package-rules: the run has no research_notes."
+  - kind: require
+    when: package != null && notes != null
+    that: 'starts_with(to_text(package), "{") && to_text(package) != package'
+    message: "studio.package-rules: package is not a JSON object."
+  - kind: require
+    when: 'package != null && notes != null && starts_with(to_text(package), "{") && to_text(package) != package'
+    that: notes_error == null && channel_error == null
+    message: "studio.package-rules: {notes_error != null ? notes_error : channel_error}"
+  - id: P1
+    kind: each
+    when: 'package!=null&&notes!=null&&notes_error==null&&channel_error==null&&starts_with(to_text(package),"{")&&to_text(package)!=package'
+    over: 'first([{"t":length(trim((to_text(package.title)==package.title?package.title:""))),"w":words((to_text(package.thumbnailText)==package.thumbnailText?package.thumbnailText:"")),"b":length(trim((to_text(package.thumbnailBrief)==package.thumbnailBrief?package.thumbnailBrief:""))),"d":length(trim((to_text(package.description)==package.description?package.description:"")))}].map(x,(x.t<20||x.t>70?["title is "+to_text(x.t)+" characters; write 20–70"]:[])+(x.w==0||x.w>5?["thumbnailText is "+to_text(x.w)+" words; write 1–5"]:[])+(x.b>500?["thumbnailBrief is "+to_text(x.b)+" characters; write at most 500"]:[])+(x.d>1000?["description is "+to_text(x.d)+" characters; write at most 1,000"]:[])))'
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: P2
+    kind: each
+    when: 'package!=null&&notes!=null&&notes_error==null&&channel_error==null&&starts_with(to_text(package),"{")&&to_text(package)!=package'
+    over: 'first([(notes.facts==null?[]:notes.facts).map(f,(to_text(f.id)==f.id?f.id:""))].map(known,distinct((package.factIds==null?[]:package.factIds).filter(s,to_text(s)==s)).filter(id,!(id in known)).map(id,"factIds cites \""+id+"\", which isn''t in the research notes")))'
+    as: m
+    that: "false"
+    message: "{m}"
+  - kind: numbers_grounded
+    when: 'package!=null&&notes!=null&&notes_error==null&&channel_error==null&&starts_with(to_text(package),"{")&&to_text(package)!=package'
+    over: 'first([{"g":group_by((notes.facts==null?[]:notes.facts).map(f,{"k":(to_text(f.id)==f.id?f.id:""),"c":(to_text(f.claim)==f.claim?f.claim:"")}),"k"),"ids":distinct((package.factIds==null?[]:package.factIds).filter(s,to_text(s)==s))}].map(x,first([{"s":x.ids.filter(id,has(x.g,id)).map(id,x.g[id][0].c),"j":size(x.ids)==0?"none cited":join(x.ids,", ")}].map(y,[["title",(to_text(package.title)==package.title?package.title:"")],["thumbnailText",(to_text(package.thumbnailText)==package.thumbnailText?package.thumbnailText:"")],["description",(to_text(package.description)==package.description?package.description:"")]].map(p,{"f":p[0],"t":p[1],"s":y.s,"j":y.j})))))'
+    as: x
+    text: x.t
+    sources: x.s
+    skip_windows: true
+    message: "P2: {x.f} states \"{value}\", which isn't in its facts ({x.j})"
+  - id: P3
+    kind: each
+    when: 'package!=null&&notes!=null&&notes_error==null&&channel_error==null&&starts_with(to_text(package),"{")&&to_text(package)!=package'
+    over: 'first([(channel==null||channel.bannedPhrases==null?[]:channel.bannedPhrases).filter(s,to_text(s)==s)].map(bp,[["title",(to_text(package.title)==package.title?package.title:"")],["thumbnailText",(to_text(package.thumbnailText)==package.thumbnailText?package.thumbnailText:"")],["thumbnailBrief",(to_text(package.thumbnailBrief)==package.thumbnailBrief?package.thumbnailBrief:"")],["description",(to_text(package.description)==package.description?package.description:"")]].map(p,{"f":p[0],"b":first(bp.filter(b,trim(b)!=""&&p[1]!=""&&contains(lower(p[1]),lower(trim(b)))))}).filter(x,x.b!=null).map(x,x.f+" uses the banned phrase \""+x.b+"\"")))'
+    as: m
+    that: "false"
+    message: "{m}"
+examples:
+  - name: a grounded package passes
+    inputs:
+      package: { title: "Inflation Is Down to 2.3%. Here's Your Plan", thumbnailText: "Inflation at 2.3%", thumbnailBrief: "A chart.", description: "UK inflation fell to 2.3% in April 2024.", factIds: [f1] }
+      notes: { facts: [ { id: f1, claim: "UK inflation fell to 2.3% in April 2024", sourceId: s1, quote: "q" } ] }
+      channel: { channelName: c, wordsPerMinute: 150, defaultMinutes: 8, bannedPhrases: [] }
+      notes_error: null
+      channel_error: null
+    findings: []
+  - name: a short title, an unknown fact, an unsupported number and a banned phrase
+    inputs:
+      package: { title: "Too short", thumbnailText: "Down to 2.1%", thumbnailBrief: "A shocking chart.", description: "", factIds: [f1, f7] }
+      notes: { facts: [ { id: f1, claim: "UK inflation fell to 2.3% in April 2024", sourceId: s1, quote: "q" } ] }
+      channel: { channelName: c, wordsPerMinute: 150, defaultMinutes: 8, bannedPhrases: [shocking] }
+      notes_error: null
+      channel_error: null
+    findings:
+      - "P1: title is 9 characters; write 20–70"
+      - "P2: factIds cites \"f7\", which isn't in the research notes"
+      - "P2: thumbnailText states \"2.1\", which isn't in its facts (f1, f7)"
+      - "P3: thumbnailBrief uses the banned phrase \"shocking\""

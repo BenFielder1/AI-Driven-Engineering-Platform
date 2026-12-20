@@ -124,7 +124,7 @@ public class CareersDefinitionTests
         Assert.Equal([CareersArtifacts.JobPosting, CareersArtifacts.SearchProfile], scout.Inputs);
         Assert.Equal<StageRequirement>(
             [new InputRequirement(CareersArtifacts.JobPosting), new RuleRequirement(CareersRules.MasterCvValid)], scout.Requires);
-        Assert.Equal([new VetoDefinition(CareersGuardNames.DuplicatePosting, null)], scout.Veto);
+        Assert.Equal([new VetoDefinition(null, null) { Rule = CareersRules.DuplicatePosting }], scout.Veto);
         Assert.Equal(OnVetoDefinition.EndVetoed, scout.OnVeto);
     }
 
@@ -137,7 +137,7 @@ public class CareersDefinitionTests
 
         Assert.Equal((CareersAgents.FitScorer, CareersArtifacts.FitAssessment), (assess.Agent!.Key, assess.Output));
         Assert.Equal([CareersArtifacts.Job, CareersArtifacts.MasterCv, CareersArtifacts.SearchProfile], assess.Inputs);
-        Assert.Equal([new StageValidation(CareersGuardNames.FitEvidence)], assess.Validate);
+        Assert.Equal([new StageValidation(null) { Rule = CareersRules.FitEvidence }], assess.Validate);
         Assert.Equal(new OnInvalidPolicy(true, 3, InvalidOutcome.Escalate), assess.OnInvalid);
 
         Assert.Equal((RuleHandlers.Name(UserPackRuleType.Compute, CareersRules.FitScore), CareersArtifacts.Fit), (score.Handler, score.Output));
@@ -162,11 +162,11 @@ public class CareersDefinitionTests
 
         foreach (var (stage, guard, checker, jobType) in new[]
         {
-            (tailor, CareersGuardNames.CvTraceability, CareersAgents.CvFactChecker, CareersJobTypes.CvFactCheck),
-            (letter, CareersGuardNames.LetterTraceability, CareersAgents.LetterFactChecker, CareersJobTypes.LetterFactCheck),
+            (tailor, CareersRules.CvTraceability, CareersAgents.CvFactChecker, CareersJobTypes.CvFactCheck),
+            (letter, CareersRules.LetterTraceability, CareersAgents.LetterFactChecker, CareersJobTypes.LetterFactCheck),
         })
         {
-            Assert.Equal([guard, null], stage.Validate.Select(v => v.Guard));
+            Assert.Equal([guard, null], stage.Validate.Select(v => v.Rule));
             Assert.Equal([null, checker], stage.Validate.Select(v => v.Agent));
             Assert.Equal(new OnInvalidPolicy(true, 3, InvalidOutcome.Escalate), stage.OnInvalid);
             Assert.Equal(new FeedbackInjectionDefinition(true, 20), stage.Feedback);
@@ -186,7 +186,7 @@ public class CareersDefinitionTests
         var review = stages["review"];
         var track = stages["track"];
 
-        Assert.Equal((CareersHandlerNames.RenderApplication, CareersArtifacts.ApplicationPack), (render.Handler, render.Output));
+        Assert.Equal((RuleHandlers.Name(UserPackRuleType.Render, CareersRules.RenderApplication), CareersArtifacts.ApplicationPack), (render.Handler, render.Output));
         Assert.Equal(
             [CareersArtifacts.TailoredCv, CareersArtifacts.CoverLetter, CareersArtifacts.CandidateContact, CareersArtifacts.Job, CareersArtifacts.Fit],
             render.Inputs);
@@ -227,8 +227,9 @@ public class CareersDefinitionTests
 
         Assert.Equal([TriggerKind.Manual, TriggerKind.Schedule], definition.DeclaredTriggers.Select(t => t.Kind));
         Assert.True(TriggerChecks.Pipeline(registry, CareersPack.DigestPipelineId, TriggerKind.Schedule).IsSuccess);
-        Assert.Equal((CareersHandlerNames.DigestStats, CareersArtifacts.DigestStats), (stats.Handler, stats.Output));
-        var runs = Assert.Single(stats.FromRuns);
+        Assert.Equal((RuleHandlers.Name(UserPackRuleType.Compute, CareersRules.DigestStats), CareersArtifacts.DigestStats), (stats.Handler, stats.Output));
+        // FR-621 (1.1.0): the rule declares the list it reads.
+        var runs = registry.RulesOf(CareersPack.PackId).Rules[CareersRules.DigestStats].Inputs!.Entries.Single(i => i.Kind == DeclaredInputKind.FromRuns).FromRuns!;
         Assert.Equal(
             (CareersPack.ApplicationPipelineId, CareersArtifacts.ApplicationRecord, "30d", GenericRunStatus.Completed, true),
             (runs.Pipeline, runs.Artifact, runs.Window, runs.Status, runs.WithOutcomes));
@@ -245,10 +246,10 @@ public class CareersDefinitionTests
         var pack = Assert.Single(registry.Packs);
 
         Assert.Empty(pack.Tools);
-        Assert.Equal(CareersHandlerNames.All.Order(StringComparer.Ordinal), pack.Handlers.Order(StringComparer.Ordinal));
+        // FR-621 (1.1.0): every handler is a rule, so the pack registers none.
+        Assert.Empty(pack.Handlers);
         Assert.Empty(pack.ExternalHandlers);
         Assert.Empty(pack.ExternalTools);
-        Assert.All(CareersHandlerNames.All, h => Assert.False(registry.IsExternal(PipelineComponentKind.StageHandler, h), h));
         foreach (var pipeline in new[] { CareersPack.ApplicationPipelineId, CareersPack.DigestPipelineId })
         {
             foreach (var stage in Definition(pipeline).Stages)
@@ -273,9 +274,9 @@ public class CareersDefinitionTests
         Assert.All(pack.Schemas.Values, json => JsonDocument.Parse(json).Dispose());
         Assert.Equal(CareersPrompts.All.Order(StringComparer.Ordinal), pack.Prompts.Keys.Order(StringComparer.Ordinal));
         Assert.All(pack.Prompts, p => Assert.True(PromptTemplate.Parse(p.Key["careers.".Length..], p.Value).IsSuccess, p.Key));
-        Assert.All(CareersGuardNames.All, g => Assert.True(registry.Registers(PipelineComponentKind.Guard, g), g));
-        Assert.All(CareersHandlerNames.All, h => Assert.True(registry.Registers(PipelineComponentKind.StageHandler, h), h));
-        Assert.All(CareersGuardNames.All.Concat(CareersHandlerNames.All), n => Assert.StartsWith(CareersPack.PackId + ".", n, StringComparison.Ordinal));
+        // FR-621 (1.1.0): every guard and handler is a rule; the pack registers none.
+        Assert.Empty(pack.Guards);
+        Assert.Empty(pack.Handlers);
 
         // FR-518 (1.0.0): the converted items are rules of the pack, which load with their examples passing.
         Assert.Equal(CareersRules.All.Select(r => r + ".rule.yaml"), pack.Rules.Select(r => r.Name));

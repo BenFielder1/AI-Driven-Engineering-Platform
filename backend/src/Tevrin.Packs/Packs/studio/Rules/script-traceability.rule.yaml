@@ -1,0 +1,112 @@
+# FR-402, 0.9.0 §4.90 S1–S6 (1.1.0 FR-621: converted from studio.script-traceability, which aliases it): validates the
+# script writer's script (the stage output) against the run's research_notes, pinned channel_profile and content_brief,
+# before the fact-checker (FR-377). The hook counts as a claim line; the outro as a claim line when it cites facts, and a
+# cta line when it cites none. S1: every claim line cites a fact id. S2: every cited id is a research fact. S3: every
+# number in a claim line (window lengths aside) is among the numbers of its cited facts' claims. S4: an opinion,
+# transition or cta line states no number (window lengths aside). S5: words ÷ words per minute (150 without a channel)
+# is within ±20% of the target (the brief's targetMinutes, else the channel's defaultMinutes, else 8). S6: no banned
+# phrase (ignoring case) in a heading, then in the hook, a line or the outro. Findings come check by check, in line order.
+key: script-traceability
+type: check
+title: The script is traceable to its facts
+inputs:
+  script: output
+  notes: { artifact: research_notes, optional: true }
+  brief: { artifact: content_brief, optional: true }
+  channel: { artifact: channel_profile, optional: true }
+  notes_error: { parse_error: research_notes }
+  brief_error: { parse_error: content_brief }
+  channel_error: { parse_error: channel_profile }
+checks:
+  - kind: require
+    that: script != null
+    message: "studio.script-traceability: there is no script to check."
+  - kind: require
+    when: script != null
+    that: notes != null && brief != null
+    message: "studio.script-traceability: the run has no {notes == null ? \"research_notes\" : \"content_brief\"}."
+  - kind: require
+    when: script != null && notes != null && brief != null
+    that: 'starts_with(to_text(script), "{") && to_text(script) != script'
+    message: "studio.script-traceability: script is not a JSON object."
+  - kind: require
+    when: 'script != null && notes != null && brief != null && starts_with(to_text(script), "{") && to_text(script) != script'
+    that: notes_error == null && channel_error == null && brief_error == null
+    message: "studio.script-traceability: {notes_error != null ? notes_error : channel_error != null ? channel_error : brief_error}"
+  - id: S1
+    kind: each
+    when: 'script!=null&&notes!=null&&brief!=null&&notes_error==null&&brief_error==null&&channel_error==null&&starts_with(to_text(script),"{")&&to_text(script)!=script'
+    over: 'first([(script.sections==null?[]:script.sections)].map(ss,[{"p":"hook","k":"claim","t":(to_text(script.hook.text)==script.hook.text?script.hook.text:""),"ids":(script.hook.factIds==null?[]:script.hook.factIds).filter(s,to_text(s)==s)}]+flatten(range(size(ss)).map(i,first([(ss[i].lines==null?[]:ss[i].lines)].map(ls,range(size(ls)).map(j,{"p":"sections["+to_text(i)+"].lines["+to_text(j)+"]","k":(to_text(ls[j].kind)==ls[j].kind?ls[j].kind:""),"t":(to_text(ls[j].text)==ls[j].text?ls[j].text:""),"ids":(ls[j].factIds==null?[]:ls[j].factIds).filter(s,to_text(s)==s)})))))+first([(script.outro.factIds==null?[]:script.outro.factIds).filter(s,to_text(s)==s)].map(o,[{"p":"outro","k":size(o)>0?"claim":"cta","t":(to_text(script.outro.text)==script.outro.text?script.outro.text:""),"ids":o}])))).filter(l,l.k=="claim"&&size(l.ids)==0).map(l,l.p+" is a claim with no fact ids")'
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: S2
+    kind: each
+    when: 'script!=null&&notes!=null&&brief!=null&&notes_error==null&&brief_error==null&&channel_error==null&&starts_with(to_text(script),"{")&&to_text(script)!=script'
+    over: 'first([group_by((notes.facts==null?[]:notes.facts).map(f,{"k":(to_text(f.id)==f.id?f.id:"")}),"k")].map(known,flatten(first([(script.sections==null?[]:script.sections)].map(ss,[{"p":"hook","k":"claim","t":(to_text(script.hook.text)==script.hook.text?script.hook.text:""),"ids":(script.hook.factIds==null?[]:script.hook.factIds).filter(s,to_text(s)==s)}]+flatten(range(size(ss)).map(i,first([(ss[i].lines==null?[]:ss[i].lines)].map(ls,range(size(ls)).map(j,{"p":"sections["+to_text(i)+"].lines["+to_text(j)+"]","k":(to_text(ls[j].kind)==ls[j].kind?ls[j].kind:""),"t":(to_text(ls[j].text)==ls[j].text?ls[j].text:""),"ids":(ls[j].factIds==null?[]:ls[j].factIds).filter(s,to_text(s)==s)})))))+first([(script.outro.factIds==null?[]:script.outro.factIds).filter(s,to_text(s)==s)].map(o,[{"p":"outro","k":size(o)>0?"claim":"cta","t":(to_text(script.outro.text)==script.outro.text?script.outro.text:""),"ids":o}])))).map(l,distinct(l.ids).filter(id,!has(known,id)).map(id,l.p+" cites \""+id+"\", which isn''t in the research notes")))))'
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: S3
+    kind: numbers_grounded
+    when: 'script!=null&&notes!=null&&brief!=null&&notes_error==null&&brief_error==null&&channel_error==null&&starts_with(to_text(script),"{")&&to_text(script)!=script'
+    over: 'first([group_by((notes.facts==null?[]:notes.facts).map(f,{"k":(to_text(f.id)==f.id?f.id:""),"c":(to_text(f.claim)==f.claim?f.claim:"")}),"k")].map(g,first([(script.sections==null?[]:script.sections)].map(ss,[{"p":"hook","k":"claim","t":(to_text(script.hook.text)==script.hook.text?script.hook.text:""),"ids":(script.hook.factIds==null?[]:script.hook.factIds).filter(s,to_text(s)==s)}]+flatten(range(size(ss)).map(i,first([(ss[i].lines==null?[]:ss[i].lines)].map(ls,range(size(ls)).map(j,{"p":"sections["+to_text(i)+"].lines["+to_text(j)+"]","k":(to_text(ls[j].kind)==ls[j].kind?ls[j].kind:""),"t":(to_text(ls[j].text)==ls[j].text?ls[j].text:""),"ids":(ls[j].factIds==null?[]:ls[j].factIds).filter(s,to_text(s)==s)})))))+first([(script.outro.factIds==null?[]:script.outro.factIds).filter(s,to_text(s)==s)].map(o,[{"p":"outro","k":size(o)>0?"claim":"cta","t":(to_text(script.outro.text)==script.outro.text?script.outro.text:""),"ids":o}])))).filter(l,l.k=="claim"&&size(l.ids)>0).map(l,{"p":l.p,"t":l.t,"j":join(distinct(l.ids),", "),"s":distinct(l.ids).filter(id,has(g,id)).map(id,g[id][0].c)})))'
+    as: l
+    text: l.t
+    sources: l.s
+    skip_windows: true
+    message: "{l.p} states \"{value}\", which isn't in its facts ({l.j})"
+  - id: S4
+    kind: each
+    when: 'script!=null&&notes!=null&&brief!=null&&notes_error==null&&brief_error==null&&channel_error==null&&starts_with(to_text(script),"{")&&to_text(script)!=script'
+    over: 'first([(script.sections==null?[]:script.sections)].map(ss,[{"p":"hook","k":"claim","t":(to_text(script.hook.text)==script.hook.text?script.hook.text:""),"ids":(script.hook.factIds==null?[]:script.hook.factIds).filter(s,to_text(s)==s)}]+flatten(range(size(ss)).map(i,first([(ss[i].lines==null?[]:ss[i].lines)].map(ls,range(size(ls)).map(j,{"p":"sections["+to_text(i)+"].lines["+to_text(j)+"]","k":(to_text(ls[j].kind)==ls[j].kind?ls[j].kind:""),"t":(to_text(ls[j].text)==ls[j].text?ls[j].text:""),"ids":(ls[j].factIds==null?[]:ls[j].factIds).filter(s,to_text(s)==s)})))))+first([(script.outro.factIds==null?[]:script.outro.factIds).filter(s,to_text(s)==s)].map(o,[{"p":"outro","k":size(o)>0?"claim":"cta","t":(to_text(script.outro.text)==script.outro.text?script.outro.text:""),"ids":o}])))).filter(l,l.k!="claim"&&size(numbers(l.t,{"skip_windows":true}))>0).map(l,l.p+" ("+l.k+") states \""+to_text(numbers(l.t,{"skip_windows":true})[0])+"\"; a figure must be a cited claim")'
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: S5
+    kind: each
+    when: 'script!=null&&notes!=null&&brief!=null&&notes_error==null&&brief_error==null&&channel_error==null&&starts_with(to_text(script),"{")&&to_text(script)!=script'
+    over: 'first([{"w":sum(first([(script.sections==null?[]:script.sections)].map(ss,[{"p":"hook","k":"claim","t":(to_text(script.hook.text)==script.hook.text?script.hook.text:""),"ids":(script.hook.factIds==null?[]:script.hook.factIds).filter(s,to_text(s)==s)}]+flatten(range(size(ss)).map(i,first([(ss[i].lines==null?[]:ss[i].lines)].map(ls,range(size(ls)).map(j,{"p":"sections["+to_text(i)+"].lines["+to_text(j)+"]","k":(to_text(ls[j].kind)==ls[j].kind?ls[j].kind:""),"t":(to_text(ls[j].text)==ls[j].text?ls[j].text:""),"ids":(ls[j].factIds==null?[]:ls[j].factIds).filter(s,to_text(s)==s)})))))+first([(script.outro.factIds==null?[]:script.outro.factIds).filter(s,to_text(s)==s)].map(o,[{"p":"outro","k":size(o)>0?"claim":"cta","t":(to_text(script.outro.text)==script.outro.text?script.outro.text:""),"ids":o}])))).map(l,words(l.t))),"wpm":channel!=null&&channel.wordsPerMinute!=null&&channel.wordsPerMinute>0?channel.wordsPerMinute:150,"g":brief.targetMinutes!=null&&brief.targetMinutes>0?brief.targetMinutes:(channel!=null&&channel.defaultMinutes!=null&&channel.defaultMinutes>0?channel.defaultMinutes:8)}].map(x,first([{"r":x.w/x.wpm,"lo":x.g*0.8,"hi":x.g*1.2}].map(y,y.r<y.lo||y.r>y.hi?["runtime "+(to_text(floor(round(y.r*10)/10))+"."+to_text(round(y.r*10)%10))+" min is outside "+(to_text(floor(round(y.lo*10)/10))+"."+to_text(round(y.lo*10)%10))+"–"+(to_text(floor(round(y.hi*10)/10))+"."+to_text(round(y.hi*10)%10))]:[]))))'
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: S6
+    kind: each
+    when: 'script!=null&&notes!=null&&brief!=null&&notes_error==null&&brief_error==null&&channel_error==null&&starts_with(to_text(script),"{")&&to_text(script)!=script'
+    over: 'first([(channel==null||channel.bannedPhrases==null?[]:channel.bannedPhrases).filter(s,to_text(s)==s)].map(bp,range(size(script.sections==null?[]:script.sections)).map(i,{"p":"sections["+to_text(i)+"].heading","b":first(bp.filter(b,trim(b)!=""&&(to_text(script.sections[i].heading)==script.sections[i].heading?script.sections[i].heading:"")!=""&&contains(lower((to_text(script.sections[i].heading)==script.sections[i].heading?script.sections[i].heading:"")),lower(trim(b)))))})+first([(script.sections==null?[]:script.sections)].map(ss,[{"p":"hook","k":"claim","t":(to_text(script.hook.text)==script.hook.text?script.hook.text:""),"ids":(script.hook.factIds==null?[]:script.hook.factIds).filter(s,to_text(s)==s)}]+flatten(range(size(ss)).map(i,first([(ss[i].lines==null?[]:ss[i].lines)].map(ls,range(size(ls)).map(j,{"p":"sections["+to_text(i)+"].lines["+to_text(j)+"]","k":(to_text(ls[j].kind)==ls[j].kind?ls[j].kind:""),"t":(to_text(ls[j].text)==ls[j].text?ls[j].text:""),"ids":(ls[j].factIds==null?[]:ls[j].factIds).filter(s,to_text(s)==s)})))))+first([(script.outro.factIds==null?[]:script.outro.factIds).filter(s,to_text(s)==s)].map(o,[{"p":"outro","k":size(o)>0?"claim":"cta","t":(to_text(script.outro.text)==script.outro.text?script.outro.text:""),"ids":o}])))).map(l,{"p":l.p,"b":first(bp.filter(b,trim(b)!=""&&l.t!=""&&contains(lower(l.t),lower(trim(b)))))}))).filter(x,x.b!=null).map(x,x.p+" uses the banned phrase \""+x.b+"\"")'
+    as: m
+    that: "false"
+    message: "{m}"
+examples:
+  - name: a traced script passes
+    inputs:
+      script:
+        hook: { text: "Inflation is down to 2.3%.", factIds: [f1] }
+        sections: [ { id: a, heading: What happened, lines: [ { kind: claim, text: "UK inflation fell to 2.3% in April 2024.", factIds: [f1] }, { kind: opinion, text: "That is good news for a 30-day saver.", factIds: [] } ] } ]
+        outro: { text: "Subscribe.", factIds: [] }
+      notes: { facts: [ { id: f1, claim: "UK inflation fell to 2.3% in April 2024", sourceId: s1, quote: "q" } ] }
+      brief: { sources: [], targetMinutes: 0.15 }
+      channel: { channelName: c, wordsPerMinute: 150, defaultMinutes: 8, bannedPhrases: [game-changer] }
+      notes_error: null
+      brief_error: null
+      channel_error: null
+    findings: []
+  - name: an unsupported number, an uncited claim, a figure in an opinion, the runtime and a banned phrase
+    inputs:
+      script:
+        hook: { text: "Inflation is down to 2.1%.", factIds: [f1] }
+        sections: [ { id: a, heading: A game-changer, lines: [ { kind: claim, text: "Rates were held.", factIds: [] }, { kind: opinion, text: "I think 3 cuts come.", factIds: [f9] } ] } ]
+        outro: { text: "Subscribe.", factIds: [] }
+      notes: { facts: [ { id: f1, claim: "UK inflation fell to 2.3% in April 2024", sourceId: s1, quote: "q" } ] }
+      brief: { sources: [] }
+      channel: { channelName: c, wordsPerMinute: 150, defaultMinutes: 8, bannedPhrases: [Game-Changer] }
+      notes_error: null
+      brief_error: null
+      channel_error: null
+    findings:
+      - "S1: sections[0].lines[0] is a claim with no fact ids"
+      - "S2: sections[0].lines[1] cites \"f9\", which isn't in the research notes"
+      - "S3: hook states \"2.1\", which isn't in its facts (f1)"
+      - "S4: sections[0].lines[1] (opinion) states \"3\"; a figure must be a cited claim"
+      - "S5: runtime 0.1 min is outside 6.4–9.6"
+      - "S6: sections[0].heading uses the banned phrase \"Game-Changer\""

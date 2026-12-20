@@ -6,8 +6,9 @@
 # production pack, and a person reviews it and publishes the video themselves (D-0.9.0-17).
 # Nothing leaves Tevrin and nothing is fetched: no stage lists tools, and no handler is external (FR-405).
 # 1.0.0 (FR-518, version 2): the brief limits are a rule of the pack (Rules/brief-limits.rule.yaml); runs pinned to version 1 run it through the alias from the 0.9.0 name (FR-519).
+# 1.1.0 (FR-621, version 3): the repeat veto, the research, script and package checks and the render are rules of the pack; runs pinned to versions 1 and 2 run them through the aliases from the old names (FR-627).
 pipeline: content-studio
-version: 2
+version: 3
 title: Content studio
 triggers:
   - { kind: manual }
@@ -52,7 +53,7 @@ stages:
       - { input: content_brief }
       - { rule: brief-limits }
     veto:
-      - { guard: studio.repeat-topic }
+      - { rule: repeat-topic }
     on_veto: { end: vetoed }
 
   - id: research
@@ -62,7 +63,7 @@ stages:
     inputs: [content_brief, topic]
     output: research_notes
     validate:
-      - { guard: studio.research-grounding }
+      - { rule: research-grounding }
     on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
     feedback: { inject: true, limit: 10 }
 
@@ -75,7 +76,7 @@ stages:
     agents:
       - { key: script-fact-checker, job_type: studio.script-fact-check, prompt: studio.script-fact-checker, inputs: [research_notes, content_brief] }
     validate:
-      - { guard: studio.script-traceability }
+      - { rule: script-traceability }
       - { agent: script-fact-checker }
     on_invalid: { retry_with_feedback: true, max_attempts: 3, then: escalate }
     feedback: { inject: true, limit: 10 }
@@ -96,13 +97,13 @@ stages:
     output: package
     variants: { count: 3, select: gate }
     validate:
-      - { guard: studio.package-rules }
+      - { rule: package-rules }
     on_invalid: { retry_with_feedback: true, max_attempts: 2, then: fail }
 
   - id: render
     title: Render the production pack
     status: rendering
-    handler: studio.render
+    render: render
     inputs: [topic, script, research_notes, package, content_brief]
     output: production_pack
 
