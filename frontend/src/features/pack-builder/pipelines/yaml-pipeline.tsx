@@ -10,6 +10,7 @@ import { DefinitionGraphView } from '../../../engine/canvas/run-graph'
 import { useEngineProject, engineRoutes } from '../../engine-projects/project/engine-project-access'
 import { keyProblem, TITLE_MAX, titleProblem } from '../builder-common'
 import { BackToList, EditorActions, SaveFeedback, useSaveComponent, type EditorProps } from '../editor-kit'
+import { PipelineBuiltIns } from '../pack-page/locked-built-in'
 import { diagnosticsState, usePipelineDiagnostics } from './pipeline-hooks'
 
 const ids = { key: 'pipeline-key', title: 'pipeline-title', yaml: 'pipeline-yaml' } as const
@@ -144,6 +145,8 @@ export function YamlPipelineEditor({ item, editable, onReload, reloading }: Edit
           <div className="flex min-w-0 flex-col gap-4">
             {text}
             <YamlProblems pipelineKey={item.key} yaml={yaml} />
+            {/* FR-622: the official built-ins this pipeline keeps, as locked parts. */}
+            <PipelineBuiltIns yaml={yaml} />
           </div>
           <div className="min-w-0">
             <YamlGraph pipelineKey={item.key} title={item.title} />

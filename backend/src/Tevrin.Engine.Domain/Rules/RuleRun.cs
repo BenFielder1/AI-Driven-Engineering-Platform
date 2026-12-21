@@ -36,9 +36,9 @@ internal sealed class RuleRun
     private readonly EvaluationBudget _budget;
     private readonly RuleEvaluationOptions _options;
 
-    private RuleRun(CancellationToken cancellationToken, RuleEvaluationOptions? options = null)
+    private RuleRun(RuleEvaluationOptions? options, int maxSteps, CancellationToken cancellationToken)
     {
-        _budget = new EvaluationBudget(cancellationToken);
+        _budget = new EvaluationBudget(cancellationToken, maxSteps);
         _options = options ?? RuleEvaluationOptions.Default;
     }
 
@@ -52,10 +52,15 @@ internal sealed class RuleRun
     /// that can't be read is the returned <c>FORMULA_EVAL</c> error.
     /// </summary>
     public static (RuleRun Run, FormulaError? Error) Start(
-        RuleDefinition rule, JsonElement inputs, IReadOnlyDictionary<string, FormulaValue>? place, CancellationToken cancellationToken, RuleEvaluationOptions? options = null)
+        RuleDefinition rule,
+        JsonElement inputs,
+        IReadOnlyDictionary<string, FormulaValue>? place,
+        CancellationToken cancellationToken,
+        RuleEvaluationOptions? options = null,
+        int maxSteps = FormulaLimits.MaxSteps)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var run = new RuleRun(cancellationToken, options);
+        var run = new RuleRun(options, maxSteps, cancellationToken);
         foreach (var (name, value) in place ?? new Dictionary<string, FormulaValue>())
         {
             run._scope[name] = value;
@@ -83,12 +88,42 @@ internal sealed class RuleRun
         return (run, null);
     }
 
+    /// <summary>One step of the shared budget (an <c>each</c> item, FR-618); <c>FORMULA_LIMIT</c> past it.</summary>
+    public void Step()
+    {
+        try
+        {
+            _budget.Step(0);
+        }
+        catch (FormulaException e)
+        {
+            throw new RuleStopException(e.Error);
+        }
+    }
+
+    /// <summary>Charges <paramref name="units"/> of text work to the shared budget (text a template writes, FR-618).</summary>
+    public void Charge(long units)
+    {
+        try
+        {
+            _budget.Charge(units, 0);
+        }
+        catch (FormulaException e)
+        {
+            throw new RuleStopException(e.Error);
+        }
+    }
+
     /// <summary>Adds (or replaces) <paramref name="name"/> in the scope.</summary>
     public void Set(string name, FormulaValue value) => _scope[name] = value;
 
-    public FormulaValue Evaluate(RuleFormula formula)
+    public FormulaValue Evaluate(RuleFormula formula) => Evaluate(formula, FormulaLimits.MaxResultBytes);
+
+    /// <summary>FR-618: <paramref name="formula"/> with its result held to <paramref name="maxResultBytes"/> (a value only
+    /// read, such as a template's <c>each</c> list).</summary>
+    public FormulaValue Evaluate(RuleFormula formula, int maxResultBytes)
     {
-        var result = Formula.Evaluate(formula.Expression, _scope, _budget);
+        var result = Formula.Evaluate(formula.Expression, _scope, _budget, maxResultBytes);
         if (_options.Trace && _trace.Count < _options.MaxTraceEntries)
         {
             _trace.Add(new RuleTraceEntry(formula.Path, null, formula.Source, result.Value, result.Error));

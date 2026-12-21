@@ -124,7 +124,7 @@ public class ForecastingParityTests
                 market = market with { EventSlug = S.EventSlug, EventMarkets = random.Next(0, 4) };
             }
 
-            var json = MarketSnapshotRules.MarketJson(market);
+            var json = S.MarketJson(market);
             Assert.Equal(Oracle090.Open(json, started), ForecastingRuleHarness.MarketOpen(json, started));
         }
 
@@ -134,7 +134,7 @@ public class ForecastingParityTests
             var started = start.AddTicks(ticks);
             foreach (var seconds in new[] { -1, 0, 1, 2 })
             {
-                var json = MarketSnapshotRules.MarketJson(S.Market() with { EndDate = start.AddHours(24).AddSeconds(seconds) });
+                var json = S.MarketJson(S.Market() with { EndDate = start.AddHours(24).AddSeconds(seconds) });
                 Assert.Equal(Oracle090.Open(json, started), ForecastingRuleHarness.MarketOpen(json, started));
             }
         }

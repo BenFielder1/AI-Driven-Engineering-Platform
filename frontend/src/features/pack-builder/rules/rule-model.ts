@@ -263,8 +263,17 @@ export type Suggestion =
 
 const MAX_SUGGESTIONS = 8
 
-/** The suggestions for a context, by prefix (at most 8). An empty prefix suggests only when asked (Ctrl+Space). */
-export function suggestionsFor(ctx: CompletionContext, catalogue: RuleCatalogue, inputs: readonly string[], asked: boolean): Suggestion[] {
+/**
+ * The suggestions for a context, by prefix (at most 8). An empty prefix suggests only when asked (Ctrl+Space). FR-619:
+ * `keys` are the rule type's own definition keys (input sources, data source and computation fields) with their help.
+ */
+export function suggestionsFor(
+  ctx: CompletionContext,
+  catalogue: RuleCatalogue,
+  inputs: readonly string[],
+  asked: boolean,
+  keys: readonly (readonly [string, string])[] = [],
+): Suggestion[] {
   if (ctx.prefix === '' && !asked && ctx.kind !== 'macro') {
     return []
   }
@@ -284,6 +293,9 @@ export function suggestionsFor(ctx: CompletionContext, catalogue: RuleCatalogue,
       }
       params.set('inputs', 'The rule’s named inputs')
       params.set('checks', 'The rule’s checks, in order')
+      for (const [name, detail] of keys) {
+        if (!params.has(name)) params.set(name, detail)
+      }
       all = [...params].map(([name, detail]) => ({ name, kind: 'key' as const, insert: name, detail }))
       break
     }

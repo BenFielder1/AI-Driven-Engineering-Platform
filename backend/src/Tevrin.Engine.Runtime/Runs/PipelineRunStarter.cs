@@ -82,6 +82,19 @@ public sealed class PipelineRunStarter(
 
             loaded = published;
         }
+        else if (userPacks is not null && await userPacks.PrepareOwnAsync(request.ProjectId, request.PipelineId, cancellationToken) is { } own)
+        {
+            // FR-466: a pipeline of the project's own user pack, compiled now (PACK_INVALID with every diagnostic). FR-624
+            // (1.1.0, amending §4.105): it is looked up first and only for its project, so a project copy of an official
+            // pack runs its copy under the official pipeline id, and every other project runs the registered definition.
+            if (own.IsFailure)
+            {
+                return Result.Failure<PipelineRun>(own.Error!);
+            }
+
+            draft = own.Value;
+            loaded = draft.Pipeline;
+        }
         else if (registry.TryGet(request.PipelineId, out var registered) && registered.Definition is not null)
         {
             loaded = registered;
@@ -95,21 +108,7 @@ public sealed class PipelineRunStarter(
         }
         else
         {
-            // FR-466: a pipeline of the project's own user pack, compiled now (PACK_INVALID with every diagnostic). Its id
-            // is a key of that pack, so it is looked up only for that project: elsewhere it is NOT_FOUND.
-            var prepared = userPacks is null ? null : await userPacks.PrepareDraftAsync(request.ProjectId, request.PipelineId, cancellationToken);
-            if (prepared is null)
-            {
-                return Result.Failure<PipelineRun>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{request.PipelineId}' was not found."));
-            }
-
-            if (prepared.IsFailure)
-            {
-                return Result.Failure<PipelineRun>(prepared.Error!);
-            }
-
-            draft = prepared.Value;
-            loaded = draft.Pipeline;
+            return Result.Failure<PipelineRun>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{request.PipelineId}' was not found."));
         }
 
         var definition = loaded.Definition!;

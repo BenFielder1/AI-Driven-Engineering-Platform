@@ -32,6 +32,8 @@ describe('FR-453: agents', ROUTE_TESTS, () => {
       'Overview',
       'Runs',
       'Project artifacts',
+      // FR-626 (1.1.0): every pack has a Pack page.
+      'Pack',
       'Settings',
       'Agents',
       'Artefact templates',

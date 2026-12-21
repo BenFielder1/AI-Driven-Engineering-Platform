@@ -62,7 +62,7 @@ public static class MarketsArtifacts
     /// <summary>FR-427: the 32-day post-mortem's output.</summary>
     public const string Postmortem = "postmortem";
 
-    /// <summary>Every artifact is JSON, each with a schema in <c>Schemas/</c>.</summary>
+    /// <summary>Every artifact is JSON, each with a schema in <c>artifacts/</c>.</summary>
     public static IReadOnlyList<string> Json { get; } =
     [
         DeskProfile, Portfolio, ResearchRequest, PriceSnapshot, Scan, BullCase, BearCase, BullRebuttal, BearRebuttal, Proposal,
@@ -108,11 +108,12 @@ public static class MarketsGuardNames
     /// <summary>§4.98 C1–C3: validates <c>scan</c>, the cases and the rebuttals.</summary>
     public const string CaseGrounding = "markets.case-grounding";
 
-    /// <summary>§4.99 K1–K5: validates <c>proposal</c>.</summary>
+    /// <summary>§4.99 K1–K5: 0.9.0's and 1.0.0's check of <c>proposal</c>; an alias of <see cref="MarketsRules.RiskLimits"/>
+    /// (1.1.0).</summary>
     public const string RiskLimits = "markets.risk-limits";
 
     /// <summary>The guards the pack registers (compiled).</summary>
-    public static IReadOnlyList<string> All { get; } = [CaseGrounding, RiskLimits];
+    public static IReadOnlyList<string> All { get; } = [CaseGrounding];
 }
 
 /// <summary>FR-422, FR-425, FR-426: the stage handler names. None is external: nothing is traded (FR-425). FR-518 (1.0.0):
@@ -139,7 +140,7 @@ public static class MarketsJobTypes
     public static IReadOnlyList<string> All { get; } = [RiskReview];
 }
 
-/// <summary>FR-418: the prompt template names (embedded as <c>Prompts/&lt;name&gt;.md</c>) and the context names the host
+/// <summary>FR-418: the prompt template names (from <c>agents/&lt;key&gt;.md</c>, FR-623) and the context names the host
 /// supplies.</summary>
 public static class MarketsPrompts
 {

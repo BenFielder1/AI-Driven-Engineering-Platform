@@ -1,11 +1,13 @@
+using Tevrin.Engine.Domain.Formulas;
+
 namespace Tevrin.Packs.Careers.Tests;
 
-/// <summary>FR-384, §4.80: the CV traceability rules T1–T7, number extraction, and the worked example.</summary>
+/// <summary>FR-384, §4.80: the CV traceability rules T1–T7, number extraction, and the worked example. FR-621 (1.1.0): the
+/// checks are the <c>cv-traceability</c> rule (the alias of <c>careers.cv-traceability</c>), run through
+/// <see cref="CareersRuleHarness"/>; the number extraction is the rule language's (<see cref="FormulaText.Numbers"/>).</summary>
 public class CvTraceabilityTests
 {
-    private static readonly MasterCv Master = MasterCv.Read(CareersSamples.MasterCv);
-
-    private static IReadOnlyList<string> Check(string tailoredCv) => CvTraceabilityRules.Check(TailoredCv.Read(tailoredCv), Master);
+    private static IReadOnlyList<string> Check(string tailoredCv) => CareersRuleHarness.CvTraceability(tailoredCv, CareersSamples.MasterCv);
 
     [Fact]
     public void FR384_worked_example_attempt_1_is_rejected_by_T3_and_T5()
@@ -145,11 +147,16 @@ public class CvTraceabilityTests
     [Fact]
     public void FR384_numbers_drop_thousands_separators_ignore_symbols_and_suffixes_and_count_years()
     {
-        Assert.Equal([1200m, 1.2m, 40m, 2021m, 3m], TextNumbers.In("1,200 users, £1.2m saved, 40% faster, since 2021-03").Select(n => n.Value));
-        Assert.Equal(["1,200", "£1.2m", "40%", "2021", "03"], TextNumbers.In("1,200 users, £1.2m saved, 40% faster, since 2021-03").Select(n => n.Raw));
-        Assert.Contains(1.2m, TextNumbers.Values(["1.20"]));
-        Assert.Equal([12m], TextNumbers.In("a 12k budget").Select(n => n.Value));
-        Assert.Empty(TextNumbers.Unsupported("40% and 40", TextNumbers.Values(["cut by 40%"])));
+        Assert.Equal([1200m, 1.2m, 40m, 2021m, 3m], FormulaText.Numbers("1,200 users, £1.2m saved, 40% faster, since 2021-03").Select(n => n.Value));
+        Assert.Equal(["1,200", "£1.2m", "40%", "2021", "03"], FormulaText.Numbers("1,200 users, £1.2m saved, 40% faster, since 2021-03").Select(n => n.Written));
+        Assert.Contains(1.2m, FormulaText.Numbers("1.20").Select(n => n.Value));
+        Assert.Equal([12m], FormulaText.Numbers("a 12k budget").Select(n => n.Value));
+        // "40% and 40" against "cut by 40%": both are 40, so nothing is unsupported.
+        Assert.Empty(Check("""
+            { "headline": "h", "skills": [],
+              "experience": [ { "roleId": "acme", "employer": "Acme Ltd", "title": "Senior Engineer", "start": "2021-03", "end": "2024-06",
+                "bullets": [ { "text": "40% and 40", "sources": ["acme-a2"] } ] } ] }
+            """));
     }
 
     [Fact]
@@ -157,14 +164,14 @@ public class CvTraceabilityTests
     {
         var ct = TestContext.Current.CancellationToken;
         var inputs = new FakeInputs(new() { [CareersArtifacts.MasterCv] = CareersSamples.MasterCv });
-        var guard = new CvTraceabilityGuard(inputs);
+        var guard = CareersRuleHarness.Guard(CareersRules.CvTraceability, inputs);
 
         var attempt1 = await guard.EvaluateAsync(
             CareersSamples.Guard(Guid.CreateVersion7(), "tailor", CareersArtifacts.TailoredCv, CareersSamples.TailoredCv("Lead Engineer", "Cut build time by 45%")), ct);
         Assert.Equal(2, attempt1.Reasons.Count);
         Assert.True((await guard.EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "tailor", CareersArtifacts.TailoredCv, CareersSamples.TailoredCv()), ct)).Ok);
         Assert.False((await guard.EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "tailor"), ct)).Ok);
-        Assert.False((await new CvTraceabilityGuard(new FakeInputs([]))
+        Assert.False((await CareersRuleHarness.Guard(CareersRules.CvTraceability, new FakeInputs([]))
             .EvaluateAsync(CareersSamples.Guard(Guid.CreateVersion7(), "tailor", CareersArtifacts.TailoredCv, CareersSamples.TailoredCv()), ct)).Ok);
     }
 }

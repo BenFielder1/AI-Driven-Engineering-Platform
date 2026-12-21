@@ -3,7 +3,8 @@ using Tevrin.Engine.Domain.Packs;
 namespace Tevrin.Engine.Domain.Pipelines;
 
 /// <summary>
-/// FR-515, FR-516 (1.0.0, §4.120): <c>compute: &lt;key&gt;</c> and <c>fetch: &lt;key&gt;</c>, where a handler is named (a handler
+/// FR-515, FR-516 (1.0.0, §4.120): <c>compute: &lt;key&gt;</c> and <c>fetch: &lt;key&gt;</c> (and, FR-618 in 1.1.0,
+/// <c>render: &lt;key&gt;</c>, a template rule writing the stage's Markdown or text output), where a handler is named (a handler
 /// stage, a follow-up stage, <c>map</c>, <c>reduce</c>). In the model the reference is held in the handler slot
 /// (<see cref="StageDefinition.Handler"/>, <see cref="MapDefinition.Handler"/>, <see cref="ReduceDefinition.Handler"/>) as
 /// <c>compute:&lt;key&gt;</c> or <c>fetch:&lt;key&gt;</c>, which can't be a compiled handler's name (those are
@@ -20,6 +21,9 @@ public static class RuleHandlers
     /// <summary>The wire key of a data source reference.</summary>
     public const string FetchKey = "fetch";
 
+    /// <summary>FR-618 (1.1.0): the wire key of a template rule reference.</summary>
+    public const string RenderKey = "render";
+
     /// <summary>FR-516: the most data source stages (<c>fetch:</c> references) one pipeline may hold.</summary>
     public const int MaxFetchStages = 10;
 
@@ -31,7 +35,8 @@ public static class RuleHandlers
         {
             UserPackRuleType.Compute => ComputeKey + ":" + key,
             UserPackRuleType.Fetch => FetchKey + ":" + key,
-            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Only compute and fetch rules are named where a handler is."),
+            UserPackRuleType.Render => RenderKey + ":" + key,
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Only compute, fetch and render rules are named where a handler is."),
         };
     }
 
@@ -48,6 +53,11 @@ public static class RuleHandlers
             return (UserPackRuleType.Compute, handler[(ComputeKey.Length + 1)..]);
         }
 
+        if (handler.StartsWith(RenderKey + ":", StringComparison.Ordinal))
+        {
+            return (UserPackRuleType.Render, handler[(RenderKey.Length + 1)..]);
+        }
+
         return handler.StartsWith(FetchKey + ":", StringComparison.Ordinal)
             ? (UserPackRuleType.Fetch, handler[(FetchKey.Length + 1)..])
             : null;
@@ -56,8 +66,13 @@ public static class RuleHandlers
     /// <summary>Whether <paramref name="handler"/> names a rule rather than a compiled handler.</summary>
     public static bool IsRule(string? handler) => Parse(handler) is not null;
 
-    /// <summary>The wire key of <paramref name="type"/>'s reference (<c>compute</c> or <c>fetch</c>).</summary>
-    public static string KeyOf(UserPackRuleType type) => type == UserPackRuleType.Fetch ? FetchKey : ComputeKey;
+    /// <summary>The wire key of <paramref name="type"/>'s reference (<c>compute</c>, <c>fetch</c> or <c>render</c>).</summary>
+    public static string KeyOf(UserPackRuleType type) => type switch
+    {
+        UserPackRuleType.Fetch => FetchKey,
+        UserPackRuleType.Render => RenderKey,
+        _ => ComputeKey,
+    };
 
     /// <summary>Every rule <paramref name="stage"/> names where a handler is, with its type, place and path: the stage's own,
     /// then its <c>map</c>'s, then its <c>reduce</c>'s.</summary>

@@ -97,12 +97,16 @@ public static partial class PipelineDefinitionValidator
                 var at = $"{path}.inputs.{input.Name}";
                 switch (input.Kind)
                 {
-                    case DeclaredInputKind.Artifact or DeclaredInputKind.ValidatorWarnings when !_artifactKeys.Contains(input.Artifact ?? string.Empty):
+                    case DeclaredInputKind.Artifact or DeclaredInputKind.ValidatorWarnings or DeclaredInputKind.ParseError
+                        when !_artifactKeys.Contains(input.Artifact ?? string.Empty):
                         Add(DefinitionErrorCodes.RuleInput, at,
                             $"Rule '{key}' input '{input.Name}' reads artifact '{input.Artifact}', which this definition doesn't declare.");
                         continue;
                     case DeclaredInputKind.FromRuns when input.FromRuns is { } runs:
                         CheckFromRuns(runs, at + "." + DeclaredInputRules.FromRunsKey);
+                        break;
+                    case DeclaredInputKind.Fetch:
+                        CheckFetchInput(key, rule, input, at);
                         break;
                 }
 
@@ -112,5 +116,59 @@ public static partial class PipelineDefinitionValidator
                 }
             }
         }
+
+        /// <summary>
+        /// FR-620 (1.1.0): a computation's <c>{ fetch: &lt;key&gt; }</c> input names one of the pack's data sources that
+        /// parses, and every input that data source declares is one the computation declares too, the same way (the source
+        /// runs with the computation's inputs). It runs in the computation's stage.
+        /// </summary>
+        private void CheckFetchInput(string key, Rules.RuleDefinition rule, DeclaredInput input, string at)
+        {
+            var source = input.Rule ?? string.Empty;
+            if (catalog.InvalidRules.TryGetValue(source, out var reason))
+            {
+                Add(DefinitionErrorCodes.RuleInput, at, $"Rule '{key}' input '{input.Name}': data source '{source}' has errors: {reason}");
+                return;
+            }
+
+            if (!catalog.Rules.TryGetValue(source, out var fetch))
+            {
+                Add(catalog.UnknownRuleCode, at, $"Rule '{key}' input '{input.Name}': the pack has no rule '{source}'.");
+                return;
+            }
+
+            if (fetch is not Rules.FetchRule data)
+            {
+                Add(DefinitionErrorCodes.RuleInput, at,
+                    $"Rule '{key}' input '{input.Name}': '{source}' is a '{Common.EnumStrings.ToWire(fetch.Type)}' rule, not a data source ('fetch').");
+                return;
+            }
+
+            foreach (var needed in data.Inputs?.Entries ?? [])
+            {
+                if (needed.Kind == DeclaredInputKind.Fetch || rule.Inputs?.Find(needed.Name) is not { } own || !SameInput(own, needed))
+                {
+                    Add(DefinitionErrorCodes.RuleInput, at,
+                        $"Rule '{key}' input '{input.Name}': data source '{source}' reads input '{needed.Name}', which the computation must declare the same way.");
+                }
+            }
+
+            foreach (var name in data.PlaceNames)
+            {
+                Add(DefinitionErrorCodes.RuleInput, at, $"Rule '{key}' input '{input.Name}': data source '{source}' reads '{name}', which a computation's data source can't.");
+            }
+        }
+
+        /// <summary>Whether two declared inputs read the same thing (a <c>from_runs</c> list by its fields).</summary>
+        private static bool SameInput(DeclaredInput a, DeclaredInput b) =>
+            a.Kind == b.Kind && a.Artifact == b.Artifact && a.Version == b.Version && a.Optional == b.Optional && a.Rule == b.Rule
+            && (a.FromRuns, b.FromRuns) switch
+            {
+                (null, null) => true,
+                ({ } x, { } y) => x.Pipeline == y.Pipeline && x.Artifact == y.Artifact && x.Window == y.Window && x.Status == y.Status
+                    && x.WithOutcomes == y.WithOutcomes && x.Anchor == y.Anchor && x.CurrentOnly == y.CurrentOnly
+                    && (x.Statuses ?? []).SequenceEqual(y.Statuses ?? [], StringComparer.Ordinal) && (x.Statuses is null) == (y.Statuses is null),
+                _ => false,
+            };
     }
 }

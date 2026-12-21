@@ -1,0 +1,73 @@
+# FR-401, 0.9.0 §4.89 V1 (1.1.0 FR-621: converted from studio.repeat-topic, which aliases it): a veto on scout, after
+# the topic scout wrote topic. A run's topic repeats another run's when their working titles share a slug (slug). Only
+# other content-studio runs of the project that completed (not vetoed: a vetoed run made no video) count, and only those
+# that completed no more than 365 days before this run started. content_brief.allowRepeat skips it. One finding per
+# repeat, oldest start first. FR-619: the other runs come from from_runs with their run ids, starts and completions; the
+# 400-day window (by completion, back from now) holds every run that completed in the 365 days before this run's start,
+# and that window is applied here, to the timestamp (a key of its date-time and 7 fraction digits).
+key: repeat-topic
+type: check
+title: The topic isn't a repeat
+inputs:
+  topic: { artifact: topic, optional: true }
+  brief: { artifact: content_brief, optional: true }
+  topic_error: { parse_error: topic }
+  brief_error: { parse_error: content_brief }
+  run: run
+  topics: { from_runs: { pipeline: content-studio, artifact: topic, window: 400d, statuses: [completed] } }
+checks:
+  - kind: require
+    that: topic != null && brief != null
+    message: "studio.repeat-topic: the run has no {topic == null ? \"topic\" : \"content_brief\"}."
+  - kind: require
+    when: topic != null && brief != null
+    that: brief_error == null && topic_error == null
+    message: "studio.repeat-topic: {brief_error != null ? brief_error : topic_error}"
+  - id: V1
+    kind: each
+    when: >-
+      topic != null && brief != null && brief_error == null && topic_error == null && brief.allowRepeat != true
+      && to_text(topic.workingTitle) == topic.workingTitle && slug(topic.workingTitle) != ""
+    over: >-
+      first([{
+        "slug": slug(topic.workingTitle),
+        "since": first([add_days(run.startedAt, -365)].map(s,
+          truncate(s, 19) + truncate((contains(s, ".") ? split(split(split(s, ".")[1], "Z")[0], "+")[0] : "") + "0000000", 7)))
+      }].map(me, sort_by((topics == null ? [] : topics)
+        .filter(c, c.runId != run.id && starts_with(to_text(c.content), "{") && to_text(c.content) != c.content
+          && to_text(c.content.workingTitle) == c.content.workingTitle && slug(c.content.workingTitle) == me.slug)
+        .map(c, {
+          "runId": c.runId,
+          "startedAt": c.startedAt,
+          "done": first([c.completedAt == null ? c.startedAt : c.completedAt].map(t,
+            truncate(t, 19) + truncate((contains(t, ".") ? split(split(split(t, ".")[1], "Z")[0], "+")[0] : "") + "0000000", 7))),
+          "order": truncate(c.startedAt, 19) + truncate((contains(c.startedAt, ".") ? split(split(split(c.startedAt, ".")[1], "Z")[0], "+")[0] : "") + "0000000", 7) + c.runId})
+        .filter(c, c.done >= me.since), "order")))
+    as: d
+    that: "false"
+    message: "same topic as run {d.runId} started {date(d.startedAt)}"
+examples:
+  - name: a topic from 200 days ago is a repeat and one from 400 days ago isn't (FR-401)
+    inputs:
+      topic: { workingTitle: "Is a Lifetime ISA worth it in 2027?" }
+      brief: { sources: [] }
+      topic_error: null
+      brief_error: null
+      run: { id: 01900000-0000-7000-8000-000000000009, startedAt: "2027-01-10T09:00:00Z" }
+      topics:
+        - { label: "2026-06-24T08:00:00Z", content: { workingTitle: "is a lifetime ISA worth it in 2027" },
+            runId: 01900000-0000-7000-8000-000000000001, startedAt: "2026-06-24T08:00:00Z", completedAt: "2026-06-24T09:00:00Z", status: completed }
+        - { label: "2025-12-06T08:00:00Z", content: { workingTitle: "Is a Lifetime ISA worth it in 2027?" },
+            runId: 01900000-0000-7000-8000-000000000002, startedAt: "2025-12-06T08:00:00Z", completedAt: "2025-12-06T09:00:00Z", status: completed }
+    findings: ["V1: same topic as run 01900000-0000-7000-8000-000000000001 started 2026-06-24"]
+  - name: allowRepeat skips it
+    inputs:
+      topic: { workingTitle: "Is a Lifetime ISA worth it in 2027?" }
+      brief: { sources: [], allowRepeat: true }
+      topic_error: null
+      brief_error: null
+      run: { id: 01900000-0000-7000-8000-000000000009, startedAt: "2027-01-10T09:00:00Z" }
+      topics:
+        - { label: "2026-06-24T08:00:00Z", content: { workingTitle: "Is a Lifetime ISA worth it in 2027?" },
+            runId: 01900000-0000-7000-8000-000000000001, startedAt: "2026-06-24T08:00:00Z", completedAt: "2026-06-24T09:00:00Z", status: completed }
+    findings: []

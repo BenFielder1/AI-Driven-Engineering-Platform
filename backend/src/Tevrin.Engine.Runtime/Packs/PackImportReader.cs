@@ -157,7 +157,8 @@ public static partial class PackImportReader
         }
 
         fields.Known(front, null, "key", "title", "description", "model", "provider", "tools", "prompt_version");
-        if (fields.Text(front, "key") is { } key && key != file.Key)
+        var declaredKey = fields.Text(front, "key");
+        if (declaredKey is { } key && key != file.Key)
         {
             fields.Problem("key", $"The key '{key}' doesn't match the file name '{file.Key}'.");
         }
@@ -173,7 +174,11 @@ public static partial class PackImportReader
             fields.Problem("prompt", "The prompt (the text after the front matter) is empty.");
         }
 
-        return fields.Failed ? null : new ImportedAgent(file.Path, file.Key, title, description, split.Body, version, model, tools) { Provider = provider };
+        return fields.Failed ? null : new ImportedAgent(file.Path, file.Key, title, description, split.Body, version, model, tools)
+        {
+            Provider = provider,
+            DeclaresKey = declaredKey is not null,
+        };
     }
 
     /// <summary>FR-609: an agent's <c>provider</c> names its model's provider; it needs a model.</summary>

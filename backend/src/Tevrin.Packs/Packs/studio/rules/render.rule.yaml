@@ -1,0 +1,47 @@
+# FR-405, 0.9.0 §4.92 (1.1.0 FR-621, §4.129: converted from studio.render, which aliases it): the production pack, a text
+# template written into the Markdown artefact production_pack (so raw HTML and unsafe links are removed). The layout is
+# 0.9.0's, blocks separated by one blank line: the title; the review block (runtime at the channel's words per minute,
+# 150 without a channel, and the fact-checker's warnings on the run's current script); Thumbnail; Description (its lines
+# trimmed); Script (0:00 Hook, then each section at the spoken words before it ÷ words per minute, rounded down to whole
+# seconds, each line its own paragraph, claim lines with their [fact ids], then its B-roll, then the Outro); Sources (the
+# facts the script cites, in id order, each with its quote and source). Empty blocks are left out. Each text is trimmed and
+# its line breaks are single spaces.
+key: render
+type: render
+title: Production pack
+inputs:
+  package: { artifact: package }
+  script: { artifact: script }
+  notes: { artifact: research_notes }
+  brief: { artifact: content_brief }
+  channel: { artifact: channel_profile, optional: true }
+  warnings: { validator_warnings: script }
+let:
+  wpm: 'channel!=null&&channel.wordsPerMinute!=null&&channel.wordsPerMinute>0?channel.wordsPerMinute:150'
+  sections: '(script.sections==null?[]:script.sections)'
+  hook_words: 'words((to_text(script.hook.text)==script.hook.text?script.hook.text:""))'
+  before: 'range(size(sections)+1).map(i,hook_words+sum(take(sections,i).map(s,sum((s.lines==null?[]:s.lines).map(l,words((to_text(l.text)==l.text?l.text:"")))))))'
+  total: 'before[size(sections)]+words((to_text(script.outro.text)==script.outro.text?script.outro.text:""))'
+  warns: '(warnings==null?[]:warnings).map(w,first([{"p":join(split(trim((to_text(w.path)==w.path?w.path:"")),"\n").map(p,trim(p)).filter(p,p!="")," "),"c":join(split(trim((to_text(w.claim)==w.claim?w.claim:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")}].map(x,"\n> - "+(x.p==""?"script":x.p)+": "+join(split(trim((to_text(w.reason)==w.reason?w.reason:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")+(x.c==""?"":" (\""+x.c+"\")"))))'
+  review: '"> Runtime ~"+first([floor((total)*60/wpm)].map(s,to_text(floor(s/60))+":"+(s%60<10?"0":"")+to_text(s%60)))+" at "+to_text(round(wpm,2))+" wpm · Review before publishing: Tevrin publishes nothing.\n> Fact-checker warnings: "+(size(warns)==0?"none":to_text(size(warns)))+join(warns,"")'
+  description: 'trim(join(split(join(split(join(split((to_text(package.description)==package.description?package.description:""),"\u000d\n"),"\n"),"\u000d"),"\n"),"\n").map(l,trim(l)),"\n"))'
+  script_blocks: '["### 0:00 Hook",first([{"t":join(split(trim((to_text(script.hook.text)==script.hook.text?script.hook.text:"")),"\n").map(p,trim(p)).filter(p,p!="")," "),"ids":(script.hook.factIds==null?[]:script.hook.factIds).filter(s,to_text(s)==s).map(i,join(split(trim((to_text(i)==i?i:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")).filter(i,i!="")}].map(x,(true)&&size(x.ids)>0?trim(x.t+" ["+join(x.ids,", ")+"]"):x.t))]+flatten(range(size(sections)).map(i,first([sections[i]].map(s,["### "+first([floor((before[i])*60/wpm)].map(s,to_text(floor(s/60))+":"+(s%60<10?"0":"")+to_text(s%60)))+" "+join(split(trim((to_text(s.heading)==s.heading?s.heading:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")]+(s.lines==null?[]:s.lines).map(l,first([{"t":join(split(trim((to_text(l.text)==l.text?l.text:"")),"\n").map(p,trim(p)).filter(p,p!="")," "),"ids":(l.factIds==null?[]:l.factIds).filter(s,to_text(s)==s).map(i,join(split(trim((to_text(i)==i?i:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")).filter(i,i!="")}].map(x,((to_text(l.kind)==l.kind?l.kind:"")=="claim")&&size(x.ids)>0?trim(x.t+" ["+join(x.ids,", ")+"]"):x.t)))+(join(split(trim((to_text(s.broll)==s.broll?s.broll:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")==""?[]:["_B-roll: "+join(split(trim((to_text(s.broll)==s.broll?s.broll:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")+"_"])))))+["### "+first([floor((before[size(sections)])*60/wpm)].map(s,to_text(floor(s/60))+":"+(s%60<10?"0":"")+to_text(s%60)))+" Outro",first([{"t":join(split(trim((to_text(script.outro.text)==script.outro.text?script.outro.text:"")),"\n").map(p,trim(p)).filter(p,p!="")," "),"ids":(script.outro.factIds==null?[]:script.outro.factIds).filter(s,to_text(s)==s).map(i,join(split(trim((to_text(i)==i?i:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")).filter(i,i!="")}].map(x,(true)&&size(x.ids)>0?trim(x.t+" ["+join(x.ids,", ")+"]"):x.t))]'
+  cited: 'sort_by(sort(distinct((script.hook.factIds==null?[]:script.hook.factIds).filter(s,to_text(s)==s)+flatten(sections.map(s,flatten((s.lines==null?[]:s.lines).map(l,(l.factIds==null?[]:l.factIds).filter(s,to_text(s)==s))))+(script.outro.factIds==null?[]:script.outro.factIds).filter(s,to_text(s)==s)))).map(i,{"id":i,"o":matches(i,"^f[0-9]{1,9}$")?numbers(i)[0]:9999999999}),"o").map(x,x.id)'
+  sources: 'cited.map(id,first([first((notes.facts==null?[]:notes.facts).filter(f,(to_text(f.id)==f.id?f.id:"")==id))].map(f,first([f==null?null:first((brief.sources==null?[]:brief.sources).filter(s,(to_text(s.id)==s.id?s.id:"")==(to_text(f.sourceId)==f.sourceId?f.sourceId:"")))].map(s,"- "+id+": \""+join(split(trim((to_text(f.quote)==f.quote?f.quote:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")+"\" ("+(join(split(trim((to_text(s.title)==s.title?s.title:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")!=""?join(split(trim((to_text(s.title)==s.title?s.title:"")),"\n").map(p,trim(p)).filter(p,p!="")," "):join(split(trim((to_text(f.sourceId)==f.sourceId?f.sourceId:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")!=""?join(split(trim((to_text(f.sourceId)==f.sourceId?f.sourceId:"")),"\n").map(p,trim(p)).filter(p,p!="")," "):"unknown source")+", "+(join(split(trim((to_text(s.url)==s.url?s.url:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")!=""?join(split(trim((to_text(s.url)==s.url?s.url:"")),"\n").map(p,trim(p)).filter(p,p!="")," "):"no URL")+", "+(join(split(trim((to_text(s.publishedAt)==s.publishedAt?s.publishedAt:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")!=""?join(split(trim((to_text(s.publishedAt)==s.publishedAt?s.publishedAt:"")),"\n").map(p,trim(p)).filter(p,p!="")," "):"undated")+")")))))'
+  blocks: '(["# "+join(split(trim((to_text(package.title)==package.title?package.title:"")),"\n").map(p,trim(p)).filter(p,p!="")," "),review,"## Thumbnail",trim("**"+join(split(trim((to_text(package.thumbnailText)==package.thumbnailText?package.thumbnailText:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")+"**: "+join(split(trim((to_text(package.thumbnailBrief)==package.thumbnailBrief?package.thumbnailBrief:"")),"\n").map(p,trim(p)).filter(p,p!="")," ")),"## Description",description,"## Script"]+script_blocks+["## Sources",join(sources,"\n")]).filter(b,b!="")'
+format: text
+template: |
+  {{ join(blocks, "\n\n") }}
+examples:
+  - name: a short production pack
+    inputs:
+      package: { title: "  A title\non two lines ", thumbnailText: "Big", thumbnailBrief: "", description: "Line one  \r\nLine two", factIds: [f1] }
+      script:
+        hook: { text: "Is it safe? Yes.", factIds: [f1] }
+        sections: [ { id: a, heading: "What happened", broll: "A chart", lines: [ { kind: claim, text: "It fell to 2.3%.", factIds: [f10, f1] }, { kind: opinion, text: "Good.", factIds: [f2] } ] } ]
+        outro: { text: "Bye now.", factIds: [] }
+      notes: { facts: [ { id: f1, claim: c, sourceId: s1, quote: "it fell to 2.3%" }, { id: f10, claim: c, sourceId: s9, quote: "q10" } ] }
+      brief: { sources: [ { id: s1, title: ONS, url: "https://ons.example", publishedAt: "2024-05-22", text: t } ] }
+      channel: { channelName: c, wordsPerMinute: 60, defaultMinutes: 8, bannedPhrases: [] }
+      warnings: [ { agent: script-fact-checker, path: hook, claim: "safe", reason: "loaded" } ]
+    output: "# A title on two lines\n\n> Runtime ~0:11 at 60 wpm · Review before publishing: Tevrin publishes nothing.\n> Fact-checker warnings: 1\n> - hook: loaded (\"safe\")\n\n## Thumbnail\n\n**Big**:\n\n## Description\n\nLine one\nLine two\n\n## Script\n\n### 0:00 Hook\n\nIs it safe? Yes. [f1]\n\n### 0:04 What happened\n\nIt fell to 2.3%. [f10, f1]\n\nGood.\n\n_B-roll: A chart_\n\n### 0:09 Outro\n\nBye now.\n\n## Sources\n\n- f1: \"it fell to 2.3%\" (ONS, https://ons.example, 2024-05-22)\n- f2: \"\" (unknown source, no URL, undated)\n- f10: \"q10\" (s9, no URL, undated)\n"

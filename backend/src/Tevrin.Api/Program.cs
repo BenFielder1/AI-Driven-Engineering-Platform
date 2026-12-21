@@ -114,6 +114,7 @@ builder.AddTevrinAuth();
 builder.Services.AddScoped<ProjectCreator>();
 builder.Services.AddScoped<EngineProjectCreator>(); // FR-441
 builder.Services.AddScoped<Tevrin.Api.Features.Packs.UserPackEditor>(); // FR-452–FR-459
+builder.Services.AddSingleton<Tevrin.Api.Features.Packs.OfficialPackContents>(); // FR-624 (1.1.0)
 builder.Services.AddSingleton<Tevrin.Api.Features.Packs.DataSourceTestLimiter>(); // FR-457, FR-516: real-fetch rule tests
 builder.Services.AddDeveloperApps(); // FR-472–FR-475: developer apps, their OpenIddict clients and initial access tokens
 builder.Services.AddTevrinPackPublishing(); // FR-479–FR-481, FR-484: publishing, listings and the official pack sync

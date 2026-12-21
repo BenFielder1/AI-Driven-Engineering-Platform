@@ -147,7 +147,7 @@ public static partial class CheckRuleEvaluator
             var reported = new HashSet<decimal>();
             foreach (var number in FormulaText.Numbers(text, check.SkipWindows).Where(n => !allowed.Contains(n.Value) && reported.Add(n.Value)))
             {
-                Find(check, scope, path, ("value", FormulaValue.FromText(number.Digits)));
+                Find(check, scope, path, ("value", FormulaValue.FromText(check.AsWritten ? number.Written : number.Digits)));
             }
         }
 

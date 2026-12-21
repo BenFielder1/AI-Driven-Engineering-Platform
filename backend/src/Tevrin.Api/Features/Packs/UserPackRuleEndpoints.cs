@@ -5,6 +5,7 @@ using Tevrin.Domain.Access;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Formulas;
 using Tevrin.Engine.Domain.Rules;
+using Tevrin.Packs;
 
 namespace Tevrin.Api.Features.Packs;
 
@@ -14,7 +15,8 @@ namespace Tevrin.Api.Features.Packs;
 /// trace of every formula; 400 <c>VALIDATION</c> for inputs that aren't an object or an unknown example; 429
 /// <c>RATE_LIMITED</c> past the per-user rate. <c>GET /api/rules/catalogue</c> (any signed-in user) is the check kinds, the
 /// functions and the list macros, from the engine's own metadata (the same metadata <c>docs/reference/rules.md</c> is
-/// generated from).
+/// generated from). FR-622 (1.1.0): <c>GET /api/packs/built-ins</c> (any signed-in user) is every official pack's built-ins,
+/// the parts that stay in C#, which the builder shows as locked parts.
 /// </summary>
 public static class UserPackRuleEndpoints
 {
@@ -48,10 +50,26 @@ public static class UserPackRuleEndpoints
             .WithSummary("FR-520: every check kind and formula function (and list macro) with its parameters, description and an example, from the engine's own metadata (any signed-in user).")
             .Produces<RuleCatalogueDto>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
+        app.MapGet("/api/packs/built-ins", ListBuiltIns)
+            .WithTags("User packs")
+            .RequireAuthorization()
+            .WithName("ListPackBuiltIns")
+            .WithSummary("FR-622: every official pack's built-ins (the parts still written in C#), each with its pack, name, kind (guard or handler), title, description and the inputs it reads (any signed-in user). A user pack naming one gets DEF_USER_PACK_CODE.")
+            .Produces<IReadOnlyList<PackBuiltInDto>>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
         return app;
     }
 
     private static Ok<RuleCatalogueDto> GetCatalogue() => TypedResults.Ok(Catalogue);
+
+    private static Ok<IReadOnlyList<PackBuiltInDto>> ListBuiltIns() => TypedResults.Ok(BuiltIns);
+
+    /// <summary>FR-622: the built-ins, from <see cref="PackBuiltIns"/> (fixed while the process runs).</summary>
+    public static IReadOnlyList<PackBuiltInDto> BuiltIns { get; } =
+    [
+        .. PackBuiltIns.All.Select(b => new PackBuiltInDto(
+            b.PackId, b.Name, b.Kind == PackBuiltInKind.Guard ? PackBuiltInKindDto.Guard : PackBuiltInKindDto.Handler, b.Title, b.Description, b.Inputs, b.Providers)),
+    ];
 
     /// <summary>The catalogue: built once, from metadata that can't change while the process runs.</summary>
     public static RuleCatalogueDto Catalogue { get; } = new(

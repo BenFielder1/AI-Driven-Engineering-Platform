@@ -72,15 +72,15 @@ public sealed class FormulaCatalogueTests
     }
 
     [Fact]
-    public void FR511_the_catalogue_holds_exactly_the_functions_of_section_4_118()
+    public void FR511_FR619_the_catalogue_holds_exactly_the_functions_of_section_4_118_and_4_130()
     {
         string[] expected =
         [
             "round", "fixed", "abs", "floor", "ceil", "min", "max", "sum", "mean", "stdev", "sqrt", "ln",
-            "size", "range", "distinct", "sort", "sort_by", "reverse", "first", "last", "take", "flatten", "keys", "values", "has",
-            "lower", "upper", "trim", "length", "contains", "starts_with", "ends_with", "split", "join", "truncate", "words",
+            "size", "range", "distinct", "sort", "sort_by", "reverse", "first", "last", "take", "flatten", "keys", "values", "has", "group_by",
+            "lower", "upper", "trim", "length", "contains", "starts_with", "ends_with", "equals_ignore_case", "split", "join", "truncate", "words",
             "matches", "normalise", "slug", "numbers", "contains_phrase", "url_identity",
-            "date", "days_between", "hours_between", "add_days",
+            "date", "days_between", "hours_between", "add_days", "week_start",
             "parse_json", "to_text",
         ];
         Assert.Equal(expected, FormulaCatalogue.Functions.Select(f => f.Name));

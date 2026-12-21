@@ -920,6 +920,40 @@
         }
       }
     },
+    "/api/packs/built-ins": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-622: every official pack's built-ins (the parts still written in C#), each with its pack, name, kind (guard or handler), title, description and the inputs it reads (any signed-in user). A user pack naming one gets DEF_USER_PACK_CODE.",
+        "operationId": "ListPackBuiltIns",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackBuiltInDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/stack": {
       "get": {
         "tags": [
@@ -8015,7 +8049,7 @@
         "tags": [
           "User packs"
         ],
-        "summary": "FR-452: rename the pack (Contributor+); send its version.",
+        "summary": "FR-452: rename the pack (Contributor+); send its version. FR-624: on a project following an official pack it makes the project copy.",
         "operationId": "UpdateUserPack",
         "parameters": [
           {
@@ -8045,6 +8079,180 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserPackDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/summary": {
+      "get": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-626: the Pack page for any pack (its own, an official pack it follows, or its copy of one), from its current content: purpose, pipelines with their graphs, agents as role cards, gates, inputs, artefacts, rules in words, tools and hosts, secrets, built-ins as locked parts, the copy banner and, for a draft, what is missing (Viewer+).",
+        "operationId": "GetPackSummary",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engine-projects/{id}/pack/discard-changes": {
+      "post": {
+        "tags": [
+          "User packs"
+        ],
+        "summary": "FR-624: removes a project copy's changes, its secrets and their values; the project follows its official pack again (Owner, browser session, as the secret routes). Send the copy's version (409 CONFLICT when stale); 409 PROJECT_KIND_MISMATCH when the project isn't on a copy. Answers the summary.",
+        "operationId": "DiscardPackChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscardPackChangesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackPageDto"
                 }
               }
             }
@@ -29809,7 +30017,7 @@
             ]
           }
         },
-        "description": "FR-513: a new rule (key: lower-case kebab, 2–40 characters). Only `check` rules run until M95."
+        "description": "FR-513: a new rule (key: lower-case kebab, 2–40 characters). `type` is `check`, `compute`,\n    `fetch` or (FR-618, 1.1.0) `render`: `{ inputs?, let?, format: markdown | text, template }`."
       },
       "CreatePackToolRequest": {
         "required": [
@@ -32249,6 +32457,19 @@
           "skipped"
         ],
         "description": "The kind of one line of a line diff between two artifact versions (FR-21)."
+      },
+      "DiscardPackChangesRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "FR-624: `POST …/pack/discard-changes`: `version` is the copy's token (`version` of\n    `GET …/pack` or of the summary)."
       },
       "DriftAreaDto": {
         "required": [
@@ -36548,6 +36769,83 @@
         },
         "description": "FR-454: an artefact template. `schema` is a JSON Schema (draft 2020-12) for a `json` template;\n    `skeleton` the starting text of a `markdown` one. `usedBy` are the keys of the `yaml` pipelines that\n    declare it, in key order (§4.103: a used template can't be deleted)."
       },
+      "PackBuiltInDto": {
+        "required": [
+          "packId",
+          "name",
+          "kind",
+          "title",
+          "description",
+          "inputs",
+          "providers"
+        ],
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PackBuiltInKindDto"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-622 (1.1.0): an official pack's built-in: its pack, registered name, kind, title, a description of what it\n    does, the run's artifacts it reads (`inputs`, artifact keys) and the outside data providers it calls\n    (`providers`, e.g. `Polymarket`; empty when it calls none)."
+      },
+      "PackBuiltInKindDto": {
+        "enum": [
+          "guard",
+          "handler"
+        ],
+        "description": "FR-622 (1.1.0): whether a built-in is a check on a stage (`guard`) or a stage's handler (`handler`)."
+      },
+      "PackComponentChange": {
+        "enum": [
+          "added",
+          "changed",
+          "removed"
+        ],
+        "description": "FR-624, §4.131 (1.1.0): how one component of a project copy differs from its origin."
+      },
+      "PackComponentDifferenceDto": {
+        "required": [
+          "kind",
+          "key",
+          "change"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "change": {
+            "$ref": "#/components/schemas/PackComponentChange"
+          }
+        },
+        "description": "FR-624: one component that differs: `kind` as a component reference's (`agent`, `artifact`,\n    `tool`, `rule`, `flow`, `pipeline`) or `secret` (a declaration: its description, who provides\n    it or its hosts), its key (a secret's name), and how."
+      },
       "PackComponentRefDto": {
         "required": [
           "kind",
@@ -36563,6 +36861,68 @@
           }
         },
         "description": "FR-462: a component by kind (`agent`, `artifact`, `tool`, `rule`, `flow`,\n    `pipeline`) and key."
+      },
+      "PackCopyDto": {
+        "required": [
+          "originPackId",
+          "originSlug",
+          "originTitle",
+          "newerOriginAvailable",
+          "differences",
+          "originUpdates"
+        ],
+        "type": "object",
+        "properties": {
+          "originPackId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "originSlug": {
+            "type": "string"
+          },
+          "originTitle": {
+            "type": "string"
+          },
+          "newerOriginAvailable": {
+            "type": "boolean"
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackComponentDifferenceDto"
+            }
+          },
+          "originUpdates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackComponentDifferenceDto"
+            }
+          }
+        },
+        "description": "FR-624, §4.131: the \"Edited copy of …\" banner. `originPackId`, `originSlug` and `originTitle` name the\nofficial pack; `differences` are the project's own edits (the copy against the content it started from);\n`newerOriginAvailable` is true when Tevrin changed the official pack since the copy was made, and\n`originUpdates` are those changes (the starting content against the official pack now; empty when there are none).\nNothing merges by itself: discarding the copy follows the official pack again."
+      },
+      "PackDraftStatusDto": {
+        "required": [
+          "canRun",
+          "complete",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "canRun": {
+            "type": "boolean"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-626: what a draft still needs before it can run and be published, as sentences (`missing`, empty when it is\ncomplete): no pipelines, pipelines or rules with problems, secrets with no value or unconfirmed hosts."
       },
       "PackFlowDto": {
         "required": [
@@ -36996,6 +37356,316 @@
         ],
         "description": "FR-480, §4.108 (1.0.0): who may see a listing (wire values `public`, `private`)."
       },
+      "PackPageArtifactDto": {
+        "required": [
+          "key",
+          "title",
+          "format",
+          "scope",
+          "approval",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "$ref": "#/components/schemas/UserPackArtifactFormat"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ArtifactScope"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/ArtifactApproval"
+          },
+          "input": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-626: an artefact template."
+      },
+      "PackPageDto": {
+        "required": [
+          "source",
+          "title",
+          "purpose",
+          "version",
+          "pipelines",
+          "agents",
+          "gates",
+          "inputs",
+          "artifacts",
+          "rules",
+          "tools",
+          "hosts",
+          "secrets",
+          "builtIns",
+          "copy",
+          "draft"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/PackSourceDto"
+          },
+          "title": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          },
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackPagePipelineDto"
+            }
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackRoleCardDto"
+            }
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackPageGateDto"
+            }
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackPageArtifactDto"
+            }
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackPageArtifactDto"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackPageRuleDto"
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackPageToolDto"
+            }
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackPageSecretDto"
+            }
+          },
+          "builtIns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackBuiltInDto"
+            }
+          },
+          "copy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PackCopyDto"
+              }
+            ]
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PackDraftStatusDto"
+              }
+            ]
+          }
+        },
+        "description": "FR-626 (1.1.0): the Pack page (`GET /api/engine-projects/{id}/pack/summary`), for any pack, from its current\ncontent: `source` (FR-624), the title and `purpose` (the listing's summary, or the official pack's),\n`version` (the pack row's token for `discard-changes`; `null` while following an official pack), the\npipelines with their graphs, agents as role cards, gates, inputs (templates marked `input` or project-wide) and\nevery artefact template, rules in words, tools, the `hosts` the pack reaches (tools and data sources), secrets,\nFR-622's `builtIns` (the locked parts an official pack and its copy keep), `copy` (FR-624's banner, for a\ncopy) and `draft` (what is missing, for a pack of the project's own or a copy; `null` for an official pack).\nThe publisher's listing preview uses the same parts."
+      },
+      "PackPageGateDto": {
+        "required": [
+          "pipeline",
+          "stageId",
+          "stageTitle",
+          "gate"
+        ],
+        "type": "object",
+        "properties": {
+          "pipeline": {
+            "type": "string"
+          },
+          "stageId": {
+            "type": "string"
+          },
+          "stageTitle": {
+            "type": "string"
+          },
+          "gate": {
+            "$ref": "#/components/schemas/PipelineStageGateDto"
+          }
+        },
+        "description": "FR-626: a gate and what it decides: its pipeline and stage, and the stage's gate (type, approval modes, the\n    artefact it approves and its description)."
+      },
+      "PackPagePipelineDto": {
+        "required": [
+          "key",
+          "title",
+          "graph",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "graph": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DefinitionGraphDto"
+              }
+            ]
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "FR-626: a pipeline on the Pack page: its graph (FR-449's DTO; `null` when it doesn't compile) and its\n    problem count."
+      },
+      "PackPageRuleDto": {
+        "required": [
+          "key",
+          "title",
+          "type",
+          "words",
+          "hosts"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/UserPackRuleType"
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-626: a rule in words (`RuleWords`), with the hosts a data source reaches."
+      },
+      "PackPageSecretDto": {
+        "required": [
+          "name",
+          "description",
+          "providedBy",
+          "hosts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providedBy": {
+            "$ref": "#/components/schemas/PackSecretProvider"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-626: a secret the pack needs: who provides it and the hosts it is sent to. Never a value."
+      },
+      "PackPageToolDto": {
+        "required": [
+          "key",
+          "title",
+          "description",
+          "method",
+          "host",
+          "tier"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "host": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tier": {
+            "$ref": "#/components/schemas/ToolTier"
+          }
+        },
+        "description": "FR-626: an HTTP tool and the host it reaches."
+      },
       "PackPipelineDto": {
         "required": [
           "id",
@@ -37011,6 +37681,65 @@
           }
         },
         "description": "FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it."
+      },
+      "PackRoleCardDto": {
+        "required": [
+          "key",
+          "title",
+          "purpose",
+          "model",
+          "provider",
+          "tools",
+          "reads",
+          "writes"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LlmProvider"
+              }
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "writes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-626: an agent as a role card: its purpose (the description), the model and provider it runs on (its own\n    choice, else the pipeline's; `null` for the project default), the tools it may call, and the artefacts it reads\n    and writes in the pack's pipelines."
       },
       "PackRuleDto": {
         "required": [
@@ -37131,7 +37860,7 @@
             "type": "boolean"
           }
         },
-        "description": "FR-514: a rule test. When the rule has definition problems, `diagnostics` lists them and nothing runs. Otherwise\n`findings` (check order, then document order), `output` (a computation's artefact; `null` for a check),\nthe `trace` of each formula (at most 500 entries), the formula `error` that stopped it, whether it stopped on a\nbound (`limitHit`, FR-521) and the steps it took. For a saved example, `expected` are its findings and\n`passed` whether they match; otherwise `passed` is \"no findings\"."
+        "description": "FR-514: a rule test. When the rule has definition problems, `diagnostics` lists them and nothing runs. Otherwise\n`findings` (check order, then document order), `output` (a computation's artefact; FR-618: a template rule's\ndocument, as a JSON string, which the Rules page shows as its live preview; `null` for a check),\nthe `trace` of each formula (at most 500 entries), the formula `error` that stopped it, whether it stopped on a\nbound (`limitHit`, FR-521) and the steps it took. For a saved example, `expected` are its findings and\n`passed` whether they match; otherwise `passed` is \"no findings\"."
       },
       "PackSecretDto": {
         "required": [
@@ -37203,6 +37932,14 @@
           "consumer"
         ],
         "description": "§4.122: who supplies a pack secret's value (wire values `publisher`, `either`, `consumer`)."
+      },
+      "PackSourceDto": {
+        "enum": [
+          "own",
+          "official",
+          "copy"
+        ],
+        "description": "FR-624 (1.1.0): where an engine project's pack content comes from: `own` (a user pack authored in the project),\n`official` (the project follows an official pack, unchanged, as Tevrin updates it) or `copy` (a project copy\nof an official pack, made by its first saved change)."
       },
       "PackSummaryDto": {
         "required": [
@@ -37373,6 +38110,38 @@
           }
         },
         "description": "FR-457: a test call's outcome. A response has its `status` and the first 4,000 characters of its body\n(`truncated` when longer), redacted; a call that failed without being blocked has an `errorCode`\n(`TIMEOUT`, `UNREACHABLE`, `TOOL_RESPONSE_TOO_LARGE`) and a `message`."
+      },
+      "PackUpdatedMessage": {
+        "required": [
+          "projectId",
+          "component",
+          "key",
+          "change",
+          "copied"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "component": {
+            "type": "string"
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "change": {
+            "type": "string"
+          },
+          "copied": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-626 (1.1.0): the `packUpdated` message: a change to the project's pack was saved (`PACK_CHANGED`), so a page\nshowing the Pack page summary or a builder list refetches it. `component` is `pack`, `agent`,\n`artifact`, `tool`, `rule`, `flow`, `pipeline` or `secret`; `key` the component's key\n(`null` for a new component or the whole pack); `change` `created`, `updated`, `deleted`,\n`imported` or `discarded`; `copied` is true when the save made the project copy of an official pack\n(FR-624). Never content: clients read it through the REST routes, which apply each user's access."
       },
       "PackVersionDto": {
         "required": [
@@ -47743,6 +48512,17 @@
           },
           "readiness": {
             "$ref": "#/components/schemas/UserPackReadinessDto"
+          },
+          "source": {
+            "description": "FR-624 (1.1.0): `official` while the project follows an official pack (`id`, `slug` and\n    `version` are then the official pack's, and the first saved change makes the copy), `copy` for its project\n    copy, `own` for a pack of the project's own.",
+            "$ref": "#/components/schemas/PackSourceDto"
+          },
+          "origin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-624: the official pack id (e.g. `careers`) the pack follows or was copied from; `null` for a pack\n    of the project's own."
           }
         },
         "description": "FR-452: an engine project's own user pack. `slug` stays `null` until it is first published.\n    `readiness` (FR-467) is the Overview checklist."
@@ -47862,7 +48642,8 @@
         "enum": [
           "check",
           "compute",
-          "fetch"
+          "fetch",
+          "render"
         ],
         "description": "FR-513 (PR 4): what a rule is."
       },

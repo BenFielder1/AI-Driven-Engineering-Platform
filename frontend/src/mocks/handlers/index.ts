@@ -35,6 +35,7 @@ import { reviewHandlers } from './review'
 import { runHandlers } from './runs'
 import { stackHandlers } from './stack'
 import { trackerHandlers } from './trackers'
+import { userPackCopyHandlers } from './user-pack-copies'
 import { userPackRuleHandlers } from './user-pack-rules'
 import { userPackToolHandlers } from './user-pack-tools'
 import { userPackHandlers } from './user-packs'
@@ -50,6 +51,7 @@ export const handlers = [
   // 1.0.0 FR-452–FR-466: the user pack API, a user pack's draft pipelines and PACK_INVALID (before the registry
   // and run-control handlers, which they fall through to for every other project).
   ...userPackHandlers,
+  ...userPackCopyHandlers,
   // 1.0.0 FR-455, FR-457: a user pack's secrets and the tool test.
   ...userPackToolHandlers,
   ...userPackRuleHandlers,

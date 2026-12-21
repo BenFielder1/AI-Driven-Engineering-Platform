@@ -124,6 +124,9 @@ public enum UserPackRuleType
     Check = 0,
     Compute = 1,
     Fetch = 2,
+
+    /// <summary>FR-618 (1.1.0, §4.129): a template rule that writes a Markdown or text document.</summary>
+    Render = 3,
 }
 
 /// <summary>FR-513 (PR 4): a rule. <see cref="Definition"/> is its JSON; <see cref="Examples"/> (JSON array text, or

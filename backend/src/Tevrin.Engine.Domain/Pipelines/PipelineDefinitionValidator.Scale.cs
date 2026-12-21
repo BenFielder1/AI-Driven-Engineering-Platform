@@ -295,7 +295,16 @@ public static partial class PipelineDefinitionValidator
                 Add(DefinitionErrorCodes.Parse, at + ".window", $"'{runs.Window}' is not a duration like 7d, 12h or 30m greater than zero.");
             }
 
-            if (runs.Status is not (GenericRunStatus.Completed or GenericRunStatus.Failed or GenericRunStatus.Cancelled))
+            if (runs.Statuses is { } statuses)
+            {
+                // FR-619 (1.1.0): statuses: [completed, vetoed, failed, cancelled, active], at least one.
+                if (statuses.Count == 0 || statuses.Any(x => !RunsInputRules.Statuses.Contains(x, StringComparer.Ordinal))
+                    || statuses.Distinct(StringComparer.Ordinal).Count() != statuses.Count)
+                {
+                    Add(DefinitionErrorCodes.Parse, at + ".statuses", $"'statuses' lists each of {string.Join(", ", RunsInputRules.Statuses)} at most once, at least one.");
+                }
+            }
+            else if (runs.Status is not (GenericRunStatus.Completed or GenericRunStatus.Failed or GenericRunStatus.Cancelled))
             {
                 Add(DefinitionErrorCodes.Parse, at + ".status", $"'status' must be a final run status (completed, failed or cancelled), not '{runs.Status.ToWire()}'.");
             }

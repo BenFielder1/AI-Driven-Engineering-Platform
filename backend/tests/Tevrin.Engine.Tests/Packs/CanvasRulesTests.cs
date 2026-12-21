@@ -345,7 +345,7 @@ public sealed class CanvasRulesTests
         var noInputs = definition with { Stages = [.. definition.Stages.Select(s => s.Id == "stats" ? s with { Inputs = [] } : s)] };
         var briefOnly = definition with { Stages = [.. definition.Stages.Select(s => s.Id == "stats" ? s with { Inputs = ["brief"] } : s)] };
 
-        Assert.Contains("a compute or fetch stage without inputs whose rule reads artefacts", CanvasExpressibility.Blockers(noInputs, Content()));
+        Assert.Contains("a compute, fetch or render stage without inputs whose rule reads artefacts", CanvasExpressibility.Blockers(noInputs, Content()));
         Assert.Null(CanvasExpressibility.ToCanvas(noInputs, Content(), Title));
         Assert.Empty(CanvasExpressibility.Blockers(briefOnly, Content())); // inputs of its own lay out as written
         var document = CanvasExpressibility.ToCanvas(briefOnly, Content(), Title)!;

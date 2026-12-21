@@ -99,17 +99,17 @@ public class MarketsParityTests
         }
     }
 
-    /// <summary>Why <c>markets.risk-limits</c> and <c>markets.case-grounding</c> stay compiled: a reply that isn't JSON is
-    /// reported with the JSON parser's own message, which no formula can write.</summary>
+    /// <summary>A reply that isn't JSON fails both checks. FR-621 (1.1.0): the <c>risk-limits</c> rule says so in its own
+    /// words (relaxed parity, §4.130 rule 2); <c>markets.case-grounding</c> (a built-in) still quotes the parser.</summary>
     [Fact]
-    public async Task FR518_risk_limits_and_case_grounding_stay_compiled_because_a_reply_that_isnt_json_quotes_the_parser()
+    public async Task FR518_FR621_a_reply_that_isnt_json_fails_risk_limits_and_case_grounding()
     {
-        var risk = await new RiskLimitsGuard(new FakeInputs(Contexts.Run())).EvaluateAsync(
+        var risk = await MarketsRuleHarness.Guard(MarketsRules.RiskLimits, new FakeInputs(Contexts.Run())).EvaluateAsync(
             Contexts.Guard("propose", new StageOutputFact(MarketsArtifacts.Proposal, ArtifactFormat.Json, "I propose to buy 4%.")), Ct);
         var scan = await new CaseGroundingGuard(new FakeInputs(Contexts.Run())).EvaluateAsync(
             Contexts.Guard("scan", new StageOutputFact(MarketsArtifacts.Scan, ArtifactFormat.Json, "{ \"points\": [ }")), Ct);
 
-        Assert.StartsWith("markets.risk-limits: proposal is not valid JSON: 'I' is an invalid start of a value.", Assert.Single(risk.Reasons), StringComparison.Ordinal);
+        Assert.Equal("markets.risk-limits: proposal is not a JSON object.", Assert.Single(risk.Reasons));
         Assert.StartsWith("markets.case-grounding: scan is not valid JSON: ", Assert.Single(scan.Reasons), StringComparison.Ordinal);
         Assert.Contains("LineNumber: 0", Assert.Single(scan.Reasons), StringComparison.Ordinal);
     }

@@ -157,4 +157,9 @@ public static class EngineErrorCodes
     /// <summary>FR-510, FR-521, §4.117, §6 (a finding or a stage error, not HTTP, 1.0.0): a formula exceeded a bound (size,
     /// depth, steps, string or result size, the <c>matches</c> pattern cap or timeout).</summary>
     public const string FormulaLimit = "FORMULA_LIMIT";
+
+    /// <summary>FR-618 (1.1.0), §4.129, §6 (a stage error, not HTTP): a template rule couldn't be filled in (a list or map
+    /// inserted, a condition that isn't true or false, a formula error, or a limit: output over 1 MB, an <c>each</c> over
+    /// 10,000 items, the step budget). The stage fails.</summary>
+    public const string RenderFailed = "RENDER_FAILED";
 }

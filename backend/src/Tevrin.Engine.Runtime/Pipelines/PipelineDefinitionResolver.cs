@@ -61,6 +61,28 @@ public sealed class PipelineDefinitionResolver(
         return new ResolvedDefinition(run.DefinitionHash, version.EnginePackId, loaded.Definition!, true);
     }
 
+    /// <summary>
+    /// The definition with <paramref name="hash"/> as a run pinned to it resolves it: in user pack version
+    /// <paramref name="packVersionId"/> when one is given (always runnable, as <see cref="ResolveAsync(PipelineRun, CancellationToken)"/>),
+    /// else <see cref="ResolveAsync(string, CancellationToken)"/>.
+    /// </summary>
+    public async Task<ResolvedDefinition?> ResolveAsync(string hash, Guid? packVersionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(hash);
+        if (packVersionId is not { } versionId)
+        {
+            return await ResolveAsync(hash, cancellationToken);
+        }
+
+        if (userPacks is null || await userPacks.LoadVersionAsync(versionId, cancellationToken) is not { } version
+            || version.Pipelines.Values.FirstOrDefault(p => string.Equals(p.Hash, hash, StringComparison.Ordinal)) is not { Definition: { } definition })
+        {
+            return null;
+        }
+
+        return new ResolvedDefinition(hash, version.EnginePackId, definition, true);
+    }
+
     /// <summary>The definition with <paramref name="hash"/>, or <c>null</c> when it is neither registered nor stored
     /// (or the stored row doesn't match its hash or doesn't parse).</summary>
     public async Task<ResolvedDefinition?> ResolveAsync(string hash, CancellationToken cancellationToken)

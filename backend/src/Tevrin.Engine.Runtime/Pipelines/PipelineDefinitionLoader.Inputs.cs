@@ -51,26 +51,28 @@ public static partial class PipelineDefinitionLoader
         }
 
         /// <summary>
-        /// FR-515, FR-516 (§4.120): a <c>handler</c>, or a <c>compute: &lt;key&gt;</c> or <c>fetch: &lt;key&gt;</c> rule reference
-        /// (held in the handler slot, <see cref="RuleHandlers"/>), at most one of the three.
+        /// FR-515, FR-516 (§4.120): a <c>handler</c>, or a <c>compute: &lt;key&gt;</c>, <c>fetch: &lt;key&gt;</c> or (FR-618)
+        /// <c>render: &lt;key&gt;</c> rule reference (held in the handler slot, <see cref="RuleHandlers"/>), at most one of them.
         /// </summary>
         private (string? Name, DeclaredInputs? Inputs) HandlerOrRule(Obj owner)
         {
             var handler = HandlerRef(owner, "handler");
             var compute = owner.OptionalString(RuleHandlers.ComputeKey);
             var fetch = owner.OptionalString(RuleHandlers.FetchKey);
-            if (new[] { handler.Name, compute, fetch }.Count(n => n is not null) > 1)
+            var render = owner.OptionalString(RuleHandlers.RenderKey);
+            if (new[] { handler.Name, compute, fetch, render }.Count(n => n is not null) > 1)
             {
-                Error(owner.Path, "Name one of 'handler', 'compute' and 'fetch'.");
+                Error(owner.Path, "Name one of 'handler', 'compute', 'fetch' and 'render'.");
             }
 
             if (RuleHandlers.IsRule(handler.Name))
             {
-                Error(Join(owner.Path, "handler"), "A rule is named with 'compute: <key>' or 'fetch: <key>', not 'handler:'.");
+                Error(Join(owner.Path, "handler"), "A rule is named with 'compute: <key>', 'fetch: <key>' or 'render: <key>', not 'handler:'.");
             }
 
             return compute is not null ? (RuleHandlers.Name(Domain.Packs.UserPackRuleType.Compute, compute), null)
                 : fetch is not null ? (RuleHandlers.Name(Domain.Packs.UserPackRuleType.Fetch, fetch), null)
+                : render is not null ? (RuleHandlers.Name(Domain.Packs.UserPackRuleType.Render, render), null)
                 : handler;
         }
 
@@ -120,7 +122,7 @@ public static partial class PipelineDefinitionLoader
                     return new DeclaredInput(name, kind);
                 }
 
-                Error(path, $"'{scalar.Value}' is not an input source: use output, aggregate, outcomes, run, now, or a mapping with artifact, from_runs or validator_warnings.");
+                Error(path, $"'{scalar.Value}' is not an input source: use output, aggregate, outcomes, run, now, or a mapping with artifact, from_runs, validator_warnings or parse_error.");
                 return null;
             }
 
@@ -132,13 +134,13 @@ public static partial class PipelineDefinitionLoader
 
             var obj = Object(map, path, [
                 DeclaredInputRules.ArtifactKey, DeclaredInputRules.VersionKey, DeclaredInputRules.OptionalKey,
-                DeclaredInputRules.FromRunsKey, DeclaredInputRules.ValidatorWarningsKey]);
-            var sources = new[] { DeclaredInputRules.ArtifactKey, DeclaredInputRules.FromRunsKey, DeclaredInputRules.ValidatorWarningsKey }
+                DeclaredInputRules.FromRunsKey, DeclaredInputRules.ValidatorWarningsKey, DeclaredInputRules.ParseErrorKey]);
+            var sources = new[] { DeclaredInputRules.ArtifactKey, DeclaredInputRules.FromRunsKey, DeclaredInputRules.ValidatorWarningsKey, DeclaredInputRules.ParseErrorKey }
                 .Where(k => obj.Get(k) is not null)
                 .ToList();
             if (sources.Count != 1)
             {
-                Error(path, "An input mapping needs exactly one of 'artifact', 'from_runs' and 'validator_warnings'.");
+                Error(path, "An input mapping needs exactly one of 'artifact', 'from_runs', 'validator_warnings' and 'parse_error'.");
                 return null;
             }
 
@@ -161,6 +163,8 @@ public static partial class PipelineDefinitionLoader
                     };
                 case DeclaredInputRules.ValidatorWarningsKey:
                     return new DeclaredInput(name, DeclaredInputKind.ValidatorWarnings) { Artifact = obj.String(DeclaredInputRules.ValidatorWarningsKey) };
+                case DeclaredInputRules.ParseErrorKey:
+                    return new DeclaredInput(name, DeclaredInputKind.ParseError) { Artifact = obj.String(DeclaredInputRules.ParseErrorKey) };
                 default:
                     return obj.Mapping(DeclaredInputRules.FromRunsKey) is { } runs
                         ? new DeclaredInput(name, DeclaredInputKind.FromRuns) { FromRuns = RunsInput(runs.Map, runs.Path, position: 0) }
@@ -169,15 +173,24 @@ public static partial class PipelineDefinitionLoader
         }
 
         /// <summary>FR-357: <c>{ pipeline, artifact, window, status, with_outcomes }</c>, <c>status</c> defaulting to
-        /// <c>completed</c>; the validator checks the rest.</summary>
+        /// <c>completed</c>; FR-619 (1.1.0) adds <c>statuses</c> (in place of <c>status</c>), <c>anchor</c> and <c>current_only</c>. The validator
+        /// checks the rest.</summary>
         private RunsInputDefinition RunsInput(YamlMapping map, string path, int position)
         {
-            var obj = Object(map, path, ["pipeline", "artifact", "window", "status", "with_outcomes"]);
+            var obj = Object(map, path, ["pipeline", "artifact", "window", "status", "statuses", "anchor", "with_outcomes", "current_only"]);
+            if (obj.Get("status") is not null && obj.Get("statuses") is not null)
+            {
+                Error(Join(path, "statuses"), "Write 'status' or 'statuses', not both.");
+            }
+
             return new RunsInputDefinition(obj.String("pipeline"), obj.String("artifact"), obj.String("window"))
             {
                 Status = obj.Enum<GenericRunStatus>("status") ?? GenericRunStatus.Completed,
                 Position = position,
                 WithOutcomes = obj.Bool("with_outcomes") ?? false,
+                Statuses = obj.Get("statuses") is null ? null : obj.StringList("statuses"),
+                Anchor = obj.Enum<RunsWindowAnchor>("anchor") ?? RunsWindowAnchor.Now,
+                CurrentOnly = obj.Bool("current_only") ?? false,
             };
         }
     }

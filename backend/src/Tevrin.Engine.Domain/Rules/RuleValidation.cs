@@ -72,6 +72,14 @@ public static class RuleValidation
     public static ComputeRuleResult Test(ComputeRule rule, JsonElement inputs, CancellationToken cancellationToken) =>
         ComputeRuleEvaluator.Evaluate(rule, inputs, RuleExamples.PlaceOf(rule.PlaceNames, inputs), null, cancellationToken, new RuleEvaluationOptions { Trace = true });
 
+    /// <summary>FR-514, FR-618: fills in a template rule on <paramref name="inputs"/> (its place names read from them too)
+    /// with a trace of each formula: the rule tester and the Rules page's live preview.</summary>
+    public static RenderRuleResult Test(RenderRule rule, JsonElement inputs, CancellationToken cancellationToken) =>
+        RenderRuleEvaluator.Evaluate(rule, inputs, RuleExamples.PlaceOf(rule.PlaceNames, inputs), cancellationToken, new RuleEvaluationOptions { Trace = true });
+
+    /// <summary>FR-618: whether a document is the expected text (a JSON string); no expectation always matches.</summary>
+    public static bool SameText(JsonElement? expected, string? output) => expected is not { } value || RuleExamples.SameText(value, output);
+
     /// <summary>FR-514, FR-516: runs a data source's saved example offline (its <c>responses</c> stand in for the requests):
     /// the stage error as findings (none when it completes) and the output.</summary>
     public static (IReadOnlyList<string> Findings, string? Output) RunExample(FetchRule rule, RuleExample example, CancellationToken cancellationToken)

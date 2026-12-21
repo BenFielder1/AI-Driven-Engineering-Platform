@@ -9,14 +9,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Engine.Runtime.MarketData;
+using Tevrin.Engine.Runtime.Tools;
 using Tevrin.IntegrationTests.Support;
 using Tevrin.Packs.Forecasting;
 using S = Tevrin.IntegrationTests.Pipelines.ForecastFlowSamples;
 
 namespace Tevrin.IntegrationTests.Pipelines;
 
-/// <summary>FR-407: a fake market source (no test calls Polymarket): it answers <see cref="Read"/> and records requests.</summary>
-public sealed class FakePredictionMarkets : IPredictionMarketSource
+/// <summary>FR-407: a fake Polymarket (no test calls it): it answers <see cref="Read"/> and records requests, both as the
+/// market source the resolve check reads and (FR-621, 1.1.0) as the Gamma host the snapshot and price data sources ask
+/// (<see cref="ForecastFlowSamples.GammaAnswer"/>). <see cref="Requests"/> holds each reference or slug asked for.</summary>
+public sealed class FakePredictionMarkets : IPredictionMarketSource, IHttpToolTransport
 {
     public Func<string, PredictionMarket> Read { get; set; } = _ => S.Market();
 
@@ -26,6 +29,14 @@ public sealed class FakePredictionMarkets : IPredictionMarketSource
     {
         Requests.Enqueue(market);
         return Task.FromResult(Read(market));
+    }
+
+    public Task<HttpToolResponse> SendAsync(HttpRequestMessage request, IReadOnlyList<IPAddress> addresses, int maxResponseBytes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var (status, body) = S.GammaAnswer(request.RequestUri!.AbsolutePath, Read, out var slug);
+        Requests.Enqueue(slug ?? request.RequestUri.AbsolutePath);
+        return Task.FromResult(new HttpToolResponse(status, "application/json", System.Text.Encoding.UTF8.GetBytes(body), TooLarge: false));
     }
 }
 
@@ -46,6 +57,7 @@ public sealed partial class ForecastPackTests(TevrinApiFactory factory)
         AgentJobs.WithResponders(factory, script.All).WithWebHostBuilder(b => b.ConfigureTestServices(s =>
         {
             s.AddSingleton<IPredictionMarketSource>(markets);
+            s.AddSingleton<IHttpToolTransport>(markets);
             if (clock is not null)
             {
                 s.AddSingleton(clock);

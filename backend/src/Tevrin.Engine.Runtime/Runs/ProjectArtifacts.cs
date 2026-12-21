@@ -183,27 +183,29 @@ public sealed class ProjectArtifacts(
 
     /// <summary>
     /// FR-466 (1.0.0): the project-scope artifact <paramref name="key"/> of <paramref name="pipelineId"/> as
-    /// <paramref name="projectId"/> sees it: a registered pipeline's (<see cref="Find"/>), else a pipeline of the project's
-    /// own user pack: its draft as it compiles now (that version's templates and schemas), or when the draft doesn't
+    /// <paramref name="projectId"/> sees it: a pipeline of the project's own user pack (FR-624: first, so a project copy
+    /// of an official pack uses its own templates), else a registered pipeline's (<see cref="Find"/>). The own pack's is its draft as it compiles now (that version's templates and schemas), or when the draft doesn't
     /// compile, the version the project's newest run of it pinned. Else <c>NOT_FOUND</c>.
     /// </summary>
     public async Task<Result<(ArtifactDefinition Artifact, string PackId)>> FindAsync(
         Guid projectId, string pipelineId, string key, CancellationToken cancellationToken)
     {
         var registered = Find(pipelineId, key);
-        if (registered.IsSuccess || userPacks is null || registry.TryGet(pipelineId, out _))
+
+        // FR-624 (1.1.0): the project's own pack first (a project copy of an official pack keeps the official pipeline ids).
+        var draft = userPacks is null ? null : await userPacks.PrepareOwnAsync(projectId, pipelineId, cancellationToken);
+        if (draft is null)
         {
             return registered;
         }
 
         PipelineDefinition? definition = null;
         string? packId = null;
-        var draft = await userPacks.PrepareDraftAsync(projectId, pipelineId, cancellationToken);
         if (draft is { IsSuccess: true })
         {
             (definition, packId) = (draft.Value.Pipeline.Definition, draft.Value.Version.EnginePackId);
         }
-        else if (draft is not null && definitions is not null)
+        else if (definitions is not null)
         {
             var run = await db.PipelineRuns.AsNoTracking()
                 .Where(r => r.ProjectId == projectId && r.PipelineId == pipelineId && r.PackVersionId != null)

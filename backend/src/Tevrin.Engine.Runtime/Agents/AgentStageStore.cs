@@ -262,27 +262,58 @@ public sealed class EngineAgentStageStore(IEngineDbContext db) : IAgentStageStor
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(input);
         var (projectId, runId, pipelineId, status, key) = (run.ProjectId, run.Id, input.Pipeline, input.Status, input.Artifact);
+        var currentOnly = input.CurrentOnly;
         const string followUp = FollowUpRules.LabelPrefix;
 
         // One bounded query: the matching runs (newest completion first, capped) with a correlated subquery for each one's
         // final version of the artifact (a plain version first, else the newest follow-up output, FR-354); runs without one
         // aren't counted toward the cap. A final version that fails its integrity check isn't replaced by an older one: the
         // reader drops the run (FR-20).
-        var rows = await db.PipelineRuns.AsNoTracking()
-            .Where(r => r.ProjectId == projectId && r.PipelineId == pipelineId && r.Status == status && r.Id != runId
-                && r.CompletedAt != null && r.CompletedAt >= since)
+        var matching = db.PipelineRuns.AsNoTracking().Where(r => r.ProjectId == projectId && r.PipelineId == pipelineId && r.Id != runId);
+        if (input.Statuses is { } statuses)
+        {
+            // FR-619: statuses: [completed, vetoed, …]; a run is placed by its completion, or its start until it ends.
+            var (others, completed, vetoed) = RunsInputRules.StatusFilter(statuses);
+            const string vetoedOutcome = RunsInputRules.VetoedStatus;
+            matching = matching
+                .Where(r => others.Contains(r.Status)
+                    || (r.Status == GenericRunStatus.Completed
+                        && ((completed && (r.Outcome == null || r.Outcome != vetoedOutcome)) || (vetoed && r.Outcome == vetoedOutcome))))
+                .Where(r => (r.CompletedAt ?? r.StartedAt) >= since)
+                .OrderByDescending(r => r.CompletedAt ?? r.StartedAt).ThenByDescending(r => r.StartedAt);
+        }
+        else
+        {
+            matching = matching
+                .Where(r => r.Status == status && r.CompletedAt != null && r.CompletedAt >= since)
+                .OrderByDescending(r => r.CompletedAt).ThenByDescending(r => r.StartedAt);
+        }
+
+        if (input.Anchor == RunsWindowAnchor.RunStart)
+        {
+            // FR-619: anchored at the run's start, the window ends there too.
+            var until = run.StartedAt;
+            matching = input.Statuses is null
+                ? matching.Where(r => r.CompletedAt <= until)
+                : matching.Where(r => (r.CompletedAt ?? r.StartedAt) <= until);
+        }
+
+        var rows = await matching
             .Where(r => db.Artifacts.Any(a => a.PipelineRunId == r.Id && a.ProjectId == projectId && a.Type == key
-                && (a.Variant == null || a.Variant.StartsWith(followUp)) && a.ItemIndex == null && a.Status != ArtifactStatus.Superseded))
-            .OrderByDescending(r => r.CompletedAt).ThenByDescending(r => r.StartedAt)
+                && (a.Variant == null || a.Variant.StartsWith(followUp)) && a.ItemIndex == null && a.Status != ArtifactStatus.Superseded
+                && (!currentOnly || (a.Status != ArtifactStatus.Rejected && a.Status != ArtifactStatus.Invalidated && a.Status != ArtifactStatus.Corrupted))))
             .Take(RunsInputDefinition.MaxRuns)
             .Select(r => new
             {
                 r.Id,
+                r.Status,
+                r.Outcome,
                 r.StartedAt,
                 r.CompletedAt,
                 Final = db.Artifacts
                     .Where(a => a.PipelineRunId == r.Id && a.ProjectId == projectId && a.Type == key
-                        && (a.Variant == null || a.Variant.StartsWith(followUp)) && a.ItemIndex == null && a.Status != ArtifactStatus.Superseded)
+                        && (a.Variant == null || a.Variant.StartsWith(followUp)) && a.ItemIndex == null && a.Status != ArtifactStatus.Superseded
+                && (!currentOnly || (a.Status != ArtifactStatus.Rejected && a.Status != ArtifactStatus.Invalidated && a.Status != ArtifactStatus.Corrupted)))
                     .OrderBy(a => a.Variant == null ? 0 : 1).ThenByDescending(a => a.Version).ThenByDescending(a => a.CreatedAt)
                     .Select(a => new { a.Content, a.ContentHash, a.Status })
                     .FirstOrDefault(),
@@ -291,8 +322,9 @@ public sealed class EngineAgentStageStore(IEngineDbContext db) : IAgentStageStor
         var outcomes = input.WithOutcomes
             ? await CurrentDeclaredOutcomesAsync([.. rows.Where(r => r.Final is not null).Select(r => r.Id)], cancellationToken)
             : null;
-        return [.. rows.Where(r => r.Final is not null).Select(r => new RunsInputCandidate(r.Id, pipelineId, status, r.StartedAt, r.CompletedAt, r.Final!.Content)
+        return [.. rows.Where(r => r.Final is not null).Select(r => new RunsInputCandidate(r.Id, pipelineId, r.Status, r.StartedAt, r.CompletedAt, r.Final!.Content)
         {
+            Outcome = r.Outcome,
             ArtifactStatus = r.Final.Status,
             ContentHash = r.Final.ContentHash,
             Outcomes = outcomes is not null && outcomes.TryGetValue(r.Id, out var current) ? current : [],

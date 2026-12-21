@@ -1,0 +1,102 @@
+# FR-410, FR-411, 0.9.0 §4.93 (1.1.0 FR-621: with the market-price computation, replaces forecasting.market-price, which
+# aliases that computation): reads the run's market again for its price. It asks for the snapshot's own slug once
+# snapshot has stored it (a market, or an event's only market), so the price is that exact market's; else the request's
+# market, read as polymarket-market reads it (a slug, else the event; a market or event URL). A run with neither sends
+# nothing and fails with VALIDATION (the slug param is '..', which the engine refuses before sending), as 0.9.0's handler
+# did. Its other failures are polymarket-market's. The answer is kept whole ({ found: <market or event> }); the
+# computation reads the Yes price.
+key: polymarket-price
+type: fetch
+title: Read a Polymarket market's price
+inputs:
+  request: { artifact: forecast_request, optional: true }
+  market: { artifact: market, optional: true }
+base: secret("BASE_URL")
+requests:
+  - name: found
+    path: /{collection}/slug/{slug}
+    params:
+      collection: >-
+        first([market != null && market.slug >= "" && market.slug != "" && (market.eventMarkets == null || market.eventMarkets == 1)
+        ? market.slug : request == null || !(request.market >= "") ? "" : trim(request.market)].map(r,
+        matches(r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+event/+[a-z0-9][a-z0-9-]{0,199}/*([?#].*)?$")
+        ? "events" : "markets"))
+      slug: >-
+        first([market != null && market.slug >= "" && market.slug != "" && (market.eventMarkets == null || market.eventMarkets == 1)
+        ? market.slug : request == null || !(request.market >= "") ? "" : trim(request.market)].map(r, r == "" ? ".."
+        : matches(r, "^[a-z0-9][a-z0-9-]{0,199}$") ? r
+        : matches(r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+(market/+[a-z0-9][a-z0-9-]{0,199}|event/+[a-z0-9][a-z0-9-]{0,199}(/+[a-z0-9][a-z0-9-]{0,199})?)/*([?#].*)?$")
+        ? last(split(split(split(r, "#")[0], "?")[0], "/").filter(s, s != "")) : "-"))
+    not_found: [404]
+    fallback:
+      path: /{collection}/slug/{slug}
+      params:
+        collection: >-
+          first([market != null && market.slug >= "" && market.slug != "" && (market.eventMarkets == null || market.eventMarkets == 1)
+          ? market.slug : request == null || !(request.market >= "") ? "" : trim(request.market)].map(r, matches(r, "^[a-z0-9][a-z0-9-]{0,199}$")
+          || matches(r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+event/+[a-z0-9][a-z0-9-]{0,199}/*([?#].*)?$")
+          ? "events" : "markets"))
+        slug: >-
+          first([market != null && market.slug >= "" && market.slug != "" && (market.eventMarkets == null || market.eventMarkets == 1)
+          ? market.slug : request == null || !(request.market >= "") ? "" : trim(request.market)].map(r, r == "" ? ".."
+          : matches(r, "^[a-z0-9][a-z0-9-]{0,199}$") ? r
+          : matches(r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+(market/+[a-z0-9][a-z0-9-]{0,199}|event/+[a-z0-9][a-z0-9-]{0,199}(/+[a-z0-9][a-z0-9-]{0,199})?)/*([?#].*)?$")
+          ? last(split(split(split(r, "#")[0], "?")[0], "/").filter(s, s != "")) : "-"))
+      not_found: [404]
+# FR-620: checked in order, as 0.9.0 checked (FR-408): a reference that names nothing is not found; an answer that
+# isn't an object, or an event with no slug, is unavailable; an event with no market is not found; a market that can't
+# be read is unavailable. x.r is the reference, x.o the answer when it is an object.
+fail_when:
+  # Not a slug or a market or event URL (only ever the request's reference: a stored slug is one).
+  - when: >-
+      first([{"r": market != null && market.slug >= "" && market.slug != "" && (market.eventMarkets == null || market.eventMarkets == 1) ? market.slug : request == null || !(request.market >= "") ? "" : trim(request.market),
+      "o": first([found].filter(f, f != null && !(f >= "") && !(f <= 0 || f > 0) && f != true && f != false && flatten([f]) != f))}].map(x,
+      !matches(x.r, "^[a-z0-9][a-z0-9-]{0,199}$")
+      && !matches(x.r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+(market/+[a-z0-9][a-z0-9-]{0,199}|event/+[a-z0-9][a-z0-9-]{0,199}(/+[a-z0-9][a-z0-9-]{0,199})?)/*([?#].*)?$")))
+    message: >-
+      {first([request == null || !(request.market >= "") ? "" : trim(request.market)].map(r, matches(r, "^[a-z0-9][a-z0-9-]*$") || matches(lower(r), "polymarket[.]com/+(market|event)/")
+      ? "Polymarket has no market or event '" + truncate(r, 200) + "' with a market."
+      : "'" + truncate(r, 200) + "' isn't a Polymarket market slug or a polymarket.com market or event URL."))}
+    error: not_found
+  # An answer that isn't an object, or an event with no slug.
+  - when: >-
+      first([{"r": market != null && market.slug >= "" && market.slug != "" && (market.eventMarkets == null || market.eventMarkets == 1) ? market.slug : request == null || !(request.market >= "") ? "" : trim(request.market),
+      "o": first([found].filter(f, f != null && !(f >= "") && !(f <= 0 || f > 0) && f != true && f != false && flatten([f]) != f))}].map(x,
+      !(!matches(x.r, "^[a-z0-9][a-z0-9-]{0,199}$")
+      && !matches(x.r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+(market/+[a-z0-9][a-z0-9-]{0,199}|event/+[a-z0-9][a-z0-9-]{0,199}(/+[a-z0-9][a-z0-9-]{0,199})?)/*([?#].*)?$")) && (x.o == null || (matches(x.r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+event/+[a-z0-9][a-z0-9-]{0,199}/*([?#].*)?$")
+      || matches(x.r, "^[a-z0-9][a-z0-9-]{0,199}$") && x.o != null
+      && ("markets" in x.o || !("question" in x.o) && !("outcomes" in x.o) && !("outcomePrices" in x.o))) && !(x.o.slug >= ""))))
+    message: >-
+      Polymarket's answer couldn't be read: {size([found].filter(f, f != null && !(f >= "") && !(f <= 0 || f > 0) && f != true && f != false && flatten([f]) != f)) == 1
+      ? "the event has no slug." : "the answer isn't a JSON object."}
+    error: unavailable
+  # An event (an event URL, or a bare slug answered by an event) with no markets (none, or not a list).
+  - when: >-
+      first([{"r": market != null && market.slug >= "" && market.slug != "" && (market.eventMarkets == null || market.eventMarkets == 1) ? market.slug : request == null || !(request.market >= "") ? "" : trim(request.market),
+      "o": first([found].filter(f, f != null && !(f >= "") && !(f <= 0 || f > 0) && f != true && f != false && flatten([f]) != f))}].map(x,
+      (matches(x.r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+event/+[a-z0-9][a-z0-9-]{0,199}/*([?#].*)?$")
+      || matches(x.r, "^[a-z0-9][a-z0-9-]{0,199}$") && x.o != null
+      && ("markets" in x.o || !("question" in x.o) && !("outcomes" in x.o) && !("outcomePrices" in x.o))) && !(size(x.o.markets) > 0 && flatten([x.o.markets]) == x.o.markets)))
+    message: >-
+      Polymarket has no market or event '{truncate(market != null && market.slug >= "" && market.slug != "" && (market.eventMarkets == null || market.eventMarkets == 1) ? market.slug : request == null || !(request.market >= "") ? "" : trim(request.market), 200)}' with a market.
+    error: not_found
+  # The market (or the event's only market) can't be read.
+  - when: >-
+      first([{"r": market != null && market.slug >= "" && market.slug != "" && (market.eventMarkets == null || market.eventMarkets == 1) ? market.slug : request == null || !(request.market >= "") ? "" : trim(request.market),
+      "o": first([found].filter(f, f != null && !(f >= "") && !(f <= 0 || f > 0) && f != true && f != false && flatten([f]) != f))}].map(x,
+      !((matches(x.r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+event/+[a-z0-9][a-z0-9-]{0,199}/*([?#].*)?$")
+      || matches(x.r, "^[a-z0-9][a-z0-9-]{0,199}$") && x.o != null
+      && ("markets" in x.o || !("question" in x.o) && !("outcomes" in x.o) && !("outcomePrices" in x.o))) && size(x.o.markets) > 1)
+      && first([(matches(x.r, "^(?i:https?://)?(?i:www[.])?(?i:polymarket[.]com)(:[0-9]{1,5})?/+event/+[a-z0-9][a-z0-9-]{0,199}/*([?#].*)?$")
+      || matches(x.r, "^[a-z0-9][a-z0-9-]{0,199}$") && x.o != null
+      && ("markets" in x.o || !("question" in x.o) && !("outcomes" in x.o) && !("outcomePrices" in x.o))) ? x.o.markets[0] : x.o].map(m,
+      !(m != null && !(m >= "") && !(m <= 0 || m > 0) && m != true && m != false && flatten([m]) != m) || !(m.slug >= "") || !(!("outcomes" in m) || first([m.outcomes >= "" ? parse_json(m.outcomes) : m.outcomes].map(a, flatten([a]) == a)))
+      || !(!("outcomePrices" in m) || first([m.outcomePrices >= "" ? parse_json(m.outcomePrices) : m.outcomePrices].map(a, flatten([a]) == a)))))))
+    message: >-
+      Polymarket's answer couldn't be read: {first([size(found.markets) == 1 ? found.markets[0] : found].map(m,
+      !(m!=null&&!(m>="")&&!(m<=0||m>0)&&m!=true&&m!=false&&flatten([m])!=m) ? "the market isn't a JSON object."
+      : !(m.slug >= "") ? "the market has no slug."
+      : !(!("outcomes" in m) || first([m.outcomes >= "" ? parse_json(m.outcomes) : m.outcomes].map(a, flatten([a]) == a))) ? "the market's outcomes isn't a JSON array."
+      : "the market's outcomePrices isn't a JSON array."))}
+    error: unavailable
+error_codes: { not_found: MARKET_DATA_NOT_FOUND, unavailable: MARKET_DATA_UNAVAILABLE }

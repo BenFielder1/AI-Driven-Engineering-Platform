@@ -27,7 +27,6 @@ public sealed class MarketsPipelineRegistration : IPackServices
         services.AddScoped<IAgentContextProvider, MarketsContextProvider>();
 
         services.AddPipelineGuard<CaseGroundingGuard>(MarketsGuardNames.CaseGrounding);
-        services.AddPipelineGuard<RiskLimitsGuard>(MarketsGuardNames.RiskLimits);
 
         services.AddPipelineStageHandler<PriceSnapshotHandler>(MarketsHandlerNames.PriceSnapshot);
         services.AddPipelineStageHandler<GradeHandler>(MarketsHandlerNames.Grade);

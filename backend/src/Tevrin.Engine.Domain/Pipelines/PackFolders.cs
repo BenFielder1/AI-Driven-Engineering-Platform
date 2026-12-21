@@ -4,11 +4,10 @@ namespace Tevrin.Engine.Domain.Pipelines;
 
 /// <summary>
 /// FR-579 (1.1.0): finds an assembly's packs by folder. Every embedded resource named
-/// <c>Packs/&lt;pack id&gt;/&lt;kind&gt;/&lt;file&gt;</c> (<see cref="EmbeddedPack.FolderOf"/>) belongs to the pack of that
-/// folder, so a new pack is a new folder. A folder whose pack has compiled code is registered by the assembly's
+/// <c>Packs/&lt;pack id&gt;/&lt;path&gt;</c> (<see cref="EmbeddedPack.FolderOf"/>; FR-623: the path is the 1.0.0 import
+/// format's) belongs to the pack of that folder, so a new pack is a new folder. A folder whose pack has compiled code is registered by the assembly's
 /// <see cref="EmbeddedPack"/> class with that <see cref="IPipelinePack.Id"/> (which names its files, guards, handlers and
-/// aliases); any other folder is registered as it stands (<see cref="FolderPack"/>: every definition, schema, prompt and
-/// rule file in it).
+/// aliases); any other folder is registered as it stands (<see cref="FolderPack"/>: every file in it).
 /// </summary>
 public static class PackFolders
 {
@@ -72,8 +71,8 @@ public static class PackFolders
     }
 }
 
-/// <summary>FR-579 (1.1.0): a pack folder with no compiled code, registered as it stands: every definition, schema,
-/// prompt and rule file in <c>Packs/&lt;id&gt;/</c> of <paramref name="assembly"/>, in ordinal order.</summary>
+/// <summary>FR-579, FR-623 (1.1.0): a pack folder with no compiled code, registered as it stands: every file in
+/// <c>Packs/&lt;id&gt;/</c> of <paramref name="assembly"/> (the import format), pipelines in ordinal order.</summary>
 public sealed class FolderPack(Assembly assembly, string id) : EmbeddedPack
 {
     public override string Id => id;

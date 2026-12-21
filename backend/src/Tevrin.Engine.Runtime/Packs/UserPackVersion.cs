@@ -28,6 +28,10 @@ public sealed record UserPackVersion(
     /// before M101, or of a pack without secrets: every secret is then the publisher's).</summary>
     public IReadOnlyList<UserPackSecret> Secrets { get; init; } = [];
 
+    /// <summary>FR-624 (1.1.0): the official data sources a project copy kept, read as the official pack's and run with
+    /// the operator's secrets (its <c>PackId</c>'s); <c>null</c> for every other version.</summary>
+    public OfficialDataSources? Official { get; init; }
+
     /// <summary>The version's size for the caches: its snapshot's length in characters.</summary>
     public long Size { get; init; }
 
@@ -108,11 +112,20 @@ public sealed record UserPackVersion(
                     Tevrin.Engine.Domain.Common.EnumStrings.Parse<UserPackSecretProvider>(s.GetProperty("providedBy").GetString()!))));
             }
 
+            OfficialDataSources? official = null;
+            if (root.TryGetProperty("official", out var kept) && kept.ValueKind == JsonValueKind.Object)
+            {
+                official = new OfficialDataSources(
+                    kept.GetProperty("pack").GetString()!,
+                    [.. kept.GetProperty("dataSources").EnumerateArray().Select(k => k.GetString()!)]);
+            }
+
             return new UserPackVersion(snapshot.ContentHash, pipelines, prompts, schemas)
             {
                 Tools = tools,
                 Secrets = secrets,
-                Rules = Tevrin.Engine.Runtime.Rules.PackRuleSet.From(rules),
+                Official = official,
+                Rules = Tevrin.Engine.Runtime.Rules.PackRuleSet.From(rules, official?.DataSources),
                 Size = snapshot.Json.Length,
             };
         }

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Formulas;
@@ -49,18 +51,29 @@ public sealed class RuleStageHandlers(
     /// <summary>The handler that runs <paramref name="rule"/> for pack <paramref name="packId"/>.</summary>
     public IStageHandler Bind(string packId, RuleDefinition rule) => rule switch
     {
-        ComputeRule compute => new ComputeStageHandler(compute, packId),
+        ComputeRule compute => new ComputeStageHandler(compute, packId, this),
         FetchRule fetch => new FetchStageHandler(fetch, packId, this),
-        _ => throw new ArgumentException($"Rule '{rule.Key}' isn't a computation or data source.", nameof(rule)),
+        RenderRule render => new RenderStageHandler(render, packId),
+        _ => throw new ArgumentException($"Rule '{rule.Key}' isn't a computation, data source or template.", nameof(rule)),
     };
+
+    /// <summary>FR-620: the data source <paramref name="key"/> of pack <paramref name="packId"/>, or <c>null</c>.</summary>
+    internal FetchRule? FindFetch(string packId, string key) => Find(packId, RuleHandlers.Name(UserPackRuleType.Fetch, key)) as FetchRule;
 
     /// <summary>The secrets a data source of <paramref name="packId"/> uses for run <paramref name="runId"/>: a user pack's
     /// from its pack, confirmed per host (§4.122); an official pack's from configuration (FR-517).</summary>
-    internal async Task<DataSourceSecrets> SecretsAsync(string packId, Guid runId, CancellationToken cancellationToken)
+    internal async Task<DataSourceSecrets> SecretsAsync(string packId, Guid runId, CancellationToken cancellationToken, string? ruleKey = null)
     {
         if (!UserPackIds.IsUserPack(packId))
         {
             return new DataSourceSecrets(officialSecrets.LookupFor(packId), ConfirmHosts: false);
+        }
+
+        // FR-624 (1.1.0): a project copy's kept official data source runs as the official pack's, with the operator's secrets.
+        if (ruleKey is not null && userPacks is not null && userPacks.TryGet(packId, out var version)
+            && version.Official is { } official && official.DataSources.Contains(ruleKey))
+        {
+            return new DataSourceSecrets(officialSecrets.LookupFor(official.PackId), ConfirmHosts: false);
         }
 
         var run = packSecrets is null ? null : await db.PipelineRuns.AsNoTracking().FirstOrDefaultAsync(r => r.Id == runId, cancellationToken);
@@ -114,32 +127,57 @@ public sealed class RuleStageHandlers(
 /// current scores (<see cref="OutcomesFact"/>: an outcome whose metric already has one is skipped), and returns
 /// <c>Completed</c> with the output and outcomes, <c>Waiting</c> (<c>wait_when</c>: no output, no outcomes), or
 /// <c>Failed</c>: <c>VALIDATION</c> with <c>fail_when</c>'s message, or the formula error's code. Counted per pack.
+/// FR-620 (1.1.0): its <c>{ fetch: &lt;key&gt; }</c> inputs run first, in declared order, each with the computation's own
+/// inputs; each output (parsed) becomes the input's value. A data source that fails fails the stage with its error, so one
+/// stage fetches then computes (a follow-up that waits asks its source again next time).
 /// </summary>
-public sealed class ComputeStageHandler(ComputeRule rule, string packId) : IStageHandler
+public sealed class ComputeStageHandler : IStageHandler
 {
-    public ComputeRule Rule => rule;
+    private readonly ComputeRule _rule;
+    private readonly string _packId;
+    private readonly RuleStageHandlers? _rules;
 
-    public Task<StageHandlerResult> ExecuteAsync(StageHandlerContext context, CancellationToken cancellationToken)
+    public ComputeStageHandler(ComputeRule rule, string packId)
+        : this(rule, packId, null)
+    {
+    }
+
+    internal ComputeStageHandler(ComputeRule rule, string packId, RuleStageHandlers? rules)
+    {
+        _rule = rule;
+        _packId = packId;
+        _rules = rules;
+    }
+
+    public ComputeRule Rule => _rule;
+
+    public async Task<StageHandlerResult> ExecuteAsync(StageHandlerContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         var inputs = context.Facts.Get<DeclaredInputsFact>()?.Values ?? default;
+        var fetched = await FetchInputsAsync(context, inputs, cancellationToken);
+        if (fetched.Failed is { } failed)
+        {
+            return failed;
+        }
+
         var scored = context.Facts.Get<OutcomesFact>()?.Scores.Select(s => s.Metric).ToHashSet(StringComparer.Ordinal);
         ComputeRuleResult result;
         try
         {
-            result = ComputeRuleEvaluator.Evaluate(rule, inputs, RuleStageHandlers.PlaceOf(context.Facts), scored, cancellationToken);
+            result = ComputeRuleEvaluator.Evaluate(_rule, fetched.Inputs, RuleStageHandlers.PlaceOf(context.Facts), scored, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A permanent stage error, never a retried job: the same rule on the same inputs would fail again.
-            return Task.FromResult(new StageHandlerResult(StageHandlerOutcome.Failed, $"{rule.Key}: the computation couldn't be evaluated.")
+            return new StageHandlerResult(StageHandlerOutcome.Failed, $"{_rule.Key}: the computation couldn't be evaluated.")
             {
                 ErrorCode = FormulaErrorCodes.Eval,
-            });
+            };
         }
 
-        RuleTelemetry.RecordCompute(packId, result);
-        return Task.FromResult(result.State switch
+        RuleTelemetry.RecordCompute(_packId, result);
+        return result.State switch
         {
             ComputeState.Completed => new StageHandlerResult(StageHandlerOutcome.Completed)
             {
@@ -148,7 +186,77 @@ public sealed class ComputeStageHandler(ComputeRule rule, string packId) : IStag
             },
             ComputeState.Waiting => new StageHandlerResult(StageHandlerOutcome.Waiting),
             _ => new StageHandlerResult(StageHandlerOutcome.Failed, result.Message) { ErrorCode = result.Error?.Code ?? EngineErrorCodes.Validation },
-        });
+        };
+    }
+
+    /// <summary>FR-620: the inputs with each data source input's value filled in, or the stage failure of the first that
+    /// fails (or can't be found: <c>DEFINITION_UNAVAILABLE</c>, the definition and pack disagree).</summary>
+    private async Task<(JsonElement Inputs, StageHandlerResult? Failed)> FetchInputsAsync(StageHandlerContext context, JsonElement inputs, CancellationToken cancellationToken)
+    {
+        var sources = (_rule.Inputs?.Entries ?? []).Where(e => e.Kind == DeclaredInputKind.Fetch).ToList();
+        if (sources.Count == 0)
+        {
+            return (inputs, null);
+        }
+
+        var values = inputs.ValueKind == JsonValueKind.Object ? JsonObject.Create(inputs) ?? [] : [];
+        foreach (var source in sources)
+        {
+            if (_rules?.FindFetch(_packId, source.Rule ?? string.Empty) is not { } fetch)
+            {
+                return (inputs, new StageHandlerResult(StageHandlerOutcome.Failed, $"{_rule.Key}: the pack has no data source '{source.Rule}'.")
+                {
+                    ErrorCode = EngineErrorCodes.DefinitionUnavailable,
+                });
+            }
+
+            var handler = new FetchStageHandler(fetch, _packId, _rules);
+            var ran = await handler.RunAsync(context.RunId, inputs, RuleStageHandlers.PlaceOf(context.Facts), cancellationToken);
+            if (ran.Outcome != StageHandlerOutcome.Completed)
+            {
+                return (inputs, ran with { Message = $"{_rule.Key} input '{source.Name}': {ran.Message}" });
+            }
+
+            values[source.Name] = ran.Output is null ? null : JsonNode.Parse(ran.Output);
+        }
+
+        using var document = JsonDocument.Parse(values.ToJsonString());
+        return (document.RootElement.Clone(), null);
+    }
+}
+
+/// <summary>
+/// FR-618 (1.1.0, §4.129): a template rule as a stage handler. It fills in the template over its declared inputs and the
+/// place names and completes with the document as the stage's output, or fails the stage with <c>RENDER_FAILED</c>.
+/// Every artifact a render stage can write is Markdown, so a <c>format: text</c> document (whose values aren't escaped)
+/// is stored made safe as Markdown (<see cref="RenderMarkdown.Safe"/>: no raw HTML, only https, http and mailto links).
+/// Counted per pack.
+/// </summary>
+public sealed class RenderStageHandler(RenderRule rule, string packId) : IStageHandler
+{
+    public RenderRule Rule => rule;
+
+    public Task<StageHandlerResult> ExecuteAsync(StageHandlerContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var inputs = context.Facts.Get<DeclaredInputsFact>()?.Values ?? default;
+        RenderRuleResult result;
+        try
+        {
+            result = RenderRuleEvaluator.Evaluate(rule, inputs, RuleStageHandlers.PlaceOf(context.Facts), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Task.FromResult(new StageHandlerResult(StageHandlerOutcome.Failed, $"{rule.Key}: the document couldn't be built.")
+            {
+                ErrorCode = EngineErrorCodes.RenderFailed,
+            });
+        }
+
+        RuleTelemetry.RecordRender(packId, result);
+        return Task.FromResult(result.Completed
+            ? new StageHandlerResult(StageHandlerOutcome.Completed) { Output = rule.Format == RenderFormat.Text ? RenderMarkdown.Safe(result.Output!) : result.Output }
+            : new StageHandlerResult(StageHandlerOutcome.Failed, result.Message) { ErrorCode = EngineErrorCodes.RenderFailed });
     }
 }
 
@@ -173,15 +281,21 @@ public sealed class FetchStageHandler : IStageHandler
 
     public FetchRule Rule => _rule;
 
-    public async Task<StageHandlerResult> ExecuteAsync(StageHandlerContext context, CancellationToken cancellationToken)
+    public Task<StageHandlerResult> ExecuteAsync(StageHandlerContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var inputs = context.Facts.Get<DeclaredInputsFact>()?.Values ?? default;
+        return RunAsync(context.RunId, context.Facts.Get<DeclaredInputsFact>()?.Values ?? default, RuleStageHandlers.PlaceOf(context.Facts), cancellationToken);
+    }
+
+    /// <summary>Runs the data source for run <paramref name="runId"/> over <paramref name="inputs"/> (its own stage's, or,
+    /// FR-620, a computation's).</summary>
+    internal async Task<StageHandlerResult> RunAsync(Guid runId, JsonElement inputs, IReadOnlyDictionary<string, FormulaValue> place, CancellationToken cancellationToken)
+    {
         DataSourceResult result;
         try
         {
-            var secrets = await _rules.SecretsAsync(_packId, context.RunId, cancellationToken);
-            result = await _rules.DataSources.RunAsync(_rule, inputs, RuleStageHandlers.PlaceOf(context.Facts), secrets, cancellationToken);
+            var secrets = await _rules.SecretsAsync(_packId, runId, cancellationToken, _rule.Key);
+            result = await _rules.DataSources.RunAsync(_rule, inputs, place, secrets, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

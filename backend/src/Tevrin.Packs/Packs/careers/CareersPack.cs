@@ -3,13 +3,13 @@ using Tevrin.Engine.Domain.Pipelines;
 namespace Tevrin.Packs.Careers;
 
 /// <summary>
-/// FR-378: the job applications pack. It registers <c>Definitions/job-application.pipeline.yaml</c> and
-/// <c>Definitions/job-digest.pipeline.yaml</c>, the JSON artifacts' schemas, the agents' prompt templates, the fact-checker
-/// bindings' job types, the <c>stage_id</c> context name (FR-385), its guard and handler names, and (1.0.0, FR-518, FR-519)
-/// its rule files and the aliases from the converted 0.9.0 names. FR-388: it registers no
-/// tools, and none of its handlers is external, so nothing leaves Tevrin. It references only the engine (D-0.7.0-23); the
-/// host binds the guards and handlers by name. Both pipelines are engine-controlled (the default
-/// <see cref="IPipelinePack.RunControlOf"/>).
+/// FR-378: the job applications pack. It registers <c>pipelines/job-application.pipeline.yaml</c> and
+/// <c>pipelines/job-digest.pipeline.yaml</c>, the JSON artifacts' schemas, the agents' prompt templates, the fact-checker
+/// bindings' job types, the <c>stage_id</c> context name (FR-385) and its rule files. FR-621 (1.1.0): every guard and
+/// handler is a rule now, so it registers no guards or handlers; the 0.9.0 names (<c>careers.track</c>, …) are aliases of
+/// the rules (<see cref="CareersRules.Aliases"/>), so runs pinned to 0.9.0 or 1.0.0 definitions still resolve. FR-388: it
+/// registers no tools, and nothing leaves Tevrin. It references only the engine (D-0.7.0-23). Both pipelines are
+/// engine-controlled (the default <see cref="IPipelinePack.RunControlOf"/>).
 /// </summary>
 public sealed class CareersPack : EmbeddedPack
 {
@@ -33,27 +33,16 @@ public sealed class CareersPack : EmbeddedPack
 
     protected override IEnumerable<string> Definitions => DefinitionNames;
 
-    protected override IEnumerable<string> Schemas => CareersArtifacts.Json.Select(CareersArtifacts.SchemaOf);
-
-    protected override IEnumerable<string> Prompts => CareersPrompts.All;
-
     protected override IEnumerable<string> ContextNames => [CareersPrompts.StageIdContext];
 
     protected override IEnumerable<string> JobTypes => CareersJobTypes.All;
-
-    protected override IEnumerable<string> Guards => CareersGuardNames.All;
-
-    protected override IEnumerable<string> Handlers => CareersHandlerNames.All;
-
-    /// <summary>FR-518 (1.0.0): the rules that replaced the converted guards and handlers.</summary>
-    protected override IEnumerable<string> Rules => CareersRules.All;
 
     /// <summary>FR-519 (1.0.0): each converted 0.9.0 name and its rule, so runs pinned to 0.9.0 keep working.</summary>
     protected override IEnumerable<KeyValuePair<string, string>> Aliases => CareersRules.Aliases;
 
     /// <summary>An embedded definition, by its name (e.g. <see cref="ApplicationDefinitionName"/>).</summary>
-    public static Stream OpenDefinition(string name) => OpenPackResource(typeof(CareersPack).Assembly, PackId, DefinitionsFolder + name);
+    public static Stream OpenDefinition(string name) => OpenPackResource(typeof(CareersPack).Assembly, PackId, PipelinesFolder + name);
 
-    /// <summary>The text (UTF-8) of a resource in the pack's folder (e.g. <c>Definitions/&lt;file&gt;</c>).</summary>
+    /// <summary>The text (UTF-8) of a resource in the pack's folder (e.g. <c>pipelines/&lt;file&gt;</c>).</summary>
     public static string ReadText(string resource) => ReadPackResource(typeof(CareersPack).Assembly, PackId, resource);
 }

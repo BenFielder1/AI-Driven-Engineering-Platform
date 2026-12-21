@@ -24,6 +24,22 @@ public static partial class DefinitionHash
             from["with_outcomes"] = true;
         }
 
+        // FR-619 (1.1.0): written only when set, so an input without them hashes as before.
+        if (runs.Statuses is { } statuses)
+        {
+            from["statuses"] = statuses.Select(x => (object?)x).ToList();
+        }
+
+        if (runs.Anchor != RunsWindowAnchor.Now)
+        {
+            from["anchor"] = runs.Anchor.ToWire();
+        }
+
+        if (runs.CurrentOnly)
+        {
+            from["current_only"] = true;
+        }
+
         return from;
     }
 
@@ -94,6 +110,10 @@ public static partial class DefinitionHash
                 return artifact;
             case DeclaredInputKind.FromRuns:
                 return new Obj { ["from_runs"] = input.FromRuns is { } runs ? FromRuns(runs) : new Obj() };
+            case DeclaredInputKind.ParseError:
+                return new Obj { [DeclaredInputRules.ParseErrorKey] = input.Artifact };
+            case DeclaredInputKind.Fetch:
+                return new Obj { [DeclaredInputRules.FetchKey] = input.Rule };
             default:
                 return new Obj { ["validator_warnings"] = input.Artifact };
         }

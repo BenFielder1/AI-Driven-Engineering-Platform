@@ -6,6 +6,7 @@ import { useDefinitionGraph, useRunGates, useRunStages } from '../api/hooks'
 import type { DefinitionGraph, PipelineRun, RunGate } from '../api/types'
 import { Section } from '../pages/run-states'
 import { layoutGraph } from './graph-layout'
+import { BuiltInNamesContext, useBuiltInNames, useGraphBuiltIns } from './built-in-names'
 import { NodeContent, nodeLabel } from './node-content'
 import { nodeRunData, outlineRows, type NodeRunData } from './node-state'
 import { useStageFocus } from './stage-focus'
@@ -81,6 +82,7 @@ export function StageOutline({
   onPick: ((stageId: string) => void) | null
   label: string
 }) {
+  const builtIns = useGraphBuiltIns()
   const rows = useMemo(() => outlineRows(layoutGraph(graph)), [graph])
   return (
     <ol aria-label={label} className="flex flex-col gap-1" data-testid="run-graph-list">
@@ -98,7 +100,7 @@ export function StageOutline({
             {onPick && node.stageId ? (
               <button
                 type="button"
-                aria-label={nodeLabel(node, data)}
+                aria-label={nodeLabel(node, data, builtIns)}
                 aria-pressed={picked}
                 onClick={() => {
                   if (node.stageId) {
@@ -123,6 +125,9 @@ export function StageOutline({
 }
 
 /** The loaded graph in the chosen view, or its loading, error and empty states. */
+/** What GraphBody draws: a graph query, or (FR-626) a graph the page already has. */
+type GraphSource = Pick<ReturnType<typeof useDefinitionGraph>, 'data' | 'isPending' | 'isError' | 'error'> & { refetch: () => unknown }
+
 function GraphBody({
   query,
   runData,
@@ -130,7 +135,7 @@ function GraphBody({
   pickable,
   title,
 }: {
-  query: ReturnType<typeof useDefinitionGraph>
+  query: GraphSource
   runData: ReadonlyMap<string, NodeRunData> | null
   mode: GraphViewMode
   pickable: boolean
@@ -138,6 +143,8 @@ function GraphBody({
 }) {
   const focus = useStageFocus()
   const hintId = useId()
+  // FR-622: stages bound to an official built-in show as locked parts.
+  const builtIns = useBuiltInNames()
   const layout = useMemo(() => (query.data ? layoutGraph(query.data) : null), [query.data])
   if (query.isPending) {
     return <LoadingState label="Loading the graph…" />
@@ -145,24 +152,30 @@ function GraphBody({
   if (query.isError) {
     return <ErrorState error={query.error} onRetry={() => void query.refetch()} title="The graph couldn't load" />
   }
-  if (!layout || layout.nodes.length === 0) {
+  if (!query.data || !layout || layout.nodes.length === 0) {
     return <EmptyState title="Nothing to draw">This pipeline has no stages.</EmptyState>
   }
   const onPick = pickable ? focus.focusStage : null
   if (mode === 'list') {
-    return <StageOutline graph={query.data} runData={runData} pickedStageId={focus.stageId} onPick={onPick} label={`${title}, in order`} />
+    return (
+      <BuiltInNamesContext value={builtIns}>
+        <StageOutline graph={query.data} runData={runData} pickedStageId={focus.stageId} onPick={onPick} label={`${title}, in order`} />
+      </BuiltInNamesContext>
+    )
   }
   return (
-    <div className="flex flex-col gap-2">
-      <p id={hintId} className="text-xs text-muted-foreground">
-        {pickable
-          ? 'Select a stage to show only its timeline entries and open its artifact. List shows the same stages as text.'
-          : 'List shows the same stages as text.'}
-      </p>
-      <Suspense fallback={<LoadingState label="Loading the graph…" />}>
-        <FlowCanvas layout={layout} runData={runData} pickedStageId={focus.stageId} onPick={onPick} label={title} describedBy={hintId} />
-      </Suspense>
-    </div>
+    <BuiltInNamesContext value={builtIns}>
+      <div className="flex flex-col gap-2">
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {pickable
+            ? 'Select a stage to show only its timeline entries and open its artifact. List shows the same stages as text.'
+            : 'List shows the same stages as text.'}
+        </p>
+        <Suspense fallback={<LoadingState label="Loading the graph…" />}>
+          <FlowCanvas layout={layout} runData={runData} pickedStageId={focus.stageId} onPick={onPick} label={title} describedBy={hintId} />
+        </Suspense>
+      </div>
+    </BuiltInNamesContext>
   )
 }
 
@@ -203,6 +216,32 @@ export function DefinitionGraphView({ pipelineId, hash, title }: { pipelineId: s
         <ViewToggle mode={mode} onChange={setMode} />
       </div>
       <GraphBody query={graph} runData={null} mode={mode} pickable={false} title={`${title} graph`} />
+    </div>
+  )
+}
+
+/**
+ * FR-626: a graph the page already holds (the Pack page summary's), read-only, with the same Graph or List toggle.
+ * `graph` is `null` when the pipeline doesn't compile.
+ */
+export function StaticGraphView({ graph, title, headingLevel = 4 }: { graph: DefinitionGraph | null; title: string; headingLevel?: 4 | 5 }) {
+  const [mode, setMode] = useViewMode()
+  const source = useMemo<GraphSource>(
+    () => ({ data: graph ?? undefined, isPending: false, isError: false, error: null, refetch: () => undefined }),
+    [graph],
+  )
+  const Heading = headingLevel === 5 ? 'h5' : 'h4'
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Heading className="label text-muted-foreground">Graph</Heading>
+        <ViewToggle mode={mode} onChange={setMode} />
+      </div>
+      {graph ? (
+        <GraphBody query={source} runData={null} mode={mode} pickable={false} title={`${title} graph`} />
+      ) : (
+        <p className="text-sm text-muted-foreground">The graph shows once the pipeline compiles.</p>
+      )}
     </div>
   )
 }

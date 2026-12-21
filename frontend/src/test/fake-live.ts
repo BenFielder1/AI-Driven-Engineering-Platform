@@ -6,6 +6,7 @@ import type {
   BuildCheckUpdatedMessage,
   LiveConnection,
   LiveConnectionFactory,
+  PackUpdatedMessage,
   ProjectEventMessage,
 } from '../features/live/live-connection'
 
@@ -21,6 +22,7 @@ export class FakeLiveConnection implements LiveConnection {
   private eventHandlers: Handler<[ProjectEventMessage]>[] = []
   private buildCheckHandlers: Handler<[BuildCheckUpdatedMessage]>[] = []
   private pipelineHandlers: Handler<[PipelineLiveEvent]>[] = []
+  private packHandlers: Handler<[PackUpdatedMessage]>[] = []
   private reconnectingHandlers: Handler[] = []
   private reconnectedHandlers: Handler[] = []
   private closeHandlers: Handler[] = []
@@ -50,6 +52,10 @@ export class FakeLiveConnection implements LiveConnection {
 
   onPipelineEvent(handler: Handler<[PipelineLiveEvent]>) {
     this.pipelineHandlers.push(handler)
+  }
+
+  onPackUpdated(handler: Handler<[PackUpdatedMessage]>) {
+    this.packHandlers.push(handler)
   }
 
   onReconnecting(handler: Handler) {
@@ -90,6 +96,15 @@ export class FakeLiveConnection implements LiveConnection {
     act(() => {
       for (const h of this.pipelineHandlers) {
         h(event)
+      }
+    })
+  }
+
+  /** FR-626: the hub's `packUpdated` message. */
+  emitPackUpdated(message: PackUpdatedMessage) {
+    act(() => {
+      for (const h of this.packHandlers) {
+        h(message)
       }
     })
   }

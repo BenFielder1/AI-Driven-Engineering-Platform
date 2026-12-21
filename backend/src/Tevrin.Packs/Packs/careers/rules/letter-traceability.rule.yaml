@@ -1,0 +1,90 @@
+# FR-386, 0.9.0 §4.81 L1–L4 (1.1.0 FR-621: converted from careers.letter-traceability, which aliases it): validates the
+# cover_letter (the stage output) against the run's job and pinned master_cv (m), before the fact-checker. A source is a
+# master CV id or job:<requirement id>. L1: as T5, every number in a paragraph citing master CV sources is among those
+# sources' numbers (quoted as written). L2: every source exists. L3 (D-0.9.0-14): the letter names job.company (whole
+# words, ignoring case), and no sentence names another master CV role employer directly after "join", "joining",
+# "apply to", "applying to", "role at", "position at", "opportunity at" or "team at" (whitespace between words collapsed;
+# a sentence ends at . ! or ? and whitespace, or a line break). L4: 150–450 words over the greeting, paragraphs and
+# sign-off. The master CV's items are listed as in cv-traceability.
+key: letter-traceability
+type: check
+title: The cover letter traces to the master CV and the job
+inputs:
+  letter: output
+  job: { artifact: job, optional: true }
+  m: { artifact: master_cv, optional: true }
+  job_error: { parse_error: job }
+  m_error: { parse_error: master_cv }
+checks:
+  - kind: require
+    that: letter != null
+    message: "careers.letter-traceability: there is no cover_letter to check."
+  - kind: require
+    when: letter != null
+    that: job != null && m != null
+    message: "careers.letter-traceability: the run has no {job == null ? \"job\" : \"master_cv\"}."
+  - kind: require
+    when: letter != null && job != null && m != null
+    that: job_error == null && m_error == null
+    message: "careers.letter-traceability: {job_error != null ? job_error : m_error}"
+  - kind: require
+    when: letter != null
+    that: 'starts_with(to_text(letter), "{") && to_text(letter) != letter'
+    message: "careers.letter-traceability: cover_letter is not a JSON object."
+  - id: L1
+    kind: numbers_grounded
+    when: 'job!=null&&m!=null&&job_error==null&&m_error==null&&starts_with(to_text(letter),"{")&&to_text(letter)!=letter'
+    over: 'first([group_by(((m.summary==null?[]:m.summary).map(s,{"id":s.id,"q":join([s.text]),"n":[s.text]})+flatten((m.roles==null?[]:m.roles).map(r,[{"id":r.id,"q":join([r.title,r.employer],", "),"n":[r.title,r.employer,r.start,r.end]}]+(r.achievements==null?[]:r.achievements).map(a,{"id":a.id,"k":"a","r":r.id,"t":a.skills,"q":join([a.text]),"n":[a.text]+(a.metrics==null?[]:a.metrics).map(x,to_text(x))})))+(m.education==null?[]:m.education).map(e,{"id":e.id,"q":join([e.qualification,e.institution],", "),"n":[e.qualification,e.institution,e.start,e.end]})+(m.certifications==null?[]:m.certifications).map(c,{"id":c.id,"q":join([c.name]+(trim(c.issuer)==""?[]:[c.issuer]),", "),"n":[c.name,c.issuer,c.date]})+(m.projects==null?[]:m.projects).map(p,{"id":p.id,"q":join([p.name]+(trim(p.description)==""?[]:[p.description]),": "),"n":[p.name,p.description]})+(m.skills==null?[]:m.skills).map(s,{"id":s.id,"k":"s","q":join([s.name]),"n":[s.name,s.years==null?null:to_text(s.years)]})).filter(x,to_text(x.id)==x.id&&trim(x.id)!=""),"id")].map(it,(range(size(letter.paragraphs)).map(i,{"p":"paragraphs["+to_text(i)+"]","l":letter.paragraphs[i]})).map(x,first([distinct((x.l.sources==null?[]:x.l.sources).filter(s,to_text(s)==s)).map(s,(has(it,s)?it[s][0]:null)).filter(y,y!=null)].map(c,{"p":x.p,"t":join([x.l.text]),"c":c,"n":flatten(c.map(y,y.n.filter(v,to_text(v)==v))),"q":join(c.map(y,y.id+": \""+y.q+"\""),", ")})))))'
+    as: l
+    where: size(l.c) > 0
+    text: l.t
+    sources: l.n
+    as_written: true
+    message: "{l.p} states \"{value}\", which isn't in its sources ({l.q})"
+  - id: L2
+    kind: each
+    when: 'job!=null&&m!=null&&job_error==null&&m_error==null&&starts_with(to_text(letter),"{")&&to_text(letter)!=letter'
+    over: 'first([{"reqs":(job.requirements==null?[]:job.requirements).map(r,to_text(r.id)==r.id&&trim(r.id)!=""?r.id:""),"ids":group_by(((m.summary==null?[]:m.summary).map(s,{"id":s.id,"q":join([s.text]),"n":[s.text]})+flatten((m.roles==null?[]:m.roles).map(r,[{"id":r.id,"q":join([r.title,r.employer],", "),"n":[r.title,r.employer,r.start,r.end]}]+(r.achievements==null?[]:r.achievements).map(a,{"id":a.id,"k":"a","r":r.id,"t":a.skills,"q":join([a.text]),"n":[a.text]+(a.metrics==null?[]:a.metrics).map(x,to_text(x))})))+(m.education==null?[]:m.education).map(e,{"id":e.id,"q":join([e.qualification,e.institution],", "),"n":[e.qualification,e.institution,e.start,e.end]})+(m.certifications==null?[]:m.certifications).map(c,{"id":c.id,"q":join([c.name]+(trim(c.issuer)==""?[]:[c.issuer]),", "),"n":[c.name,c.issuer,c.date]})+(m.projects==null?[]:m.projects).map(p,{"id":p.id,"q":join([p.name]+(trim(p.description)==""?[]:[p.description]),": "),"n":[p.name,p.description]})+(m.skills==null?[]:m.skills).map(s,{"id":s.id,"k":"s","q":join([s.name]),"n":[s.name,s.years==null?null:to_text(s.years)]})).filter(x,to_text(x.id)==x.id&&trim(x.id)!=""),"id")}].map(k,flatten(range(size(letter.paragraphs)).map(i,{"p":"paragraphs["+to_text(i)+"]","l":letter.paragraphs[i]}).map(x,(x.l.sources==null?[]:x.l.sources).filter(s,to_text(s)==s).map(s,starts_with(s,"job:")?(first([split(s,"job:")].map(ps,join(range(size(ps)-1).map(n,ps[n+1]),"job:"))) in k.reqs?null:x.p+" cites \""+s+"\", which isn''t a requirement of the job"):(has(k.ids,s)?null:x.p+" cites \""+s+"\", which isn''t in the master CV")).filter(e,e!=null)))))'
+    as: e
+    that: "false"
+    message: "{e}"
+  - id: L3
+    kind: require
+    when: 'job!=null&&m!=null&&job_error==null&&m_error==null&&starts_with(to_text(letter),"{")&&to_text(letter)!=letter&&(to_text(job.company)==job.company?trim(job.company):"")!=""'
+    that: 'contains_phrase(join(([letter.greeting]+(letter.paragraphs==null?[]:letter.paragraphs).map(p,p.text)+[letter.signOff]).map(t,to_text(t)==t?t:""),"\n"),(to_text(job.company)==job.company?trim(job.company):""))'
+    message: 'the letter never names {(to_text(job.company)==job.company?trim(job.company):"")}'
+  # L3 again, per sentence and employer (a check id is used once in a rule, so the message carries it).
+  - kind: each
+    when: 'job!=null&&m!=null&&job_error==null&&m_error==null&&starts_with(to_text(letter),"{")&&to_text(letter)!=letter'
+    over: 'first([first([(m.roles==null?[]:m.roles).filter(r,to_text(r.id)==r.id&&trim(r.id)!="").map(r,join([r.employer])).map(e,trim(e)).filter(e,e!=""&&!equals_ignore_case(e,(to_text(job.company)==job.company?trim(job.company):"")))].map(es,range(size(es)).filter(i,!range(i).exists(j,equals_ignore_case(es[j],es[i]))).map(i,es[i])))].map(others,flatten(([{"p":"greeting","t":letter.greeting}]+range(size(letter.paragraphs)).map(i,{"p":"paragraphs["+to_text(i)+"]","t":letter.paragraphs[i].text})+[{"p":"signOff","t":letter.signOff}]).map(x,flatten(first([split(join(split(join([x.t]),"\t")," "),"\n")].map(s0,first([flatten(s0.map(a,first([split(a,". ")].map(ps,range(size(ps)).map(n,n<size(ps)-1?ps[n]+".":ps[n])))))].map(s1,first([flatten(s1.map(a,first([split(a,"! ")].map(ps,range(size(ps)).map(n,n<size(ps)-1?ps[n]+"!":ps[n])))))].map(s2,flatten(s2.map(a,first([split(a,"? ")].map(ps,range(size(ps)).map(n,n<size(ps)-1?ps[n]+"?":ps[n]))))))))))).map(s,trim(s)).filter(s,s!="").map(s,others.filter(e,["join","joining","apply to","applying to","role at","position at","opportunity at","team at"].exists(ph,contains_phrase(normalise(s),normalise(ph+" "+e)))).map(e,x.p+" names "+e+" as the company being applied to (\""+s+"\")")))))))'
+    as: e
+    that: "false"
+    message: "L3: {e}"
+  - id: L4
+    kind: require
+    when: 'job!=null&&m!=null&&job_error==null&&m_error==null&&starts_with(to_text(letter),"{")&&to_text(letter)!=letter'
+    that: 'words(join(([letter.greeting]+(letter.paragraphs==null?[]:letter.paragraphs).map(p,p.text)+[letter.signOff]).map(t,to_text(t)==t?t:""),"\n")) >= 150 && words(join(([letter.greeting]+(letter.paragraphs==null?[]:letter.paragraphs).map(p,p.text)+[letter.signOff]).map(t,to_text(t)==t?t:""),"\n")) <= 450'
+    message: 'the letter has {words(join(([letter.greeting]+(letter.paragraphs==null?[]:letter.paragraphs).map(p,p.text)+[letter.signOff]).map(t,to_text(t)==t?t:""),"\n"))} words (150–450)'
+examples:
+  - name: L2 and L4
+    inputs:
+      letter: { greeting: "Dear Initech,", paragraphs: [ { text: "I would like to apply to Initech.", sources: ["job:r9", ghost, "job:r1"] } ], signOff: "Thanks," }
+      job: { company: Initech, requirements: [ { id: r1 } ] }
+      m: { roles: [ { id: acme, employer: Acme Ltd } ] }
+      job_error: null
+      m_error: null
+    findings:
+      - "L2: paragraphs[0] cites \"job:r9\", which isn't a requirement of the job"
+      - "L2: paragraphs[0] cites \"ghost\", which isn't in the master CV"
+      - "L4: the letter has 10 words (150–450)"
+  - name: another employer named as the company being applied to (D-0.9.0-14)
+    inputs:
+      letter: { greeting: "Dear hiring team,", paragraphs: [ { text: "Hello. I'm excited to JOIN acme ltd! At Acme Ltd I led.", sources: [] } ], signOff: "Thanks," }
+      job: { company: Initech, requirements: [] }
+      m: { roles: [ { id: acme, employer: Acme Ltd } ] }
+      job_error: null
+      m_error: null
+    findings:
+      - "L3: the letter never names Initech"
+      - "L3: paragraphs[0] names Acme Ltd as the company being applied to (\"I'm excited to JOIN acme ltd!\")"
+      - "L4: the letter has 16 words (150–450)"

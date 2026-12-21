@@ -39,7 +39,7 @@ public static class CareersArtifacts
     /// <summary><c>job-digest</c>: the written digest (Markdown).</summary>
     public const string Digest = "digest";
 
-    /// <summary>The JSON artifacts, each with a schema in <c>Schemas/</c>.</summary>
+    /// <summary>The JSON artifacts, each with a schema in <c>artifacts/</c>.</summary>
     public static IReadOnlyList<string> Json { get; } =
     [
         MasterCv, CandidateContact, SearchProfile, JobPosting, Submission, Job, FitAssessment, Fit, TailoredCv, CoverLetter,

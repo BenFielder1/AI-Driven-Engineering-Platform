@@ -132,6 +132,7 @@ public sealed partial class EngineRunDriver
         var completedAt = run.CompletedAt ?? execution.EnteredAt;
         var request = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler, stage.Id)
         {
+            PackVersionId = run.PackVersionId, // FR-464, FR-624: the version's definition and rules
             // FR-395: the run's current declared scores, so a repeating check can skip metrics it has recorded.
             Facts = await WithOutcomesFactAsync(
                 run,

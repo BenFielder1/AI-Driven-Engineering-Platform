@@ -107,6 +107,7 @@ public static partial class ErrorCodes
         [AvatarInvalid] = 400, // FR-589
         [ProviderNotConfigured] = 409, // FR-497: an app run's start without a usable LLM binding (a job failure elsewhere); FR-610 run starts
         [ModelUnavailable] = 409, // FR-610
+        [PackNotPublishable] = 409, // FR-625
     };
 
     /// <summary>Every code that an endpoint can return, with its HTTP status (SPEC §6).</summary>

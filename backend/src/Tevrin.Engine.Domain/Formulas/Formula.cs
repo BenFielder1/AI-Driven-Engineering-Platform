@@ -81,14 +81,18 @@ public static class Formula
 
     /// <summary>Evaluates a parsed formula on a <paramref name="budget"/> shared by every formula of one rule evaluation
     /// (FR-521, §4.120); <see cref="FormulaResult.Steps"/> is the budget's total so far.</summary>
-    internal static FormulaResult Evaluate(FormulaExpression expression, IReadOnlyDictionary<string, FormulaValue> inputs, EvaluationBudget budget)
+    /// <remarks>
+    /// FR-618: <paramref name="maxResultBytes"/> raises the result bound for a value that is only read, never stored (a
+    /// template's <c>each</c> list, held to the per-value bound instead).</remarks>
+    internal static FormulaResult Evaluate(
+        FormulaExpression expression, IReadOnlyDictionary<string, FormulaValue> inputs, EvaluationBudget budget, int maxResultBytes = FormulaLimits.MaxResultBytes)
     {
         try
         {
             var value = FormulaEvaluator.Evaluate(expression.Root, inputs, budget);
-            if (value.ToJsonBytes(FormulaLimits.MaxResultBytes) is null)
+            if (value.ToJsonBytes(maxResultBytes) is null)
             {
-                return new FormulaResult(null, new FormulaError(FormulaErrorCodes.Limit, $"the result is larger than {FormulaLimits.MaxResultBytes / 1024} KB as JSON"), budget.Steps);
+                return new FormulaResult(null, new FormulaError(FormulaErrorCodes.Limit, $"the result is larger than {maxResultBytes / 1024} KB as JSON"), budget.Steps);
             }
 
             return new FormulaResult(value, null, budget.Steps);

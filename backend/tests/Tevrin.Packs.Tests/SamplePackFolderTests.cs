@@ -33,7 +33,7 @@ public class SamplePackFolderTests
         Assert.Equal(RunControl.Engine, registry.RunControlOf("sample"));
         var registration = Assert.Single(registry.Packs);
         Assert.Equal(["sample.writer"], registration.Prompts.Keys);
-        Assert.Equal(PackFolderTests.FolderFiles(TestAssembly, "sample"), ["Definitions/sample.pipeline.yaml", "Prompts/sample.writer.md"]);
+        Assert.Equal(PackFolderTests.FolderFiles(TestAssembly, "sample"), ["agents/writer.md", "pipelines/sample.pipeline.yaml"]);
     }
 
     [Fact]

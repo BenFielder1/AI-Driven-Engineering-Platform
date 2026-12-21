@@ -71,7 +71,7 @@ public static partial class PipelineDefinitionLoader
         private static readonly string[] StageKeys =
         [
             "id", "title", "status", "agent", "handler", "inputs", "output", "requires", "validate", "on_invalid", "gate",
-            "on_success", "on_reject", "loop", "enqueue_on_enter", "agents", "handlers", "compute", "fetch",
+            "on_success", "on_reject", "loop", "enqueue_on_enter", "agents", "handlers", "compute", "fetch", "render",
 
             // FR-343–FR-349 (0.8.0): the flow constructs.
             "parallel", "veto", "on_veto", "fan_out", "aggregate", "routes", "variants", "feedback", "writes_feedback",
@@ -297,7 +297,7 @@ public static partial class PipelineDefinitionLoader
                 return null;
             }
 
-            var obj = Object(map.Map, map.Path, ["over", "agent", "handler", "compute", "fetch", "max_parallel", "max_items", "on_item_failure", "max_failed"]);
+            var obj = Object(map.Map, map.Path, ["over", "agent", "handler", "compute", "fetch", "render", "max_parallel", "max_items", "on_item_failure", "max_failed"]);
             var maxFailed = MapFailureLimit.Default;
             if (obj.OptionalString("max_failed") is { } text)
             {
@@ -330,7 +330,7 @@ public static partial class PipelineDefinitionLoader
                 return null;
             }
 
-            var obj = Object(reduce.Map, reduce.Path, ["agent", "handler", "compute", "fetch"]);
+            var obj = Object(reduce.Map, reduce.Path, ["agent", "handler", "compute", "fetch", "render"]);
             var handler = HandlerOrRule(obj);
             return new ReduceDefinition(obj.OptionalString("agent"), handler.Name) { HandlerInputs = handler.Inputs };
         }

@@ -37,6 +37,13 @@ public abstract record InputData
 
     /// <summary>The validator agents' warnings.</summary>
     public sealed record Warnings(IReadOnlyList<ValidatorWarning> List) : InputData;
+
+    /// <summary>FR-619: why an artifact's current version can't be read as a JSON object, or <c>null</c>.</summary>
+    public sealed record ParseFailure(string? Message) : InputData;
+
+    /// <summary>FR-620: a data source input, filled in by the computation's stage after the source runs (<c>null</c>
+    /// until then).</summary>
+    public sealed record Pending : InputData;
 }
 
 /// <summary>FR-350: one <c>warning</c> finding a validator agent stored (<c>{ agent, path?, claim?, reason, severity }</c>).</summary>
@@ -133,6 +140,35 @@ public static class DeclaredInputValues
         return Result.Success(document.RootElement.Clone());
     }
 
+    /// <summary>
+    /// FR-619 (1.1.0, §4.130): why <paramref name="content"/> (artifact <paramref name="artifact"/>'s current version) can't
+    /// be read as a JSON object, as the packs' readers say it: <c>"&lt;artifact&gt; is empty."</c>, <c>"&lt;artifact&gt; is not
+    /// valid JSON: …"</c> or <c>"&lt;artifact&gt; is not a JSON object."</c>; <c>null</c> when it can be, or there's no version.
+    /// </summary>
+    public static string? ParseProblem(string artifact, string? content)
+    {
+        ArgumentNullException.ThrowIfNull(artifact);
+        if (content is null)
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return $"{artifact} is empty.";
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            return document.RootElement.ValueKind == JsonValueKind.Object ? null : $"{artifact} is not a JSON object.";
+        }
+        catch (JsonException e)
+        {
+            return $"{artifact} is not valid JSON: {e.Message}";
+        }
+    }
+
     /// <summary>A UTC ISO time (<see cref="TimeFormat"/>).</summary>
     public static string Time(DateTimeOffset at) => at.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture);
 
@@ -182,6 +218,17 @@ public static class DeclaredInputValues
             case InputData.Clock clock:
                 writer.WriteStringValue(Time(clock.Now));
                 break;
+            case InputData.ParseFailure failure:
+                if (failure.Message is null)
+                {
+                    writer.WriteNullValue();
+                }
+                else
+                {
+                    writer.WriteStringValue(failure.Message);
+                }
+
+                break;
             case InputData.Warnings warnings:
                 writer.WriteStartArray();
                 foreach (var warning in warnings.List)
@@ -202,7 +249,8 @@ public static class DeclaredInputValues
         }
     }
 
-    /// <summary>§4.120: <c>{ label, content, outcomes? }</c> per item (<c>outcomes</c> only for a <c>with_outcomes</c> list).</summary>
+    /// <summary>§4.120: <c>{ label, content, runId?, startedAt?, completedAt?, status?, outcomes? }</c> per item (the run's
+    /// fields for a <c>from_runs</c> list, FR-619; <c>outcomes</c> only for a <c>with_outcomes</c> list).</summary>
     private static void WriteItems(Utf8JsonWriter writer, InputData.Entries items)
     {
         writer.WriteStartArray();
@@ -212,6 +260,23 @@ public static class DeclaredInputValues
             writer.WriteString("label", item.Label);
             writer.WritePropertyName("content");
             WriteContent(writer, item.Content, items.Format);
+            if (item.Run is { } run)
+            {
+                // FR-619: the run the item came from.
+                writer.WriteString("runId", run.RunId);
+                writer.WriteString("startedAt", Time(run.StartedAt));
+                if (run.CompletedAt is { } completed)
+                {
+                    writer.WriteString("completedAt", Time(completed));
+                }
+                else
+                {
+                    writer.WriteNull("completedAt");
+                }
+
+                writer.WriteString("status", run.Status);
+            }
+
             if (item.Outcomes is { } outcomes)
             {
                 writer.WriteStartArray("outcomes");

@@ -9,8 +9,8 @@ namespace Tevrin.Packs.Tests;
 /// <summary>
 /// FR-580 (1.1.0): every pack folder of <c>Tevrin.Packs</c> (<c>Packs/&lt;pack id&gt;/</c>) is loaded and checked the same
 /// way, so a new pack folder is covered with no new test code: its definitions load and pass the §4.49 validator, its
-/// schemas are JSON, every rule file loads and passes its own examples (FR-513), and every file in the folder is
-/// registered. FR-579: <see cref="OfficialPacks.AddOfficialPacks"/> registers every folder, in the order 1.0.0 did.
+/// schemas are JSON, every rule file loads and passes its own examples (FR-513), and every file in the folder (FR-623:
+/// the 1.0.0 import format) is registered. FR-579: <see cref="OfficialPacks.AddOfficialPacks"/> registers every folder, in the order 1.0.0 did.
 /// </summary>
 public class PackFolderTests
 {
@@ -19,7 +19,7 @@ public class PackFolderTests
 
     private static readonly string[] ResourceKinds =
     [
-        EmbeddedPack.DefinitionsFolder, EmbeddedPack.SchemasFolder, EmbeddedPack.PromptsFolder, EmbeddedPack.RulesFolder,
+        EmbeddedPack.PipelinesFolder, EmbeddedPack.ArtifactsFolder, EmbeddedPack.AgentsFolder, EmbeddedPack.RulesFolder,
     ];
 
     private static EmbeddedPack PackOf(string id) => OfficialPacks.Discover().Single(p => p.Id == id);
@@ -76,9 +76,10 @@ public class PackFolderTests
     public void FR579_every_file_in_the_folder_is_registered_and_nothing_else(string id)
     {
         var registration = Registration(id);
-        var registered = registration.Definitions.Select(d => EmbeddedPack.DefinitionsFolder + d.Name)
-            .Concat(registration.Schemas.Keys.Select(s => EmbeddedPack.SchemasFolder + s))
-            .Concat(registration.Prompts.Keys.Select(p => EmbeddedPack.PromptsFolder + p + EmbeddedPack.PromptExtension))
+        // FR-623: a prompt template <pack>.<key> is the agent file agents/<key>.md.
+        var registered = registration.Definitions.Select(d => EmbeddedPack.PipelinesFolder + d.Name)
+            .Concat(registration.Schemas.Keys.Select(s => EmbeddedPack.ArtifactsFolder + s))
+            .Concat(registration.Prompts.Keys.Select(p => EmbeddedPack.AgentsFolder + p[(id.Length + 1)..] + EmbeddedPack.AgentExtension))
             .Concat(registration.Rules.Select(r => EmbeddedPack.RulesFolder + r.Name))
             .Order(StringComparer.Ordinal);
 
@@ -114,7 +115,8 @@ public class PackFolderTests
         });
     }
 
-    /// <summary>The files in pack <paramref name="id"/>'s folder of <paramref name="assembly"/>, relative to the folder.</summary>
+    /// <summary>The component files in pack <paramref name="id"/>'s folder of <paramref name="assembly"/>, relative to the
+    /// folder (FR-623: every path but the manifest).</summary>
     internal static IEnumerable<string> FolderFiles(System.Reflection.Assembly assembly, string id)
     {
         var prefix = EmbeddedPack.FolderOf(id);

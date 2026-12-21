@@ -1,14 +1,9 @@
 namespace Tevrin.Packs.Studio;
 
 /// <summary>
-/// FR-518 (1.0.0, §4.121): the studio rules, embedded as <c>Rules/&lt;key&gt;.rule.yaml</c>, and FR-519's aliases from each
-/// 0.9.0 guard name they replaced. A run pinned to the 0.9.0 <c>content-studio</c> definition runs these rules where it names
-/// the old names. Stay compiled: <c>studio.repeat-topic</c> (its V1 finding names the earlier run's id, which a
-/// <c>from_runs</c> item doesn't carry, and its window counts back from this run's start and leaves out vetoed runs, which
-/// <c>from_runs</c> doesn't); <c>studio.research-grounding</c> (R1–R4 come fact by fact and R3 quotes numbers as written,
-/// which needs <c>numbers_grounded</c>, a check of its own, so the order can't be kept); <c>studio.script-traceability</c>
-/// (S1–S6 come line by line, so one formula builds them, and a long script within the schema's range runs out of the
-/// 100,000-step budget); and <c>studio.render</c> (§4.121).
+/// FR-518 (1.0.0, §4.121) and FR-621 (1.1.0, §4.130): the studio rules, embedded as <c>rules/&lt;key&gt;.rule.yaml</c>, and
+/// FR-519's and FR-627's aliases from each 0.9.0 or 1.0.0 guard or handler name they replaced. A run pinned to an earlier
+/// <c>content-studio</c> definition runs these rules where it names the old names.
 /// </summary>
 public static class StudioRules
 {
@@ -16,12 +11,32 @@ public static class StudioRules
     /// <see cref="StudioGuardNames.BriefLimits"/>).</summary>
     public const string BriefLimits = "brief-limits";
 
-    /// <summary>The rule keys, in registration order.</summary>
-    public static IReadOnlyList<string> All { get; } = [BriefLimits];
+    /// <summary>FR-401, §4.89 V1: the repeat veto on <c>scout</c> (was <see cref="StudioGuardNames.RepeatTopic"/>).</summary>
+    public const string RepeatTopic = "repeat-topic";
 
-    /// <summary>FR-519: each converted 0.9.0 name and the rule that replaced it.</summary>
+    /// <summary>FR-401, §4.89 R1–R4: validates <c>research_notes</c> (was <see cref="StudioGuardNames.ResearchGrounding"/>).</summary>
+    public const string ResearchGrounding = "research-grounding";
+
+    /// <summary>FR-402, §4.90 S1–S6: validates <c>script</c> (was <see cref="StudioGuardNames.ScriptTraceability"/>).</summary>
+    public const string ScriptTraceability = "script-traceability";
+
+    /// <summary>FR-404, §4.91 P1–P3: validates each <c>package</c> variant (was <see cref="StudioGuardNames.PackageRules"/>).</summary>
+    public const string PackageRules = "package-rules";
+
+    /// <summary>FR-405, §4.92: the production pack template (was <see cref="StudioHandlerNames.Render"/>).</summary>
+    public const string Render = "render";
+
+    /// <summary>The rule keys, in registration order.</summary>
+    public static IReadOnlyList<string> All { get; } = [BriefLimits, RepeatTopic, ResearchGrounding, ScriptTraceability, PackageRules, Render];
+
+    /// <summary>FR-519, FR-627: each converted earlier name and the rule that replaced it.</summary>
     public static IReadOnlyDictionary<string, string> Aliases { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [StudioGuardNames.BriefLimits] = BriefLimits,
+        [StudioGuardNames.RepeatTopic] = RepeatTopic,
+        [StudioGuardNames.ResearchGrounding] = ResearchGrounding,
+        [StudioGuardNames.ScriptTraceability] = ScriptTraceability,
+        [StudioGuardNames.PackageRules] = PackageRules,
+        [StudioHandlerNames.Render] = Render,
     };
 }

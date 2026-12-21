@@ -9,12 +9,15 @@ import { buttonClasses } from '../../../components/ui/button-classes'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { ErrorState } from '../../../components/ui/states'
 import { Section } from '../../../engine/pages/run-states'
-import { errorMessage } from '../../../lib/errors'
+import { errorMessage, messageFor } from '../../../lib/errors'
 import { Link } from '../../../lib/navigation'
 import { useDocumentTitle } from '../../../lib/use-document-title'
 import { engineRoutes, isUserPack, useEngineProject } from '../../engine-projects/project/engine-project-access'
 import { ListingDetailView } from '../../marketplace/listing-detail'
 import { Loading } from '../builder-common'
+import { useUserPack } from '../pack-api'
+import { packSources, usePackSummary } from '../pack-page/pack-page-api'
+import { PackSections } from '../pack-page/pack-sections'
 import { SecretProviderEditor } from '../tools/secret-provider-editor'
 import { usePackSecrets } from '../tools/tools-api'
 import { AccessSection } from './access-section'
@@ -138,6 +141,45 @@ function PackStateSection({ projectId, listing, title }: { projectId: string; li
 }
 
 /**
+ * FR-626: the publisher's preview of the listing, from the pack as it is now, with the same parts as its Pack page.
+ */
+function ListingPreview({ projectId }: { projectId: string }) {
+  const summary = usePackSummary(projectId)
+  let body
+  if (summary.isPending) {
+    body = <Loading label="Loading the preview…" />
+  } else if (summary.isError) {
+    body = <ErrorState error={summary.error} onRetry={() => void summary.refetch()} title="The preview couldn't load" />
+  } else {
+    body = <PackSections page={summary.data} level={4} prefix="Listing preview: " />
+  }
+  return (
+    <Section id="publish-listing-preview-title" title="Listing preview">
+      <p className="mb-3 text-sm text-muted-foreground">The pack as it is now, in the parts its listing and Pack page show.</p>
+      {body}
+    </Section>
+  )
+}
+
+/** FR-625, §7.1: a copy of an official pack can't be published, and the page says why. */
+function CopyNotPublishable() {
+  const { project } = useEngineProject()
+  return (
+    <EmptyState
+      variant="no_data"
+      headingLevel={2}
+      title="This copy can't be published"
+      description={`${messageFor('PACK_NOT_PUBLISHABLE')} It is your own copy of the official ${project.pack?.title ?? ''} pack: a copy can't be published, listed or exported. You can still run it and change it here.`}
+      action={
+        <Link to={engineRoutes.pack} params={{ id: project.id }} className={buttonClasses('secondary')}>
+          View the pack
+        </Link>
+      }
+    />
+  )
+}
+
+/**
  * /engine/:id/publish (FR-479–FR-482, FR-487, FR-488, FR-522, SPEC §7): a user pack's versions and the publish form, its
  * listing, the invite list, the apps with access (Owners: block, unblock), who provides each secret, withdraw or restore, and a preview of what the listing shows. Everyone in the
  * project reads it; only Owners act (SPEC §2). States: not published yet, listed, unlisted, withdrawn.
@@ -146,16 +188,22 @@ export function PublishPage() {
   const { project, access } = useEngineProject()
   useDocumentTitle(`Publish · ${project.name}`)
   const userPack = isUserPack(project)
-  const listing = usePackListing(project.id, userPack)
+  const pack = useUserPack(project.id)
+  // FR-625: the listing is read only once the pack is known not to be a copy (a copy has none; the page says why).
+  const copy = pack.data?.source === packSources.copy
+  const listing = usePackListing(project.id, userPack && pack.isSuccess && !copy)
   const owner = canPublish(access)
 
+  if (userPack && copy) {
+    return <CopyNotPublishable />
+  }
   if (!userPack) {
     return (
       <EmptyState
         variant="no_data"
         headingLevel={2}
         title="Official packs are published by Tevrin"
-        description="This project runs an official pack. It is already in the marketplace; its pipelines are on its Pack page."
+        description="This project follows an official pack, which is already in the marketplace. If you change it here, your copy can't be published either: copies stay in this project."
         action={
           <Link to={engineRoutes.pack} params={{ id: project.id }} className={buttonClasses('secondary')}>
             View the pack
@@ -167,7 +215,9 @@ export function PublishPage() {
 
   const title = project.pack?.title ?? project.name
   let body
-  if (listing.isPending) {
+  if (pack.isError) {
+    body = <ErrorState error={pack.error} onRetry={() => void pack.refetch()} title="The pack couldn't load" />
+  } else if (listing.isPending) {
     body = <Loading label="Loading the listing…" />
   } else if (listing.isError) {
     body = <ErrorState error={listing.error} onRetry={() => void listing.refetch()} title="The listing couldn't load" />
@@ -206,6 +256,7 @@ export function PublishPage() {
             <ListingDetailView detail={data.detail} level={4} />
           </Section>
         )}
+        <ListingPreview projectId={project.id} />
       </>
     )
   }

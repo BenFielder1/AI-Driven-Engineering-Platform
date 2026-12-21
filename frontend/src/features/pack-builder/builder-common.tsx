@@ -10,9 +10,10 @@ import { isApiError } from '../../lib/errors'
 import { isWriter } from '../../lib/permissions'
 import { Link } from '../../lib/navigation'
 import { useDocumentTitle } from '../../lib/use-document-title'
-import { engineRoutes, isUserPack, useEngineProject } from '../engine-projects/project/engine-project-access'
+import { engineRoutes, isOfficialPack, useEngineProject } from '../engine-projects/project/engine-project-access'
 import { ImportDialog } from './import-dialog'
-import { usePackComponents } from './pack-api'
+import { usePackComponents, useUserPack } from './pack-api'
+import { packSources } from './pack-page/pack-page-api'
 
 /** SPEC §2, FR-452: Contributors and Owners edit the pack; a Viewer reads it (every builder page is read-only). */
 export const canEditPack = (access: PipelineAccess) => isWriter(access.role)
@@ -128,22 +129,49 @@ export function BuilderHeading({ id, title, actions }: { id: string; title: stri
 }
 
 /**
- * A builder page (FR-453–FR-459): only for a project with its own user pack (an official pack has no builder pages,
- * FR-451), with the document title and, for a Viewer, the read-only note.
+ * FR-624, §7.1, §7.4: where the builder's edits go. Following an official pack, the first saved change makes the
+ * project's own copy; on a copy, the original doesn't change. Nothing for a pack of the project's own.
+ */
+export function CopyNotice() {
+  const { project, access } = useEngineProject()
+  const pack = useUserPack(project.id)
+  const title = project.pack?.title ?? 'the pack'
+  if (isOfficialPack(project)) {
+    return (
+      <Alert tone="info" role="status" title={`Following the official ${title} pack`}>
+        {canEditPack(access)
+          ? 'Your first saved change makes your own copy of it for this project. The original, and other projects that use it, don’t change.'
+          : 'This project runs the official pack as Tevrin updates it.'}
+      </Alert>
+    )
+  }
+  if (pack.data?.source === packSources.copy) {
+    return (
+      <Alert tone="info" role="status">
+        You&apos;re editing your own copy of {title}. The original doesn&apos;t change.
+      </Alert>
+    )
+  }
+  return null
+}
+
+/**
+ * A builder page (FR-453–FR-459): for any engine project with a pack, its own or (FR-624) an official pack it follows or
+ * its copy of one, with the document title, where the edits go and, for a Viewer, the read-only note.
  */
 export function BuilderPage({ id, title, actions, children }: { id: string; title: string; actions?: ReactNode; children: ReactNode }) {
   const { project, access } = useEngineProject()
   useDocumentTitle(`${title} · ${project.name}`)
-  if (!isUserPack(project)) {
+  if (!project.pack) {
     return (
       <EmptyState
         variant="no_data"
         headingLevel={2}
-        title="This pack isn't edited here"
-        description="An official pack is read-only. Its pipelines, artefact schemas and gates are on its Pack page."
+        title="This project has no pack"
+        description="There is nothing to edit here yet."
         action={
-          <Link to={engineRoutes.pack} params={{ id: project.id }} className={buttonClasses('secondary')}>
-            View the pack
+          <Link to={engineRoutes.overview} params={{ id: project.id }} className={buttonClasses('secondary')}>
+            Back to the overview
           </Link>
         }
       />
@@ -152,6 +180,7 @@ export function BuilderPage({ id, title, actions, children }: { id: string; titl
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
       <BuilderHeading id={id} title={title} actions={actions} />
+      <CopyNotice />
       {!canEditPack(access) && <ReadOnlyNotice />}
       {children}
     </section>

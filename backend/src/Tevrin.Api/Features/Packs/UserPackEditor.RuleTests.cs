@@ -2,7 +2,6 @@ using System.Text.Json;
 using Tevrin.Domain.Common;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Formulas;
-using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Rules;
 using Tevrin.Engine.Runtime.Rules;
 using Tevrin.Infrastructure.Persistence;
@@ -18,16 +17,17 @@ namespace Tevrin.Api.Features.Packs;
 /// address that isn't allowed is 400 <c>TOOL_CALL_BLOCKED</c>, a secret with no value or not confirmed for the host 409
 /// <c>SECRET_REQUIRED</c>; any other failure (<c>FETCH_NOT_FOUND</c>, <c>FETCH_UNAVAILABLE</c>, a formula error) is the
 /// result's one finding. A real test is held to the tool tester's rate (429 <c>RATE_LIMITED</c>) and audited
-/// (<c>PACK_RULE_TESTED</c>: rule, host, outcome; no inputs, responses or secret).
+/// (<c>PACK_RULE_TESTED</c>: rule, host, outcome; no inputs, responses or secret). FR-624: on a project copy, a data
+/// source kept unchanged from the official pack is tested with the operator's secrets, as its runs are.
 /// </summary>
 internal sealed partial class UserPackEditor
 {
-    private static PackRuleTestResultDto TestCompute(string key, ComputeRule rule, JsonElement inputs, RuleExample? example)
+    private static PackRuleTestResultDto TestCompute(string key, ComputeRule rule, JsonElement inputs, RuleExample? example, CancellationToken cancellationToken)
     {
         ComputeRuleResult result;
         try
         {
-            result = RuleValidation.Test(rule, inputs, CancellationToken.None);
+            result = RuleValidation.Test(rule, inputs, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -40,8 +40,32 @@ internal sealed partial class UserPackEditor
         return TestResult(findings, output, result.Trace, result.Error, result.Steps, example);
     }
 
+    /// <summary>FR-618: a template rule's test: its document as <c>output</c> (a JSON string), or its <c>RENDER_FAILED</c>
+    /// message as the one finding. Pure: nothing is sent, nothing is stored.</summary>
+    private static PackRuleTestResultDto TestRender(string key, RenderRule rule, JsonElement inputs, RuleExample? example, CancellationToken cancellationToken)
+    {
+        RenderRuleResult result;
+        try
+        {
+            result = RuleValidation.Test(rule, inputs, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var error = new FormulaError(FormulaErrorCodes.Eval, "The template couldn't be filled in.");
+            result = new RenderRuleResult(null, 0, []) { Error = error, Message = $"{key}: {ErrorCodes.RenderFailed}: {error.Message}" };
+        }
+
+        IReadOnlyList<string> findings = result.Completed ? [] : [result.Message!];
+        var output = result.Output is { } text ? JsonSerializer.SerializeToElement(text) : (JsonElement?)null;
+        var passed = example is null
+            ? findings.Count == 0
+            : findings.SequenceEqual(example.Findings, StringComparer.Ordinal) && RuleValidation.SameText(example.Output, result.Output);
+        return new PackRuleTestResultDto(
+            [], findings, output, UserPackRuleTrace.Of(result.Trace), ToDto(result.Error), result.LimitHit, result.Steps, example?.Findings, passed);
+    }
+
     private async Task<Result<PackRuleTestResultDto>> TestFetchAsync(
-        Guid projectId, Guid packId, string key, FetchRule rule, JsonElement inputs, RuleExample? example, CancellationToken cancellationToken)
+        Guid projectId, Guid packId, string key, FetchRule rule, JsonElement inputs, RuleExample? example, string? keptFrom, CancellationToken cancellationToken)
     {
         if (example is not null)
         {
@@ -55,7 +79,10 @@ internal sealed partial class UserPackEditor
             return Result.Failure<PackRuleTestResultDto>(new DomainError(ErrorCodes.RateLimited, "Too many attempts. Try again shortly."));
         }
 
-        var secrets = new DataSourceSecrets((names, token) => PackSecretValues.LoadAsync(db, protectors, packId, names, token), ConfirmHosts: true);
+        // FR-624: a copy's kept official data source is tested as it runs, with the operator's secrets for its official pack.
+        var secrets = keptFrom is null
+            ? new DataSourceSecrets((names, token) => PackSecretValues.LoadAsync(db, protectors, packId, names, token), ConfirmHosts: true)
+            : new DataSourceSecrets(officialSecrets.LookupFor(keptFrom), ConfirmHosts: false);
         DataSourceResult result;
         try
         {
@@ -73,7 +100,8 @@ internal sealed partial class UserPackEditor
             new
             {
                 rule = key,
-                host = rule.Base.Url is { } url ? PackSecretHosts.HostOf(url) : null,
+                host = rule.Hosts.Select(h => h.Host).FirstOrDefault(h => h is not null),
+                hosts = rule.Hosts.Select(h => h.Host).OfType<string>().ToList(),
                 outcome = result.Outcome.ToWire(),
                 errorCode = result.ErrorCode,
             },

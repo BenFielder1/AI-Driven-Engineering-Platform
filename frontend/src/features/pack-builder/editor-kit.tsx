@@ -7,7 +7,8 @@ import { buttonClasses } from '../../components/ui/button-classes'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { componentInUseMessage, errorMessage, isApiError, isStaleWrite, limitExceededMessage } from '../../lib/errors'
 import { Link, useNavigate } from '../../lib/navigation'
-import { useEngineProject } from '../engine-projects/project/engine-project-access'
+import type { Project } from '../projects/projects-api'
+import { isOfficialPack, useEngineProject } from '../engine-projects/project/engine-project-access'
 import { BuilderPage, canEditPack, ComponentLoadFailure, ConflictAlert, Loading, UnsavedCopy } from './builder-common'
 import {
   useCreateComponent,
@@ -19,6 +20,14 @@ import {
   type CreateBody,
   type UpdateBody,
 } from './pack-api'
+
+/**
+ * FR-624: after a write on a project that followed an official pack, say that it made the project's own copy (the
+ * write's answer is the component; the project refetches to point at the copy). `null` for any other project.
+ */
+export function copyMadeMessage(project: Project): string | null {
+  return isOfficialPack(project) ? `Tevrin made your own copy of ${project.pack?.title ?? 'the pack'} for this project. The original doesn't change.` : null
+}
 
 /** What an editor gets from its page: the loaded component (none when creating) and the FR-452 reload. */
 export interface EditorProps<K extends ComponentKind> {
@@ -128,6 +137,12 @@ export function useSaveComponent<K extends ComponentKind>({
       setOther([limitExceededMessage(error)])
       return
     }
+    // FR-624, D-1.1.0-39: a first save that would leave a copy that can't run; nothing was kept. Its problems follow.
+    if (isApiError(error, 'PACK_INVALID')) {
+      setErrors({})
+      setOther([errorMessage(error, 'packComponentSave'), ...error.details])
+      return
+    }
     const fields: Record<string, string> = {}
     const rest: string[] = []
     if (isApiError(error)) {
@@ -146,7 +161,7 @@ export function useSaveComponent<K extends ComponentKind>({
       }
     }
     setErrors(fields)
-    setOther(Object.keys(fields).length === 0 && rest.length === 0 ? [errorMessage(error)] : rest)
+    setOther(Object.keys(fields).length === 0 && rest.length === 0 ? [errorMessage(error, 'packComponentSave')] : rest)
   }
 
   const save = (clientErrors: Record<string, string>, body: { create: () => CreateBody<K>; update: () => UpdateBody<K> }) => {
@@ -156,17 +171,18 @@ export function useSaveComponent<K extends ComponentKind>({
     if (Object.keys(clientErrors).length > 0) {
       return
     }
+    const copied = copyMadeMessage(project)
     if (item) {
       update.mutate(body.update(), {
         onSuccess: (saved) => {
-          toast.success(`${saved.title} saved.`)
+          toast.success(`${saved.title} saved.`, copied ? { description: copied } : undefined)
         },
         onError: fail,
       })
     } else {
       create.mutate(body.create(), {
         onSuccess: (created) => {
-          toast.success(`${created.title} created.`)
+          toast.success(`${created.title} created.`, copied ? { description: copied } : undefined)
           void navigate({ to: itemTo, params: { id: project.id, key: created.key } })
         },
         onError: fail,
@@ -267,14 +283,15 @@ export function EditorActions<K extends ComponentKind>({
             setConfirming(false)
           }}
           onConfirm={() => {
+            const copied = copyMadeMessage(project)
             remove.mutate(item.version, {
               onSuccess: () => {
-                toast.success(`${item.title} deleted.`)
+                toast.success(`${item.title} deleted.`, copied ? { description: copied } : undefined)
                 void navigate({ to: listTo, params: { id: project.id } })
               },
               onError: (error) => {
                 setConfirming(false)
-                setFailure(componentInUseMessage(error, item.key) ?? errorMessage(error))
+                setFailure(componentInUseMessage(error, item.key) ?? errorMessage(error, 'packComponentSave'))
               },
             })
           }}

@@ -1,0 +1,115 @@
+# FR-384, 0.9.0 §4.80 T1–T7 (1.1.0 FR-621: converted from careers.cv-traceability, which aliases it): validates the CV
+# tailor's tailored_cv (the stage output) against the run's pinned master_cv (m). One finding per broken instance, T1–T7 in
+# order, then document order. T1: every summary sentence, bullet and skill has a source. T2: every source is a master CV
+# id. T3: each role's roleId is a master role, and its employer, title, start and end equal that role's. T4: a bullet's
+# existing sources are achievements of its own role, or skills. T5: every number in a summary sentence or bullet is among
+# the numbers of its existing sources' texts and metrics (quoted as written, FR-619). T6: each skill's name equals
+# (ignoring case, trimmed) a master skill name or a skill tag of a cited achievement. T7: each education entry and
+# certification cites one of its kind and equals it. A master CV id names its first item (an item with no id isn't one);
+# each formula lists the master CV's items as [{ id, k (a: achievement, s: skill), r (its role), t (its skill tags),
+# q (its quote), n (the texts its numbers come from) }].
+key: cv-traceability
+type: check
+title: The tailored CV traces to the master CV
+inputs:
+  cv: output
+  m: { artifact: master_cv, optional: true }
+  m_error: { parse_error: master_cv }
+checks:
+  - kind: require
+    that: cv != null
+    message: "careers.cv-traceability: there is no tailored_cv to check."
+  - kind: require
+    when: cv != null
+    that: m != null && m_error == null
+    message: "careers.cv-traceability: {m == null ? \"the run has no master_cv.\" : m_error}"
+  - kind: require
+    when: cv != null
+    that: 'starts_with(to_text(cv), "{") && to_text(cv) != cv'
+    message: "careers.cv-traceability: tailored_cv is not a JSON object."
+  - id: T1
+    kind: each
+    when: 'm!=null&&m_error==null&&starts_with(to_text(cv),"{")&&to_text(cv)!=cv'
+    over: '(range(size(cv.summary)).map(i,{"p":"summary["+to_text(i)+"]","l":cv.summary[i]})+flatten(range(size(cv.experience)).map(i,range(size(cv.experience[i].bullets)).map(j,{"p":"experience["+to_text(i)+"].bullets["+to_text(j)+"]","l":cv.experience[i].bullets[j]})))+range(size(cv.skills)).map(i,{"p":"skills["+to_text(i)+"]","l":cv.skills[i]}))'
+    as: x
+    that: 'size((x.l.sources==null?[]:x.l.sources).filter(s,to_text(s)==s)) > 0'
+    message: "{x.p} has no sources"
+  - id: T2
+    kind: each
+    when: 'm!=null&&m_error==null&&starts_with(to_text(cv),"{")&&to_text(cv)!=cv'
+    over: 'first([group_by(((m.summary==null?[]:m.summary).map(s,{"id":s.id,"q":join([s.text]),"n":[s.text]})+flatten((m.roles==null?[]:m.roles).map(r,[{"id":r.id,"q":join([r.title,r.employer],", "),"n":[r.title,r.employer,r.start,r.end]}]+(r.achievements==null?[]:r.achievements).map(a,{"id":a.id,"k":"a","r":r.id,"t":a.skills,"q":join([a.text]),"n":[a.text]+(a.metrics==null?[]:a.metrics).map(x,to_text(x))})))+(m.education==null?[]:m.education).map(e,{"id":e.id,"q":join([e.qualification,e.institution],", "),"n":[e.qualification,e.institution,e.start,e.end]})+(m.certifications==null?[]:m.certifications).map(c,{"id":c.id,"q":join([c.name]+(trim(c.issuer)==""?[]:[c.issuer]),", "),"n":[c.name,c.issuer,c.date]})+(m.projects==null?[]:m.projects).map(p,{"id":p.id,"q":join([p.name]+(trim(p.description)==""?[]:[p.description]),": "),"n":[p.name,p.description]})+(m.skills==null?[]:m.skills).map(s,{"id":s.id,"k":"s","q":join([s.name]),"n":[s.name,s.years==null?null:to_text(s.years)]})).filter(x,to_text(x.id)==x.id&&trim(x.id)!=""),"id")].map(ids,flatten((range(size(cv.summary)).map(i,{"p":"summary["+to_text(i)+"]","l":cv.summary[i]})+flatten(range(size(cv.experience)).map(i,range(size(cv.experience[i].bullets)).map(j,{"p":"experience["+to_text(i)+"].bullets["+to_text(j)+"]","l":cv.experience[i].bullets[j]})))+range(size(cv.education)).map(i,{"p":"education["+to_text(i)+"]","l":cv.education[i]})+range(size(cv.certifications)).map(i,{"p":"certifications["+to_text(i)+"]","l":cv.certifications[i]})+range(size(cv.skills)).map(i,{"p":"skills["+to_text(i)+"]","l":cv.skills[i]})).map(x,(x.l.sources==null?[]:x.l.sources).filter(s,to_text(s)==s).filter(s,!has(ids,s)).map(s,x.p+" cites \""+s+"\", which isn''t in the master CV")))))'
+    as: e
+    that: "false"
+    message: "{e}"
+  - id: T3
+    kind: each
+    when: 'm!=null&&m_error==null&&starts_with(to_text(cv),"{")&&to_text(cv)!=cv'
+    over: 'flatten(range(size(cv.experience)).map(i,first([{"p":"experience["+to_text(i)+"]","e":cv.experience[i],"src":first((m.roles==null?[]:m.roles).filter(r,to_text(r.id)==r.id&&trim(r.id)!=""&&r.id==cv.experience[i].roleId))}].map(x,first([x.src].map(src,src==null?[x.p+".roleId \""+join([x.e.roleId])+"\" isn''t a master CV role"]:["employer","title","start","end"].map(f,{"f":f,"a":trim(x.e[f]),"e":trim(src[f])}).filter(d,d.a!=d.e).map(d,x.p+"."+d.f+" "+(d.a==""?"is missing":"is \""+d.a+"\"")+" but "+"role "+src.id+"''s "+(d.e==""?"has none":"is \""+d.e+"\""))))))))'
+    as: e
+    that: "false"
+    message: "{e}"
+  - id: T4
+    kind: each
+    when: 'm!=null&&m_error==null&&starts_with(to_text(cv),"{")&&to_text(cv)!=cv'
+    over: 'first([group_by(((m.summary==null?[]:m.summary).map(s,{"id":s.id,"q":join([s.text]),"n":[s.text]})+flatten((m.roles==null?[]:m.roles).map(r,[{"id":r.id,"q":join([r.title,r.employer],", "),"n":[r.title,r.employer,r.start,r.end]}]+(r.achievements==null?[]:r.achievements).map(a,{"id":a.id,"k":"a","r":r.id,"t":a.skills,"q":join([a.text]),"n":[a.text]+(a.metrics==null?[]:a.metrics).map(x,to_text(x))})))+(m.education==null?[]:m.education).map(e,{"id":e.id,"q":join([e.qualification,e.institution],", "),"n":[e.qualification,e.institution,e.start,e.end]})+(m.certifications==null?[]:m.certifications).map(c,{"id":c.id,"q":join([c.name]+(trim(c.issuer)==""?[]:[c.issuer]),", "),"n":[c.name,c.issuer,c.date]})+(m.projects==null?[]:m.projects).map(p,{"id":p.id,"q":join([p.name]+(trim(p.description)==""?[]:[p.description]),": "),"n":[p.name,p.description]})+(m.skills==null?[]:m.skills).map(s,{"id":s.id,"k":"s","q":join([s.name]),"n":[s.name,s.years==null?null:to_text(s.years)]})).filter(x,to_text(x.id)==x.id&&trim(x.id)!=""),"id")].map(it,flatten(range(size(cv.experience)).map(i,first([first((m.roles==null?[]:m.roles).filter(r,to_text(r.id)==r.id&&trim(r.id)!=""&&r.id==cv.experience[i].roleId))].map(role,role==null?[]:flatten(range(size(cv.experience[i].bullets)).map(j,(cv.experience[i].bullets[j].sources==null?[]:cv.experience[i].bullets[j].sources).filter(s,to_text(s)==s).map(s,{"s":s,"y":(has(it,s)?it[s][0]:null)}).filter(c,c.y!=null&&c.y.k!="s"&&!(c.y.k=="a"&&c.y.r==role.id)).map(c,"experience["+to_text(i)+"].bullets["+to_text(j)+"] cites \""+c.s+"\", which isn''t an achievement of role "+role.id+" or a skill")))))))))'
+    as: e
+    that: "false"
+    message: "{e}"
+  - id: T5
+    kind: numbers_grounded
+    when: 'm!=null&&m_error==null&&starts_with(to_text(cv),"{")&&to_text(cv)!=cv'
+    over: 'first([group_by(((m.summary==null?[]:m.summary).map(s,{"id":s.id,"q":join([s.text]),"n":[s.text]})+flatten((m.roles==null?[]:m.roles).map(r,[{"id":r.id,"q":join([r.title,r.employer],", "),"n":[r.title,r.employer,r.start,r.end]}]+(r.achievements==null?[]:r.achievements).map(a,{"id":a.id,"k":"a","r":r.id,"t":a.skills,"q":join([a.text]),"n":[a.text]+(a.metrics==null?[]:a.metrics).map(x,to_text(x))})))+(m.education==null?[]:m.education).map(e,{"id":e.id,"q":join([e.qualification,e.institution],", "),"n":[e.qualification,e.institution,e.start,e.end]})+(m.certifications==null?[]:m.certifications).map(c,{"id":c.id,"q":join([c.name]+(trim(c.issuer)==""?[]:[c.issuer]),", "),"n":[c.name,c.issuer,c.date]})+(m.projects==null?[]:m.projects).map(p,{"id":p.id,"q":join([p.name]+(trim(p.description)==""?[]:[p.description]),": "),"n":[p.name,p.description]})+(m.skills==null?[]:m.skills).map(s,{"id":s.id,"k":"s","q":join([s.name]),"n":[s.name,s.years==null?null:to_text(s.years)]})).filter(x,to_text(x.id)==x.id&&trim(x.id)!=""),"id")].map(it,(range(size(cv.summary)).map(i,{"p":"summary["+to_text(i)+"]","l":cv.summary[i]})+flatten(range(size(cv.experience)).map(i,range(size(cv.experience[i].bullets)).map(j,{"p":"experience["+to_text(i)+"].bullets["+to_text(j)+"]","l":cv.experience[i].bullets[j]})))).map(x,first([distinct((x.l.sources==null?[]:x.l.sources).filter(s,to_text(s)==s)).map(s,(has(it,s)?it[s][0]:null)).filter(y,y!=null)].map(c,{"p":x.p,"t":join([x.l.text]),"c":c,"n":flatten(c.map(y,y.n.filter(v,to_text(v)==v))),"q":join(c.map(y,y.id+": \""+y.q+"\""),", ")})))))'
+    as: l
+    where: size(l.c) > 0
+    text: l.t
+    sources: l.n
+    as_written: true
+    message: "{l.p} states \"{value}\", which isn't in its sources ({l.q})"
+  - id: T6
+    kind: each
+    when: 'm!=null&&m_error==null&&starts_with(to_text(cv),"{")&&to_text(cv)!=cv'
+    over: 'first([{"names":(m.skills==null?[]:m.skills).filter(s,to_text(s.id)==s.id&&trim(s.id)!="").map(s,trim(s.name)),"ach":group_by(((m.summary==null?[]:m.summary).map(s,{"id":s.id,"q":join([s.text]),"n":[s.text]})+flatten((m.roles==null?[]:m.roles).map(r,[{"id":r.id,"q":join([r.title,r.employer],", "),"n":[r.title,r.employer,r.start,r.end]}]+(r.achievements==null?[]:r.achievements).map(a,{"id":a.id,"k":"a","r":r.id,"t":a.skills,"q":join([a.text]),"n":[a.text]+(a.metrics==null?[]:a.metrics).map(x,to_text(x))})))+(m.education==null?[]:m.education).map(e,{"id":e.id,"q":join([e.qualification,e.institution],", "),"n":[e.qualification,e.institution,e.start,e.end]})+(m.certifications==null?[]:m.certifications).map(c,{"id":c.id,"q":join([c.name]+(trim(c.issuer)==""?[]:[c.issuer]),", "),"n":[c.name,c.issuer,c.date]})+(m.projects==null?[]:m.projects).map(p,{"id":p.id,"q":join([p.name]+(trim(p.description)==""?[]:[p.description]),": "),"n":[p.name,p.description]})+(m.skills==null?[]:m.skills).map(s,{"id":s.id,"k":"s","q":join([s.name]),"n":[s.name,s.years==null?null:to_text(s.years)]})).filter(x,to_text(x.id)==x.id&&trim(x.id)!="").filter(y,y.k=="a"),"id")}].map(mm,range(size(cv.skills)).map(i,{"p":"skills["+to_text(i)+"]","name":join([cv.skills[i].name]),"names":mm.names,"tags":flatten((cv.skills[i].sources==null?[]:cv.skills[i].sources).filter(s,to_text(s)==s).map(s,(has(mm.ach,s)?mm.ach[s][0]:null)).filter(y,y!=null).map(y,(y.t==null?[]:y.t).filter(s,to_text(s)==s).map(t,trim(t))))})))'
+    as: s
+    that: s.names.exists(n, equals_ignore_case(n, trim(s.name))) || s.tags.exists(t, equals_ignore_case(t, trim(s.name)))
+    message: "{s.p} \"{s.name}\" isn't a master CV skill or a skill tag of a cited achievement"
+  - id: T7
+    kind: each
+    when: 'm!=null&&m_error==null&&starts_with(to_text(cv),"{")&&to_text(cv)!=cv'
+    over: 'flatten(range(size(cv.education)).map(i,first([{"p":"education["+to_text(i)+"]","e":cv.education[i],"s":(cv.education[i].sources==null?[]:cv.education[i].sources).filter(s,to_text(s)==s)}].map(x,first([first(x.s.map(s,first((m.education==null?[]:m.education).filter(y,to_text(y.id)==y.id&&trim(y.id)!=""&&y.id==s))).filter(y,y!=null))].map(src,size(x.s)==0?[x.p+" has no sources"]:src==null?[x.p+" cites no master CV education entry"]:["institution","qualification","start","end"].map(f,{"f":f,"a":trim(x.e[f]),"e":trim(src[f])}).filter(d,d.a!=d.e).map(d,x.p+"."+d.f+" "+(d.a==""?"is missing":"is \""+d.a+"\"")+" but "+src.id+"''s "+(d.e==""?"has none":"is \""+d.e+"\""))))))))'
+    as: e
+    that: "false"
+    message: "{e}"
+  # T7 again, for the certifications (a check id is used once in a rule, so the message carries it).
+  - kind: each
+    when: 'm!=null&&m_error==null&&starts_with(to_text(cv),"{")&&to_text(cv)!=cv'
+    over: 'flatten(range(size(cv.certifications)).map(i,first([{"p":"certifications["+to_text(i)+"]","e":cv.certifications[i],"s":(cv.certifications[i].sources==null?[]:cv.certifications[i].sources).filter(s,to_text(s)==s)}].map(x,first([first(x.s.map(s,first((m.certifications==null?[]:m.certifications).filter(y,to_text(y.id)==y.id&&trim(y.id)!=""&&y.id==s))).filter(y,y!=null))].map(src,size(x.s)==0?[x.p+" has no sources"]:src==null?[x.p+" cites no master CV certification"]:["name","issuer","date"].map(f,{"f":f,"a":trim(x.e[f]),"e":trim(src[f])}).filter(d,d.a!=d.e).map(d,x.p+"."+d.f+" "+(d.a==""?"is missing":"is \""+d.a+"\"")+" but "+src.id+"''s "+(d.e==""?"has none":"is \""+d.e+"\""))))))))'
+    as: e
+    that: "false"
+    message: "T7: {e}"
+examples:
+  - name: a traceable CV passes
+    inputs:
+      cv:
+        summary: [ { text: "Engineer with 8 years.", sources: [sum-1] } ]
+        experience: [ { roleId: acme, employer: Acme Ltd, title: Senior Engineer, start: "2021-03", end: "2024-06",
+          bullets: [ { text: "Cut build time by 40%", sources: [acme-a2] } ] } ]
+        skills: [ { name: C#, sources: [skill-csharp] }, { name: github actions, sources: [acme-a2] } ]
+      m:
+        summary: [ { id: sum-1, text: "Engineer with 8 years." } ]
+        roles: [ { id: acme, employer: Acme Ltd, title: Senior Engineer, start: "2021-03", end: "2024-06",
+          achievements: [ { id: acme-a2, text: "Contributed to the CI migration, cutting build time by 40%", skills: [GitHub Actions] } ] } ]
+        skills: [ { id: skill-csharp, name: C# } ]
+      m_error: null
+    findings: []
+  - name: the worked example's attempt 1 (FR-384)
+    inputs:
+      cv:
+        experience: [ { roleId: acme, employer: Acme Ltd, title: Lead Engineer, start: "2021-03", end: "2024-06",
+          bullets: [ { text: "Cut build time by 45%", sources: [acme-a2] } ] } ]
+      m:
+        roles: [ { id: acme, employer: Acme Ltd, title: Senior Engineer, start: "2021-03", end: "2024-06",
+          achievements: [ { id: acme-a2, text: "Contributed to the CI migration, cutting build time by 40%" } ] } ]
+      m_error: null
+    findings:
+      - "T3: experience[0].title is \"Lead Engineer\" but role acme's is \"Senior Engineer\""
+      - "T5: experience[0].bullets[0] states \"45%\", which isn't in its sources (acme-a2: \"Contributed to the CI migration, cutting build time by 40%\")"

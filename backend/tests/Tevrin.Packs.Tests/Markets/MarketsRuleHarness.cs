@@ -81,7 +81,7 @@ internal static class MarketsRuleHarness
     private static async Task<JsonElement> InputsAsync(RuleDefinition rule, FakeInputs inputs, Guid runId, FactBag facts, CancellationToken cancellationToken)
     {
         var artifacts = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var key in (rule.Inputs?.Entries ?? []).Where(e => e.Kind == DeclaredInputKind.Artifact).Select(e => e.Artifact!))
+        foreach (var key in (rule.Inputs?.Entries ?? []).Where(e => e.Kind is DeclaredInputKind.Artifact or DeclaredInputKind.ParseError).Select(e => e.Artifact!).Distinct(StringComparer.Ordinal))
         {
             artifacts[key] = await inputs.ReadArtifactAsync(runId, key, cancellationToken);
         }
@@ -103,6 +103,7 @@ internal static class MarketsRuleHarness
                 DeclaredInputKind.Output => new InputData.Text(output, ArtifactFormat.Json),
                 DeclaredInputKind.Artifact => new InputData.Text(artifacts.GetValueOrDefault(input.Artifact!), ArtifactFormat.Json),
                 DeclaredInputKind.Run => new InputData.RunInfo(runId, started ?? DateTimeOffset.UnixEpoch),
+                DeclaredInputKind.ParseError => new InputData.ParseFailure(DeclaredInputValues.ParseProblem(input.Artifact!, artifacts.GetValueOrDefault(input.Artifact!))),
                 _ => throw new NotSupportedException($"The markets harness doesn't supply {input.Kind} inputs."),
             };
         }

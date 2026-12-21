@@ -31,14 +31,14 @@ public static class UserPackToolEndpoints
 
         UserPackEndpoints.Describe<PackSecretDto>(
             group.MapPut("/secrets/{name}", (Guid id, string name, SetPackSecretRequest request, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
-                    UserPackEndpoints.Run(access, id, ProjectAction.ChangeSettings, () => editor.SetSecretAsync(id, name, request, ct), ct))
+                    UserPackEndpoints.Run(access, id, ProjectAction.ChangeSettings, () => editor.EditAsync(id, "secret", name, "updated", () => editor.SetSecretAsync(id, name, request, ct), ct), ct))
                 .RequireAuthorization(AuthConstants.BrowserSessionPolicy),
             "SetPackSecret",
             "FR-455: set or replace a secret's value (Owner, browser session); the value is never returned. 409 LIMIT_EXCEEDED past 20 secrets.");
 
         UserPackEndpoints.Describe<PackSecretDto>(
             group.MapPatch("/secrets/{name}", (Guid id, string name, UpdatePackSecretRequest request, IProjectAccess access, UserPackEditor editor, CancellationToken ct) =>
-                    UserPackEndpoints.Run(access, id, ProjectAction.ChangeSettings, () => editor.UpdateSecretAsync(id, name, request, ct), ct))
+                    UserPackEndpoints.Run(access, id, ProjectAction.ChangeSettings, () => editor.EditAsync(id, "secret", name, "updated", () => editor.UpdateSecretAsync(id, name, request, ct), ct), ct))
                 .RequireAuthorization(AuthConstants.BrowserSessionPolicy),
             "UpdatePackSecret",
             "FR-455, FR-522, §4.122: describe a secret, say who provides it (publisher, either or consumer; part of the snapshot, so it takes effect in the next published version) and replace the hosts its value may be sent to (confirmedHosts) (Owner, browser session). 409 CONFLICT when a data source's base names the secret and it isn't publisher.");
@@ -82,7 +82,7 @@ public static class UserPackToolEndpoints
         Guid id, string name, IProjectAccess access, UserPackEditor editor, CancellationToken cancellationToken)
     {
         var grant = await access.CheckAsync(id, ProjectAction.ChangeSettings, cancellationToken);
-        var deleted = grant.IsFailure ? Result.Failure(grant.Error!) : await editor.DeleteSecretAsync(id, name, cancellationToken);
+        var deleted = grant.IsFailure ? Result.Failure(grant.Error!) : await editor.EditAsync(id, "secret", name, "deleted", () => editor.DeleteSecretAsync(id, name, cancellationToken), cancellationToken);
         if (deleted.IsSuccess)
         {
             return TypedResults.NoContent();

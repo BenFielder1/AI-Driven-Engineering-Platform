@@ -23,7 +23,7 @@ const jsonKeys = (Object.keys(demoArtefacts) as DemoArtefactKey[]).filter((key) 
 
 describe('FR-561 sample run fixture', () => {
   it('FR561_definition: the stages and artefacts are the job-application pipeline’s, in order', () => {
-    const yaml = read('Definitions', 'job-application.pipeline.yaml')
+    const yaml = read('pipelines', 'job-application.pipeline.yaml')
     const stages = [...yaml.matchAll(/^ {2}- id: (\S+)\n {4}title: (.+)$/gm)].map((m) => [m[1], m[2]])
     expect(demoStages.map((s) => [s.id, s.title])).toEqual(stages)
     const formats = new Map(
@@ -39,7 +39,7 @@ describe('FR-561 sample run fixture', () => {
 
   it.each(jsonKeys.map((k) => [k]))('FR561_schema: the %s artefact validates against its careers schema', (key) => {
     const artefact = demoArtefacts[key]
-    const schema = JSON.parse(read('Schemas', `${key}.schema.json`)) as object
+    const schema = JSON.parse(read('artifacts', `${key}.schema.json`)) as object
     const validate = validator().compile(schema)
 
     const valid = validate(artefact.content)
@@ -49,7 +49,7 @@ describe('FR-561 sample run fixture', () => {
   })
 
   it('FR561_schema_checks_bite: a broken artefact fails its schema (the validator really checks)', () => {
-    const schema = JSON.parse(read('Schemas', 'fit.schema.json')) as object
+    const schema = JSON.parse(read('artifacts', 'fit.schema.json')) as object
     expect(validator().compile(schema)({ ...demoArtefacts.fit.content, band: 'excellent' })).toBe(false)
   })
 

@@ -25,14 +25,14 @@ public static class RunsInputs
         foreach (var input in stage.FromRuns.OrderBy(r => r.Position))
         {
             var placeholder = RunsInputRules.Placeholder(input);
-            if ((only is not null && !only.Contains(placeholder)) || RunsInputRules.Since(input, now) is not { } since)
+            if ((only is not null && !only.Contains(placeholder)) || RunsInputRules.Since(input, now, run.StartedAt) is not { } since)
             {
                 continue;
             }
 
             var candidates = (await store.RunsOutputsAsync(run, input, since, cancellationToken))
                 .Where(c => ArtifactRules.IntegrityOf(c.ArtifactStatus, c.Content, c.ContentHash) == ArtifactIntegrity.Ok);
-            lists.Add(new RunsInputList(input, placeholder, RunsInputRules.Select(input, candidates, run.Id, now)));
+            lists.Add(new RunsInputList(input, placeholder, RunsInputRules.Select(input, candidates, run.Id, now, run.StartedAt)));
         }
 
         return lists;

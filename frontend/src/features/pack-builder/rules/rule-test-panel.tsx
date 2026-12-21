@@ -141,8 +141,9 @@ function TestResult({ result, definition }: { result: RuleTestResult; definition
       {result.output !== null && (
         <div>
           <p className="font-medium">Output</p>
-          <pre aria-label="Output" className="max-h-80 overflow-auto rounded-md border border-border p-3 font-mono text-xs">
-            {formatJson(result.output)}
+          {/* FR-618: a template rule's output is its document, a JSON string: shown as written. */}
+          <pre aria-label="Output" tabIndex={0} className="max-h-80 overflow-auto rounded-md border border-border p-3 font-mono text-xs whitespace-pre-wrap">
+            {typeof result.output === 'string' ? result.output : formatJson(result.output)}
           </pre>
         </div>
       )}

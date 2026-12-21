@@ -218,7 +218,8 @@ const targets: Target[] = [
     name: 'engine pack page with role cards',
     path: () => `/engine/${fixture().engineProjectId}/pack`,
     signedIn: true,
-    ready: (p) => p.getByRole('list', { name: 'Impulse coaching agents' }),
+    // FR-626 (1.1.0): the Pack page summary shows the pack's agents as one role card list.
+    ready: (p) => p.getByRole('list', { name: 'Agents', exact: true }),
   },
   {
     name: 'apps list',

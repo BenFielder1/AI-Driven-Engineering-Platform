@@ -27,20 +27,28 @@ public class DeclaredInputsHashTests
         // 1.0.0 M96 (FR-518): changed on purpose, not by declared inputs: version 2 names the careers rules (and declares no
         // inputs: the rules declare their own). Runs pinned to the 0.9.0 hash 24c9d20b… resolve through the aliases (FR-519).
         { "careers", "job-application.pipeline.yaml", GateDescriptionTests.JobApplicationHash },
-        { "careers", "job-digest.pipeline.yaml", "10abccfb2b49e6b57b2df63512c86788bc4363721aab4bceaa8b9565c6d733d5" },
+        // 1.1.0 M130 (FR-621): changed on purpose: version 2 computes the stats with the digest-stats rule; runs pinned to
+        // 10abccfb… resolve through the alias (FR-627).
+        { "careers", "job-digest.pipeline.yaml", GateDescriptionTests.JobDigestHash },
         // 1.0.0 M96 (FR-518): changed on purpose, not by declared inputs: version 2 names the brief-limits rule (which
         // declares its own inputs). Runs pinned to the 0.9.0 hash 924480f4… resolve through the alias (FR-519,
-        // StudioAliasTests).
-        { "studio", "content-studio.pipeline.yaml", "bc3244d569fb211ef36107443f8728cbcd25dd6650b6ea2e81e03ce57511c57d" },
+        // StudioAliasTests). 1.1.0 M130 (FR-621): changed on purpose again: version 3 names the rules that replaced the rest
+        // of the studio guards and the render; runs pinned to bc3244d5… resolve through the aliases (FR-627).
+        { "studio", "content-studio.pipeline.yaml", "80df7602f6ce644fd063b865dcb31d54d3d79f445a07255bb1ad7a2f507e1e88" },
         // 1.0.0 M97 (FR-518): changed on purpose, not by declared inputs: version 2 names the market-open, combine and
         // spread rules (which declare their own inputs). Runs pinned to the 0.9.0 hash 7a4ed9e7… resolve through the aliases
-        // (FR-519, ForecastingAliasTests).
-        { "forecasting", "forecast.pipeline.yaml", "5b77145cfd3c7c1836722327f7b07e38ff0ab27aa18ebcb62bf20d2f92e9318e" },
-        { "forecasting", "forecast-calibration.pipeline.yaml", "6dbc16cfaa8e0a68a3522696b408b0fffb4f175e0588649ebe3e8764d81bcbd0" },
+        // (FR-519, ForecastingAliasTests). 1.1.0 M130 (FR-621): changed on purpose again: version 3 names the news-grounding
+        // rule and the market-snapshot and market-price computations; runs pinned to 5b77145c… resolve through the aliases
+        // (FR-627).
+        { "forecasting", "forecast.pipeline.yaml", "9f65733c094a06e5071293822c690d5cb7dc2728438191aed5eedefad0e679d8" },
+        // 1.1.0 M130 (FR-621): changed on purpose: version 2 computes the stats with the calibration-stats rule; runs pinned
+        // to 6dbc16cf… resolve through the alias (FR-627).
+        { "forecasting", "forecast-calibration.pipeline.yaml", "80990f3c12f3c5e524f0e14e839b0ee5c487335f61602e2957316644e3f2b505" },
         // 1.0.0 M97 (FR-518): changed on purpose, not by declared inputs: version 2 names the universe and record rules
         // (which declare their own inputs). Runs pinned to the 0.9.0 hash 38199de2… resolve through the aliases (FR-519,
-        // MarketsAliasTests).
-        { "markets", "market-research.pipeline.yaml", "5b359fa6244def9473c9257bc370021b49cd1d7bdb976090fe2dd68547273a10" },
+        // MarketsAliasTests). 1.1.0 M130 (FR-621): changed on purpose again: version 3 names the risk-limits rule; runs pinned
+        // to 5b359fa6… resolve through the alias (FR-627).
+        { "markets", "market-research.pipeline.yaml", "9fde6f88a956f8f4941bc51260f0818c7b52e51d102d42dac036bf32fd0eb7f9" },
     };
 
     [Theory]

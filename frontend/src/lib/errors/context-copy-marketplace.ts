@@ -14,6 +14,20 @@ export const marketplaceContextMessages = {
     CONFLICT: "Nothing has changed since the latest published version. Change the pack, then publish.",
     FORBIDDEN: "Only project Owners publish versions.",
   },
+  /**
+   * A builder save, create or delete (FR-452–FR-459). FR-624, D-1.1.0-39: on an official pack's project the first save
+   * makes the project copy, and one that would leave a copy that can't run is refused with PACK_INVALID (nothing kept).
+   */
+  packComponentSave: {
+    PACK_INVALID: "This change would leave your copy of the pack unable to run, so nothing was saved. Fix the problems listed, then save again.",
+    FORBIDDEN: "Only Contributors and Owners edit this pack.",
+  },
+  /** POST …/pack/discard-changes (FR-624, D-1.1.0-41): Owner only; CONFLICT is a copy edited since the page loaded. */
+  discardPackChanges: {
+    CONFLICT: "The copy changed since you opened this page, so nothing was discarded. Check the latest changes, then try again.",
+    PROJECT_KIND_MISMATCH: "This project already follows the official pack, so there is nothing to discard.",
+    FORBIDDEN: "Only project Owners discard a copy's changes.",
+  },
   /** PUT …/pack/listing (FR-480): CONFLICT is the stale `version`. */
   packListing: {
     CONFLICT: "Someone else changed the listing at the same time. Reload it and try again.",

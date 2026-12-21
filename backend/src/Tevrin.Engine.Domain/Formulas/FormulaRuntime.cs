@@ -3,10 +3,12 @@ using System.Text.RegularExpressions;
 namespace Tevrin.Engine.Domain.Formulas;
 
 /// <summary>
-/// FR-521, §4.117: one evaluation's budget: its steps (one per node visited and per macro iteration), its work (characters
-/// read or built and list items built by functions), its cancellation, and its compiled <c>matches</c> patterns.
+/// FR-521, §4.117: one evaluation's budget: its steps (one per node visited and per macro iteration; at most
+/// <c>maxSteps</c>: <see cref="FormulaLimits.MaxSteps"/>, or a rule's own budget, 1.1.0 §4.130), its work (characters read
+/// or built and list items built by functions, at most <see cref="FormulaLimits.MaxWork"/> whatever the step budget), its
+/// cancellation, and its compiled <c>matches</c> patterns.
 /// </summary>
-internal sealed class EvaluationBudget(CancellationToken cancellationToken)
+internal sealed class EvaluationBudget(CancellationToken cancellationToken, int maxSteps = FormulaLimits.MaxSteps)
 {
     private const int CancellationCheckInterval = 256;
 
@@ -18,9 +20,9 @@ internal sealed class EvaluationBudget(CancellationToken cancellationToken)
 
     public void Step(int position)
     {
-        if (++Steps > FormulaLimits.MaxSteps)
+        if (++Steps > maxSteps)
         {
-            throw FormulaException.Limit($"the formula took more than {FormulaLimits.MaxSteps} steps", position);
+            throw FormulaException.Limit($"the formula took more than {maxSteps} steps", position);
         }
 
         if (Steps % CancellationCheckInterval == 0)

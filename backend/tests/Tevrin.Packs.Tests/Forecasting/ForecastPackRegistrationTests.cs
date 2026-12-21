@@ -57,7 +57,7 @@ public class ForecastPackRegistrationTests
             Assert.All(stage.Agents, binding => Assert.Empty(binding.Tools));
         });
         Assert.All(ForecastingPack.DefinitionNames, name =>
-            Assert.DoesNotContain("tools:", ForecastingPack.ReadText("Definitions/" + name), StringComparison.Ordinal));
+            Assert.DoesNotContain("tools:", ForecastingPack.ReadText(EmbeddedPack.PipelinesFolder + name), StringComparison.Ordinal));
     }
 
     [Fact]
@@ -124,9 +124,9 @@ public class ForecastPackRegistrationTests
         Valid(ForecastingArtifacts.NewsBrief, S.NewsBriefNoNews);
         Assert.All(S.ExampleA.Concat(S.ExampleB), p => Valid(ForecastingArtifacts.Forecast, S.Forecast(p)));
         Valid(ForecastingArtifacts.Consensus, S.ConsensusA);
-        Valid(ForecastingArtifacts.Market, MarketSnapshotRules.MarketJson(S.Market()));
-        Valid(ForecastingArtifacts.Market, MarketSnapshotRules.MarketJson(S.Event(4)));
-        Valid(ForecastingArtifacts.MarketPrice, MarketSnapshotRules.PriceJson(S.Market(), S.EndDate));
+        Valid(ForecastingArtifacts.Market, S.MarketJson(S.Market()));
+        Valid(ForecastingArtifacts.Market, S.MarketJson(S.Event(4)));
+        Valid(ForecastingArtifacts.MarketPrice, S.PriceJson(S.Market(), S.EndDate));
         Valid(ForecastingArtifacts.Resolution, ResolveRules.OutputJson(MarketResolution.Void));
     }
 

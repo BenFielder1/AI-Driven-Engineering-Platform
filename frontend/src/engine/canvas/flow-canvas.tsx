@@ -22,6 +22,7 @@ import { cn } from '../../lib/utils'
 import type { StatusStyle } from '../../lib/status'
 import type { GraphEdge, GraphNode } from '../api/types'
 import { LANE_LABEL, type GraphLayout, type LaidOutNode } from './graph-layout'
+import { useGraphBuiltIns } from './built-in-names'
 import { NodeContent, nodeLabel } from './node-content'
 import { edgeCaption, edgeColours, edgeGate, edgeStyle, type NodeRunData } from './node-state'
 
@@ -69,6 +70,7 @@ const stateRing: Partial<Record<NodeRunData['state'], string>> = {
 
 function Pick({ data, className, children }: { data: CanvasNodeData; className: string; children: ReactNode }) {
   const { laid, run, picked, onPick } = data
+  const builtIns = useGraphBuiltIns()
   const stageId = laid.node.stageId
   const classes = cn(
     'nopan pointer-events-auto rounded-md border bg-card p-2 text-card-foreground',
@@ -80,7 +82,7 @@ function Pick({ data, className, children }: { data: CanvasNodeData; className: 
     return (
       <button
         type="button"
-        aria-label={nodeLabel(laid.node, run)}
+        aria-label={nodeLabel(laid.node, run, builtIns)}
         aria-pressed={picked}
         onClick={() => {
           onPick(stageId)
@@ -107,12 +109,13 @@ function StageNode({ data }: NodeProps<CanvasNode>) {
 
 function EndNode({ data }: NodeProps<CanvasNode>) {
   const { laid, run } = data
+  const builtIns = useGraphBuiltIns()
   const reached = run?.state === 'completed' || run?.state === 'failed'
   return (
     <>
       <Ports />
       <div
-        aria-label={nodeLabel(laid.node, run)}
+        aria-label={nodeLabel(laid.node, run, builtIns)}
         role="img"
         className={cn(
           'flex h-full w-full items-center justify-center rounded-full border-2 bg-card px-3 text-center text-sm font-medium',

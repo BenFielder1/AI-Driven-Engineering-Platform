@@ -25,7 +25,12 @@ public interface IUserPackStore
 }
 
 /// <summary>A project's user pack: its id, its slug once published (<c>null</c> in the builder) and its components.</summary>
-public sealed record UserPackDraft(Guid PackId, string? Slug, UserPackContent Content);
+public sealed record UserPackDraft(Guid PackId, string? Slug, UserPackContent Content)
+{
+    /// <summary>FR-624 (1.1.0): for a project copy of an official pack, that pack's id (e.g. <c>careers</c>): the copy keeps
+    /// its pipeline ids and built-ins (<see cref="UserPackRuns.OfficialNames"/>). <c>null</c> for any other pack.</summary>
+    public string? CopyOf { get; init; }
+}
 
 /// <summary>A stored pack version (<c>pack_versions</c>): its content hash and its snapshot as stored.</summary>
 public sealed record StoredUserPackVersion(Guid Id, string ContentHash, string Snapshot);

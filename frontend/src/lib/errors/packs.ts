@@ -97,9 +97,26 @@ const ruleDiagnosticCopy: Record<string, string> = {
   DEF_PARSE: "The rule isn't written correctly. Check its inputs, checks and examples.",
 };
 
-/** FR-514: the copy for a rule diagnostic code, or `null` when it isn't one (the API's own message is shown then). */
-export function ruleDiagnosticMessage(code: string): string | null {
-  return ruleDiagnosticCopy[code] ?? null;
+/**
+ * FR-618 (1.1.0, §4.129, D-1.1.0-34): a template rule's problems in its `template` (structure errors are FORMULA_SYNTAX
+ * with a position; size and nesting are FORMULA_LIMIT).
+ */
+const templateDiagnosticCopy: Record<string, string> = {
+  FORMULA_SYNTAX:
+    "The template can't be read at the marked position. Check its {{ }} tags, and that every {{#if}} and {{#each}} is closed by {{/if}} or {{/each}}.",
+  FORMULA_UNKNOWN_NAME:
+    "The template uses a name that isn't one of the rule's inputs, its let names, an {{#each}} item, or a function in the catalogue.",
+  FORMULA_LIMIT:
+    "The template is too large or nests too deeply: at most 60,000 characters, and blocks 8 deep.",
+};
+
+/**
+ * FR-514: the copy for a rule diagnostic code, or `null` when it isn't one (the API's own message is shown then). FR-618:
+ * at a template rule's `template` path, the template's own copy.
+ */
+export function ruleDiagnosticMessage(code: string, path?: string): string | null {
+  const inTemplate = path !== undefined && (path === "template" || path.startsWith("template.") || path.startsWith("template["));
+  return (inTemplate ? templateDiagnosticCopy[code] : undefined) ?? ruleDiagnosticCopy[code] ?? null;
 }
 
 /**

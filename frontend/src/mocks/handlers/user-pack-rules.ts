@@ -61,7 +61,7 @@ export const userPackRuleHandlers = [
     if (diagnostics.length > 0) {
       return HttpResponse.json<Schemas['PackRuleTestResultDto']>({ diagnostics, findings: [], output: null, trace: [], error: null, limitHit: false, steps: 0, expected, passed: false })
     }
-    const result = runRule(key, definition, inputs)
+    const result = runRule(key, definition, inputs, body.type ?? saved?.type ?? 'check')
     const passed = expected === null ? result.passed : result.findings.length === expected.length && result.findings.every((f, i) => f === expected[i])
     return HttpResponse.json<Schemas['PackRuleTestResultDto']>({ ...result, expected, passed })
   }),

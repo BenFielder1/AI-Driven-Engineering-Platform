@@ -98,7 +98,7 @@ public sealed partial class SignalRProjectEventPublisher(
         foreach (var entry in events)
         {
             var category = EventTypes.CategoryOf(entry.Type);
-            if (entry.ProjectId is not { } projectId || (category is null && entry.Type != EventTypes.BuildCheckUpdated))
+            if (entry.ProjectId is not { } projectId || (category is null && entry.Type is not (EventTypes.BuildCheckUpdated or EventTypes.PackChanged)))
             {
                 continue;
             }
@@ -120,6 +120,12 @@ public sealed partial class SignalRProjectEventPublisher(
                 {
                     await hub.Clients.Group(ProjectsHub.GroupFor(projectId)).SendAsync(
                         ProjectsHub.BuildCheckUpdatedMethod, new BuildChecks.BuildCheckUpdatedMessage(projectId, check), cancellationToken);
+                }
+
+                // FR-626 (1.1.0): a saved pack change goes out as packUpdated (uncategorised: not an activity entry).
+                if (entry.Type == EventTypes.PackChanged)
+                {
+                    await hub.Clients.Group(ProjectsHub.GroupFor(projectId)).SendAsync(ProjectsHub.PackUpdatedMethod, PackUpdatedOf(projectId, payload), cancellationToken);
                 }
 
                 if (entry.Type == EventTypes.MemberRemoved && RemovedUser(payload) is { } userId)
@@ -157,6 +163,15 @@ public sealed partial class SignalRProjectEventPublisher(
             return null;
         }
     }
+
+    private static PackUpdatedMessage PackUpdatedOf(Guid projectId, JsonObject payload) => new(
+        projectId,
+        Text(payload["component"]) ?? "pack",
+        Text(payload["key"]),
+        Text(payload["change"]) ?? "updated",
+        payload["copied"] is JsonValue copied && copied.TryGetValue<bool>(out var made) && made);
+
+    private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static Guid? RemovedUser(JsonObject payload) =>
         payload["userId"] is JsonValue value && value.TryGetValue<string>(out var text) && Guid.TryParse(text, out var id) ? id : null;

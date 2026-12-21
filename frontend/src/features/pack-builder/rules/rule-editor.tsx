@@ -10,7 +10,11 @@ import { keyProblem, TITLE_MAX, titleProblem, UsedBy } from '../builder-common'
 import { BackToList, EditorActions, SaveFeedback, useSaveComponent, type EditorProps } from '../editor-kit'
 import type { RuleType } from '../pack-api'
 import { DefinitionEditor } from './definition-editor'
+import { definitionKeysFor } from './definition-keys'
 import { exampleNameId, ExamplesEditor } from './examples-editor'
+import { RenderFields } from './render-fields'
+import { joinRender, renderParts, starterRender, templateProblem, type RenderParts } from './render-model'
+import { RenderPreview } from './render-preview'
 import { RuleDiagnostics } from './rule-diagnostics'
 import {
   diagnosticOfField,
@@ -39,11 +43,17 @@ const ids = {
   key: 'rule-key',
   title: 'rule-title',
   type: 'rule-type',
+  // FR-618: a template rule's format and template (listed before `definition`, which owns its other fields).
+  'definition.format': 'rule-format',
+  'definition.template': 'rule-template',
   definition: 'rule-definition',
   examples: 'rule-examples',
 } as const
 
-export const ruleTypeLabels: Record<RuleType, string> = { check: 'Check', compute: 'Compute', fetch: 'Data source' }
+export const ruleTypeLabels: Record<RuleType, string> = { check: 'Check', compute: 'Compute', fetch: 'Data source', render: 'Template' }
+
+/** FR-513, FR-618: the types a new rule can be made as here (computations and data sources come from a rule file). */
+const editableTypes: readonly RuleType[] = ['check', 'render']
 
 /**
  * FR-452: what the user had typed, kept below the form after a conflict's reload: the title and type, the definition
@@ -73,10 +83,13 @@ export function RuleEditor({
 }: EditorProps<'rules'> & { catalogue: RuleCatalogue | undefined; onRetryCatalogue?: (() => void) | undefined }) {
   const { project } = useEngineProject()
   const definitionRef = useRef<HTMLTextAreaElement>(null)
+  const templateRef = useRef<HTMLTextAreaElement>(null)
   const [key, setKey] = useState(item?.key ?? '')
   const [title, setTitle] = useState(item?.title ?? '')
   const [type, setType] = useState<RuleType>(item?.type ?? 'check')
-  const [definition, setDefinition] = useState(() => formatJson(item ? orderDefinition(item.definition, catalogue) : starterDefinition))
+  const [definition, setDefinition] = useState(() => formatJson(item && item.type !== 'render' ? orderDefinition(item.definition, catalogue) : starterDefinition))
+  // FR-618: a template rule's parts (kept apart, so switching the type back and forth keeps what was written in each).
+  const [render, setRender] = useState<RenderParts>(() => renderParts(item?.type === 'render' ? item.definition : starterRender))
   const [rows, setRows] = useState<ExampleRow[]>(() =>
     exampleRows(Array.isArray(item?.examples) ? (item.examples as unknown[]).map((e) => (typeof e === 'object' && e !== null ? orderExample(e as Record<string, unknown>) : e)) : []),
   )
@@ -105,6 +118,14 @@ export function RuleEditor({
   })
   const readOnly = !editable
   const diagnostics = refused.length > 0 ? refused : (item?.diagnostics ?? [])
+  const isRender = type === 'render'
+  /** The definition as the API takes it (a template rule's parts joined), or the problem with it. */
+  const parsedDefinition = (): { value: Record<string, unknown> } | { problem: string } => (isRender ? joinRender(render) : parseDefinition(definition))
+  const joined = parsedDefinition()
+  /** The definition as JSON text: where a problem's path is looked up and its formula shown. */
+  const definitionText = isRender ? ('value' in joined ? formatJson(joined.value) : render.rest) : definition
+  const newKeyProblem = item ? null : keyProblem(key, false)
+  const previewKeyProblem = newKeyProblem ? `Enter the rule’s key to see the preview. ${newKeyProblem}` : null
 
   const submit = () => {
     setRefused([])
@@ -113,8 +134,10 @@ export function RuleEditor({
     const titleError = titleProblem(title)
     if (keyError) errors.key = keyError
     if (titleError) errors.title = titleError
-    const parsed = parseDefinition(definition)
+    const parsed = parsedDefinition()
     if ('problem' in parsed) errors.definition = parsed.problem
+    const templateError = isRender ? templateProblem(render.template) : null
+    if (templateError) errors['definition.template'] = templateError
     const examples = examplesOf(rows)
     setRowProblems('problems' in examples ? examples.problems : new Map())
     if ('problems' in examples) errors.examples = 'Fix the highlighted examples.'
@@ -139,10 +162,22 @@ export function RuleEditor({
       document.getElementById(index >= 0 ? exampleNameId(ids.examples, index) : ids.examples)?.focus()
       return
     }
+    // FR-618: a template problem is at its character in the template; the format is its own field.
+    if (isRender && (d.path === 'template' || d.path.startsWith('template.') || d.path.startsWith('template['))) {
+      const at = Math.min(Math.max(d.position ?? 0, 0), render.template.length)
+      templateRef.current?.focus()
+      templateRef.current?.setSelectionRange(at, at)
+      return
+    }
+    if (isRender && d.path === 'format') {
+      document.getElementById(ids['definition.format'])?.focus()
+      return
+    }
     const el = definitionRef.current
     if (!el) return
-    const span = locatePath(definition, d.path)
-    const at = span ? (definition.charAt(span.start) === '"' && d.position !== null ? offsetInString(definition, span, d.position) : span.start) : 0
+    const text = isRender ? render.rest : definition
+    const span = locatePath(text, d.path)
+    const at = span ? (text.charAt(span.start) === '"' && d.position !== null ? offsetInString(text, span, d.position) : span.start) : 0
     el.focus()
     el.setSelectionRange(at, span && d.position === null ? span.end : at)
   }
@@ -165,11 +200,12 @@ export function RuleEditor({
           submit()
         }}
       >
-        <SaveFeedback save={save} onReload={onReload} reloading={reloading} unsavedText={() => unsavedRuleText(title, type, definition, rows)} />
+        <SaveFeedback save={save} onReload={onReload} reloading={reloading} unsavedText={() => unsavedRuleText(title, type, definitionText, rows)} />
         <RuleDiagnostics
           title={refused.length > 0 ? 'The rule wasn’t saved' : 'This rule can’t run yet'}
           diagnostics={diagnostics}
-          definition={definition}
+          definition={definitionText}
+          template={isRender ? render.template : undefined}
           onShow={show}
         />
         {item ? (
@@ -196,7 +232,7 @@ export function RuleEditor({
         <SelectField
           id={ids.type}
           label="Type"
-          hint="A check finds problems in an output or artefact. Computations and data sources come in a later release."
+          hint="A check finds problems in an output or artefact; a template builds a Markdown or text document from them. Computations and data sources are written in a rule file and uploaded."
           value={type}
           disabled={readOnly}
           error={save.errors.type}
@@ -205,23 +241,51 @@ export function RuleEditor({
           }}
         >
           {(Object.keys(ruleTypeLabels) as RuleType[]).map((t) => (
-            <option key={t} value={t} disabled={t !== 'check' && t !== item?.type}>
+            <option key={t} value={t} disabled={!editableTypes.includes(t) && t !== item?.type}>
               {ruleTypeLabels[t]}
             </option>
           ))}
         </SelectField>
-        <DefinitionEditor
-          id={ids.definition}
-          value={definition}
-          onChange={setDefinition}
-          catalogue={catalogue}
-          onRetryCatalogue={onRetryCatalogue}
-          inputNames={inputNamesOf(definition)}
-          readOnly={readOnly}
-          error={save.errors.definition}
-          textareaRef={definitionRef}
-          onAddCheck={addCheck}
-        />
+        {isRender ? (
+          <>
+            <RenderFields
+              ids={{ format: ids['definition.format'], template: ids['definition.template'], rest: ids.definition }}
+              parts={render}
+              onChange={setRender}
+              catalogue={catalogue}
+              onRetryCatalogue={onRetryCatalogue}
+              readOnly={readOnly}
+              errors={{ format: save.errors['definition.format'], template: save.errors['definition.template'], rest: save.errors.definition }}
+              templateRef={templateRef}
+              restRef={definitionRef}
+            />
+            <RenderPreview
+              projectId={project.id}
+              ruleKey={item?.key ?? key}
+              keyProblem={previewKeyProblem}
+              editable={editable}
+              definition={joined}
+              definitionText={definitionText}
+              template={render.template}
+              rows={rows}
+              onShow={show}
+            />
+          </>
+        ) : (
+          <DefinitionEditor
+            id={ids.definition}
+            value={definition}
+            onChange={setDefinition}
+            catalogue={catalogue}
+            onRetryCatalogue={onRetryCatalogue}
+            inputNames={inputNamesOf(definition)}
+            readOnly={readOnly}
+            error={save.errors.definition}
+            textareaRef={definitionRef}
+            onAddCheck={addCheck}
+            keys={definitionKeysFor(type)}
+          />
+        )}
         <ExamplesEditor
           idPrefix={ids.examples}
           rows={rows}
@@ -245,8 +309,8 @@ export function RuleEditor({
           editable={editable}
           type={type}
           definition={() => {
-            const parsed = parseDefinition(definition)
-            return 'value' in parsed ? { text: definition, value: parsed.value } : parsed
+            const parsed = parsedDefinition()
+            return 'value' in parsed ? { text: definitionText, value: parsed.value } : parsed
           }}
         />
       )}

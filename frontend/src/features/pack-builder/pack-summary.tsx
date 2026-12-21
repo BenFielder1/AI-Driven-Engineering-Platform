@@ -13,6 +13,8 @@ import { engineRoutes, useEngineProject } from '../engine-projects/project/engin
 import { canEditPack } from './builder-common'
 import { ImportDialog, packFileTypes } from './import-dialog'
 import { useExportPack, useUserPack, type UserPack } from './pack-api'
+import { CopyBanner } from './pack-page/copy-banner'
+import { packSources, usePackSummary } from './pack-page/pack-page-api'
 import { PackReadiness } from './pack-readiness'
 
 const countLinks = (pack: UserPack) =>
@@ -25,7 +27,10 @@ const countLinks = (pack: UserPack) =>
     { label: 'pipelines', count: pack.counts.pipelines, to: engineRoutes.pipelines },
   ] as const
 
-/** FR-462: Export (any member) and Import (Contributors and up) for the project's own pack. */
+/**
+ * FR-462: Export (any member) and Import (Contributors and up) for the project's own pack. FR-625: a copy of an official
+ * pack can't be exported, so it has Import only.
+ */
 function TransferActions({ pack }: { pack: UserPack }) {
   const { project, access } = useEngineProject()
   const exporter = useExportPack(project.id)
@@ -33,19 +38,21 @@ function TransferActions({ pack }: { pack: UserPack }) {
   const opener = useRef<HTMLButtonElement>(null)
   return (
     <div className="flex flex-wrap gap-2">
-      <Button
-        variant="secondary"
-        pending={exporter.isPending}
-        pendingLabel="Exporting…"
-        onClick={() => {
-          exporter.mutate(`${pack.slug ?? 'pack'}.zip`, {
-            onSuccess: (name) => toast.success(`Exported ${name}.`),
-            onError: (error) => toast.error(errorMessage(error)),
-          })
-        }}
-      >
-        Export
-      </Button>
+      {pack.source !== packSources.copy && (
+        <Button
+          variant="secondary"
+          pending={exporter.isPending}
+          pendingLabel="Exporting…"
+          onClick={() => {
+            exporter.mutate(`${pack.slug ?? 'pack'}.zip`, {
+              onSuccess: (name) => toast.success(`Exported ${name}.`),
+              onError: (error) => toast.error(errorMessage(error)),
+            })
+          }}
+        >
+          Export
+        </Button>
+      )}
       {canEditPack(access) && (
         <>
           <Button
@@ -83,50 +90,63 @@ export function UserPackCard() {
   const { project } = useEngineProject()
   const pack = useUserPack(project.id)
   const drafts = useScopedPipelines()
+  // FR-624: a copy's banner (what differs, Tevrin's updates, Discard changes) comes from the Pack page summary.
+  const copy = pack.data?.source === packSources.copy
+  const summary = usePackSummary(project.id, { enabled: copy })
+  // One tree shape in every state (banner slot, then the card), so the card isn't remounted when the pack loads.
   if (pack.isPending) {
     return (
-      <Section id="engine-pack" title="Pack">
-        <LoadingState label="Loading the pack…" />
-      </Section>
+      <>
+        {null}
+        <Section id="engine-pack" title="Pack">
+          <LoadingState label="Loading the pack…" />
+        </Section>
+      </>
     )
   }
   if (pack.isError) {
     return (
-      <Section id="engine-pack" title="Pack">
-        <ErrorState error={pack.error} onRetry={() => void pack.refetch()} title="The pack couldn't load" />
-      </Section>
+      <>
+        {null}
+        <Section id="engine-pack" title="Pack">
+          <ErrorState error={pack.error} onRetry={() => void pack.refetch()} title="The pack couldn't load" />
+        </Section>
+      </>
     )
   }
   const counts = countLinks(pack.data)
   return (
-    <Section id="engine-pack" title="Pack" actions={<TransferActions pack={pack.data} />}>
-      <div className="flex flex-col gap-3 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{pack.data.title}</span>
-          <Badge tone="neutral">Own pack</Badge>
-          {pack.data.slug === null && <Badge tone="neutral">Not published</Badge>}
+    <>
+      {copy && summary.isSuccess && <CopyBanner page={summary.data} />}
+      <Section id="engine-pack" title="Pack" actions={<TransferActions pack={pack.data} />}>
+        <div className="flex flex-col gap-3 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{pack.data.title}</span>
+            {copy ? <Badge tone="warning">Edited copy</Badge> : <Badge tone="neutral">Own pack</Badge>}
+            {pack.data.slug === null && !copy && <Badge tone="neutral">Not published</Badge>}
+          </div>
+          <ul aria-label="Pack components" className="flex flex-wrap gap-x-4 gap-y-1">
+            {counts.map((c) => (
+              <li key={c.label}>
+                <Link to={c.to} params={{ id: project.id }} className="underline-offset-4 hover:underline">
+                  {c.count} {c.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {drafts.isSuccess &&
+            (drafts.data.length > 0 ? (
+              <p className="text-muted-foreground">Start run offers: {drafts.data.map((p) => p.title).join(', ')}</p>
+            ) : (
+              <Alert tone="info">
+                {pack.data.counts.pipelines === 0
+                  ? 'Add a pipeline to run this pack.'
+                  : "No pipeline compiles yet, so there is nothing to run. Fix the pipelines' errors first."}
+              </Alert>
+            ))}
+          <PackReadiness projectId={project.id} readiness={pack.data.readiness} />
         </div>
-        <ul aria-label="Pack components" className="flex flex-wrap gap-x-4 gap-y-1">
-          {counts.map((c) => (
-            <li key={c.label}>
-              <Link to={c.to} params={{ id: project.id }} className="underline-offset-4 hover:underline">
-                {c.count} {c.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {drafts.isSuccess &&
-          (drafts.data.length > 0 ? (
-            <p className="text-muted-foreground">Start run offers: {drafts.data.map((p) => p.title).join(', ')}</p>
-          ) : (
-            <Alert tone="info">
-              {pack.data.counts.pipelines === 0
-                ? 'Add a pipeline to run this pack.'
-                : "No pipeline compiles yet, so there is nothing to run. Fix the pipelines' errors first."}
-            </Alert>
-          ))}
-        <PackReadiness projectId={project.id} readiness={pack.data.readiness} />
-      </div>
-    </Section>
+      </Section>
+    </>
   )
 }

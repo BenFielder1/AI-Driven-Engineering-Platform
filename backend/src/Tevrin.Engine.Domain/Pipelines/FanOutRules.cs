@@ -13,6 +13,9 @@ public sealed record AggregateItem(string Label, string Content)
     /// <summary>FR-376 (0.9.0): a <c>from_runs</c> item's run's current declared outcomes, when the input has
     /// <c>with_outcomes: true</c>; <c>null</c> otherwise (and for every other list).</summary>
     public IReadOnlyList<RunOutcome>? Outcomes { get; init; }
+
+    /// <summary>FR-619 (1.1.0): a <c>from_runs</c> item's run; <c>null</c> for every other list.</summary>
+    public RunsItemRun? Run { get; init; }
 }
 
 /// <summary>FR-346: the typed list an aggregate stage's handler, and its <c>disagreement</c> guard, receive as a fact.</summary>

@@ -40,9 +40,10 @@ public static partial class RuleParser
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(definitionJson);
-        if (definitionJson.Length > MaxDefinitionLength)
+        var max = type == UserPackRuleType.Render ? MaxRenderDefinitionLength : MaxDefinitionLength;
+        if (definitionJson.Length > max)
         {
-            return Failed(DefinitionErrorCodes.Parse, "$", $"The definition is longer than {MaxDefinitionLength / 1024} KB.");
+            return Failed(DefinitionErrorCodes.Parse, "$", $"The definition is longer than {max / 1024} KB.");
         }
 
         try
@@ -78,7 +79,12 @@ public static partial class RuleParser
 
         if (type != UserPackRuleType.Check)
         {
-            RuleDefinition? other = type == UserPackRuleType.Compute ? ReadCompute(key, definition, errors) : ReadFetch(key, definition, origin, errors);
+            RuleDefinition? other = type switch
+            {
+                UserPackRuleType.Compute => ReadCompute(key, definition, errors),
+                UserPackRuleType.Render => ReadRender(key, definition, errors),
+                _ => ReadFetch(key, definition, origin, errors),
+            };
             return new RuleParseResult(errors.Count == 0 ? other : null, errors);
         }
 
@@ -167,7 +173,7 @@ public static partial class RuleParser
             }
 
             var when = FormulaAt("when", required: false, inputs, itemName: null);
-            var (unit, skipWindows, allowAbsolute) = (Unit(kind), Flag("skip_windows"), Flag("allow_absolute"));
+            var (unit, skipWindows, allowAbsolute, asWritten) = (Unit(kind), Flag("skip_windows"), Flag("allow_absolute"), Flag("as_written"));
             return message is null ? null : new CheckDefinition(kind.Kind, index, message)
             {
                 Id = id,
@@ -177,6 +183,7 @@ public static partial class RuleParser
                 Unit = unit,
                 SkipWindows = skipWindows,
                 AllowAbsolute = allowAbsolute,
+                AsWritten = asWritten,
                 ItemPath = RulePaths.DocumentPath(formulas.GetValueOrDefault(kind.Kind == CheckKind.BannedPhrases ? "texts" : "over")?.Expression, inputs),
             };
         }

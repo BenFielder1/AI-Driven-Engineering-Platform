@@ -1,0 +1,23 @@
+# FR-623 (1.1.0): the markets pack in the 1.0.0 import format (tevrin-pack.yaml, agents/, artifacts/, rules/,
+# pipelines/). Tevrin reads this folder with the same reader as a user pack's import. The artefact settings here are
+# what a copy of the pack starts with; the official pipelines declare their own.
+format: 1
+title: Market research desk
+
+artifacts:
+  desk_profile:     { title: Desk profile, format: json, approval: required, cascade: none, scope: project }
+  portfolio:        { title: Portfolio, format: json, approval: required, cascade: none, scope: project }
+  research_request: { title: Research request, format: json, approval: auto_lock, cascade: downstream, input: true }
+  price_snapshot:   { title: Price snapshot, format: json, approval: auto_lock, cascade: downstream }
+  scan:             { title: Scan, format: json, approval: auto_lock, cascade: downstream }
+  bull_case:        { title: Bull case, format: json, approval: auto_lock, cascade: downstream }
+  bear_case:        { title: Bear case, format: json, approval: auto_lock, cascade: downstream }
+  bull_rebuttal:    { title: Bull rebuttal, format: json, approval: auto_lock, cascade: downstream }
+  bear_rebuttal:    { title: Bear rebuttal, format: json, approval: auto_lock, cascade: downstream }
+  proposal:         { title: Proposal, format: json, approval: auto_lock, cascade: downstream }
+  decision_record:  { title: Decision record, format: json, approval: auto_lock, cascade: none }
+  grade:            { title: Grade, format: json, approval: auto_lock, cascade: none }
+  postmortem:       { title: Post-mortem, format: json, approval: auto_lock, cascade: none }
+
+pipelines:
+  market-research: { title: Market research }

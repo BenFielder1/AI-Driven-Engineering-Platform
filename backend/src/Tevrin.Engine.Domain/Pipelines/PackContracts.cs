@@ -111,7 +111,21 @@ public interface IPackRegistry
     /// with the inputs the rule declares, and the rule's findings are attributed to the old name.
     /// </summary>
     void AddAlias(string name, string rule);
+
+    /// <summary>
+    /// FR-623 (1.1.0): a pack's files in the 1.0.0 import format (<c>tevrin-pack.yaml</c>, <c>agents/&lt;key&gt;.md</c>,
+    /// <c>artifacts/&lt;key&gt;.schema.json</c>, <c>rules/&lt;key&gt;.rule.yaml</c>, <c>pipelines/&lt;key&gt;.pipeline.yaml</c>),
+    /// read by the same reader as a user pack's import. Each pipeline is a definition (<c>&lt;key&gt;.pipeline.yaml</c>,
+    /// in the order given), each schema a schema (<c>&lt;key&gt;.schema.json</c>), each agent a prompt template named
+    /// <c>&lt;pack&gt;.&lt;key&gt;</c>, and each rule file a rule. A file the reader has a problem with is a programming
+    /// error. What the files can't grant (guards, handlers, job types, context names, aliases) the pack registers in code.
+    /// </summary>
+    void AddPackFiles(IReadOnlyList<PackFileText> files);
 }
+
+/// <summary>FR-623 (1.1.0): one file of a pack folder, by its path in the import format (e.g. <c>agents/scout.md</c>), as
+/// UTF-8 text.</summary>
+public sealed record PackFileText(string Path, string Text);
 
 /// <summary>FR-282: what a guard is evaluated against. <see cref="Facts"/> carries anything else (M58/M59 add facts).</summary>
 public sealed record GuardContext(Guid RunId, Guid ProjectId, string StageId, ApprovalMode ApprovalMode, FactBag Facts);

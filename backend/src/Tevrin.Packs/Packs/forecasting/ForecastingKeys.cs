@@ -57,7 +57,7 @@ public static class ForecastingArtifacts
 
     public const string CalibrationReport = "calibration_report";
 
-    /// <summary>The JSON artifacts, each with a schema in <c>Schemas/</c>.</summary>
+    /// <summary>The JSON artifacts, each with a schema in <c>artifacts/</c>.</summary>
     public static IReadOnlyList<string> Json { get; } =
         [ForecastRequest, Market, MarketPrice, NewsBrief, Forecast, Consensus, Resolution, CalibrationStats];
 
@@ -99,7 +99,8 @@ public static class ForecastingGuardNames
     /// <summary>FR-411, §4.93 O1–O3: 0.9.0's veto on <c>snapshot</c>; an alias of <see cref="ForecastingRules.MarketOpen"/>.</summary>
     public const string MarketOpen = "forecasting.market-open";
 
-    /// <summary>FR-412 N1–N3: validates <c>news_brief</c> on <c>news</c>.</summary>
+    /// <summary>FR-412 N1–N3: 0.9.0's and 1.0.0's check of <c>news_brief</c>; an alias of
+    /// <see cref="ForecastingRules.NewsGrounding"/> (1.1.0).</summary>
     public const string NewsGrounding = "forecasting.news-grounding";
 
     /// <summary>FR-414, §4.94: 0.9.0's disagreement guard on <c>combine</c>; an alias of
@@ -107,7 +108,7 @@ public static class ForecastingGuardNames
     public const string Spread = "forecasting.spread";
 
     /// <summary>The guards the pack registers (compiled).</summary>
-    public static IReadOnlyList<string> All { get; } = [NewsGrounding];
+    public static IReadOnlyList<string> All { get; } = [];
 }
 
 /// <summary>FR-411, FR-414, FR-415, FR-416: the stage handler names the pack registers. None is external: the desk
@@ -116,8 +117,10 @@ public static class ForecastingGuardNames
 /// which no class implements.</summary>
 public static class ForecastingHandlerNames
 {
+    /// <summary>FR-411: 0.9.0's and 1.0.0's snapshot handler; an alias of <see cref="ForecastingRules.MarketSnapshot"/> (1.1.0).</summary>
     public const string MarketSnapshot = "forecasting.market-snapshot";
 
+    /// <summary>FR-411: 0.9.0's and 1.0.0's price handler; an alias of <see cref="ForecastingRules.MarketPrice"/> (1.1.0).</summary>
     public const string MarketPrice = "forecasting.market-price";
 
     /// <summary>FR-414, §4.94: 0.9.0's aggregate handler on <c>combine</c>; an alias of <see cref="ForecastingRules.Combine"/>.</summary>
@@ -128,7 +131,7 @@ public static class ForecastingHandlerNames
     public const string CalibrationStats = "forecasting.calibration-stats";
 
     /// <summary>The handlers the pack registers (compiled).</summary>
-    public static IReadOnlyList<string> All { get; } = [MarketSnapshot, MarketPrice, Resolve, CalibrationStats];
+    public static IReadOnlyList<string> All { get; } = [Resolve];
 }
 
 /// <summary>FR-410: the job types of the forecasters' <c>agents:</c> bindings (a binding needs a registered job type,
@@ -144,7 +147,7 @@ public static class ForecastingJobTypes
     public static IReadOnlyList<string> All { get; } = [BaseRate, News, Skeptic];
 }
 
-/// <summary>FR-407: the prompt template names (embedded as <c>Prompts/&lt;name&gt;.md</c>).</summary>
+/// <summary>FR-407: the prompt template names (from <c>agents/&lt;key&gt;.md</c>, FR-623).</summary>
 public static class ForecastingPrompts
 {
     public const string NewsAnalyst = "forecasting.news-analyst";

@@ -28,6 +28,11 @@ public static class StoredJson
         {
             return null;
         }
+        catch (InvalidOperationException)
+        {
+            // FR-521: a string or key escaping half a surrogate pair (\uD800) can't be read as text, nor stored in jsonb.
+            return "The JSON has a string with an unpaired surrogate escape (such as \\uD800).";
+        }
     }
 
     /// <summary>Whether <paramref name="text"/> can be stored in <c>jsonb</c> (it has no U+0000).</summary>

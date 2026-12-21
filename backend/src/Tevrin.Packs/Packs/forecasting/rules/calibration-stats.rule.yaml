@@ -1,0 +1,57 @@
+# FR-416, 0.9.0 §4.96 (1.1.0 FR-621: converted from forecasting.calibration-stats, which aliases it): calibration_stats
+# over the consensus of each forecast run completed in the last 400 days, with its current declared outcomes. A run with
+# no current scores is unresolved. Means are rounded half up to 4 places and written with 4 (null when the group is
+# empty); forecasters is keyed by branch, in agent order (base-rate, news, skeptic) then by name, empty groups left out;
+# skill is 1 - desk mean / market mean from the unrounded means, to 3 places (null when either is empty or the market
+# mean is 0); the buckets hold the desk's predictions in tenths ([from, from + 0.1), the last includes 1.0), empty ones
+# left out, with the mean prediction and hit rate to 4 places. Every outcome is read once, in one formula (agg): the
+# runs' outcomes are grouped by metric, the forecasters' by branch and the desk's predictions by tenth, and only the
+# counts and sums are kept (a let holds at most 256 KB), so 1,000 runs stay well inside a computation's budget.
+# 0.9.0 read each score to 15 significant digits (G15), dropping the double's last-place noise (0.9292959999999999 is
+# 0.929296); here each sum of scores is rounded to 12 places, which gives the same sum for Brier scores of predictions with
+# up to 6 decimals (the desk's have 3) over up to 1,000 runs, so a mean 0.9.0 rounded up from an exact half still rounds up.
+# A branch is a fan-out agent key (lower-case letters, digits and '-'), so it is written into the JSON key as it is.
+key: calibration-stats
+type: compute
+title: Calibration stats
+inputs:
+  runs: { from_runs: { pipeline: forecast, artifact: consensus, window: 400d, status: completed, with_outcomes: true } }
+let:
+  resolved: 'sum(runs.map(r, size(r.outcomes == null ? [] : r.outcomes) > 0 ? 1 : 0))'
+  agg: >-
+    first([group_by(flatten(runs.map(r, r.outcomes == null ? [] : r.outcomes)), "metric")].map(g, first([{
+      "d": has(g, "desk") ? g["desk"] : [], "m": has(g, "market") ? g["market"] : [],
+      "f": group_by(has(g, "forecasters") ? g["forecasters"] : [], "branch")}].map(x, {
+      "desk": {"n": size(x.d), "sum": round(sum(x.d.map(o, o.score)), 12)},
+      "market": {"n": size(x.m), "sum": round(sum(x.m.map(o, o.score)), 12)},
+      "forecasters": keys(x.f).filter(b, b != "").map(b, {"b": b, "n": size(x.f[b]), "sum": round(sum(x.f[b].map(o, o.score)), 12)}),
+      "tenths": first([group_by(x.d.filter(o, o.prediction != null).map(o, {
+          "k": o.prediction >= 0.9 ? 9 : o.prediction < 0 ? 0 : floor(o.prediction * 10), "p": o.prediction, "h": o.value}), "k")]
+        .map(t, sort(keys(t)).map(k, {"k": k, "n": size(t[k]), "p": sum(t[k].map(y, y.p)), "h": sum(t[k].map(y, y.h))})))}))))
+  agents: '["forecaster-base-rate", "forecaster-news", "forecaster-skeptic"]'
+  fc: 'group_by(agg.forecasters, "b")'
+  branches: 'first([keys(fc)].map(b, agents.filter(a, a in b) + sort(b.filter(x, !(x in agents)))))'
+  desk_mean: 'agg.desk.n == 0 ? null : agg.desk.sum / agg.desk.n'
+  market_mean: 'agg.market.n == 0 ? null : agg.market.sum / agg.market.n'
+output:
+  format: compact
+  value:
+    resolved: resolved
+    unresolved: size(runs) - resolved
+    forecasters: >-
+      parse_json("{" + join(branches.map(b, "\"" + b + "\":{\"n\":" + to_text(fc[b][0].n) + ",\"meanBrier\":"
+        + to_text(fixed(fc[b][0].sum / fc[b][0].n, 4)) + "}"), ",") + "}")
+    desk:
+      n: agg.desk.n
+      meanBrier: 'desk_mean == null ? null : fixed(desk_mean, 4)'
+    market:
+      n: agg.market.n
+      meanBrier: 'market_mean == null ? null : fixed(market_mean, 4)'
+    skill: 'desk_mean == null || market_mean == null || market_mean == 0 ? null : fixed(1 - desk_mean / market_mean, 3)'
+    buckets: >-
+      agg.tenths.map(t, {
+        "from": fixed(first(numbers(t.k)) / 10, 1),
+        "to": fixed(first(numbers(t.k)) / 10 + 0.1, 1),
+        "n": t.n,
+        "meanPrediction": fixed(t.p / t.n, 4),
+        "hitRate": fixed(t.h / t.n, 4)})

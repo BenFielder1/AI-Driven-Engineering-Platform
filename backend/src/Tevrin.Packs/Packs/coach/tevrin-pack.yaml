@@ -1,0 +1,15 @@
+# FR-623 (1.1.0): the coach pack in the 1.0.0 import format (tevrin-pack.yaml, agents/, artifacts/, rules/,
+# pipelines/). Tevrin reads this folder with the same reader as a user pack's import. The artefact settings here are
+# what a copy of the pack starts with; the official pipelines declare their own.
+format: 1
+title: Impulse coaching
+
+artifacts:
+  athlete_profile: { title: Athlete profile, format: json, approval: required, cascade: none, scope: project }
+  session_log:     { title: Session log, format: json, approval: auto_lock, cascade: downstream, input: true }
+  performance:     { title: Performance, format: json, approval: auto_lock, cascade: downstream }
+  plan_draft:      { title: Plan draft, format: json, approval: required, cascade: downstream }
+  coach_message:   { title: Coach message, format: json, approval: auto_lock, cascade: none }
+
+pipelines:
+  impulse-coach: { title: Impulse coaching }

@@ -9,7 +9,8 @@ namespace Tevrin.Engine.Domain.Packs;
 /// <c>DEF_USER_PACK_*</c> code and the YAML path of the stage or field (<c>stages[1].validate[0].guard</c>; branch stages
 /// as <c>stages[2].parallel.branches[0][1]</c>), as the definition validator's are.
 /// <list type="bullet">
-/// <item><c>DEF_USER_PACK_CODE</c>: a guard or a handler anywhere (<c>handler</c>, <c>handlers</c>, a <c>guard</c> in
+/// <item><c>DEF_USER_PACK_CODE</c>: a guard or a handler anywhere, except (FR-622, FR-624) a project copy's own official
+/// pack's built-ins, <see cref="OfficialPackNames.KeptBuiltIns"/> (<c>handler</c>, <c>handlers</c>, a <c>guard</c> in
 /// <c>requires</c> (also a loop's), <c>validate</c> (also an <c>agents:</c> binding's), <c>veto</c>,
 /// <c>conversation.stop</c> or <c>aggregate.disagreement</c>, <c>map.handler</c>, <c>reduce.handler</c>).</item>
 /// <item><c>DEF_USER_PACK_REFERENCE</c>: a tool, agent prompt or artefact the pack doesn't own; a tool a stage offers an
@@ -48,6 +49,7 @@ public static class UserPackDefinitionRules
         private readonly HashSet<string> _officialHandlers = new(scope.Official.Handlers, StringComparer.Ordinal);
         private readonly HashSet<string> _officialTools = new(scope.Official.Tools, StringComparer.Ordinal);
         private readonly HashSet<string> _officialPipelines = new(scope.Official.PipelineIds, StringComparer.Ordinal);
+        private readonly HashSet<string> _keptBuiltIns = new(scope.Official.KeptBuiltIns, StringComparer.Ordinal);
 
         public List<DefinitionError> Execute()
         {
@@ -191,6 +193,11 @@ public static class UserPackDefinitionRules
 
         private void Guard(string name, string path)
         {
+            if (_keptBuiltIns.Contains(name))
+            {
+                return; // FR-622, FR-624: a project copy keeps its official pack's built-ins.
+            }
+
             var official = _officialGuards.Contains(name) ? " (an official pack's guard)" : string.Empty;
             Add(DefinitionErrorCodes.UserPackCode, path,
                 $"A user pack can't name the guard '{name}'{official}. Use a validator agent or a phrase instead.");
@@ -201,6 +208,11 @@ public static class UserPackDefinitionRules
             if (RuleHandlers.IsRule(name))
             {
                 return; // FR-515, FR-516: compute: and fetch: name the pack's own rules (checked by the definition validator).
+            }
+
+            if (_keptBuiltIns.Contains(name))
+            {
+                return; // FR-622, FR-624: a project copy keeps its official pack's built-ins.
             }
 
             var official = _officialHandlers.Contains(name) ? " (an official pack's handler)" : string.Empty;

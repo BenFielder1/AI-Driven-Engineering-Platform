@@ -68,15 +68,16 @@ export function useCanvasCatalog(projectId: string): CanvasCatalog {
   const roles = withPackAgents([], agents.data ?? [], tools.data ?? [])
   return {
     agents: (agents.data ?? []).map((a) => ({ key: a.key, title: a.title, role: roles.find((r) => r.key === a.key) })),
-    artifacts: (artifacts.data ?? []).map((t) => ({ key: t.key, title: t.title })),
+    // FR-618: with its format (a Render node offers only Markdown and text artefacts as its output).
+    artifacts: (artifacts.data ?? []).map((t) => ({ key: t.key, title: t.title, format: t.format })),
     flows: (flows.data ?? []).map((f) => ({
       key: f.key,
       title: f.title,
       kind: f.kind,
       branches: f.kind === 'debate' ? settingsOf(f.kind, f.config).branches.map((b) => b.name).filter(Boolean) : [],
     })),
-    // FR-513, FR-515, FR-516: every rule, by type (the inspector offers check rules for validation, requirements and
-    // veto, and compute and fetch rules for Compute and Data source nodes), each linked to its page.
+    // FR-513, FR-515, FR-516, FR-618: every rule, by type (the inspector offers check rules for validation, requirements
+    // and veto, and compute, fetch and render rules for Compute, Data source and Render nodes), each linked to its page.
     rules: (rules.data ?? []).map((r) => ({ key: r.key, title: r.title, type: r.type, link: { to: engineRoutes.rule, params: { id: projectId, key: r.key } } })),
   }
 }

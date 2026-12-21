@@ -18,6 +18,10 @@ async function openPublish(role: 'owner' | 'contributor' | 'viewer' = 'owner', c
   const utils = await openEngine(`/engine/${member.project.id}/publish`)
   await screen.findByRole('heading', { level: 2, name: 'Publish' })
   await screen.findByRole('region', { name: 'Versions' })
+  // The listing is read after the pack (FR-625), so wait for the Owner's form before acting on it.
+  if (role === 'owner') {
+    await screen.findByRole('button', { name: 'Publish version' })
+  }
   return { ...member, ...utils }
 }
 

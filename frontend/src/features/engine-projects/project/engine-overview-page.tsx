@@ -75,7 +75,7 @@ function PackCard() {
       id="engine-pack"
       title="Pack"
       actions={
-        isOfficialPack(project) && (
+        project.pack && (
           <Link to={engineRoutes.pack} params={{ id: project.id }} className={buttonClasses('secondary')}>
             View the pack
           </Link>
@@ -90,6 +90,13 @@ function PackCard() {
               {project.pack.kind === 'official' ? 'Official pack' : 'Own pack'}
             </Badge>
           </div>
+          {isOfficialPack(project) && (
+            // FR-624: the project follows the official pack until its first saved change makes the copy.
+            <p className="text-muted-foreground">
+              Following the official pack as Tevrin updates it. Change it on the builder pages: your first saved change makes your own
+              copy, and the original doesn&apos;t change.
+            </p>
+          )}
           {pipelines.isPending ? (
             <LoadingState label="Loading pipelines…" />
           ) : pipelines.isError ? (

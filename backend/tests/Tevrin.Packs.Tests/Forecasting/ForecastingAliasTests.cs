@@ -1,5 +1,6 @@
 using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
+using Tevrin.Engine.Domain.Rules;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Pipelines;
 
@@ -17,6 +18,21 @@ public class ForecastingAliasTests
     public const string Forecast090Hash = "7a4ed9e7852256dea56565e8f1a2e33ae1d2d9e8eabec481255e609549c715ea";
 
     private static PipelineRegistry Registry() => new([new ForecastingPack()], [], Array.Empty<JobHandlerRegistration>());
+
+    /// <summary>The 1.0.0 (version 1) <c>forecast-calibration</c> definition's hash, as runs started on 1.0.0 pinned it.</summary>
+    public const string Calibration100Hash = "6dbc16cfaa8e0a68a3522696b408b0fffb4f175e0588649ebe3e8764d81bcbd0";
+
+    /// <summary>The 1.0.0 (version 2) <c>forecast</c> definition's hash.</summary>
+    public const string Forecast100Hash = "5b77145cfd3c7c1836722327f7b07e38ff0ab27aa18ebcb62bf20d2f92e9318e";
+
+    /// <summary>The 1.0.0 definition read back as the resolver reads a stored row.</summary>
+    private static PipelineDefinition Stored100()
+    {
+        var parsed = PipelineDefinitionLoader.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "forecast.1.0.0.pipeline.yaml")));
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(Forecast100Hash, DefinitionHash.Compute(parsed.Definition!));
+        return Assert.IsType<PipelineDefinition>(PipelineDefinitionResolver.ParseStored(Forecast100Hash, DefinitionHash.CanonicalJson(parsed.Definition!)));
+    }
 
     /// <summary>The 0.9.0 definition read back as the resolver reads a stored row (canonical JSON checked against its hash).</summary>
     private static PipelineDefinition Stored090()
@@ -37,35 +53,42 @@ public class ForecastingAliasTests
 
         Assert.Empty(registry.Errors.Select(e => e.Error.ToString()));
         Assert.Equal(ForecastingRules.Aliases.OrderBy(a => a.Key, StringComparer.Ordinal), pack.Aliases.OrderBy(a => a.Key, StringComparer.Ordinal));
-        Assert.Equal(ForecastingRules.All.Order(StringComparer.Ordinal), ForecastingRules.Aliases.Values.Order(StringComparer.Ordinal));
-        foreach (var guard in new[] { ForecastingGuardNames.MarketOpen, ForecastingGuardNames.Spread })
+        // FR-621 (1.1.0): every rule replaced a 0.9.0 name but the two data sources the snapshot and price computations read.
+        Assert.Equal(
+            ForecastingRules.All.Except([ForecastingRules.PolymarketMarket, ForecastingRules.PolymarketPrice]).Order(StringComparer.Ordinal),
+            ForecastingRules.Aliases.Values.Order(StringComparer.Ordinal));
+        foreach (var guard in new[] { ForecastingGuardNames.MarketOpen, ForecastingGuardNames.Spread, ForecastingGuardNames.NewsGrounding })
         {
             Assert.Equal(UserPackRuleType.Check, rules[ForecastingRules.Aliases[guard]].Type);
             Assert.DoesNotContain(guard, pack.Guards);
         }
 
-        Assert.Equal(UserPackRuleType.Compute, rules[ForecastingRules.Aliases[ForecastingHandlerNames.Combine]].Type);
-        Assert.DoesNotContain(ForecastingHandlerNames.Combine, pack.Handlers);
-        Assert.Equal([ForecastingGuardNames.NewsGrounding], pack.Guards);
-        Assert.Equal(
-            [ForecastingHandlerNames.MarketSnapshot, ForecastingHandlerNames.MarketPrice, ForecastingHandlerNames.Resolve, ForecastingHandlerNames.CalibrationStats],
-            pack.Handlers);
+        foreach (var handler in new[] { ForecastingHandlerNames.Combine, ForecastingHandlerNames.CalibrationStats, ForecastingHandlerNames.MarketSnapshot, ForecastingHandlerNames.MarketPrice })
+        {
+            Assert.Equal(UserPackRuleType.Compute, rules[ForecastingRules.Aliases[handler]].Type);
+            Assert.DoesNotContain(handler, pack.Handlers);
+        }
+
+        Assert.Equal(UserPackRuleType.Fetch, rules[ForecastingRules.PolymarketMarket].Type);
+        Assert.Equal(UserPackRuleType.Fetch, rules[ForecastingRules.PolymarketPrice].Type);
+        Assert.Empty(pack.Guards);
+        Assert.Equal([ForecastingHandlerNames.Resolve], pack.Handlers);
     }
 
     [Fact]
-    public void FR518_forecast_is_version_2_with_a_new_hash_and_forecast_calibration_is_unchanged()
+    public void FR518_FR621_forecast_and_forecast_calibration_have_new_versions_and_hashes()
     {
         var registry = Registry();
         Assert.True(registry.TryGet(ForecastingPack.ForecastPipelineId, out var forecast));
         Assert.True(registry.TryGet(ForecastingPack.CalibrationPipelineId, out var calibration));
 
-        Assert.Equal(2, forecast.Definition!.Version);
+        Assert.Equal(3, forecast.Definition!.Version);
         Assert.Equal(1, Stored090().Version);
         Assert.NotEqual(Forecast090Hash, forecast.Hash);
 
-        // calibration-stats stays compiled (ForecastingRules), so forecast-calibration has nothing converted.
-        Assert.Equal(1, calibration.Definition!.Version);
-        Assert.Equal("6dbc16cfaa8e0a68a3522696b408b0fffb4f175e0588649ebe3e8764d81bcbd0", calibration.Hash);
+        // FR-621 (1.1.0): calibration-stats is a computation, so forecast-calibration is version 2 with a new hash.
+        Assert.Equal(2, calibration.Definition!.Version);
+        Assert.NotEqual(Calibration100Hash, calibration.Hash);
     }
 
     [Fact]
@@ -77,8 +100,11 @@ public class ForecastingAliasTests
         Assert.Empty(PipelineDefinitionResolver.MissingNames(registry, stored, ForecastingPack.PackId));
         Assert.True(PipelineDefinitionResolver.IsRunnable(registry, stored, ForecastingPack.PackId));
         Assert.Equal(
-            ["guard:forecasting.market-open", "guard:forecasting.spread", "handler:forecasting.combine"],
-            PipelineDefinitionResolver.MissingNames(registry, stored));
+            [
+                "guard:forecasting.market-open", "guard:forecasting.news-grounding", "guard:forecasting.spread", "handler:forecasting.combine",
+                "handler:forecasting.market-price", "handler:forecasting.market-snapshot",
+            ],
+            PipelineDefinitionResolver.MissingNames(registry, stored).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -94,9 +120,12 @@ public class ForecastingAliasTests
         Assert.Equal(RuleHandlers.Name(UserPackRuleType.Compute, ForecastingRules.Combine), aliased["combine"].Handler);
         Assert.Equal(v2["combine"].Aggregate, aliased["combine"].Aggregate);
         Assert.Equal(v2["news"].Validate, aliased["news"].Validate);
+        // FR-621 (1.1.0): the snapshot and price handlers alias their computations; the resolve check stays a built-in.
         Assert.Equal(
-            (ForecastingHandlerNames.MarketSnapshot, ForecastingHandlerNames.MarketPrice, ForecastingHandlerNames.Resolve),
+            (v2["snapshot"].Handler, v2["price"].Handler, ForecastingHandlerNames.Resolve),
             (aliased["snapshot"].Handler, aliased["price"].Handler, aliased["resolve"].Handler));
+        Assert.Equal(RuleHandlers.Name(UserPackRuleType.Compute, ForecastingRules.MarketSnapshot), aliased["snapshot"].Handler);
+        Assert.Null(aliased["snapshot"].HandlerInputs);
         Assert.Equal(("resolve", TimeSpan.FromDays(1), TimeSpan.FromDays(400)), Assert.Single(registry.WithAliases(Stored090(), ForecastingPack.PackId).FollowUps) is var f
             && FollowUpRules.Repeat(f) is { } r ? (f.Stage, r.Every, r.For) : default);
     }
@@ -108,5 +137,47 @@ public class ForecastingAliasTests
 
         Assert.Equal(ForecastingGuardNames.MarketOpen, RuleAliases.Label(ForecastingRules.MarketOpen, aliases));
         Assert.Equal(ForecastingGuardNames.Spread, RuleAliases.Label(ForecastingRules.Spread, aliases));
+    }
+
+    [Fact]
+    public void FR621_FR627_the_1_0_0_definition_is_runnable_through_the_aliases_and_validates_news_with_the_rule()
+    {
+        var registry = Registry();
+        var stored = Stored100();
+        Assert.True(registry.TryGet(ForecastingPack.ForecastPipelineId, out var current));
+
+        Assert.True(PipelineDefinitionResolver.IsRunnable(registry, stored, ForecastingPack.PackId));
+        Assert.Equal(
+            ["guard:forecasting.news-grounding", "handler:forecasting.market-price", "handler:forecasting.market-snapshot"],
+            PipelineDefinitionResolver.MissingNames(registry, stored).Where(n => !n.StartsWith("rule:", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        var aliased = registry.WithAliases(stored, ForecastingPack.PackId).Stages.ToDictionary(s => s.Id);
+        Assert.Equal(current.Definition!.Stages.Single(s => s.Id == "news").Validate, aliased["news"].Validate);
+        foreach (var stage in new[] { "snapshot", "price", "resolve" })
+        {
+            Assert.Equal(current.Definition.Stages.Single(s => s.Id == stage).Handler, aliased[stage].Handler);
+        }
+
+        Assert.Equal(ForecastingGuardNames.NewsGrounding, RuleAliases.Label(ForecastingRules.NewsGrounding, registry.AliasesOf(ForecastingPack.PackId)));
+    }
+
+    [Fact]
+    public void FR621_FR627_the_1_0_0_calibration_definition_runs_the_calibration_stats_computation_through_the_alias()
+    {
+        var registry = Registry();
+        var parsed = PipelineDefinitionLoader.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "forecast-calibration.1.0.0.pipeline.yaml")));
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(Calibration100Hash, DefinitionHash.Compute(parsed.Definition!));
+        var stored = Assert.IsType<PipelineDefinition>(PipelineDefinitionResolver.ParseStored(Calibration100Hash, DefinitionHash.CanonicalJson(parsed.Definition!)));
+
+        Assert.True(PipelineDefinitionResolver.IsRunnable(registry, stored, ForecastingPack.PackId));
+        var stats = registry.WithAliases(stored, ForecastingPack.PackId).Stages.Single(s => s.Id == "stats");
+        Assert.Equal(RuleHandlers.Name(UserPackRuleType.Compute, ForecastingRules.CalibrationStats), stats.Handler);
+
+        // The stage's own from_runs input (version 1) and the computation's runs input read the same runs.
+        var stageRuns = Assert.Single(stored.Stages.Single(s => s.Id == "stats").FromRuns);
+        var ruleRuns = ((ComputeRule)ForecastingRuleHarness.Rule(ForecastingRules.CalibrationStats)).Inputs!.Find("runs")!.FromRuns!;
+        Assert.Equal(
+            (stageRuns.Pipeline, stageRuns.Artifact, stageRuns.Window, stageRuns.Status, stageRuns.WithOutcomes, stageRuns.Statuses, stageRuns.Anchor, stageRuns.CurrentOnly),
+            (ruleRuns.Pipeline, ruleRuns.Artifact, ruleRuns.Window, ruleRuns.Status, ruleRuns.WithOutcomes, ruleRuns.Statuses, ruleRuns.Anchor, ruleRuns.CurrentOnly));
     }
 }

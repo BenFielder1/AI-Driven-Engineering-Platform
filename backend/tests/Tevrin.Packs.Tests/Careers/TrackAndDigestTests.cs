@@ -4,7 +4,8 @@ using Tevrin.Engine.Domain.Pipelines;
 namespace Tevrin.Packs.Careers.Tests;
 
 /// <summary>FR-389, FR-390, §4.84: <c>careers.track</c> and <c>careers.digest-stats</c>, with the §4.84 worked example. FR-518:
-/// <c>careers.track</c> is the <c>track</c> rule now, invoked through <see cref="CareersRuleHarness"/>.</summary>
+/// <c>careers.track</c> is the <c>track</c> rule now, invoked through <see cref="CareersRuleHarness"/>; FR-621 (1.1.0):
+/// <c>careers.digest-stats</c> is the <c>digest-stats</c> computation.</summary>
 public class TrackAndDigestTests
 {
     private static readonly Guid RunId = Guid.Parse("01900000-0000-7000-8000-0000000000aa");
@@ -84,7 +85,8 @@ public class TrackAndDigestTests
     [Fact]
     public void FR390_worked_example_statuses()
     {
-        var statuses = WorkedRecords().Select(DigestRecord.Read).ToDictionary(r => r.Company, r => DigestStatsRules.Status(r, StageTime));
+        var stats = JsonNode.Parse(CareersRuleHarness.DigestStats(WorkedRecords(), StageTime))!;
+        var statuses = stats["applications"]!.AsArray().ToDictionary(a => (string)a!["company"]!, a => (string)a!["status"]!);
 
         Assert.Equal(
             new Dictionary<string, string> { ["A"] = "interviewing", ["B"] = "rejected", ["C"] = "applied", ["D"] = "offer", ["E"] = "not_sent" },
@@ -94,20 +96,18 @@ public class TrackAndDigestTests
     [Fact]
     public void FR390_no_response_starts_21_days_after_sending()
     {
-        DigestRecord Sent(DateTimeOffset at) => DigestRecord.Read(Item("2026-11-01T00:00:00Z", "applied", "X", 70, at.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
+        AggregateItem Sent(DateTimeOffset at) => Item("2026-11-01T00:00:00Z", "applied", "X", 70, at.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
 
-        Assert.Equal("no_response", DigestStatsRules.Status(Sent(StageTime.AddDays(-21)), StageTime));
-        Assert.Equal("applied", DigestStatsRules.Status(Sent(StageTime.AddDays(-21).AddMinutes(1)), StageTime));
+        Assert.Equal("no_response", CareersRuleHarness.DigestStatus(Sent(StageTime.AddDays(-21)), StageTime));
+        Assert.Equal("applied", CareersRuleHarness.DigestStatus(Sent(StageTime.AddDays(-21).AddMinutes(1)), StageTime));
     }
 
     [Fact]
     public async Task FR390_worked_example_digest_stats_equal_the_expected_json()
     {
-        var input = new RunsInputDefinition(CareersPack.ApplicationPipelineId, CareersArtifacts.ApplicationRecord, "30d") { WithOutcomes = true };
-        var facts = FactBag.Empty.With(new RunsInputFact([new RunsInputList(input, "APPLICATION_RECORD_RUNS", WorkedRecords())]));
-        var handler = new DigestStatsHandler(new FixedTime(StageTime));
+        var handler = CareersRuleHarness.Handler(CareersRules.DigestStats, new FakeInputs([]), StageTime, WorkedRecords());
 
-        var result = await handler.ExecuteAsync(CareersSamples.Handler(Guid.CreateVersion7(), "stats", facts), TestContext.Current.CancellationToken);
+        var result = await handler.ExecuteAsync(CareersSamples.Handler(Guid.CreateVersion7(), "stats"), TestContext.Current.CancellationToken);
 
         Assert.Equal(StageHandlerOutcome.Completed, result.Outcome);
         var expected = JsonNode.Parse("""
@@ -134,7 +134,7 @@ public class TrackAndDigestTests
     [Fact]
     public void FR390_nothing_sent_gives_rate_0_and_null_means()
     {
-        var stats = JsonNode.Parse(DigestStatsRules.Compute([DigestRecord.Read(Item("2026-12-01T00:00:00Z", "not_sent", "E", 62, null))], 30, StageTime))!;
+        var stats = JsonNode.Parse(CareersRuleHarness.DigestStats([Item("2026-12-01T00:00:00Z", "not_sent", "E", 62, null)], StageTime))!;
 
         Assert.Equal(0, (int)stats["sent"]!);
         Assert.Equal(0, (double)stats["responseRate"]!);
@@ -144,16 +144,45 @@ public class TrackAndDigestTests
     }
 
     [Fact]
+    public void FR390_FR621_applications_order_by_the_true_instant_whatever_the_offset()
+    {
+        // 10:00+05:30 is 04:30Z, 10:00-03:30 is 13:30Z, 08:59:59.5Z and a date-only 2026-12-02 (midnight UTC); E unsent
+        // orders by its run's start, 07:15+00:45 (06:30Z).
+        IReadOnlyList<AggregateItem> records =
+        [
+            Item("2026-12-01T00:00:00Z", "applied", "A", 70, "2026-12-01T10:00:00+05:30"),
+            Item("2026-12-01T00:00:00Z", "applied", "B", 70, "2026-12-01T10:00:00-03:30"),
+            Item("2026-12-01T00:00:00Z", "applied", "C", 70, "2026-12-01T08:59:59.5Z"),
+            Item("2026-12-01T00:00:00Z", "applied", "D", 70, "2026-12-02"),
+            Item("2026-12-01T07:15:00+00:45", "not_sent", "E", 70, null),
+        ];
+
+        var stats = JsonNode.Parse(CareersRuleHarness.DigestStats(records, StageTime))!;
+
+        Assert.Equal(["D", "B", "C", "E", "A"], stats["applications"]!.AsArray().Select(a => (string)a!["company"]!));
+    }
+
+    [Fact]
+    public void FR390_FR621_fit_scores_are_cut_to_whole_numbers_and_blank_names_are_empty()
+    {
+        var record = new AggregateItem(
+            "2026-12-01T09:00:00Z", """{ "status": "applied", "company": "  ", "fitScore": 79.9, "sentAt": "2026-12-02T09:00:00Z" }""");
+        var text = new AggregateItem("2026-12-01T08:00:00Z", """{ "status": "applied", "title": "Engineer", "fitScore": "high" }""");
+
+        var stats = JsonNode.Parse(CareersRuleHarness.DigestStats([record, text], StageTime))!;
+
+        var applications = stats["applications"]!.AsArray();
+        Assert.Equal((79, "", ""), ((int)applications[0]!["fitScore"]!, (string)applications[0]!["company"]!, (string)applications[0]!["title"]!));
+        Assert.Equal(0, (int)applications[1]!["fitScore"]!);
+        Assert.Equal(39.5, (double)stats["meanFit"]!);
+    }
+
+    [Fact]
     public async Task FR390_digest_stats_fails_without_the_from_runs_list()
     {
-        var result = await new DigestStatsHandler(new FixedTime(StageTime))
+        var result = await CareersRuleHarness.Handler(CareersRules.DigestStats, new FakeInputs([]), StageTime)
             .ExecuteAsync(CareersSamples.Handler(Guid.CreateVersion7(), "stats"), TestContext.Current.CancellationToken);
 
         Assert.Equal(StageHandlerOutcome.Failed, result.Outcome);
-    }
-
-    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

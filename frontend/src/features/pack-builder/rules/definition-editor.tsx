@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefO
 import { Button } from '../../../components/ui/button'
 import { fieldClass } from '../../../components/ui/field-classes'
 import { CatalogueBrowser, EntryHelp } from './catalogue-help'
-import { completionContext, helpEntry, suggestionsFor, wordAt, type CheckKind, type RuleCatalogue, type Suggestion } from './rule-model'
+import { completionContext, helpEntry, suggestionsFor, wordAt, type CheckKind, type CompletionContext, type RuleCatalogue, type Suggestion } from './rule-model'
 
 export interface DefinitionEditorProps {
   id: string
@@ -19,6 +19,16 @@ export interface DefinitionEditorProps {
   textareaRef?: RefObject<HTMLTextAreaElement | null>
   /** FR-520: "Add a … check" from a check kind's help. */
   onAddCheck?: (kind: CheckKind) => void
+  /** FR-618: the field's label and hint (a template rule's template is edited here too). */
+  label?: string
+  hint?: string
+  rows?: number
+  /** FR-618: what the caret is in (a template's `{{ }}` tags); the JSON definition's by default. */
+  contextAt?: (text: string, caret: number) => CompletionContext | null
+  /** FR-619: the rule type's own definition keys, suggested in a key with their help. */
+  keys?: readonly (readonly [string, string])[]
+  /** Whether the whole catalogue is offered to browse beside the help (one per page is enough). */
+  browse?: boolean
 }
 
 /**
@@ -27,7 +37,24 @@ export interface DefinitionEditorProps {
  * kinds; in a key the check keys and parameters. Ctrl+Space asks for suggestions; Up and Down move, Enter or Tab
  * chooses, Escape closes. The help beside it follows the highlighted suggestion, else the word at the caret.
  */
-export function DefinitionEditor({ id, value, onChange, catalogue, onRetryCatalogue, inputNames, readOnly, error, textareaRef, onAddCheck }: DefinitionEditorProps) {
+export function DefinitionEditor({
+  id,
+  value,
+  onChange,
+  catalogue,
+  onRetryCatalogue,
+  inputNames,
+  readOnly,
+  error,
+  textareaRef,
+  onAddCheck,
+  label = 'Definition',
+  hint = 'JSON: the rule’s inputs and its checks, in order. Suggestions come as you type in a formula; press Ctrl+Space to ask.',
+  rows = 18,
+  contextAt = completionContext,
+  keys = [],
+  browse = true,
+}: DefinitionEditorProps) {
   const fallbackRef = useRef<HTMLTextAreaElement | null>(null)
   const own = textareaRef ?? fallbackRef
   const listId = useId()
@@ -47,11 +74,17 @@ export function DefinitionEditor({ id, value, onChange, catalogue, onRetryCatalo
     }
   }, [value, own])
 
-  const ctx = completionContext(value, caret)
-  const suggestions = open && !readOnly && ctx && catalogue ? suggestionsFor(ctx, catalogue, inputNames, asked) : []
+  const ctx = contextAt(value, caret)
+  const suggestions = open && !readOnly && ctx && catalogue ? suggestionsFor(ctx, catalogue, inputNames, asked, keys) : []
   const shown = suggestions.length > 0
   const current = shown ? suggestions[Math.min(active, suggestions.length - 1)] : undefined
-  const help = current ?? pinned ?? (catalogue ? helpEntry(catalogue, wordAt(value, caret), ctx) : null)
+  const word = wordAt(value, caret)
+  const keyHelp = keys.find(([name]) => name === word)
+  const help =
+    current ??
+    pinned ??
+    (catalogue ? helpEntry(catalogue, word, ctx) : null) ??
+    (keyHelp ? { name: keyHelp[0], kind: 'key' as const, insert: keyHelp[0], detail: keyHelp[1] } : null)
 
   const syncCaret = (el: HTMLTextAreaElement) => {
     setCaret(el.selectionStart)
@@ -99,15 +132,15 @@ export function DefinitionEditor({ id, value, onChange, catalogue, onRetryCatalo
     <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="flex min-w-0 flex-col gap-1">
         <label htmlFor={id} className="text-sm font-medium">
-          Definition
+          {label}
         </label>
         <p id={hintId} className="text-sm text-muted-foreground">
-          JSON: the rule’s inputs and its checks, in order. Suggestions come as you type in a formula; press Ctrl+Space to ask.
+          {hint}
         </p>
         <textarea
           ref={own}
           id={id}
-          rows={18}
+          rows={rows}
           spellCheck={false}
           autoComplete="off"
           readOnly={readOnly}
@@ -170,7 +203,7 @@ export function DefinitionEditor({ id, value, onChange, catalogue, onRetryCatalo
       <div className="flex min-w-0 flex-col gap-3">
         <section aria-labelledby={`${id}-help`} className="rounded-md border border-border p-3">
           <h3 id={`${id}-help`} className="label mb-1 text-muted-foreground">
-            Help
+            {label === 'Definition' ? 'Help' : `${label}: help`}
           </h3>
           {!catalogue && onRetryCatalogue ? (
             <div role="alert" className="flex flex-col gap-2 text-sm">
@@ -189,7 +222,7 @@ export function DefinitionEditor({ id, value, onChange, catalogue, onRetryCatalo
             <p className="text-sm text-muted-foreground">Put the caret on a function or check kind, or choose one in the catalogue, to see what it does.</p>
           )}
         </section>
-        {catalogue && <CatalogueBrowser catalogue={catalogue} onChoose={setPinned} />}
+        {catalogue && browse && <CatalogueBrowser catalogue={catalogue} onChoose={setPinned} />}
       </div>
     </div>
   )

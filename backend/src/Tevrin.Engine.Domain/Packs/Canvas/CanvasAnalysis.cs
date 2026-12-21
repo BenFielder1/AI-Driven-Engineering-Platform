@@ -95,7 +95,7 @@ internal sealed partial class CanvasAnalysis
                 Checks(at, data.Requires, ".data.requires");
                 Artefacts(at, data);
                 break;
-            case CanvasNodeType.Compute or CanvasNodeType.Fetch:
+            case CanvasNodeType.Compute or CanvasNodeType.Fetch or CanvasNodeType.Render:
                 RuleNode(at, node);
                 NoPlaceFor(at, node);
                 Checks(at, data.Requires, ".data.requires");

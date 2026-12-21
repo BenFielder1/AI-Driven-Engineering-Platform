@@ -149,12 +149,18 @@ export function edgeStyle(kind: GraphEdge['kind']): CSSProperties {
   return { stroke: edgeColours[kind], strokeWidth: 1.5, ...(dash ? { strokeDasharray: dash } : {}) }
 }
 
-/** What a node is, for its second line: the agent or handler, a gate, a group's kind or an end. */
-export function nodeKindText(node: GraphNode): string {
+/** FR-622: whether a node is a stage bound to an official built-in (a locked part). */
+export const isBuiltInNode = (node: GraphNode, builtIns: ReadonlySet<string>) => node.kind === 'handler' && !!node.handler && builtIns.has(node.handler)
+
+/** What a node is, for its second line: the agent or handler (FR-622: a built-in's says so), a gate, a group's kind or an end. */
+export function nodeKindText(node: GraphNode, builtIns: ReadonlySet<string> = new Set()): string {
   switch (node.kind) {
     case 'agent':
       return node.agent ? `Agent · ${node.agent}` : 'Agent'
     case 'handler':
+      if (isBuiltInNode(node, builtIns)) {
+        return `Built into Tevrin · ${node.handler ?? ''}`
+      }
       return node.handler ? `Handler · ${node.handler}` : 'Handler'
     case 'gate':
       return 'Approval'

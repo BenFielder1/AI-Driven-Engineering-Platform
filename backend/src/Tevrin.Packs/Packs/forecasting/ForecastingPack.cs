@@ -32,25 +32,18 @@ public sealed class ForecastingPack : EmbeddedPack
 
     protected override IEnumerable<string> Definitions => DefinitionNames;
 
-    protected override IEnumerable<string> Schemas => ForecastingArtifacts.Json.Select(ForecastingArtifacts.SchemaOf);
-
-    protected override IEnumerable<string> Prompts => ForecastingPrompts.All;
-
     protected override IEnumerable<string> JobTypes => ForecastingJobTypes.All;
 
     protected override IEnumerable<string> Guards => ForecastingGuardNames.All;
 
     protected override IEnumerable<string> Handlers => ForecastingHandlerNames.All;
 
-    /// <summary>FR-518 (1.0.0): the rules that replaced the converted guards and handler.</summary>
-    protected override IEnumerable<string> Rules => ForecastingRules.All;
-
     /// <summary>FR-519 (1.0.0): each converted 0.9.0 name and its rule, so runs pinned to 0.9.0 keep working.</summary>
     protected override IEnumerable<KeyValuePair<string, string>> Aliases => ForecastingRules.Aliases;
 
     /// <summary>An embedded definition, by its name (<see cref="DefinitionNames"/>).</summary>
-    public static Stream OpenDefinition(string name) => OpenPackResource(typeof(ForecastingPack).Assembly, PackId, DefinitionsFolder + name);
+    public static Stream OpenDefinition(string name) => OpenPackResource(typeof(ForecastingPack).Assembly, PackId, PipelinesFolder + name);
 
-    /// <summary>The text (UTF-8) of a resource in the pack's folder (e.g. <c>Definitions/&lt;file&gt;</c>).</summary>
+    /// <summary>The text (UTF-8) of a resource in the pack's folder (e.g. <c>pipelines/&lt;file&gt;</c>).</summary>
     public static string ReadText(string resource) => ReadPackResource(typeof(ForecastingPack).Assembly, PackId, resource);
 }

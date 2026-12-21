@@ -62,14 +62,16 @@ public sealed record PackRuleSet(IReadOnlyDictionary<string, RuleDefinition> Rul
         return new PackRuleSet(rules, invalid) { FileErrors = errors };
     }
 
-    /// <summary>A user pack's rules (each definition is JSON).</summary>
-    public static PackRuleSet From(IEnumerable<UserPackRule> rules)
+    /// <summary>A user pack's rules (each definition is JSON). FR-624: those in <paramref name="official"/> (a project
+    /// copy's kept official data sources) are read as the official pack's, with its official-only fields.</summary>
+    public static PackRuleSet From(IEnumerable<UserPackRule> rules, IReadOnlyCollection<string>? official = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         var (valid, invalid) = Lists();
         foreach (var rule in rules)
         {
-            Add(valid, invalid, rule.Key, RuleParser.Parse(rule.Key, rule.Type, rule.Definition));
+            var origin = official is not null && official.Contains(rule.Key) ? RuleOrigin.Official : RuleOrigin.User;
+            Add(valid, invalid, rule.Key, RuleParser.Parse(rule.Key, rule.Type, rule.Definition, origin));
         }
 
         return new PackRuleSet(valid, invalid);

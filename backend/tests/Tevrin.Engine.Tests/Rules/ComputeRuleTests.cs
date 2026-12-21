@@ -114,7 +114,7 @@ public sealed class ComputeRuleTests
     {
         // 1.0.0 M96 (FR-518): the rule the careers pack ships (Rules/fit-score.rule.yaml), against the 0.9.0 handler's
         // function, byte for byte (M98: that function is the test oracle FitScoreOracle090 now).
-        var expected = FitScoreOracle090.Fit(Job.Read(job), FitAssessment.Read(assessment));
+        var expected = FitScoreOracle090.Fit(job, assessment);
 
         var result = ComputeRuleEvaluator.Evaluate(ShippedFitScore.Value, Json($$"""{ "job": {{job}}, "assessment": {{assessment}} }"""), null, null, Ct);
 

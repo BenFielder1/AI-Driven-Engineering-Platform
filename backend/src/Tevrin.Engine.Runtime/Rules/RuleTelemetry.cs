@@ -70,6 +70,18 @@ public static class RuleTelemetry
         }
     }
 
+    /// <summary>FR-618: counts one fill-in of a template rule of <paramref name="packId"/>.</summary>
+    public static void RecordRender(string packId, RenderRuleResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var pack = new KeyValuePair<string, object?>(PackTag, PackOf(packId));
+        Evaluations.Add(1, pack);
+        if (result.LimitHit)
+        {
+            LimitHits.Add(1, pack);
+        }
+    }
+
     /// <summary>FR-516, FR-521: counts one data source run of <paramref name="packId"/> with its outcome.</summary>
     public static void RecordFetch(string packId, DataSourceResult result)
     {

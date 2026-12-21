@@ -18,6 +18,47 @@ public sealed record OfficialPackNames
 
     public IReadOnlyCollection<string> Tools { get; init; } = [];
 
+    /// <summary>
+    /// FR-622, FR-624 (1.1.0): the built-ins (guards and handlers) a project copy of an official pack may keep naming: that
+    /// pack's own. Empty for every other user pack, which gets <c>DEF_USER_PACK_CODE</c> for any of them. The copy's
+    /// origin's pipeline ids are left out of <see cref="PipelineIds"/>, as the copy keeps them (amending §4.105).
+    /// </summary>
+    public IReadOnlyCollection<string> KeptBuiltIns { get; init; } = [];
+
+    /// <summary>
+    /// FR-624 (1.1.0): the prompt context names a project copy keeps from its official pack (e.g. careers' <c>stage_id</c>,
+    /// which its context provider fills for the pack's pipeline ids, which the copy keeps). Empty for every other user pack,
+    /// whose prompts can't name them.
+    /// </summary>
+    public IReadOnlyCollection<string> KeptContexts { get; init; } = [];
+
+    /// <summary>The official pack id a project copy was made from (FR-624), or <c>null</c> for every other user pack.</summary>
+    public string? CopyOf { get; init; }
+
+    /// <summary>
+    /// FR-624 (1.1.0): the data sources a project copy keeps from its official pack, by key, each with its definition's
+    /// fingerprint (<see cref="FingerprintOf"/>). A copy's data source with that key and an unchanged definition is the
+    /// official one: it may use the official-only fields (a <c>secret()</c> base, <c>error_codes</c>, FR-517) and runs with
+    /// the operator's secrets, as the official pack's does. Once edited it is a user pack's data source like any other.
+    /// Empty for every other user pack.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> KeptDataSources { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>Whether a rule is one of <see cref="KeptDataSources"/>, unchanged.</summary>
+    public bool KeepsDataSource(string key, UserPackRuleType type, string definition) =>
+        type == UserPackRuleType.Fetch && KeptDataSources.TryGetValue(key, out var kept)
+        && string.Equals(kept, FingerprintOf(definition), StringComparison.Ordinal);
+
+    /// <summary>The rule origin a rule of this pack is read with: official for a kept data source, else user.</summary>
+    public Rules.RuleOrigin OriginOf(string key, UserPackRuleType type, string definition) =>
+        KeepsDataSource(key, type, definition) ? Rules.RuleOrigin.Official : Rules.RuleOrigin.User;
+
+    /// <summary>A data source definition's fingerprint, in its stored form (<see cref="Rules.RuleDefinitionForm"/>), by
+    /// <see cref="RuleFingerprint"/>: key order, spacing and how a number or a string is spelt don't matter, so a
+    /// definition read back from <c>jsonb</c> keeps it.</summary>
+    public static string FingerprintOf(string definition) =>
+        RuleFingerprint.Of(Rules.RuleDefinitionForm.Normalise(UserPackRuleType.Fetch, definition));
+
     /// <summary>The names of an official <paramref name="catalog"/> (the merged catalog of the registered packs) and the
     /// ids of their <paramref name="pipelineIds"/>.</summary>
     public static OfficialPackNames From(PackCatalog catalog, IEnumerable<string> pipelineIds)

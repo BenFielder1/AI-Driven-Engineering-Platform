@@ -7,14 +7,15 @@ namespace Tevrin.Engine.Domain.Rules;
 /// <summary>
 /// FR-509, §4.120: a rule's <c>inputs:</c> as JSON, the same shapes the definition loader reads from YAML:
 /// <c>name: output | aggregate | outcomes | run | now</c>, <c>name: { artifact, version?, optional? }</c>,
-/// <c>name: { from_runs: { pipeline, artifact, window, status?, with_outcomes? } }</c> or
-/// <c>name: { validator_warnings: &lt;artifact&gt; }</c>. Names are formula identifiers, at most
+/// <c>name: { from_runs: { pipeline, artifact, window, status? | statuses?, anchor?, with_outcomes? } }</c>,
+/// <c>name: { validator_warnings: &lt;artifact&gt; }</c>, (FR-619) <c>name: { parse_error: &lt;artifact&gt; }</c> or, in a
+/// computation only (FR-620), <c>name: { fetch: &lt;data source key&gt; }</c>. Names are formula identifiers, at most
 /// <see cref="DeclaredInputRules.MaxInputs"/>. Whether an input's artifact exists and its place can supply it is checked
 /// where the rule is named (<c>DEF_RULE_INPUT</c>).
 /// </summary>
 internal static class RuleInputsJson
 {
-    public static DeclaredInputs? Parse(JsonElement inputs, string path, List<RuleDiagnostic> errors)
+    public static DeclaredInputs? Parse(JsonElement inputs, string path, List<RuleDiagnostic> errors, bool allowFetch = false)
     {
         if (inputs.ValueKind != JsonValueKind.Object)
         {
@@ -33,7 +34,7 @@ internal static class RuleInputsJson
                 continue;
             }
 
-            if (Input(property.Name, property.Value, at, errors) is { } input)
+            if (Input(property.Name, property.Value, at, errors, allowFetch) is { } input)
             {
                 entries.Add(input);
             }
@@ -47,7 +48,7 @@ internal static class RuleInputsJson
         return entries.Count == 0 ? null : new DeclaredInputs(entries);
     }
 
-    private static DeclaredInput? Input(string name, JsonElement value, string path, List<RuleDiagnostic> errors)
+    private static DeclaredInput? Input(string name, JsonElement value, string path, List<RuleDiagnostic> errors, bool allowFetch)
     {
         void Error(string at, string message) => errors.Add(new RuleDiagnostic(DefinitionErrorCodes.Parse, at, message));
 
@@ -58,7 +59,7 @@ internal static class RuleInputsJson
                 return new DeclaredInput(name, kind);
             }
 
-            Error(path, $"'{value.GetString()}' is not an input source: use output, aggregate, outcomes, run, now, or a mapping with artifact, from_runs or validator_warnings.");
+            Error(path, $"'{value.GetString()}' is not an input source: use output, aggregate, outcomes, run, now, or a mapping with artifact, from_runs, validator_warnings, parse_error or fetch.");
             return null;
         }
 
@@ -69,18 +70,22 @@ internal static class RuleInputsJson
         }
 
         string[] allowed = [DeclaredInputRules.ArtifactKey, DeclaredInputRules.VersionKey, DeclaredInputRules.OptionalKey,
-            DeclaredInputRules.FromRunsKey, DeclaredInputRules.ValidatorWarningsKey];
+            DeclaredInputRules.FromRunsKey, DeclaredInputRules.ValidatorWarningsKey, DeclaredInputRules.ParseErrorKey, DeclaredInputRules.FetchKey];
         foreach (var unknown in value.EnumerateObject().Where(p => !allowed.Contains(p.Name, StringComparer.Ordinal)))
         {
             Error(path + "." + unknown.Name, $"Unknown key '{unknown.Name}'.");
         }
 
-        var sources = new[] { DeclaredInputRules.ArtifactKey, DeclaredInputRules.FromRunsKey, DeclaredInputRules.ValidatorWarningsKey }
+        var sources = new[]
+            {
+                DeclaredInputRules.ArtifactKey, DeclaredInputRules.FromRunsKey, DeclaredInputRules.ValidatorWarningsKey,
+                DeclaredInputRules.ParseErrorKey, DeclaredInputRules.FetchKey,
+            }
             .Where(k => value.TryGetProperty(k, out _))
             .ToList();
         if (sources.Count != 1)
         {
-            Error(path, "An input mapping needs exactly one of 'artifact', 'from_runs' and 'validator_warnings'.");
+            Error(path, "An input mapping needs exactly one of 'artifact', 'from_runs', 'validator_warnings', 'parse_error' and 'fetch'.");
             return null;
         }
 
@@ -120,6 +125,22 @@ internal static class RuleInputsJson
                 };
             case DeclaredInputRules.ValidatorWarningsKey:
                 return new DeclaredInput(name, DeclaredInputKind.ValidatorWarnings) { Artifact = Text(value, DeclaredInputRules.ValidatorWarningsKey, path, errors) };
+            case DeclaredInputRules.ParseErrorKey:
+                return new DeclaredInput(name, DeclaredInputKind.ParseError) { Artifact = Text(value, DeclaredInputRules.ParseErrorKey, path, errors) };
+            case DeclaredInputRules.FetchKey:
+                if (!allowFetch)
+                {
+                    Error(path + "." + DeclaredInputRules.FetchKey, "Only a computation ('compute' rule) can name a data source as an input.");
+                    return null;
+                }
+
+                var rule = Text(value, DeclaredInputRules.FetchKey, path, errors);
+                if (rule is not null && !Packs.PackKeys.IsValidKey(Packs.PackComponentKind.Rule, rule))
+                {
+                    Error(path + "." + DeclaredInputRules.FetchKey, $"'{rule}' isn't a rule key: lower-case letters, digits and '-', starting with a letter.");
+                }
+
+                return new DeclaredInput(name, DeclaredInputKind.Fetch) { Rule = rule };
             default:
                 return FromRuns(name, value.GetProperty(DeclaredInputRules.FromRunsKey), path + "." + DeclaredInputRules.FromRunsKey, errors);
         }
@@ -133,7 +154,7 @@ internal static class RuleInputsJson
             return null;
         }
 
-        string[] allowed = ["pipeline", "artifact", "window", "status", "with_outcomes"];
+        string[] allowed = ["pipeline", "artifact", "window", "status", "statuses", "anchor", "with_outcomes", "current_only"];
         foreach (var unknown in runs.EnumerateObject().Where(p => !allowed.Contains(p.Name, StringComparer.Ordinal)))
         {
             errors.Add(new RuleDiagnostic(DefinitionErrorCodes.Parse, path + "." + unknown.Name, $"Unknown key '{unknown.Name}'."));
@@ -145,10 +166,40 @@ internal static class RuleInputsJson
             errors.Add(new RuleDiagnostic(DefinitionErrorCodes.Parse, path + ".status", "'status' is a generic run status."));
         }
 
+        // FR-619: statuses: [completed, vetoed, …] in place of one status; anchor: now | run_start.
+        IReadOnlyList<string>? statuses = null;
+        if (runs.TryGetProperty("statuses", out var list))
+        {
+            if (runs.TryGetProperty("status", out _))
+            {
+                errors.Add(new RuleDiagnostic(DefinitionErrorCodes.Parse, path + ".statuses", "Write 'status' or 'statuses', not both."));
+            }
+
+            if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0
+                || list.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || !RunsInputRules.Statuses.Contains(x.GetString(), StringComparer.Ordinal)))
+            {
+                errors.Add(new RuleDiagnostic(DefinitionErrorCodes.Parse, path + ".statuses",
+                    $"'statuses' is a list of at least one of {string.Join(", ", RunsInputRules.Statuses)}."));
+            }
+            else
+            {
+                statuses = [.. list.EnumerateArray().Select(x => x.GetString()!).Distinct(StringComparer.Ordinal)];
+            }
+        }
+
+        var anchor = RunsWindowAnchor.Now;
+        if (runs.TryGetProperty("anchor", out var a) && (a.ValueKind != JsonValueKind.String || !EnumStrings.TryParse(a.GetString(), out anchor)))
+        {
+            errors.Add(new RuleDiagnostic(DefinitionErrorCodes.Parse, path + ".anchor", "'anchor' is now or run_start."));
+        }
+
         var definition = new RunsInputDefinition(Text(runs, "pipeline", path, errors) ?? string.Empty, Text(runs, "artifact", path, errors) ?? string.Empty, Text(runs, "window", path, errors) ?? string.Empty)
         {
             Status = status,
             WithOutcomes = runs.TryGetProperty("with_outcomes", out var w) && w.ValueKind == JsonValueKind.True,
+            Statuses = statuses,
+            Anchor = anchor,
+            CurrentOnly = runs.TryGetProperty("current_only", out var c) && c.ValueKind == JsonValueKind.True,
         };
         return new DeclaredInput(name, DeclaredInputKind.FromRuns) { FromRuns = definition };
     }

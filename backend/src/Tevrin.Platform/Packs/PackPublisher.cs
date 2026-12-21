@@ -38,7 +38,7 @@ public sealed partial class PackPublisher(
     /// <summary>FR-479: the pack's published and withdrawn versions, highest first (drafts aren't listed).</summary>
     public async Task<Result<IReadOnlyList<PublishedPackVersion>>> ListVersionsAsync(Guid projectId, CancellationToken cancellationToken)
     {
-        var pack = await UserPackOf.FindAsync(db, projectId, cancellationToken);
+        var pack = await UserPackOf.FindAsync(db, projectId, publishing: true, cancellationToken);
         if (pack.IsFailure)
         {
             return Result.Failure<IReadOnlyList<PublishedPackVersion>>(pack.Error!);
@@ -263,7 +263,7 @@ public sealed partial class PackPublisher(
     /// <summary>The project's user pack (tracked), its row locked until the transaction ends.</summary>
     private async Task<Result<PackRecord>> LockedPackAsync(Guid projectId, CancellationToken cancellationToken)
     {
-        var found = await UserPackOf.FindAsync(db, projectId, cancellationToken);
+        var found = await UserPackOf.FindAsync(db, projectId, publishing: true, cancellationToken);
         if (found.IsFailure)
         {
             return found;

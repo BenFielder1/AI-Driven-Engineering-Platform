@@ -1,0 +1,99 @@
+# FR-424, 0.9.0 §4.99 K1–K5 (1.1.0 FR-621: converted from markets.risk-limits, which aliases it): the validate check
+# on propose, against the run's research_request and its pinned desk_profile and portfolio (either may be missing: the
+# desk profile's defaults are 5, 25, no shorts and conviction 3; an empty book). K1, K2, K3 and K5 apply to buy and
+# short; K4 to every action. K1: sizePct plus what the book holds of the symbol (upper-cased, trimmed) is at most
+# maxPositionPct. K2: when the request names a sector, what the book holds of it (ignoring case) plus sizePct is at most
+# maxSectorPct. K3: stopPct is given and 1–25. K4: hold and avoid have sizePct 0, and a buy or short below minConviction
+# (cut to a whole number) must be hold or avoid. K5: short needs allowShort. A number that isn't a JSON number is
+# absent; numbers are written as they are stored.
+key: risk-limits
+type: check
+title: The proposal keeps to the risk limits
+inputs:
+  p: output
+  request: { artifact: research_request, optional: true }
+  profile: { artifact: desk_profile, optional: true }
+  portfolio: { artifact: portfolio, optional: true }
+  request_error: { parse_error: research_request }
+  profile_error: { parse_error: desk_profile }
+  portfolio_error: { parse_error: portfolio }
+checks:
+  - kind: require
+    that: p != null
+    message: "markets.risk-limits: there is no proposal to check."
+  - kind: require
+    when: p != null
+    that: request != null
+    message: "markets.risk-limits: the run has no research_request."
+  - kind: require
+    when: p != null && request != null
+    that: request_error == null && profile_error == null && portfolio_error == null
+    message: "markets.risk-limits: {request_error != null ? request_error : profile_error != null ? profile_error : portfolio_error}"
+  - kind: require
+    when: p != null && request != null && request_error == null && profile_error == null && portfolio_error == null
+    that: starts_with(to_text(p), "{") && to_text(p) != p
+    message: "markets.risk-limits: proposal is not a JSON object."
+  - kind: require
+    when: p != null && request != null && request_error == null && profile_error == null && portfolio_error == null && starts_with(to_text(p), "{") && to_text(p) != p
+    that: to_text(p.action) == p.action && p.action in ["buy", "short", "hold", "avoid"]
+    message: "markets.risk-limits: proposal has action '{to_text(p.action) == p.action ? p.action : \"\"}'; use buy, short, hold or avoid."
+  - id: K1
+    kind: each
+    when: 'p != null && request != null && request_error == null && profile_error == null && portfolio_error == null && starts_with(to_text(p), "{") && to_text(p) != p && to_text(p.action) == p.action && p.action in ["buy", "short", "hold", "avoid"]'
+    over: 'first([{"pos": p.action == "buy" || p.action == "short", "size": ((to_text(p.sizePct) != p.sizePct && matches(to_text(p.sizePct), "^-?[0-9]")) ? p.sizePct : 0), "maxPos": profile == null ? 5 : ((to_text(profile.maxPositionPct) != profile.maxPositionPct && matches(to_text(profile.maxPositionPct), "^-?[0-9]")) ? profile.maxPositionPct : 5), "sym": upper(trim((to_text(request.symbol) == request.symbol && trim(request.symbol) != "" ? request.symbol : null) == null ? "" : request.symbol)), "book": (portfolio == null || portfolio.positions == null ? [] : portfolio.positions).map(x, {"s": upper(trim((to_text(x.symbol) == x.symbol && trim(x.symbol) != "" ? x.symbol : null) == null ? "" : x.symbol)), "sec": trim((to_text(x.sector) == x.sector && trim(x.sector) != "" ? x.sector : null) == null ? "" : x.sector), "v": ((to_text(x.valuePct) != x.valuePct && matches(to_text(x.valuePct), "^-?[0-9]")) ? x.valuePct : 0)})}].map(c, !c.pos ? [] : first([sum(c.book.filter(b, b.s == c.sym).map(b, b.v))].map(held, held + c.size <= c.maxPos ? [] : held == 0 ? ["size " + to_text(c.size) + "% is over the " + to_text(c.maxPos) + "% limit"] : ["size " + to_text(c.size) + "% plus the " + to_text(held) + "% already held is " + to_text(held + c.size) + "%, over the " + to_text(c.maxPos) + "% limit"]))))'
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: K2
+    kind: each
+    when: 'p != null && request != null && request_error == null && profile_error == null && portfolio_error == null && starts_with(to_text(p), "{") && to_text(p) != p && to_text(p.action) == p.action && p.action in ["buy", "short", "hold", "avoid"]'
+    over: 'first([{"pos": p.action == "buy" || p.action == "short", "size": ((to_text(p.sizePct) != p.sizePct && matches(to_text(p.sizePct), "^-?[0-9]")) ? p.sizePct : 0), "maxSec": profile == null ? 25 : ((to_text(profile.maxSectorPct) != profile.maxSectorPct && matches(to_text(profile.maxSectorPct), "^-?[0-9]")) ? profile.maxSectorPct : 25), "sector": (to_text(request.sector) == request.sector && trim(request.sector) != "" ? request.sector : null), "book": (portfolio == null || portfolio.positions == null ? [] : portfolio.positions).map(x, {"s": upper(trim((to_text(x.symbol) == x.symbol && trim(x.symbol) != "" ? x.symbol : null) == null ? "" : x.symbol)), "sec": trim((to_text(x.sector) == x.sector && trim(x.sector) != "" ? x.sector : null) == null ? "" : x.sector), "v": ((to_text(x.valuePct) != x.valuePct && matches(to_text(x.valuePct), "^-?[0-9]")) ? x.valuePct : 0)})}].map(c, !c.pos || c.sector == null ? [] : first([sum(c.book.filter(b, equals_ignore_case(b.sec, trim(c.sector))).map(b, b.v)) + c.size].map(t, t <= c.maxSec ? [] : [trim(c.sector) + " would be " + to_text(t) + "%, over " + to_text(c.maxSec) + "%"]))))'
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: K3
+    kind: each
+    when: 'p != null && request != null && request_error == null && profile_error == null && portfolio_error == null && starts_with(to_text(p), "{") && to_text(p) != p && to_text(p.action) == p.action && p.action in ["buy", "short", "hold", "avoid"]'
+    over: 'first([{"a": p.action, "pos": p.action == "buy" || p.action == "short", "stop": ((to_text(p.stopPct) != p.stopPct && matches(to_text(p.stopPct), "^-?[0-9]")) ? p.stopPct : null)}].map(c, !c.pos ? [] : c.stop == null ? ["a " + c.a + " needs stopPct 1–25"] : c.stop < 1 || c.stop > 25 ? ["stopPct " + to_text(c.stop) + " is outside 1–25"] : []))'
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: K4
+    kind: each
+    when: 'p != null && request != null && request_error == null && profile_error == null && portfolio_error == null && starts_with(to_text(p), "{") && to_text(p) != p && to_text(p.action) == p.action && p.action in ["buy", "short", "hold", "avoid"]'
+    over: 'first([{"a": p.action, "pos": p.action == "buy" || p.action == "short", "size": ((to_text(p.sizePct) != p.sizePct && matches(to_text(p.sizePct), "^-?[0-9]")) ? p.sizePct : 0), "conv": (((to_text(p.conviction) != p.conviction && matches(to_text(p.conviction), "^-?[0-9]")) ? p.conviction : 0) < 0 ? -floor(-((to_text(p.conviction) != p.conviction && matches(to_text(p.conviction), "^-?[0-9]")) ? p.conviction : 0)) : floor(((to_text(p.conviction) != p.conviction && matches(to_text(p.conviction), "^-?[0-9]")) ? p.conviction : 0))), "minConv": profile == null ? 3 : (((to_text(profile.minConviction) != profile.minConviction && matches(to_text(profile.minConviction), "^-?[0-9]")) ? profile.minConviction : 3) < 0 ? -floor(-((to_text(profile.minConviction) != profile.minConviction && matches(to_text(profile.minConviction), "^-?[0-9]")) ? profile.minConviction : 3)) : floor(((to_text(profile.minConviction) != profile.minConviction && matches(to_text(profile.minConviction), "^-?[0-9]")) ? profile.minConviction : 3)))}].map(c, (!c.pos && c.size != 0 ? [c.a + " has size " + to_text(c.size) + "%; hold and avoid have size 0"] : []) + (c.pos && c.conv < c.minConv ? ["conviction " + to_text(c.conv) + " is below the desk''s " + to_text(c.minConv) + ", so the action must be hold or avoid"] : [])))'
+    as: m
+    that: "false"
+    message: "{m}"
+  - id: K5
+    kind: each
+    when: 'p != null && request != null && request_error == null && profile_error == null && portfolio_error == null && starts_with(to_text(p), "{") && to_text(p) != p && to_text(p.action) == p.action && p.action in ["buy", "short", "hold", "avoid"]'
+    over: 'first([{"a": p.action, "short": profile != null && profile.allowShort == true}].map(c, c.a == "short" && !c.short ? ["short needs allowShort on the desk profile"] : []))'
+    as: m
+    that: "false"
+    message: "{m}"
+examples:
+  - name: buy 8 is over the position and sector limits
+    inputs:
+      p: { action: buy, sizePct: 8, stopPct: 10, horizonDays: 30, upProbability: 0.65, conviction: 4, thesis: t, invalidation: i, rationale: r }
+      request: { symbol: NVDA, sector: tech, news: [] }
+      profile: { maxPositionPct: 5, maxSectorPct: 25, allowShort: false, minConviction: 3 }
+      portfolio: { positions: [ { symbol: AAPL, sector: tech, valuePct: 3 }, { symbol: MSFT, sector: tech, valuePct: 18 } ] }
+      request_error: null
+      profile_error: null
+      portfolio_error: null
+    findings:
+      - "K1: size 8% is over the 5% limit"
+      - "K2: tech would be 29%, over 25%"
+  - name: a short with no desk profile
+    inputs:
+      p: { action: short, sizePct: 2, conviction: 4 }
+      request: { symbol: NVDA, news: [] }
+      profile: null
+      portfolio: null
+      request_error: null
+      profile_error: null
+      portfolio_error: null
+    findings:
+      - "K3: a short needs stopPct 1–25"
+      - "K5: short needs allowShort on the desk profile"

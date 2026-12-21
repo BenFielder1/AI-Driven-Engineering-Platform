@@ -156,6 +156,44 @@ public static class PackArchive
     }
 
     /// <summary>
+    /// FR-623 (1.1.0): a pack folder's files (an official pack's embedded folder), checked as a zip's entries are: each
+    /// path one of the pack's (<see cref="Classify"/>, as in a zip), not twice, and within <see cref="MaxEntryBytes"/>.
+    /// The files are text already, so the UTF-8 and size checks of an upload's bytes don't apply.
+    /// </summary>
+    public static PackFileSet ReadFolder(IEnumerable<Tevrin.Engine.Domain.Pipelines.PackFileText> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        var read = new List<PackFile>();
+        var problems = new List<PackImportProblem>();
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            if (PathProblem(file.Path) is { } pathProblem)
+            {
+                problems.Add(new PackImportProblem(file.Path, pathProblem));
+            }
+            else if (Classify(file.Path, inArchive: true) is not { } kind)
+            {
+                problems.Add(new PackImportProblem(file.Path, UnknownType));
+            }
+            else if (!paths.Add(file.Path))
+            {
+                problems.Add(new PackImportProblem(file.Path, "The folder has this path twice."));
+            }
+            else if (Encoding.UTF8.GetByteCount(file.Text) > MaxEntryBytes)
+            {
+                problems.Add(new PackImportProblem(file.Path, TooLarge));
+            }
+            else
+            {
+                read.Add(new PackFile(file.Path, kind.Kind, kind.Key, file.Text));
+            }
+        }
+
+        return new PackFileSet(read, problems);
+    }
+
+    /// <summary>
     /// The kind and key of the file at <paramref name="path"/>: in a zip, <c>tevrin-pack.yaml</c> or
     /// <c>&lt;folder&gt;/&lt;key&gt;&lt;extension&gt;</c> of <see cref="Layout"/>; as a single file, just the name. <c>null</c> for
     /// any other path.

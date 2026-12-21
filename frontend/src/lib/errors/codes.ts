@@ -136,6 +136,8 @@ export const errorMessages = {
   PACK_SLUG_TAKEN: "That name is taken. Choose another.",
   PACK_INVALID: "Fix the pipeline's errors first.",
   PACK_VERSION_UNAVAILABLE: "That version isn't available.",
+  // 1.1.0 §6, FR-625, D-1.1.0-42: a project copy of an official pack can't be published, listed or exported (409).
+  PACK_NOT_PUBLISHABLE: "This is an edited copy, so it can't be published.",
   // FR-462: the upload's problems[] follow this line in the UI.
   IMPORT_INVALID: "The file couldn't be imported.",
   // FR-456, FR-457, §4.107: a blocked tool call (400 on a tool test; a stage error at run time) and a tool result.
@@ -175,6 +177,8 @@ export const errorMessages = {
   // 1.0.0 §4.117, FR-510, FR-521: run-time formula errors (a check's finding, or a computation's or data source's stage error).
   FORMULA_EVAL: "A rule's formula couldn't be worked out. Check the rule with its examples on the Rules page.",
   FORMULA_LIMIT: "A rule's formula went over a size, step or time limit. Simplify the rule or its inputs.",
+  // 1.1.0 §4.129, FR-618: a template rule couldn't be filled in (a stage error; the Rules page's live preview shows it too).
+  RENDER_FAILED: "The document couldn't be built. Check the template and its inputs.",
   // 1.0.0 §6, FR-516: a data source's stage errors (a status listed as not found; a timeout, retries, size or non-JSON).
   FETCH_NOT_FOUND: "The data source didn't find what was asked for.",
   FETCH_UNAVAILABLE: "The data source couldn't be reached. Retry the stage.",
