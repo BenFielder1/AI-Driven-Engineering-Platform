@@ -39,6 +39,25 @@ public sealed class PackRecord
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>
+    /// FR-624, §4.131 (1.1.0): for a project copy, the pack it was copied from (an official pack's <c>packs</c> row, or
+    /// from PR 8 a marketplace pack); <c>null</c> for a pack of its own, and after the copy's changes are discarded.
+    /// </summary>
+    public Guid? OriginPackId { get; set; }
+
+    /// <summary>FR-624: the origin's published version the copy started from; <c>null</c> for an official origin (official
+    /// packs have no <c>pack_versions</c>; PR 8 sets it for marketplace packs).</summary>
+    public Guid? OriginVersionId { get; set; }
+
+    /// <summary>FR-624: the origin's content hash when the copy was made (for an official pack, the hash of its folder,
+    /// <c>OfficialPackCopies</c>). A different current hash means a newer origin exists.</summary>
+    public string? OriginContentHash { get; set; }
+
+    /// <summary>FR-624 (1.1.0): the content a project copy started from (its origin's when the copy was made), as JSON
+    /// (<c>OfficialPackCopy.WriteBase</c>), so the Pack page tells the copy's own edits from Tevrin's later updates of its
+    /// origin; <c>null</c> for every other pack.</summary>
+    public string? OriginContent { get; set; }
+
     /// <summary>Optimistic concurrency token (PostgreSQL <c>xmin</c>).</summary>
     public uint RowVersion { get; set; }
 }

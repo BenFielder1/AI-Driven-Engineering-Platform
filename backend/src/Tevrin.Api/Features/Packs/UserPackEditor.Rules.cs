@@ -12,7 +12,7 @@ namespace Tevrin.Api.Features.Packs;
 
 /// <summary>
 /// FR-513, FR-514 (1.0.0, M94): a user pack's rules and the rule tester. The rules are the engine's
-/// (<see cref="UserPackRules.Check"/> on save, <see cref="RuleValidation"/> for examples and the tester). A save with a
+/// (<see cref="UserPackRules.Check(string, string?, UserPackRuleType, string?, string?, CancellationToken)"/> on save, <see cref="RuleValidation"/> for examples and the tester). A save with a
 /// definition problem is 400 <c>VALIDATION</c>, each problem under its field (<c>definition.checks[0].that</c>) as
 /// <c>CODE (at n): message</c>; a save whose examples fail is kept and reported in <c>diagnostics</c>, and the pack can't
 /// run or be published until they agree.
@@ -37,7 +37,7 @@ internal sealed partial class UserPackEditor
         }
 
         var rule = new PackRule { PackId = pack.Value.Id, Key = request.Key! };
-        if (Apply(rule, request.Type, request.Title, request.Definition, request.Examples, cancellationToken) is { } invalid)
+        if (Apply(rule, request.Type, request.Title, request.Definition, request.Examples, runs.OfficialNames(_copyOf), cancellationToken) is { } invalid)
         {
             return Result.Failure<PackRuleDto>(invalid);
         }
@@ -55,7 +55,7 @@ internal sealed partial class UserPackEditor
         }
 
         Expect(rule.Value, request.Version);
-        return Apply(rule.Value, request.Type, request.Title, request.Definition, request.Examples, cancellationToken) is { } invalid
+        return Apply(rule.Value, request.Type, request.Title, request.Definition, request.Examples, runs.OfficialNames(_copyOf), cancellationToken) is { } invalid
             ? Result.Failure<PackRuleDto>(invalid)
             : await SavedUsedAsync(rule.Value, ToDto, cancellationToken);
     }
@@ -91,7 +91,9 @@ internal sealed partial class UserPackEditor
         }
 
         var type = request.Type ?? saved?.Type ?? UserPackRuleType.Check;
-        var parsed = RuleParser.Parse(key, type, definition ?? saved!.Definition);
+        var official = runs.OfficialNames(_copyOf);
+        var parsed = RuleParser.Parse(key, type, definition ?? saved!.Definition, official.OriginOf(key, type, definition ?? saved!.Definition));
+        var keptFrom = official.CopyOf is { } origin && official.KeepsDataSource(key, type, definition ?? saved!.Definition) ? origin : null;
         IReadOnlyList<string>? expected = null;
         RuleExample? chosen = null;
         JsonElement inputs;
@@ -127,7 +129,7 @@ internal sealed partial class UserPackEditor
 
         if (parsed.Diagnostics.Count == 0 && parsed.Rule is FetchRule fetch)
         {
-            return await TestFetchAsync(projectId, pack.Value.Id, key, fetch, inputs, chosen, cancellationToken);
+            return await TestFetchAsync(projectId, pack.Value.Id, key, fetch, inputs, chosen, keptFrom, cancellationToken);
         }
 
         // FR-618: a template rule returns its document (the Rules page's live preview sends the unsaved definition).
@@ -163,16 +165,20 @@ internal sealed partial class UserPackEditor
     private static partial void LogRuleTestFailed(ILogger logger, Exception exception, string ruleKey);
 
     private async Task<PackRule?> FindRuleAsync(Guid packId, string key, CancellationToken cancellationToken) =>
-        await db.PackRules.AsNoTracking().FirstOrDefaultAsync(r => r.PackId == packId && r.Key == key, cancellationToken);
+        _following is { } followed && followed.PackId == packId
+            ? FollowedRows<PackRule>(followed).FirstOrDefault(r => r.Key == key) // FR-624: an official pack's rule
+            : await db.PackRules.AsNoTracking().FirstOrDefaultAsync(r => r.PackId == packId && r.Key == key, cancellationToken);
 
     /// <summary>FR-513: a title, a storable definition object and examples list, within the limits, with no definition
     /// problem (every one listed: 400 <c>VALIDATION</c>); a failing example is saved.</summary>
     private static DomainError? Apply(
-        PackRule rule, UserPackRuleType type, string? title, JsonElement? definitionJson, JsonElement? examplesJson, CancellationToken cancellationToken)
+        PackRule rule, UserPackRuleType type, string? title, JsonElement? definitionJson, JsonElement? examplesJson, OfficialPackNames official,
+        CancellationToken cancellationToken)
     {
         var definition = JsonText(definitionJson);
         var examples = JsonText(examplesJson) ?? "[]";
-        var errors = UserPackRules.Check(rule.Key, title, type, definition, examples, cancellationToken);
+        // FR-624: a copy's kept official data source, unchanged, keeps its official-only fields.
+        var errors = UserPackRules.Check(rule.Key, title, type, definition, examples, official, cancellationToken);
         if (errors.Count > 0)
         {
             return errors.Count == 1 || errors[0].Code != ErrorCodes.Validation

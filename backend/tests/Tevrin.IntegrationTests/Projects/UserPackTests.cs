@@ -197,12 +197,16 @@ public sealed class UserPackTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR452_an_official_pack_project_has_no_editable_pack()
+    public async Task FR452_FR624_an_official_pack_project_reads_the_official_pack_and_an_SDLC_project_has_no_pack()
     {
+        // FR-624 (1.1.0) amends FR-452: an official pack's project has the builder (reads show the official content).
         using var fixture = await ProjectApi.EngineFixtureAsync(factory, CoachPack.PackId);
+        using var sdlc = await ProjectApi.FixtureAsync(factory);
 
+        var pack = await ProjectApi.ReadAsync<UserPackDto>(await fixture.Owner.Client.GetAsync($"/api/engine-projects/{fixture.Project.Id}/pack", Ct));
+        Assert.Equal((PackSourceDto.Official, CoachPack.PackId), (pack.Source, pack.Origin));
         await Problems.AssertAsync(
-            await fixture.Owner.Client.GetAsync($"/api/engine-projects/{fixture.Project.Id}/pack", Ct), HttpStatusCode.Conflict, ErrorCodes.ProjectKindMismatch);
+            await sdlc.Owner.Client.GetAsync($"/api/engine-projects/{sdlc.Project.Id}/pack", Ct), HttpStatusCode.Conflict, ErrorCodes.ProjectKindMismatch);
     }
 
     [Fact]

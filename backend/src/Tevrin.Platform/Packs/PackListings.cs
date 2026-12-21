@@ -22,7 +22,7 @@ public sealed class PackListings(TevrinDbContext db, IPackAccessRevocation revoc
     /// <summary>FR-480: the project's pack's listing (the defaults when it has none yet) with its derived detail.</summary>
     public async Task<Result<PackListingView>> GetAsync(Guid projectId, CancellationToken cancellationToken)
     {
-        var pack = await UserPackOf.FindAsync(db, projectId, cancellationToken);
+        var pack = await UserPackOf.FindAsync(db, projectId, publishing: true, cancellationToken);
         return pack.IsFailure ? Result.Failure<PackListingView>(pack.Error!) : Result.Success(await ViewAsync(db, pack.Value, cancellationToken));
     }
 
@@ -42,7 +42,7 @@ public sealed class PackListings(TevrinDbContext db, IPackAccessRevocation revoc
             return Result.Failure<PackListingView>(text.Error!);
         }
 
-        var found = await UserPackOf.FindAsync(db, projectId, cancellationToken);
+        var found = await UserPackOf.FindAsync(db, projectId, publishing: true, cancellationToken);
         if (found.IsFailure)
         {
             return Result.Failure<PackListingView>(found.Error!);

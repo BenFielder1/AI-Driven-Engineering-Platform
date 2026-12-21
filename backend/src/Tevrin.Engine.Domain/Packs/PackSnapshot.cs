@@ -26,7 +26,8 @@ public sealed record PackSnapshot(string Json, string ContentHash)
     /// have are ignored.
     /// </summary>
     /// <exception cref="ArgumentException">A pipeline of the pack has no definition.</exception>
-    public static PackSnapshot From(UserPackContent content, IReadOnlyDictionary<string, PipelineDefinition> definitions)
+    public static PackSnapshot From(
+        UserPackContent content, IReadOnlyDictionary<string, PipelineDefinition> definitions, OfficialDataSources? official = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(definitions);
@@ -46,6 +47,17 @@ public sealed record PackSnapshot(string Json, string ContentHash)
         if (content.Secrets.Count > 0)
         {
             root["secrets"] = Sorted(content.Secrets.Select(s => (s.Name, Secret(s))));
+        }
+
+        // FR-624 (1.1.0): a project copy's kept official data sources (their keys and the official pack), so its runs read
+        // them as the official pack's. Written only when there are any, so every other snapshot (and hash) is unchanged.
+        if (official is { DataSources.Count: > 0 })
+        {
+            root["official"] = new Obj
+            {
+                ["pack"] = official.PackId,
+                ["dataSources"] = official.DataSources.Order(StringComparer.Ordinal).Select(k => (object?)k).ToList(),
+            };
         }
 
         var json = Write(root);
@@ -172,3 +184,7 @@ public sealed record PackSnapshot(string Json, string ContentHash)
             .Select(c => (object?)new Raw(c.Json)),
     ];
 }
+
+/// <summary>FR-624 (1.1.0): the official data sources a project copy keeps (<see cref="OfficialPackNames.KeptDataSources"/>)
+/// and the official pack they are from, as its snapshot records them.</summary>
+public sealed record OfficialDataSources(string PackId, IReadOnlyCollection<string> DataSources);

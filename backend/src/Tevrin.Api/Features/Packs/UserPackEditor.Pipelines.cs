@@ -4,7 +4,6 @@ using Tevrin.Domain.Entities;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Runtime.Packs;
-using Tevrin.Platform.Packs;
 
 namespace Tevrin.Api.Features.Packs;
 
@@ -81,9 +80,10 @@ internal sealed partial class UserPackEditor
             : request?.Yaml is { } yaml
                 ? new UserPackPipeline(saved.Key, saved.Title, UserPackPipelineMode.Yaml, null, yaml)
                 : new UserPackPipeline(saved.Key, saved.Title, saved.Mode, saved.Canvas, saved.Yaml);
-        var content = await UserPackContents.LoadAsync(db, saved.PackId, cancellationToken);
-        // FR-466: the builder compiles with the key as the pipeline id, as a draft run does (the slug applies once published).
-        var (_, diagnostics) = UserPackCompiler.CompilePipeline(content, pipeline, slug: null, runs.OfficialNames());
+        var content = await ContentAsync(saved.PackId, cancellationToken);
+        // FR-466: the builder compiles with the key as the pipeline id, as a draft run does (the slug applies once published);
+        // FR-624: an official pack and its copy keep its pipeline ids and built-ins.
+        var (_, diagnostics) = UserPackCompiler.CompilePipeline(content, pipeline, slug: null, runs.OfficialNames(_copyOf));
         return Result.Success<IReadOnlyList<PipelineDiagnosticDto>>(
             [.. diagnostics.Select(d => new PipelineDiagnosticDto(d.Code, d.Message, d.NodeId, d.EdgeId, d.Path))]);
     }
@@ -91,13 +91,13 @@ internal sealed partial class UserPackEditor
     /// <summary>FR-467: the pack's readiness, from its content and its secrets' states (never their values).</summary>
     private async Task<UserPackReadinessDto> ReadinessAsync(Guid packId, CancellationToken cancellationToken)
     {
-        var content = await UserPackContents.LoadAsync(db, packId, cancellationToken);
+        var content = await ContentAsync(packId, cancellationToken);
         var secrets = await db.PackSecrets.AsNoTracking()
             .Where(s => s.PackId == packId)
             .Select(s => new { s.Name, HasValue = s.ValueEncrypted != null, s.ConfirmedHosts })
             .ToListAsync(cancellationToken);
         var readiness = UserPackReadiness.Of(
-            content, [.. secrets.Select(s => new PackSecretState(s.Name, s.HasValue, s.ConfirmedHosts))], runs.OfficialNames(), cancellationToken);
+            content, [.. secrets.Select(s => new PackSecretState(s.Name, s.HasValue, s.ConfirmedHosts))], runs.OfficialNames(_copyOf), cancellationToken);
         return new UserPackReadinessDto(
             [.. readiness.Pipelines.Select(p => new PipelineReadinessDto(p.Key, p.Title, p.Mode, p.Errors, p.Warnings))],
             [.. readiness.UnusedComponents.Select(ToDto)],

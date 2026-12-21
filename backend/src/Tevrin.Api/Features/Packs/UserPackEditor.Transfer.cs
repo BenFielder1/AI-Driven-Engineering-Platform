@@ -36,6 +36,11 @@ internal sealed partial class UserPackEditor
             return Result.Failure<PackExportFile>(pack.Error!);
         }
 
+        if (_copyOf is not null)
+        {
+            return Result.Failure<PackExportFile>(Platform.Packs.UserPackOf.NotPublishable()); // FR-625
+        }
+
         var content = await UserPackContents.LoadAsync(db, pack.Value.Id, cancellationToken);
         return Result.Success(new PackExportFile(PackExport.Write(pack.Value.Title, content), ExportFileName(pack.Value.Slug ?? pack.Value.Title)));
     }
@@ -43,15 +48,23 @@ internal sealed partial class UserPackEditor
     public async Task<PackImportOutcome> ImportAsync(Guid projectId, PackFileSet files, bool confirm, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(files);
+        var import = PackImportReader.Read(files);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // FR-624: importing into a project that follows an official pack makes the project copy first, in this transaction.
+        var copied = await EnsureCopyAsync(projectId, cancellationToken);
+        if (copied.IsFailure)
+        {
+            return Failed(copied.Error!);
+        }
+
         var pack = await PackOfAsync(projectId, cancellationToken);
         if (pack.IsFailure)
         {
             return Failed(pack.Error!);
         }
 
-        var import = PackImportReader.Read(files);
         var packId = pack.Value.Id;
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT id FROM packs WHERE id = {packId} FOR UPDATE", cancellationToken);
         var plan = PackImportPlanner.Plan(await UserPackContents.LoadAsync(db, packId, cancellationToken), import, cancellationToken);
         if (plan.Problems.Count > 0)
@@ -70,9 +83,21 @@ internal sealed partial class UserPackEditor
         }
 
         await ApplyAsync(packId, plan, cancellationToken);
+        AddPackChanged(projectId, "pack", null, "imported", copied.Value);
         if (await SaveAsync(cancellationToken) is { } error)
         {
             return Failed(error);
+        }
+
+        if (_copyOf is not null)
+        {
+            // FR-624: an import that makes the copy never leaves one that can't run; every change to a copy is a new version.
+            if (copied.Value && await CopyProblemAsync(packId, cancellationToken) is { } broken)
+            {
+                return Failed(broken);
+            }
+
+            await db.Packs.Where(p => p.Id == packId).ExecuteUpdateAsync(s => s.SetProperty(p => p.Title, p => p.Title), cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

@@ -518,6 +518,10 @@ public static partial class ErrorCodes
     /// (<see cref="Accounts.AvatarRejection"/>).</summary>
     public const string AvatarInvalid = "AVATAR_INVALID";
 
+    /// <summary>FR-625 (1.1.0), §4.131, §6 (409): the pack is a project copy of an official pack (or the official pack its
+    /// project follows), so it can't be published, listed or exported.</summary>
+    public const string PackNotPublishable = "PACK_NOT_PUBLISHABLE";
+
     /// <summary>Execution Guardian violation codes (§4.6, D18).</summary>
     public static class Guardian
     {

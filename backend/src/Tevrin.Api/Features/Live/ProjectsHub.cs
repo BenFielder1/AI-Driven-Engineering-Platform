@@ -23,6 +23,16 @@ public sealed record ProjectEventMessage(
     JsonObject Payload,
     DateTimeOffset CreatedAt);
 
+/// <summary>
+/// FR-626 (1.1.0): the <c>packUpdated</c> message: a change to the project's pack was saved (<c>PACK_CHANGED</c>), so a page
+/// showing the Pack page summary or a builder list refetches it. <c>component</c> is <c>pack</c>, <c>agent</c>,
+/// <c>artifact</c>, <c>tool</c>, <c>rule</c>, <c>flow</c>, <c>pipeline</c> or <c>secret</c>; <c>key</c> the component's key
+/// (<c>null</c> for a new component or the whole pack); <c>change</c> <c>created</c>, <c>updated</c>, <c>deleted</c>,
+/// <c>imported</c> or <c>discarded</c>; <c>copied</c> is true when the save made the project copy of an official pack
+/// (FR-624). Never content: clients read it through the REST routes, which apply each user's access.
+/// </summary>
+public sealed record PackUpdatedMessage(Guid ProjectId, string Component, string? Key, string Change, bool Copied);
+
 /// <summary>Server-to-client messages of <see cref="ProjectsHub"/>.</summary>
 public interface IProjectsHubClient
 {
@@ -47,6 +57,9 @@ public sealed class ProjectsHub(TevrinDbContext db, SystemRoleLookup roles, Proj
 
     /// <summary>FR-259: the client method name of the <c>buildCheckUpdated</c> message (<see cref="BuildChecks.BuildCheckUpdatedMessage"/>).</summary>
     public const string BuildCheckUpdatedMethod = "buildCheckUpdated";
+
+    /// <summary>FR-626 (1.1.0): the project's pack changed; the payload is <see cref="PackUpdatedMessage"/>.</summary>
+    public const string PackUpdatedMethod = "packUpdated";
 
     /// <summary>FR-302: a pipeline run changed; the payload is the run DTO (<c>PipelineRunDto</c>).</summary>
     public const string PipelineRunUpdatedMethod = "pipelineRunUpdated";

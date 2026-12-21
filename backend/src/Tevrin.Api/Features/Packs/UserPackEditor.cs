@@ -14,8 +14,9 @@ namespace Tevrin.Api.Features.Packs;
 /// FR-452–FR-459 (1.0.0, M89): edits an engine project's own user pack. The rules are the engine's (keys and limits in
 /// <see cref="PackKeys"/> and <see cref="PackLimits"/>, edits in <see cref="UserPackEdits"/>, schema validity in
 /// <see cref="UserPackCompiler.SchemaProblem"/>, usage in <see cref="UserPackUsage"/>); this class loads, applies and saves.
-/// A project that isn't bound to a user pack of its own is <c>PROJECT_KIND_MISMATCH</c>; a stale <c>version</c> or a
-/// key already used is <c>CONFLICT</c>. Access is checked by the endpoints. Tools, secrets and the tool test (FR-455–FR-457,
+/// A project that isn't bound to a user pack of its own is <c>PROJECT_KIND_MISMATCH</c>, except (FR-624, 1.1.0) a project
+/// on an official pack: its reads show the official content, and its first saved change makes a project copy
+/// (<c>UserPackEditor.Copies.cs</c>). A stale <c>version</c> or a key already used is <c>CONFLICT</c>. Access is checked by the endpoints. Tools, secrets and the tool test (FR-455–FR-457,
 /// M91) are in <c>UserPackEditor.Tools.cs</c> and <c>UserPackEditor.Secrets.cs</c>; pipelines, validation and readiness
 /// (FR-459, FR-460, FR-467, M92) in <c>UserPackEditor.Pipelines.cs</c>.
 /// </summary>
@@ -29,6 +30,9 @@ internal sealed partial class UserPackEditor(
     DataSourceTestLimiter dataSourceTests,
     UserPackRuns runs,
     Infrastructure.Llm.ILlmProviderCatalog llmCatalog,
+    OfficialPackContents officialPacks,
+    Engine.Runtime.Pipelines.PipelineRegistryHost registryHost,
+    Engine.Runtime.Rules.OfficialPackSecrets officialSecrets,
     ILogger<UserPackEditor> logger)
 {
     private const string UniqueViolation = "23505";

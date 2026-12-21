@@ -2767,6 +2767,23 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("kind");
 
+                    b.Property<string>("OriginContent")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("origin_content");
+
+                    b.Property<string>("OriginContentHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("origin_content_hash");
+
+                    b.Property<Guid?>("OriginPackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origin_pack_id");
+
+                    b.Property<Guid?>("OriginVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origin_version_id");
+
                     b.Property<Guid?>("ProjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
@@ -2793,6 +2810,12 @@ namespace Tevrin.Infrastructure.Migrations
 
                     b.HasIndex("CreatedBy")
                         .HasDatabaseName("ix_packs_created_by");
+
+                    b.HasIndex("OriginPackId")
+                        .HasDatabaseName("ix_packs_origin_pack_id");
+
+                    b.HasIndex("OriginVersionId")
+                        .HasDatabaseName("ix_packs_origin_version_id");
 
                     b.HasIndex("ProjectId")
                         .IsUnique()
@@ -6562,6 +6585,18 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_packs_users_created_by");
+
+                    b.HasOne("Tevrin.Domain.Entities.PackRecord", null)
+                        .WithMany()
+                        .HasForeignKey("OriginPackId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_packs_packs_origin_pack_id");
+
+                    b.HasOne("Tevrin.Domain.Entities.PackVersion", null)
+                        .WithMany()
+                        .HasForeignKey("OriginVersionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_packs_pack_versions_origin_version_id");
 
                     b.HasOne("Tevrin.Domain.Entities.Project", null)
                         .WithMany()

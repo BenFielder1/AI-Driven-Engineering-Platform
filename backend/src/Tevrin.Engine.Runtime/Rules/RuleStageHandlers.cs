@@ -62,11 +62,18 @@ public sealed class RuleStageHandlers(
 
     /// <summary>The secrets a data source of <paramref name="packId"/> uses for run <paramref name="runId"/>: a user pack's
     /// from its pack, confirmed per host (§4.122); an official pack's from configuration (FR-517).</summary>
-    internal async Task<DataSourceSecrets> SecretsAsync(string packId, Guid runId, CancellationToken cancellationToken)
+    internal async Task<DataSourceSecrets> SecretsAsync(string packId, Guid runId, CancellationToken cancellationToken, string? ruleKey = null)
     {
         if (!UserPackIds.IsUserPack(packId))
         {
             return new DataSourceSecrets(officialSecrets.LookupFor(packId), ConfirmHosts: false);
+        }
+
+        // FR-624 (1.1.0): a project copy's kept official data source runs as the official pack's, with the operator's secrets.
+        if (ruleKey is not null && userPacks is not null && userPacks.TryGet(packId, out var version)
+            && version.Official is { } official && official.DataSources.Contains(ruleKey))
+        {
+            return new DataSourceSecrets(officialSecrets.LookupFor(official.PackId), ConfirmHosts: false);
         }
 
         var run = packSecrets is null ? null : await db.PipelineRuns.AsNoTracking().FirstOrDefaultAsync(r => r.Id == runId, cancellationToken);
@@ -287,7 +294,7 @@ public sealed class FetchStageHandler : IStageHandler
         DataSourceResult result;
         try
         {
-            var secrets = await _rules.SecretsAsync(_packId, runId, cancellationToken);
+            var secrets = await _rules.SecretsAsync(_packId, runId, cancellationToken, _rule.Key);
             result = await _rules.DataSources.RunAsync(_rule, inputs, place, secrets, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

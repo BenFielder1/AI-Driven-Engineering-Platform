@@ -35,13 +35,19 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
             return null;
         }
 
+        return Prepare(draft, pipelineId, cancellationToken);
+    }
+
+    private Result<UserPackDraftRun> Prepare(UserPackDraft draft, string pipelineId, CancellationToken cancellationToken)
+    {
         if (!draft.Content.Pipelines.Any(p => string.Equals(p.Key, pipelineId, StringComparison.Ordinal)))
         {
             return Result.Failure<UserPackDraftRun>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{pipelineId}' was not found."));
         }
 
-        // FR-466: a draft run compiles in the builder, where a pipeline's id is its key (§4.105).
-        var compiled = UserPackCompiler.Compile(draft.Content, slug: null, OfficialNames(), cancellationToken);
+        // FR-466: a draft run compiles in the builder, where a pipeline's id is its key (§4.105); FR-624: a copy of an
+        // official pack keeps that pack's pipeline ids and built-ins.
+        var compiled = UserPackCompiler.Compile(draft.Content, slug: null, OfficialNames(draft.CopyOf), cancellationToken);
         if (!compiled.Definitions.ContainsKey(pipelineId) || !compiled.CanRun)
         {
             return Result.Failure<UserPackDraftRun>(Invalid(compiled.DiagnosticsOf(pipelineId), compiled.RuleDiagnostics));
@@ -53,6 +59,25 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
         return version.Pipelines.TryGetValue(pipelineId, out var loaded)
             ? Result.Success(new UserPackDraftRun(draft.PackId, compiled.Snapshot!, version, loaded))
             : Result.Failure<UserPackDraftRun>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{pipelineId}' was not found."));
+    }
+
+    /// <summary>
+    /// FR-624 (1.1.0, amending 1.0.0 §4.105): the draft run of <paramref name="pipelineId"/> when it is a pipeline of
+    /// <paramref name="projectId"/>'s own pack (as <see cref="PrepareDraftAsync"/>: its run, or <c>PACK_INVALID</c>), else
+    /// <c>null</c>. Inside its project, the project's own pack wins over the registry, so a project copy of an official
+    /// pack runs its copy under the official pipeline id; every other project still gets the registered definition. A
+    /// copy is its project's whole pack, so a pipeline the copy deleted is <c>NOT_FOUND</c>, not the official one.
+    /// </summary>
+    public async Task<Result<UserPackDraftRun>?> PrepareOwnAsync(Guid projectId, string pipelineId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pipelineId);
+        if (store is null || await store.FindDraftAsync(projectId, cancellationToken) is not { } draft)
+        {
+            return null;
+        }
+
+        var prepared = Prepare(draft, pipelineId, cancellationToken);
+        return prepared.IsFailure && prepared.Error!.Code == EngineErrorCodes.NotFound && draft.CopyOf is null ? null : prepared;
     }
 
     /// <summary>
@@ -69,7 +94,7 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
             return null;
         }
 
-        var compiled = UserPackCompiler.Compile(draft.Content, slug: null, OfficialNames(), cancellationToken);
+        var compiled = UserPackCompiler.Compile(draft.Content, slug: null, OfficialNames(draft.CopyOf), cancellationToken);
         if (!compiled.CanRun || UserPackVersion.FromSnapshot(compiled.Snapshot!) is not { } version)
         {
             return new UserPackDraftPipelines([], false);
@@ -117,27 +142,59 @@ public sealed class UserPackRuns(PipelineRegistryHost registryHost, UserPackVers
         return cache.Add(versionId, version);
     }
 
-    /// <summary>FR-464, FR-465: the names the official packs registered: pipeline ids, guards, handlers and tools.</summary>
-    public OfficialPackNames OfficialNames()
-    {
-        if (registryHost.Registry is not { } registry)
-        {
-            return OfficialPackNames.Empty;
-        }
+    /// <summary>
+    /// FR-464, FR-465: the names the official packs registered: pipeline ids, guards, handlers and tools. FR-622, FR-624
+    /// (1.1.0): for a project copy of official pack <paramref name="copyOf"/>, that pack's pipeline ids are left out (the
+    /// copy keeps them) and its guards and handlers are <see cref="OfficialPackNames.KeptBuiltIns"/>.
+    /// </summary>
+    public OfficialPackNames OfficialNames(string? copyOf = null) =>
+        registryHost.Registry is { } registry ? NamesOf(registry, copyOf) : OfficialPackNames.Empty;
 
+    /// <summary>As <see cref="OfficialNames"/>, from <paramref name="registry"/>.</summary>
+    public static OfficialPackNames NamesOf(PipelineRegistry registry, string? copyOf = null)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
         IReadOnlyCollection<string> Names(Func<PackRegistration, IEnumerable<string>> fromPack, PipelineComponentKind kind) =>
             [.. registry.Packs.SelectMany(fromPack)
                 .Concat(registry.Components.Where(c => c.Kind == kind).Select(c => c.Name))
                 .Distinct(StringComparer.Ordinal)];
 
+        var origin = copyOf is null ? null : registry.Packs.FirstOrDefault(p => string.Equals(p.PackId, copyOf, StringComparison.Ordinal));
         return new OfficialPackNames
         {
-            PipelineIds = [.. registry.Definitions.Where(d => d.Definition is not null).Select(d => d.Definition!.Pipeline).Distinct(StringComparer.Ordinal)],
+            PipelineIds = [.. registry.Definitions
+                .Where(d => d.Definition is not null && (origin is null || !string.Equals(d.PackId, origin.PackId, StringComparison.Ordinal)))
+                .Select(d => d.Definition!.Pipeline)
+                .Distinct(StringComparer.Ordinal)],
             Guards = Names(p => p.Guards, PipelineComponentKind.Guard),
             Handlers = Names(p => p.Handlers, PipelineComponentKind.StageHandler),
             Tools = Names(p => p.Tools, PipelineComponentKind.Tool),
+            KeptBuiltIns = origin is null ? [] : [.. origin.Guards.Concat(origin.Handlers).Distinct(StringComparer.Ordinal)],
+            KeptContexts = origin is null ? [] : [.. origin.ContextNames],
+            KeptDataSources = origin is null ? new Dictionary<string, string>(StringComparer.Ordinal) : DataSourcesOf(origin),
+            CopyOf = origin?.PackId,
         };
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PackRegistration, IReadOnlyDictionary<string, string>> DataSourceCache = [];
+
+    /// <summary>FR-624: an official pack's data sources, by key, with their definitions' fingerprints (read once per
+    /// registration).</summary>
+    private static IReadOnlyDictionary<string, string> DataSourcesOf(PackRegistration pack) =>
+        DataSourceCache.GetValue(pack, p =>
+        {
+            var sources = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var file in p.Rules)
+            {
+                if (PackYaml.Read(file.Yaml).Value is { } document
+                    && RuleDocument.Parse(document, RuleOrigin.Official).Document is { Type: UserPackRuleType.Fetch } rule)
+                {
+                    sources[rule.Key] = OfficialPackNames.FingerprintOf(rule.Definition);
+                }
+            }
+
+            return sources;
+        });
 
     /// <summary>409 <c>PACK_INVALID</c> with each diagnostic as a detail (<c>CODE at pipeline:path: message</c>).</summary>
     public static DomainError Invalid(IReadOnlyList<UserPackDiagnostic> diagnostics)

@@ -57,7 +57,8 @@ internal sealed class LiveContractDocumentTransformer : IOpenApiDocumentTransfor
 {
     private static readonly Type[] MessageTypes = [typeof(ProjectEventMessage), typeof(BuildChecks.BuildCheckUpdatedMessage),
         typeof(Tevrin.Engine.Api.PipelineRunDto), typeof(Tevrin.Engine.Api.PipelineStageDto), typeof(Tevrin.Engine.Api.PipelineGateDto),
-        typeof(Tevrin.Engine.Api.PipelineStageBranchUpdatedMessage), typeof(Tevrin.Engine.Api.PipelineMapProgressMessage)];
+        typeof(Tevrin.Engine.Api.PipelineStageBranchUpdatedMessage), typeof(Tevrin.Engine.Api.PipelineMapProgressMessage),
+        typeof(PackUpdatedMessage)];
 
     public async Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {

@@ -17,7 +17,8 @@ namespace Tevrin.Api.Features.Packs;
 /// address that isn't allowed is 400 <c>TOOL_CALL_BLOCKED</c>, a secret with no value or not confirmed for the host 409
 /// <c>SECRET_REQUIRED</c>; any other failure (<c>FETCH_NOT_FOUND</c>, <c>FETCH_UNAVAILABLE</c>, a formula error) is the
 /// result's one finding. A real test is held to the tool tester's rate (429 <c>RATE_LIMITED</c>) and audited
-/// (<c>PACK_RULE_TESTED</c>: rule, host, outcome; no inputs, responses or secret).
+/// (<c>PACK_RULE_TESTED</c>: rule, host, outcome; no inputs, responses or secret). FR-624: on a project copy, a data
+/// source kept unchanged from the official pack is tested with the operator's secrets, as its runs are.
 /// </summary>
 internal sealed partial class UserPackEditor
 {
@@ -64,7 +65,7 @@ internal sealed partial class UserPackEditor
     }
 
     private async Task<Result<PackRuleTestResultDto>> TestFetchAsync(
-        Guid projectId, Guid packId, string key, FetchRule rule, JsonElement inputs, RuleExample? example, CancellationToken cancellationToken)
+        Guid projectId, Guid packId, string key, FetchRule rule, JsonElement inputs, RuleExample? example, string? keptFrom, CancellationToken cancellationToken)
     {
         if (example is not null)
         {
@@ -78,7 +79,10 @@ internal sealed partial class UserPackEditor
             return Result.Failure<PackRuleTestResultDto>(new DomainError(ErrorCodes.RateLimited, "Too many attempts. Try again shortly."));
         }
 
-        var secrets = new DataSourceSecrets((names, token) => PackSecretValues.LoadAsync(db, protectors, packId, names, token), ConfirmHosts: true);
+        // FR-624: a copy's kept official data source is tested as it runs, with the operator's secrets for its official pack.
+        var secrets = keptFrom is null
+            ? new DataSourceSecrets((names, token) => PackSecretValues.LoadAsync(db, protectors, packId, names, token), ConfirmHosts: true)
+            : new DataSourceSecrets(officialSecrets.LookupFor(keptFrom), ConfirmHosts: false);
         DataSourceResult result;
         try
         {

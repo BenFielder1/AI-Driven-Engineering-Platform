@@ -19,10 +19,10 @@ public sealed record UserPackRuleDiagnostic(string Rule, string Code, string Pat
 }
 
 /// <summary>
-/// FR-513, FR-514 (1.0.0 M94): a user pack's rules as the builder and the compiler see them. <see cref="Diagnostics"/> is
+/// FR-513, FR-514 (1.0.0 M94): a user pack's rules as the builder and the compiler see them. <see cref="Diagnostics(UserPackRule, CancellationToken)"/> is
 /// <see cref="RuleValidation.Validate"/> on a stored rule: its definition's problems, then each example that fails
 /// (<c>RULE_EXAMPLE_FAILED</c>). A rule's examples run on every validation (§4.105), so the results are cached by the rule's
-/// content (a bounded LRU): the pack's readiness, its rule list and a draft run's compile all ask. <see cref="Check"/> is
+/// content (a bounded LRU): the pack's readiness, its rule list and a draft run's compile all ask. <see cref="Check(string, string?, UserPackRuleType, string?, string?, CancellationToken)"/> is
 /// what a save (editor or import) needs: every definition problem is <c>VALIDATION</c>, but a failing example is kept and
 /// reported, so the pack can't run or be published until the rule and its examples agree.
 /// </summary>
@@ -39,26 +39,37 @@ public static class UserPackRules
 
     /// <summary>The diagnostics of <paramref name="rule"/>: its definition's, then its failing examples'. A cancelled
     /// validation throws and isn't cached.</summary>
-    public static IReadOnlyList<RuleDiagnostic> Diagnostics(UserPackRule rule, CancellationToken cancellationToken = default)
+    public static IReadOnlyList<RuleDiagnostic> Diagnostics(UserPackRule rule, CancellationToken cancellationToken = default) =>
+        Diagnostics(rule, RuleOrigin.User, cancellationToken);
+
+    /// <summary>As <see cref="Diagnostics(UserPackRule, CancellationToken)"/>, read with <paramref name="origin"/> (FR-624: a
+    /// project copy's kept official data source is read as the official pack's).</summary>
+    public static IReadOnlyList<RuleDiagnostic> Diagnostics(UserPackRule rule, RuleOrigin origin, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rule);
-        var key = CacheKey(rule);
+        var key = CacheKey(rule, origin);
         if (Cache.TryGet(key, out var cached))
         {
             return cached;
         }
 
-        IReadOnlyList<RuleDiagnostic> diagnostics = RuleValidation.Validate(rule.Key, rule.Type, rule.Definition, rule.Examples, cancellationToken).Diagnostics;
+        IReadOnlyList<RuleDiagnostic> diagnostics = RuleValidation.Validate(rule.Key, rule.Type, rule.Definition, rule.Examples, cancellationToken, origin).Diagnostics;
         cancellationToken.ThrowIfCancellationRequested();
         return Cache.GetOrAdd(key, diagnostics, EntryCost);
     }
 
     /// <summary>Every rule's diagnostics, rules in key order.</summary>
-    public static IReadOnlyList<UserPackRuleDiagnostic> DiagnosticsOf(UserPackContent content, CancellationToken cancellationToken = default)
+    public static IReadOnlyList<UserPackRuleDiagnostic> DiagnosticsOf(UserPackContent content, CancellationToken cancellationToken = default) =>
+        DiagnosticsOf(content, null, cancellationToken);
+
+    /// <summary>As <see cref="DiagnosticsOf(UserPackContent, CancellationToken)"/>; FR-624: a rule <paramref name="official"/>
+    /// keeps as its origin's data source is read as the official pack's.</summary>
+    public static IReadOnlyList<UserPackRuleDiagnostic> DiagnosticsOf(
+        UserPackContent content, OfficialPackNames? official, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
         return [.. content.Rules.OrderBy(r => r.Key, StringComparer.Ordinal)
-            .SelectMany(r => Diagnostics(r, cancellationToken).Select(d => new UserPackRuleDiagnostic(r.Key, d.Code, d.Path, d.Message, d.Position)))];
+            .SelectMany(r => Diagnostics(r, official?.OriginOf(r.Key, r.Type, r.Definition) ?? RuleOrigin.User, cancellationToken).Select(d => new UserPackRuleDiagnostic(r.Key, d.Code, d.Path, d.Message, d.Position)))];
     }
 
     /// <summary>
@@ -68,7 +79,14 @@ public static class UserPackRules
     /// <see cref="FieldOf"/>, with its code and position in the message). A failing example isn't a problem here.
     /// </summary>
     public static IReadOnlyList<DomainError> Check(
-        string key, string? title, UserPackRuleType type, string? definition, string? examples, CancellationToken cancellationToken = default)
+        string key, string? title, UserPackRuleType type, string? definition, string? examples, CancellationToken cancellationToken = default) =>
+        Check(key, title, type, definition, examples, null, cancellationToken);
+
+    /// <summary>As <see cref="Check(string, string?, UserPackRuleType, string?, string?, CancellationToken)"/>; FR-624: a
+    /// rule <paramref name="official"/> keeps as its origin's data source, unchanged, is read as the official pack's.</summary>
+    public static IReadOnlyList<DomainError> Check(
+        string key, string? title, UserPackRuleType type, string? definition, string? examples, OfficialPackNames? official,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(key);
         if ((UserPackEdits.CheckTitle(title, UserPackComponentChecks.TitleMaxLength) ?? UserPackEdits.CheckText(("title", title))) is { } badTitle)
@@ -96,7 +114,8 @@ public static class UserPackRules
             return [limit];
         }
 
-        var diagnostics = Diagnostics(new UserPackRule(key, type, title!.Trim(), definition, examples), cancellationToken);
+        var origin = official?.OriginOf(key, type, definition) ?? RuleOrigin.User;
+        var diagnostics = Diagnostics(new UserPackRule(key, type, title!.Trim(), definition, examples), origin, cancellationToken);
         return [.. diagnostics.Where(d => d.Code != RuleErrorCodes.ExampleFailed).Select(d => Invalid(FieldOf(d), MessageOf(d)))];
     }
 
@@ -168,9 +187,10 @@ public static class UserPackRules
         }
     }
 
-    private static string CacheKey(UserPackRule rule)
+    private static string CacheKey(UserPackRule rule, RuleOrigin origin)
     {
-        var text = string.Join('\u0001', rule.Key, rule.Type.ToWire(), rule.Definition, rule.Examples ?? string.Empty);
+        var text = string.Join('\u0001', rule.Key, rule.Type.ToWire(), rule.Definition, rule.Examples ?? string.Empty)
+            + (origin == RuleOrigin.Official ? "\u0001official" : string.Empty);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 

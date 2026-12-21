@@ -374,6 +374,14 @@ public static class TriggerChecks
         UserPackRuns? userPacks = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
+
+        // FR-624 (1.1.0): the project's own pack first, as a run start resolves it, so a schedule or webhook on a project copy
+        // of an official pack is checked against the copy's pipeline (which keeps the official id).
+        if (userPacks is not null && await userPacks.PrepareOwnAsync(projectId, pipelineId, cancellationToken) is { } prepared)
+        {
+            return prepared.IsFailure ? Result.Failure<LoadedPipelineDefinition>(prepared.Error!) : Pipeline(prepared.Value.Pipeline, kind);
+        }
+
         if (registry.TryGet(pipelineId, out var loaded) && loaded.Definition is not null)
         {
             if (await ProjectKindCheck.CheckAsync(bindings, projectId, loaded, cancellationToken) is { } mismatch)
@@ -391,27 +399,26 @@ public static class TriggerChecks
 
     /// <summary>
     /// FR-466 (1.0.0): the pipeline <paramref name="pipelineId"/> as a trigger of <paramref name="projectId"/> sees it: the
-    /// registered definition, else the project's own user pack's pipeline as its draft compiles now (<c>PACK_INVALID</c>
-    /// when it doesn't); else <c>NOT_FOUND</c>.
+    /// project's own user pack's pipeline as its draft compiles now (<c>PACK_INVALID</c> when it doesn't; FR-624: first),
+    /// else the registered definition; else <c>NOT_FOUND</c>.
     /// </summary>
     public static async Task<Result<LoadedPipelineDefinition>> FindAsync(
         PipelineRegistry registry, UserPackRuns? userPacks, Guid projectId, string pipelineId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        if (registry.TryGet(pipelineId, out var loaded) && loaded.Definition is not null)
+
+        // FR-624 (1.1.0): the project's own pack first, as a run start resolves it, so a trigger of a project copy of an
+        // official pack checks the copy's pipeline.
+        if (userPacks is not null && await userPacks.PrepareOwnAsync(projectId, pipelineId, cancellationToken) is { } prepared)
         {
-            return Result.Success(loaded);
+            return prepared.IsFailure
+                ? Result.Failure<LoadedPipelineDefinition>(prepared.Error!)
+                : Result.Success(prepared.Value.Pipeline);
         }
 
-        var prepared = userPacks is null ? null : await userPacks.PrepareDraftAsync(projectId, pipelineId, cancellationToken);
-        if (prepared is null)
-        {
-            return Result.Failure<LoadedPipelineDefinition>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{pipelineId}' was not found."));
-        }
-
-        return prepared.IsFailure
-            ? Result.Failure<LoadedPipelineDefinition>(prepared.Error!)
-            : Result.Success(prepared.Value.Pipeline);
+        return registry.TryGet(pipelineId, out var loaded) && loaded.Definition is not null
+            ? Result.Success(loaded)
+            : Result.Failure<LoadedPipelineDefinition>(new DomainError(EngineErrorCodes.NotFound, $"Pipeline '{pipelineId}' was not found."));
     }
 
     /// <summary>The engine-controlled pipeline declaring <paramref name="kind"/>: else <c>NOT_FOUND</c>,

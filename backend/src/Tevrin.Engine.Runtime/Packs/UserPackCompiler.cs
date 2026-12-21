@@ -28,7 +28,7 @@ public sealed record UserPackCompilation(
     IReadOnlyDictionary<string, PipelineDefinition> Definitions,
     PackSnapshot? Snapshot)
 {
-    /// <summary>FR-514: every rule's problems, rules in key order (<see cref="UserPackRules.DiagnosticsOf"/>).</summary>
+    /// <summary>FR-514: every rule's problems, rules in key order (<see cref="UserPackRules.DiagnosticsOf(UserPackContent, CancellationToken)"/>).</summary>
     public IReadOnlyList<UserPackRuleDiagnostic> RuleDiagnostics { get; init; } = [];
 
     /// <summary>Every pipeline compiles with no diagnostics and every rule agrees with its examples (what a publish needs).</summary>
@@ -79,10 +79,24 @@ public static class UserPackCompiler
             }
         }
 
+        var kept = KeptDataSourcesOf(content, official);
         var snapshot = definitions.Count == 0
             ? null
-            : PackSnapshot.From(content with { Pipelines = [.. content.Pipelines.Where(p => definitions.ContainsKey(p.Key))] }, definitions);
-        return new UserPackCompilation(diagnostics, definitions, snapshot) { RuleDiagnostics = UserPackRules.DiagnosticsOf(content, cancellationToken) };
+            : PackSnapshot.From(
+                content with { Pipelines = [.. content.Pipelines.Where(p => definitions.ContainsKey(p.Key))] },
+                definitions,
+                official.CopyOf is { } origin && kept.Count > 0 ? new OfficialDataSources(origin, kept) : null);
+        return new UserPackCompilation(diagnostics, definitions, snapshot) { RuleDiagnostics = UserPackRules.DiagnosticsOf(content, official, cancellationToken) };
+    }
+
+    /// <summary>FR-624: the keys of the pack's rules that are its official origin's data sources, unchanged.</summary>
+    public static IReadOnlyCollection<string> KeptDataSourcesOf(UserPackContent content, OfficialPackNames official)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(official);
+        return official.KeptDataSources.Count == 0
+            ? []
+            : [.. content.Rules.Where(r => official.KeepsDataSource(r.Key, r.Type, r.Definition)).Select(r => r.Key)];
     }
 
     /// <summary>
@@ -96,7 +110,7 @@ public static class UserPackCompiler
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(official);
         var schemas = SchemasOf(content);
-        var rules = Rules.PackRuleSet.From(content.Rules);
+        var rules = Rules.PackRuleSet.From(content.Rules, KeptDataSourcesOf(content, official));
         return new PackCatalog
         {
             // FR-513, §4.105: a user pack names only its own rules.
@@ -105,6 +119,7 @@ public static class UserPackCompiler
             UnknownRuleCode = DefinitionErrorCodes.UserPackReference,
             Guards = official.Guards,
             Handlers = official.Handlers,
+            ContextNames = official.KeptContexts, // FR-624: only a copy of an official pack has any
             Tools = [.. content.Tools.Select(t => t.Key).Concat(official.Tools).Distinct(StringComparer.Ordinal)],
             ToolTiers = content.Tools.GroupBy(t => t.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Tier, StringComparer.Ordinal),
             Schemas = [.. schemas.Keys],

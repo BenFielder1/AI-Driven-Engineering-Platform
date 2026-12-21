@@ -428,6 +428,16 @@ public static class EventTypes
     public const string PackSecretChanged = "PACK_SECRET_CHANGED";
 
     /// <summary>
+    /// FR-624, FR-626 (1.1.0): a saved change to an engine project's pack: <c>{component, key, change, copied}</c> with
+    /// <c>component</c> <c>pack</c>, <c>agent</c>, <c>artifact</c>, <c>tool</c>, <c>rule</c>, <c>flow</c>, <c>pipeline</c> or
+    /// <c>secret</c>; <c>change</c> <c>created</c>, <c>updated</c>, <c>deleted</c>, <c>imported</c> or <c>discarded</c>; and
+    /// <c>copied</c> true when the save made the project copy of an official pack. Never a prompt, a value or a secret.
+    /// Uncategorised (not an activity entry): after commit it goes out to the project's viewers as <c>packUpdated</c>, so
+    /// the Pack page and the builder refetch.
+    /// </summary>
+    public const string PackChanged = "PACK_CHANGED";
+
+    /// <summary>
     /// FR-477 (1.0.0): the auth host refused a token request with <c>invalid_client</c> (unknown client, wrong secret,
     /// disabled app): <c>{clientId, ipAddress}</c>, no project. Never the secret or the request body. Uncategorised: a
     /// security record.

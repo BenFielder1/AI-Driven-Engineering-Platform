@@ -18,9 +18,18 @@ public sealed class UserPackStore(TevrinDbContext db) : IUserPackStore
         var pack = await db.Packs.AsNoTracking()
             .Where(k => k.Kind == PackKind.User && k.ProjectId == projectId
                 && db.Projects.Any(p => p.Id == projectId && p.Kind == ProjectKind.Engine && p.PackId == k.Id))
-            .Select(k => new { k.Id, k.Slug })
+            .Select(k => new
+            {
+                k.Id,
+                k.Slug,
+                CopyOf = db.Packs.Where(o => o.Id == k.OriginPackId && o.Kind == PackKind.Official).Select(o => o.Slug).FirstOrDefault(),
+            })
             .FirstOrDefaultAsync(cancellationToken);
-        return pack is null ? null : new UserPackDraft(pack.Id, pack.Slug, await UserPackContents.LoadAsync(db, pack.Id, cancellationToken));
+
+        // FR-624 (1.1.0): a project copy of an official pack names its origin, so it keeps that pack's pipeline ids and built-ins.
+        return pack is null
+            ? null
+            : new UserPackDraft(pack.Id, pack.Slug, await UserPackContents.LoadAsync(db, pack.Id, cancellationToken)) { CopyOf = pack.CopyOf };
     }
 
     public async Task<Guid> StoreDraftVersionAsync(Guid packId, string contentHash, string snapshot, DateTimeOffset now, CancellationToken cancellationToken)

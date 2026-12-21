@@ -1610,8 +1610,42 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** FR-452: rename the pack (Contributor+); send its version. */
+        /** FR-452: rename the pack (Contributor+); send its version. FR-624: on a project following an official pack it makes the project copy. */
         patch: operations["UpdateUserPack"];
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FR-626: the Pack page for any pack (its own, an official pack it follows, or its copy of one), from its current content: purpose, pipelines with their graphs, agents as role cards, gates, inputs, artefacts, rules in words, tools and hosts, secrets, built-ins as locked parts, the copy banner and, for a draft, what is missing (Viewer+). */
+        get: operations["GetPackSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/engine-projects/{id}/pack/discard-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FR-624: removes a project copy's changes, its secrets and their values; the project follows its official pack again (Owner, browser session, as the secret routes). Send the copy's version (409 CONFLICT when stale); 409 PROJECT_KIND_MISMATCH when the project isn't on a copy. Answers the summary. */
+        post: operations["DiscardPackChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/engine-projects/{id}/pack/agents": {
@@ -6775,6 +6809,14 @@ export interface components {
          * @enum {unknown}
          */
         DiffLineKind: "context" | "added" | "removed" | "skipped";
+        /**
+         * @description FR-624: `POST …/pack/discard-changes`: `version` is the copy's token (`version` of
+         *         `GET …/pack` or of the summary).
+         */
+        DiscardPackChangesRequest: {
+            /** Format: uint32 */
+            version: number;
+        };
         /** @description A drift area reported by the review agent (§4.7). */
         DriftAreaDto: {
             area: string;
@@ -8347,12 +8389,52 @@ export interface components {
          */
         PackBuiltInKindDto: "guard" | "handler";
         /**
+         * @description FR-624, §4.131 (1.1.0): how one component of a project copy differs from its origin.
+         * @enum {unknown}
+         */
+        PackComponentChange: "added" | "changed" | "removed";
+        /**
+         * @description FR-624: one component that differs: `kind` as a component reference's (`agent`, `artifact`,
+         *         `tool`, `rule`, `flow`, `pipeline`) or `secret` (a declaration: its description, who provides
+         *         it or its hosts), its key (a secret's name), and how.
+         */
+        PackComponentDifferenceDto: {
+            kind: string;
+            key: string;
+            change: components["schemas"]["PackComponentChange"];
+        };
+        /**
          * @description FR-462: a component by kind (`agent`, `artifact`, `tool`, `rule`, `flow`,
          *         `pipeline`) and key.
          */
         PackComponentRefDto: {
             kind: string;
             key: string;
+        };
+        /**
+         * @description FR-624, §4.131: the "Edited copy of …" banner. `originPackId`, `originSlug` and `originTitle` name the
+         *     official pack; `differences` are the project's own edits (the copy against the content it started from);
+         *     `newerOriginAvailable` is true when Tevrin changed the official pack since the copy was made, and
+         *     `originUpdates` are those changes (the starting content against the official pack now; empty when there are none).
+         *     Nothing merges by itself: discarding the copy follows the official pack again.
+         */
+        PackCopyDto: {
+            /** Format: uuid */
+            originPackId: string;
+            originSlug: string;
+            originTitle: string;
+            newerOriginAvailable: boolean;
+            differences: components["schemas"]["PackComponentDifferenceDto"][];
+            originUpdates: components["schemas"]["PackComponentDifferenceDto"][];
+        };
+        /**
+         * @description FR-626: what a draft still needs before it can run and be published, as sentences (`missing`, empty when it is
+         *     complete): no pipelines, pipelines or rules with problems, secrets with no value or unconfirmed hosts.
+         */
+        PackDraftStatusDto: {
+            canRun: boolean;
+            complete: boolean;
+            missing: string[];
         };
         /**
          * @description FR-458: a communication flow; `config` is its kind's settings object. `usedBy` are the keys of the
@@ -8488,10 +8570,108 @@ export interface components {
          * @enum {unknown}
          */
         PackListingVisibility: "public" | "private";
+        /** @description FR-626: an artefact template. */
+        PackPageArtifactDto: {
+            key: string;
+            title: string;
+            format: components["schemas"]["UserPackArtifactFormat"];
+            scope: components["schemas"]["ArtifactScope"];
+            approval: components["schemas"]["ArtifactApproval"];
+            input: boolean;
+        };
+        /**
+         * @description FR-626 (1.1.0): the Pack page (`GET /api/engine-projects/{id}/pack/summary`), for any pack, from its current
+         *     content: `source` (FR-624), the title and `purpose` (the listing's summary, or the official pack's),
+         *     `version` (the pack row's token for `discard-changes`; `null` while following an official pack), the
+         *     pipelines with their graphs, agents as role cards, gates, inputs (templates marked `input` or project-wide) and
+         *     every artefact template, rules in words, tools, the `hosts` the pack reaches (tools and data sources), secrets,
+         *     FR-622's `builtIns` (the locked parts an official pack and its copy keep), `copy` (FR-624's banner, for a
+         *     copy) and `draft` (what is missing, for a pack of the project's own or a copy; `null` for an official pack).
+         *     The publisher's listing preview uses the same parts.
+         */
+        PackPageDto: {
+            source: components["schemas"]["PackSourceDto"];
+            title: string;
+            purpose: null | string;
+            /** Format: uint32 */
+            version: null | number;
+            pipelines: components["schemas"]["PackPagePipelineDto"][];
+            agents: components["schemas"]["PackRoleCardDto"][];
+            gates: components["schemas"]["PackPageGateDto"][];
+            inputs: components["schemas"]["PackPageArtifactDto"][];
+            artifacts: components["schemas"]["PackPageArtifactDto"][];
+            rules: components["schemas"]["PackPageRuleDto"][];
+            tools: components["schemas"]["PackPageToolDto"][];
+            hosts: string[];
+            secrets: components["schemas"]["PackPageSecretDto"][];
+            builtIns: components["schemas"]["PackBuiltInDto"][];
+            copy: null | components["schemas"]["PackCopyDto"];
+            draft: null | components["schemas"]["PackDraftStatusDto"];
+        };
+        /**
+         * @description FR-626: a gate and what it decides: its pipeline and stage, and the stage's gate (type, approval modes, the
+         *         artefact it approves and its description).
+         */
+        PackPageGateDto: {
+            pipeline: string;
+            stageId: string;
+            stageTitle: string;
+            gate: components["schemas"]["PipelineStageGateDto"];
+        };
+        /**
+         * @description FR-626: a pipeline on the Pack page: its graph (FR-449's DTO; `null` when it doesn't compile) and its
+         *         problem count.
+         */
+        PackPagePipelineDto: {
+            key: string;
+            title: string;
+            graph: null | components["schemas"]["DefinitionGraphDto"];
+            /** Format: int32 */
+            errors: number;
+        };
+        /** @description FR-626: a rule in words (`RuleWords`), with the hosts a data source reaches. */
+        PackPageRuleDto: {
+            key: string;
+            title: string;
+            type: components["schemas"]["UserPackRuleType"];
+            words: string[];
+            hosts: string[];
+        };
+        /** @description FR-626: a secret the pack needs: who provides it and the hosts it is sent to. Never a value. */
+        PackPageSecretDto: {
+            name: string;
+            description: null | string;
+            providedBy: components["schemas"]["PackSecretProvider"];
+            hosts: string[];
+        };
+        /** @description FR-626: an HTTP tool and the host it reaches. */
+        PackPageToolDto: {
+            key: string;
+            title: string;
+            description: string;
+            method: string;
+            host: null | string;
+            tier: components["schemas"]["ToolTier"];
+        };
         /** @description FR-441, FR-451: a pipeline of a pack, as Start run and the pack page offer it. */
         PackPipelineDto: {
             id: string;
             title: string;
+        };
+        /**
+         * @description FR-626: an agent as a role card: its purpose (the description), the model and provider it runs on (its own
+         *         choice, else the pipeline's; `null` for the project default), the tools it may call, and the artefacts it reads
+         *         and writes in the pack's pipelines.
+         */
+        PackRoleCardDto: {
+            key: string;
+            title: string;
+            purpose: string;
+            model: null | string;
+            provider: null | components["schemas"]["LlmProvider"];
+            tools: string[];
+            reads: string[];
+            writes: string[];
         };
         /**
          * @description FR-513: a rule. `definition` is its JSON (`inputs`, `checks`); `examples` its tests
@@ -8556,6 +8736,13 @@ export interface components {
          */
         PackSecretProvider: "publisher" | "either" | "consumer";
         /**
+         * @description FR-624 (1.1.0): where an engine project's pack content comes from: `own` (a user pack authored in the project),
+         *     `official` (the project follows an official pack, unchanged, as Tevrin updates it) or `copy` (a project copy
+         *     of an official pack, made by its first saved change).
+         * @enum {unknown}
+         */
+        PackSourceDto: "Own" | "Official" | "Copy";
+        /**
          * @description FR-441, FR-451: a pack a new engine project can be bound to. `slug` is the id `POST /api/engine-projects`
          *     takes as `source.packId` (e.g. `coach`); `pipelines` are the pipelines the pack registers.
          */
@@ -8612,6 +8799,22 @@ export interface components {
             errorCode: null | string;
             message: null | string;
             request: components["schemas"]["PackToolCallDto"];
+        };
+        /**
+         * @description FR-626 (1.1.0): the `packUpdated` message: a change to the project's pack was saved (`PACK_CHANGED`), so a page
+         *     showing the Pack page summary or a builder list refetches it. `component` is `pack`, `agent`,
+         *     `artifact`, `tool`, `rule`, `flow`, `pipeline` or `secret`; `key` the component's key
+         *     (`null` for a new component or the whole pack); `change` `created`, `updated`, `deleted`,
+         *     `imported` or `discarded`; `copied` is true when the save made the project copy of an official pack
+         *     (FR-624). Never content: clients read it through the REST routes, which apply each user's access.
+         */
+        PackUpdatedMessage: {
+            /** Format: uuid */
+            projectId: string;
+            component: string;
+            key: null | string;
+            change: string;
+            copied: boolean;
         };
         /**
          * @description FR-479: a published or withdrawn version (immutable except its state). `publishedByName` is the
@@ -12030,6 +12233,17 @@ export interface components {
             /** Format: uint32 */
             version: number;
             readiness: components["schemas"]["UserPackReadinessDto"];
+            /**
+             * @description FR-624 (1.1.0): `official` while the project follows an official pack (`id`, `slug` and
+             *         `version` are then the official pack's, and the first saved change makes the copy), `copy` for its project
+             *         copy, `own` for a pack of the project's own.
+             */
+            source?: components["schemas"]["PackSourceDto"];
+            /**
+             * @description FR-624: the official pack id (e.g. `careers`) the pack follows or was copied from; `null` for a pack
+             *         of the project's own.
+             */
+            origin?: null | string;
         };
         /**
          * @description FR-458: the kind of a communication flow (each compiles to its 0.8.0 construct, §4.105).
@@ -18319,6 +18533,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserPackDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPackSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackPageDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DiscardPackChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardPackChangesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackPageDto"];
                 };
             };
             /** @description Bad Request */

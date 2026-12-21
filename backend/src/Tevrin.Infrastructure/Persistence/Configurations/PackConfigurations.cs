@@ -31,6 +31,15 @@ internal sealed class PackRecordConfiguration : IEntityTypeConfiguration<PackRec
         builder.HasOne<Project>().WithMany().HasForeignKey(p => p.ProjectId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(p => p.CreatedBy).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(p => p.CreatedBy);
+
+        // FR-624 (1.1.0): a project copy's origin. The origin pack and version are never deleted while copies need them
+        // (official rows are permanent; PR 8 decides marketplace origins), so losing one only ends the "newer origin" notice.
+        builder.Property(p => p.OriginContentHash).HasMaxLength(PackComponentLimits.ContentHashLength);
+        builder.Property(p => p.OriginContent).HasColumnType("jsonb"); // FR-624: a copy's starting content
+        builder.HasOne<PackRecord>().WithMany().HasForeignKey(p => p.OriginPackId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<PackVersion>().WithMany().HasForeignKey(p => p.OriginVersionId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(p => p.OriginPackId);
+        builder.HasIndex(p => p.OriginVersionId);
     }
 }
 

@@ -12,7 +12,17 @@ public sealed record UserPackCountsDto(int Agents, int Artifacts, int Tools, int
 
 /// <summary>FR-452: an engine project's own user pack. <c>slug</c> stays <c>null</c> until it is first published.
 /// <c>readiness</c> (FR-467) is the Overview checklist.</summary>
-public sealed record UserPackDto(Guid Id, string? Slug, string Title, UserPackCountsDto Counts, uint Version, UserPackReadinessDto Readiness);
+public sealed record UserPackDto(Guid Id, string? Slug, string Title, UserPackCountsDto Counts, uint Version, UserPackReadinessDto Readiness)
+{
+    /// <summary>FR-624 (1.1.0): <c>official</c> while the project follows an official pack (<c>id</c>, <c>slug</c> and
+    /// <c>version</c> are then the official pack's, and the first saved change makes the copy), <c>copy</c> for its project
+    /// copy, <c>own</c> for a pack of the project's own.</summary>
+    public PackSourceDto Source { get; init; }
+
+    /// <summary>FR-624: the official pack id (e.g. <c>careers</c>) the pack follows or was copied from; <c>null</c> for a pack
+    /// of the project's own.</summary>
+    public string? Origin { get; init; }
+}
 
 /// <summary>FR-467: one pipeline's diagnostic counts (every diagnostic is an error today, so <c>warnings</c> is 0).</summary>
 public sealed record PipelineReadinessDto(string Key, string Title, UserPackPipelineMode Mode, int Errors, int Warnings);
