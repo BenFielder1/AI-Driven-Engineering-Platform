@@ -5,6 +5,7 @@ import { minimumTier, secretNamesIn, tierAllowed, toolMethods, urlProblem } from
 import { antiforgeryFailure } from './auth'
 import { intakeDefinition } from './engine-run-control'
 import { problem } from './problem'
+import { ensureCopy } from './user-pack-copies'
 import { agentLlm } from './project-llm'
 import { access, record, type Access } from './projects'
 import { compiles, packReadiness, pipelineDiagnostics, pipelineNames, validateHandler } from './user-pack-canvas'
@@ -57,7 +58,12 @@ export function packAccess(id: unknown, request: Request, write: boolean): { a: 
     }
   }
   const pack = packOfProject(a.project.id)
-  return pack ? { a, pack } : problem(409, 'PROJECT_KIND_MISMATCH', 'This project has no pack of its own.')
+  if (!pack) {
+    return problem(409, 'PROJECT_KIND_MISMATCH', 'This project has no pack of its own.')
+  }
+  // FR-624: the first write on an official pack's project makes its copy (or is refused with PACK_INVALID).
+  const refused = write ? ensureCopy(a, pack) : null
+  return refused ?? { a, pack }
 }
 
 /** A schema the engine refuses (a `type` that isn't a JSON type), as UserPackCompiler.SchemaProblem would. */
@@ -260,6 +266,8 @@ export const packDto = (pack: StoredUserPack): Schemas['UserPackDto'] => ({
   },
   version: pack.version,
   readiness: withRules(pack, packReadiness(pack)),
+  source: pack.source,
+  origin: pack.origin,
 })
 
 /** FR-514: rules in the readiness: their problem counts, the unused ones, and no run or publish while one has a problem. */

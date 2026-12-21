@@ -103,12 +103,12 @@ describe('FR-466: pipelines of a user pack', () => {
     expect(await screen.findByText('Someone else changed this pipeline')).toBeInTheDocument()
   })
 
-  it('FR466_official_pack_no_builder: a builder route of an official pack project points to its Pack page', async () => {
+  it('FR466_FR624_official_pack_builder: a builder route of an official pack project is the builder, following the official pack', async () => {
+    // 1.1.0 FR-624 amends FR-451: official packs have the builder pages; the first saved change makes a project copy.
     const { project } = engineMemberOf('owner')
     await openEngine(`/engine/${project.id}/agents`)
-    expect(await screen.findByText("This pack isn't edited here")).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'View the pack' })).toHaveAttribute('href', `/engine/${project.id}/pack`)
-    expect(screen.queryByRole('link', { name: 'Artefact templates' })).not.toBeInTheDocument()
+    expect(await screen.findByText('Following the official Coach pack')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Artefact templates' })).toHaveAttribute('href', `/engine/${project.id}/templates`)
   })
 
   it('FR466_a11y: the pipeline editor has no axe violations', async () => {

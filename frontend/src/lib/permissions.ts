@@ -91,6 +91,14 @@ export function isWriter(role: ProjectRole | null | undefined): boolean {
 }
 
 /**
+ * SPEC §2, FR-624, D-1.1.0-41: discarding a project copy's changes (it deletes the copy's secrets, which only an Owner
+ * sets) is for the Owner; pass the effective role (an Admin who isn't a member acts as Owner).
+ */
+export function canDiscardPackChanges(role: ProjectRole | null | undefined): boolean {
+  return role === 'owner'
+}
+
+/**
  * The role the UI acts with in a project: the caller's membership role (`ProjectDto.myRole`), or Owner-equivalent
  * for an Admin who isn't a member (SPEC §2 Admin row). `null` means no access.
  */

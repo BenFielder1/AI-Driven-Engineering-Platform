@@ -1130,6 +1130,7 @@ As 1.0.0 §9.5, with no new service or domain.
 | D-1.1.0-41 | Discard is Owner only, not Owner / Contributor as first written: it deletes the copy's secrets, which only the Owner may set. Each removed secret is audited as `PACK_SECRET_CHANGED`. Every edit or import of a copy raises its version, and discard takes that version, so a discard from a page older than the last edit is 409 `CONFLICT`. Discard on a project that isn't a copy is 409 `PROJECT_KIND_MISMATCH`. The row is kept and follows the official pack again | Claude (M131) | assumed |
 | D-1.1.0-42 | `PACK_NOT_PUBLISHABLE` is returned only on the publish, listing, withdraw and export paths. Invites and app access to a copy keep 1.0.0's `PROJECT_KIND_MISMATCH` | Claude (M131) | assumed |
 | D-1.1.0-43 | Live updates for the Pack page: the projects hub sends `packUpdated` (projectId, component, key, change, copied) after every pack save, import and discard | Claude (M131) | assumed |
+| D-1.1.0-44 | M131 frontend. A stage bound to a built-in shows as a locked part ("Built into Tevrin · …", a lock) wherever the pipeline graph is drawn: the builder, the Pack page and run graphs, from `GET /api/packs/built-ins`, fetched once per session. A save to an official pack's project says a copy was made, judged from the project's source before the save. `PACK_REUSE_NOT_ALLOWED` gets its copy with the reuse policy (PR 8), when the backend defines it | Claude (M131) | assumed |
 
 ## 11. Open questions
 

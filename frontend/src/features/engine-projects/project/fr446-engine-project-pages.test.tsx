@@ -44,7 +44,22 @@ describe('FR-446: engine project pages', () => {
     expect(await gates.findByRole('link', { name: 'Plan approval' })).toHaveAttribute('href', `/engine/${project.id}/runs/${stored.run.id}`)
     expect(document.title).toBe('Morning runs · Tevrin')
     // One nav: the sidebar's sections, as SDLC projects have; no tab bar under the header.
-    expect(navItems()).toEqual(['Overview', 'Runs', 'Project artifacts', 'Triggers', 'Pack', 'Settings'])
+    // FR-624 (1.1.0): an official pack's project also has the Pack builder pages, edited as a project copy.
+    expect(navItems()).toEqual([
+      'Overview',
+      'Runs',
+      'Project artifacts',
+      'Triggers',
+      'Pack',
+      'Settings',
+      'Agents',
+      'Artefact templates',
+      'Tools',
+      'Rules',
+      'Flows',
+      'Pipelines',
+      'Publish',
+    ])
     expect(screen.queryByRole('navigation', { name: 'Engine project' })).not.toBeInTheDocument()
     // FR-445: the header joins the project's live group.
     expect(screen.getByTestId('live-indicator')).toBeInTheDocument()

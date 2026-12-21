@@ -7,6 +7,7 @@ import type { PipelineLiveEvent } from '../../engine/api/types'
 
 export type ProjectEventMessage = Schemas['ProjectEventMessage']
 export type BuildCheckUpdatedMessage = Schemas['BuildCheckUpdatedMessage']
+export type PackUpdatedMessage = Schemas['PackUpdatedMessage']
 
 /** §6 `WS /api/hubs/projects`: same origin, so the web server (server.ts) forwards it (WebSocket upgrade, FR-98). */
 export const PROJECTS_HUB_PATH = '/api/hubs/projects'
@@ -25,6 +26,8 @@ export interface LiveConnection {
   onBuildCheckUpdated(handler: (message: BuildCheckUpdatedMessage) => void): void
   /** FR-302, FR-363: the engine's `pipelineRunUpdated`, `stageUpdated`, `gateUpdated`, `stageBranchUpdated` and `mapProgress` messages. */
   onPipelineEvent(handler: (event: PipelineLiveEvent) => void): void
+  /** FR-626, D-1.1.0-43: `packUpdated`, after every save, import or discard of the project's pack (never its content). */
+  onPackUpdated(handler: (message: PackUpdatedMessage) => void): void
   /** Automatic reconnect lost the connection and is retrying. */
   onReconnecting(handler: () => void): void
   /** Automatic reconnect succeeded: the server forgot our groups, so Join again. */
@@ -144,6 +147,11 @@ export const createSignalRConnection: LiveConnectionFactory = () => {
         c.on('mapProgress', (update: Extract<PipelineLiveEvent, { type: 'mapProgress' }>['update']) => {
           handler({ type: 'mapProgress', update })
         })
+      })
+    },
+    onPackUpdated: (handler) => {
+      register((c) => {
+        c.on('packUpdated', handler)
       })
     },
     onReconnecting: (handler) => {

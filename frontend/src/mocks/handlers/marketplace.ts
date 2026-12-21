@@ -316,7 +316,14 @@ export const marketplaceHandlers = [
   // FR-480: the listing.
   http.get('*/api/engine-projects/:id/pack/listing', ({ request, params }) => {
     const r = packAccess(params.id, request, false)
-    return r instanceof Response ? r : HttpResponse.json<Schemas['PackListingDto']>({ ...stateOf(r.pack).listing, slug: r.pack.slug })
+    if (r instanceof Response) {
+      return r
+    }
+    // FR-625, D-1.1.0-42: a project copy of an official pack has no listing.
+    if (r.pack.source !== 'own') {
+      return problem(409, 'PACK_NOT_PUBLISHABLE', 'The pack is a copy that may not be published.')
+    }
+    return HttpResponse.json<Schemas['PackListingDto']>({ ...stateOf(r.pack).listing, slug: r.pack.slug })
   }),
   http.put('*/api/engine-projects/:id/pack/listing', async ({ request, params }) => {
     const r = ownerPack(params.id, request)

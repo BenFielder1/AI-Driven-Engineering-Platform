@@ -37935,9 +37935,9 @@
       },
       "PackSourceDto": {
         "enum": [
-          "Own",
-          "Official",
-          "Copy"
+          "own",
+          "official",
+          "copy"
         ],
         "description": "FR-624 (1.1.0): where an engine project's pack content comes from: `own` (a user pack authored in the project),\n`official` (the project follows an official pack, unchanged, as Tevrin updates it) or `copy` (a project copy\nof an official pack, made by its first saved change)."
       },

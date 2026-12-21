@@ -136,6 +136,8 @@ export const errorMessages = {
   PACK_SLUG_TAKEN: "That name is taken. Choose another.",
   PACK_INVALID: "Fix the pipeline's errors first.",
   PACK_VERSION_UNAVAILABLE: "That version isn't available.",
+  // 1.1.0 §6, FR-625, D-1.1.0-42: a project copy of an official pack can't be published, listed or exported (409).
+  PACK_NOT_PUBLISHABLE: "This is an edited copy, so it can't be published.",
   // FR-462: the upload's problems[] follow this line in the UI.
   IMPORT_INVALID: "The file couldn't be imported.",
   // FR-456, FR-457, §4.107: a blocked tool call (400 on a tool test; a stage error at run time) and a tool result.

@@ -90,6 +90,7 @@ export const errorNextSteps = {
   PACK_SLUG_TAKEN: "Choose another name.",
   PACK_INVALID: "Open the pack's problems list and fix each one.",
   PACK_VERSION_UNAVAILABLE: "Pick another version of the pack.",
+  PACK_NOT_PUBLISHABLE: "Keep using the copy in this project. To publish a pack, start one of your own.",
   IMPORT_INVALID: "Fix the problems listed for the file, then import it again.",
   // Tools
   TOOL_CALL_BLOCKED: "Edit the tool so it calls an allowed address, then retry.",

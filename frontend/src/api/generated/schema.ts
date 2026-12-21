@@ -8741,7 +8741,7 @@ export interface components {
          *     of an official pack, made by its first saved change).
          * @enum {unknown}
          */
-        PackSourceDto: "Own" | "Official" | "Copy";
+        PackSourceDto: "own" | "official" | "copy";
         /**
          * @description FR-441, FR-451: a pack a new engine project can be bound to. `slug` is the id `POST /api/engine-projects`
          *     takes as `source.packId` (e.g. `coach`); `pipelines` are the pipelines the pack registers.

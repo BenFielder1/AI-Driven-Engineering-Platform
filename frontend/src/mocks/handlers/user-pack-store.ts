@@ -49,6 +49,19 @@ export interface StoredUserPack {
   broken: string[]
   /** FR-466: when set, starting a draft run answers 409 PACK_INVALID with these diagnostics. */
   diagnostics: string[]
+  /**
+   * FR-624: `own` for a pack of the project's own; `official` while an official pack's project follows it (the mocks keep
+   * its content here, as the API reads it from the registry); `copy` once a first save made the project copy.
+   */
+  source: Schemas['PackSourceDto']
+  /** FR-624: the official pack id (`careers`) followed or copied; `null` for an own pack. */
+  origin: string | null
+  /** FR-624: the copy banner's content (set by the first save, or by a test). */
+  copy: Schemas['PackCopyDto'] | null
+  /** FR-624, D-1.1.0-39: a first save answers 409 PACK_INVALID with these problems, and no copy is made. */
+  copyProblems: string[]
+  /** FR-626: summary fields a test sets (graphs, gates, rule words…) over the ones worked out from the components. */
+  page: Partial<Schemas['PackPageDto']>
 }
 
 export const userPacksDb = {
@@ -68,6 +81,10 @@ export const userPacksDb = {
   ruleTests: [] as { projectId: string; userId: string; at: number; key: string; body: Schemas['TestPackRuleRequest'] }[],
   /** FR-514: how a rule "runs", by rule key (default: no findings); saved examples are checked with it too. */
   ruleRuns: {} as Record<string, MockRuleRun>,
+  /** FR-622: `GET /api/packs/built-ins`. */
+  builtIns: [] as Schemas['PackBuiltInDto'][],
+  /** FR-624: each discard request (project and version sent). */
+  discards: [] as { projectId: string; version: number }[],
 }
 
 export function resetUserPacksDb() {
@@ -81,6 +98,8 @@ export function resetUserPacksDb() {
   userPacksDb.toolAnswers = {}
   userPacksDb.ruleTests = []
   userPacksDb.ruleRuns = {}
+  userPacksDb.builtIns = []
+  userPacksDb.discards = []
 }
 
 /** A fresh `xmin`-like token. */
@@ -91,9 +110,16 @@ export const packOfProject = (projectId: string) => userPacksDb.packs.find((p) =
 /** Creates a project's user pack (blank, or with components). */
 export function createUserPack(
   projectId: string,
-  init: { id: string; title: string } & Partial<Pick<StoredUserPack, 'agents' | 'artifacts' | 'tools' | 'rules' | 'secrets' | 'flows' | 'pipelines' | 'broken' | 'diagnostics'>>,
+  init: { id: string; title: string } & Partial<
+    Pick<StoredUserPack, 'agents' | 'artifacts' | 'tools' | 'rules' | 'secrets' | 'flows' | 'pipelines' | 'broken' | 'diagnostics' | 'source' | 'origin' | 'copy' | 'copyProblems' | 'page'>
+  >,
 ): StoredUserPack {
   const pack: StoredUserPack = {
+    source: 'own',
+    origin: null,
+    copy: null,
+    copyProblems: [],
+    page: {},
     agents: [],
     artifacts: [],
     tools: [],

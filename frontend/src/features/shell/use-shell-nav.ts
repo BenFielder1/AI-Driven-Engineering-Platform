@@ -35,9 +35,9 @@ export interface ShellNav {
    * and for a project the viewer can't see or that isn't an engine project. Its section nav and live updates wait for it.
    */
   engineProjectName: string | undefined
-  /** FR-451: the engine project runs an official pack, so its Pack page is in the nav. */
+  /** FR-626: the engine project has a pack (any: its own, an official one, or a copy), so its Pack page is in the nav. */
   engineOfficialPack: boolean
-  /** FR-452: the engine project owns a user pack, so the Pack builder pages are in the nav. */
+  /** FR-452, FR-624: the engine project has a pack (its own, or an official one it may edit as a copy), so the Pack builder pages are in the nav. */
   engineUserPack: boolean
   /** SPEC §2: the viewer manages the engine project's triggers (Owner, or an Admin), so Triggers is in the nav. */
   engineTriggers: boolean
@@ -71,8 +71,8 @@ export function useShellNav(user: User): ShellNav {
     stages: projectId && state.data ? stageStatuses(state.data, { analysis: flags.infers }) : undefined,
     engineProjectId,
     engineProjectName: loadedEngine?.name,
-    engineOfficialPack: loadedEngine?.pack?.kind === 'official',
-    engineUserPack: loadedEngine?.pack?.kind === 'user',
+    engineOfficialPack: loadedEngine?.pack != null,
+    engineUserPack: loadedEngine?.pack != null,
     engineTriggers: loadedEngine !== undefined && effectiveProjectRole(user, loadedEngine.myRole) === 'owner',
   }
 }

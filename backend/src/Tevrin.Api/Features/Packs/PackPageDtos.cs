@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Tevrin.Domain.Entities;
 using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Packs;
@@ -12,8 +13,13 @@ namespace Tevrin.Api.Features.Packs;
 /// </summary>
 public enum PackSourceDto
 {
+    [JsonStringEnumMemberName("own")]
     Own = 0,
+
+    [JsonStringEnumMemberName("official")]
     Official = 1,
+
+    [JsonStringEnumMemberName("copy")]
     Copy = 2,
 }
 

@@ -289,7 +289,7 @@ const ENGINE_PROJECT: NavSection = {
   ],
 }
 
-/** FR-451: an official pack's read-only page (its graph, schemas and gates), before Settings. */
+/** FR-451, FR-626: the Pack page of any pack (its graphs, agents, gates, rules, tools and secrets), before Settings. */
 const ENGINE_PACK_ITEM: NavItem = { key: 'engine-pack', label: 'Pack', to: '/engine/$id/pack', icon: Package, keywords: ['official', 'graph', 'schemas', 'gates'] }
 
 /** FR-453, FR-454, FR-455, FR-458, FR-459, FR-513: a user pack's builder pages, in their own section after the engine project's. */
@@ -310,9 +310,9 @@ const PACK_BUILDER: NavSection = {
 
 /** What decides the optional engine project items. */
 export interface EngineProjectNavOptions {
-  /** FR-451: the project runs an official pack, so its Pack page shows (before Settings). */
+  /** FR-451, FR-626: the project has a pack, so its Pack page shows (before Settings). Every pack has one since 1.1.0. */
   officialPack?: boolean
-  /** FR-452: the project owns a user pack, so the Pack builder section shows. */
+  /** FR-452, FR-624: the project has a pack it may edit (its own, or an official one as a project copy), so the Pack builder section shows. */
   userPack?: boolean
   /** SPEC §2: Triggers is for Owners (and Admins); `false` hides it. Shown when omitted (breadcrumbs, route lookup). */
   triggers?: boolean

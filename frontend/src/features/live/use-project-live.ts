@@ -5,6 +5,8 @@ import { pipelineLiveBus } from '../../engine/live/live-bus'
 import { projectIdOf } from '../../engine/live/pipeline-live'
 import { applyBuildCheckUpdate } from '../execution/build-checks-api'
 import { notificationKeys } from '../notifications/notifications-api'
+import { invalidatePackQueries } from '../pack-builder/pack-api'
+import { projectKeys, type Project } from '../projects/projects-api'
 import { LiveConnectionContext } from './live-connection'
 import { invalidateAfterJoin, invalidateForEvent } from './live-invalidation'
 
@@ -69,6 +71,14 @@ export function useProjectLive(projectId: string): LiveStatus {
         setStatus(next)
       }
     }
+    // FR-626: a pack change missed while disconnected; only after a rejoin (the first load is fresh), and only for an
+    // engine project with a pack (its pack queries aren't under the project's key, so invalidateAfterJoin misses them).
+    const refreshPackAfterJoin = (rejoin: boolean) => {
+      const project = queryClient.getQueryData<Project>(projectKeys.detail(projectId))
+      if (rejoin && project?.kind === 'engine' && project.pack) {
+        void invalidatePackQueries(queryClient, projectId)
+      }
+    }
     const join = async (rejoin: boolean) => {
       try {
         await connection.invoke('Join', projectId)
@@ -78,6 +88,7 @@ export function useProjectLive(projectId: string): LiveStatus {
         // Events sent before the join completed (while the page was opening, or while disconnected) never reach this
         // client, so everything about the project is refetched now, the page's first-load queries included.
         void invalidateAfterJoin(queryClient, projectId)
+        refreshPackAfterJoin(rejoin)
         pipelineLiveBus.resync(projectId)
         update('live')
       } catch {
@@ -86,6 +97,7 @@ export function useProjectLive(projectId: string): LiveStatus {
         // tried again on the next reconnect).
         if (rejoin && !disposed) {
           void invalidateAfterJoin(queryClient, projectId)
+          refreshPackAfterJoin(rejoin)
           pipelineLiveBus.resync(projectId)
         }
         update('offline')
@@ -121,6 +133,13 @@ export function useProjectLive(projectId: string): LiveStatus {
       const eventProject = projectIdOf(event) ?? projectId
       if (!disposed && eventProject === projectId) {
         pipelineLiveBus.publish(projectId, event)
+      }
+    })
+    // FR-626, D-1.1.0-43: a saved change to the pack (in another tab, or by someone else) refreshes the Pack page, the
+    // builder lists and the project (FR-624: the first save points it at its copy). The message carries no content.
+    connection.onPackUpdated((message) => {
+      if (!disposed && message.projectId === projectId) {
+        void invalidatePackQueries(queryClient, projectId)
       }
     })
     connection.onReconnecting(() => {

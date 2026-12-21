@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { api, type Schemas } from '../../api/client'
 import { unwrap } from '../../engine/api/hooks'
 import { engineKeys } from '../../engine/api/keys'
 import { toApiError } from '../../lib/errors'
+import { projectKeys } from '../projects/projects-api'
 
 export type UserPack = Schemas['UserPackDto']
 export type PackAgent = Schemas['PackAgentDto']
@@ -38,6 +39,8 @@ export type UpdateBody<K extends ComponentKind> = KindTypes[K]['update']
 export const packKeys = {
   all: (projectId: string) => ['user-pack', projectId] as const,
   pack: (projectId: string) => [...packKeys.all(projectId), 'pack'] as const,
+  /** FR-626: the Pack page summary (`GET …/pack/summary`). */
+  summary: (projectId: string) => [...packKeys.all(projectId), 'summary'] as const,
   list: (projectId: string, kind: ComponentKind) => [...packKeys.all(projectId), kind] as const,
   one: (projectId: string, kind: ComponentKind, key: string) => [...packKeys.list(projectId, kind), key] as const,
 }
@@ -145,16 +148,24 @@ export function usePackComponent<K extends ComponentKind>(projectId: string, kin
 }
 
 /**
- * Any edit changes the pack: its counts, its lists, and (FR-466) the draft pipelines Start run offers, so all of those
- * refresh. Runs already started keep their pinned version.
+ * Any change to the pack makes its counts, lists, Pack page summary (FR-626) and (FR-466) the draft pipelines Start run
+ * offers stale, and so is the project itself: FR-624's first save points it at its new copy. Used after this tab's own
+ * saves and on the hub's `packUpdated` (D-1.1.0-43). Runs already started keep their pinned version.
  */
+export function invalidatePackQueries(queryClient: QueryClient, projectId: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: packKeys.all(projectId) }),
+    // Only this project's drafts: the registry's pipelines don't change with a project's pack, and FR-624's switch
+    // between the registry and the copy follows from the project refetch below.
+    queryClient.invalidateQueries({ queryKey: engineKeys.projectPipelines(projectId) }),
+    queryClient.invalidateQueries({ queryKey: projectKeys.detail(projectId), exact: true }),
+  ])
+}
+
+/** {@link invalidatePackQueries} for the project, as a mutation's `onSuccess`. */
 export function useRefreshPack(projectId: string) {
   const queryClient = useQueryClient()
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: packKeys.all(projectId) }),
-      queryClient.invalidateQueries({ queryKey: engineKeys.pipelines() }),
-    ])
+  return () => invalidatePackQueries(queryClient, projectId)
 }
 
 export function useCreateComponent<K extends ComponentKind>(projectId: string, kind: K) {
