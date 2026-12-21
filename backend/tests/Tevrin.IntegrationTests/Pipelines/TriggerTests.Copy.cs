@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Features.Packs;
 using Tevrin.Engine.Api;
 using Tevrin.IntegrationTests.Support;
@@ -24,6 +26,12 @@ public sealed partial class TriggerTests
         Assert.EndsWith("Be brief.", pack.Prompt, StringComparison.Ordinal);
     }
 
+    /// <summary>The project's careers runs (<see cref="RunsAsync"/> counts the trigger fixtures' pipelines only).</summary>
+    private static Task<List<PipelineRun>> CopyRunsAsync(WebApplicationFactory<Program> app, Guid projectId) =>
+        ProjectApi.WithDbAsync(app, db => db.PipelineRuns.AsNoTracking()
+            .Where(r => r.ProjectId == projectId && (r.PipelineId == CareersPack.ApplicationPipelineId || r.PipelineId == CareersPack.DigestPipelineId))
+            .ToListAsync(Ct));
+
     [Fact]
     public async Task FR624_a_schedule_on_a_copy_starts_the_copys_run()
     {
@@ -40,7 +48,7 @@ public sealed partial class TriggerTests
         Assert.Equal(1, await QueueDueAsync(app, fixture.Project.Id));
         await RunFiresAsync(app, fixture.Project.Id);
 
-        var run = Assert.Single(await RunsAsync(app, fixture.Project.Id));
+        var run = Assert.Single(await CopyRunsAsync(app, fixture.Project.Id));
         Assert.Equal(CareersPack.DigestPipelineId, run.PipelineId);
         Assert.NotNull(run.PackVersionId); // the copy's version, not the official pack
     }
@@ -72,7 +80,7 @@ public sealed partial class TriggerTests
         var accepted = await ProjectApi.ReadAsync<PipelineWebhookAcceptedDto>(
             await SignedAsync(anonymous, clock, webhook.Id, webhook.Secret, CareersFlowSamples.Posting()), HttpStatusCode.Accepted);
 
-        var run = Assert.Single(await RunsAsync(app, fixture.Project.Id));
+        var run = Assert.Single(await CopyRunsAsync(app, fixture.Project.Id));
         Assert.Equal((accepted.RunId, CareersPack.ApplicationPipelineId), (run.Id, run.PipelineId));
         Assert.NotNull(run.PackVersionId);
     }

@@ -54,6 +54,32 @@ public static class AgentJobs
     public static Task RunAsync(WebApplicationFactory<Program> app, Job job) => RunCoreAsync(app, job);
 
     /// <summary>
+    /// What a run that didn't get as far as a test expected is doing: its status and stage, each stage execution
+    /// (stage, outcome, notes, veto findings) and each failed or dead job of the project with its last error. An
+    /// assertion's message, so a CI failure says why.
+    /// </summary>
+    public static async Task<string> WhyAsync(WebApplicationFactory<Program> app, Guid projectId, Guid runId)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return await ProjectApi.WithDbAsync(app, async db =>
+        {
+            var run = await db.PipelineRuns.AsNoTracking().SingleAsync(r => r.Id == runId, Ct);
+            var executions = await db.StageExecutions.AsNoTracking().Where(e => e.PipelineRunId == runId).OrderBy(e => e.EnteredAt).ToListAsync(Ct);
+            var jobs = await db.Jobs.AsNoTracking()
+                .Where(j => j.ProjectId == projectId && j.Status != JobStatus.Succeeded)
+                .OrderBy(j => j.CreatedAt)
+                .ToListAsync(Ct);
+            return string.Join(
+                "\n",
+                [
+                    $"run {run.Status} at {run.CurrentStage} ({run.PackStatus}), outcome {run.Outcome}",
+                    .. executions.Select(e => $"stage {e.StageId}{(e.Branch is null ? "" : "/" + e.Branch)}: {e.Outcome ?? "open"} {e.OutcomeNotes} {e.VetoFindings}"),
+                    .. jobs.Select(j => $"job {j.Type} {j.Status} x{j.Attempts}: {j.LastError}"),
+                ]);
+        });
+    }
+
+    /// <summary>
     /// As <see cref="RunAsync"/>; <c>true</c> when the handler deferred the job (<see cref="JobDeferredException"/>), which
     /// is then queued again at its run-after time without counting the attempt, like the worker does.
     /// </summary>

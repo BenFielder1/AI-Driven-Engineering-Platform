@@ -262,7 +262,7 @@ public sealed partial class EngineRunDriver(
             case DriverStep.RunHandler handler:
                 var handlerRequest = new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler.Handler, stage.Id)
                 {
-                    // FR-346: the aggregate list; FR-357: the from_runs lists; FR-395: the run's current declared scores.
+                    PackVersionId = run.PackVersionId, // FR-464, FR-624. FR-346 aggregates; FR-357 from_runs; FR-395 scores below.
                     Facts = await RunsInputs.WithFactAsync(
                         new EngineAgentStageStore(db),
                         run,

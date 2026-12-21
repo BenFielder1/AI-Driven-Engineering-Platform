@@ -53,6 +53,27 @@ public sealed class UserPackRunsTests
         Assert.Equal(UserPackAgents.TemplateSource("Write a short post from {{brief}}.", 2), versionB!.Prompts["writer"]);
     }
 
+    /// <summary>FR-464, FR-624: a handler stage of a run pinned to a user pack version (a project copy's compute, fetch or
+    /// built-in stage) resolves its definition through that version, as the run does, with the version's pack id (so its
+    /// rules are the version's) and runnable; another version that doesn't hold the hash resolves nothing.</summary>
+    [Fact]
+    public async Task FR464_FR624_a_handler_stage_resolves_the_definition_of_the_runs_pinned_version()
+    {
+        var store = new FakeStore { Content = Content };
+        var runs = new UserPackRuns(Host(), new UserPackVersionCache(), store);
+        var draft = (await runs.PrepareDraftAsync(ProjectId, "triage", Ct))!.Value;
+        var versionId = await runs.StoreDraftAsync(draft, DateTimeOffset.UnixEpoch, Ct);
+        using var db = new OfflineEngineDbContext();
+        var resolver = new PipelineDefinitionResolver(Host(), db, new PipelineDefinitionCache(), runs);
+
+        var resolved = await resolver.ResolveAsync(draft.Pipeline.Hash!, versionId, Ct);
+
+        Assert.NotNull(resolved);
+        Assert.Equal(("user." + draft.Snapshot.ContentHash, true, "triage"), (resolved.PackId, resolved.Available, resolved.Definition.Pipeline));
+        Assert.Null(await resolver.ResolveAsync(draft.Pipeline.Hash!, Guid.CreateVersion7(), Ct));
+        Assert.Null(await resolver.ResolveAsync("not-a-hash-of-this-version", versionId, Ct));
+    }
+
     [Fact]
     public async Task FR463_the_same_content_stores_one_draft_version()
     {

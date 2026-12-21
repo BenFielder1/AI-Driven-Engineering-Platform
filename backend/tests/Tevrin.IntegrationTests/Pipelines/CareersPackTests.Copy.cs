@@ -39,7 +39,8 @@ public sealed partial class CareersPackTests
         var row = await RowAsync(app, runId);
         Assert.NotNull(row.PackVersionId);
         Assert.Equal(CareersPack.ApplicationPipelineId, row.PipelineId);
-        Assert.Single(await RunsOfAsync(app, runId, CareersAgents.CvTailor));
+        var why = await AgentJobs.WhyAsync(app, edited.Project.Id, runId);
+        Assert.True((await RunsOfAsync(app, runId, CareersAgents.CvTailor)).Count == 1, why);
         Assert.Contains(OnePage, Assert.Single(script.Tailor.Prompts), StringComparison.Ordinal);
         Assert.Single(await RunsOfAsync(app, runId, CareersAgents.CvFactChecker)); // its prompt needs {{STAGE_ID}}
 

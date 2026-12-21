@@ -113,10 +113,17 @@ public sealed partial class StageHandlerRunner(
     private async Task<(StageDefinition? Stage, IStageHandler? Handler, StageHandlerDispatch? Refused)> ResolveAsync(
         StageHandlerRequest request, CancellationToken cancellationToken)
     {
-        var resolved = await definitions.ResolveAsync(request.DefinitionHash, cancellationToken);
+        // FR-464, FR-624: a run pinned to a user pack version (a user pack's, or a project copy of an official pack's) runs on
+        // that version's definition and rules, as its agent stages do; by hash alone it would be checked against the
+        // registry's rules and could never run a handler stage.
+        var resolved = await definitions.ResolveAsync(request.DefinitionHash, request.PackVersionId, cancellationToken);
         if (resolved is null)
         {
-            return (null, null, Unavailable(request, "(the definition is neither registered nor stored)"));
+            return (null, null, Unavailable(
+                request,
+                request.PackVersionId is { } versionId
+                    ? $"(pinned pack version {versionId} has no definition with this hash)"
+                    : "(the definition is neither registered nor stored)"));
         }
 
         if (!resolved.Available)

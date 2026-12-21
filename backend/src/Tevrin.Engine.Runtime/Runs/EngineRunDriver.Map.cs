@@ -166,6 +166,7 @@ public sealed partial class EngineRunDriver
         var dispatch = await handlers.RunAsync(
             new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler, stage.Id)
             {
+                PackVersionId = run.PackVersionId, // FR-464, FR-624: the version's definition and rules
                 // FR-357: a map stage's from_runs lists too.
                 Facts = await RunsInputs.WithFactAsync(
                     new EngineAgentStageStore(db),
@@ -323,6 +324,7 @@ public sealed partial class EngineRunDriver
                 var dispatch = await handlers.RunAsync(
                     new StageHandlerRequest(run.Id, run.ProjectId, run.DefinitionHash, handler, stage.Id)
                     {
+                        PackVersionId = run.PackVersionId, // FR-464, FR-624: the version's definition and rules
                         Facts = await RunsInputs.WithFactAsync(
                             new EngineAgentStageStore(db),
                             run,

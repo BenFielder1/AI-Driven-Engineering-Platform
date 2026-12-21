@@ -13,6 +13,11 @@ namespace Tevrin.Engine.Runtime.Stages;
 public sealed record StageHandlerRequest(Guid RunId, Guid ProjectId, string DefinitionHash, string Handler, string? StageId = null)
 {
     public FactBag Facts { get; init; } = FactBag.Empty;
+
+    /// <summary>FR-464, FR-624: the user pack version the run is pinned to (<see cref="Domain.Entities.PipelineRun.PackVersionId"/>),
+    /// whose definition with <see cref="DefinitionHash"/> the handler runs on, with that version's rules; <c>null</c> for a
+    /// run of a registered or stored definition.</summary>
+    public Guid? PackVersionId { get; init; }
 }
 
 /// <summary>The job a stage handler's work runs in (a fact the job layer adds), so the handler keeps its job's semantics.</summary>

@@ -30,7 +30,7 @@ public sealed partial class MarketsPackTests
 
         var row = await RowAsync(app, runId);
         Assert.NotNull(row.PackVersionId);
-        Assert.Equal(GenericRunStatus.Completed, row.Status);
+        Assert.True(row.Status == GenericRunStatus.Completed, await AgentJobs.WhyAsync(app, fixture.Project.Id, runId));
         Assert.NotEmpty(prices.Requests); // markets.price-snapshot (a kept handler) read the prices
         Assert.Single(await ArtifactsAsync(app, runId, MarketsArtifacts.PriceSnapshot));
         Assert.Contains(Edit, Assert.Single(script.Scanner.Prompts), StringComparison.Ordinal);

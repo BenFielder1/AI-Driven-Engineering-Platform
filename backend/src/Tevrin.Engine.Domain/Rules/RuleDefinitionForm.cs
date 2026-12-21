@@ -34,6 +34,14 @@ public static class RuleDefinitionForm
     private static string Convert(UserPackRuleType type, string definitionJson, bool toList)
     {
         ArgumentNullException.ThrowIfNull(definitionJson);
+
+        // FR-521: JSON that isn't storable (a repeated key, which JsonNode refuses; an unpaired surrogate, which can't be
+        // read as text) is left as it is, so the stored-JSON check reports it as VALIDATION rather than the request failing.
+        return StoredJson.Problem(definitionJson) is null ? ConvertCore(type, definitionJson, toList) : definitionJson;
+    }
+
+    private static string ConvertCore(UserPackRuleType type, string definitionJson, bool toList)
+    {
         if (type == UserPackRuleType.Check)
         {
             return definitionJson;

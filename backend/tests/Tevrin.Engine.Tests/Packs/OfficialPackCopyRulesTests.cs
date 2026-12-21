@@ -1,3 +1,4 @@
+using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Packs;
 using Tevrin.Engine.Domain.Pipelines;
 
@@ -129,4 +130,33 @@ public class OfficialPackCopyRulesTests
     [InlineData("{\"a\":\"1\"}", "{\"a\":1}")]
     public void FR624_an_edited_data_source_has_another_fingerprint(string before, string after) =>
         Assert.NotEqual(OfficialPackNames.FingerprintOf(before), OfficialPackNames.FingerprintOf(after));
+
+    /// <summary>FR-521: JSON a request can carry but no rule can store: a repeated key (which <c>JsonNode</c> refuses with
+    /// an <see cref="ArgumentException"/>) and half a surrogate pair (which can't be read as text).</summary>
+    public static TheoryData<string, string> Unstorable => new()
+    {
+        { "{\"base\":\"https://a.test\",\"shape\":{\"x\":\"1\"},\"shape\":{\"y\":\"2\"}}", "twice" },
+        { "{\"base\":\"https://a.test\",\"title\":\"\\uD800\"}", "unpaired surrogate" },
+        { "{\"base\":\"https://a.test\",\"\\uDC00\":1}", "unpaired surrogate" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Unstorable))]
+    public void FR624_FR521_a_data_source_that_cant_be_stored_is_a_problem_never_an_exception(string definition, string problem)
+    {
+        var copy = new OfficialPackNames
+        {
+            CopyOf = "forecasting",
+            KeptDataSources = new Dictionary<string, string>(StringComparer.Ordinal) { ["polymarket-market"] = "{}" },
+        };
+
+        Assert.Equal(definition, Engine.Domain.Rules.RuleDefinitionForm.Normalise(UserPackRuleType.Fetch, definition));
+        Assert.Equal(definition, Engine.Domain.Rules.RuleDefinitionForm.Export(UserPackRuleType.Fetch, definition));
+        Assert.NotNull(OfficialPackNames.FingerprintOf(definition));
+        Assert.False(copy.KeepsDataSource("polymarket-market", UserPackRuleType.Fetch, definition));
+        Assert.Equal(Engine.Domain.Rules.RuleOrigin.User, copy.OriginOf("polymarket-market", UserPackRuleType.Fetch, definition));
+        Assert.Contains(problem, StoredJson.Problem(definition), StringComparison.Ordinal);
+        var error = Assert.Single(Engine.Runtime.Packs.UserPackRules.Check("polymarket-market", "Market", UserPackRuleType.Fetch, definition, "[]", copy, TestContext.Current.CancellationToken));
+        Assert.Equal((EngineErrorCodes.Validation, "definition"), (error.Code, error.Field));
+    }
 }

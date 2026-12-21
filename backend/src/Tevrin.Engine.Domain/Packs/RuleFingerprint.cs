@@ -7,25 +7,22 @@ namespace Tevrin.Engine.Domain.Packs;
 /// FR-624 (1.1.0): a rule definition's fingerprint, the same for every spelling of the same JSON value: object keys
 /// sorted, no insignificant whitespace, strings decoded, and numbers by value (<c>1e2</c>, <c>100</c> and <c>100.0</c> are
 /// one number). A definition read back from <c>jsonb</c>, which rewrites numbers and escapes, keeps its fingerprint.
-/// Text that isn't JSON is its own fingerprint.
+/// Text that isn't JSON, or that JSON can't read as text (an unpaired surrogate), is its own fingerprint.
 /// </summary>
 public static class RuleFingerprint
 {
     public static string Of(string definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        JsonElement root;
         try
         {
             using var document = JsonDocument.Parse(definition);
-            root = document.RootElement.Clone();
+            return CanonicalJson.Write(Normalised(document.RootElement));
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return definition;
         }
-
-        return CanonicalJson.Write(Normalised(root));
     }
 
     private static object? Normalised(JsonElement element) => element.ValueKind switch

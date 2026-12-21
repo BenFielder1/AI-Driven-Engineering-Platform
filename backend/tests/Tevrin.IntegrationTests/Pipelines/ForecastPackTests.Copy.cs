@@ -66,7 +66,8 @@ public sealed partial class ForecastPackTests
         var runId = await RunAsync(app, fixture);
 
         Assert.NotNull((await RowAsync(app, runId)).PackVersionId);
-        Assert.Single(await ArtifactsAsync(app, runId, ForecastingArtifacts.Market));
+        var why = await AgentJobs.WhyAsync(app, fixture.Project.Id, runId);
+        Assert.True((await ArtifactsAsync(app, runId, ForecastingArtifacts.Market)).Count == 1, why);
         Assert.Single(await ArtifactsAsync(app, runId, ForecastingArtifacts.MarketPrice));
         Assert.NotEmpty(hosts.Hosts);
         Assert.All(hosts.Hosts, h => Assert.Equal(OperatorHost, h));

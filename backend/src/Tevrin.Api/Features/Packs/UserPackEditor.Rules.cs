@@ -91,6 +91,11 @@ internal sealed partial class UserPackEditor
         }
 
         var type = request.Type ?? saved?.Type ?? UserPackRuleType.Check;
+        if (UserPackEdits.CheckStoredJson("definition", definition) is { } unstorable)
+        {
+            return Result.Failure<PackRuleTestResultDto>(unstorable); // FR-521: 400 VALIDATION, as a save would be
+        }
+
         var official = runs.OfficialNames(_copyOf);
         var parsed = RuleParser.Parse(key, type, definition ?? saved!.Definition, official.OriginOf(key, type, definition ?? saved!.Definition));
         var keptFrom = official.CopyOf is { } origin && official.KeepsDataSource(key, type, definition ?? saved!.Definition) ? origin : null;
