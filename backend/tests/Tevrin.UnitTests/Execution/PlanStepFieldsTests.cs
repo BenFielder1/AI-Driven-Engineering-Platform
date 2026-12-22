@@ -69,7 +69,7 @@ public class PlanStepFieldsTests
     {
         var reasons = Reasons(Checked, Step(1, [], Create("a.ts")) with { Sections = ["API", "Pages"] });
 
-        Assert.Equal("Step 1 names the section 'Pages', which is not a heading of the specification.", Assert.Single(reasons));
+        Assert.Equal("Step 1 names the section 'Pages', which is not a heading of the specification; copy a heading exactly, or leave it out.", Assert.Single(reasons));
     }
 
     [Fact]

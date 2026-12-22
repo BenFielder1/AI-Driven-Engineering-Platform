@@ -152,7 +152,7 @@ public static class PlanStepFields
         {
             if (references.Specification is { } specification && specification.FindHeadings(section).Count == 0)
             {
-                yield return $"Step {Number(step.Number)} names the section '{CodeGeneration.OneLine(section)}', which is not a heading of the specification.";
+                yield return $"Step {Number(step.Number)} names the section '{CodeGeneration.OneLine(section)}', which is not a heading of the specification; copy a heading exactly, or leave it out.";
             }
         }
 
@@ -175,6 +175,8 @@ public static class PlanStepFields
             {
                 yield return creator.Number == step.Number
                     ? $"Step {Number(step.Number)} reads '{path}', which it creates itself; list only files that exist before the step."
+                    : creator.Number > step.Number
+                    ? $"Step {Number(step.Number)} reads '{path}' before step {Number(creator.Number)} creates it."
                     : $"Step {Number(step.Number)} reads '{path}', created by step {Number(creator.Number)}, but doesn't depend on step {Number(creator.Number)}.";
             }
         }

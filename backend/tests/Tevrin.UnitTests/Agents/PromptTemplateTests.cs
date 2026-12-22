@@ -95,7 +95,7 @@ public class PromptTemplateTests
     [Theory]
     [InlineData(SdlcAgents.IdeaRefinement, "6", new[] { "PROJECT_NAME", "IDEA" })]
     [InlineData(SdlcAgents.SpecGenerator, "7", new[] { "PROJECT_REQUEST" })]
-    [InlineData(SdlcAgents.PlanGenerator, "7", new[] { "PROJECT_REQUEST", "TECHNICAL_SPECIFICATION", "MAX_FILES_PER_STEP" })] // FR-242: v7 (deployment files)
+    [InlineData(SdlcAgents.PlanGenerator, "8", new[] { "PROJECT_REQUEST", "TECHNICAL_SPECIFICATION", "MAX_FILES_PER_STEP" })] // FR-635: v8 (small steps: sections, read, shared)
     [InlineData(SdlcAgents.CodeGenerator, "6", new[] { "MAX_FILES_PER_STEP", "STEP_NUMBER", "PROJECT_REQUEST", "PLAN_OUTLINE", "THIS_STEP" })] // FR-628, FR-630: v6 (step pack, edit tools)
     [InlineData(SdlcAgents.CodeReview, "10", new[] { "REVIEW_CYCLE", "TECHNICAL_SPECIFICATION", "IMPLEMENTATION_PLAN", "CODE", "MAX_FILES_PER_STEP" })] // FR-247: v10 (finding ids, waivers)
     [InlineData(SdlcAgents.RepositoryAnalyst, "3", new[] { "PROJECT_NAME" })]

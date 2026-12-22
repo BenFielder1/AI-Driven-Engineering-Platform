@@ -145,11 +145,11 @@ public sealed class RequiredDeployFilesTests
     }
 
     [Fact]
-    public void FR242_plan_generator_v7_asks_for_a_step_for_each_missing_deployment_file()
+    public void FR242_plan_generator_asks_for_a_step_for_each_missing_deployment_file()
     {
         var template = new EmbeddedPromptLibrary().Template(SdlcAgents.PlanGenerator);
 
-        Assert.Equal("7", template.Version);
+        Assert.Equal("8", template.Version); // FR-635: v8
         var rendered = template.Render(new Dictionary<string, string?>
         {
             ["PROJECT_REQUEST"] = "x",
