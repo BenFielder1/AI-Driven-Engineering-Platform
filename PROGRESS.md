@@ -1,6 +1,6 @@
 # Build progress (1.1.0)
 
-Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875, merged in #106), then `build/tevrin-1.1.0-settings-ui` (PR 2: M121–M123, from `main` 6f773e56, merged in #107), then `build/tevrin-1.1.0-models` (PR 3: M124–M126, from `main` f6764df1, merged in #109), then `build/tevrin-1.1.0-state-store` (PR 4: M127–M128, from `main` ae0c7367, merged in #110), then `build/tevrin-1.1.0-packs` (PR 5: M129–M131, from `main` 60f8702c) · Started: 2026-12-16 · Base: 865ae875
+Spec: [`SPEC.md`](SPEC.md) (1.1.0; 0.1.0–1.0.0 in `docs/`) · Stack: `STACK.md` · Branch: `build/tevrin-1.1.0-foundations` (PR 1: M118–M120, from `main` 865ae875, merged in #106), then `build/tevrin-1.1.0-settings-ui` (PR 2: M121–M123, from `main` 6f773e56, merged in #107), then `build/tevrin-1.1.0-models` (PR 3: M124–M126, from `main` f6764df1, merged in #109), then `build/tevrin-1.1.0-state-store` (PR 4: M127–M128, from `main` ae0c7367, merged in #110), then `build/tevrin-1.1.0-packs` (PR 5: M129–M131, from `main` 60f8702c, merged in #111), then `build/tevrin-1.1.0-build` (PR 6: M132–M134, from `main` 1eb8be5e) · Started: 2026-12-16 · Base: 865ae875
 
 1.1.0 ships as ten build PRs and a release PR (SPEC §12). Each PR has its own branch from `main` after the previous one merges.
 
@@ -69,24 +69,24 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 | FR-625 | Copies can't be published | 3.5 | backend + frontend | M131 | done | 01faad0d, 2ac30a97, 09965492, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50885471517) |
 | FR-626 | Pack page for every pack | 3.5 | backend + frontend | M131 | done | 01faad0d, 2ac30a97, 09965492, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50885471517) |
 | FR-627 | Old runs still finish | 3.5 | backend | M130 | done | 46bb83c9, de0a2b4f, [CI](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50778040506) |
-| FR-628 | Step packs | 3.6 | backend | M132 | todo | |
-| FR-629 | Read more on demand | 3.6 | backend | M132 | todo | |
-| FR-630 | Edits are tool calls | 3.6 | backend | M132 | todo | |
-| FR-631 | Higher, visible limits | 3.6 | backend + frontend | M132 | todo | |
-| FR-632 | Carry on instead of starting again | 3.6 | backend + data | M132 | todo | |
-| FR-633 | Retries keep the work | 3.6 | backend | M132 | todo | |
-| FR-634 | Trim old tool results | 3.6 | backend | M132 | todo | |
+| FR-628 | Step packs | 3.6 | backend | M132 | in progress | |
+| FR-629 | Read more on demand | 3.6 | backend | M132 | in progress | |
+| FR-630 | Edits are tool calls | 3.6 | backend | M132 | in progress | |
+| FR-631 | Higher, visible limits | 3.6 | backend + frontend | M132 | in progress | |
+| FR-632 | Carry on instead of starting again | 3.6 | backend + data | M132 | in progress | |
+| FR-633 | Retries keep the work | 3.6 | backend | M132 | in progress | |
+| FR-634 | Trim old tool results | 3.6 | backend | M132 | in progress | |
 | FR-635 | Plans made for small steps | 3.6 | backend + frontend | M133 | todo | |
 | FR-636 | Parallel steps (off by default) | 3.6 | backend + frontend + data | M133 | todo | |
 | FR-637 | Joining parallel work | 3.6 | backend | M133 | todo | |
 | FR-638 | Seeing it | 3.6 | backend + frontend | M133 | todo | |
-| FR-639 | Measure it | 3.6 | docs + backend | M132 | todo | |
-| FR-640 | Re-recording, kept apart | 3.6 | backend + CI | M132 | todo | |
-| FR-641 | Recommend a stack | 3.6 | frontend + backend | M134 | todo | |
-| FR-642 | The Stack Advisor | 3.6 | backend | M134 | todo | |
-| FR-643 | It knows your connections | 3.6 | backend | M134 | todo | |
-| FR-644 | Agree before continuing | 3.6 | backend + frontend | M134 | todo | |
-| FR-645 | Same path as inference | 3.6 | backend | M134 | todo | |
+| FR-639 | Measure it | 3.6 | docs + backend | M132 | in progress | |
+| FR-640 | Re-recording, kept apart | 3.6 | backend + CI | M132 | in progress | |
+| FR-641 | Recommend a stack | 3.6 | frontend + backend | M134 | in progress | |
+| FR-642 | The Stack Advisor | 3.6 | backend | M134 | in progress | |
+| FR-643 | It knows your connections | 3.6 | backend | M134 | in progress | |
+| FR-644 | Agree before continuing | 3.6 | backend + frontend | M134 | in progress | |
+| FR-645 | Same path as inference | 3.6 | backend | M134 | in progress | |
 | FR-646 | Facts on runs and gates | 3.7 | backend + frontend | M135 | todo | |
 | FR-647 | A true Why panel | 3.7 | backend + frontend + data | M135 | todo | |
 | FR-648 | Role data | 3.7 | backend + frontend | M135 | todo | |
@@ -154,7 +154,10 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - [x] M129 Templates and rule additions — FR-618–FR-620 — 695cf1f1. `render` rules (§4.129) with a Render stage and canvas node, and a live preview on the Rules page; the §4.130 rule additions open to user packs (`from_runs` statuses and anchor, `parse_error`, `numbers_grounded` `as_written`, `group_by`, `week_start`, `equals_ignore_case`, per-request `base`, `fallback`, `fail_when`, a shared 1,000,000-step check budget); a computation fetches from up to three data sources first; migration M129RenderRules; D-1.1.0-34. Backend review: 0 Critical, 1 Major (`md()` kept some `javascript:` links), 6 Minor (a text render into Markdown, a fallback's base, the `run_start` window, Down, undocumented keys, cancellation) — fixed. Frontend review: 0 Critical, 1 Major (a preview request per keystroke of a new rule's key), 5 Minor (chatty live region, no "Updating…", run-time error position, lost excerpt, preview links) — fixed. CI green on 695cf1f1: [run 50628117213](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50628117213)
 - [x] M130 Convert the packs — FR-621–FR-623, FR-627 — 46bb83c9, de0a2b4f, 9ec6231a, 1457e5f9. Outcome of each §4.130 item (16 rules, 5 built-ins; D-1.1.0-35 to D-1.1.0-38): **careers**: duplicate posting check, fit evidence check, CV traceability check, letter traceability check, render application render rule, digest stats computation (job-application v3, job-digest v2). **coach**: velocity load rules: built-in (Try item; no case fails, but with no `let` in checks and 2,000-character formulas each check would rebuild the week model). **studio**: repeat topic, research grounding, package rules and script traceability checks, render render rule (content-studio v3). **forecasting**: news grounding check; market snapshot and market price as the `polymarket-market`/`polymarket-price` data sources feeding computations; calibration stats computation (forecast v3, forecast-calibration v2); resolve: built-in (fails rule 1 on `FR415_a_vetoed_run_with_no_consensus…`: a computation always writes its output). **markets**: risk limits check (market-research v3); case grounding: built-in (rule 2, FR423 rebuttal cases: a rule's `run` input has only id and start); price snapshot: built-in (`FR419_…feed_is_configurable`: a request param can't read the `MarketData:Alpaca:Feed` setting); grade: built-in (rule 1, `FR426_example…`: a waiting computation records no outcome). Also: `GET /api/packs/built-ins`; a data source `fail_when` list (1–5, first match wins) so Polymarket keeps 0.9.0's codes; `from_runs` `current_only`; every pack folder in the import format, read by `PackImportReader` (SDLC keeps its layout); 0.9.0 and 1.0.0 definitions keep their hashes and resolve through aliases, with pinned-run tests. Parity differences are in the commits and D-1.1.0-37. Reviews: careers and studio 0 Critical, 2 Major (duplicate posting quadratic; CV traceability near its budget), 7 Minor — fixed. Forecasting and markets 0 Critical, 1 Major (market snapshot and price kept as built-ins with no failing case), 6 Minor — fixed; then 0 Critical, 1 Major (Polymarket error codes differed from 0.9.0, fixed with the `fail_when` list), 6 Minor (4 fixed, the request-count differences recorded in D-1.1.0-37); then 0/0/2 — fixed. Pack format 1 Critical (a frontend test read the old folders), 0 Major, 3 Minor — fixed. CI: green on 46bb83c9 ([run 50662594668](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50662594668)); de0a2b4f green after one rerun of a shard whose runner couldn't pull `postgres:18` ([run 50687157319](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50687157319)); 9ec6231a failed everywhere because git on Windows missed the case-only `Rules/`→`rules/` rename, fixed in 1457e5f9, CI green: [run 50778040506](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50778040506). Not done here: FR-622's builder part (a built-in shown as a locked part) moves to M131.
 - [x] M131 Edit and Pack page — FR-624–FR-626, FR-622's builder part — 01faad0d, 2ac30a97, 09965492. Project copies of official packs: migration M131PackCopies (`packs.origin_pack_id`, `origin_version_id`, `origin_content_hash`, `origin_content`); the first saved change or import makes the copy, refused if the copy couldn't run; copies keep the origin's built-ins, context providers and unchanged data sources (matched by value, run with the operator's secrets); the project's own pack resolves first for runs, schedules, webhooks and feedback; `GET …/pack/summary` and the Pack page for any pack, live on `packUpdated`; Owner-only, browser-session discard with a version check and secret audits; `PACK_NOT_PUBLISHABLE` on publish, listing, withdraw and export; Overview "Edited copy of …" banner with your changes and Tevrin's updates apart; built-ins as locked parts; D-1.1.0-39 to D-1.1.0-44. Backend reviews: 1 Critical (forecasting copies couldn't run), 6 Major (triggers checked the official pack; discard by Contributors, no secret audit, no stale check; the not-publishable code on invites; edits and Tevrin's updates mixed; no run-path tests), 5 Minor — fixed; then 0 Critical, 2 Major (discard by API token; no run-time test of kept data sources, and the fingerprint didn't survive jsonb), 5 Minor — fixed; then 0/0/2 (500s on malformed JSON) — fixed. CI on 01faad0d failed: five copy integration tests, because a pinned run's handler stages resolved their rules by hash from the first pack stored with it (which could also run another project's rules), plus the frontend's missing error copy; fixed in 2ac30a97 (`StageHandlerRequest.PackVersionId`), review 0/0/2 — fixed; backend green on 2ac30a97 ([run 50878165918](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50878165918), frontend failing only on the copy). Frontend review: 0 Critical, 0 Major, 3 Minor (a listing request before the pack loaded, pack refreshes on every rejoin — fixed; the lock on run graphs — kept, D-1.1.0-44); `PackSourceDto` made lowercase on the wire. CI green on 09965492: [run 50885471517](https://github.com/BenFielder1/AI-Driven-Engineering-Platform/actions/runs/50885471517)
-**PR 6: Tevrin Build** — M132–M134
+**PR 6: Tevrin Build** (`build/tevrin-1.1.0-build`)
+- [ ] M132 Context, edits and limits — FR-628–FR-634, FR-640; FR-639's 1.0.0 measurement needs Ben's keys (1.0.0 is a tag, so it can be measured at any time)
+- [ ] M133 Parallel steps — FR-635–FR-640
+- [ ] M134 Stack recommendation — FR-641–FR-645
 **PR 7: Run controls** — M135–M136
 **PR 8: Marketplace and MCP tools** — M137–M139
 **PR 9: Sign-in for apps** — M140–M141
@@ -162,6 +165,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 **Release** — M145
 
 ## Decisions
+- 2026-12-22 — D-1.1.0-45 to D-1.1.0-52 added to SPEC §10 during M132 and M134: step worktrees, checkpoints and continuations; whole-file replies for models without tools; where limits come from; how trimming keeps the cache; step pack readings; the wizard drops "No stack" but the API keeps it; a locked recommendation stays locked; whose connections count — Claude — SPEC updated: yes
+- 2026-12-22 — YamlDotNet 18.1.1 to 18.1.2 for GHSA-r5w3-c3gf-w53h (high: stack exhaustion). The released 1.0.0 has 18.1.0 and is affected; whether to ship a 1.0.1 is Ben's decision — Claude — SPEC updated: no
 - 2026-12-21 — D-1.1.0-39 to D-1.1.0-44 added to SPEC §10 during M131: what a copy is and when it's made, what it keeps from its origin (kept data sources matched by value), discard is Owner only and versioned, `PACK_NOT_PUBLISHABLE` on publishing paths only, the `packUpdated` event, built-ins locked wherever the graph is drawn — Claude — SPEC updated: yes
 - 2026-12-21 — D-1.1.0-35 to D-1.1.0-38 added to SPEC §10 during M130: duplicate posting reads the newest 1,000 runs, `from_runs` `current_only`; the five built-ins and their failing cases; the forecasting parity differences and the `fail_when` list; velocity, the SDLC layout, the reserved data-source fields and validator job types. `GET /api/packs/built-ins` added to SPEC §6 — Claude — SPEC updated: yes
 - 2026-12-19 — D-1.1.0-28 to D-1.1.0-30 added to SPEC §10 during PR 3: §4.133 checked at the providers' pages on 2026-12-17; the default provider keeps its connection on the project's settings; a start is also refused when the default provider has no usable connection, and every stage start runs the check; rule 3 "offered" means the catalog or the bound key's model list — Claude — SPEC updated: yes
