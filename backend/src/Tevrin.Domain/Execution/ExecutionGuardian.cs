@@ -4,8 +4,15 @@ using Tevrin.Engine.Domain.Common;
 
 namespace Tevrin.Domain.Execution;
 
-/// <summary>A file in the code generator's output.</summary>
-public sealed record ProducedFile(string Path, string Content);
+/// <summary>
+/// A file in the code generator's output. FR-630: with <see cref="Deleted"/> the step removed the file; that is a change to
+/// its path like any other, and its content is ignored.
+/// </summary>
+public sealed record ProducedFile(string Path, string Content, bool Deleted = false)
+{
+    /// <summary>A file the step removed.</summary>
+    public static ProducedFile Deletion(string path) => new(path, string.Empty, Deleted: true);
+}
 
 /// <summary>
 /// Everything the Guardian checks a step's output against. FR-125: with a composition (<see cref="Stack"/>) its packs'
@@ -70,7 +77,7 @@ public static class ExecutionGuardian
         if (input.BuildFix)
         {
             // FR-257: build-fix steps only; plan steps are unchanged.
-            violations.AddRange(BuildErrorSuppression.Check(input.Files, input.PreviousContent));
+            violations.AddRange(BuildErrorSuppression.Check(input.Files.Select(f => f.Deleted ? ProducedFile.Deletion(f.Path) : f), input.PreviousContent));
         }
 
         return new GuardianResult(violations);
@@ -205,7 +212,7 @@ public static class ExecutionGuardian
     }
 
     private static IEnumerable<GuardianViolation> SecretScan(IEnumerable<ProducedFile> files) =>
-        files.SelectMany(f => SecretScanner.Scan(f.Content, PathRules.Normalize(f.Path)))
+        files.Where(f => !f.Deleted).SelectMany(f => SecretScanner.Scan(f.Content, PathRules.Normalize(f.Path)))
             .Select(s => Error(
                 GuardianCheck.SecretScan,
                 ErrorCodes.Guardian.SecretDetected,

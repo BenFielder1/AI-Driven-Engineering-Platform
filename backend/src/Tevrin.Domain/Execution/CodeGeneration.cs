@@ -133,7 +133,19 @@ public static class CodeGeneration
     /// FR-33: the feedback for a retry, from the violations of the previous rejected attempt; <c>null</c> when there were
     /// no errors (nothing to fix). Messages never contain secret values (the Guardian never echoes them).
     /// </summary>
-    public static string? RetryFeedback(IReadOnlyList<GuardianViolation>? violations)
+    public static string? RetryFeedback(IReadOnlyList<GuardianViolation>? violations) =>
+        RetryFeedback(violations, "Fix every violation below and return the complete files again.");
+
+    /// <summary>
+    /// FR-633: the same feedback for an attempt that edits files in place, saying whether the rejected edits are still there
+    /// (<see cref="StepRules.StartPoint"/>).
+    /// </summary>
+    public static string? RetryFeedback(IReadOnlyList<GuardianViolation>? violations, StepStartPoint start) =>
+        RetryFeedback(violations, start == StepStartPoint.Checkpoint
+            ? "Its edits are still in the files. Fix every violation below and keep the rest."
+            : "Its edits were removed and the files are as they were before the step. Do the step again without the violations below.");
+
+    private static string? RetryFeedback(IReadOnlyList<GuardianViolation>? violations, string instruction)
     {
         if (violations is null || !violations.Any(v => v.Severity == ViolationSeverity.Error))
         {
@@ -141,7 +153,7 @@ public static class CodeGeneration
         }
 
         var sb = new StringBuilder();
-        sb.Append("Your previous attempt at this step was rejected by the Execution Guardian. Fix every violation below and return the complete files again.\n");
+        sb.Append("Your previous attempt at this step was rejected by the Execution Guardian. ").Append(instruction).Append('\n');
         foreach (var v in violations.Where(v => v.Severity == ViolationSeverity.Error))
         {
             sb.Append("- [").Append(v.Code).Append("] ").Append(v.Message).Append('\n');
@@ -291,7 +303,8 @@ public static class CodeGeneration
 
     /// <summary>
     /// FR-34: the file manifest of an accepted step — each file's normalised path, its declared action (a file the step
-    /// doesn't declare counts as <c>modify</c>) and the SHA-256 of its content (§4.3 hashing), in path order.
+    /// doesn't declare counts as <c>modify</c>) and the SHA-256 of its content (§4.3 hashing), in path order. FR-630: a deleted
+    /// file keeps its declared action and has the hash of empty content.
     /// </summary>
     public static IReadOnlyList<FileManifestEntry> Manifest(IEnumerable<ProducedFile> files, IReadOnlyList<DeclaredFile> declared)
     {
@@ -303,14 +316,14 @@ public static class CodeGeneration
         return
         [
             .. files
-                .Select(f => (Path: PathRules.Normalize(f.Path), f.Content))
+                .Select(f => (Path: PathRules.Normalize(f.Path), Content: f.Deleted ? string.Empty : f.Content))
                 .OrderBy(f => f.Path, StringComparer.Ordinal)
                 .Select(f => new FileManifestEntry(f.Path, actions.GetValueOrDefault(f.Path, FileAction.Modify), ContentHash.Compute(f.Content))),
         ];
     }
 
     /// <summary>Control characters (line breaks included) become spaces; runs of spaces collapse; trimmed.</summary>
-    private static string OneLine(string text)
+    internal static string OneLine(string text)
     {
         var sb = new StringBuilder(text.Length);
         var space = false;

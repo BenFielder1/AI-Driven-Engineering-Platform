@@ -22,11 +22,36 @@ public sealed record StepStatusChange(StepStatus NewStatus, bool Changed);
 /// whether it is a new attempt (false when an interrupted attempt continues).</summary>
 public sealed record StepAttemptStart(int Attempt, bool NewAttempt);
 
+/// <summary>FR-633: the files an attempt starts from.</summary>
+public enum StepStartPoint
+{
+    /// <summary>The project branch, without any edit of the step.</summary>
+    Clean = 0,
+
+    /// <summary>The step's saved edits.</summary>
+    Checkpoint = 1,
+}
+
 /// <summary>Execution step rules (FR-30, FR-31, FR-33, D17).</summary>
 public static class StepRules
 {
     /// <summary>A rejected step is retried up to this many times; the next rejection blocks it.</summary>
     public const int MaxRetries = 3;
+
+    /// <summary>The attempt whose rejection blocks the step.</summary>
+    public const int LastAttempt = MaxRetries + 1;
+
+    /// <summary>
+    /// FR-632, FR-633: what an attempt starts from. An interrupted attempt goes on from its own edits, and a retry starts from
+    /// the rejected ones; the first attempt and the last one (<see cref="LastAttempt"/>) start clean.
+    /// </summary>
+    public static StepStartPoint StartPoint(StepAttemptStart start, bool hasCheckpoint)
+    {
+        ArgumentNullException.ThrowIfNull(start);
+        return hasCheckpoint && (!start.NewAttempt || start.Attempt is > 1 and < LastAttempt)
+            ? StepStartPoint.Checkpoint
+            : StepStartPoint.Clean;
+    }
 
     /// <summary>
     /// FR-31: the lowest-numbered <c>pending</c> step whose dependencies are all <c>completed</c>, or <c>null</c>.
