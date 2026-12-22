@@ -7,12 +7,14 @@ import { Alert } from '../../components/ui/alert'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { errorMessage } from '../../lib/errors'
+import { useArtifactHistory } from '../artifacts/artifacts-api'
 import { phaseLabels } from '../projects/labels'
 import { useProjectAccess } from '../projects/project-context'
 import { projectKeys } from '../projects/projects-api'
 import { RelativeTime } from '../projects/relative-time'
 import { useStackCatalog } from '../stack/stack-api'
 import { StageArtifact } from '../stages/stage-artifact'
+import { currentLockedVersion } from '../stages/stage-model'
 import { StageRuns } from '../stages/stage-runs'
 import { StageSection } from '../stages/stage-section'
 import { isAnalysisRunPending, useRunStackAnalysis, type Analysis } from './analysis-api'
@@ -45,8 +47,9 @@ function useReturnFromConnections(projectId: string) {
  * reject it with feedback. After approval: deployment setup and Continue to Refinement, as for an inferred stack.
  */
 export function RecommendationView({ analysis: a }: { analysis: Analysis }) {
-  const { project, can, readOnly } = useProjectAccess()
+  const { project, can, readOnly, releaseVersionId } = useProjectAccess()
   const catalog = useStackCatalog()
+  const history = useArtifactHistory(project.id, 'stack_profile', releaseVersionId)
   const askAgain = useRunStackAnalysis(project.id, 'recommend')
   const [editing, setEditing] = useState(false)
   const [decision, setDecision] = useState<ProfileDecision | null>(null)
@@ -65,6 +68,8 @@ export function RecommendationView({ analysis: a }: { analysis: Analysis }) {
   const owner = can('approveArtifacts')
   const draft = profile?.status === 'draft'
   const locked = profile?.status === 'locked'
+  // FR-645: asking again keeps the approved version in force, so it can be older than the latest (a new draft or a rejected one).
+  const approvedVersion = locked ? profile.version : currentLockedVersion(history.data ?? [])
   const pending = isAnalysisRunPending(a.run)
   const decided = doc !== null && a.unresolvedLayers.length === 0
   const canChange = owner && inAnalysis && !locked && !pending
@@ -84,10 +89,10 @@ export function RecommendationView({ analysis: a }: { analysis: Analysis }) {
 
   return (
     <>
-      {!readOnly && !inAnalysis && locked && (
+      {!readOnly && !inAnalysis && approvedVersion !== null && (
         <Alert tone="info" title="The stack is approved">
           <p>
-            v{profile.version} was approved and the project moved on to {phaseLabels[a.phase]}. This page is read-only; the pinned
+            v{approvedVersion} was approved and the project moved on to {phaseLabels[a.phase]}. This page is read-only; the pinned
             stack is in Settings → Stack.
           </p>
         </Alert>
@@ -142,6 +147,12 @@ export function RecommendationView({ analysis: a }: { analysis: Analysis }) {
                     {profile.authoredByAgent ? 'Written by the Stack Advisor' : 'Edited by a person'} · <RelativeTime iso={profile.createdAt} />
                   </span>
                 </p>
+                {inAnalysis && !locked && approvedVersion !== null && (
+                  <p data-testid="approved-in-force" className="text-sm">
+                    <span className="font-medium">v{approvedVersion} is the approved stack.</span> It stays in force until another version is
+                    approved.
+                  </p>
+                )}
                 {inAnalysis && !owner && (
                   <p className="text-sm text-muted-foreground">Only build project Owners can change or approve the stack, or ask again.</p>
                 )}
@@ -199,7 +210,9 @@ export function RecommendationView({ analysis: a }: { analysis: Analysis }) {
                     <p className="text-sm text-muted-foreground">
                       {locked
                         ? 'Ask again makes a new version. The approved stack stays until you approve another.'
-                        : 'Refinement can start once the stack is approved. Ask again makes a new version; Reject does too, following your feedback.'}
+                        : approvedVersion !== null
+                          ? 'Ask again makes a new version; Reject does too, following your feedback.'
+                          : 'Refinement can start once the stack is approved. Ask again makes a new version; Reject does too, following your feedback.'}
                     </p>
                     {askAgain.isError &&
                       (isLlmRefusal(askAgain.error) ? (
@@ -217,9 +230,11 @@ export function RecommendationView({ analysis: a }: { analysis: Analysis }) {
         </StageSection>
       )}
 
-      {locked && inAnalysis && <AnalysisContinueSection canContinue={a.canContinue} />}
-      {locked && inAnalysis && a.deployment.available && <AnalysisDeploymentSetup />}
-      {locked && inAnalysis && !a.deployment.available && a.deployment.reason && (
+      {inAnalysis && a.canContinue && (
+        <AnalysisContinueSection canContinue approvedVersion={locked ? null : approvedVersion} />
+      )}
+      {inAnalysis && a.deployment.available && <AnalysisDeploymentSetup />}
+      {inAnalysis && a.canContinue && !a.deployment.available && a.deployment.reason && (
         <StageSection id="analysis-deployment" title="Deployment setup">
           <p className="text-sm text-muted-foreground">{a.deployment.reason}</p>
         </StageSection>

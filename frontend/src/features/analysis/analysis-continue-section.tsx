@@ -10,7 +10,14 @@ import { useProjectAccess } from '../projects/project-context'
 import { StageSection } from '../stages/stage-section'
 
 /** FR-185, FR-644: once the stack profile is approved, moves the project on to Refinement. */
-export function AnalysisContinueSection({ canContinue }: { canContinue: boolean }) {
+export function AnalysisContinueSection({
+  canContinue,
+  approvedVersion = null,
+}: {
+  canContinue: boolean
+  /** The approved version, when a newer one isn't approved (FR-645): the project goes on with this one. */
+  approvedVersion?: number | null
+}) {
   const { project, can } = useProjectAccess()
   const advance = useAdvancePhase(project.id)
   const navigate = useNavigate()
@@ -18,7 +25,7 @@ export function AnalysisContinueSection({ canContinue }: { canContinue: boolean 
   return (
     <StageSection id="analysis-continue" title="Continue">
       <p className="text-sm text-muted-foreground">
-        The stack is pinned. Deployment setup that is still running or skipped doesn&apos;t block this.
+        {approvedVersion === null ? 'The stack is pinned.' : `The project continues with the approved stack, v${String(approvedVersion)}.`} Deployment setup that is still running or skipped doesn&apos;t block this.
       </p>
       <LlmRefusal error={advance.error} project={{ id: project.id, kind: 'build' }} title="We couldn't continue to Refinement" />
       {advance.isError && !isLlmRefusal(advance.error) && (

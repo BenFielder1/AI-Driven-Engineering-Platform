@@ -103,6 +103,7 @@ export function seedProject(
     maxFilesPerStep: 20,
     maxReviewCycles: 3,
     maxBuildFixAttempts: 5,
+    maxStepToolCalls: 80,
     tokenBudget: null,
     tokensUsed: 0,
     executionPaused: false,
@@ -153,6 +154,11 @@ export function outOfBuildFixRange(value: number | null | undefined): boolean {
   return value != null && (!Number.isInteger(value) || value < 0 || value > 10)
 }
 
+/** FR-631: `maxStepToolCalls` is a whole number from 40 to 200 (absent or null: unchanged). */
+export function outOfStepToolCallRange(value: number | null | undefined): boolean {
+  return value != null && (!Number.isInteger(value) || value < 40 || value > 200)
+}
+
 export function roleOf(project: StoredProject, userId: string): ProjectRole | null {
   return project.members.find((m) => m.userId === userId)?.role ?? null
 }
@@ -182,6 +188,7 @@ export function projectDto(project: StoredProject, userId: string): Project {
     maxFilesPerStep: p.maxFilesPerStep,
     maxReviewCycles: p.maxReviewCycles,
     maxBuildFixAttempts: p.maxBuildFixAttempts,
+    maxStepToolCalls: p.maxStepToolCalls,
     tokenBudget: p.tokenBudget,
     tokensUsed: p.tokensUsed,
     executionPaused: p.executionPaused,

@@ -62,6 +62,10 @@ setup('a11y fixture: a released project and a two-version project request', asyn
   const draft = await saveRailwayProfileViaApi(context, approvedProject.id, await waitForProfileDraft(context, approvedProject.id))
   await approveProfileViaApi(context, approvedProject.id, draft)
 
+  // FR-644: a recommendation to agree, with one connection there and one missing.
+  const recommendProject = await createLocalProject(context, { name: `E2E Accessibility recommend ${stamp}`, stackSource: 'recommend' })
+  await waitForProfileDraft(context, recommendProject.id)
+
   // FR-564, FR-574 (1.0.0 M116): an engine project on the official coach pack (FR-441) with a locked athlete profile and
   // one run (FR-362), as CoachPackTests starts it. Under the Fake LLM the run goes as far as the fake's output allows;
   // any state gives the run page its header, graph, timeline, agents and artefacts to check.
@@ -85,6 +89,7 @@ setup('a11y fixture: a released project and a two-version project request', asyn
     stackProjectId: stackProject.id,
     analysisInputProjectId: inputProject.id,
     analysisApprovedProjectId: approvedProject.id,
+    recommendProjectId: recommendProject.id,
     engineProjectId: engine.id,
     engineRunId: engineRun.id,
   }

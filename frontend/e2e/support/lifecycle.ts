@@ -29,6 +29,8 @@ export interface LocalProjectOptions {
   idea?: string
   /** FR-114: a stack composition request (omitted: No stack (general)). */
   stack?: Record<string, unknown>
+  /** FR-641: `recommend` starts the project on Analysis with the Stack Advisor (not with `stack`). */
+  stackSource?: 'recommend'
   /** A Vercel connection id: the project deploys with the Fake provider (FR-88, Local + Fake). */
   vercelConnectionId?: string
   approvalMode?: 'strict' | 'advisory' | 'autonomous'
@@ -52,6 +54,7 @@ export async function createLocalProject(context: BrowserContext, o: LocalProjec
     source: 'scratch',
     initialVersion: o.initialVersion ?? '0.1.0',
     ...(o.stack ? { stack: o.stack } : {}),
+    ...(o.stackSource ? { stackSource: o.stackSource } : {}),
     git: { mode: 'local', defaultBranch: 'main' },
     ...(o.vercelConnectionId
       ? {

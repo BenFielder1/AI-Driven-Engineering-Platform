@@ -162,6 +162,45 @@ describe('Analysis → the stack recommendation (FR-644)', () => {
     expect(await screen.findByText(/The Stack Advisor is about to start/)).toBeInTheDocument()
   })
 
+  it('FR645_the_approved_stack_stays_in_force_while_a_newer_draft_is_open_and_after_it_is_rejected', async () => {
+    const { user, live, project } = await open('owner', { profileStatus: 'locked' }, ['vercel'])
+    expect(await screen.findByRole('button', { name: 'Continue to Refinement' })).toBeEnabled()
+    expect(screen.queryByTestId('approved-in-force')).not.toBeInTheDocument()
+
+    // Asked again: v1 stays usable while the advisor works, and while v2 is a draft.
+    await user.click(button('Ask again'))
+    await screen.findByText(/The Stack Advisor is about to start/)
+    expect(button('Continue to Refinement')).toBeEnabled()
+    finishRecommendation(project)
+    live.latest.emit(projectEvent(project.id, 'run', { type: 'RUN_COMPLETED' }))
+    expect(await screen.findByTestId('approved-in-force')).toHaveTextContent('v1 is the approved stack.')
+    expect(button('Approve')).toBeEnabled()
+    expect(screen.getByRole('region', { name: 'Deployment setup' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Continue' })).toHaveTextContent('The project continues with the approved stack, v1.')
+
+    await user.click(button('Reject'))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reject stack profile v2?' })
+    await user.type(within(dialog).getByLabelText(/Feedback for the Stack Advisor/), 'Keep v1')
+    await user.click(within(dialog).getByRole('button', { name: /^Reject/ }))
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+    await screen.findByText(/The Stack Advisor is about to start/)
+    expect(screen.getByTestId('approved-in-force')).toHaveTextContent('v1 is the approved stack.')
+    expect(screen.getByRole('region', { name: 'Deployment setup' })).toBeInTheDocument()
+
+    await user.click(button('Continue to Refinement'))
+    await screen.findByRole('heading', { level: 2, name: 'Refinement' })
+    expect(project.currentPhase).toBe('refinement')
+  })
+
+  it('FR645_without_an_approved_version_a_draft_offers_neither_continue_nor_deployment_setup', async () => {
+    await open('owner')
+    await screen.findByRole('list', { name: 'Stack layers' })
+    expect(screen.queryByRole('button', { name: 'Continue to Refinement' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Deployment setup' })).not.toBeInTheDocument()
+  })
+
   it('FR645_ask_again_is_offered_beside_approve_and_explains_a_refusal', async () => {
     const { user } = await open('owner')
     server.use(http.post('*/api/projects/:id/analysis/run', () => problem(409, 'WRONG_PHASE', 'No.')))

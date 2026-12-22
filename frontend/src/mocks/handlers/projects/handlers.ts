@@ -10,7 +10,7 @@ import { checkCreateLlm } from '../llm'
 import { problem } from '../problem'
 import { packsOf, validateComposition } from '../stack-catalog'
 import { access, forbidden, importVersions, isOwnerLevel, listFiltered, ownerMutation, record, scratchVersions, touch, validation } from './access'
-import { applyCreateLlm, channelDto, developmentVersionOf, llmDto, outOfBuildFixRange, planChannels, projectDto, roleOf, seedProject, slugify, stateDto, toMember, toSummary } from './model'
+import { applyCreateLlm, channelDto, developmentVersionOf, llmDto, outOfBuildFixRange, outOfStepToolCallRange, planChannels, projectDto, roleOf, seedProject, slugify, stateDto, toMember, toSummary } from './model'
 import { bindingOf, bitbucketGitSettings, checkBitbucketBinding, checkGitLabBinding, gitDto, gitlabGitSettings, type GitSettings, gitSettings, instanceRef, type Member, type Project, projectsDb, repoVcsOfMode, type State, type StoredMember } from './store'
 
 /** FR-436: the project, member and settings handlers (FR-8, FR-9, FR-10). */
@@ -168,8 +168,9 @@ export const projectHandlers = [
     if (recommending && (body.stack || body.deployment)) {
       return validation({ stackSource: ["A stack or deployment can't be sent with stackSource recommend."] })
     }
-    if (recommending && (importing || projectsDb.scratchHasCode)) {
-      return validation({ stackSource: ['The repository already has code. Infer its stack instead.'] })
+    // As SdlcMachine.Start: any repository whose base has code, imported or picked; an import without code may ask.
+    if (recommending && (importing ? projectsDb.inferHasCode : mode !== 'local' && projectsDb.scratchHasCode)) {
+      return validation({ stackSource: ["'recommend' is for a project with no existing code; use 'infer', or choose a stack."] })
     }
     // FR-114–FR-117: the stack composition, validated (STACK_INCOMPATIBLE, VCS_MISMATCH, paths).
     let composition: Schemas['StackCompositionDto'] | null = null
@@ -196,6 +197,7 @@ export const projectHandlers = [
       maxFilesPerStep: body.maxFilesPerStep ?? 20,
       maxReviewCycles: body.maxReviewCycles ?? 3,
       maxBuildFixAttempts: body.maxBuildFixAttempts ?? 5,
+      maxStepToolCalls: 80,
       tokenBudget: body.tokenBudget ?? null,
       createdAt: now,
       updatedAt: now,
@@ -278,6 +280,9 @@ export const projectHandlers = [
     if (outOfBuildFixRange(body.maxBuildFixAttempts)) {
       return validation({ maxBuildFixAttempts: ['Max build fix attempts must be between 0 and 10.'] })
     }
+    if (outOfStepToolCallRange(body.maxStepToolCalls)) {
+      return validation({ maxStepToolCalls: ['Max step tool calls must be between 40 and 200.'] })
+    }
     const p = a.project
     p.name = body.name ?? p.name
     // FR-441, FR-442: an empty description clears it.
@@ -289,6 +294,7 @@ export const projectHandlers = [
     p.maxFilesPerStep = body.maxFilesPerStep ?? p.maxFilesPerStep
     p.maxReviewCycles = body.maxReviewCycles ?? p.maxReviewCycles
     p.maxBuildFixAttempts = body.maxBuildFixAttempts ?? p.maxBuildFixAttempts
+    p.maxStepToolCalls = body.maxStepToolCalls ?? p.maxStepToolCalls
     p.tokenBudget = body.clearTokenBudget ? null : (body.tokenBudget ?? p.tokenBudget)
     touch(p)
     return HttpResponse.json<Project>(projectDto(p, a.userId))

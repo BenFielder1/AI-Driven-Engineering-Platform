@@ -37,7 +37,7 @@ async function railwayGroupWindow(page: Page) {
 
 /**
  * SPEC 0.5.0 §7 UI rule "Axe covers the Analysis page, the tracker dialog and the group windows": the Analysis page with a
- * blank to answer (Needs your input) and after approval (Deployment setup with the Railway group window), the "Import from
+ * blank to answer (Needs your input), with a stack recommendation (FR-644) and after approval (Deployment setup with the Railway group window), the "Import from
  * tracker" dialog with results and a tick, and the wizard's Deployment step with a Railway group window, open with
  * "Create a new project", and with the database separated (two windows and the caveat).
  */
@@ -61,6 +61,17 @@ export function importTargets(fixture: () => A11yFixture): A11yTarget[] {
       prepare: async (p) => {
         await expect(p.getByRole('form', { name: 'Set up the Railway group' })).toBeVisible()
         await expect(p.getByRole('button', { name: 'Continue to Refinement' })).toBeEnabled()
+      },
+    },
+    {
+      name: 'analysis (stack recommendation, a connection missing)',
+      path: () => `/build/${fixture().recommendProjectId}/analysis`,
+      signedIn: true,
+      ready: (p) => p.getByRole('list', { name: 'Stack layers' }),
+      prepare: async (p) => {
+        await expect(p.getByTestId('recommended-frontendHost').getByText('Connected', { exact: true })).toBeVisible()
+        await expect(p.getByTestId('recommended-databaseHost').getByRole('link', { name: /^Connect Supabase/ })).toBeVisible()
+        await expect(p.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled()
       },
     },
     {

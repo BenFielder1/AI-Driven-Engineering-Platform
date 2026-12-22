@@ -46,6 +46,17 @@ test('FR-641, FR-642, FR-643, FR-644: a new project gets a recommended stack, a 
   const host = page.getByTestId('recommended-frontendHost')
   await expect(host).toContainText('Needs a connection')
 
+  // §7: usable at 360 px: no sideways scroll, and the actions stay inside the screen.
+  const viewport = page.viewportSize() ?? { width: 1280, height: 720 }
+  await page.setViewportSize({ width: 360, height: 800 })
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+  for (const control of [host.getByRole('link', { name: /^Connect Vercel/ }), page.getByRole('button', { name: 'Approve', exact: true })]) {
+    await control.scrollIntoViewIfNeeded()
+    await expect(control).toBeInViewport({ ratio: 1 })
+  }
+  await page.setViewportSize(viewport)
+
   // FR-643: add the connection on Connections, then back to the same place.
   await host.getByRole('link', { name: /^Connect Vercel/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Connections' })).toBeVisible()

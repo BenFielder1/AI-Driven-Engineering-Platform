@@ -112,6 +112,7 @@ describe('Wizard → Recommend a stack (FR-641)', () => {
     const { user } = await scratchToStack('github_pat')
     await stackToCreate(user)
 
+    expect(createBody()).toMatchObject({ stackSource: 'recommend', git: { mode: 'github_pat' } })
     await stepHeading(/Step 5 of 8: Stack/)
     expect(await screen.findAllByText(RECOMMEND_HAS_CODE)).not.toHaveLength(0)
     expect(screen.getByRole('radio', { name: 'Choose the stack' })).toBeInTheDocument()

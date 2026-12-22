@@ -13,6 +13,8 @@ export interface A11yFixture {
   analysisInputProjectId: string
   /** SPEC 0.5.0 §7: an inferring import whose profile is approved (Express, Prisma, backend and database on Railway): Deployment setup's group window. */
   analysisApprovedProjectId: string
+  /** FR-644: a new project with the Stack Advisor's recommendation as a draft (Vercel connected, Supabase not). */
+  recommendProjectId: string
   /** FR-564, FR-574 (1.0.0 M116): an engine project on the official coach pack, for axe on the engine pages. */
   engineProjectId: string
   /** Its first run (started with a session log), for axe on an engine run page. */
