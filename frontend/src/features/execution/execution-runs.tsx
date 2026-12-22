@@ -8,21 +8,20 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import {
   artifactTypeLabels,
   planRunStatusLabels,
-  stepAttemptOutcomeLabels,
   stepStatusLabels,
 } from '../projects/labels'
-import { formatDateTime, formatDuration, formatNumber } from '../../lib/format'
+import { formatDateTime, formatNumber } from '../../lib/format'
 import { useProjectAccess } from '../projects/project-context'
 import { specialistText } from '../stack/legacy-preset'
-import { Commit, ViolationList } from './execution-steps'
+import { AttemptItem } from './attempt-item'
+import { Commit } from './execution-steps'
 import {
+  continuationsText,
   useStepAttempts,
   type ExecutionRun,
   type ExecutionStepSummary,
   type PlanRunStatus,
-  type StepAttempt,
 } from './execution-api'
-import { ToolCallsTable } from '../runs/tool-calls'
 import { BuildFixBadge } from './build-fix-badge'
 import { stepTones } from './step-tones'
 import { panelClass } from '../../components/shared/panel-class'
@@ -37,8 +36,6 @@ const runTones: Record<PlanRunStatus, StatusTone> = {
   superseded: 'neutral',
 }
 
-const outcomeTones = { accepted: 'success', rejected: 'danger', error: 'danger' } as const
-
 const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n === 1 ? one : many}`
 
 /** "Implementation plan v1" / "Optimisation plan v2". */
@@ -52,66 +49,6 @@ const runKind = (run: Pick<ExecutionRun, 'cycle' | 'planType'>) =>
     : run.cycle === null
       ? 'Review-fix run'
       : `Review-fix run, cycle ${String(run.cycle)}`
-
-function AttemptItem({ projectId, attempt }: { projectId: string; attempt: StepAttempt }) {
-  const { run } = attempt
-  return (
-    <li aria-label={`Attempt ${String(attempt.attempt)}`} className="flex flex-col gap-2 rounded-md border border-border/60 p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">Attempt {attempt.attempt}</span>
-        <Badge tone={outcomeTones[attempt.outcome]}>{stepAttemptOutcomeLabels[attempt.outcome]}</Badge>
-        <time dateTime={attempt.createdAt} className="text-xs text-muted-foreground">
-          {formatDateTime(attempt.createdAt)}
-        </time>
-      </div>
-      {run ? (
-        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
-          <div className="flex gap-1">
-            <dt className="text-muted-foreground">Model</dt>
-            <dd>
-              <code>{run.model}</code>
-            </dd>
-          </div>
-          <div className="flex gap-1">
-            <dt className="text-muted-foreground">Tokens in / out</dt>
-            <dd className="tabular-nums">
-              {formatNumber(run.inputTokens)} / {formatNumber(run.outputTokens)}
-            </dd>
-          </div>
-          <div className="flex gap-1">
-            <dt className="text-muted-foreground">Duration</dt>
-            <dd className="tabular-nums">{formatDuration(run.durationMs)}</dd>
-          </div>
-          <div className="flex gap-1">
-            <dt className="text-muted-foreground">Agent run</dt>
-            <dd>
-              <Link to="/build/$projectId/runs" params={{ projectId }} search={{ run: run.id }} className="text-primary underline">
-                Details{' '}<span className="sr-only">of the agent run for attempt {attempt.attempt}</span>
-              </Link>
-            </dd>
-          </div>
-        </dl>
-      ) : (
-        <p className="text-xs text-muted-foreground">The agent run of this attempt is no longer recorded.</p>
-      )}
-      {attempt.violations.length > 0 && (
-        <ViolationList title={`Guardian violations (${String(attempt.violations.length)})`} violations={attempt.violations} />
-      )}
-      {attempt.warnings.length > 0 && (
-        <ViolationList title={`Guardian warnings (${String(attempt.warnings.length)})`} violations={attempt.warnings} />
-      )}
-      {attempt.producedFiles.length > 0 && (
-        <p className="text-xs">
-          Committed: {attempt.producedFiles.map((f) => f.path).join(', ')}
-        </p>
-      )}
-      <div className="flex flex-col gap-1">
-        <span className="text-xs font-semibold">Tool calls ({attempt.toolCalls.length})</span>
-        <ToolCallsTable calls={attempt.toolCalls} caption={`Repository tool calls of attempt ${String(attempt.attempt)}`} />
-      </div>
-    </li>
-  )
-}
 
 /** FR-57: a step's attempt history, loaded when first opened. */
 export function AttemptHistory({ stepId, stepNumber, attempts }: { stepId: string; stepNumber: number; attempts: number }) {
@@ -154,7 +91,8 @@ export function AttemptHistory({ stepId, stepNumber, attempts }: { stepId: strin
 
 /** FR-57: declared vs produced files of a step. */
 function Files({ step }: { step: ExecutionStepSummary }) {
-  const produced = new Set(step.producedFiles.map((f) => f.path))
+  // FR-630: a file the step removed reads "deleted", not "produced".
+  const produced = new Map(step.producedFiles.map((f) => [f.path, f.deleted ? 'deleted' : 'produced'] as const))
   const declared = new Set(step.declaredFiles.map((f) => f.path))
   const undeclared = step.producedFiles.filter((f) => !declared.has(f.path))
   return (
@@ -167,13 +105,13 @@ function Files({ step }: { step: ExecutionStepSummary }) {
           <li key={`d:${f.path}`} className="break-all">
             <code className="text-xs">{f.path}</code>{' '}
             <span className="text-xs text-muted-foreground">
-              ({f.action}, {produced.has(f.path) ? 'produced' : 'not produced'})
+              ({f.action}, {produced.get(f.path) ?? 'not produced'})
             </span>
           </li>
         ))}
         {undeclared.map((f) => (
           <li key={`p:${f.path}`} className="break-all">
-            <code className="text-xs">{f.path}</code> <span className="text-xs text-muted-foreground">(produced, not declared)</span>
+            <code className="text-xs">{f.path}</code> <span className="text-xs text-muted-foreground">({produced.get(f.path)}, not declared)</span>
           </li>
         ))}
       </ul>
@@ -217,6 +155,12 @@ function RunStepItem({ step, headingLevel }: { step: ExecutionStepSummary; headi
           <dt className="text-muted-foreground">Attempts</dt>
           <dd>{step.attempt}</dd>
         </div>
+        {step.continuations ? (
+          <div className="flex gap-1">
+            <dt className="text-muted-foreground">Latest attempt</dt>
+            <dd>{continuationsText(step.continuations)}</dd>
+          </div>
+        ) : null}
         {step.commitSha && (
           <div className="flex gap-1">
             <dt className="text-muted-foreground">Commit</dt>

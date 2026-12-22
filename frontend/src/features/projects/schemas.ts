@@ -23,6 +23,9 @@ export const limits = {
   /** FR-258: build-fix attempts per review cycle (0 turns the build check off). */
   buildFixMin: 0,
   buildFixMax: 10,
+  /** FR-631: tool calls an execution agent may make in one conversation. */
+  stepToolCallsMin: 40,
+  stepToolCallsMax: 200,
   budgetMin: 1000,
   urlMax: 2048,
   branchMax: 255,
@@ -83,6 +86,10 @@ export const BUILD_FIX_HINT = 'Fix attempts per cycle before review. 0 turns the
 /** FR-258: 0–10 build-fix attempts per review cycle. */
 export const checkMaxBuildFixAttempts = (v: string) =>
   checkWholeNumber(v, limits.buildFixMin, limits.buildFixMax, 'build fix attempts')
+
+/** FR-631: 40–200 tool calls per conversation of a step. */
+export const checkMaxStepToolCalls = (v: string) =>
+  checkWholeNumber(v, limits.stepToolCallsMin, limits.stepToolCallsMax, 'tool calls per step')
 
 /** Empty means unlimited. */
 export function checkTokenBudget(v: string): Check {
@@ -478,3 +485,14 @@ export const generalSchema = z
   })
 
 export type GeneralValues = z.infer<typeof generalSchema>
+
+// ---- Settings → Execution (FR-631) -----------------------------------------------------------------------------
+
+/** FR-631: the API's default, for a project read that leaves the field out. */
+export const DEFAULT_STEP_TOOL_CALLS = 80
+
+export const executionSettingsSchema = z.object({ maxStepToolCalls: str }).superRefine((v, ctx) => {
+  addCheck(ctx, 'maxStepToolCalls', checkMaxStepToolCalls(v.maxStepToolCalls))
+})
+
+export type ExecutionSettingsValues = z.infer<typeof executionSettingsSchema>

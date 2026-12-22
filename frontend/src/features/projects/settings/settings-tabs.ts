@@ -1,5 +1,5 @@
 /** Settings sections, in nav order: the `/build/:id/settings/{section}` sub-routes (SPEC §7.2). */
-export const settingsTabs = ['general', 'members', 'git', 'stack', 'llm', 'deployment', 'notifications', 'danger'] as const
+export const settingsTabs = ['general', 'members', 'git', 'stack', 'llm', 'execution', 'deployment', 'notifications', 'danger'] as const
 export type SettingsTab = (typeof settingsTabs)[number]
 
 export const settingsTabLabels: Record<SettingsTab, string> = {
@@ -8,6 +8,7 @@ export const settingsTabLabels: Record<SettingsTab, string> = {
   git: 'Git',
   stack: 'Stack',
   llm: 'LLM',
+  execution: 'Execution',
   deployment: 'Deployment',
   notifications: 'Notifications',
   danger: 'Danger zone',

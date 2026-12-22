@@ -7,7 +7,7 @@ import { stepTones } from './step-tones'
 import { guardianCheckLabels, stepStatusLabels } from '../projects/labels'
 import { RelativeTime } from '../projects/relative-time'
 import type { Gate } from '../gates/gates-api'
-import { MAX_STEP_ATTEMPTS, type ExecutionStep, type StepViolation } from './execution-api'
+import { continuationsText, MAX_STEP_ATTEMPTS, type ExecutionStep, type StepViolation } from './execution-api'
 
 
 const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n === 1 ? one : many}`
@@ -129,7 +129,9 @@ function attemptText(step: ExecutionStep) {
   if (step.attempt === 0) {
     return 'Not attempted yet'
   }
-  return `Attempt ${String(step.attempt)} of ${String(MAX_STEP_ATTEMPTS)}`
+  const text = `Attempt ${String(step.attempt)} of ${String(MAX_STEP_ATTEMPTS)}`
+  // FR-632: a step that reached a limit carries on in a new conversation; that isn't another attempt.
+  return step.continuations ? `${text}, ${continuationsText(step.continuations)}` : text
 }
 
 /** One step: status, attempt, dependencies, declared files, violations, commit and file manifest (FR-30–FR-34). */
@@ -258,11 +260,15 @@ export function ExecutionStepItem({
                   <td className="py-1 pr-3 break-all">
                     <code className="text-xs">{f.path}</code>
                   </td>
-                  <td className="py-1 pr-3">{f.action === 'create' ? 'Created' : 'Modified'}</td>
+                  <td className="py-1 pr-3">{f.deleted ? 'Deleted' : f.action === 'create' ? 'Created' : 'Modified'}</td>
                   <td className="py-1">
-                    <code className="text-xs" title={f.contentHash}>
-                      {f.contentHash.slice(0, 12)}
-                    </code>
+                    {f.deleted ? (
+                      'None'
+                    ) : (
+                      <code className="text-xs" title={f.contentHash}>
+                        {f.contentHash.slice(0, 12)}
+                      </code>
+                    )}
                   </td>
                 </tr>
               ))}

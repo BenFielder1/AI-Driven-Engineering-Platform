@@ -20,6 +20,7 @@ describe('Settings secondary nav (SPEC §7.2)', () => {
       'Git',
       'Stack',
       'LLM',
+      'Execution',
       'Deployment',
       'Notifications',
       'Danger zone',

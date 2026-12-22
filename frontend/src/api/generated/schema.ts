@@ -6979,6 +6979,11 @@ export interface components {
             buildCheckAttempt: null | number;
             /** Format: uuid */
             buildCheckId: null | string;
+            /**
+             * Format: int32
+             * @description FR-632: how often the current attempt was continued in a new conversation after it reached a limit.
+             */
+            continuations?: number;
         };
         /**
          * @description One step of an execution run (FR-57): number, title, the specialist that runs it (`agentKey`, FR-121; null for the
@@ -7008,6 +7013,11 @@ export interface components {
             buildCheckAttempt: null | number;
             /** Format: uuid */
             buildCheckId: null | string;
+            /**
+             * Format: int32
+             * @description FR-632: how often the current attempt was continued in a new conversation after it reached a limit.
+             */
+            continuations?: number;
         };
         /** @description A plan version's execution steps in step order (FR-30); `plan` is `null` (and no steps) before any plan is approved. */
         ExecutionStepsDto: {
@@ -7051,6 +7061,8 @@ export interface components {
             path: string;
             action: components["schemas"]["FileAction"];
             contentHash: string;
+            /** @description FR-630: `true` when the step removed the file (`action` is the declared one); else `null`. */
+            deleted?: null | boolean;
         };
         /** @enum {unknown} */
         FindingHandling: "step" | "waived" | "waiver_refused" | "no_step" | null;
@@ -9004,6 +9016,11 @@ export interface components {
             credentialLabel: null | string;
             legacyAgentKey: null | string;
             usage: components["schemas"]["AgentRunUsageDto"];
+            /**
+             * Format: uuid
+             * @description FR-632: the agent run whose work this one carried on after it reached a limit; `null` for any other run.
+             */
+            continuationOf?: null | string;
         };
         /** @description FR-612: an artifact version an agent run used as input (its key and version). */
         PipelineAgentRunInputDto: {
@@ -10256,6 +10273,11 @@ export interface components {
             /** @description FR-441: the project's description (engine projects); `null` when none. */
             description?: null | string;
             pack?: null | components["schemas"]["ProjectPackDto"];
+            /**
+             * Format: int32
+             * @description FR-631: the tool calls an execution agent may make in one conversation (40–200, default 80).
+             */
+            maxStepToolCalls?: number;
             /**
              * @description FR-444, FR-447: for an SDLC project, the engine projects its non-SDLC runs were moved into that the caller can
              *     see (a member, or an Admin), by name; empty for other projects and when nothing was moved.
@@ -11736,7 +11758,9 @@ export interface components {
         };
         /**
          * @description One attempt of an execution step (FR-57): its outcome, the Guardian errors (`violations`) and `warnings`, the
-         *     files an accepted attempt committed, its agent run (null when the run row is gone) and that run's tool calls.
+         *     files an accepted attempt committed, its agent run (null when the run row is gone) and its tool calls. FR-632: an attempt
+         *     that was continued has several runs (`conversations`, oldest first): `run` is the last, and `toolCalls` are
+         *     those of all of them, in order.
          */
         StepAttemptDto: {
             /** Format: int32 */
@@ -11749,6 +11773,18 @@ export interface components {
             producedFiles: components["schemas"]["FileManifestEntryDto"][];
             run: null | components["schemas"]["StepAttemptRunDto"];
             toolCalls: components["schemas"]["ToolCallDto"][];
+            /** @description FR-632: the attempt's agent runs, oldest first: the first conversation and its continuations. */
+            conversations?: components["schemas"]["StepAttemptRunDto"][];
+            /**
+             * Format: int32
+             * @description FR-632: how often the attempt was continued.
+             */
+            continuations?: number;
+            /**
+             * Format: int32
+             * @description FR-631: the tool calls of all the attempt's runs (calls refused because a limit was reached don't count).
+             */
+            toolCallCount?: number;
         };
         /**
          * @description Outcome of an execution step attempt (FR-57). Wire values: `accepted`, `rejected`, `error`.
@@ -11769,6 +11805,16 @@ export interface components {
             /** Format: int64 */
             durationMs: number;
             status: components["schemas"]["AgentRunStatus"];
+            /**
+             * Format: uuid
+             * @description FR-632: the run whose work this one carried on after it reached a limit; `null` for an attempt's first run.
+             */
+            continuationOf?: null | string;
+            /**
+             * Format: int32
+             * @description FR-631: the tool calls the run made (calls refused because a limit was reached don't count).
+             */
+            toolCallCount?: number;
         };
         /**
          * @description Where an execution step came from (FR-256): the approved plan (`plan`) or the build-fix agent after a
@@ -12215,6 +12261,11 @@ export interface components {
              * @description FR-258: build-fix attempts per review cycle (0–10); 0 turns the build check off.
              */
             maxBuildFixAttempts?: null | number;
+            /**
+             * Format: int32
+             * @description FR-631: the tool calls an execution agent may make in one conversation (40–200).
+             */
+            maxStepToolCalls?: null | number;
             /**
              * Format: int64
              * @description Sets the token budget (at least 1000). To remove the budget, send `clearTokenBudget: true`.

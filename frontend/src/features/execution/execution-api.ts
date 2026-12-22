@@ -16,7 +16,11 @@ export type ExecutionRun = Schemas['ExecutionRunDto']
 export type ExecutionStepSummary = Schemas['ExecutionStepSummaryDto']
 export type PlanRunStatus = Schemas['PlanRunStatus']
 export type StepAttempt = Schemas['StepAttemptDto']
+export type StepAttemptRun = Schemas['StepAttemptRunDto']
 export type ToolCall = Schemas['ToolCallDto']
+
+/** FR-632: "1 continuation" / "2 continuations". */
+export const continuationsText = (n: number) => `${String(n)} ${n === 1 ? 'continuation' : 'continuations'}`
 
 /** FR-33: the first attempt plus up to 3 retries; the 4th rejection blocks the step. */
 export const MAX_STEP_ATTEMPTS = 4

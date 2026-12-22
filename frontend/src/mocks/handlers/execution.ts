@@ -620,7 +620,7 @@ export function executionRuns(project: StoredProject, releaseVersionId: string):
         agentKey: s.agentKey ?? null,
         legacyAgentKey: s.legacyAgentKey ?? null,
         status: s.status,
-        attempt: s.attempt,
+        attempt: s.attempt, continuations: s.continuations ?? 0,
         declaredFiles: s.declaredFiles,
         producedFiles: s.fileManifest ?? [],
         commitSha: s.commitSha,

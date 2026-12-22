@@ -11,6 +11,7 @@ import { useProjectSettings, type ProjectSettings } from '../projects-api'
 import { DeploymentSettingsTab } from '../../deployments/deployment-settings-tab'
 import { StackSettingsTab } from '../../stack/stack-settings-tab'
 import { DangerZoneTab } from './danger-zone-tab'
+import { ExecutionForm, ExecutionReadOnly } from './execution-tab'
 import { GeneralForm, GeneralReadOnly } from './general-tab'
 import { GitTab } from './git-tab'
 import { LlmTab } from './llm-tab'
@@ -69,7 +70,7 @@ function SettingsNav({
 
 /**
  * /build/:id/settings/{section} (FR-7–FR-10). Owners (and Admins) see every section; other members see General
- * read-only, Members, Stack (FR-117), LLM (FR-79) and Deployment (FR-88) read-only, and any other section sends them to General. The settings GET is Owner-only, so it isn't
+ * read-only, Members, Stack (FR-117), LLM (FR-79), Execution (FR-631) and Deployment (FR-88) read-only, and any other section sends them to General. The settings GET is Owner-only, so it isn't
  * requested for anyone else.
  */
 export function ProjectSettingsPage({ section }: { section: SettingsTab | undefined }) {
@@ -80,7 +81,7 @@ export function ProjectSettingsPage({ section }: { section: SettingsTab | undefi
 
   // FR-79, FR-88, FR-117: every member reads Settings → Stack, LLM and Deployment ("connected by <name>"); their GETs
   // aren't Owner-only.
-  const visible: readonly SettingsTab[] = isOwner ? settingsTabs : ['general', 'members', 'stack', 'llm', 'deployment']
+  const visible: readonly SettingsTab[] = isOwner ? settingsTabs : ['general', 'members', 'stack', 'llm', 'execution', 'deployment']
   if (!section || !visible.includes(section)) {
     return (
       <Navigate to="/build/$projectId/settings/$section" params={{ projectId: project.id, section: 'general' }} replace />
@@ -113,6 +114,9 @@ export function ProjectSettingsPage({ section }: { section: SettingsTab | undefi
       break
     case 'llm':
       panel = <LlmTab projectId={project.id} canEdit={isOwner} />
+      break
+    case 'execution':
+      panel = isOwner ? <ExecutionForm project={project} /> : <ExecutionReadOnly project={project} />
       break
     case 'deployment':
       panel = <DeploymentSettingsTab project={project} canEdit={isOwner} />

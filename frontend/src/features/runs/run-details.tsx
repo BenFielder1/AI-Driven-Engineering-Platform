@@ -50,6 +50,14 @@ function RunFields({ projectId, run }: { projectId: string; run: AgentRun }) {
           <RunStatusBadge status={run.status} />
         </Row>
         <Row term="Agent">{agentLabel(run.agent)}</Row>
+        {run.continuationOf && (
+          // FR-632: the run that reached a limit; this one carried on from its edits.
+          <Row term="Continues">
+            <Link to="/build/$projectId/runs" params={{ projectId }} search={{ run: run.continuationOf }} className="text-primary underline">
+              The earlier run that reached a limit
+            </Link>
+          </Row>
+        )}
         {run.agentKey && <Row term="Specialist">{specialistText(run.agentKey, run.legacyAgentKey)}</Row>}
         <Row term="Phase">{stageLabel(run.stageId)}</Row>
         {run.checkpoint !== null ? (
