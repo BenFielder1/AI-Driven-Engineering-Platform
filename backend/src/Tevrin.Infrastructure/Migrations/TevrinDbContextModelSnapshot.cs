@@ -1675,6 +1675,10 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("attempt");
 
+                    b.Property<string>("BaseCommit")
+                        .HasColumnType("text")
+                        .HasColumnName("base_commit");
+
                     b.Property<string>("BranchName")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
@@ -1684,6 +1688,10 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("build_check_id");
 
+                    b.Property<string>("CheckpointRef")
+                        .HasColumnType("text")
+                        .HasColumnName("checkpoint_ref");
+
                     b.Property<string>("CommitSha")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -1692,6 +1700,12 @@ namespace Tevrin.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
+
+                    b.Property<int>("Continuations")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("continuations");
 
                     b.PrimitiveCollection<string[]>("Covers")
                         .IsRequired()
@@ -1714,6 +1728,10 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("file_manifest");
 
+                    b.Property<string>("HandOff")
+                        .HasColumnType("text")
+                        .HasColumnName("hand_off");
+
                     b.Property<string>("LegacyAgentKey")
                         .HasColumnType("text")
                         .HasColumnName("legacy_agent_key");
@@ -1734,6 +1752,13 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
 
+                    b.Property<string>("Reads")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("reads")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<Guid>("ReleaseVersionId")
                         .HasColumnType("uuid")
                         .HasColumnName("release_version_id");
@@ -1743,6 +1768,20 @@ namespace Tevrin.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Sections")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sections")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("Shared")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("shared")
+                        .HasDefaultValueSql("'[]'::jsonb");
 
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3263,6 +3302,12 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("max_review_cycles");
 
+                    b.Property<int>("MaxStepToolCalls")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(80)
+                        .HasColumnName("max_step_tool_calls");
+
                     b.Property<string>("MergeStrategy")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -3357,6 +3402,8 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("projects", null, t =>
                         {
                             t.HasCheckConstraint("ck_projects_kind_pack_id", "(kind = 'sdlc') = (pack_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_projects_max_step_tool_calls", "max_step_tool_calls BETWEEN 40 AND 200");
                         });
                 });
 
@@ -4550,6 +4597,10 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
 
+                    b.Property<Guid?>("ContinuationOf")
+                        .HasColumnType("uuid")
+                        .HasColumnName("continuation_of");
+
                     b.Property<decimal?>("CostEstimate")
                         .HasPrecision(10, 4)
                         .HasColumnType("numeric(10,4)")
@@ -4700,6 +4751,9 @@ namespace Tevrin.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_agent_runs");
+
+                    b.HasIndex("ContinuationOf")
+                        .HasDatabaseName("ix_agent_runs_continuation_of");
 
                     b.HasIndex("CredentialId")
                         .HasDatabaseName("ix_agent_runs_credential_id");
@@ -7003,6 +7057,12 @@ namespace Tevrin.Infrastructure.Migrations
 
             modelBuilder.Entity("Tevrin.Engine.Domain.Entities.AgentRun", b =>
                 {
+                    b.HasOne("Tevrin.Engine.Domain.Entities.AgentRun", null)
+                        .WithMany()
+                        .HasForeignKey("ContinuationOf")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_agent_runs_agent_runs_continuation_of");
+
                     b.HasOne("Tevrin.Domain.Entities.LlmCredential", null)
                         .WithMany()
                         .HasForeignKey("CredentialId")

@@ -36,6 +36,15 @@ public sealed class ExecutionStep
     /// <summary>Requirement IDs the step covers (FR-76).</summary>
     public IReadOnlyList<string> Covers { get; set; } = [];
 
+    /// <summary>FR-635, §4.135 (M132): specification headings whose full text the step needs; empty for plans without them.</summary>
+    public IReadOnlyList<string> Sections { get; set; } = [];
+
+    /// <summary>FR-635, §4.135 (M132): files the step reads but doesn't change.</summary>
+    public IReadOnlyList<string> Reads { get; set; } = [];
+
+    /// <summary>FR-635, §4.137 (M132): shared resources the step changes (e.g. a lockfile or the migrations).</summary>
+    public IReadOnlyList<string> Shared { get; set; } = [];
+
     public StepStatus Status { get; set; } = StepStatus.Pending;
 
     public int Attempt { get; set; }
@@ -54,6 +63,18 @@ public sealed class ExecutionStep
 
     /// <summary>The build check a <c>build_fix</c> step fixes; null for plan steps.</summary>
     public Guid? BuildCheckId { get; set; }
+
+    /// <summary>FR-632, FR-633 (M132): the commit the step's worktree started from; null before its first attempt.</summary>
+    public string? BaseCommit { get; set; }
+
+    /// <summary>FR-632 (M132): the private ref in the working copy that holds the step's edits; null when there are none.</summary>
+    public string? CheckpointRef { get; set; }
+
+    /// <summary>FR-632, §4.136 (M132): the newest hand-off note of the current attempt (at most 4,000 characters).</summary>
+    public string? HandOff { get; set; }
+
+    /// <summary>FR-632, §4.136 (M132): continuations started in the current attempt.</summary>
+    public int Continuations { get; set; }
 
     public DateTimeOffset? StartedAt { get; set; }
 

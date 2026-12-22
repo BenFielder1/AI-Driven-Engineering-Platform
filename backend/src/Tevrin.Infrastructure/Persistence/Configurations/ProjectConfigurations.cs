@@ -22,7 +22,12 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
     public void Configure(EntityTypeBuilder<Project> builder)
     {
         // FR-440, §5: an SDLC project has no pack; an engine or app project always has one.
-        builder.ToTable("projects", t => t.HasCheckConstraint("ck_projects_kind_pack_id", "(kind = 'sdlc') = (pack_id IS NULL)"));
+        // FR-631, §4.136: the Owner may set 40 to 200 tool calls per step.
+        builder.ToTable("projects", t =>
+        {
+            t.HasCheckConstraint("ck_projects_kind_pack_id", "(kind = 'sdlc') = (pack_id IS NULL)");
+            t.HasCheckConstraint("ck_projects_max_step_tool_calls", "max_step_tool_calls BETWEEN 40 AND 200");
+        });
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Name).HasMaxLength(200).IsRequired();
@@ -38,6 +43,12 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(p => p.MaxBuildFixAttempts)
             .HasDefaultValue(ProjectDefaults.MaxBuildFixAttempts)
             .HasSentinel(ProjectDefaults.MaxBuildFixAttempts)
+            .IsRequired();
+
+        // FR-631 (M132): existing rows get 80. The sentinel is the default, so any other value (even 0) reaches the CHECK.
+        builder.Property(p => p.MaxStepToolCalls)
+            .HasDefaultValue(ProjectDefaults.MaxStepToolCalls)
+            .HasSentinel(ProjectDefaults.MaxStepToolCalls)
             .IsRequired();
         builder.Property(p => p.ReleasedVersion).HasColumnType("text");
         builder.Property(p => p.DevelopmentVersion).HasColumnType("text");

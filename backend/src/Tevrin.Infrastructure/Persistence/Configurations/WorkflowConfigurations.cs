@@ -117,6 +117,15 @@ internal sealed class ExecutionStepConfiguration : IEntityTypeConfiguration<Exec
         builder.Property(s => s.LegacyAgentKey).HasColumnType("text");
         builder.PrimitiveCollection(s => s.Covers).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]").IsRequired();
 
+        // FR-632, FR-635, §5 (M132): additive; existing steps name no sections, reads or shared resources and have no edits.
+        builder.Property(s => s.Sections).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired();
+        builder.Property(s => s.Reads).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired();
+        builder.Property(s => s.Shared).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired();
+        builder.Property(s => s.BaseCommit).HasColumnType("text");
+        builder.Property(s => s.CheckpointRef).HasColumnType("text");
+        builder.Property(s => s.HandOff).HasColumnType("text");
+        builder.Property(s => s.Continuations).HasDefaultValue(0).IsRequired();
+
         // FR-256, §5: existing rows become plan steps; additive, safe for rolling updates.
         builder.Property(s => s.Origin).HasDefaultValue(StepOrigin.Plan).HasSentinel(StepOrigin.Plan).IsRequired();
         builder.Property(s => s.RowVersion).IsXminRowVersion();

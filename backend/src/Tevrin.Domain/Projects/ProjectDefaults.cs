@@ -10,5 +10,6 @@ public static class ProjectDefaults
     public const int MaxFilesPerStep = 20;
     public const int MaxReviewCycles = 3;
     public const int MaxBuildFixAttempts = 5;
+    public const int MaxStepToolCalls = 80;
     public const int InitialVersion = 1;
 }

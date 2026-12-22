@@ -26,6 +26,7 @@ public static class AgentRunProjections
         CredentialId = r.CredentialId,
         Stage = r.Stage,
         StepId = r.StepId,
+        ContinuationOf = r.ContinuationOf,
         Provider = r.Provider,
         Model = r.Model,
         PromptVersion = r.PromptVersion,

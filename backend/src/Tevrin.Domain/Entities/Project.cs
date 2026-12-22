@@ -65,6 +65,9 @@ public sealed class Project
     /// <summary>FR-258: build-fix attempts per review cycle (0–10); 0 turns the build check off.</summary>
     public int MaxBuildFixAttempts { get; set; } = ProjectDefaults.MaxBuildFixAttempts;
 
+    /// <summary>FR-631, §4.136 (M132): tool calls an execution agent may make in one conversation (40–200).</summary>
+    public int MaxStepToolCalls { get; set; } = ProjectDefaults.MaxStepToolCalls;
+
     public long? TokenBudget { get; set; }
 
     public long TokensUsed { get; set; }

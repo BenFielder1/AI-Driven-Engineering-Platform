@@ -41,6 +41,9 @@ public sealed class AgentRun
 
     public Guid? StepId { get; set; }
 
+    /// <summary>FR-632, §4.136 (M132): the run this one carries on from after a limit was reached; null for a first conversation.</summary>
+    public Guid? ContinuationOf { get; set; }
+
     public LlmProvider Provider { get; set; }
 
     public string Model { get; set; } = string.Empty;

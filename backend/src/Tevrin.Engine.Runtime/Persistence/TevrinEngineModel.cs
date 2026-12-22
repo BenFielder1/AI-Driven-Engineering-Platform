@@ -273,6 +273,10 @@ public static class TevrinEngineModel
 
             b.HasOne<PipelineRun>().WithMany().HasForeignKey(r => r.PipelineRunId).OnDelete(DeleteBehavior.NoAction);
 
+            // FR-632 (M132): additive and nullable; the run a continuation carries on from.
+            b.HasOne<AgentRun>().WithMany().HasForeignKey(r => r.ContinuationOf).OnDelete(DeleteBehavior.SetNull);
+            b.HasIndex(r => r.ContinuationOf);
+
             // §8: the run timeline reads by run in time order (FR-300).
             b.HasIndex(r => new { r.PipelineRunId, r.CreatedAt });
 
