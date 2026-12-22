@@ -1,20 +1,15 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
 import { Alert } from '../../components/ui/alert'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { ErrorState, LoadingState } from '../../components/ui/states'
-import { errorMessage, errorMessages, errorReasons, isApiError, type ErrorCode } from '../../lib/errors'
-import { Link, useNavigate } from '../../lib/navigation'
+import { errorMessage, isApiError } from '../../lib/errors'
 import { useDocumentTitle } from '../../lib/use-document-title'
-import { useAdvancePhase } from '../lifecycle/lifecycle-api'
 import { phaseLabels } from '../projects/labels'
 import { useProjectAccess } from '../projects/project-context'
 import { RelativeTime } from '../projects/relative-time'
-import { RunStatusBadge } from '../runs/run-badges'
-import { describeRunError, runWarningText } from '../runs/run-format'
 import { useStackCatalog, type StackCatalog } from '../stack/stack-api'
 import { optionName } from '../stack/stack-model'
 import { StageArtifact } from '../stages/stage-artifact'
@@ -23,139 +18,16 @@ import { StageRuns } from '../stages/stage-runs'
 import { StageSection } from '../stages/stage-section'
 import { AnalysisDecisionDialog, type ProfileDecision } from './analysis-decision-dialog'
 import { AnalysisDeploymentSetup } from './analysis-deployment'
-import { isAnalysisRunPending, useAnalysis, useRunStackAnalysis, useSaveStackProfile, type Analysis } from './analysis-api'
+import { isAnalysisRunPending, useAnalysis, useSaveStackProfile, type Analysis } from './analysis-api'
+import { AnalysisContinueSection } from './analysis-continue-section'
+import { AnalysisRunSection } from './analysis-run-section'
 import { CodebaseSummarySection } from './codebase-summary-section'
 import { NeedsInputSection } from './needs-input'
 import { HOSTS_WAIT_REASON, ProfileEditor } from './profile-editor'
 import { HostPickers } from './profile-pickers'
+import { RecommendationView } from './recommendation-view'
 import { confidenceLabels, hasUnsupported, hostsReady, layerStatusLabels, profileLayerLabels, profileLayers, structureRoleLabels, withHost, type StackProfileDocument } from './stack-profile-format'
 import { useProfileOptions } from './use-profile-options'
-
-const triggerLabels: Readonly<Record<string, string>> = {
-  phase_entered: 'Started after the Repository Analyst',
-  user_requested: 'Started from this page',
-  artifact_rejected: 'Started after the profile was rejected',
-  artifact_corrupted: 'Started after the profile failed its integrity check',
-}
-
-const runLink = (projectId: string, runId: string | null, label: string) =>
-  runId ? (
-    <Link to="/build/$projectId/runs" params={{ projectId }} search={{ run: runId }} className="text-sm text-primary underline">
-      {label}
-    </Link>
-  ) : undefined
-
-/** FR-180, FR-182: the Stack Analyst's latest run, live (queued, running), its warnings, or why it failed with Retry and Fill in manually. */
-function RunSection({
-  analysis,
-  canRun,
-  onFillIn,
-}: {
-  analysis: Analysis
-  canRun: boolean
-  onFillIn: (() => void) | null
-}) {
-  const { project } = useProjectAccess()
-  const run = analysis.run
-  const retry = useRunStackAnalysis(project.id)
-  let body: ReactNode
-  if (!run) {
-    body = (
-      <p className="text-sm text-muted-foreground">
-        The Stack Analyst hasn&apos;t started yet. It starts when the Repository Analyst has summarised the code.
-      </p>
-    )
-  } else {
-    const failure = run.status === 'failed' ? (run.error ? describeRunError(run.error) : null) : null
-    const code = run.errorCode && Object.hasOwn(errorMessages, run.errorCode) ? errorMessages[run.errorCode as ErrorCode] : null
-    body = (
-      <>
-        <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <div className="flex items-center gap-2">
-            <dt className="text-muted-foreground">Status</dt>
-            <dd>
-              <RunStatusBadge status={run.status} />
-            </dd>
-          </div>
-          <div className="flex items-center gap-2">
-            <dt className="text-muted-foreground">Started</dt>
-            <dd>
-              <RelativeTime iso={run.createdAt} />
-            </dd>
-          </div>
-          <div className="flex items-center gap-2">
-            <dt className="text-muted-foreground">Trigger</dt>
-            <dd>{triggerLabels[run.trigger] ?? run.trigger}</dd>
-          </div>
-          {run.artifactVersion !== null && (
-            <div className="flex items-center gap-2">
-              <dt className="text-muted-foreground">Draft</dt>
-              <dd>v{run.artifactVersion}</dd>
-            </div>
-          )}
-        </dl>
-        {isAnalysisRunPending(run) && (
-          <p role="status" aria-busy="true" className="rounded-md border border-border/60 bg-muted/60 p-3 text-sm">
-            <span aria-hidden="true" className="mr-2 inline-block size-3 motion-safe:animate-pulse rounded-full bg-primary align-middle" />
-            The Stack Analyst is {run.status === 'queued' ? 'about to start' : 'reading the repository'}. Its findings appear
-            here when it&apos;s done.
-          </p>
-        )}
-        {run.warnings.length > 0 && (
-          <ul aria-label="Run warnings" className="list-disc pl-5 text-sm">
-            {run.warnings.map((w) => (
-              <li key={w}>{runWarningText(w)}</li>
-            ))}
-          </ul>
-        )}
-        {run.status === 'failed' && (
-          <Alert tone="error" role="alert" title="The Stack Analyst failed">
-            <p className="break-words">{code ?? failure?.title ?? failure?.message ?? 'It ended without a stack profile.'}</p>
-            {failure?.message && code !== failure.message && <p className="mt-1 break-words text-muted-foreground">{failure.message}</p>}
-            {canRun ? (
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button
-                  pending={retry.isPending}
-                  pendingLabel="Starting…"
-                  onClick={() => {
-                    retry.mutate(undefined, {
-                      onSuccess: () => {
-                        toast.success('The Stack Analyst is queued.')
-                      },
-                    })
-                  }}
-                >
-                  Retry
-                </Button>
-                {onFillIn && (
-                  <Button variant="secondary" onClick={onFillIn}>
-                    Fill in manually
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <p className="mt-1">Only Contributors and Owners can retry it or fill the profile in.</p>
-            )}
-          </Alert>
-        )}
-        {retry.isError && isLlmRefusal(retry.error) ? (
-          <LlmRefusal error={retry.error} project={{ id: project.id, kind: 'build' }} title="We couldn't start the Stack Analyst" />
-        ) : retry.isError && (
-          <Alert tone="error" role="alert" title="We couldn't start the Stack Analyst">
-            <p>{errorMessage(retry.error, 'runStackAnalysis')}</p>
-          </Alert>
-        )}
-      </>
-    )
-  }
-  return (
-    <StageSection id="stack-analyst" title="Stack Analyst" actions={runLink(project.id, run?.runId ?? null, 'View the Stack Analyst run')}>
-      <div aria-live="polite" className="flex flex-col gap-3">
-        {body}
-      </div>
-    </StageSection>
-  )
-}
 
 /** FR-182: what the agent found per layer: option, path, status, confidence and the cited evidence. */
 function FindingsSection({ catalog, doc, narrative }: { catalog: StackCatalog | undefined; doc: StackProfileDocument; narrative: string }) {
@@ -339,7 +211,8 @@ function HostsSection({
  * /build/:id/analysis (FR-182). Every version with existing code: the Repository Analyst's summary and run. A version
  * that infers its stack (FR-178), in order: the Stack Analyst's run (live), Needs your input (FR-181), the findings per
  * layer, the structure table, the hosts (FR-184), the actions (Edit, Approve, Reject, FR-183), deployment setup after
- * approval (FR-184) and Continue to Refinement (FR-185); then the profile's versions (history and compare).
+ * approval (FR-184) and Continue to Refinement (FR-185); then the profile's versions (history and compare). A version
+ * that asked for a recommendation shows `RecommendationView` instead (FR-644).
  */
 export function AnalysisPage() {
   const { project, can, readOnly, releaseVersionId } = useProjectAccess()
@@ -347,8 +220,6 @@ export function AnalysisPage() {
   // FR-62, FR-182: a past release version shows its own summary, run and profile, read-only.
   const analysis = useAnalysis(project.id, releaseVersionId)
   const catalog = useStackCatalog()
-  const advance = useAdvancePhase(project.id)
-  const navigate = useNavigate()
   const [editor, setEditor] = useState<'edit' | 'fill' | null>(null)
   const [decision, setDecision] = useState<ProfileDecision | null>(null)
   const actionsRef = useRef<HTMLHeadingElement>(null)
@@ -377,7 +248,9 @@ export function AnalysisPage() {
         ? 'The profile is approved. Change the stack in Settings → Stack until the plan is locked.'
         : null
 
-    if (!inference) {
+    if (a.stackSource === 'recommend') {
+      body = <RecommendationView analysis={a} />
+    } else if (!inference) {
       body = (
         <>
           {a.hasExistingCode && (
@@ -404,7 +277,7 @@ export function AnalysisPage() {
               </p>
             </Alert>
           )}
-          <RunSection
+          <AnalysisRunSection
             analysis={a}
             canRun={can('startAgents') && inAnalysis}
             onFillIn={
@@ -578,49 +451,7 @@ export function AnalysisPage() {
             )
           ))}
 
-          {locked && inAnalysis && (
-            <StageSection id="analysis-continue" title="Continue">
-              <p className="text-sm text-muted-foreground">
-                The stack is pinned. Deployment setup that is still running or skipped doesn&apos;t block this.
-              </p>
-              <LlmRefusal error={advance.error} project={{ id: project.id, kind: 'build' }} title="We couldn't continue to Refinement" />
-              {advance.isError && !isLlmRefusal(advance.error) && (
-                <Alert tone="error" role="alert" title="We couldn't continue to Refinement">
-                  <p>{[errorMessage(advance.error), ...errorReasons(advance.error)].join(' ')}</p>
-                </Alert>
-              )}
-              <div>
-                <Button
-                  disabled={!a.canContinue || !can('advancePhase')}
-                  aria-describedby={!can('advancePhase') ? 'continue-reason' : undefined}
-                  pending={advance.isPending}
-                  pendingLabel="Continuing…"
-                  onClick={() => {
-                    advance.mutate(
-                      {},
-                      {
-                        onSuccess: (result) => {
-                          if (result.gate) {
-                            toast.info('An approval gate must be decided first.')
-                            return
-                          }
-                          toast.success('The project moved on to Refinement.')
-                          void navigate({ to: '/build/$projectId/refinement', params: { projectId: project.id } })
-                        },
-                      },
-                    )
-                  }}
-                >
-                  Continue to Refinement
-                </Button>
-              </div>
-              {!can('advancePhase') && (
-                <p id="continue-reason" className="text-sm text-muted-foreground">
-                  Only Contributors and Owners can move the project on.
-                </p>
-              )}
-            </StageSection>
-          )}
+          {locked && inAnalysis && <AnalysisContinueSection canContinue={a.canContinue} />}
 
           {profile && (
             <StageArtifact
@@ -667,7 +498,11 @@ export function AnalysisPage() {
       <StageHeader
         stage="analysis"
         awaitingApproval={awaiting}
-        description="What the agents found in the existing code: the codebase summary and, when the version infers its stack, the stack profile."
+        description={
+          analysis.data?.stackSource === 'recommend'
+            ? 'The stack recommended for your idea: agree it, or change it, before refinement starts.'
+            : 'What the agents found in the existing code: the codebase summary and, when the version infers its stack, the stack profile.'
+        }
       />
       <div className="flex flex-col gap-5">{body}</div>
     </section>

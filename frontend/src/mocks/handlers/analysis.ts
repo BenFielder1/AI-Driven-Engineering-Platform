@@ -25,13 +25,16 @@ import {
   type StoredProject,
 } from './projects'
 import { codebaseSummaryOf } from './refinement'
+import { adviceDto, type StoredAdvice } from './stack-advice'
 import { packsOf, STACK_CATALOG_HASH, STACK_CATALOG_VERSION, stackCatalog, validateComposition } from './stack-catalog'
+import { detectorProfile, sampleProfile } from './stack-profile-samples'
+
+export { detectorProfile, sampleProfile, unknownBackendProfile, unsupportedBackendProfile } from './stack-profile-samples'
 
 type Analysis = Schemas['AnalysisDto']
 type Run = Schemas['StackAnalysisRunDto']
 type Artifact = Schemas['ArtifactDto']
 type Composition = Schemas['StackCompositionDto']
-type Layer = Schemas['StackProfileLayerDto']
 
 /** The Stack Analyst's state of a project's current inference version (the rest is derived from the artifacts). */
 interface StoredAnalysis {
@@ -40,13 +43,15 @@ interface StoredAnalysis {
   suggested: StackProfileDocument | null
   /** FR-186: the base version's composition. */
   previousComposition: Composition | null
+  /** FR-643: the Stack Advisor's recommendation, kept through edits. */
+  advice: StoredAdvice | null
 }
 
 /** Per project, per release version id. */
 const analysisDb = new WeakMap<StoredProject, Map<string, StoredAnalysis>>()
 
 /** The Stack Analyst state of a release version (default: the project's current one). */
-function stored(p: StoredProject, releaseVersionId: string = currentVersionOf(p)?.id ?? ''): StoredAnalysis {
+export function stored(p: StoredProject, releaseVersionId: string = currentVersionOf(p)?.id ?? ''): StoredAnalysis {
   let versions = analysisDb.get(p)
   if (!versions) {
     versions = new Map()
@@ -54,7 +59,7 @@ function stored(p: StoredProject, releaseVersionId: string = currentVersionOf(p)
   }
   let s = versions.get(releaseVersionId)
   if (!s) {
-    s = { run: null, suggested: null, previousComposition: null }
+    s = { run: null, suggested: null, previousComposition: null, advice: null }
     versions.set(releaseVersionId, s)
   }
   return s
@@ -65,104 +70,9 @@ export function setPreviousComposition(p: StoredProject, composition: Compositio
   stored(p).previousComposition = composition
 }
 
-// ---- Profiles for seeds (the §4.27 worked examples) ----------------------------------------------------------------
-
-const layer = (overrides: Partial<Layer> & Pick<Layer, 'status'>): Layer => ({
-  option: null,
-  path: null,
-  mode: null,
-  confidence: 'high',
-  technology: null,
-  evidence: [],
-  candidates: [],
-  ...overrides,
-})
-
-/**
- * §4.27 worked example 1 (FR-180's Vue + Supabase repo): `fe-vue` at `frontend`, Backend none, `data-supabase` (BaaS)
- * and the repository's VCS, with Supabase as the detected database host. `layers`/`hosts` override parts of it.
- */
-export function sampleProfile(
-  overrides: { layers?: Partial<StackProfileDocument['layers']>; hosts?: Partial<StackProfileDocument['hosts']> } & Partial<
-    Omit<StackProfileDocument, 'layers' | 'hosts'>
-  > = {},
-): StackProfileDocument {
-  const { layers, hosts, ...rest } = overrides
-  return {
-    schemaVersion: 1,
-    baseCommitSha: 'c0ffee1234567',
-    generalist: false,
-    structure: [
-      { path: 'frontend', role: 'frontend', note: 'Vue SPA' },
-      { path: 'supabase/migrations', role: 'migrations', note: '' },
-    ],
-    questions: [],
-    ...rest,
-    layers: {
-      frontend: layer({
-        option: 'fe-vue',
-        path: 'frontend',
-        status: 'inferred',
-        evidence: [{ file: 'frontend/package.json', text: 'vue 3.5, vite 7' }],
-      }),
-      backend: layer({ status: 'none', evidence: [] }),
-      data: layer({
-        option: 'data-supabase',
-        mode: 'baas',
-        status: 'inferred',
-        evidence: [{ file: 'supabase/migrations/0001_init.sql', text: 'Supabase migrations' }],
-      }),
-      vcs: layer({ option: 'vcs-github', status: 'fixed', confidence: null }),
-      ...layers,
-    },
-    hosts: {
-      frontendHost: null,
-      backendHost: null,
-      databaseHost: 'supabase',
-      local: 'none',
-      originModel: 'same-origin',
-      separateParts: [],
-      detected: ['databaseHost'],
-      ...hosts,
-    },
-  }
-}
-
-/** §4.27 worked example 2: Backend `unknown`, with the agent's question. */
-export function unknownBackendProfile(): StackProfileDocument {
-  return sampleProfile({
-    layers: { backend: layer({ status: 'unknown', confidence: 'low', evidence: [{ file: 'server/main.go', text: 'package main' }] }) },
-    questions: [{ layer: 'backend', text: 'Is the server/ folder the backend, and which framework does it use?' }],
-  })
-}
-
-/** §4.27 worked example 4 (FR-181's Django repo): Backend `unsupported`. */
-export function unsupportedBackendProfile(): StackProfileDocument {
-  return sampleProfile({
-    layers: {
-      backend: layer({
-        status: 'unsupported',
-        technology: 'Django',
-        evidence: [{ file: 'backend/manage.py', text: 'django.core.management' }],
-      }),
-    },
-  })
-}
-
-/** The detector's profile for "Fill in manually" (FR-180): what it found, no agent findings. */
-export function detectorProfile(): StackProfileDocument {
-  return sampleProfile({
-    layers: {
-      backend: layer({ status: 'unknown', confidence: null }),
-      data: layer({ option: 'data-supabase', mode: 'baas', status: 'inferred', confidence: null, evidence: [{ file: 'supabase/config.toml', text: 'supabase' }] }),
-    },
-    questions: [{ layer: 'backend', text: 'The detector found no backend. Is there one?' }],
-  })
-}
-
 let runClock = Date.parse('2026-11-01T09:00:00Z')
 
-function makeRun(status: Run['status'], init: Partial<Run> = {}): Run {
+export function makeRun(status: Run['status'], init: Partial<Run> = {}): Run {
   runClock += 60_000
   const finished = status === 'succeeded' || status === 'failed'
   return {
@@ -182,7 +92,7 @@ function makeRun(status: Run['status'], init: Partial<Run> = {}): Run {
 }
 
 /** Writes a profile version (default: an agent draft of the latest run). Earlier drafts are superseded (§4.3). */
-function writeProfile(
+export function writeProfile(
   p: StoredProject,
   doc: StackProfileDocument,
   init: { status?: NonNullable<Artifact['status']>; authorUserId?: string; narrative?: string } = {},
@@ -298,7 +208,7 @@ function compositionRequest(p: StoredProject, doc: StackProfileDocument): Schema
   }
 }
 
-function pin(p: StoredProject, doc: StackProfileDocument) {
+export function pin(p: StoredProject, doc: StackProfileDocument) {
   if (doc.generalist) {
     p.stack = { ...p.stack, composition: null }
     return
@@ -338,7 +248,7 @@ function analysisDto(p: StoredProject, releaseVersionId: string | null): Analysi
     composition,
     previousComposition: s.previousComposition,
   }
-  if (version.stackSource !== 'infer') {
+  if (version.stackSource !== 'infer' && version.stackSource !== 'recommend') {
     return {
       ...base,
       run: null,
@@ -406,6 +316,7 @@ function analysisDto(p: StoredProject, releaseVersionId: string | null): Analysi
     approveBlockedReason: blocked,
     canContinue: !past && p.currentPhase === 'analysis' && lockedExists && (composition !== null || (latest?.status === 'locked' && doc?.generalist === true)),
     suggested: s.suggested,
+    recommendation: doc && s.advice ? adviceDto(p, doc, s.advice) : null,
     selection: doc ? { ...optionsRequestOfProfile(doc), ...(repoVcsOfProject(p) ? { vcs: { pack: repoVcsOfProject(p) ?? '' } } : {}) } : null,
     deployment: deploymentState(latest ?? null, composition),
   }
@@ -472,13 +383,16 @@ export const analysisHandlers = [
   }),
 
   http.post('*/api/projects/:id/analysis/run', async ({ request, params }) => {
-    const a = writerMutation(request, params.id)
+    const access = writerMutation(request, params.id)
+    // FR-645: only Owners ask the Stack Advisor again.
+    const source = access instanceof Response ? undefined : currentVersionOf(access.project)?.stackSource
+    const a = source === 'recommend' ? ownerMutation(request, params.id) : access
     if (a instanceof Response) {
       return a
     }
-    await record(request)
+    const body = (await record(request)) as Schemas['RunStackAnalysisRequest'] | null
     const p = a.project
-    if (p.currentPhase !== 'analysis' || currentVersionOf(p)?.stackSource !== 'infer') {
+    if (p.currentPhase !== 'analysis' || (source !== 'infer' && source !== 'recommend') || (body?.mode && body.mode !== source)) {
       return problem(409, 'WRONG_PHASE', `The Stack Analyst runs only in the analysis phase; the project is in ${p.currentPhase}.`)
     }
     if (p.tokenBudget !== null && p.tokensUsed >= p.tokenBudget) {
@@ -591,7 +505,7 @@ export const analysisHandlers = [
     artifact.status = 'rejected'
     artifact.rejectionComment = body?.comment ?? null
     syncState(p, 'stack_profile')
-    const rerun = artifact.author.user === null
+    const rerun = artifact.author.user === null || currentVersionOf(p)?.stackSource === 'recommend'
     if (rerun) {
       stored(p).run = makeRun('queued', { trigger: 'artifact_rejected', createdAt: new Date().toISOString() })
     }

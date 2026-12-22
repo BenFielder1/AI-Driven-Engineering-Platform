@@ -83,6 +83,24 @@ export function repoVcsOf(gitMode: WizardValues['gitMode']): string | null {
   }
 }
 
+type StackKind = WizardValues['stackKind']
+
+/** FR-178, FR-641: the stack is agreed on the Analysis page, so the layers and the Deployment step are skipped here. */
+export const decidedOnAnalysis = (kind: StackKind): kind is 'infer' | 'recommend' => kind !== 'compose'
+
+/**
+ * FR-178, FR-641: whether the repository has code to infer the stack from. An import by URL or from a Local path has code
+ * unless the server says otherwise (STACK_INFER_NO_CODE); the repository pickers know, for a new project too.
+ */
+export const repositoryHasCode = (v: Pick<WizardValues, 'source' | 'gitMode' | 'repoHasCode'>): boolean =>
+  v.gitMode === 'github_pat' || v.gitMode === 'local' ? v.source === 'import' : v.repoHasCode
+
+/** FR-178, FR-641: the first, preselected choice of the Stack step. */
+export const defaultStackKind = (hasCode: boolean): StackKind => (hasCode ? 'infer' : 'recommend')
+
+/** The kind a repository allows: Infer needs code and Recommend needs none; Choose the stack always works. */
+export const allowedStackKind = (kind: StackKind, hasCode: boolean): StackKind => (kind === 'compose' ? kind : defaultStackKind(hasCode))
+
 /** FR-114/FR-117: `stack` for CreateProject; the VCS is omitted when the repository sets it (R5). */
 export function toWizardStackRequest(v: WizardValues): StackCompositionRequest {
   return toStackRequest(selectionOfValues(v), { omitVcs: repoVcsOf(v.gitMode) !== null, separateParts: separatePartsOf(v.stackSeparateParts) })
@@ -135,7 +153,7 @@ export function detectionIdOf(request: DetectStackRequest, detection: StackDetec
 
 /**
  * FR-118: the stack fields a user edits (frontend, backend, data, paths), to tell whether the layers are untouched since
- * the last applied detection. The kind isn't part of it (FR-178): picking Infer, Choose manually or No stack doesn't
+ * the last applied detection. The kind isn't part of it (FR-178): picking Infer, Recommend or Choose the stack doesn't
  * stop detection from pre-filling the layers. Fields the step sets itself (the VCS fixed by the repo, deployment
  * defaults) are left out.
  */

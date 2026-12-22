@@ -8,6 +8,8 @@ import { renderStackProfile, type StackProfileDocument } from './stack-profile-f
 export type Analysis = Schemas['AnalysisDto']
 export type StackAnalysisRun = Schemas['StackAnalysisRunDto']
 export type StackProfileView = Schemas['StackProfileViewDto']
+export type StackAdvice = Schemas['StackAdviceDto']
+export type StackAdviceLayer = Schemas['StackAdviceLayerDto']
 
 /** The Stack Analyst is queued or running: its draft (or failure) is still to come. */
 export const isAnalysisRunPending = (run: Pick<StackAnalysisRun, 'status'> | null | undefined) =>
@@ -41,13 +43,13 @@ export function useAnalysis(id: string, releaseVersionId?: string) {
 }
 
 /**
- * FR-180 Retry (writers): queues the Stack Analyst again. 409 WRONG_PHASE, BUDGET_EXCEEDED, INVALID_STATE (already
+ * FR-180 Retry (writers): queues the Stack Analyst again. FR-645: with `recommend`, asks the Stack Advisor again (Owners). 409 WRONG_PHASE, BUDGET_EXCEEDED, INVALID_STATE (already
  * queued or running). Either way the page is refreshed: the run arrives with the live events.
  */
-export function useRunStackAnalysis(id: string) {
+export function useRunStackAnalysis(id: string, mode?: 'recommend') {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async () => unwrap(await api.POST('/api/projects/{id}/analysis/run', { params: { path: { id } } })),
+    mutationFn: async () => unwrap(await api.POST('/api/projects/{id}/analysis/run', { params: { path: { id } }, ...(mode ? { body: { mode } } : {}) })),
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: projectKeys.analysis(id) }),

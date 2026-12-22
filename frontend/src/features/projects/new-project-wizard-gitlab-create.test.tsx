@@ -66,17 +66,13 @@ async function openRepository({
   return { user, connection, me, repos: seeded }
 }
 
-/** Version → Stack → Configuration → Deployment → Review & create (FR-178: an import with code infers, skipping Deployment). */
+/** Version → Stack → Configuration → Review & create (FR-178, FR-641: Infer and Recommend skip Deployment). */
 async function versionToReview(user: User) {
   await next(user)
   await stepHeading(/Step 5 of 8: Stack/)
   await next(user)
   await stepHeading(/Step 6 of 8: Configuration/)
   await next(user)
-  const heading = await stepHeading(/Step (7 of 8: Deployment|8 of 8: Review & create)/)
-  if (heading.textContent.includes('Deployment')) {
-    await next(user)
-  }
   await stepHeading(/Step 8 of 8: Review & create/)
 }
 
@@ -181,24 +177,6 @@ describe('Wizard → create on GitLab (FR-132, FR-136)', () => {
 
     expect(await stepHeading(/Step 6 of 8: Configuration/)).toBeInTheDocument()
     expect(await screen.findByLabelText('Anthropic connection')).toHaveAttribute('aria-invalid', 'true')
-  })
-
-  it('FR136_create_vercel_connection_key: CREDENTIAL_NOT_OWNER keyed deployment.connectionId goes to Deployment, not GitLab', async () => {
-    server.use(
-      http.post('*/api/projects', () =>
-        problem(403, 'CREDENTIAL_NOT_OWNER', 'Not yours.', { errors: { 'deployment.connectionId': ['Not yours.'] } }),
-      ),
-    )
-    const { user } = await openRepository({ repos: ['todo-app'] })
-    await pick(user, 'acme/todo-app')
-    await next(user)
-    await stepHeading(/Step 4 of 8: Version/)
-    await versionToReview(user)
-
-    await user.click(screen.getByRole('button', { name: 'Create build project' }))
-
-    expect(await stepHeading(/Step 7 of 8: Deployment/)).toBeInTheDocument()
-    expect(screen.queryByText(contextualErrorMessages.createProjectGitLab.CREDENTIAL_NOT_OWNER)).not.toBeInTheDocument()
   })
 
   it('FR136_create_repo_key: NOT_FOUND keyed git.repoId lands on the project picker', async () => {

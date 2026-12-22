@@ -48,10 +48,8 @@ async function toConfiguration(setup?: (userId: string) => void) {
   return { ...utils, user, section, me }
 }
 
-/** Configuration → Deployment → Review & create → Create project. */
+/** Configuration → Review & create → Create project (FR-641: Recommend, the default, skips Deployment). */
 async function createFromConfiguration(user: User) {
-  await next(user)
-  await stepHeading(/Step 7 of 8: Deployment/)
   await next(user)
   await stepHeading(/Step 8 of 8: Review & create/)
   await user.click(screen.getByRole('button', { name: 'Create build project' }))
@@ -111,8 +109,6 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
     expect(within(list).queryByRole('option', { name: /^Claude Haiku 4\.5/ })).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
 
-    await next(user)
-    await stepHeading(/Step 7 of 8: Deployment/)
     await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
     const config = screen.getByRole('region', { name: 'Configuration' })
@@ -309,19 +305,6 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
     expect(screen.getByLabelText('Anthropic connection')).toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('FR159_credential_not_owner_with_a_deployment_field_key_goes_to_deployment', async () => {
-    server.use(
-      http.post('*/api/projects', () =>
-        problem(403, 'CREDENTIAL_NOT_OWNER', 'Not yours.', { errors: { 'deployment.connectionId': ['Not yours.'] } }),
-      ),
-    )
-    const { user } = await toConfiguration((userId) => {
-      seedCredential({ userId, provider: 'anthropic', label: 'Work key', apiKey: 'sk-ant-new-a1b2' })
-    })
-    await createFromConfiguration(user)
-    expect(await stepHeading(/Step 7 of 8: Deployment/)).toBeInTheDocument()
-  })
-
   it('FR159_server_per_agent_model_errors_land_on_that_agent_field', async () => {
     server.use(
       http.post('*/api/projects', () =>
@@ -361,8 +344,6 @@ describe('New project wizard: AI model section (FR-157, FR-158, FR-159)', () => 
     expect(await screen.findAllByText('Choose a model for Plan generator.')).not.toHaveLength(0)
     await user.type(model, 'gemini-4-neon')
 
-    await next(user)
-    await stepHeading(/Step 7 of 8: Deployment/)
     await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
     expect(screen.getByText('Plan generator model').nextElementSibling).toHaveTextContent(/^Gemini · .*gemini-4-neon/)

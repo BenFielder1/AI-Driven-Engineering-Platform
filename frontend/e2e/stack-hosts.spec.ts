@@ -253,7 +253,7 @@ test('S8_FR159: the AI model section chooses the Fake provider and fake-1, and t
   await registerViaApi(context, 'llmchoice', 'LLM Choice Owner')
   const name = `E2E AI model ${String(Date.now())}`
   await wizardToStack(page, name)
-  await expect(page.getByRole('radio', { name: /^No stack \(general\)/ })).toBeChecked()
+  await expect(page.getByRole('radio', { name: /^Recommend a stack/ })).toBeChecked()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Step 6 of 8: Configuration' })).toBeVisible()
 
@@ -271,8 +271,6 @@ test('S8_FR159: the AI model section chooses the Fake provider and fake-1, and t
   await section.getByRole('option', { name: /^Fake \(offline\)/ }).click()
   await expect(model).toHaveValue('fake-1')
 
-  await page.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Step 7 of 8: Deployment' })).toBeVisible()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
   await page.getByRole('button', { name: 'Create build project' }).click()

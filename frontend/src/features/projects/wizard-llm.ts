@@ -14,6 +14,7 @@ export const llmFieldIds = {
   llmModelCodeGenerator: 'project-llm-agent-codeGenerator-model',
   llmModelCodeReview: 'project-llm-agent-codeReview-model',
   llmModelStackAnalyst: 'project-llm-agent-stackAnalyst-model',
+  llmModelStackAdvisor: 'project-llm-agent-stackAdvisor-model',
   // FR-607: each agent's provider ('' = Use project default); its model field above.
   llmAgentProviderIdeaRefinement: 'project-llm-agent-ideaRefinement-provider',
   llmAgentProviderSpecGenerator: 'project-llm-agent-specGenerator-provider',
@@ -21,6 +22,7 @@ export const llmFieldIds = {
   llmAgentProviderCodeGenerator: 'project-llm-agent-codeGenerator-provider',
   llmAgentProviderCodeReview: 'project-llm-agent-codeReview-provider',
   llmAgentProviderStackAnalyst: 'project-llm-agent-stackAnalyst-provider',
+  llmAgentProviderStackAdvisor: 'project-llm-agent-stackAdvisor-provider',
 } as const
 
 type LlmField = keyof typeof llmFieldIds

@@ -1,6 +1,7 @@
 import { SelectField } from '../../components/ui/select-field'
 import type { StackCatalog, StackChoiceState, StackOptions } from '../stack/stack-api'
 import { NONE, optionName } from '../stack/stack-model'
+import type { RecommendedOptions } from './recommendation-rows'
 import { selectionOfProfile, type HostChoice, type StackProfileDocument } from './stack-profile-format'
 
 const UNDECIDED = ''
@@ -136,6 +137,7 @@ export function HostPickers({
   idPrefix,
   disabled,
   errors = {},
+  recommended = {},
   onChange,
 }: {
   catalog: StackCatalog
@@ -144,6 +146,8 @@ export function HostPickers({
   idPrefix: string
   disabled: boolean
   errors?: Partial<Record<HostPickerChoice, string>>
+  /** FR-644: the Stack Advisor's recommended hosts. */
+  recommended?: RecommendedOptions
   onChange: (choice: HostPickerChoice, option: string) => void
 }) {
   const sel = selectionOfProfile(doc)
@@ -183,7 +187,7 @@ export function HostPickers({
                 state={state}
                 id={hostPickerFieldId(idPrefix, choice)}
                 label={label}
-                hint={detected ? 'Detected: found in the repository.' : undefined}
+                hint={detected ? 'Detected: found in the repository.' : recommended[choice] ? `Recommended: ${recommended[choice].label}` : undefined}
                 value={value}
                 error={errors[choice]}
                 disabled={disabled}

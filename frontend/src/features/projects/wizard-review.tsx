@@ -21,8 +21,8 @@ import { catalogModel } from './model-picker'
 import { wizardAgentModelFields, wizardAgentProviderFields, type WizardValues } from './schemas'
 import type { HostSetupFailure } from './wizard-host-setup'
 import { hostValues, isHostChosen, partsOfHost, type WizardHost, wizardHosts } from './wizard-hosts'
-import { gitModeOptionLabels, releasedLabel, sourceLabels, stepIndex, type StepKey, stepKeys, toDeploymentRequest, versionText } from './wizard-request'
-import { selectionOfValues, separatePartsOf } from './wizard-stack'
+import { gitModeOptionLabels, releasedLabel, sourceLabels, stepIndex, type StepKey, stepKeys, versionText } from './wizard-request'
+import { decidedOnAnalysis, selectionOfValues, separatePartsOf } from './wizard-stack'
 
 /** FR-436: the wizard's step indicator, host setup outcome and the Review & create summary. */
 
@@ -198,46 +198,23 @@ function HostSummary({ host, values }: { host: WizardHost; values: WizardValues 
 }
 
 /**
- * The Deployment step in the summary. A composed stack: its hosts (§7). Without a stack: "Vercel", the connection, and the
- * new or existing Vercel project (FR-88).
+ * The Deployment step in the summary: a composed stack's hosts (§7); otherwise they're set up on the Analysis page (FR-178,
+ * FR-641).
  */
 function DeploymentSummary({ values }: { values: WizardValues }) {
-  if (values.stackKind === 'infer') {
+  if (decidedOnAnalysis(values.stackKind)) {
     return <SummaryRow term="Deployment">Set up on the Analysis page, once the stack is approved</SummaryRow>
   }
-  if (values.stackKind === 'compose') {
-    const hosts = wizardHosts(values)
-    const separate = hosts.filter((h) => h.kind !== 'group' && separatePartsOf(values.stackSeparateParts).includes(partsOfHost(h)[0] ?? ''))
-    return hosts.length === 0 ? (
-      <SummaryRow term="Deployment">No hosts in the stack</SummaryRow>
-    ) : (
-      <>
-        {hosts.map((host) => (
-          <HostSummary key={host.slot} host={host} values={values} />
-        ))}
-        {separate.length > 0 && <SummaryRow term="In their own projects">{separate.map((h) => h.title).join('; ')}</SummaryRow>}
-      </>
-    )
-  }
-  return <VercelDeploymentSummary values={values} />
-}
-
-function VercelDeploymentSummary({ values }: { values: WizardValues }) {
-  const request = toDeploymentRequest(values)
-  const connections = usePlatformConnections({ enabled: request !== null, provider: 'vercel' })
-  if (!request) {
-    return <SummaryRow term="Deployment">Skipped</SummaryRow>
-  }
-  const connection = connections.data?.find((c) => c.id === request.connectionId)
-  return (
+  const hosts = wizardHosts(values)
+  const separate = hosts.filter((h) => h.kind !== 'group' && separatePartsOf(values.stackSeparateParts).includes(partsOfHost(h)[0] ?? ''))
+  return hosts.length === 0 ? (
+    <SummaryRow term="Deployment">No hosts in the stack</SummaryRow>
+  ) : (
     <>
-      <SummaryRow term="Provider">Vercel</SummaryRow>
-      <SummaryRow term="Connection">{connection ? connectionLabel(connection) : request.connectionId}</SummaryRow>
-      <SummaryRow term="Vercel project">
-        {request.create
-          ? `New project ${request.create.name} (root ${request.create.rootDirectory ?? '.'})`
-          : `Existing project ${request.vercelProjectId ?? ''}`}
-      </SummaryRow>
+      {hosts.map((host) => (
+        <HostSummary key={host.slot} host={host} values={values} />
+      ))}
+      {separate.length > 0 && <SummaryRow term="In their own projects">{separate.map((h) => h.title).join('; ')}</SummaryRow>}
     </>
   )
 }
@@ -342,7 +319,7 @@ export function ReviewSummary({
         ) : values.stackKind === 'infer' ? (
           <SummaryRow term="Stack">Infer from the repository (reviewed on the Analysis page)</SummaryRow>
         ) : (
-          <SummaryRow term="Stack">No stack (general)</SummaryRow>
+          <SummaryRow term="Stack">Recommend a stack (agreed on the Analysis page)</SummaryRow>
         )}
       </SummarySection>
       <SummarySection title="Configuration" step="configuration" onEdit={onEdit}>

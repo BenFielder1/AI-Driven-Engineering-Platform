@@ -16,8 +16,8 @@ type Binding = Schemas['LlmBindingDto']
 type Choice = Schemas['AgentLlmChoiceDto']
 export type RefusedAgents = NonNullable<Schemas['HttpValidationProblemDetails']['agents']>
 
-/** The six Build agents that may have a provider and model of their own (`build_fix` follows `code_review`). */
-export const buildAgentKeys = ['idea_refinement', 'spec_generator', 'plan_generator', 'code_generator', 'code_review', 'stack_analyst'] as const
+/** The seven Build agents that may have a provider and model of their own (`build_fix` follows `code_review`). */
+export const buildAgentKeys = ['idea_refinement', 'spec_generator', 'plan_generator', 'code_generator', 'code_review', 'stack_analyst', 'stack_advisor'] as const
 
 const keyless = (p: Provider) => p === 'ollama' || p === 'fake'
 

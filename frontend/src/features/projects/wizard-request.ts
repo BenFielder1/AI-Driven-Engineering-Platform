@@ -9,10 +9,9 @@ import { parsePicks, toSourceImportRequest } from '../trackers/tracker-picks'
 import { normalizeVersion } from '../versions/semver'
 import { agentKeys } from './labels'
 import { releasedTagOf, toBudget, wizardAgentModelFields, wizardAgentProviderFields, wizardAgentWireKeys, type WizardValues } from './schemas'
-import { deploymentFieldIds } from './wizard-deployment-ids'
 import { hostFieldIds, hostFieldNames, type HostSlot } from './wizard-host-fields'
 import { llmFieldIds, llmFields, toLlmRequest } from './wizard-llm'
-import { toWizardStackRequest, wizardStackFieldIds, wizardStackFieldList, wizardStackFields } from './wizard-stack'
+import { decidedOnAnalysis, toWizardStackRequest, wizardStackFieldIds, wizardStackFieldList, wizardStackFields } from './wizard-stack'
 
 /** FR-436: the wizard's steps, field ids, server-error mapping and the create request built from its values. */
 
@@ -49,7 +48,6 @@ export const fieldIds: Record<Field, string> = {
   localSourcePath: 'project-local-source-path',
   stackDetection: 'project-stack-kind',
   ...wizardStackFieldIds,
-  ...deploymentFieldIds,
   ...hostFieldIds,
   stackSeparateParts: 'project-stack-separate-parts',
   hostWindows: 'project-host-windows',
@@ -60,7 +58,7 @@ export const fieldIds: Record<Field, string> = {
 
 /**
  * SPEC §7 order: Source → Idea (or Request) → Repository → Version → Stack (FR-114) → Configuration → Deployment
- * (FR-88, optional; the Stack step's hosts for a composed stack) → Review & create.
+ * (FR-88, optional: the Stack step's hosts; skipped when the stack is decided on the Analysis page) → Review & create.
  */
 export const stepKeys = ['source', 'idea', 'repository', 'version', 'stack', 'configuration', 'deployment', 'review'] as const
 export type StepKey = (typeof stepKeys)[number]
@@ -72,7 +70,7 @@ export const stepFields: Record<StepKey, readonly Field[]> = {
   version: ['initialVersion', 'developmentVersion'],
   stack: ['stackKind', ...wizardStackFieldList],
   configuration: ['approvalMode', 'complianceThreshold', 'maxFilesPerStep', 'maxReviewCycles', 'maxBuildFixAttempts', 'tokenBudget', ...llmFields],
-  deployment: ['deploymentMode', 'vercelConnectionId', 'vercelProjectMode', 'vercelProjectName', 'vercelRootDirectory', 'vercelProjectId', ...hostFieldNames],
+  deployment: [...hostFieldNames],
   review: [],
 }
 
@@ -91,8 +89,8 @@ export function stepTitle(key: StepKey, source: Source, stackKind?: WizardValues
     case 'configuration':
       return 'Configuration'
     case 'deployment':
-      // FR-178: with Infer, deployment is set up on the Analysis page.
-      return stackKind === 'infer' ? 'Deployment (on the Analysis page)' : 'Deployment'
+      // FR-178, FR-641: with Infer or Recommend, deployment is set up on the Analysis page.
+      return stackKind !== undefined && decidedOnAnalysis(stackKind) ? 'Deployment (on the Analysis page)' : 'Deployment'
     case 'review':
       return 'Review & create'
   }
@@ -149,15 +147,8 @@ const serverFieldMap: Record<string, Field> = {
   'import.releasedtag': 'releasedTag',
   // FR-114: `stack.*` keys map through stackFieldOfKey; `stack` itself is the kind.
   stack: 'stackKind',
-  deployment: 'deploymentMode',
-  // A Local project without the Fake provider: VALIDATION on the deployment (FR-88).
-  provider: 'deploymentMode',
-  'deployment.provider': 'deploymentMode',
-  'deployment.connectionid': 'vercelConnectionId',
-  'deployment.vercelprojectid': 'vercelProjectId',
-  'deployment.create': 'vercelProjectName',
-  'deployment.create.name': 'vercelProjectName',
-  'deployment.create.rootdirectory': 'vercelRootDirectory',
+  // FR-641: `recommend` for a repository that turns out to have code.
+  stacksource: 'stackKind',
   // FR-159: the AI model section.
   llm: 'llmProvider',
   'llm.provider': 'llmProvider',
@@ -184,21 +175,17 @@ const serverFieldMap: Record<string, Field> = {
 
 /**
  * Which part of the request a CREDENTIAL_NOT_OWNER / NOT_FOUND / GIT_NOT_CONNECTED / FORBIDDEN on create is about.
- * The ProblemDetails `errors` key says so first (`llm.credentialId`, `git.connectionId` / `git.repoId`,
- * `deployment.connectionId`). Without one, the server's check order decides: the AI model section's connection
- * (PlanLlmAsync) when one is chosen, then the Vercel connection when Vercel is chosen, then the GitLab or Bitbucket
- * binding and repository (FR-136). For the other hosts: a PAT import's repository is the likely 404, else the LLM credential.
+ * The ProblemDetails `errors` key says so first (`llm.credentialId`, `git.connectionId` / `git.repoId`). Without one, the
+ * server's check order decides: the AI model section's connection (PlanLlmAsync) when one is chosen, then the GitLab or
+ * Bitbucket binding and repository (FR-136). For the other hosts: a PAT import's repository is the likely 404, else the LLM credential.
  */
-export function credentialErrorTarget(error: unknown, v: WizardValues, importing: boolean): 'llm' | 'git' | 'deployment' | 'other' {
+export function credentialErrorTarget(error: unknown, v: WizardValues, importing: boolean): 'llm' | 'git' | 'other' {
   const keys = isApiError(error) ? Object.keys(error.fieldErrors).map((k) => k.toLowerCase()) : []
   if (keys.some((k) => k.startsWith('llm'))) {
     return 'llm'
   }
   if (keys.some((k) => k.startsWith('git'))) {
     return 'git'
-  }
-  if (keys.some((k) => k.startsWith('deployment'))) {
-    return 'deployment'
   }
   if (keys.length > 0) {
     return 'other'
@@ -207,9 +194,6 @@ export function credentialErrorTarget(error: unknown, v: WizardValues, importing
   const credentialCode = isApiError(error, 'CREDENTIAL_NOT_OWNER') || isApiError(error, 'NOT_FOUND')
   if (credentialCode && v.llmCredentialId) {
     return 'llm'
-  }
-  if (credentialCode && v.stackKind === 'general' && v.deploymentMode === 'vercel') {
-    return 'deployment'
   }
   if (v.gitMode === 'gitlab' || v.gitMode === 'bitbucket') {
     return 'git'
@@ -260,34 +244,15 @@ function toGitRequest(v: WizardValues): Schemas['CreateProjectGitRequest'] {
 export const versionText = (text: string) => normalizeVersion(text) ?? text.trim()
 
 /**
- * FR-88: the optional `deployment` of "No stack (general)" (Vercel with an own connection and a new or existing project).
- * A composed stack's hosts are set up after create instead (§7, `applyHostSetups`).
- */
-export function toDeploymentRequest(v: WizardValues): Schemas['CreateProjectDeploymentRequest'] | null {
-  if (v.stackKind !== 'general' || v.deploymentMode !== 'vercel') {
-    return null
-  }
-  return {
-    provider: 'vercel',
-    connectionId: v.vercelConnectionId,
-    ...(v.vercelProjectMode === 'create'
-      ? { create: { name: v.vercelProjectName.trim(), rootDirectory: v.vercelRootDirectory.trim() || '.' } }
-      : { vercelProjectId: v.vercelProjectId.trim() }),
-  }
-}
-
-/**
  * FR-5, FR-66, FR-73: scratch sends `initialVersion`; import sends `import`, and `idea` is the version's request.
- * FR-114: `stack` for a composition ("No stack (general)" omits it).
+ * FR-114: `stack` for a composition, whose hosts are set up after create (§7, `applyHostSetups`). FR-178, FR-641: else
+ * `stackSource`: no stack and no host setup are sent; both are decided on the Analysis page.
  */
 export function toRequest(v: WizardValues): Schemas['CreateProjectRequest'] {
-  const deployment = toDeploymentRequest(v)
   const llm = toLlmRequest(v)
   const picks = parsePicks(v.sourceImports)
   const base = {
-    ...(v.stackKind === 'compose' ? { stack: toWizardStackRequest(v) } : {}),
-    // FR-178: the Stack Analyst infers the stack; no stack and no host setup are sent.
-    ...(v.stackKind === 'infer' ? { stackSource: 'infer' as const } : {}),
+    ...(v.stackKind === 'compose' ? { stack: toWizardStackRequest(v) } : { stackSource: v.stackKind }),
     name: v.name.trim(),
     idea: v.idea.trim(),
     approvalMode: v.approvalMode,
@@ -297,8 +262,6 @@ export function toRequest(v: WizardValues): Schemas['CreateProjectRequest'] {
     maxBuildFixAttempts: Number(v.maxBuildFixAttempts),
     tokenBudget: toBudget(v.tokenBudget),
     git: toGitRequest(v),
-    // FR-88: `deployment` only when Vercel is chosen without a stack (skipping omits it).
-    ...(deployment ? { deployment } : {}),
     // FR-159: the AI model section.
     ...(llm ? { llm } : {}),
     // FR-171: queued right after creation; a failed import never blocks it.

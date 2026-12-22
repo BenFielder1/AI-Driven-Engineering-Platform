@@ -47,10 +47,8 @@ backend/tests/Tevrin.UnitTests/Stack/StackCompatibilityTests.cs 623
 backend/tests/Tevrin.UnitTests/Trackers/TrackerAdapterTests.cs 698
 backend/tests/Tevrin.UnitTests/Trackers/TrackerDomainTests.cs 657
 frontend/src/features/activity/activity-summary.ts 1076
-frontend/src/features/analysis/analysis-page.tsx 681
 frontend/src/features/deployments/deployment-target-card.tsx 629
 frontend/src/features/execution/build-check-panel.test.tsx 650
 frontend/src/features/projects/labels.ts 645
 frontend/src/features/trackers/tracker-browse-dialog.tsx 711
-frontend/src/mocks/handlers/analysis.ts 607
 frontend/src/mocks/handlers/execution.ts 793

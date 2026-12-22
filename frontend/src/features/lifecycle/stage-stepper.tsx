@@ -28,7 +28,7 @@ export function stepperStages(
 }
 
 /**
- * FR-54 horizontal stage stepper: the six stages (seven with Analysis on a version that infers its stack, §4.27) with the sidebar's states (done ✓, current with a pulsing dot,
+ * FR-54 horizontal stage stepper: the six stages (seven with Analysis on a version whose stack is inferred or recommended, §4.27) with the sidebar's states (done ✓, current with a pulsing dot,
  * upcoming muted, needs-action count). Every stage is a link (later stages stay navigable); Left/Right, Home and End
  * move between them. FR-584: the sidebar item is the page's only `aria-current="page"`, so the stepper marks its one
  * current stage `aria-current="step"`: the stage on screen, or the project's current stage on other project pages. The

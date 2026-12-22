@@ -155,13 +155,21 @@ export const projectHandlers = [
     if (versions instanceof Response) {
       return versions
     }
-    // FR-178: inference takes no stack and no deployment, and needs a repository with code (an import here).
+    // FR-178: inference takes no stack and no deployment, and needs a repository with code (an import, or a picked repository that has some).
     const inferring = body.stackSource === 'infer'
     if (inferring && (body.stack || body.deployment)) {
       return validation({ stack: ["A stack or deployment can't be sent with stackSource infer."] })
     }
-    if (inferring && (!importing || !projectsDb.inferHasCode)) {
+    if (inferring && (importing ? !projectsDb.inferHasCode : !projectsDb.scratchHasCode)) {
       return problem(400, 'STACK_INFER_NO_CODE', 'The repository has no code to analyse.')
+    }
+    // FR-641: a recommendation takes no stack and no deployment, and is for a repository without code.
+    const recommending = body.stackSource === 'recommend'
+    if (recommending && (body.stack || body.deployment)) {
+      return validation({ stackSource: ["A stack or deployment can't be sent with stackSource recommend."] })
+    }
+    if (recommending && (importing || projectsDb.scratchHasCode)) {
+      return validation({ stackSource: ['The repository already has code. Infer its stack instead.'] })
     }
     // FR-114–FR-117: the stack composition, validated (STACK_INCOMPATIBLE, VCS_MISMATCH, paths).
     let composition: Schemas['StackCompositionDto'] | null = null
@@ -242,6 +250,11 @@ export const projectHandlers = [
     if (inferring && development) {
       development.stackSource = 'infer'
       development.baseCommitSha ??= 'c0ffee1234567'
+      project.currentPhase = 'analysis'
+    }
+    // FR-641: the version waits for its stack; the project opens on Analysis.
+    if (recommending && development) {
+      development.stackSource = 'recommend'
       project.currentPhase = 'analysis'
     }
     return HttpResponse.json<Project>(projectDto(project, user.id), { status: 201 })

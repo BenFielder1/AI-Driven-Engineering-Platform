@@ -11,7 +11,7 @@ import { mockUsage } from './usage'
 type Run = StoredAgentRun
 type AgentKind = Schemas['AgentKind']
 
-const agents: readonly AgentKind[] = ['idea_refinement', 'spec_generator', 'plan_generator', 'code_generator', 'code_review', 'stack_analyst']
+const agents: readonly AgentKind[] = ['idea_refinement', 'spec_generator', 'plan_generator', 'code_generator', 'code_review', 'stack_analyst', 'stack_advisor']
 
 /** Mirrors the agent run read's output cut (FR-612). */
 export const maxRunOutputLength = 200_000
@@ -28,6 +28,7 @@ const promptVersions: Record<AgentKind, string> = {
   code_review: '1',
   repository_analyst: '1',
   stack_analyst: '1',
+  stack_advisor: '1',
   build_fix: '1',
 }
 
@@ -40,6 +41,7 @@ const phaseOf: Record<AgentKind, Schemas['Phase']> = {
   code_review: 'review',
   repository_analyst: 'refinement',
   stack_analyst: 'analysis',
+  stack_advisor: 'analysis',
   build_fix: 'execution',
 }
 

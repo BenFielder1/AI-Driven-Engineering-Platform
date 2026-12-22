@@ -466,7 +466,7 @@ test('S8_FR114: the Stack step works by keyboard, and a disabled option stays fo
     await wizardTo(page, 5)
 
     // The kind of stack, then each layer, without the mouse.
-    await page.getByRole('radio', { name: /^No stack \(general\)/ }).focus()
+    await page.getByRole('radio', { name: /^Recommend a stack/ }).focus()
     await page.keyboard.press('ArrowDown')
     await expect(page.getByRole('radio', { name: /^Choose the stack/ })).toBeChecked()
     await expect(page.getByRole('heading', { level: 3, name: 'Frontend', exact: true })).toBeVisible()

@@ -13,11 +13,11 @@ import type { useDeploymentWindows } from './use-deployment-windows'
 import { fieldIds } from './wizard-request'
 import { repoHostLabelOf, repoVcsOf, WIZARD_STACK_PREFIX } from './wizard-stack'
 
-/** FR-436: the wizard's Stack step (FR-114, FR-118, FR-178). */
+/** FR-436: the wizard's Stack step (FR-114, FR-118, FR-178, FR-641). */
 export function WizardStackStep({
   register,
   errors,
-  inferAvailable,
+  hasCode,
   stackKind,
   importing,
   detection,
@@ -35,7 +35,8 @@ export function WizardStackStep({
 }: {
   register: UseFormRegister<WizardValues>
   errors: FieldErrors<WizardValues>
-  inferAvailable: boolean
+  /** FR-178, FR-641: a repository with code is inferred; one without gets a recommendation. */
+  hasCode: boolean
   stackKind: WizardValues['stackKind']
   importing: boolean
   detection: ReturnType<typeof useStackDetection>
@@ -58,43 +59,29 @@ export function WizardStackStep({
         legend="How should the agents build it?"
         inputProps={register('stackKind')}
         error={errors.stackKind?.message}
-        options={
-          inferAvailable
-            ? [
-                {
-                  value: 'infer',
-                  label: 'Infer from the repository (recommended)',
-                  description:
-                    'The Stack Analyst reads the code and proposes each layer, with its evidence. You review it, fill any blanks and choose the hosts on the Analysis page.',
-                },
-                {
-                  value: 'compose',
-                  label: 'Choose manually',
-                  description:
-                    'Pick the frontend, backend, data, version control and deployment layers yourself, pre-filled from the repository.',
-                },
-                {
-                  value: 'general',
-                  label: 'No stack (general)',
-                  description:
-                    'Any stack: the generalist agent writes every plan step, and the specification has the standard sections.',
-                },
-              ]
-            : [
-                {
-                  value: 'general',
-                  label: 'No stack (general)',
-                  description:
-                    'Any stack: the generalist agent writes every plan step, and the specification has the standard sections.',
-                },
-                {
-                  value: 'compose',
-                  label: 'Choose the stack',
-                  description:
-                    'Pick the frontend, backend, data, version control and deployment layers. A specialist agent works on each layer.',
-                },
-              ]
-        }
+        options={[
+          hasCode
+            ? {
+                value: 'infer',
+                label: 'Infer from the repository (recommended)',
+                description:
+                  'The Stack Analyst reads the code and proposes each layer, with its evidence. You review it, fill any blanks and choose the hosts on the Analysis page.',
+              }
+            : {
+                value: 'recommend',
+                label: 'Recommend a stack (recommended)',
+                description:
+                  'The Stack Advisor reads your idea and picks each layer, with its reasons and the connections it needs. You agree it, or change it, on the Analysis page.',
+              },
+          {
+            value: 'compose',
+            label: importing && hasCode ? 'Choose manually' : 'Choose the stack',
+            description:
+              importing && hasCode
+                ? 'Pick the frontend, backend, data, version control and deployment layers yourself, pre-filled from the repository.'
+                : 'Pick the frontend, backend, data, version control and deployment layers. A specialist agent works on each layer.',
+          },
+        ]}
       />
       {stackKind === 'infer' && (
         <Alert tone="info" title="The stack is inferred after the project is created">
@@ -105,7 +92,16 @@ export function WizardStackStep({
           </p>
         </Alert>
       )}
-      {importing && stackKind !== 'infer' && <DetectionNotice detection={detection} gitMode={gitMode} />}
+      {stackKind === 'recommend' && (
+        <Alert tone="info" title="What happens next">
+          <p>
+            The layer choices and the Deployment step are skipped here. The project opens on the Analysis page, where the
+            Stack Advisor recommends a stack for your idea. It prefers platforms you&apos;ve already connected. You can
+            change any layer and add a missing connection. Refinement starts after you approve the stack.
+          </p>
+        </Alert>
+      )}
+      {importing && stackKind === 'compose' && <DetectionNotice detection={detection} gitMode={gitMode} />}
       {stackKind === 'compose' &&
         (stackCatalog.isPending ? (
           <LoadingState label="Loading the stack catalog…" />
@@ -171,7 +167,7 @@ export function DetectionNotice({
   if (!detectedAnything(d)) {
     return (
       <p role="status" className="text-sm text-muted-foreground">
-        Nothing was detected in the repository. Choose each layer yourself, or keep No stack (general).
+        Nothing was detected in the repository, so no layer is pre-filled.
       </p>
     )
   }

@@ -13,8 +13,6 @@ import { errorMessage, isApiError } from '../../lib/errors'
 import { useNavigate } from '../../lib/navigation'
 import { cn } from '../../lib/utils'
 import { connectionKeys } from '../connections/connections-api'
-import { PlatformGitAlert } from '../deployments/platform-git-alert'
-import { suggestVercelProjectName } from '../deployments/vercel-project-rules'
 import { GitHubErrorAlert } from '../github/github-error-alert'
 import { useStackCatalog, useStackDetection } from '../stack/stack-api'
 import { type StackFieldErrors, stackLayers } from '../stack/stack-composer'
@@ -25,7 +23,6 @@ import { useDeploymentWindows } from './use-deployment-windows'
 import { useWizardLlm } from './use-wizard-llm'
 import { useWizardRepository } from './use-wizard-repository'
 import { handleCreateError } from './wizard-create-error'
-import { WizardDeploymentStep } from './wizard-deployment-step'
 import { clearWizardDraft, readWizardDraft } from './wizard-draft'
 import { hostField, hostGroupLinkFieldOf, hostSecretFields } from './wizard-host-fields'
 import { applyHostSetups, type HostSetupFailure } from './wizard-host-setup'
@@ -34,12 +31,12 @@ import { WizardHostsStep } from './wizard-hosts-step'
 import { WizardRepositoryStep } from './wizard-repository-step'
 import { type Field, fieldIds, firstStepWithError, LAST_STEP, repoOwner, type Source, stepFields, stepIndex, stepKeys, stepTitle, suggestedHostName, toRequest } from './wizard-request'
 import { HostSetupOutcome, ReviewSummary, StepIndicator } from './wizard-review'
-import { detectionIdOf, detectRequestOf, stackSnapshot, type WizardStackField, wizardStackFieldList, wizardStackFields, wizardStackLayerFields } from './wizard-stack'
+import { allowedStackKind, decidedOnAnalysis, detectionIdOf, detectRequestOf, repositoryHasCode, stackSnapshot, type WizardStackField, wizardStackFieldList, wizardStackFields, wizardStackLayerFields } from './wizard-stack'
 import { WizardStackStep } from './wizard-stack-step'
 import { WizardConfigurationStep, WizardIdeaStep, WizardSourceStep, WizardVersionStep } from './wizard-steps'
 
 /**
- * /build/new (FR-5, FR-66, FR-73, FR-74, FR-86, FR-88): eight steps with per-step validation; "Import an existing repository" asks
+ * /build/new (FR-5, FR-66, FR-73, FR-74, FR-86, FR-641): eight steps with per-step validation; "Import an existing repository" asks
  * for the request, the repository with its released version, and the version to develop. Create navigates to the
  * new project.
  */
@@ -129,9 +126,6 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
   const repoHasCode = useWatch({ control, name: 'repoHasCode' })
   const releasedTag = useWatch({ control, name: 'releasedTag' })
   const releasedVersion = useWatch({ control, name: 'releasedVersion' })
-  const deploymentMode = useWatch({ control, name: 'deploymentMode' })
-  const vercelProjectMode = useWatch({ control, name: 'vercelProjectMode' })
-  const vercelConnectionId = useWatch({ control, name: 'vercelConnectionId' })
   const llmProvider = useWatch({ control, name: 'llmProvider' })
   const stackKind = useWatch({ control, name: 'stackKind' })
   const stackValues: readonly string[] = useWatch({ control, name: wizardStackFieldList })
@@ -145,10 +139,6 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
   useEffect(() => {
     if (key !== 'deployment') {
       return
-    }
-    const suggested = suggestVercelProjectName(getValues('name'))
-    if (!getValues('vercelProjectName')) {
-      setValue('vercelProjectName', suggested)
     }
     for (const slot of ['Group', 'Frontend', 'Backend'] as const) {
       if (!getValues(hostField(slot, 'Name'))) {
@@ -216,28 +206,16 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
     }
   }
 
-  // FR-178: an import of a repository with code can infer its stack (the default). Empty repositories and scratch
-  // projects don't see the option. URL + token and Local imports have code unless the server says otherwise
-  // (STACK_INFER_NO_CODE).
-  const inferAvailable = importing && (gitMode === 'github_pat' || gitMode === 'local' || repoHasCode)
-  const inferDefaulted = useRef(draft !== null)
+  // FR-178, FR-641: a repository with code can infer its stack, one without gets a recommendation. Each is the preselected
+  // choice; Choose the stack stays chosen whatever the repository.
+  const hasCode = repositoryHasCode({ source, gitMode, repoHasCode })
   useEffect(() => {
-    if (key !== 'stack') {
-      return
+    const kind = getValues('stackKind')
+    const allowed = allowedStackKind(kind, hasCode)
+    if (key === 'stack' && kind !== allowed) {
+      setValue('stackKind', allowed)
     }
-    if (!inferAvailable) {
-      if (getValues('stackKind') === 'infer') {
-        setValue('stackKind', 'general')
-      }
-      return
-    }
-    if (!inferDefaulted.current) {
-      inferDefaulted.current = true
-      if (!getFieldState('stackKind').isDirty) {
-        setValue('stackKind', 'infer')
-      }
-    }
-  }, [key, inferAvailable, getValues, setValue, getFieldState])
+  }, [key, hasCode, getValues, setValue])
 
   // FR-118: an import pre-fills the Stack step from the repository's files (never blocking). Detection runs only while
   // the Stack step is shown, and a result is applied only while the stack is untouched since the last applied one, so
@@ -258,9 +236,9 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
     }
     const found = detectedAnything(detection.data)
     setStack(found ? selectionFromDetection(detection.data, emptyStackSelection) : emptyStackSelection)
-    // FR-178: Infer (or Choose manually) stays the choice; detection pre-fills the layers (FR-118). Without one,
-    // finding a stack switches to composing it.
-    if (values.stackKind === 'general' && found) {
+    // FR-178: Infer (or Choose manually) stays the choice; detection pre-fills the layers (FR-118). FR-641: a repository
+    // with a stack in it has code, so there is nothing to recommend; compose it instead.
+    if (values.stackKind === 'recommend' && found) {
       setValue('stackKind', 'compose', { shouldDirty: true })
     }
     setValue('stackDetection', detectionKey)
@@ -285,8 +263,8 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
     }
     const valid = await trigger(stepFields[key], { shouldFocus: true })
     if (valid) {
-      // FR-178: with Infer, the Deployment step happens on the Analysis page.
-      goTo(key === 'configuration' && getValues('stackKind') === 'infer' ? stepIndex('review') : step + 1)
+      // FR-178, FR-641: with Infer or Recommend, the Deployment step happens on the Analysis page.
+      goTo(key === 'configuration' && decidedOnAnalysis(getValues('stackKind')) ? stepIndex('review') : step + 1)
     }
   }
 
@@ -296,7 +274,7 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
       setStackSubStep(stackSubStep - 1)
       return
     }
-    goTo(key === 'review' && stackKind === 'infer' ? stepIndex('configuration') : step - 1)
+    goTo(key === 'review' && decidedOnAnalysis(stackKind) ? stepIndex('configuration') : step - 1)
   }
 
   /** The sub-step of the first stack field with a server error (create's VALIDATION on `stack.*`). */
@@ -318,7 +296,8 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
    * it, or stay and say what's left for Settings → Deployment.
    */
   const afterCreate = async (projectId: string, values: WizardValues) => {
-    const toProject = () => navigate({ to: '/build/$projectId', params: { projectId } })
+    // FR-641: a recommendation is agreed on the Analysis page, so the project opens there.
+    const toProject = () => navigate({ to: values.stackKind === 'recommend' ? '/build/$projectId/analysis' : '/build/$projectId', params: { projectId } })
     const chosen = wizardHosts(values).filter((h) => isHostChosen(values, h.slot))
     if (chosen.length === 0) {
       await toProject()
@@ -414,14 +393,7 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
         <ErrorSummary title="Check this step" errors={stepErrors} />
         {serverError && (
           <div className="mb-4">
-            {isApiError(serverError.error, 'PLATFORM_GIT_NOT_CONNECTED') ? (
-              <PlatformGitAlert
-                error={serverError.error}
-                platform={serverError.error.platform ?? 'vercel'}
-                message={serverError.message}
-                title="We couldn't create the build project"
-              />
-            ) : isApiError(serverError.error, 'GITHUB_APP_NOT_INSTALLED') ||
+            {isApiError(serverError.error, 'GITHUB_APP_NOT_INSTALLED') ||
               isApiError(serverError.error, 'GITHUB_NOT_CONNECTED') ? (
               <GitHubErrorAlert
                 error={serverError.error}
@@ -483,7 +455,7 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
             <WizardStackStep
               register={register}
               errors={errors}
-              inferAvailable={inferAvailable}
+              hasCode={hasCode}
               stackKind={stackKind}
               importing={importing}
               detection={detection}
@@ -531,14 +503,10 @@ export function NewProjectWizard({ initialSource }: { initialSource?: Source } =
                 onRetry={windows.retry}
               />
             ) : (
-              stackKind === 'infer' ? (
-                <p className="text-sm text-muted-foreground">
-                  The stack is inferred from the repository, so its hosts aren&apos;t known yet. Set up deployment on the
-                  Analysis page once the stack is approved, or later in Settings → Deployment.
-                </p>
-              ) : (
-                <WizardDeploymentStep register={register} errors={errors} values={{ gitMode, deploymentMode, vercelProjectMode, vercelConnectionId }} />
-              )
+              <p className="text-sm text-muted-foreground">
+                The stack isn&apos;t decided yet, so its hosts aren&apos;t known. Set up deployment on the Analysis page once
+                the stack is approved, or later in Settings → Deployment.
+              </p>
             ))}
 
           {key === 'review' && <ReviewSummary values={getValues()} llmOptions={llmOptions} onEdit={goTo} />}

@@ -1,7 +1,6 @@
 import { IDEA_REQUIRED_WITH_ITEMS, parsePicks } from '../trackers/tracker-picks'
 import { z } from 'zod'
 
-import { checkRootDirectory, checkVercelProjectName } from '../deployments/vercel-project-rules'
 import { checkNewVersion, DEFAULT_INITIAL_VERSION, normalizeVersion } from '../versions/semver'
 import { agentKeys, agentLabels, approvalModes } from './labels'
 import { llmProviderValues } from './llm-provider-labels'
@@ -155,6 +154,7 @@ export const wizardAgentModelFields = {
   codeGenerator: 'llmModelCodeGenerator',
   codeReview: 'llmModelCodeReview',
   stackAnalyst: 'llmModelStackAnalyst',
+  stackAdvisor: 'llmModelStackAdvisor',
 } as const satisfies Record<(typeof agentKeys)[number], string>
 
 /** FR-607: the wizard's per-agent provider fields ('' = Use project default). */
@@ -165,6 +165,7 @@ export const wizardAgentProviderFields = {
   codeGenerator: 'llmAgentProviderCodeGenerator',
   codeReview: 'llmAgentProviderCodeReview',
   stackAnalyst: 'llmAgentProviderStackAnalyst',
+  stackAdvisor: 'llmAgentProviderStackAdvisor',
 } as const satisfies Record<(typeof agentKeys)[number], string>
 
 /** FR-607: the agents' keys on the wire (`CreateProjectLlmRequest.agents`). */
@@ -175,6 +176,7 @@ export const wizardAgentWireKeys = {
   codeGenerator: 'code_generator',
   codeReview: 'code_review',
   stackAnalyst: 'stack_analyst',
+  stackAdvisor: 'stack_advisor',
 } as const satisfies Record<(typeof agentKeys)[number], string>
 
 const modelTooLong = `Model ids are at most ${String(limits.modelMax)} characters.`
@@ -229,11 +231,12 @@ export const wizardShape = z.object({
   /** FR-73 import with `local` (development only): the server path of the repository to import. */
   localSourcePath: str,
   /**
-   * FR-114 Stack step: "No stack (general)" or a composition from the five sub-steps (FR-129: presets are retired).
+   * FR-114, FR-641 Stack step: `recommend` (a repository without code: the Stack Advisor recommends the stack after create)
+   * or a composition from the five sub-steps (FR-129: presets are retired).
    * The composition is one option id per choice ('' = not chosen yet) and the layer paths (FR-119). FR-178: `infer`
-   * (an import with code) leaves the stack and hosts to the Analysis page.
+   * (a repository with code) infers it. Both leave the stack and hosts to the Analysis page.
    */
-  stackKind: z.enum(['general', 'compose', 'infer']),
+  stackKind: z.enum(['recommend', 'compose', 'infer']),
   stackFrontend: str,
   stackBackend: str,
   stackData: str,
@@ -247,14 +250,6 @@ export const wizardShape = z.object({
   stackBackendPath: str,
   /** FR-118: the identity of the import detection last applied to the stack fields ('' = none). */
   stackDetection: str,
-  /** FR-88 Deployment step (optional): skip, or Vercel with one of the caller's own connections. */
-  deploymentMode: z.enum(['none', 'vercel']),
-  vercelConnectionId: str,
-  /** Create a new Vercel project (name, root directory) or link an existing one (id or name). */
-  vercelProjectMode: z.enum(['create', 'link']),
-  vercelProjectName: str,
-  vercelRootDirectory: str,
-  vercelProjectId: str,
   /** §7 Deployment step of a composed stack: one set of flat fields per target and database (wizard-host-fields). */
   ...(Object.fromEntries(hostFieldNames.map((name) => [name, str])) as Record<HostFieldName, typeof str>),
   /** §4.28: the composition's `deploy.separateParts` (`database,frontend`). */
@@ -275,12 +270,14 @@ export const wizardShape = z.object({
   llmModelCodeGenerator: str,
   llmModelCodeReview: str,
   llmModelStackAnalyst: str,
+  llmModelStackAdvisor: str,
   llmAgentProviderIdeaRefinement: z.enum([...llmProviderValues, '']),
   llmAgentProviderSpecGenerator: z.enum([...llmProviderValues, '']),
   llmAgentProviderPlanGenerator: z.enum([...llmProviderValues, '']),
   llmAgentProviderCodeGenerator: z.enum([...llmProviderValues, '']),
   llmAgentProviderCodeReview: z.enum([...llmProviderValues, '']),
   llmAgentProviderStackAnalyst: z.enum([...llmProviderValues, '']),
+  llmAgentProviderStackAdvisor: z.enum([...llmProviderValues, '']),
 })
 
 /** One loose object plus one refinement, so every field is checked together (per-step checks use RHF `trigger`). */
@@ -375,16 +372,6 @@ export const wizardSchema = wizardShape.superRefine((v, ctx) => {
   for (const [field, message] of hostChecks(v)) {
     addCheck(ctx, field, message)
   }
-  // FR-88: without a stack, the server decides whether a Local project can deploy (VALIDATION unless it runs the Fake provider).
-  if (v.stackKind === 'general' && v.deploymentMode === 'vercel') {
-    addCheck(ctx, 'vercelConnectionId', v.vercelConnectionId ? null : 'Pick one of your Vercel connections, or skip deployment.')
-    if (v.vercelProjectMode === 'create') {
-      addCheck(ctx, 'vercelProjectName', checkVercelProjectName(v.vercelProjectName))
-      addCheck(ctx, 'vercelRootDirectory', checkRootDirectory(v.vercelRootDirectory))
-    } else {
-      addCheck(ctx, 'vercelProjectId', v.vercelProjectId.trim() ? null : 'Enter the Vercel project id (prj_…) or name.')
-    }
-  }
   // FR-159: the AI model section.
   addCheck(ctx, 'llmProvider', v.llmProvider ? null : 'Choose an AI provider you can use, or add a connection for one.')
   const model = v.llmDefaultModel.trim()
@@ -432,7 +419,7 @@ export const wizardDefaults: WizardValues = {
   releasedVersion: '',
   developmentVersion: DEFAULT_INITIAL_VERSION,
   localSourcePath: '',
-  stackKind: 'general',
+  stackKind: 'recommend',
   stackFrontend: '',
   stackBackend: '',
   stackData: '',
@@ -445,12 +432,6 @@ export const wizardDefaults: WizardValues = {
   stackFrontendPath: 'frontend',
   stackBackendPath: 'backend',
   stackDetection: '',
-  deploymentMode: 'none',
-  vercelConnectionId: '',
-  vercelProjectMode: 'create',
-  vercelProjectName: '',
-  vercelRootDirectory: '',
-  vercelProjectId: '',
   ...hostFieldDefaults,
   stackSeparateParts: '',
   hostWindows: '',
@@ -465,12 +446,14 @@ export const wizardDefaults: WizardValues = {
   llmModelCodeGenerator: '',
   llmModelCodeReview: '',
   llmModelStackAnalyst: '',
+  llmModelStackAdvisor: '',
   llmAgentProviderIdeaRefinement: '',
   llmAgentProviderSpecGenerator: '',
   llmAgentProviderPlanGenerator: '',
   llmAgentProviderCodeGenerator: '',
   llmAgentProviderCodeReview: '',
   llmAgentProviderStackAnalyst: '',
+  llmAgentProviderStackAdvisor: '',
 }
 
 // ---- Settings → General (FR-7) ---------------------------------------------------------------------------------

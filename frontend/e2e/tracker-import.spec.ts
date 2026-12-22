@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { apiJson, buildAgentRuns, registerViaApi, waitForDraft } from './support/api.ts'
 import { AGENT_TIMEOUT } from './support/lifecycle.ts'
-import { browseFakeTracker, createLinearConnection, fakeItemCheckbox } from './support/tracker-inference.ts'
+import { approveProfileViaApi, browseFakeTracker, createLinearConnection, fakeItemCheckbox, waitForProfileDraft } from './support/tracker-inference.ts'
 
 /**
  * SPEC 0.5.0 §8 E2E "import items in the wizard, then see them as refinement inputs" (Fake LLM, Local Git, Fake tracker):
@@ -59,13 +59,16 @@ test('FR-169, FR-170, FR-171, FR-172: tracker items picked in the wizard become 
   await expect(page.getByRole('heading', { name: 'Step 6 of 8: Configuration' })).toBeVisible()
   await page.getByRole('radio', { name: /^Strict/ }).check()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Step 7 of 8: Deployment' })).toBeVisible()
-  await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
   await page.getByRole('button', { name: 'Create build project' }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
   const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
   expect(projectId).not.toBe('')
+
+  // FR-641: the new project waits on Analysis for its stack; agree the recommendation and go on to Refinement.
+  const recommended = await waitForProfileDraft(context, projectId)
+  await approveProfileViaApi(context, projectId, recommended.profile?.artifactId ?? '')
+  await apiJson(context, 'POST', `/api/projects/${projectId}/phase/advance`, {})
 
   // FR-170: the import job writes the locked `source_items` v1; Refinement's Source items panel lists the two items.
   await page.goto(`/build/${projectId}/refinement`)

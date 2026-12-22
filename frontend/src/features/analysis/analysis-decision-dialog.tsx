@@ -24,7 +24,7 @@ const copy: Record<ProfileDecision, { title: (v: string) => string; description:
   },
   reject: {
     title: (v) => `Reject stack profile ${v}?`,
-    description: 'It is marked rejected, and the Stack Analyst runs again with your feedback.',
+    description: 'It is marked rejected, and the {agent} runs again with your feedback.',
     submit: 'Reject',
     pending: 'Rejecting…',
   },
@@ -38,7 +38,7 @@ const copy: Record<ProfileDecision, { title: (v: string) => string; description:
 }
 
 /**
- * FR-181, FR-183: approve (optional comment), reject (feedback required: the Stack Analyst re-runs with it) or "Continue
+ * FR-181, FR-183: approve (optional comment), reject (feedback required: the agent re-runs with it) or "Continue
  * with No stack (general)" (approve with `generalist`). STACK_PROFILE_INCOMPLETE and STACK_INCOMPATIBLE show the
  * server's layers and rule reasons.
  */
@@ -46,6 +46,7 @@ export function AnalysisDecisionDialog({
   artifactId,
   version,
   action,
+  agent = 'Stack Analyst',
   fallbackFocusRef,
   onClose,
   onDecided,
@@ -53,6 +54,8 @@ export function AnalysisDecisionDialog({
   artifactId: string
   version: number
   action: ProfileDecision
+  /** The agent that wrote the profile and runs again after a rejection (FR-645). */
+  agent?: 'Stack Analyst' | 'Stack Advisor'
   fallbackFocusRef?: RefObject<HTMLElement | null>
   onClose: () => void
   onDecided: (action: ProfileDecision, artifact: Artifact) => void
@@ -71,7 +74,7 @@ export function AnalysisDecisionDialog({
     setServerError(null)
     const text = comment.trim()
     if (action === 'reject' && !text) {
-      setCommentError('Tell the Stack Analyst what to change.')
+      setCommentError(`Tell the ${agent} what to change.`)
       return
     }
     if (text.length > COMMENT_MAX) {
@@ -106,7 +109,7 @@ export function AnalysisDecisionDialog({
       open
       role={action === 'reject' ? 'alertdialog' : 'dialog'}
       title={c.title(label)}
-      description={c.description}
+      description={c.description.replace('{agent}', agent)}
       busy={decide.isPending}
       fallbackFocusRef={fallbackFocusRef}
       onClose={onClose}
@@ -134,8 +137,14 @@ export function AnalysisDecisionDialog({
         />
         <TextAreaField
           id={commentId}
-          label={action === 'reject' ? 'Feedback for the Stack Analyst' : 'Comment (optional)'}
-          hint={action === 'reject' ? 'Required. Say what it got wrong, for example "the backend is in api/, not server/".' : undefined}
+          label={action === 'reject' ? `Feedback for the ${agent}` : 'Comment (optional)'}
+          hint={
+            action !== 'reject'
+              ? undefined
+              : agent === 'Stack Advisor'
+                ? 'Required. Say what to change, for example "keep everything on one platform".'
+                : 'Required. Say what it got wrong, for example "the backend is in api/, not server/".'
+          }
           required={action === 'reject'}
           rows={4}
           value={comment}

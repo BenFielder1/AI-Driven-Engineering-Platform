@@ -93,9 +93,9 @@ export async function createComposedProjectInWizard(
   await expect(page.getByRole('heading', { name: 'Step 4 of 8: Version' })).toBeVisible()
   await next(page)
 
-  // FR-114: "No stack (general)" is the default; FR-129: there is no legacy preset choice any more.
+  // FR-641: Recommend a stack is the default; FR-129: there is no legacy preset choice any more.
   await expect(page.getByRole('heading', { name: 'Step 5 of 8: Stack' })).toBeVisible()
-  await expect(page.getByRole('radio', { name: /^No stack \(general\)/ })).toBeChecked()
+  await expect(page.getByRole('radio', { name: /^Recommend a stack/ })).toBeChecked()
   await expect(page.getByText(/Legacy presets/)).toHaveCount(0)
   await page.getByRole('radio', { name: /^Choose the stack/ }).check()
   await pickLayer(page, 'Frontend', COMPOSITION.frontend.name)

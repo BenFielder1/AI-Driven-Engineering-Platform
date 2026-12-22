@@ -94,6 +94,12 @@ export const versionHandlers = [
     }
 
     // FR-186: inference needs a released base commit with code; a stack alongside it is VALIDATION.
+    if (body?.stackSource === 'recommend') {
+      // FR-641: a recommendation is for a new project; a new version has code.
+      return problem(400, 'VALIDATION', 'One or more validation errors occurred.', {
+        errors: { stackSource: ["A new version can't ask for a recommendation."] },
+      })
+    }
     const inferring = body?.stackSource === 'infer'
     if (inferring && body.stack) {
       return problem(400, 'VALIDATION', 'One or more validation errors occurred.', {

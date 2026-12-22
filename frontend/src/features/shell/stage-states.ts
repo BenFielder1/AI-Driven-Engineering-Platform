@@ -48,7 +48,7 @@ export function stageStatuses(
   state: Pick<ProjectState, 'phase' | 'status' | 'pendingGates' | 'artifacts'>,
   { analysis = false }: { analysis?: boolean } = {},
 ): StageStatus[] {
-  // §4.27: Analysis is a stage only on a version that infers its stack. Elsewhere, in analysis every stage is upcoming.
+  // §4.27: Analysis is a stage only on a version whose stack is inferred or recommended. Elsewhere, in analysis every stage is upcoming.
   const stages: readonly Phase[] = analysis ? allPhases : phases
   const currentIndex = stages.indexOf(state.phase)
   const released = state.status === 'released'

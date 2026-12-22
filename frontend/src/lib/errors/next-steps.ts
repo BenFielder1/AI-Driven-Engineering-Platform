@@ -171,7 +171,7 @@ export const errorNextSteps = {
   UNCOVERED_SOURCE_ITEMS: "Cite them in a requirement, or approve the specification as it is.",
   // Stack inference
   STACK_INFER_NO_CODE: "Choose the stack yourself.",
-  STACK_PROFILE_INVALID: "Run the Stack Analyst again, or fill in the findings yourself.",
+  STACK_PROFILE_INVALID: "Run the agent again on the Analysis page, or fill in the profile yourself.",
   STACK_PROFILE_INCOMPLETE: "Answer the listed questions, then approve.",
 } as const satisfies Record<ErrorCode, string>;
 

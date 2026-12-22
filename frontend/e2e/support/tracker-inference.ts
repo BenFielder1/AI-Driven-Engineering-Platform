@@ -44,7 +44,16 @@ export async function createRailwayConnection(context: BrowserContext, label = '
  * FR-178: a Local import of the seeded repository at v0.2.0 that infers its stack (`stackSource: infer`), so version
  * 0.3.0 starts in `analysis`. `request` is the version's request (put the Fake Stack Analyst's markers in it).
  */
-export async function createInferProjectViaApi(context: BrowserContext, name: string, request: string) {
+export const createInferProjectViaApi = (context: BrowserContext, name: string, request: string) =>
+  createImportProjectViaApi(context, name, request, { stackSource: 'infer' })
+
+/** The same import; without a `stackSource` it has no stack (general), so version 0.3.0 starts in `refinement`. */
+export async function createImportProjectViaApi(
+  context: BrowserContext,
+  name: string,
+  request: string,
+  { stackSource }: { stackSource?: 'infer' } = {},
+) {
   return apiJson<{ id: string; name: string; slug: string }>(context, 'POST', '/api/projects', {
     name,
     idea: request,
@@ -53,7 +62,7 @@ export async function createInferProjectViaApi(context: BrowserContext, name: st
     maxFilesPerStep: 20,
     maxReviewCycles: 3,
     tokenBudget: null,
-    stackSource: 'infer',
+    ...(stackSource ? { stackSource } : {}),
     git: { mode: 'local', defaultBranch: 'main', localSourcePath: SEEDED_REPO },
     source: 'import',
     import: { releasedTag: 'v0.2.0', developmentVersion: '0.3.0' },
@@ -111,7 +120,7 @@ export interface AnalysisDto {
 export const analysisOf = (context: BrowserContext, projectId: string) =>
   apiJson<AnalysisDto>(context, 'GET', `/api/projects/${projectId}/analysis`)
 
-/** FR-180: waits until the Stack Analyst's draft profile is there (the Repository Analyst runs first); returns the analysis. */
+/** FR-180: waits until the Stack Analyst's (after the Repository Analyst) or the Stack Advisor's draft profile is there; returns the analysis. */
 export async function waitForProfileDraft(context: BrowserContext, projectId: string, timeout = 3 * AGENT_TIMEOUT): Promise<AnalysisDto> {
   let analysis: AnalysisDto | null = null
   await expect

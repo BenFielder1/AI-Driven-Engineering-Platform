@@ -1,5 +1,6 @@
 import { wizardDefaults, wizardShape, type WizardValues } from './schemas'
 import { hostSecretFields } from './wizard-host-fields'
+import { allowedStackKind, repositoryHasCode } from './wizard-stack'
 
 /**
  * FR-159, SPEC §7 UI rules: "Add a connection" opens Connections in the same tab and the wizard comes back with its
@@ -60,6 +61,9 @@ export function clearWizardDraft(): void {
   }
 }
 
+/** FR-641: "No stack (general)" is gone; a draft saved with it gets the default choice instead of being dropped. */
+const withoutGeneral = (stored: object): object => ('stackKind' in stored && stored.stackKind === 'general' ? { ...stored, stackKind: 'recommend' } : stored)
+
 /** The saved wizard, or `null` when there is none or it doesn't parse. Doesn't remove it. */
 export function readWizardDraft(): WizardDraft | null {
   const raw = read()
@@ -69,9 +73,13 @@ export function readWizardDraft(): WizardDraft | null {
   try {
     const parsed = JSON.parse(raw) as { values?: unknown; step?: unknown }
     const stored = typeof parsed.values === 'object' && parsed.values !== null ? parsed.values : {}
-    const values = wizardShape.safeParse({ ...wizardDefaults, ...stored })
+    const values = wizardShape.safeParse({ ...wizardDefaults, ...withoutGeneral(stored) })
     const step = typeof parsed.step === 'number' && Number.isInteger(parsed.step) && parsed.step >= 0 ? parsed.step : 0
-    return values.success ? { values: withoutSecrets(values.data), step } : null
+    if (!values.success) {
+      return null
+    }
+    const v = withoutSecrets(values.data)
+    return { values: { ...v, stackKind: allowedStackKind(v.stackKind, repositoryHasCode(v)) }, step }
   } catch {
     return null
   }

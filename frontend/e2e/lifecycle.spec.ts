@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { addMember, apiJson, registerViaApi } from './support/api.ts'
+import { createLocalProject } from './support/lifecycle.ts'
 
 /**
  * NFR-TEST, M8: the full lifecycle in a real browser with the Fake LLM provider and the Local Git provider —
@@ -94,21 +95,20 @@ test('NFR-TEST, FR-5–FR-66: an idea becomes a tagged release, a new version st
   await expect(page.getByLabel('Initial version')).toHaveValue('0.1.0')
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Step 5 of 8: Stack' })).toBeVisible()
-  await expect(page.getByRole('radio', { name: /^No stack \(general\)/ })).toBeChecked()
+  // FR-641: a new project defaults to Recommend a stack, whose Deployment step is on the Analysis page.
+  await expect(page.getByRole('radio', { name: /^Recommend a stack/ })).toBeChecked()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Step 6 of 8: Configuration' })).toBeVisible()
   await page.getByRole('radio', { name: /^Strict/ }).check()
   await page.getByRole('button', { name: 'Next' }).click()
-  // FR-88: the optional Deployment step (a Local repository can't deploy, so there is nothing to choose).
-  await expect(page.getByRole('heading', { name: 'Step 7 of 8: Deployment' })).toBeVisible()
-  await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Configuration' }).getByText('Strict')).toBeVisible()
-  await page.getByRole('button', { name: 'Create build project' }).click()
 
+  // This journey is the generalist's, which the wizard no longer offers (FR-641): the API still creates a project with no
+  // stack. The wizard's own create and the recommendation are in recommend.spec.ts.
+  const { id: projectId } = await createLocalProject(page.context(), { name: projectName })
+  await page.goto(`/build/${projectId}`)
   await expect(page.getByRole('heading', { level: 1, name: projectName })).toBeVisible()
-  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
-  expect(projectId).not.toBe('')
   await expect(currentPhase(page)).toContainText('Refinement')
 
   // FR-46 watcher: a second user in their own browser context, added as a Viewer.

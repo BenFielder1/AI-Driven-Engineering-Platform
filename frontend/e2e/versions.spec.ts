@@ -6,6 +6,7 @@ import {
   advanceFromHeader,
   approveInPlace,
   approveStageGate,
+  createLocalProject,
   createVercelConnection,
   currentPhase,
   drivePlanningToPreRelease,
@@ -19,7 +20,7 @@ import {
 
 /**
  * NFR-TEST2 (SPEC §8 "two-version flow", §1 success criteria) with Fake LLM + Local Git + Fake deployments:
- * create 0.1.0 from scratch in the wizard with Vercel (Fake) deployment (FR-66, FR-88) → lifecycle → release tagged
+ * create 0.1.0 from scratch through the API with Vercel (Fake) deployment (FR-66, FR-88) → lifecycle → release tagged
  * v0.1.0 with a READY production deployment, "live on Vercel" (FR-64, FR-91) → Start new version 0.2.0 (FR-60) →
  * Repository Analyst summary on Refinement (FR-70) → every stage page approved in place (FR-55) with the iteration
  * spec's "Changes in this version" filter (§4.13) → execution → review cycles → rollback to a 0.2.0 checkpoint before
@@ -35,39 +36,17 @@ test('NFR-TEST2, FR-55–FR-66, FR-90, FR-91: 0.1.0 is released live on Vercel, 
   const context = page.context()
   const projectName = `E2E Two versions ${String(Date.now())}`
   await registerViaApi(context, 'versions', 'Versions Owner')
-  await createVercelConnection(context, 'Fake Vercel')
+  const vercelConnectionId = await createVercelConnection(context, 'Fake Vercel')
 
-  // FR-5/FR-66/FR-88: the eight-step wizard, from scratch, Local, 0.1.0, no stack (general), strict, Vercel (Fake) deployment.
-  await page.goto('/build/new')
-  await expect(page.getByRole('heading', { name: 'Step 1 of 8: Source' })).toBeVisible()
-  await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByLabel('Project name').fill(projectName)
-  await page.getByLabel('Your idea').fill('A ticket tracker API for small support teams: create, assign and close tickets.')
-  await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('heading', { name: 'Step 3 of 8: Repository' })).toBeVisible()
-  await page.getByRole('radio', { name: /^Local repository/ }).check()
-  await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByLabel('Initial version')).toHaveValue('0.1.0')
-  await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('radio', { name: /^No stack \(general\)/ })).toBeChecked()
-  await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('radio', { name: /^Strict/ }).check()
-  await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('heading', { name: 'Step 7 of 8: Deployment' })).toBeVisible()
-  await page.getByRole('radio', { name: /^Vercel/ }).check()
-  await expect(page.getByText('Vercel deploys from GitHub')).toBeVisible()
-  const connectionSelect = page.getByLabel('Vercel connection')
-  await expect(connectionSelect.locator('option')).toHaveCount(2)
-  await connectionSelect.selectOption({ index: 1 })
-  await expect(page.getByRole('radio', { name: /^Create a new Vercel project/ })).toBeChecked()
-  await expect(page.getByLabel('Vercel project name')).not.toHaveValue('')
-  await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Deployment' }).getByText('Vercel', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Create build project' }).click()
+  // FR-66, FR-88: from scratch, Local, 0.1.0, strict, no stack (general) with a Vercel (Fake) deployment. Through the API:
+  // the wizard no longer offers No stack (FR-641); its steps are in lifecycle.spec.ts and recommend.spec.ts.
+  const { id: projectId } = await createLocalProject(context, {
+    name: projectName,
+    idea: 'A ticket tracker API for small support teams: create, assign and close tickets.',
+    vercelConnectionId,
+  })
+  await page.goto(`/build/${projectId}`)
   await expect(page.getByRole('heading', { level: 1, name: projectName })).toBeVisible()
-  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
-  expect(projectId).not.toBe('')
   const created = await apiJson<{ deploymentsEnabled: boolean; developmentVersion: string; releasedVersion: string | null }>(
     context,
     'GET',

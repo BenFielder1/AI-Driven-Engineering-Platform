@@ -10,7 +10,7 @@ export const phases = ['refinement', 'specification', 'planning', 'execution', '
 /** A stage page of the lifecycle (FR-54); Analysis (FR-182) has its own page and shows only for versions that infer their stack. */
 export type StagePhase = (typeof phases)[number]
 
-/** SPEC §4.27: every phase in order. `analysis` comes first, and only versions that infer their stack enter it. */
+/** SPEC §4.27: every phase in order. `analysis` comes first, and only versions whose stack is inferred or recommended enter it. */
 export const allPhases = ['analysis', ...phases] as const satisfies readonly Schemas['Phase'][]
 
 /** The position of `phase` in {@link allPhases}, for ordering comparisons (analysis before refinement). */
@@ -293,8 +293,8 @@ export const pullRequestFileStatusLabels: Record<Schemas['PullRequestFileStatus'
 
 export { llmProviderLabels, llmProviderValues } from './llm-provider-labels'
 
-export const agentKeys = ['ideaRefinement', 'specGenerator', 'planGenerator', 'codeGenerator', 'codeReview', 'stackAnalyst'] as const satisfies
-  readonly (keyof Schemas['AgentModelsDto'])[]
+/** FR-607: the agents with a model of their own (`stackAdvisor`, FR-642, came after `modelsByAgent`). */
+export const agentKeys = ['ideaRefinement', 'specGenerator', 'planGenerator', 'codeGenerator', 'codeReview', 'stackAnalyst', 'stackAdvisor'] as const
 
 export const agentLabels: Record<(typeof agentKeys)[number], string> = {
   ideaRefinement: 'Idea refinement',
@@ -302,8 +302,8 @@ export const agentLabels: Record<(typeof agentKeys)[number], string> = {
   planGenerator: 'Plan generator',
   codeGenerator: 'Code generator',
   codeReview: 'Code review',
-  // FR-180: the Stack Analyst's own model (D-V5-7).
   stackAnalyst: 'Stack analyst',
+  stackAdvisor: 'Stack advisor',
 }
 
 export const channelTypes = ['email', 'slack', 'teams', 'webhook'] as const satisfies
@@ -431,14 +431,10 @@ export function formatRelativeTime(iso: string, now: number = Date.now()): strin
   return 'just now'
 }
 
-/** FR-23: the five agents (the contract's `AgentKind`). */
+/** FR-23: the agents the run filters offer (the contract's `AgentKind`). */
 export const agentKinds = [
-  'idea_refinement',
-  'spec_generator',
-  'plan_generator',
-  'code_generator',
-  'code_review',
-  'repository_analyst',
+  'idea_refinement', 'spec_generator', 'plan_generator', 'code_generator', 'code_review',
+  'repository_analyst', 'stack_analyst', 'stack_advisor',
 ] as const satisfies readonly Schemas['AgentKind'][]
 
 export const agentKindLabels: Record<Schemas['AgentKind'], string> = {
@@ -449,6 +445,7 @@ export const agentKindLabels: Record<Schemas['AgentKind'], string> = {
   code_review: 'Code review',
   repository_analyst: 'Repository Analyst',
   stack_analyst: 'Stack Analyst',
+  stack_advisor: 'Stack Advisor',
   // FR-256: plans fix steps from a failed build check (0.6.1 part 2).
   build_fix: 'Build fix',
 }

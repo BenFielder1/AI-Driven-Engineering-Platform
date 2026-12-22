@@ -13,6 +13,7 @@ import { errorMessage } from '../../lib/errors'
 import { Link } from '../../lib/navigation'
 import { cn } from '../../lib/utils'
 import { llmProviderLabels } from '../projects/labels'
+import { AnalysisReturnNotice } from '../analysis/analysis-return-notice'
 import { hasWizardDraft } from '../projects/wizard-draft'
 import { RelativeTime } from '../projects/relative-time'
 import { credentialStatusLabels, maskedKey } from './connection-format'
@@ -346,6 +347,7 @@ export function ConnectionsPage({
         description="LLM providers, source control, deployment platforms, databases and issue trackers, connected to your account."
       />
       <WizardReturnNotice />
+      <AnalysisReturnNotice />
       <LlmProvidersSection />
       {/* FR-593: one card, with GitHub, GitLab and Bitbucket as its rows. */}
       <section aria-labelledby="source-control-title" className={cn(panelClass, 'flex flex-col')}>

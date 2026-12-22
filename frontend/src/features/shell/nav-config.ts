@@ -189,7 +189,7 @@ const LIFECYCLE: NavSection = {
 
 /**
  * FR-182: the Analysis page, first in Lifecycle, for a version with existing code (its codebase summary and, when the
- * version infers its stack, the stack profile).
+ * version's stack is inferred or recommended, the stack profile).
  */
 const ANALYSIS_ITEM: NavItem = {
   key: 'stage-analysis',
@@ -197,7 +197,7 @@ const ANALYSIS_ITEM: NavItem = {
   to: stageRoute.analysis,
   icon: ScanSearch,
   stage: 'analysis',
-  keywords: ['stack', 'codebase', 'summary', 'infer', 'profile'],
+  keywords: ['stack', 'codebase', 'summary', 'infer', 'recommend', 'profile'],
 }
 
 /** FR-91: the Deployments page, shown between Activity and Settings only when the project has a deployment target. */

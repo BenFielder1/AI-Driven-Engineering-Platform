@@ -24,7 +24,7 @@ export interface ShellNav {
   deploymentsEnabled: boolean
   /** FR-153: the project has a Supabase BaaS database, so the Migrations item shows (`hasSupabaseBaasDatabase`). */
   migrationsEnabled: boolean
-  /** FR-182: the current version has existing code, so the Analysis item shows. */
+  /** FR-182, FR-644: the current version has existing code or a recommended stack, so the Analysis item shows. */
   analysisEnabled: boolean
   /** Lifecycle stage states once /state has loaded. */
   stages: StageStatus[] | undefined
@@ -67,8 +67,8 @@ export function useShellNav(user: User): ShellNav {
     developmentVersion: projectId ? project.data?.developmentVersion : undefined,
     deploymentsEnabled: projectId ? project.data?.deploymentsEnabled === true : false,
     migrationsEnabled: supabase && hasSupabaseBaasDatabase(project.data?.stackPacks, settings.data?.databases),
-    analysisEnabled: projectId !== undefined && flags.hasCode,
-    stages: projectId && state.data ? stageStatuses(state.data, { analysis: flags.infers }) : undefined,
+    analysisEnabled: projectId !== undefined && flags.hasPage,
+    stages: projectId && state.data ? stageStatuses(state.data, { analysis: flags.hasStage }) : undefined,
     engineProjectId,
     engineProjectName: loadedEngine?.name,
     engineOfficialPack: loadedEngine?.pack != null,

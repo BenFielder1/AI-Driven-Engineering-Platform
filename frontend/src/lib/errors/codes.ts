@@ -267,7 +267,7 @@ export const errorMessages = {
   // Stack inference (FR-178–FR-183, §6). STACK_PROFILE_INCOMPLETE's `{layers}` is completed by errorMessage() from the
   // ProblemDetails `details` (stackProfileIncompleteMessage).
   STACK_INFER_NO_CODE: "This repository has no code to analyse. Choose a stack instead.",
-  STACK_PROFILE_INVALID: "The Stack Analyst couldn't produce valid findings. Retry, or fill them in yourself.",
+  STACK_PROFILE_INVALID: "The agent couldn't produce a valid stack profile. Run it again, or fill it in yourself.",
   STACK_PROFILE_INCOMPLETE: "Answer these before approving: {layers}.",
 } as const satisfies Record<string, string>;
 

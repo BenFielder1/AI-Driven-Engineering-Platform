@@ -3,7 +3,7 @@ import type { Phase } from '../shell/nav-config'
 import { fallbackSdlcStages, type SdlcStage } from './sdlc-stages'
 
 /**
- * The stage before / after `stage`, or null at either end. `analysis`: the version infers its stack, so Analysis
+ * The stage before / after `stage`, or null at either end. `analysis`: the version's stack is inferred or recommended, so Analysis
  * (FR-182) is a stage; otherwise it isn't one, and the first other stage comes after it. `stages`: the order, from
  * the SDLC definition (FR-308); the hard-coded fallback list when absent.
  */

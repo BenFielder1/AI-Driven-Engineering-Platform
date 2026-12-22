@@ -410,6 +410,8 @@ export const projectsDb = {
   requests: [] as RecordedRequest[],
   /** FR-178 test knob: `false` makes `stackSource: infer` answer STACK_INFER_NO_CODE. */
   inferHasCode: true as boolean,
+  /** FR-641 test knob: a new project's picked repository already has code. */
+  scratchHasCode: false as boolean,
 }
 
 export function resetProjectsDb() {
@@ -418,6 +420,7 @@ export function resetProjectsDb() {
   projectsDb.gitTestResult = { ok: true, reachable: true, writable: true, defaultBranchExists: true, reason: null }
   projectsDb.requests = []
   projectsDb.inferHasCode = true
+  projectsDb.scratchHasCode = false
 }
 
 export const emptyState = (): StoredProject['state'] => ({

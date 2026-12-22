@@ -13,7 +13,7 @@ import {
   openStage,
   waitForPhase,
 } from './support/lifecycle.ts'
-import { createRailwayConnection, deploymentGroups } from './support/tracker-inference.ts'
+import { createImportProjectViaApi, createRailwayConnection, deploymentGroups } from './support/tracker-inference.ts'
 
 /**
  * NFR-TEST2 (SPEC §8 "E2E imports a Local 'existing' repo") on the E2E deployment (Fake LLM, Local Git, seeded
@@ -51,20 +51,14 @@ async function wizardToVersion(page: Page, name: string, request: string, releas
   await expect(page.getByRole('heading', { name: 'Step 4 of 8: Version' })).toBeVisible()
 }
 
-/**
- * Version → Stack → Configuration → Deployment → Review & create. FR-178: an import preselects Infer; these tests choose
- * No stack (general) explicitly, so the version starts in Refinement as they expect.
- */
+/** Version → Stack → Configuration → Review & create. FR-178: an import preselects Infer, which skips Deployment. */
 async function wizardToReview(page: Page) {
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Step 5 of 8: Stack' })).toBeVisible()
   await expect(page.getByRole('radio', { name: /^Infer from the repository/ })).toBeChecked()
-  await page.getByRole('radio', { name: /^No stack \(general\)/ }).check()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Step 6 of 8: Configuration' })).toBeVisible()
   await page.getByRole('radio', { name: /^Strict/ }).check()
-  await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('heading', { name: 'Step 7 of 8: Deployment' })).toBeVisible()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'Step 8 of 8: Review & create' })).toBeVisible()
 }
@@ -120,10 +114,11 @@ test('NFR-TEST2, FR-70–FR-73, §4.13: a Local repo is imported at v0.2.0 and 0
   await expect(page.getByLabel('Version to develop')).toHaveValue('0.3.0')
   await wizardToReview(page)
   await expect(page.getByRole('region', { name: 'Source' }).getByText('Import an existing repository')).toBeVisible()
-  await page.getByRole('button', { name: 'Create build project' }).click()
+  // The version starts in Refinement only without a stack to agree, which the wizard no longer offers (FR-641): the same
+  // import through the API. The wizard's create with Infer is the last test here.
+  const { id: projectId } = await createImportProjectViaApi(context, projectName, request)
+  await page.goto(`/build/${projectId}`)
   await expect(page.getByRole('heading', { level: 1, name: projectName })).toBeVisible()
-  const projectId = /\/build\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
-  expect(projectId).not.toBe('')
   await expect(headerBadges(page, projectName)).toContainText('Released 0.2.0')
   await expect(headerBadges(page, projectName)).toContainText('In development 0.3.0')
   await expect(currentPhase(page)).toContainText('Refinement')

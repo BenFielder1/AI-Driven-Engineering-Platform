@@ -45,8 +45,6 @@ async function finish(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Next' }))
   await screen.findByRole('heading', { level: 2, name: /Step 6 of 8/ })
   await user.click(screen.getByRole('button', { name: 'Next' }))
-  await screen.findByRole('heading', { level: 2, name: /Step 7 of 8: Deployment/ })
-  await user.click(screen.getByRole('button', { name: 'Next' }))
   await screen.findByRole('heading', { level: 2, name: /Step 8 of 8/ })
 }
 

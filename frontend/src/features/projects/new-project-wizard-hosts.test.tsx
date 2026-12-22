@@ -224,7 +224,7 @@ describe('Wizard → Deployment step of a composed stack (§7, FR-115, FR-144, F
     ]
     const stack = { stackKind: 'compose', hostWindows: JSON.stringify(windows) }
     expect(wizardHosts(stack).map((h) => h.title)).toEqual(['Frontend on GitHub Pages', 'Database on Railway Postgres'])
-    expect(wizardHosts({ ...stack, stackKind: 'general' })).toEqual([])
+    expect(wizardHosts({ ...stack, stackKind: 'recommend' })).toEqual([])
     expect(hostChecks({ ...wizardDefaults, ...stack, hostDbProductionMode: 'create', hostDbProductionConnectionId: 'c1' })).toEqual([])
   })
 

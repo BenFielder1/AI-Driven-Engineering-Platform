@@ -61,7 +61,8 @@ describe('New project wizard (FR-5, FR-73)', () => {
       '4. Version',
       '5. Stack',
       '6. Configuration',
-      '7. Deployment',
+      // FR-641: Recommend, the default, sets deployment up after the stack is agreed.
+      '7. Deployment (on the Analysis page)',
       '8. Review & create',
     ])
     expect(screen.getByRole('radio', { name: 'Import an existing repository' })).not.toBeChecked()
@@ -166,8 +167,6 @@ describe('New project wizard (FR-5, FR-73)', () => {
     await next(user)
     await stepHeading(/Step 6 of 8: Configuration/)
     await next(user)
-    await stepHeading(/Step 7 of 8: Deployment/)
-    await next(user)
     await stepHeading(/Step 8 of 8: Review & create/)
     // FR-177: the Review step shows the project's commit credit setting.
     expect(within(screen.getByRole('region', { name: 'Repository' })).getByText('Credit people on commits').nextElementSibling).toHaveTextContent('On')
@@ -192,7 +191,7 @@ describe('New project wizard (FR-5, FR-73)', () => {
     expect(screen.getByRole('heading', { level: 2, name: /Step 2 of 8/ })).toHaveFocus()
   })
 
-  it('FR-5: review shows a summary without the token, and Create navigates to the new project', async () => {
+  it('FR-5: review shows a summary without the token, and Create navigates to the new project (FR-641: its Analysis page)', async () => {
     const { user, router } = await startWizard()
     await fillIdea(user)
     await user.type(screen.getByLabelText('Repository URL'), 'https://github.com/acme/inventory')
@@ -208,8 +207,6 @@ describe('New project wizard (FR-5, FR-73)', () => {
     await user.click(screen.getByRole('radio', { name: 'Strict' }))
     await user.type(screen.getByLabelText('Token budget (optional)'), '50000')
     await next(user)
-    await stepHeading(/Step 7 of 8: Deployment/)
-    await next(user)
 
     const git = await screen.findByRole('region', { name: 'Repository' })
     expect(within(git).getByText('https://github.com/acme/inventory')).toBeInTheDocument()
@@ -224,7 +221,7 @@ describe('New project wizard (FR-5, FR-73)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Inventory tracker' })).toBeInTheDocument()
     const created = projectsDb.projects[0]
-    expect(router.state.location.pathname).toBe(`/build/${created?.id ?? ''}`)
+    expect(router.state.location.pathname).toBe(`/build/${created?.id ?? ''}/analysis`)
     const body = projectsDb.requests.find((r) => r.method === 'POST')?.body as Schemas['CreateProjectRequest']
     expect(body).toEqual({
       name: 'Inventory tracker',
@@ -237,6 +234,8 @@ describe('New project wizard (FR-5, FR-73)', () => {
       tokenBudget: 50000,
       source: 'scratch',
       initialVersion: '0.1.0',
+      // FR-641 (amends FR-114): Recommend a stack is a new project's default; it was No stack (general).
+      stackSource: 'recommend',
       git: { mode: 'github_pat', repoUrl: 'https://github.com/acme/inventory', defaultBranch: 'main', token: TOKEN },
       // FR-159: no connections and no system keys, so the first usable provider (keyless Ollama) is preselected.
       llm: { provider: 'ollama', defaultModel: 'qwen2.5-coder' },
@@ -255,8 +254,6 @@ describe('New project wizard (FR-5, FR-73)', () => {
     await next(user)
     await stepHeading(/Step 3 of 8/)
     await localToConfiguration(user)
-    await next(user)
-    await stepHeading(/Step 7 of 8: Deployment/)
     await next(user)
     await user.click(await screen.findByRole('button', { name: 'Create build project' }))
 

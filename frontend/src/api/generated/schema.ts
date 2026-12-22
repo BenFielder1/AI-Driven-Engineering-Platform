@@ -3211,7 +3211,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run the Stack Analyst again (Contributor or Owner, FR-180 Retry or re-run): queues it on the version's base commit; the new stack_profile draft arrives with the run. 409 WRONG_PHASE, BUDGET_EXCEEDED, INVALID_STATE. */
+        /** Run the Stack Analyst again (Contributor or Owner, FR-180 Retry or re-run): queues it on the version's base commit; the new stack_profile draft arrives with the run. FR-645: for a version whose stackSource is recommend it asks the Stack Advisor again (Owner only). The body is optional; mode, when sent, must be the version's. 409 WRONG_PHASE, BUDGET_EXCEEDED, INVALID_STATE. */
         post: operations["RunStackAnalysis"];
         delete?: never;
         options?: never;
@@ -4741,7 +4741,7 @@ export interface components {
          * @description The cognitive agents (§1, FR-23), plus the Repository Analyst (FR-70) and the Stack Analyst (FR-180).
          * @enum {unknown}
          */
-        AgentKind: "idea_refinement" | "spec_generator" | "plan_generator" | "code_generator" | "code_review" | "repository_analyst" | "stack_analyst" | "build_fix";
+        AgentKind: "idea_refinement" | "spec_generator" | "plan_generator" | "code_generator" | "code_review" | "repository_analyst" | "stack_analyst" | "build_fix" | "stack_advisor";
         /** @description FR-607 (1.1.0): an agent's own provider and model (§4.132 rule 1). */
         AgentLlmChoiceDto: {
             provider: components["schemas"]["LlmProvider"];
@@ -4808,6 +4808,8 @@ export interface components {
          *         agent findings), selection (the profile as a POST /api/stack/options body, for the editor's option states and
          *         the Hosts section; FR-184), composition (pinned once approved), previousComposition (FR-186: the base
          *         version's, as the comparison) and deployment (FR-184: whether deployment setup can be offered).
+         *     * stackSource recommend (FR-645): the same members (run is the Stack Advisor's), and
+         *         recommendation.
          */
         AnalysisDto: {
             /** Format: uuid */
@@ -4830,6 +4832,7 @@ export interface components {
             composition: null | components["schemas"]["StackCompositionDto"];
             previousComposition: null | components["schemas"]["StackCompositionDto"];
             deployment: components["schemas"]["AnalysisDeploymentDto"];
+            recommendation?: null | components["schemas"]["StackAdviceDto"];
         };
         /** @description A personal API token as listed (never includes the token or its hash). */
         ApiTokenDto: {
@@ -6130,7 +6133,7 @@ export interface components {
             modelsByAgent?: null | components["schemas"]["AgentModelsDto"];
             /**
              * @description FR-607: an agent's own provider and model, by agent key (`idea_refinement`, `spec_generator`,
-             *         `plan_generator`, `code_generator`, `code_review`, `stack_analyst`); `null` or omitted uses the
+             *         `plan_generator`, `code_generator`, `code_review`, `stack_analyst`, `stack_advisor`); `null` or omitted uses the
              *         project default. `build_fix` follows `code_review`.
              */
             agents?: null | {
@@ -10874,7 +10877,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             releasedAt: null | string;
-            /** @description FR-178, FR-186: `infer` when the version's stack comes from a stack_profile approved in `analysis` (the lifecycle tracker then shows Analysis), else `manual`. */
+            /** @description FR-178, FR-186: `infer` when the version's stack comes from a stack_profile approved in `analysis` (the lifecycle tracker then shows Analysis); FR-641: `recommend` when it comes from the Stack Advisor's recommendation, also in `analysis`; else `manual`. */
             stackSource?: components["schemas"]["StackSource"];
         };
         /**
@@ -11085,6 +11088,14 @@ export interface components {
          */
         RunControl: "engine" | "host";
         /**
+         * @description FR-645: `POST /api/projects/:id/analysis/run`'s optional body. `mode` is `infer` (the Stack Analyst) or
+         *     `recommend` (the Stack Advisor); omitted: the version's own (`stackSource`). It must be the version's:
+         *     another one is 409 `WRONG_PHASE`.
+         */
+        RunStackAnalysisRequest: {
+            mode?: null | components["schemas"]["StackSource"];
+        };
+        /**
          * @description FR-497: set the binding. Anthropic and OpenAI need one of your connections for that provider
          *         (`credentialId`); Ollama and Fake take none.
          */
@@ -11220,6 +11231,59 @@ export interface components {
             /** Format: date-time */
             checkedAt: string;
         };
+        StackAdviceAlternativeDto: {
+            option: string;
+            label: string;
+            reason: string;
+        };
+        /**
+         * @description FR-644 (1.1.0): the Stack Advisor's recommendation in the latest `stack_profile`, against the profile's layers and the
+         *     Owners' connections as they are now (so a connection added since shows). `fits` false: nothing in the catalog fits the
+         *     brief; offer choosing the stack (edit the profile). `uncovered`: parts of the brief no option covers.
+         *     `differentStack`: how a different stack would avoid a new connection, only while one is missing.
+         *     `missingConnections`: a warning, never a block.
+         */
+        StackAdviceDto: {
+            fits: boolean;
+            summary: string;
+            layers: components["schemas"]["StackAdviceLayerDto"][];
+            uncovered: components["schemas"]["StackAdviceGapDto"][];
+            differentStack: null | string;
+            missingConnections: components["schemas"]["StackAdviceProviderDto"][];
+        };
+        StackAdviceGapDto: {
+            part: string;
+            note: string;
+        };
+        /**
+         * @description One layer, in order: `frontend`, `backend`, `data`, `vcs`, `frontendHost`, `backendHost`,
+         *     `databaseHost`. `option`/`label`: the profile's choice now (`none` for None, `null` while undecided);
+         *     `recommendedOption`/`recommendedLabel`: what was recommended (`null` for `vcs`, the repository's host, and
+         *     when nothing fits); `changed`: a person chose another option. `reason` is about `option` (`null` when it
+         *     wasn't the advisor's or an alternative). `provider`: what the choice connects to (`null` with `not_needed`).
+         */
+        StackAdviceLayerDto: {
+            layer: string;
+            layerLabel: string;
+            option: null | string;
+            label: null | string;
+            recommendedOption: null | string;
+            recommendedLabel: null | string;
+            changed: boolean;
+            reason: null | string;
+            alternatives: components["schemas"]["StackAdviceAlternativeDto"][];
+            connection: components["schemas"]["StackConnectionState"];
+            provider: null | components["schemas"]["StackAdviceProviderDto"];
+        };
+        /**
+         * @description A provider to connect: `provider` is its wire name (`vercel`, `supabase`, `github` …), `kind`
+         *         `platform` (Settings → Platforms) or `git`.
+         */
+        StackAdviceProviderDto: {
+            provider: string;
+            label: string;
+            kind: string;
+        };
         /** @description `POST /api/projects/:id/analysis/run`: the queued Stack Analyst job. */
         StackAnalysisQueuedDto: {
             /** Format: uuid */
@@ -11348,6 +11412,12 @@ export interface components {
             /** @description `same-origin`, `proxy` or `cross-origin`. */
             originModel?: null | string;
         };
+        /**
+         * @description §4.138 rule 3: a layer's connection. Wire values: `connected`, `needs_connection`, `not_needed`
+         *                 (no platform, or one that needs none, e.g. an external database).
+         * @enum {unknown}
+         */
+        StackConnectionState: "connected" | "needs_connection" | "not_needed";
         StackDataDto: {
             pack: string;
             mode: null | string;
@@ -11606,7 +11676,7 @@ export interface components {
             statement: string;
         };
         /** @enum {unknown} */
-        StackSource: "manual" | "infer" | null;
+        StackSource: "manual" | "infer" | "recommend" | null;
         StackVcsDto: {
             pack: string;
             /** Format: uuid */
@@ -17554,7 +17624,7 @@ export interface operations {
         parameters: {
             query?: {
                 projectId?: string;
-                agent?: "idea_refinement" | "spec_generator" | "plan_generator" | "code_generator" | "code_review" | "repository_analyst" | "stack_analyst" | "build_fix";
+                agent?: "idea_refinement" | "spec_generator" | "plan_generator" | "code_generator" | "code_review" | "repository_analyst" | "stack_analyst" | "build_fix" | "stack_advisor";
                 status?: "queued" | "running" | "succeeded" | "failed" | "cancelled";
                 provider?: "anthropic" | "openai" | "ollama" | "fake" | "gemini" | "xai" | "mistral" | "openrouter";
                 model?: string;
@@ -26989,7 +27059,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["RunStackAnalysisRequest"];
+            };
+        };
         responses: {
             /** @description Accepted */
             202: {
@@ -26998,6 +27072,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StackAnalysisQueuedDto"];
+                };
+            };
+            /** @description VALIDATION: mode isn't infer or recommend. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */
@@ -27009,7 +27092,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description FORBIDDEN: Viewers can't run agents. */
+            /** @description FORBIDDEN: Viewers can't run agents; only an Owner asks for a recommendation. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -27027,7 +27110,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description WRONG_PHASE (not in analysis, or the version doesn't infer its stack), BUDGET_EXCEEDED (token budget used up), INVALID_STATE (the Stack Analyst is queued or running), CONFLICT (a concurrent start), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE. */
+            /** @description WRONG_PHASE (not in analysis, the version's stack was chosen, or another mode than the version's), BUDGET_EXCEEDED (token budget used up), INVALID_STATE (the Stack Analyst is queued or running), CONFLICT (a concurrent start), or FR-610 PROVIDER_NOT_CONFIGURED / MODEL_UNAVAILABLE. */
             409: {
                 headers: {
                     [name: string]: unknown;

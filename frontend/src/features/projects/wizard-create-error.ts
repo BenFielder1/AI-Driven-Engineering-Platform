@@ -6,6 +6,10 @@ import { normalizeVersion } from '../versions/semver'
 import { releasedTagOf, type WizardValues } from './schemas'
 import { credentialErrorTarget, type Field, firstStepWithError, LAST_STEP, stepIndex, wizardFieldOfKey } from './wizard-request'
 
+/** FR-641: `recommend` for a repository that already has code (400 VALIDATION on `stackSource`). */
+export const RECOMMEND_HAS_CODE =
+  'This repository already has code. Choose the stack here, or import the repository in the Source step to infer its stack.'
+
 interface Refetchable {
   refetch: () => Promise<unknown>
 }
@@ -24,7 +28,7 @@ export interface CreateErrorContext {
 
 /**
  * FR-436: a failed create, mapped to the step and field it is about (or the step's error alert). The codes and their
- * targets are in SPEC §6 and FR-73, FR-86, FR-88, FR-114, FR-116, FR-136, FR-157, FR-159, FR-171 and FR-178.
+ * targets are in SPEC §6 and FR-73, FR-86, FR-88, FR-114, FR-116, FR-136, FR-157, FR-159, FR-171, FR-178 and FR-641.
  */
 export function handleCreateError(error: unknown, values: WizardValues, ctx: CreateErrorContext) {
   const { setError, goTo, setServerError, failVersion, showStackField, llmProviders, refs, gitlabRefs, bitbucketRefs } = ctx
@@ -35,8 +39,10 @@ export function handleCreateError(error: unknown, values: WizardValues, ctx: Cre
     for (const [field, messages] of Object.entries(error.fieldErrors)) {
       const target = wizardFieldOfKey(field, values.gitMode)
       if (target) {
-        matched[target] = messages.join(' ')
-        setError(target, { type: 'server', message: messages.join(' ') })
+        // FR-641: only the server knows that a repository given by URL has code.
+        const message = field.toLowerCase() === 'stacksource' && values.stackKind === 'recommend' ? RECOMMEND_HAS_CODE : messages.join(' ')
+        matched[target] = message
+        setError(target, { type: 'server', message })
       } else {
         unmatched.push(messages.join(' '))
       }
@@ -118,16 +124,6 @@ export function handleCreateError(error: unknown, values: WizardValues, ctx: Cre
     // FR-171: the imported items are too many, or a tracker connection isn't the caller's any more.
     goTo(stepIndex('idea'))
     setServerError({ message: errorMessage(error, 'sourceImport'), error })
-  } else if (
-    isApiError(error, 'CREDENTIAL_NOT_OWNER') ||
-    (isApiError(error, 'NOT_FOUND') && credentialErrorTarget(error, values, importValues) === 'deployment')
-  ) {
-    // FR-88: only the caller's own Vercel connections can be used.
-    setError('vercelConnectionId', { type: 'server', message: errorMessage(error, 'createProject') })
-    goTo(stepIndex('deployment'))
-  } else if (isApiError(error, 'PLATFORM_GIT_NOT_CONNECTED') || isApiError(error, 'PLATFORM_PLAN_LIMIT')) {
-    goTo(stepIndex('deployment'))
-    setServerError({ message: errorMessage(error, 'createProject'), error })
   } else if (importValues && isApiError(error, 'TAG_NOT_FOUND')) {
     void (values.gitMode === 'gitlab'
       ? gitlabRefs.refetch()

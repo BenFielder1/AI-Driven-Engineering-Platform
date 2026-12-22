@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { signInAs } from '../../mocks/handlers/auth'
 import { seedInference } from '../../mocks/handlers/analysis'
 import { makeReleaseVersion, projectsDb, seedProject } from '../../mocks/handlers/projects'
+import { seedRecommendation } from '../../mocks/handlers/stack-advice-seed'
 import { sampleComposition } from '../../mocks/handlers/stack-catalog'
 import { seedReleaseVersions } from '../../mocks/handlers/versions'
 import { seedProjectAs } from '../../test/artifacts'
@@ -48,6 +49,20 @@ describe('Shell: Analysis in the nav and the lifecycle tracker (FR-182, §4.27)'
     await screen.findByRole('heading', { level: 2, name: 'Analysis' })
 
     const nav = screen.getByRole('navigation', { name: 'Project sections' })
+    expect(await within(nav).findByRole('link', { name: 'Analysis' })).toHaveAttribute('href', `/build/${project.id}/analysis`)
+    const stepper = await screen.findByTestId('stage-stepper')
+    await waitFor(() => {
+      expect(within(stepper).getAllByRole('link')[0]).toHaveTextContent('Analysis')
+    })
+    expect(within(stepper).getAllByRole('link')[0]).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('FR644_a_recommended_version_shows_analysis_in_the_sidebar_and_the_stepper', async () => {
+    const project = seedProjectAs('owner', (p) => {
+      seedRecommendation(p)
+    })
+    await renderRoute(`/build/${project.id}`)
+    const nav = await screen.findByRole('navigation', { name: 'Project sections' })
     expect(await within(nav).findByRole('link', { name: 'Analysis' })).toHaveAttribute('href', `/build/${project.id}/analysis`)
     const stepper = await screen.findByTestId('stage-stepper')
     await waitFor(() => {
@@ -117,15 +132,16 @@ describe('Start new version → Infer (FR-186)', () => {
 })
 
 describe('Activity copy (FR-193)', () => {
+  // FR-645 (amends FR-193's copy): the Stack Advisor writes profiles too and the payload names no agent.
   it('FR180_FR183_stack_profile_events_are_worded', () => {
     const d = (type: string, payload: Record<string, unknown>) => describeActivity({ type, payload, summary: 'server' })
     expect(d('STACK_PROFILE_CREATED', { version: 1, unresolvedLayers: ['backend'] })).toBe(
-      'Stack profile v1 drafted by the Stack Analyst; needs input on Backend',
+      'Stack profile v1 drafted; needs input on Backend',
     )
-    expect(d('STACK_PROFILE_CREATED', { version: 2, unresolvedLayers: [] })).toBe('Stack profile v2 drafted by the Stack Analyst')
+    expect(d('STACK_PROFILE_CREATED', { version: 2, unresolvedLayers: [] })).toBe('Stack profile v2 drafted')
     expect(d('STACK_PROFILE_APPROVED', { version: 2, generalist: false })).toBe('Stack profile v2 approved; the stack is pinned')
     expect(d('STACK_PROFILE_APPROVED', { version: 3, generalist: true })).toBe('Stack profile v3 approved with No stack (general)')
-    expect(d('STACK_PROFILE_REJECTED', { version: 1, rerun: true })).toBe('Stack profile v1 rejected; the Stack Analyst runs again')
+    expect(d('STACK_PROFILE_REJECTED', { version: 1, rerun: true })).toBe('Stack profile v1 rejected; the agent runs again')
     expect(d('PHASE_CHANGED', { from: 'analysis', to: 'refinement', checkpoint: 2 })).toContain('Analysis')
   })
 })

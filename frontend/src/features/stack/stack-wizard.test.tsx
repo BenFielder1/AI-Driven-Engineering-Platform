@@ -43,8 +43,8 @@ async function wizardToStack({ repo = 'local' }: { repo?: 'local' | 'github_pat'
   await stepHeading(/Step 4 of 8: Version/)
   await next(user)
   await stepHeading(/Step 5 of 8: Stack/)
-  // FR-114: "No stack (general)" stays the top choice and the default.
-  expect(screen.getByRole('radio', { name: 'No stack (general)' })).toBeChecked()
+  // FR-641 (amends FR-114): Recommend a stack is the default; "No stack (general)" isn't offered.
+  expect(screen.getByRole('radio', { name: 'Recommend a stack (recommended)' })).toBeChecked()
   await user.click(screen.getByRole('radio', { name: 'Choose the stack' }))
   await layerHeading('Frontend')
   return user
@@ -358,8 +358,10 @@ describe('Wizard → import detection (FR-118)', () => {
     stackDb.detectError = () => problem(409, 'GIT_NOT_CONNECTED', 'No GitHub connection.')
     const user = await importToStack()
 
-    await user.click(screen.getByRole('radio', { name: 'No stack (general)' }))
+    // FR-641: with No stack (general) gone, the notice shows with the layers; Infer still goes on.
+    await user.click(screen.getByRole('radio', { name: 'Choose manually' }))
     expect(await screen.findByText(contextualErrorMessages.detectStack.GIT_NOT_CONNECTED)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Infer from the repository (recommended)' }))
     await next(user)
     await stepHeading(/Step 6 of 8: Configuration/)
   })

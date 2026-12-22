@@ -21,7 +21,7 @@ export const stepHeading = (page: Page, n: number) =>
 
 /**
  * FR-5, FR-66, FR-74, FR-88 (§7.2): walks the eight-step wizard from scratch up to `step`, with valid input on every
- * step before it (Local repository; Vercel with the fixture user's Fake connection on the Deployment step).
+ * step before it (Local repository, Recommend a stack). Step 7 is a composed stack's only (the composed-stack targets cover it).
  */
 export async function wizardTo(page: Page, step: number) {
   for (let n = 1; n < step; n++) {
@@ -31,19 +31,14 @@ export async function wizardTo(page: Page, step: number) {
       await page.getByLabel('Your idea').fill('Checking every wizard step for accessibility.')
     } else if (n === 3) {
       await page.getByRole('radio', { name: /^Local repository/ }).check()
-    } else if (n === 7) {
-      await page.getByRole('radio', { name: /^Vercel/ }).check()
-      await page.getByLabel('Vercel connection').selectOption({ index: 1 })
-      await expect(page.getByLabel('Vercel project name')).not.toHaveValue('')
     }
     await page.getByRole('button', { name: 'Next' }).click()
+    if (n === 6) {
+      // FR-641: Recommend a stack, the default, skips the Deployment step.
+      n = 7
+    }
   }
   await expect(stepHeading(page, step)).toBeVisible()
-  if (step === 7) {
-    // The Vercel branch of the step (connection picker, project choice) is the part with the most controls.
-    await page.getByRole('radio', { name: /^Vercel/ }).check()
-    await page.getByLabel('Vercel connection').selectOption({ index: 1 })
-  }
 }
 
 /** Clicks every "show more" toggle in `scope` that is still collapsed (the label of a toggled one changes). */
@@ -55,15 +50,15 @@ async function expandAll(toggles: Locator) {
 }
 
 /**
- * NFR-A11Y2 (§8): the 0.2.0 pages — every wizard step, the six stage pages of a released project, artifacts, Execution
+ * NFR-A11Y2 (§8): the 0.2.0 pages — every wizard step but Deployment, the six stage pages of a released project, artifacts, Execution
  * runs with an attempt history open, Review with the charts' table alternatives, deployments, deployment settings and
  * connections.
  */
 export function lifecycleTargets(fixture: () => A11yFixture): A11yTarget[] {
   const project = (path: string) => () => `/build/${fixture().projectId}${path}`
   return [
-    ...WIZARD_STEPS.map(
-      (title, i): A11yTarget => ({
+    ...WIZARD_STEPS.map((title, i) => ({ title, i })).filter(({ title }) => title !== 'Deployment').map(
+      ({ title, i }): A11yTarget => ({
         name: `wizard step ${String(i + 1)} of 8 (${title})`,
         path: () => '/build/new',
         signedIn: true,

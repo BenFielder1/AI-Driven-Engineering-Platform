@@ -680,7 +680,7 @@ function describeTrackerEvent(type: string, payload: Record<string, unknown>): s
 
 const profileLayerWords: Readonly<Record<string, string>> = { frontend: "Frontend", backend: "Backend", data: "Data", vcs: "Version control" };
 
-/** FR-180, FR-183, FR-193: the stack profile events (ids, versions and layer names; never repository content). */
+/** FR-180, FR-183, FR-193, FR-645: the stack profile events (ids, versions and layers; the payload doesn't say which agent). */
 function describeStackProfile(type: string, payload: Payload): string {
   const v = version(payload, "version");
   const label = v === null ? "Stack profile" : `Stack profile v${String(v)}`;
@@ -690,13 +690,13 @@ function describeStackProfile(type: string, payload: Payload): string {
         ? (payload.unresolvedLayers as unknown[]).filter((l): l is string => typeof l === "string").map((l) => profileLayerWords[l] ?? l)
         : [];
       return layers.length > 0
-        ? `${label} drafted by the Stack Analyst; needs input on ${layers.join(", ")}`
-        : `${label} drafted by the Stack Analyst`;
+        ? `${label} drafted; needs input on ${layers.join(", ")}`
+        : `${label} drafted`;
     }
     case "STACK_PROFILE_APPROVED":
       return payload.generalist === true ? `${label} approved with No stack (general)` : `${label} approved; the stack is pinned`;
     default:
-      return payload.rerun === true ? `${label} rejected; the Stack Analyst runs again` : `${label} rejected`;
+      return payload.rerun === true ? `${label} rejected; the agent runs again` : `${label} rejected`;
   }
 }
 

@@ -48,6 +48,12 @@ export const projectContextMessages = {
     WRONG_PHASE: "The Stack Analyst runs only while the project is in the Analysis phase of a version that infers its stack.",
     CONFLICT: "Someone else started the Stack Analyst at the same time. The page now shows it.",
   },
+  /** The same route asking the Stack Advisor again (FR-645, Owners). */
+  runStackAdvisor: {
+    WRONG_PHASE: "You can ask for a recommendation only while the project is in the Analysis phase.",
+    CONFLICT: "Someone else asked at the same time. The page now shows it.",
+    FORBIDDEN: "Only build project Owners can ask for a recommendation.",
+  },
   /** POST /api/projects/:id/artifacts/:artifactId/approve · /reject of a stack_profile (FR-181, FR-183). */
   decideStackProfile: {
     WRONG_PHASE: "The stack profile is decided only while the project is in the Analysis phase.",

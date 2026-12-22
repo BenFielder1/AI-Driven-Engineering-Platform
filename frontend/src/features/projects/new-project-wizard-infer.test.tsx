@@ -42,7 +42,7 @@ describe('Wizard → Infer the stack (FR-178)', () => {
     const user = await importToStack()
 
     const group = screen.getByRole('group', { name: 'How should the agents build it?' })
-    expect(within(group).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['infer', 'compose', 'general'])
+    expect(within(group).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['infer', 'compose'])
     expect(within(group).getByRole('radio', { name: 'Infer from the repository (recommended)' })).toBeChecked()
     expect(screen.getByText('The stack is inferred after the project is created')).toBeInTheDocument()
     expect(screen.getByText(/On the Analysis page you review its findings/)).toBeInTheDocument()
@@ -109,7 +109,9 @@ describe('Wizard → Infer the stack (FR-178)', () => {
     await stepHeading(/Step 5 of 8: Stack/)
 
     expect(screen.queryByRole('radio', { name: /Infer from the repository/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'No stack (general)' })).toBeChecked()
+    // FR-641 (amends FR-114): Recommend took the place of No stack (general).
+    expect(screen.queryByRole('radio', { name: 'No stack (general)' })).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Recommend a stack (recommended)' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Choose the stack' })).toBeInTheDocument()
   })
 })

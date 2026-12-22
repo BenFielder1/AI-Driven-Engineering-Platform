@@ -11,6 +11,7 @@ import type { StackCatalog } from '../stack/stack-api'
 import { catalogOption, NONE, optionName } from '../stack/stack-model'
 import { useSaveStackProfile } from './analysis-api'
 import { HostPickers, hostPickerFieldId, LayerOptionSelect, type HostPickerChoice } from './profile-pickers'
+import type { RecommendedOptions } from './recommendation-rows'
 import {
   blocksApproval,
   confidenceLabels,
@@ -88,6 +89,7 @@ export function ProfileEditor({
   baseVersion,
   title,
   intro,
+  recommended = {},
   onCancel,
   onSaved,
 }: {
@@ -97,6 +99,8 @@ export function ProfileEditor({
   baseVersion: number | null
   title: string
   intro: string
+  /** FR-644: what the Stack Advisor recommended, shown next to each layer and host. */
+  recommended?: RecommendedOptions
   onCancel: () => void
   onSaved: (created: Artifact) => void
 }) {
@@ -165,11 +169,17 @@ export function ProfileEditor({
         const value = doc.layers[layer]
         const state = options.data?.choices.find((c) => c.choice === layer)
         const picked = sel[layer]
-        const facts = [
-          layerStatusLabels[value.status],
-          value.confidence ? confidenceLabels[value.confidence] : null,
-          value.status === 'unsupported' && value.technology ? `found ${value.technology}` : null,
-        ].filter(Boolean)
+        const advised = recommended[layer]
+        const facts = (
+          advised
+            ? [`Recommended: ${advised.label}`, advised.reason]
+            : [
+                // A layer nobody read from code isn't "Unknown": it's just open.
+                value.status === 'unknown' && doc.baseCommitSha === null ? 'Not decided yet' : layerStatusLabels[value.status],
+                value.confidence ? confidenceLabels[value.confidence] : null,
+                value.status === 'unsupported' && value.technology ? `found ${value.technology}` : null,
+              ]
+        ).filter(Boolean)
         return (
           <fieldset key={layer} className="flex flex-col gap-2 rounded-md border border-border/60 p-3">
             <legend className="px-1 font-medium">{profileLayerLabels[layer]}</legend>
@@ -230,6 +240,7 @@ export function ProfileEditor({
           doc={doc}
           idPrefix={idPrefix}
           disabled={!ready}
+          recommended={recommended}
           errors={Object.fromEntries(
             Object.entries(fieldErrors).flatMap(([id, message]) =>
               id.startsWith(`${idPrefix}-`) ? [[id.slice(idPrefix.length + 1), message]] : [],
