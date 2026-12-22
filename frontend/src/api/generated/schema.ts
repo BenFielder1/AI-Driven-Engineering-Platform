@@ -6934,7 +6934,7 @@ export interface components {
         ExecutionRunStatus: "idle" | "running" | "paused" | "completed" | "blocked";
         /**
          * @description The execution runner's state after a start/pause/resume request (FR-31, FR-37). `paused` is the project's pause flag;
-         *     `currentStepNumber` is the step `in_progress`, if any; `counts` are over the current plan version's steps.
+         *     `currentStepNumber` is the lowest step `in_progress`, if any (FR-638: `runningStepNumbers` has all of them); `counts` are over the current plan version's steps.
          */
         ExecutionStateDto: {
             status: components["schemas"]["ExecutionRunStatus"];
@@ -6942,6 +6942,8 @@ export interface components {
             /** Format: int32 */
             currentStepNumber: null | number;
             counts: components["schemas"]["ExecutionCountsDto"];
+            /** @description FR-638: the numbers of every step in progress, lowest first. */
+            runningStepNumbers?: number[];
         };
         /**
          * @description One execution step of a plan version (FR-30–FR-34): the plan step (number, title, task, declared files, dependencies on
@@ -6984,6 +6986,13 @@ export interface components {
              * @description FR-632: how often the current attempt was continued in a new conversation after it reached a limit.
              */
             continuations?: number;
+            /** @description FR-635: the specification headings the plan names for the step; `null` when it doesn't say. */
+            sections?: null | string[];
+            /** @description FR-635: the files the step reads but doesn't change; `null` when the plan doesn't say. */
+            read?: null | string[];
+            /** @description FR-635: the shared resources the step uses (e.g. the lockfile); `null` when the plan doesn't say. */
+            shared?: null | string[];
+            waits?: null | components["schemas"]["StepWaitDto"];
         };
         /**
          * @description One step of an execution run (FR-57): number, title, the specialist that runs it (`agentKey`, FR-121; null for the
@@ -7018,11 +7027,26 @@ export interface components {
              * @description FR-632: how often the current attempt was continued in a new conversation after it reached a limit.
              */
             continuations?: number;
+            /** @description FR-638: the tokens of all the step's agent runs, with the cached share of the input. */
+            usage?: components["schemas"]["AgentRunUsageDto"];
+            /**
+             * Format: int32
+             * @description FR-638: the tool calls of all the step's agent runs (calls refused because a limit was reached don't count).
+             */
+            toolCallCount?: number;
+            waits?: null | components["schemas"]["StepWaitDto"];
         };
         /** @description A plan version's execution steps in step order (FR-30); `plan` is `null` (and no steps) before any plan is approved. */
         ExecutionStepsDto: {
             plan: null | components["schemas"]["ExecutionPlanDto"];
             steps: components["schemas"]["ExecutionStepDto"][];
+            /**
+             * Format: int32
+             * @description The lowest step in progress, if any.
+             */
+            currentStepNumber?: null | number;
+            /** @description FR-638: the numbers of every step in progress, lowest first. */
+            runningStepNumbers?: number[];
         };
         /**
          * @description FR-85: a GitHub check run or commit status on the PR head as review saw it. `conclusion` is `null` for a check
@@ -10279,6 +10303,11 @@ export interface components {
              */
             maxStepToolCalls?: number;
             /**
+             * Format: int32
+             * @description FR-636: how many execution steps may run at once (1–3, default 1).
+             */
+            maxParallelSteps?: number;
+            /**
              * @description FR-444, FR-447: for an SDLC project, the engine projects its non-SDLC runs were moved into that the caller can
              *     see (a member, or an Admin), by name; empty for other projects and when nothing was moved.
              */
@@ -11815,6 +11844,8 @@ export interface components {
              * @description FR-631: the tool calls the run made (calls refused because a limit was reached don't count).
              */
             toolCallCount?: number;
+            /** @description FR-638: the run's tokens with the cached share of the input. */
+            usage?: components["schemas"]["AgentRunUsageDto"];
         };
         /**
          * @description Where an execution step came from (FR-256): the approved plan (`plan`) or the build-fix agent after a
@@ -11832,6 +11863,20 @@ export interface components {
             message: string;
             path: null | string;
         };
+        /**
+         * @description FR-638: why a step hasn't started, and the numbers of the steps it waits for. `reason` follows "Step 4 waits:", e.g.
+         *     "shares App.tsx with step 3".
+         */
+        StepWaitDto: {
+            kind: components["schemas"]["StepWaitKind"];
+            steps: number[];
+            reason: string;
+        };
+        /**
+         * @description Why a step isn't started (FR-638).
+         * @enum {unknown}
+         */
+        StepWaitKind: "dependencies" | "blocked_step" | "rate_limit" | "clash" | "limit";
         /** Format: binary */
         Stream: string;
         /** @enum {unknown} */
@@ -12266,6 +12311,11 @@ export interface components {
              * @description FR-631: the tool calls an execution agent may make in one conversation (40–200).
              */
             maxStepToolCalls?: null | number;
+            /**
+             * Format: int32
+             * @description FR-636: how many execution steps may run at once (1–3).
+             */
+            maxParallelSteps?: null | number;
             /**
              * Format: int64
              * @description Sets the token budget (at least 1000). To remove the budget, send `clearTokenBudget: true`.

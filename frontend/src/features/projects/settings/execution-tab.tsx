@@ -9,13 +9,17 @@ import { fieldErrorSummary } from '../../../components/ui/form-errors'
 import { TextField } from '../../../components/ui/text-field'
 import { applyFieldErrors, errorMessage, isApiError } from '../../../lib/errors'
 import { useUpdateProject, type Project } from '../projects-api'
-import { DEFAULT_STEP_TOOL_CALLS, executionSettingsSchema, limits, type ExecutionSettingsValues } from '../schemas'
+import { DEFAULT_PARALLEL_STEPS, DEFAULT_STEP_TOOL_CALLS, executionSettingsSchema, limits, type ExecutionSettingsValues } from '../schemas'
 
-const fieldIds = { maxStepToolCalls: 'settings-max-step-tool-calls' } as const
+const fieldIds = { maxStepToolCalls: 'settings-max-step-tool-calls', maxParallelSteps: 'settings-max-parallel-steps' } as const
 
 const toolCallsOf = (p: Project) => p.maxStepToolCalls ?? DEFAULT_STEP_TOOL_CALLS
+const parallelStepsOf = (p: Project) => p.maxParallelSteps ?? DEFAULT_PARALLEL_STEPS
 
-const toValues = (p: Project): ExecutionSettingsValues => ({ maxStepToolCalls: String(toolCallsOf(p)) })
+const toValues = (p: Project): ExecutionSettingsValues => ({
+  maxStepToolCalls: String(toolCallsOf(p)),
+  maxParallelSteps: String(parallelStepsOf(p)),
+})
 
 /** FR-631, §4.136: what the limit costs, and that reaching it doesn't lose work. */
 function ToolCallsNote() {
@@ -28,7 +32,17 @@ function ToolCallsNote() {
   )
 }
 
-/** Settings → Execution for Contributors and Viewers (FR-631: only Owners change it). */
+/** FR-636, §7.1: what running steps at the same time costs and gives, and when it does nothing. */
+function ParallelStepsNote() {
+  return (
+    <p className="text-sm text-muted-foreground">
+      Running steps at the same time can finish a plan sooner, but it may cost more. It only works for plans that say
+      what their steps read and share. Steps of other plans still run one at a time.
+    </p>
+  )
+}
+
+/** Settings → Execution for Contributors and Viewers (FR-631, FR-636: only Owners change it). */
 export function ExecutionReadOnly({ project }: { project: Project }) {
   return (
     <section aria-labelledby="execution-settings-title" className="max-w-2xl">
@@ -41,13 +55,20 @@ export function ExecutionReadOnly({ project }: { project: Project }) {
           <dt className="text-sm font-medium text-muted-foreground">Tool calls per step</dt>
           <dd className="sm:col-span-2">{toolCallsOf(project)}</dd>
         </div>
+        <div className="grid gap-1 py-2 sm:grid-cols-3">
+          <dt className="text-sm font-medium text-muted-foreground">Steps at the same time</dt>
+          <dd className="sm:col-span-2">{parallelStepsOf(project)}</dd>
+        </div>
       </dl>
-      <ToolCallsNote />
+      <div className="flex flex-col gap-2">
+        <ToolCallsNote />
+        <ParallelStepsNote />
+      </div>
     </section>
   )
 }
 
-/** Settings → Execution for Owners (FR-631): how many tool calls a step's agent may make in one conversation. */
+/** Settings → Execution for Owners (FR-631, FR-636): a step's tool calls per conversation, and how many steps run at once. */
 export function ExecutionForm({ project }: { project: Project }) {
   const update = useUpdateProject(project.id)
   const [serverErrors, setServerErrors] = useState<string[]>([])
@@ -66,19 +87,24 @@ export function ExecutionForm({ project }: { project: Project }) {
   const onSubmit = handleSubmit((values) => {
     setServerErrors([])
     const maxStepToolCalls = Number(values.maxStepToolCalls)
-    if (maxStepToolCalls === toolCallsOf(project)) {
+    const maxParallelSteps = Number(values.maxParallelSteps)
+    const changes = {
+      ...(maxStepToolCalls === toolCallsOf(project) ? {} : { maxStepToolCalls }),
+      ...(maxParallelSteps === parallelStepsOf(project) ? {} : { maxParallelSteps }),
+    }
+    if (Object.keys(changes).length === 0) {
       toast.success('Settings saved.')
       return
     }
     update.mutate(
-      { maxStepToolCalls },
+      changes,
       {
         onSuccess: (updated) => {
           reset(toValues(updated))
           toast.success('Settings saved.')
         },
         onError: (error) => {
-          const unmatched = applyFieldErrors(error, setError, ['maxStepToolCalls'])
+          const unmatched = applyFieldErrors(error, setError, ['maxStepToolCalls', 'maxParallelSteps'])
           setServerErrors(unmatched.length > 0 ? unmatched : isApiError(error, 'VALIDATION') ? [] : [errorMessage(error)])
         },
       },
@@ -109,6 +135,21 @@ export function ExecutionForm({ project }: { project: Project }) {
             {...register('maxStepToolCalls')}
           />
           <ToolCallsNote />
+        </div>
+        <div className="flex flex-col gap-2">
+          <TextField
+            id={fieldIds.maxParallelSteps}
+            label="Steps at the same time"
+            hint={`${String(limits.parallelStepsMin)}–${String(limits.parallelStepsMax)}. The default is ${String(DEFAULT_PARALLEL_STEPS)}.`}
+            type="number"
+            inputMode="numeric"
+            min={limits.parallelStepsMin}
+            max={limits.parallelStepsMax}
+            step={1}
+            error={errors.maxParallelSteps?.message}
+            {...register('maxParallelSteps')}
+          />
+          <ParallelStepsNote />
         </div>
       </div>
       <div className="mt-6">

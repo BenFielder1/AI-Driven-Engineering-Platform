@@ -278,9 +278,9 @@ function describeStep(type: string, payload: Payload): string | null {
       const errors = count(payload, "errorCount");
       const detail = errors === null ? "" : ` with ${plural(errors, "error")}`;
       const retry = payload.retry === true ? ", retrying" : "";
-      return attempt === null
-        ? `${step} rejected by the Execution Guardian${detail}${retry}`
-        : `${step} rejected by the Execution Guardian${detail} (attempt ${String(attempt)})${retry}`;
+      // FR-637: its change didn't fit the branch's newest commit; the Guardian didn't reject it.
+      if (count(payload, "joinFailures") !== null) return `${step} didn't fit the newest commit of the branch and runs again`;
+      return `${step} rejected by the Execution Guardian${detail}${attempt === null ? "" : ` (attempt ${String(attempt)})`}${retry}`;
     }
     case "STEP_BLOCKED":
       return attempt === null

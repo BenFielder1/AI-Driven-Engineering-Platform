@@ -202,6 +202,8 @@ export const errorMessages = {
     "Some plan steps declare files outside the paths their specialist agent owns. This is a warning: the plan can still be approved.",
   PLAN_ORDER:
     "Some plan steps break the stack's recommended order. This is a warning: the plan can still be approved.",
+  PLAN_ONE_STEP_AT_A_TIME:
+    "This plan's steps will run one at a time, even if the project allows more, because no step says which sections, files or shared resources it needs. This is a warning: the plan can still be approved.",
   MISSING_VERCEL_CONFIG:
     "This plan doesn't create vercel.json, so Vercel would deploy Tevrin branches automatically, on top of the deployments Tevrin makes. Add vercel.json to a step with git.deploymentEnabled set to { \"tevrin/**\": false, \"aide/**\": false }. This is a warning: the plan can still be approved.",
   TOOL_LIMIT:

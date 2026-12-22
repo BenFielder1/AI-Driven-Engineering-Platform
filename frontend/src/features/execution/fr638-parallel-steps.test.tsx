@@ -1,0 +1,279 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { delay, http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+
+import type { Schemas } from '../../api/client'
+import { seedExecution, seedStepAttempts, syncExecutionState } from '../../mocks/handlers/execution'
+import type { StoredExecutionStep, StoredProject } from '../../mocks/handlers/projects'
+import { mockUsage, workedExampleUsage } from '../../mocks/handlers/usage'
+import { server } from '../../mocks/server'
+import { seedProjectAs } from '../../test/artifacts'
+import { projectEvent } from '../../test/fake-live'
+import { requestsTo } from '../../test/project-settings'
+import { renderRoute } from '../../test/render'
+import type { StepWait } from './execution-api'
+
+const done = { status: 'completed', attempt: 1 } as const
+const running = { status: 'in_progress', attempt: 1, startedAt: '2026-09-01T10:00:00Z' } as const
+
+/** Steps 1..n with `states[i]` applied to step i + 1. */
+function seed(states: Partial<StoredExecutionStep>[], setup?: (p: StoredProject) => void) {
+  return seedProjectAs('contributor', (p) => {
+    seedExecution(p, states.length, (steps) => {
+      states.forEach((state, i) => Object.assign(steps[i] ?? {}, state))
+    })
+    setup?.(p)
+  })
+}
+
+async function open(project: StoredProject) {
+  const utils = await renderRoute(`/build/${project.id}/execution`)
+  await screen.findByRole('list', { name: 'Runs' })
+  return { ...utils, user: userEvent.setup() }
+}
+
+const stepItem = (n: number) => screen.getByRole('listitem', { name: new RegExp(`^Step ${String(n)}:`) })
+const progress = () => screen.getByRole('region', { name: /Progress/ })
+const runningList = () => within(progress()).queryByRole('list', { name: 'Running steps' })
+function liveRegion() {
+  const region = progress().querySelector('[aria-live]')
+  if (!region) {
+    throw new Error('no live region')
+  }
+  return region
+}
+const wait = (kind: StepWait['kind'], steps: number[], reason: string): Partial<StoredExecutionStep> => ({ waits: { kind, steps, reason } })
+
+describe('Several steps at once (FR-638)', () => {
+  it('FR638_one_running_step_reads_as_before', async () => {
+    await open(seed([done, running, {}]))
+
+    expect(within(progress()).getByText('Running step 2: Step 2 title')).toBeInTheDocument()
+    expect(runningList()).not.toBeInTheDocument()
+    expect(stepItem(2)).toHaveAttribute('aria-current', 'step')
+    expect(within(stepItem(2)).getByText('(running now)')).toBeInTheDocument()
+    expect(screen.getAllByText('(running now)')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Start execution' })).not.toBeInTheDocument()
+  })
+
+  it('FR638_two_running_steps_are_both_shown_and_the_third_says_which_step_it_waits_for', async () => {
+    const project = seed([done, running, running, wait('clash', [3], 'shares App.tsx with step 3')])
+    await open(project)
+
+    expect(liveRegion()).toHaveTextContent(/^Running steps 2 and 3$/)
+    const links = within(runningList() ?? progress()).getAllByRole('link')
+    expect(links.map((l) => l.textContent)).toEqual(['Step 2: Step 2 title', 'Step 3: Step 3 title'])
+    for (const [i, link] of links.entries()) {
+      expect(link).toHaveAttribute('href', `#${stepItem(i + 2).id}`)
+    }
+    for (const n of [2, 3]) {
+      expect(within(stepItem(n)).getByText('(running now)')).toBeInTheDocument()
+    }
+    // aria-current marks one item of a set: the lowest running step.
+    expect(stepItem(2)).toHaveAttribute('aria-current', 'step')
+    expect(stepItem(3)).not.toHaveAttribute('aria-current')
+    expect(within(stepItem(4)).getByText('Waiting: shares App.tsx with step 3.')).toBeVisible()
+  })
+
+  it('FR638_three_running_steps_pause_together', async () => {
+    const project = seed([running, running, running])
+    const { user } = await open(project)
+
+    expect(liveRegion()).toHaveTextContent(/^Running steps 1, 2 and 3$/)
+    expect(within(runningList() ?? progress()).getAllByRole('listitem')).toHaveLength(3)
+
+    await user.click(screen.getByRole('button', { name: 'Pause execution' }))
+    expect(await screen.findByText('Execution will pause after the running steps.')).toBeInTheDocument()
+    expect(liveRegion()).toHaveTextContent('Pausing: steps 1, 2 and 3 finish, then no new step starts until execution is resumed.')
+  })
+
+  it.each([
+    ['dependencies', 'depends on steps 1 and 2', 'Waiting: depends on steps 1 and 2.'],
+    ['blocked_step', 'step 2 is blocked', 'Waiting: step 2 is blocked. New steps start once an Owner decides its escalation gate.'],
+    ['rate_limit', "the provider's rate limit has been reached", "Waiting: the provider's rate limit has been reached. New steps start again when it passes."],
+    ['clash', 'reads api.ts, which step 1 changes', 'Waiting: reads api.ts, which step 1 changes.'],
+    ['limit', 'at most 2 steps run at once', 'Waiting: at most 2 steps run at once.'],
+  ] as const)('FR638_a_step_that_waits_for_%s_says_so', async (kind, reason, text) => {
+    await open(seed([running, {}, wait(kind, [], reason)]))
+
+    expect(within(stepItem(3)).getByText(text)).toBeVisible()
+    expect(within(stepItem(2)).queryByText(/^Waiting/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start execution' })).not.toBeInTheDocument()
+  })
+
+  it('FR638_a_rate_limit_with_nothing_running_is_what_the_progress_waits_for', async () => {
+    await open(
+      seed([done, wait('rate_limit', [], "the provider's rate limit has been reached")], (p) => {
+        p.executionStarted = true
+      }),
+    )
+
+    expect(liveRegion()).toHaveTextContent("Waiting: the provider's rate limit has been reached. New steps start again when it passes.")
+  })
+
+  it('FR638_a_blocked_step_lets_the_running_one_finish_and_says_nothing_new_starts', async () => {
+    await open(seed([{ status: 'blocked', attempt: 4 }, running]))
+
+    expect(liveRegion()).toHaveTextContent('Running step 2: Step 2 title. No new step starts, because step 1 is blocked.')
+  })
+
+  describe('a wait kind this version does not know', () => {
+    // The contract may gain kinds: the reason is shown, and Start is offered beside it.
+    const held = wait('on_hold' as StepWait['kind'], [], "its last job failed, so nothing starts until someone presses Start")
+
+    it('FR638_is_shown_by_its_reason_and_start_works_while_another_step_runs', async () => {
+      const { user } = await open(seed([running, held]))
+
+      expect(within(stepItem(2)).getByText(/^Waiting: its last job failed/)).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Pause execution' })).toBeEnabled()
+      const start = screen.getByRole('button', { name: 'Start execution' })
+      expect(start).toBeEnabled()
+      expect(start).toHaveAccessibleDescription(/^Step 2\. Waiting: its last job failed/)
+      await user.click(start)
+      expect(await screen.findByText('Execution started.')).toBeInTheDocument()
+      expect(requestsTo('POST', '/execution/start')).toHaveLength(1)
+    })
+
+    it('FR638_is_explained_beside_start_when_nothing_runs', async () => {
+      await open(
+        seed([done, held], (p) => {
+          p.executionStarted = false
+        }),
+      )
+
+      expect(screen.getAllByRole('button', { name: /execution$/ })).toHaveLength(1)
+      expect(screen.getByRole('button', { name: 'Start execution' })).toHaveAccessibleDescription(/its last job failed/)
+    })
+  })
+})
+
+describe('Live changes with several steps (FR-638)', () => {
+  it('FR638_events_out_of_order_never_bring_back_a_finished_step', async () => {
+    const project = seed([running, running, wait('limit', [1, 2], 'at most 2 steps run at once')])
+    const { live } = await open(project)
+    const [first, , third] = project.executionSteps
+    if (!first || !third) {
+      throw new Error('seed')
+    }
+
+    // The next read of the steps started before step 1 finished, and answers last.
+    const stale = structuredClone(project.executionSteps)
+    const plan = project.artifacts.find((a) => a.type === 'implementation_plan')
+    let staleServed = false
+    server.use(
+      http.get(
+        '*/api/projects/:id/execution/steps',
+        async () => {
+          await delay(150)
+          staleServed = true
+          return HttpResponse.json<Schemas['ExecutionStepsDto']>({
+            plan: { artifactId: plan?.id ?? '', type: 'implementation_plan', version: 1, status: 'locked' },
+            steps: stale,
+            currentStepNumber: 1,
+            runningStepNumbers: [1, 2],
+          })
+        },
+        { once: true },
+      ),
+    )
+    live.latest.emit(projectEvent(project.id, 'step', { type: 'STEP_STARTED' }))
+
+    Object.assign(first, done)
+    Object.assign(third, running, { waits: null })
+    syncExecutionState(project)
+    // Step 3's start arrives before step 1's completion, and step 1's own start last of all.
+    for (const type of ['STEP_STARTED', 'STEP_COMPLETED', 'STEP_STARTED']) {
+      live.latest.emit(projectEvent(project.id, 'step', { type }))
+    }
+
+    await waitFor(() => {
+      expect(liveRegion()).toHaveTextContent(/^Running steps 2 and 3$/)
+    })
+    await waitFor(() => {
+      expect(staleServed).toBe(true)
+    })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(liveRegion()).toHaveTextContent(/^Running steps 2 and 3$/)
+    expect(within(stepItem(1)).getByText('Completed', { selector: 'span' })).toBeInTheDocument()
+  })
+
+  it('FR638_the_live_region_changes_only_when_what_runs_changes', async () => {
+    const project = seed([running, running, {}])
+    const { live } = await open(project)
+    const region = liveRegion()
+    expect(region).toHaveAttribute('aria-atomic', 'true')
+    // Nothing that ticks (start times) and no second live region inside it.
+    expect(region.querySelector('time, [role="status"], [aria-live]')).toBeNull()
+
+    let changes = 0
+    const observer = new MutationObserver(() => {
+      changes += 1
+    })
+    observer.observe(region, { childList: true, characterData: true, subtree: true })
+
+    // Step 3 gets a reason, and the runs new usage: the step shows it, the region stays silent.
+    Object.assign(project.executionSteps[2] ?? {}, wait('limit', [1, 2], 'at most 2 steps run at once'))
+    live.latest.emit(projectEvent(project.id, 'run', { type: 'RUN_COMPLETED' }))
+    await within(stepItem(3)).findByText(/^Waiting: at most 2/)
+    expect(changes).toBe(0)
+
+    Object.assign(project.executionSteps[0] ?? {}, done)
+    syncExecutionState(project)
+    live.latest.emit(projectEvent(project.id, 'step', { type: 'STEP_COMPLETED' }))
+    await waitFor(() => {
+      expect(region).toHaveTextContent(/^Running step 2: Step 2 title$/)
+    })
+    observer.disconnect()
+    expect(changes).toBeGreaterThan(0)
+  })
+})
+
+describe('Usage per step (FR-638)', () => {
+  const usage = (n: number) => within(stepItem(n)).getByLabelText('Usage')
+
+  it('FR638_shows_tokens_cached_share_tool_calls_and_continuations', async () => {
+    await open(seed([{ ...done, continuations: 1, usage: workedExampleUsage, toolCallCount: 95 }]))
+
+    expect(usage(1)).toHaveTextContent('Tokens in / out520,000 / 5,000')
+    expect(usage(1)).toHaveTextContent('Input from cache76.9%')
+    expect(usage(1)).toHaveTextContent('Tool calls95')
+    expect(within(stepItem(1)).getByText('Attempt 1 of 4, 1 continuation')).toBeInTheDocument()
+  })
+
+  it('FR638_unknown_values_are_never_shown_as_0', async () => {
+    const noSplit = { ...mockUsage(1000, 50, null), cachedInputTokens: null, cacheWriteTokens: null, cachedShare: null }
+    await open(
+      seed([
+        running, // its first conversation is still going on
+        { ...running, attempt: 2, usage: mockUsage(1000, 50, null), toolCallCount: 0 },
+        { ...done, usage: noSplit, toolCallCount: 4 },
+        done,
+        {},
+      ]),
+    )
+
+    expect(usage(1)).toHaveTextContent('Tokens in / outNot known yetInput from cacheNot known yetTool callsNot known yet')
+    // A real 0: the ended conversation made no tool calls.
+    expect(usage(2)).toHaveTextContent('Tokens in / out so far1,000 / 50Input from cache60%Tool calls so far0')
+    expect(usage(3)).toHaveTextContent('Input from cacheNot recorded')
+    expect(usage(4)).toHaveTextContent('Tokens in / outNot recordedInput from cacheNot recordedTool callsNot recorded')
+    expect(within(stepItem(5)).queryByLabelText('Usage')).not.toBeInTheDocument()
+  })
+
+  it('FR638_an_attempt_shows_the_cached_share_of_its_run', async () => {
+    const project = seed([done], (p) => {
+      const [first] = p.executionSteps
+      if (first) {
+        const run = { id: 'run-1', agent: 'code_generator', agentKey: null, model: 'm', inputTokens: 520_000, outputTokens: 5_000, durationMs: 1, status: 'succeeded' } as const
+        seedStepAttempts(p, first, [{ run: { ...run, usage: workedExampleUsage } }, { run: { ...run, id: 'run-2' } }])
+      }
+    })
+    const { user } = await open(project)
+    await user.click(within(stepItem(1)).getByRole('button', { name: /^Show attempt history/ }))
+
+    const attempts = await within(stepItem(1)).findByRole('list', { name: 'Attempts of step 1' })
+    expect(within(attempts).getByRole('listitem', { name: 'Attempt 1' })).toHaveTextContent('Input from cache76.9%')
+    expect(within(attempts).getByRole('listitem', { name: 'Attempt 2' })).toHaveTextContent('Input from cacheNot recorded')
+  })
+})

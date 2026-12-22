@@ -7,17 +7,9 @@ import { stepAttemptOutcomeLabels } from '../projects/labels'
 import { ToolCallsTable } from '../runs/tool-calls'
 import { continuationsText, type StepAttempt, type StepAttemptRun } from './execution-api'
 import { ViolationList } from './execution-steps'
+import { CachedShareFact, Fact } from './step-usage'
 
 const outcomeTones = { accepted: 'success', rejected: 'danger', error: 'danger' } as const
-
-function Fact({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="flex gap-1">
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd className="tabular-nums">{children}</dd>
-    </div>
-  )
-}
 
 /** One agent run of an attempt, with a link to its details. `of` completes the link's name for screen readers. */
 function RunFacts({ projectId, run, of, children }: { projectId: string; run: StepAttemptRun; of: string; children?: ReactNode }) {
@@ -29,6 +21,7 @@ function RunFacts({ projectId, run, of, children }: { projectId: string; run: St
       <Fact term="Tokens in / out">
         {formatNumber(run.inputTokens)} / {formatNumber(run.outputTokens)}
       </Fact>
+      <CachedShareFact usage={run.usage} />
       {children}
       <Fact term="Duration">{formatDuration(run.durationMs)}</Fact>
       <Fact term="Agent run">

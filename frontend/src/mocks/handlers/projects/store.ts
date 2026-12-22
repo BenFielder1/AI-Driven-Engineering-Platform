@@ -199,6 +199,9 @@ export type StoredExecutionStep = Schemas['ExecutionStepDto'] & {
   agentKey?: string | null
   /** FR-121, FR-129: the retired 0.2.0 preset agent the step was planned for (it ran as `agentKey`). */
   legacyAgentKey?: string | null
+  /** FR-638: the run summary's usage and tool calls (ExecutionStepSummaryDto only). */
+  usage?: Schemas['AgentRunUsageDto']
+  toolCallCount?: number
 }
 
 /** A compliance report plus the 0.2.0 detail fields (FR-56) that the 0.1.0 DTO lacks. */

@@ -104,6 +104,7 @@ export function seedProject(
     maxReviewCycles: 3,
     maxBuildFixAttempts: 5,
     maxStepToolCalls: 80,
+    maxParallelSteps: 1,
     tokenBudget: null,
     tokensUsed: 0,
     executionPaused: false,
@@ -159,6 +160,11 @@ export function outOfStepToolCallRange(value: number | null | undefined): boolea
   return value != null && (!Number.isInteger(value) || value < 40 || value > 200)
 }
 
+/** FR-636: `maxParallelSteps` is 1, 2 or 3 (absent or null: unchanged). */
+export function outOfParallelStepRange(value: number | null | undefined): boolean {
+  return value != null && (!Number.isInteger(value) || value < 1 || value > 3)
+}
+
 export function roleOf(project: StoredProject, userId: string): ProjectRole | null {
   return project.members.find((m) => m.userId === userId)?.role ?? null
 }
@@ -189,6 +195,7 @@ export function projectDto(project: StoredProject, userId: string): Project {
     maxReviewCycles: p.maxReviewCycles,
     maxBuildFixAttempts: p.maxBuildFixAttempts,
     maxStepToolCalls: p.maxStepToolCalls,
+    maxParallelSteps: p.maxParallelSteps,
     tokenBudget: p.tokenBudget,
     tokensUsed: p.tokensUsed,
     executionPaused: p.executionPaused,

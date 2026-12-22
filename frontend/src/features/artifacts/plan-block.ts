@@ -1,4 +1,5 @@
 import type { ArtifactType } from './artifacts-api'
+import type { PlanFields } from './plan-step-fields'
 
 /** The plan artifact types (FR-29): their Markdown ends with the structured plan block. */
 export const planTypes: readonly ArtifactType[] = ['implementation_plan', 'optimization_plan']
@@ -14,7 +15,7 @@ export const LEGACY_PLAN_BLOCK_LANGUAGE = 'aide-plan'
 /** The fence language of the block (backend PlanDocument.BlockLanguage). Both languages are read. */
 export const PLAN_BLOCK_LANGUAGE = TEVRIN_PLAN_BLOCK_LANGUAGE
 
-export interface PlanPreviewStep {
+export interface PlanPreviewStep extends PlanFields {
   number: number
   title: string
   files: { path: string; action: string }[]
@@ -34,6 +35,10 @@ const blockPattern = /^```(?:tevrin|aide)-plan[ \t]*\n([\s\S]*?)\n```[ \t]*$/gm
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+
+/** FR-635: the list's strings, or null when the step doesn't have the field; an empty list stays empty. */
+const asList = (value: unknown): string[] | null =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : null
 
 const asString = (value: unknown): string => (typeof value === 'string' ? value : '')
 
@@ -95,6 +100,9 @@ export function readPlanDocument(markdown: string): { steps: PlanPreviewStep[]; 
       dependencies: Array.isArray(step.dependencies) ? step.dependencies.filter((d): d is number => typeof d === 'number') : [],
       agent: typeof step.agent === 'string' && step.agent ? step.agent : null,
       covers: Array.isArray(step.covers) ? step.covers.filter((c): c is string => typeof c === 'string') : [],
+      sections: asList(step.sections),
+      read: asList(step.read),
+      shared: asList(step.shared),
       ...readProvenance(step),
     })
   }

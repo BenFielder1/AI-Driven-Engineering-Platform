@@ -76,7 +76,7 @@ export const liveInvalidation: Record<EventCategory, (id: string, type: string) 
   // leave a stage page empty. It cancels and restarts an in-flight artifact fetch: one started before the run wrote its
   // draft would otherwise settle on pre-draft data when the ARTIFACT_* event itself was missed. RUN_STARTED,
   // RUN_FAILED, BUDGET_EXCEEDED and CONNECTION_INVALID create no artifact. The Stack Analyst's status is its run's
-  // (FR-182, live on the Analysis page).
+  // (FR-182, live on the Analysis page). A step's tokens, tool calls and rate-limit wait change with its runs (FR-638).
   run: (id, type) => [
     project(id),
     state(id),
@@ -84,6 +84,7 @@ export const liveInvalidation: Record<EventCategory, (id: string, type: string) 
     activity(id),
     refinement(id),
     analysis(id),
+    execution(id),
     ...(ARTIFACT_RUN_EVENTS.has(type) ? [artifacts(id)] : []),
   ],
   // STEP_STARTED/COMPLETED/REJECTED/BLOCKED (FR-31–FR-34) and pause/resume (FR-37): steps, counts and the pause flag

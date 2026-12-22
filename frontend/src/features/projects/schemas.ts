@@ -26,6 +26,9 @@ export const limits = {
   /** FR-631: tool calls an execution agent may make in one conversation. */
   stepToolCallsMin: 40,
   stepToolCallsMax: 200,
+  /** FR-636: execution steps that may run at the same time. */
+  parallelStepsMin: 1,
+  parallelStepsMax: 3,
   budgetMin: 1000,
   urlMax: 2048,
   branchMax: 255,
@@ -90,6 +93,10 @@ export const checkMaxBuildFixAttempts = (v: string) =>
 /** FR-631: 40–200 tool calls per conversation of a step. */
 export const checkMaxStepToolCalls = (v: string) =>
   checkWholeNumber(v, limits.stepToolCallsMin, limits.stepToolCallsMax, 'tool calls per step')
+
+/** FR-636: 1–3 steps at the same time. */
+export const checkMaxParallelSteps = (v: string) =>
+  checkWholeNumber(v, limits.parallelStepsMin, limits.parallelStepsMax, 'steps at the same time')
 
 /** Empty means unlimited. */
 export function checkTokenBudget(v: string): Check {
@@ -486,13 +493,15 @@ export const generalSchema = z
 
 export type GeneralValues = z.infer<typeof generalSchema>
 
-// ---- Settings → Execution (FR-631) -----------------------------------------------------------------------------
+// ---- Settings → Execution (FR-631, FR-636) ---------------------------------------------------------------------
 
-/** FR-631: the API's default, for a project read that leaves the field out. */
+/** FR-631, FR-636: the API's defaults, for a project read that leaves the fields out. */
 export const DEFAULT_STEP_TOOL_CALLS = 80
+export const DEFAULT_PARALLEL_STEPS = 1
 
-export const executionSettingsSchema = z.object({ maxStepToolCalls: str }).superRefine((v, ctx) => {
+export const executionSettingsSchema = z.object({ maxStepToolCalls: str, maxParallelSteps: str }).superRefine((v, ctx) => {
   addCheck(ctx, 'maxStepToolCalls', checkMaxStepToolCalls(v.maxStepToolCalls))
+  addCheck(ctx, 'maxParallelSteps', checkMaxParallelSteps(v.maxParallelSteps))
 })
 
 export type ExecutionSettingsValues = z.infer<typeof executionSettingsSchema>

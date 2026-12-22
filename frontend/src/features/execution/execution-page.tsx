@@ -1,9 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { Alert } from '../../components/ui/alert'
 import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
-import { StatusWord } from '../../components/shared/status-badge'
 import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { errorMessage, errorReasons } from '../../lib/errors'
@@ -16,10 +15,10 @@ import { StageRuns } from '../stages/stage-runs'
 import { useGates } from '../gates/gates-api'
 import type { ArtifactType } from '../artifacts/artifacts-api'
 import { phaseLabels } from '../projects/labels'
-import { executionStatus } from '../../lib/status'
 import { useProjectAccess } from '../projects/project-context'
 import { useProjectState, type ProjectState } from '../projects/projects-api'
 import {
+  runningSteps,
   useExecutionControl,
   useExecutionRuns,
   useExecutionSteps,
@@ -30,8 +29,8 @@ import {
 import { BuildCheckPanel } from './build-check-panel'
 import { ExecutionRuns, RunsState, StepRunExtras } from './execution-runs'
 import { ExecutionStepItem } from './execution-steps'
-import { panelClass } from '../../components/shared/panel-class'
-import { cn } from '../../lib/utils'
+import { heldStep, waitText } from './step-wait'
+import { ProgressSummary } from './progress-summary'
 
 const actionLabels: Record<ExecutionAction, { label: string; pending: string }> = {
   start: { label: 'Start execution', pending: 'Starting…' },
@@ -40,11 +39,12 @@ const actionLabels: Record<ExecutionAction, { label: string; pending: string }> 
 }
 
 /** SPEC 7.1: the async result of a control call, as a toast. */
-const controlToasts: Record<ExecutionAction, string> = {
-  start: 'Execution started.',
-  pause: 'Execution will pause after the current step.',
-  resume: 'Execution resumed.',
-}
+const controlToast = (action: ExecutionAction, running: number) =>
+  ({
+    start: 'Execution started.',
+    pause: `Execution will pause after the ${running > 1 ? 'running steps' : 'current step'}.`,
+    resume: 'Execution resumed.',
+  })[action]
 
 interface Control {
   action: ExecutionAction
@@ -100,77 +100,6 @@ function controlFor(status: ExecutionRunStatus, state: ProjectState, hasPlan: bo
               : null),
       }
   }
-}
-
-function Stat({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="text-xs text-muted-foreground">{term}</dt>
-      <dd className="font-mono text-lg font-medium tabular-nums">{children}</dd>
-    </div>
-  )
-}
-
-/** Progress summary (FR-31, FR-33, FR-37): status, current step and counts over the current plan's steps. */
-function ProgressSummary({
-  status,
-  state,
-  current,
-  canAct,
-}: {
-  status: ExecutionRunStatus
-  state: ProjectState
-  current: ExecutionStep | undefined
-  /** FR-565: the viewer decides the blocked step's escalation gate (Owners), so Blocked reads "Waiting for you". */
-  canAct: boolean
-}) {
-  const c = state.execution
-  return (
-    <section aria-labelledby="execution-progress" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 id="execution-progress" className="text-lg">
-          Progress
-        </h3>
-        <StatusWord status={executionStatus(status, canAct)} />
-      </div>
-      <div aria-live="polite" className="text-sm">
-        {current && status === 'paused' ? (
-          <p>
-            Pausing: step {current.number} ({current.title}) finishes, then no new step starts until execution is resumed.
-          </p>
-        ) : current ? (
-          <p>
-            Running step {current.number}: {current.title}
-          </p>
-        ) : status === 'running' ? (
-          <p role="status" aria-busy="true">
-            <span aria-hidden="true" className="mr-2 inline-block size-3 motion-safe:animate-pulse rounded-full bg-primary align-middle" />
-            Waiting for the next step to start…
-          </p>
-        ) : status === 'paused' ? (
-          <p>Paused: no new step starts until execution is resumed.</p>
-        ) : null}
-      </div>
-      {c.total > 0 && (
-        <>
-          <label className="flex flex-col gap-1 text-sm">
-            <span>
-              {c.completed} of {c.total} steps completed
-            </span>
-            <progress value={c.completed} max={c.total} className="h-2 w-full" />
-          </label>
-          <dl className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-            <Stat term="Total">{c.total}</Stat>
-            <Stat term="Pending">{c.pending}</Stat>
-            <Stat term="In progress">{c.inProgress}</Stat>
-            <Stat term="Completed">{c.completed}</Stat>
-            <Stat term="Rejected">{c.rejected}</Stat>
-            <Stat term="Blocked">{c.blocked}</Stat>
-          </dl>
-        </>
-      )}
-    </section>
-  )
 }
 
 /**
@@ -231,17 +160,21 @@ export function ExecutionPage() {
   const list = steps.data.steps
   // FR-31: the runner's status comes from /state (the 202 of a control call is written into it straight away).
   const status = s.executionStatus
-  const current = list.find((x) => x.status === 'in_progress')
+  const running = runningSteps(steps.data)
+  const [current] = running
   // FR-33: a blocked step links to its own pending escalation gate.
   const escalationGateFor = (step: ExecutionStep) =>
     gates.data?.find((g) => g.type === 'escalation' && g.status === 'pending' && g.executionStepId === step.id) ?? null
   const ctl = controlFor(status, s, plan !== null && list.length > 0)
+  // Running steps don't keep Start away from a step that is held: the API allows starting while others run.
+  const held = readOnly ? undefined : heldStep(list)
+  const controls: Control[] = ctl === null ? [] : ctl.action === 'pause' && held ? [ctl, { ...ctl, action: 'start' }] : [ctl]
 
   const run = (action: ExecutionAction) => {
     setControlError(null)
     control.mutate(action, {
       onSuccess: () => {
-        toast.success(controlToasts[action])
+        toast.success(controlToast(action, running.length))
       },
       onError: (error) => {
         setControlError(error)
@@ -262,6 +195,7 @@ export function ExecutionPage() {
               key={step.id}
               projectId={project.id}
               step={step}
+              running={running.includes(step)}
               current={step.id === current?.id}
               escalationGate={step.status === 'blocked' ? escalationGateFor(step) : null}
               extra={summary ? <StepRunExtras step={summary} /> : undefined}
@@ -284,20 +218,30 @@ export function ExecutionPage() {
       <div className="flex flex-col gap-5">
         {writer && ctl && (
           <div className="flex flex-col gap-2">
-            <div>
-              <Button
-                variant={ctl.action === 'pause' ? 'secondary' : 'primary'}
-                disabled={ctl.disabledReason !== null}
-                aria-describedby={ctl.disabledReason ? 'execution-control-reason' : undefined}
-                pending={control.isPending}
-                pendingLabel={actionLabels[ctl.action].pending}
-                onClick={() => {
-                  run(ctl.action)
-                }}
-              >
-                {actionLabels[ctl.action].label}
-              </Button>
+            <div className="flex flex-wrap gap-2">
+              {controls.map(({ action, disabledReason }) => (
+                <Button
+                  key={action}
+                  variant={action === 'pause' ? 'secondary' : 'primary'}
+                  disabled={disabledReason !== null || control.isPending}
+                  aria-describedby={
+                    disabledReason ? 'execution-control-reason' : action === 'start' && held ? 'execution-held' : undefined
+                  }
+                  pending={control.isPending && control.variables === action}
+                  pendingLabel={actionLabels[action].pending}
+                  onClick={() => {
+                    run(action)
+                  }}
+                >
+                  {actionLabels[action].label}
+                </Button>
+              ))}
             </div>
+            {held?.waits && (
+              <p id="execution-held" className="text-sm">
+                Step {held.number}. {waitText(held.waits)}
+              </p>
+            )}
             {ctl.disabledReason && (
               <p id="execution-control-reason" className="text-sm text-muted-foreground">
                 {ctl.disabledReason}
@@ -323,7 +267,7 @@ export function ExecutionPage() {
         </div>
         <LlmRefusal error={controlError} project={{ id: project.id, kind: 'build' }} title={`We couldn't ${failedAction} execution`} />
 
-        {!readOnly && <ProgressSummary status={status} state={s} current={current} canAct={can('decideGates')} />}
+        {!readOnly && <ProgressSummary status={status} state={s} steps={list} running={running} canAct={can('decideGates')} />}
 
         {!readOnly && <PullRequestSection projectId={project.id} state={s} writer={writer} />}
 

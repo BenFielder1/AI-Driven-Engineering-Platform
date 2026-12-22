@@ -54,7 +54,7 @@ describe('Plan steps (FR-29, FR-30)', () => {
   it('FR29_reads_the_structured_steps_from_the_aide_plan_block', () => {
     expect(readPlanBlock(planMarkdown(steps))).toEqual([
       // FR-76: `agent` and `covers` are absent from this 0.1.0-style block.
-      { number: 1, title: 'Set up the schema', files: [{ path: 'db/schema.sql', action: 'create' }], dependencies: [], agent: null, covers: [], addedBy: null, addedReason: null },
+      { number: 1, title: 'Set up the schema', files: [{ path: 'db/schema.sql', action: 'create' }], dependencies: [], agent: null, covers: [], sections: null, read: null, shared: null, addedBy: null, addedReason: null },
       {
         number: 2,
         title: 'Items API',
@@ -65,6 +65,9 @@ describe('Plan steps (FR-29, FR-30)', () => {
         dependencies: [1],
         agent: null,
         covers: [],
+        sections: null,
+        read: null,
+        shared: null,
         addedBy: null,
         addedReason: null,
       },

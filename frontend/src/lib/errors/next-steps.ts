@@ -130,6 +130,7 @@ export const errorNextSteps = {
   UNCOVERED_REQUIREMENTS: "Add plan steps for them, or approve the plan as it is.",
   AGENT_SCOPE: "Move the files to the right steps, or approve the plan as it is.",
   PLAN_ORDER: "Reorder the steps, or approve the plan as it is.",
+  PLAN_ONE_STEP_AT_A_TIME: "Run the agent again for a plan that says, or approve the plan as it is.",
   MISSING_VERCEL_CONFIG: "Add vercel.json to a step, or approve the plan as it is.",
   TOOL_LIMIT: "Nothing to do; if the answer is incomplete, run the agent again.",
   PROVIDER_NOT_CONFIGURED:

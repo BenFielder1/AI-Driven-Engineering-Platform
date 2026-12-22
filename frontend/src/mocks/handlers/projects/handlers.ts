@@ -10,7 +10,7 @@ import { checkCreateLlm } from '../llm'
 import { problem } from '../problem'
 import { packsOf, validateComposition } from '../stack-catalog'
 import { access, forbidden, importVersions, isOwnerLevel, listFiltered, ownerMutation, record, scratchVersions, touch, validation } from './access'
-import { applyCreateLlm, channelDto, developmentVersionOf, llmDto, outOfBuildFixRange, outOfStepToolCallRange, planChannels, projectDto, roleOf, seedProject, slugify, stateDto, toMember, toSummary } from './model'
+import { applyCreateLlm, channelDto, developmentVersionOf, llmDto, outOfBuildFixRange, outOfParallelStepRange, outOfStepToolCallRange, planChannels, projectDto, roleOf, seedProject, slugify, stateDto, toMember, toSummary } from './model'
 import { bindingOf, bitbucketGitSettings, checkBitbucketBinding, checkGitLabBinding, gitDto, gitlabGitSettings, type GitSettings, gitSettings, instanceRef, type Member, type Project, projectsDb, repoVcsOfMode, type State, type StoredMember } from './store'
 
 /** FR-436: the project, member and settings handlers (FR-8, FR-9, FR-10). */
@@ -198,6 +198,7 @@ export const projectHandlers = [
       maxReviewCycles: body.maxReviewCycles ?? 3,
       maxBuildFixAttempts: body.maxBuildFixAttempts ?? 5,
       maxStepToolCalls: 80,
+      maxParallelSteps: 1,
       tokenBudget: body.tokenBudget ?? null,
       createdAt: now,
       updatedAt: now,
@@ -283,6 +284,9 @@ export const projectHandlers = [
     if (outOfStepToolCallRange(body.maxStepToolCalls)) {
       return validation({ maxStepToolCalls: ['Max step tool calls must be between 40 and 200.'] })
     }
+    if (outOfParallelStepRange(body.maxParallelSteps)) {
+      return validation({ maxParallelSteps: ['Max parallel steps must be between 1 and 3.'] })
+    }
     const p = a.project
     p.name = body.name ?? p.name
     // FR-441, FR-442: an empty description clears it.
@@ -295,6 +299,7 @@ export const projectHandlers = [
     p.maxReviewCycles = body.maxReviewCycles ?? p.maxReviewCycles
     p.maxBuildFixAttempts = body.maxBuildFixAttempts ?? p.maxBuildFixAttempts
     p.maxStepToolCalls = body.maxStepToolCalls ?? p.maxStepToolCalls
+    p.maxParallelSteps = body.maxParallelSteps ?? p.maxParallelSteps
     p.tokenBudget = body.clearTokenBudget ? null : (body.tokenBudget ?? p.tokenBudget)
     touch(p)
     return HttpResponse.json<Project>(projectDto(p, a.userId))

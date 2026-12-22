@@ -4,9 +4,11 @@ import { useState, type ReactNode } from 'react'
 import { Badge } from '../../components/ui/badge'
 import { BuildFixBadge } from './build-fix-badge'
 import { stepTones } from './step-tones'
+import { StepWaitNote } from './step-wait'
 import { guardianCheckLabels, stepStatusLabels } from '../projects/labels'
 import { RelativeTime } from '../projects/relative-time'
 import type { Gate } from '../gates/gates-api'
+import { hasPlanFields, PlanStepFields } from '../artifacts/plan-step-fields'
 import { continuationsText, MAX_STEP_ATTEMPTS, type ExecutionStep, type StepViolation } from './execution-api'
 
 
@@ -125,7 +127,10 @@ function BlockedNotice({ projectId, gate }: { projectId: string; gate: Gate | nu
   )
 }
 
-function attemptText(step: ExecutionStep) {
+/** The id of a step's item on the Execution page, for links to it. */
+export const stepAnchor = (step: Pick<ExecutionStep, 'id'>) => `step-${step.id}`
+
+export function attemptText(step: ExecutionStep) {
   if (step.attempt === 0) {
     return 'Not attempted yet'
   }
@@ -138,12 +143,16 @@ function attemptText(step: ExecutionStep) {
 export function ExecutionStepItem({
   projectId,
   step,
+  running,
   current,
   escalationGate,
   extra,
 }: {
   projectId: string
   step: ExecutionStep
+  /** FR-638: the step runs now; several can. */
+  running: boolean
+  /** The lowest running step: `aria-current` marks one item of a set. */
   current: boolean
   /** The pending escalation gate created for this step when it was blocked (FR-33), if listed. */
   escalationGate: Gate | null
@@ -152,11 +161,13 @@ export function ExecutionStepItem({
 }) {
   const titleId = `step-${String(step.number)}-title`
   const violations = step.violations ?? []
+  const planFields = { sections: step.sections ?? null, read: step.read ?? null, shared: step.shared ?? null }
   return (
     <li
+      id={stepAnchor(step)}
       aria-labelledby={titleId}
       aria-current={current ? 'step' : undefined}
-      className={`flex flex-col gap-2 rounded-lg border bg-card p-4 ${current ? 'border-primary' : 'border-border'}`}
+      className={`flex scroll-mt-24 flex-col gap-2 rounded-lg border bg-card p-4 ${running ? 'border-primary' : 'border-border'}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <h4 id={titleId} className="text-base font-semibold break-words">
@@ -164,8 +175,9 @@ export function ExecutionStepItem({
         </h4>
         <Badge tone={stepTones[step.status]}>{stepStatusLabels[step.status]}</Badge>
         <BuildFixBadge step={step} />
-        {current && <span className="text-xs font-medium">(running now)</span>}
+        {running && <span className="text-xs font-medium">(running now)</span>}
       </div>
+      <StepWaitNote waits={step.waits} />
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
         <div className="flex gap-1">
           <dt className="text-muted-foreground">Attempt</dt>
@@ -234,6 +246,7 @@ export function ExecutionStepItem({
             </li>
           ))}
         </ul>
+        {hasPlanFields(planFields) && <PlanStepFields step={planFields} />}
       </details>
 
       {step.fileManifest && step.fileManifest.length > 0 && (

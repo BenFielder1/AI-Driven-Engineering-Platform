@@ -2,6 +2,7 @@ import type { Schemas } from '../../api/client'
 import { Alert } from '../../components/ui/alert'
 import { copyForCode } from '../../lib/errors'
 import { AddedByTevrin } from '../artifacts/added-by-tevrin'
+import { hasPlanFields, PlanStepFields } from '../artifacts/plan-step-fields'
 import { PLAN_BLOCK_LANGUAGE, readPlanDocument } from '../artifacts/plan-block'
 import { specialistLabels } from '../stack/stack-summary'
 import { dependencyWaves } from './plan-waves'
@@ -15,6 +16,7 @@ const warningTitles: Readonly<Record<string, { title: string; idsLabel: string }
   UNCOVERED_REQUIREMENTS: { title: 'Uncovered requirements', idsLabel: 'Requirements not covered by any step' },
   AGENT_SCOPE: { title: "Files outside the agent's owned paths", idsLabel: 'Steps and files outside their agent’s paths' },
   PLAN_ORDER: { title: 'Plan order', idsLabel: 'Steps out of the recommended order' },
+  PLAN_ONE_STEP_AT_A_TIME: { title: 'Steps will run one at a time', idsLabel: 'Affected steps' },
   MISSING_VERCEL_CONFIG: { title: 'No vercel.json', idsLabel: 'Affected items' },
 }
 
@@ -23,6 +25,9 @@ const warningTitles: Readonly<Record<string, { title: string; idsLabel: string }
  * stack composition AGENT_SCOPE, PLAN_ORDER and the other composed-plan warnings), each with its copy, the server's
  * specifics and its ids.
  */
+/** The server's message only repeats the copy (or the ids) for these. */
+const messageRepeatsCopy: ReadonlySet<string> = new Set(['UNCOVERED_REQUIREMENTS', 'PLAN_ONE_STEP_AT_A_TIME'])
+
 function PlanWarnings({ warnings }: { warnings: readonly Schemas['ArtifactWarningDto'][] }) {
   if (warnings.length === 0) {
     return null
@@ -36,7 +41,7 @@ function PlanWarnings({ warnings }: { warnings: readonly Schemas['ArtifactWarnin
           title={warningTitles[w.code]?.title ?? 'Plan warning'}
         >
           <p>{copyForCode(w.code) ?? w.message}</p>
-          {copyForCode(w.code) && w.code !== 'UNCOVERED_REQUIREMENTS' && w.message && (
+          {copyForCode(w.code) && !messageRepeatsCopy.has(w.code) && w.message && (
             <p className="mt-1 text-muted-foreground">{w.message}</p>
           )}
           {w.ids.length > 0 && (
@@ -87,6 +92,7 @@ export function PlanPanel({
   }
   const { steps, coverageWarnings } = doc
   const waves = dependencyWaves(steps)
+  const withFields = steps.some(hasPlanFields)
   const th = 'px-3 py-2 font-medium'
   return (
     <div className="flex flex-col gap-3">
@@ -122,6 +128,7 @@ export function PlanPanel({
                 <td className="px-3 py-2 break-words">
                   {s.title}
                   <AddedByTevrin addedBy={s.addedBy} addedReason={s.addedReason} />
+                  {withFields && <PlanStepFields step={s} />}
                 </td>
                 <td className="px-3 py-2">
                   <Specialist agent={s.agent} />

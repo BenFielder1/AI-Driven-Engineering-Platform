@@ -404,6 +404,15 @@ describe("Overview → Activity (FR-50)", () => {
     ]);
   });
 
+  it("FR637_ activity: a step whose change didn't fit the branch isn't said to be rejected by the Guardian", async () => {
+    await openOverviewAs("owner", {}, (p) => {
+      const payload = { stepNumber: 3, attempt: 1, retry: true, joinFailures: 1, errorCount: 1 };
+      addEvent(p, { type: "STEP_REJECTED", category: "step", summary: "S", payload });
+    });
+
+    expect(await screen.findByText("Step 3 didn't fit the newest commit of the branch and runs again")).toBeInTheDocument();
+  });
+
   it("FR34_ activity: a failed push, an unpushed step and pull request events (FR36 forgotten too) are described from their payloads", async () => {
     await openOverviewAs("owner", {}, (p) => {
       const step = (type: string, payload: Record<string, unknown>) => {

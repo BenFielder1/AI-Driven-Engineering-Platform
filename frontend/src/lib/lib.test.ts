@@ -43,6 +43,9 @@ const marketDataCodesSource = Object.values(
   }),
 )[0]
 
+// FR-635: declared beside its rule (PlanStepFields.OneAtATimeCode), not in ErrorCodes.cs.
+const planCodes = ['PLAN_ONE_STEP_AT_A_TIME']
+
 describe('errors.ts', () => {
   it('maps every endpoint and run errorCode from ErrorCodes.cs (and the engine codes it re-exports) to copy', () => {
     expect(errorCodesSource).toBeDefined()
@@ -66,7 +69,7 @@ describe('errors.ts', () => {
       ...(marketDataCodesSource ?? '').matchAll(/public const string \w+ = "([A-Z_]+)";/g),
     ].map((m) => m[1])
     expect(marketDataCodes).toHaveLength(2)
-    expect([...errorCodes].sort()).toEqual([...backendCodes, ...marketDataCodes].sort())
+    expect([...errorCodes].sort()).toEqual([...backendCodes, ...marketDataCodes, ...planCodes].sort())
   })
 
   it('normalises ProblemDetails and falls back to the status when errorCode is unknown', () => {

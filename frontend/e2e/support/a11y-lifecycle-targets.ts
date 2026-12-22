@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
+import { showParallelSteps } from './parallel-steps.ts'
 import type { A11yFixture } from './a11y-fixture.ts'
 
 /** A page (in a state) scanned by axe in both themes and checked at 375 px (a11y.spec.ts). */
@@ -91,6 +92,26 @@ export function lifecycleTargets(fixture: () => A11yFixture): A11yTarget[] {
         await p.getByRole('button', { name: /^Show attempt history/ }).first().click()
         await expect(p.getByRole('list', { name: /^Attempts of step/ }).first()).toBeVisible()
       },
+    },
+    {
+      // FR-638: two steps running and one that waits, with their usage and plan fields.
+      name: 'execution with parallel steps',
+      path: project('/execution'),
+      signedIn: true,
+      ready: (p) => p.getByRole('list', { name: 'Execution steps' }),
+      prepare: async (p) => {
+        await showParallelSteps(p)
+        await p.reload()
+        await expect(p.getByRole('list', { name: 'Running steps' })).toBeVisible()
+        await p.getByText(/^Task and declared files/).first().click()
+        await expect(p.getByText('Spec sections').first()).toBeVisible()
+      },
+    },
+    {
+      name: 'settings (execution)',
+      path: project('/settings/execution'),
+      signedIn: true,
+      ready: (p) => p.getByLabel('Steps at the same time'),
     },
     {
       name: 'review with the charts as tables',

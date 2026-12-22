@@ -24,6 +24,8 @@ import {
 } from './execution-api'
 import { BuildFixBadge } from './build-fix-badge'
 import { stepTones } from './step-tones'
+import { StepUsage } from './step-usage'
+import { StepWaitNote } from './step-wait'
 import { panelClass } from '../../components/shared/panel-class'
 import { cn } from '../../lib/utils'
 
@@ -119,7 +121,7 @@ function Files({ step }: { step: ExecutionStepSummary }) {
   )
 }
 
-/** FR-57: what the run adds to the active run's detailed step: specialist, declared vs produced files, attempts. */
+/** FR-57: what the run adds to the active run's detailed step: specialist, usage (FR-638), declared vs produced files, attempts. */
 export function StepRunExtras({ step }: { step: ExecutionStepSummary }) {
   return (
     <div className="flex flex-col gap-2 border-t border-border/60 pt-2">
@@ -127,6 +129,7 @@ export function StepRunExtras({ step }: { step: ExecutionStepSummary }) {
         <span className="text-muted-foreground">Specialist </span>
         {specialistText(step.agentKey, step.legacyAgentKey) ?? 'Code Generator'}
       </p>
+      <StepUsage step={step} />
       <Files step={step} />
       <AttemptHistory stepId={step.id} stepNumber={step.number} attempts={step.attempt} />
     </div>
@@ -146,6 +149,7 @@ function RunStepItem({ step, headingLevel }: { step: ExecutionStepSummary; headi
         <Badge tone={stepTones[step.status]}>{stepStatusLabels[step.status]}</Badge>
         <BuildFixBadge step={step} />
       </div>
+      <StepWaitNote waits={step.waits} />
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
         <div className="flex gap-1">
           <dt className="text-muted-foreground">Specialist</dt>
@@ -170,6 +174,7 @@ function RunStepItem({ step, headingLevel }: { step: ExecutionStepSummary; headi
           </div>
         )}
       </dl>
+      <StepUsage step={step} />
       <Files step={step} />
       <AttemptHistory stepId={step.id} stepNumber={step.number} attempts={step.attempt} />
     </li>

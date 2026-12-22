@@ -5,6 +5,7 @@ import { stepStatusLabels } from '../projects/labels'
 import type { Artifact } from './artifacts-api'
 import { AddedByTevrin } from './added-by-tevrin'
 import { PLAN_BLOCK_LANGUAGE, readPlanBlock, type PlanPreviewStep } from './plan-block'
+import { hasPlanFields, PlanStepFields } from './plan-step-fields'
 import { panelClass } from '../../components/shared/panel-class'
 import { cn } from '../../lib/utils'
 
@@ -28,6 +29,7 @@ interface Row extends Omit<PlanPreviewStep, 'files' | 'agent' | 'covers' | 'adde
 
 function StepsTable({ caption, rows, withStatus }: { caption: string; rows: Row[]; withStatus: boolean }) {
   const th = 'px-3 py-2'
+  const withFields = rows.some(hasPlanFields)
   return (
     <div className={cn(panelClass, 'overflow-x-auto')}>
       <table className="w-full border-collapse text-sm">
@@ -62,6 +64,7 @@ function StepsTable({ caption, rows, withStatus }: { caption: string; rows: Row[
               <td className="px-3 py-2 break-words">
                 {step.title}
                 <AddedByTevrin addedBy={step.addedBy} addedReason={step.addedReason} />
+                {withFields && <PlanStepFields step={step} />}
               </td>
               <td className="px-3 py-2">
                 <ul className="flex flex-col gap-0.5">
@@ -140,6 +143,9 @@ function VersionSteps({ projectId, artifact }: { projectId: string; artifact: Ar
         files: s.declaredFiles,
         dependencies: s.dependencies,
         status: s.status,
+        sections: s.sections ?? null,
+        read: s.read ?? null,
+        shared: s.shared ?? null,
         addedBy: planned.get(s.number)?.addedBy ?? null,
         addedReason: planned.get(s.number)?.addedReason ?? null,
       }))}

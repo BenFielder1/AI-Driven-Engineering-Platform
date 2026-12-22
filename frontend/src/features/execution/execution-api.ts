@@ -17,6 +17,9 @@ export type ExecutionStepSummary = Schemas['ExecutionStepSummaryDto']
 export type PlanRunStatus = Schemas['PlanRunStatus']
 export type StepAttempt = Schemas['StepAttemptDto']
 export type StepAttemptRun = Schemas['StepAttemptRunDto']
+export type RunUsage = Schemas['AgentRunUsageDto']
+export type StepWait = Schemas['StepWaitDto']
+export type StepWaitKind = Schemas['StepWaitKind']
 export type ToolCall = Schemas['ToolCallDto']
 
 /** FR-632: "1 continuation" / "2 continuations". */
@@ -37,8 +40,19 @@ export const executionKeys = {
   attempts: (id: string, stepId: string) => [...projectKeys.execution(id), 'attempts', stepId] as const,
 }
 
+/** FR-638: no event says that a provider's rate limit has passed, so a step that waits for one is polled. */
+const waitsForRateLimit = (s: { waits?: StepWait | null }) => s.waits?.kind === 'rate_limit'
+
 const isActive = (data: ExecutionSteps | undefined) =>
-  data?.steps.some((s) => s.status === 'in_progress' || s.status === 'rejected') ?? false
+  data?.steps.some((s) => s.status === 'in_progress' || s.status === 'rejected' || waitsForRateLimit(s)) ?? false
+
+/** FR-638: the steps that run now, lowest number first. */
+export function runningSteps(data: ExecutionSteps): ExecutionStep[] {
+  const numbers = data.runningStepNumbers
+  return data.steps
+    .filter((s) => (numbers ? numbers.includes(s.number) : s.status === 'in_progress'))
+    .sort((a, b) => a.number - b.number)
+}
 
 /**
  * FR-30: the execution steps of a plan version, in step order (members). `planVersion` null means the current
@@ -74,7 +88,7 @@ export function useExecutionSteps(
 }
 
 const runActive = (runs: ExecutionRun[] | undefined) =>
-  runs?.some((r) => r.status === 'running' || r.steps.some((s) => s.status === 'in_progress')) ?? false
+  runs?.some((r) => r.status === 'running' || r.steps.some((s) => s.status === 'in_progress' || waitsForRateLimit(s))) ?? false
 
 /**
  * FR-57: every execution run of a release version (default: the current one): the development run first, then one
