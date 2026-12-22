@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Tevrin.Api.Features.Execution;
+using Tevrin.Domain.Agents;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.RepoTools;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Runtime.Security;
 using Tevrin.Infrastructure.Git;
@@ -32,11 +35,21 @@ public sealed class RepoToolContext : IDisposable
 
     private readonly RepoSnapshot? _snapshot;
 
-    public RepoToolContext(RepoSnapshot? snapshot, string? warning, TimeProvider? time = null)
+    /// <param name="snapshot">The snapshot, or <c>null</c> (no tools).</param>
+    /// <param name="warning">The warning to record.</param>
+    /// <param name="time">Clock for the search time limit.</param>
+    /// <param name="limits">FR-631: the run's limits; its results then say how many calls are left (<c>null</c>: 25 calls, 400 KB).</param>
+    public RepoToolContext(RepoSnapshot? snapshot, string? warning, TimeProvider? time = null, AgentLimits? limits = null)
     {
         _snapshot = snapshot;
         Warning = warning;
-        Tools = snapshot is null ? null : new RepoToolSession(snapshot.Root, time);
+        Tools = snapshot is null
+            ? null
+            : new RepoToolSession(
+                snapshot.Root,
+                time,
+                limits is null ? null : new RepoToolBudget(limits.MaxToolCalls, limits.MaxToolOutputBytes),
+                limits is null ? null : new RepoToolSessionOptions { ResultSuffix = (used, _) => limits.LeftLine(used) });
     }
 
     private RepoToolContext(RepoToolSession tools)
@@ -75,6 +88,7 @@ public sealed partial class AgentRepoContext(
     IGitProviderResolver providers,
     ISecretProtector secrets,
     TimeProvider time,
+    IOptions<AgentLimitsOptions> limits,
     ILogger<AgentRepoContext> logger)
 {
     public async Task<RepoToolContext> OpenAsync(Guid projectId, RepoScope scope, CancellationToken cancellationToken)
@@ -111,7 +125,7 @@ public sealed partial class AgentRepoContext(
         {
             try
             {
-                return new RepoToolContext(outcome.Snapshot, null, time);
+                return new RepoToolContext(outcome.Snapshot, null, time, limits.Value.Other.ToLimits());
             }
             catch (DirectoryNotFoundException)
             {

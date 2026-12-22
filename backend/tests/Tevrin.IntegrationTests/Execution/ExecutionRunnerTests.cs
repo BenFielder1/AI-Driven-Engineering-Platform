@@ -19,7 +19,8 @@ namespace Tevrin.IntegrationTests.Execution;
 
 /// <summary>
 /// FR-31–FR-35, FR-37 against PostgreSQL with the Fake LLM provider and the Local Git provider: start/pause/resume, the
-/// step job (ordering, inputs, Guardian, retries, blocking, commits) and redelivery idempotency.
+/// step job (ordering, inputs, Guardian, retries, blocking, commits) and redelivery idempotency. 1.1.0 amends 0.1.0 FR-31 and
+/// FR-33 (SPEC §3.0): the agent gets a step pack and edits through tools, which refuse an undeclared file, so nothing changes.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class ExecutionRunnerTests(TevrinApiFactory factory)
@@ -158,14 +159,16 @@ public sealed class ExecutionRunnerTests(TevrinApiFactory factory)
 
         await AgentJobs.RunAsync(app, Assert.Single(await LifecycleSeed.JobsAsync(factory, id)));
 
+        // 0.1.0 FR-31 as amended by 1.1.0 FR-628: the plan's outline and rules are the shared part, after the system prompt.
         var prompt = Assert.Single(responder.Prompts);
+        var shared = Assert.Single(responder.Requests).System;
         Assert.Contains("<step number=\"4\">", prompt, StringComparison.Ordinal);
         Assert.Contains("----- BEGIN src/part2.js -----\nexport const part2 = 'original';\n----- END src/part2.js -----", prompt, StringComparison.Ordinal);
-        Assert.Contains("## Step 3 [completed]: Step 3", prompt, StringComparison.Ordinal);
-        Assert.Contains("## Step 4 [in_progress]: Extend part 2", prompt, StringComparison.Ordinal);
-        Assert.Contains("## Step 5 [pending]: Docs", prompt, StringComparison.Ordinal);
+        Assert.Contains("3. Step 3 [completed], depends on: step 2", shared, StringComparison.Ordinal);
+        Assert.Contains("4. Extend part 2 [in_progress], depends on: step 2", shared, StringComparison.Ordinal);
+        Assert.Contains("5. Docs [pending], depends on: step 4", shared, StringComparison.Ordinal);
         Assert.Contains("<technical_specification>\n# Spec", prompt, StringComparison.Ordinal);
-        Assert.Contains("at most 20 files", prompt, StringComparison.Ordinal);
+        Assert.Contains("at most 20 files", shared, StringComparison.Ordinal);
         var steps = await StepsAsync(fixture.Viewer.Client, id);
         Assert.Equal(StepStatus.Completed, steps.Steps[3].Status);
         Assert.Equal(StepStatus.Pending, steps.Steps[4].Status);
@@ -189,7 +192,8 @@ public sealed class ExecutionRunnerTests(TevrinApiFactory factory)
         await SeedExecutionAsync(id, Chain(2));
         await ControlAsync(fixture.Contributor.Client, id, "start");
         var bad = Reply(2, ("src/other.js", "const key = 'AKIAIOSFODNN7EXAMPLE';\n"), ("src/part1.js", "ok"));
-        var app = AgentJobs.WithResponders(factory, new ScriptedResponder(SdlcAgents.CodeGenerator, bad));
+        // A model without tools (FR-630's fallback): the tools would refuse the undeclared file before the Guardian sees it.
+        var app = StepConversations.WithoutTools(factory, new ScriptedResponder(SdlcAgents.CodeGenerator, bad));
 
         await AgentJobs.RunAsync(app, Assert.Single(await LifecycleSeed.JobsAsync(factory, id)));
 
@@ -218,7 +222,8 @@ public sealed class ExecutionRunnerTests(TevrinApiFactory factory)
 
         Assert.Equal(4, responder.Prompts.Count);
         Assert.DoesNotContain("rejected by the Execution Guardian", responder.Prompts[0], StringComparison.Ordinal);
-        Assert.All(responder.Prompts.Skip(1), p => Assert.Contains("[PLAN_ALIGNMENT] 'src/undeclared.js' is not declared for this step.", p, StringComparison.Ordinal));
+        // 0.1.0 FR-33 as amended by 1.1.0 FR-630: the tool refused the undeclared file, so the attempt changed nothing.
+        Assert.All(responder.Prompts.Skip(1), p => Assert.Contains("[SINGLE_STEP] The output contains no files.", p, StringComparison.Ordinal));
         var step = (await StepsAsync(fixture.Viewer.Client, id)).Steps[0];
         Assert.Equal((StepStatus.Blocked, 4), (step.Status, step.Attempt));
         Assert.Single(await LifecycleSeed.EventsAsync(factory, id, EventTypes.StepBlocked));

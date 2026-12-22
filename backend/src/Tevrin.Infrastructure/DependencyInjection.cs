@@ -87,6 +87,7 @@ public static class DependencyInjection
             services.AddSingleton<IFakeToolScript>(script);
         }
 
+        services.AddSingleton<IFakeToolConversation, FakeCodeConversation>(); // FR-630: the Fake code generator edits through the tools
         services.AddSingleton<FakeLlmProvider>();
         services.AddTransient<ILlmProvider>(sp => sp.GetRequiredService<FakeLlmProvider>());
         services.AddSingleton<IPromptLibrary, EmbeddedPromptLibrary>();

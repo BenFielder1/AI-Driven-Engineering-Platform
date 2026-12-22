@@ -32968,6 +32968,11 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "continuations": {
+            "type": "integer",
+            "description": "FR-632: how often the current attempt was continued in a new conversation after it reached a limit.",
+            "format": "int32"
           }
         },
         "description": "One execution step of a plan version (FR-30–FR-34): the plan step (number, title, task, declared files, dependencies on\nearlier step numbers, user instructions) and its progress — status, attempt, the last attempt's violations, and the\nbranch and commit once accepted. `commitUrl` links the commit on GitHub; it is `null` for the Local provider\n(no remote) and before the step is committed. FR-256, FR-259: `origin` is `plan` for the plan's own steps and\n`build_fix` for steps planned after a failed build check; `buildCheckAttempt` is that check's attempt (the\n\"Build fix · attempt n\" badge), `null` for plan steps. D-0.6.1-23: `buildCheckId` is the id of that check (to\njoin a fix step to its build check item), `null` for plan steps."
@@ -33061,6 +33066,11 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "continuations": {
+            "type": "integer",
+            "description": "FR-632: how often the current attempt was continued in a new conversation after it reached a limit.",
+            "format": "int32"
           }
         },
         "description": "One step of an execution run (FR-57): number, title, the specialist that runs it (`agentKey`, FR-121; null for the\nbase Code Generator), status, attempt count, declared vs produced files, and the commit once accepted\n(`commitUrl` is null for the Local provider). `legacyAgentKey` (§4.23): the 0.2.0 agent key a plan locked before\nthe upgrade named, which now runs as `agentKey`; null otherwise. FR-256, FR-259: `origin` (`plan` or\n`build_fix`) and `buildCheckAttempt` (the attempt of the build check a build-fix step fixes; null for plan steps).\nD-0.6.1-23: `buildCheckId` is that check's id (null for plan steps)."
@@ -33199,6 +33209,13 @@
           },
           "contentHash": {
             "type": "string"
+          },
+          "deleted": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "FR-630: `true` when the step removed the file (`action` is the declared one); else `null`."
           }
         },
         "description": "A file an accepted step wrote (FR-34), with the SHA-256 of its content."
@@ -38731,6 +38748,14 @@
           },
           "usage": {
             "$ref": "#/components/schemas/AgentRunUsageDto"
+          },
+          "continuationOf": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-632: the agent run whose work this one carried on after it reached a limit; `null` for any other run.",
+            "format": "uuid"
           }
         },
         "description": "FR-612 (1.1.0): an agent run of a pipeline run, for the Agent runs page (FR-23): which agent ran in which stage (for a\nBuild project the stage id is the phase) and step, on which provider and model, with which prompt template version and\ninput artifact versions; its status, provider attempts (FR-25), tokens, estimated cost in USD (0 when unknown: see\n`usage.cost`, FR-605), duration and error. `userFeedback` is the feedback or answers the agent was given.\n`agentKey` is the specialist that ran a plan step (FR-121); `presetId`/`presetVersion` are history\n(FR-129). `toolCallCount` counts the repo tool calls (FR-71). From the host: `checkpoint` (the checkpoint it\nran at; `null` when it produced nothing that records one), `credentialLabel` (the LLM connection that paid,\n`Label (••••a1b2)`, FR-79; never the key) and `legacyAgentKey` (§4.23)."
@@ -42249,6 +42274,11 @@
                 "$ref": "#/components/schemas/ProjectPackDto"
               }
             ]
+          },
+          "maxStepToolCalls": {
+            "type": "integer",
+            "description": "FR-631: the tool calls an execution agent may make in one conversation (40–200, default 80).",
+            "format": "int32"
           },
           "movedTo": {
             "type": "array",
@@ -46976,9 +47006,26 @@
             "items": {
               "$ref": "#/components/schemas/ToolCallDto"
             }
+          },
+          "conversations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepAttemptRunDto"
+            },
+            "description": "FR-632: the attempt's agent runs, oldest first: the first conversation and its continuations."
+          },
+          "continuations": {
+            "type": "integer",
+            "description": "FR-632: how often the attempt was continued.",
+            "format": "int32"
+          },
+          "toolCallCount": {
+            "type": "integer",
+            "description": "FR-631: the tool calls of all the attempt's runs (calls refused because a limit was reached don't count).",
+            "format": "int32"
           }
         },
-        "description": "One attempt of an execution step (FR-57): its outcome, the Guardian errors (`violations`) and `warnings`, the\nfiles an accepted attempt committed, its agent run (null when the run row is gone) and that run's tool calls."
+        "description": "One attempt of an execution step (FR-57): its outcome, the Guardian errors (`violations`) and `warnings`, the\nfiles an accepted attempt committed, its agent run (null when the run row is gone) and its tool calls. FR-632: an attempt\nthat was continued has several runs (`conversations`, oldest first): `run` is the last, and `toolCalls` are\nthose of all of them, in order."
       },
       "StepAttemptOutcome": {
         "enum": [
@@ -47031,6 +47078,19 @@
           },
           "status": {
             "$ref": "#/components/schemas/AgentRunStatus"
+          },
+          "continuationOf": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "FR-632: the run whose work this one carried on after it reached a limit; `null` for an attempt's first run.",
+            "format": "uuid"
+          },
+          "toolCallCount": {
+            "type": "integer",
+            "description": "FR-631: the tool calls the run made (calls refused because a limit was reached don't count).",
+            "format": "int32"
           }
         },
         "description": "The agent run of a step attempt (FR-57): agent, specialist key, model, tokens, duration and status."
@@ -48543,6 +48603,16 @@
               "integer"
             ],
             "description": "FR-258: build-fix attempts per review cycle (0–10); 0 turns the build check off.",
+            "format": "int32"
+          },
+          "maxStepToolCalls": {
+            "maximum": 200,
+            "minimum": 40,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "FR-631: the tool calls an execution agent may make in one conversation (40–200).",
             "format": "int32"
           },
           "tokenBudget": {

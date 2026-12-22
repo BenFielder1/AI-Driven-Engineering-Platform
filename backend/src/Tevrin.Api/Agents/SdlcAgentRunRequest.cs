@@ -38,6 +38,12 @@ public sealed record AgentRunRequest
     /// </summary>
     public RepoScope Repo { get; init; }
 
+    /// <summary>
+    /// FR-630–FR-632: the conversation of an execution step, over the step's own checkout; its tools are used instead of a
+    /// snapshot of <see cref="Repo"/>. <c>null</c>: the agent's snapshot and the limits of <see cref="AgentLimitsOptions.Other"/>.
+    /// </summary>
+    public AgentConversation? Conversation { get; init; }
+
     /// <summary>Warnings known before the run (e.g. <c>summary_wait_timeout</c>), recorded with the run's own (FR-70, FR-71).</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 
@@ -67,6 +73,9 @@ public sealed record AgentRunOutcome(Guid RunId, string Text, string StopReason,
 {
     /// <summary>The warnings recorded on the run (FR-70, FR-71).</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    /// <summary>FR-632: <see cref="Text"/> is the answer of the turn after a limit (<see cref="Domain.Execution.StepConversation.ReadHandOff"/>).</summary>
+    public bool HandOff { get; init; }
 }
 
 /// <summary>
@@ -82,4 +91,10 @@ public sealed record RunOutput(string Text, string StopReason)
     public int? MaxOutputTokens { get; init; }
 
     public int? Continuations { get; init; }
+
+    /// <summary>FR-631: the limit the conversation reached: <c>calls</c>, <c>bytes</c> or <c>turns</c>; omitted when none.</summary>
+    public string? Limit { get; init; }
+
+    /// <summary>FR-632: whether <see cref="Text"/> is the answer of the turn after a limit; omitted when it isn't.</summary>
+    public bool? HandOff { get; init; }
 }

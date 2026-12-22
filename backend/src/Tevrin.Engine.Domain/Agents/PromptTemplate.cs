@@ -8,7 +8,14 @@ namespace Tevrin.Engine.Domain.Agents;
 public sealed record PromptPlaceholder(string Name, bool Optional);
 
 /// <summary>A rendered prompt: the system prompt and the first user message.</summary>
-public sealed record RenderedPrompt(string System, string User);
+public sealed record RenderedPrompt(string System, string User)
+{
+    /// <summary>
+    /// FR-604, §4.134: how many characters at the start of <see cref="User"/> are the template's shared part (before
+    /// <see cref="PromptTemplate.OwnPartMarker"/>), the same for every step of a project; 0 without that marker.
+    /// </summary>
+    public int SharedLength { get; init; }
+}
 
 /// <summary>
 /// FR-24, D7: a versioned prompt template, one per agent. The source is Markdown with front matter:
@@ -23,16 +30,26 @@ public sealed record RenderedPrompt(string System, string User);
 /// </code>
 /// <c>version</c> is required and is recorded on every run; <c>agent</c>, when present, must match. The line
 /// <c>&lt;!-- user --&gt;</c> separates the system prompt from the user message. Placeholders are
-/// <c>{{UPPER_SNAKE}}</c>; a trailing <c>?</c> makes one optional.
+/// <c>{{UPPER_SNAKE}}</c>; a trailing <c>?</c> makes one optional. FR-604: an optional line <c>&lt;!-- own --&gt;</c> in the
+/// user message ends the part that is the same for every step (<see cref="RenderedPrompt.SharedLength"/>); it isn't rendered.
 /// </summary>
 public sealed partial class PromptTemplate
 {
     public const string UserMarker = "<!-- user -->";
 
+    /// <summary>The line between the shared part of the user message and the step's own (§4.134 parts 3 and 4).</summary>
+    public const string OwnPartMarker = "<!-- own -->";
+
     private readonly Regex? _closingDataTag;
 
-    private PromptTemplate(string agent, string version, string system, string user)
+    /// <summary>The shared part of <see cref="User"/>, or <c>null</c> without <see cref="OwnPartMarker"/>.</summary>
+    private readonly string? _shared;
+
+    private PromptTemplate(string agent, string version, string system, string userSource)
     {
+        var own = userSource.Split("\n" + OwnPartMarker + "\n", 2, StringSplitOptions.None);
+        _shared = own.Length == 2 ? own[0].TrimEnd() + "\n\n" : null;
+        var user = _shared is null ? userSource : _shared + own[1].TrimStart();
         Agent = agent;
         Version = version;
         System = system;
@@ -145,7 +162,13 @@ public sealed partial class PromptTemplate
         string Fill(string text) => PlaceholderPattern().Replace(text, m =>
             values.TryGetValue(m.Groups["name"].Value, out var value) && value is not null ? Neutralise(value.Trim()) : string.Empty);
 
-        return Result.Success(new RenderedPrompt(Fill(System), Fill(User)));
+        if (_shared is null)
+        {
+            return Result.Success(new RenderedPrompt(Fill(System), Fill(User)));
+        }
+
+        var shared = Fill(_shared);
+        return Result.Success(new RenderedPrompt(Fill(System), shared + Fill(User[_shared.Length..])) { SharedLength = shared.Length });
     }
 
     /// <summary>

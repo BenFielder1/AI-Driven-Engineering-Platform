@@ -64,6 +64,7 @@ internal sealed partial class WorkingCopies
 
         var names = await RunAsync(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--root", sha], cancellationToken);
         var files = new List<CommittedFile>();
+        var deleted = new List<string>();
         foreach (var path in names.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
             var shown = await RunAsync(root, ["show", $"{sha}:{path}"], cancellationToken, allowFailure: true);
@@ -71,9 +72,13 @@ internal sealed partial class WorkingCopies
             {
                 files.Add(new CommittedFile(path, shown.StandardOutput));
             }
+            else
+            {
+                deleted.Add(path); // FR-630: named by the commit but not in it
+            }
         }
 
-        return new StepCommitResult(sha, true, files);
+        return new StepCommitResult(sha, true, files) { DeletedPaths = deleted };
     }
 
     private async Task CheckoutCoreAsync(string root, string defaultBranch, string branch, CancellationToken cancellationToken)

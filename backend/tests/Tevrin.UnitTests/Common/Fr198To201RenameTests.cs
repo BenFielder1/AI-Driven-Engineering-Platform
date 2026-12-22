@@ -81,7 +81,7 @@ public sealed partial class Fr198To201RenameTests
     [InlineData(SdlcAgents.IdeaRefinement, "6")]
     [InlineData(SdlcAgents.SpecGenerator, "7")]
     [InlineData(SdlcAgents.PlanGenerator, "7")] // FR-242: v7 (deployment files)
-    [InlineData(SdlcAgents.CodeGenerator, "5")]
+    [InlineData(SdlcAgents.CodeGenerator, "6")] // FR-628, FR-630: v6 (step pack, edit tools)
     [InlineData(SdlcAgents.CodeReview, "10")] // FR-247: v10 (finding ids, waivers)
     [InlineData(SdlcAgents.RepositoryAnalyst, "3")]
     [InlineData(SdlcAgents.StackAnalyst, "3")]

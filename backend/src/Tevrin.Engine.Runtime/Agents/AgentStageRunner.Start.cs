@@ -19,7 +19,7 @@ public sealed partial class AgentStageRunner
     /// The rendered prompt of an attempt, the tools the stage lists (each with its tier now, FR-358) and its
     /// <c>max_tier</c> (the executor is built with the host's options).
     /// </summary>
-    private sealed record PreparedCall(string System, string User, IReadOnlyList<StageTool> Tools, ToolTier MaxTier);
+    private sealed record PreparedCall(string System, string User, int SharedLength, IReadOnlyList<StageTool> Tools, ToolTier MaxTier);
 
     /// <summary>
     /// Step 3 (FR-310, FR-312): continues a run left <c>running</c> (its provider and model, with the key resolved again),
@@ -62,6 +62,7 @@ public sealed partial class AgentStageRunner
         agentRun.Packs = metadata.Packs;
         agentRun.AgentKey = metadata.AgentKey;
         agentRun.StepId = metadata.StepId;
+        agentRun.ContinuationOf = metadata.ContinuationOf;
         agentRun.Stage = metadata.Stage ?? agentRun.Stage;
         if (metadata.SetsUserFeedback)
         {
@@ -185,7 +186,7 @@ public sealed partial class AgentStageRunner
 
         var user = AgentStagePrompt.UserMessage(template, prompt, request.AppendFeedback ? request.Feedback : null);
         await CheckIsolationAsync(attempt, string.Join('\n', prompt.System, user), cancellationToken);
-        return new PreparedCall(prompt.System, user, StageTools(attempt), ToolTierRules.MaxTierOf(stage.ToolPolicy));
+        return new PreparedCall(prompt.System, user, prompt.SharedLength, StageTools(attempt), ToolTierRules.MaxTierOf(stage.ToolPolicy));
     }
 
     /// <summary>

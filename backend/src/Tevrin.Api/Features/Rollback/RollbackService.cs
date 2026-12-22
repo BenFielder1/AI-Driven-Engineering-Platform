@@ -12,7 +12,7 @@ namespace Tevrin.Api.Features.Rollback;
 /// FR-44, FR-45, §4.8: the Owner's rollback (<see cref="RollbackWriter"/> in one transaction guarded by the project's
 /// <c>xmin</c>) and the rollback history. The checkpoint picker is in <see cref="Versions.VersionService"/>.
 /// </summary>
-public sealed partial class RollbackService(TevrinDbContext db, RollbackWriter writer, TimeProvider time, ILogger<RollbackService> logger)
+public sealed partial class RollbackService(TevrinDbContext db, RollbackWriter writer, Execution.StepEditsCleaner stepEdits, TimeProvider time, ILogger<RollbackService> logger)
 {
     /// <summary>
     /// Rolls the project back to checkpoint <paramref name="targetCheckpoint"/>. Checks, in order: <c>INVALID_TARGET_VERSION</c>,
@@ -41,6 +41,7 @@ public sealed partial class RollbackService(TevrinDbContext db, RollbackWriter w
         }
 
         await transaction.CommitAsync(cancellationToken);
+        await stepEdits.DropForgottenAsync();
         var record = applied.Value;
         LogRolledBack(logger, project.Id, record.FromCheckpoint, record.TargetCheckpoint, record.RestoredPhase);
         var actors = await ActorResolver.ForActorsAsync(db, [record.TriggeredBy], cancellationToken);

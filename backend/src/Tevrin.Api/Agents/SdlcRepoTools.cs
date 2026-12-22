@@ -8,7 +8,7 @@ using Tevrin.Infrastructure.RepoTools;
 namespace Tevrin.Api.Agents;
 
 /// <summary>
-/// FR-317, FR-71: one of the read-only repo tools as an engine <see cref="IAgentTool"/>. Its spec is the definition sent
+/// FR-317, FR-71, FR-629, FR-630: one of the repo tools as an engine <see cref="IAgentTool"/>. Its spec is the definition sent
 /// to the model today (<see cref="RepoToolDefinitions"/>: same name, description and JSON schema), and a call runs on the
 /// run's <see cref="RepoToolSession"/> (<see cref="SdlcRepoToolScope"/>): same results, budget, redaction and log. Without
 /// a snapshot the call is an error result (0.6.1 offered no tools then; the host keeps it so, see M62d).
@@ -51,3 +51,21 @@ public sealed class SdlcReadFileTool(SdlcRepoToolScope scope) : SdlcRepoTool(sco
 
 /// <summary>FR-317: <c>search_code</c> (<see cref="SdlcToolNames.SearchCode"/>).</summary>
 public sealed class SdlcSearchCodeTool(SdlcRepoToolScope scope) : SdlcRepoTool(scope, RepoToolDefinitions.SearchCode);
+
+/// <summary>FR-629: <c>outline_file</c> (<see cref="SdlcToolNames.OutlineFile"/>).</summary>
+public sealed class SdlcOutlineFileTool(SdlcRepoToolScope scope) : SdlcRepoTool(scope, RepoToolDefinitions.OutlineFile);
+
+/// <summary>FR-629: <c>read_spec_section</c> (<see cref="SdlcToolNames.ReadSpecSection"/>).</summary>
+public sealed class SdlcReadSpecSectionTool(SdlcRepoToolScope scope) : SdlcRepoTool(scope, RepoToolDefinitions.ReadSpecSection);
+
+/// <summary>FR-629: <c>read_plan_step</c> (<see cref="SdlcToolNames.ReadPlanStep"/>).</summary>
+public sealed class SdlcReadPlanStepTool(SdlcRepoToolScope scope) : SdlcRepoTool(scope, RepoToolDefinitions.ReadPlanStep);
+
+/// <summary>FR-630: <c>write_file</c> (<see cref="SdlcToolNames.WriteFile"/>).</summary>
+public sealed class SdlcWriteFileTool(SdlcRepoToolScope scope) : SdlcRepoTool(scope, RepoToolDefinitions.WriteFile);
+
+/// <summary>FR-630: <c>edit_file</c> (<see cref="SdlcToolNames.EditFile"/>).</summary>
+public sealed class SdlcEditFileTool(SdlcRepoToolScope scope) : SdlcRepoTool(scope, RepoToolDefinitions.EditFile);
+
+/// <summary>FR-630: <c>delete_file</c> (<see cref="SdlcToolNames.DeleteFile"/>).</summary>
+public sealed class SdlcDeleteFileTool(SdlcRepoToolScope scope) : SdlcRepoTool(scope, RepoToolDefinitions.DeleteFile);

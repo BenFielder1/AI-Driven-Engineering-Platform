@@ -380,7 +380,7 @@ public sealed class CompositionWiringTests
         var template = new EmbeddedPromptLibrary().Template(SdlcAgents.CodeGenerator);
         var values = template.RequiredInputs.ToDictionary(n => n, n => (string?)n, StringComparer.Ordinal);
         values["STEP_NUMBER"] = "7";
-        values["DECLARED_FILES"] = "- backend/Dockerfile (create)\n- package.json (create)";
+        values["THIS_STEP"] = "Step 7: Deploy\n\nTask:\nShip it.\n\nFiles to change:\n- backend/Dockerfile (create)\n- package.json (create)";
         var rendered = StackPrompt.Compose(template.Render(values).Value, stack, StackAgents.DeployEngineer).Value;
 
         var reply = new FakeCodeGeneratorResponder().Respond(new LlmRequest { Model = "fake-1", System = rendered.System, Messages = [new LlmMessage(LlmRole.User, rendered.User)], Agent = SdlcAgents.CodeGenerator });

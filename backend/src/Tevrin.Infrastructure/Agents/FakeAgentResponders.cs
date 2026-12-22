@@ -341,7 +341,7 @@ public sealed class FakePlanGeneratorResponder : IFakeAgentResponder
 
 /// <summary>
 /// Fake Code Generator (FR-31, D13): implements the requested step by writing exactly its declared files (read from the
-/// prompt's <c>&lt;declared_files&gt;</c> list), with deterministic content per file type, so execution runs end to end with
+/// prompt's step entry), with deterministic content per file type, so execution runs end to end with
 /// the Fake and Local providers. The content never matches a secret pattern, so the Guardian accepts it. FR-76: a specialist
 /// step (a specialist role in the prompt) writes the composition's scripted files where it has them (<see cref="FakeStackScripts.Content"/>).
 /// </summary>
@@ -358,10 +358,10 @@ public sealed partial class FakeCodeGeneratorResponder : IFakeAgentResponder
         var number = StepPattern().Match(prompt) is { Success: true } m
             ? int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture)
             : 1;
-        var title = FakePrompt.Tag(request, "step_title") is { Length: > 0 } t ? t : $"Step {number}";
-        var name = FakePrompt.Title(FakePrompt.Tag(request, "project_request"), "project");
+        var (title, declared) = FakePrompt.StepEntry(request, number);
+        var name = FakePrompt.Title(FakePrompt.PackTag(request, "project_request"), "project");
         var specialist = FakePrompt.SpecialistKey(request);
-        var files = FilePattern().Matches(FakePrompt.Tag(request, "declared_files"))
+        var files = FilePattern().Matches(declared)
             .Select(f => (Path: f.Groups["path"].Value.Trim(), Action: f.Groups["action"].Value))
             .Select(f => new
             {

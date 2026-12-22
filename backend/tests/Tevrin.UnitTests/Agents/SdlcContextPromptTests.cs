@@ -30,8 +30,10 @@ public class SdlcContextPromptTests
         [SdlcAgents.PlanGenerator] = ["STACK_GUIDANCE", "PREVIOUS_PLAN", "USER_FEEDBACK"],
         [SdlcAgents.CodeGenerator] =
         [
-            "STEP_NUMBER", "PROJECT_REQUEST", "TECHNICAL_SPECIFICATION", "IMPLEMENTATION_PLAN", "PROJECT_RULES", "STEP_TITLE",
-            "STEP_TASK", "DECLARED_FILES", "STEP_USER_INSTRUCTIONS", "EXISTING_CODE", "USER_FEEDBACK",
+            // FR-628: the step pack (prompt v6).
+            "STEP_NUMBER", "PROJECT_REQUEST", "PROJECT_RULES", "SPECIFICATION_INDEX", "PLAN_OUTLINE", "THIS_STEP",
+            "TECHNICAL_SPECIFICATION", "COVERED_REQUIREMENTS", "SPECIFICATION_SECTIONS", "EARLIER_WORK", "EXISTING_CODE",
+            "FILES_TO_READ", "USER_FEEDBACK", "HAND_OFF",
         ],
         [SdlcAgents.CodeReview] =
         [

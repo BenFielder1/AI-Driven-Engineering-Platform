@@ -22,6 +22,12 @@ public sealed record RepoToolSessionOptions
     public Func<string, string?>? PlanStep { get; init; }
 
     /// <summary>
+    /// FR-630: what a model without tool support is told after the listing of <see cref="RepoToolSession.FallbackContextAsync"/>,
+    /// e.g. to answer with whole files.
+    /// </summary>
+    public string? FallbackInstruction { get; init; }
+
+    /// <summary>
     /// FR-631: text put at the end of every result, refused ones included, given the calls used up to and including this one
     /// and the calls allowed. It isn't counted as output.
     /// </summary>

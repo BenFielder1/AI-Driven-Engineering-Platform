@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using Tevrin.Engine.Domain.Common;
@@ -37,7 +38,7 @@ public interface IFakeLlmObserver
 /// <para>
 /// FR-71: in a tool loop it first makes the agent's scripted calls (<see cref="IFakeToolScript"/>), one per turn, then
 /// answers as above. It answers at once when the script is done, a tool returned <c>TOOL_LIMIT</c>, or the final answer
-/// is forced.
+/// is forced. FR-630: an agent with an <see cref="IFakeToolConversation"/> goes on with that after its script instead.
 /// </para>
 /// </summary>
 public sealed class FakeLlmProvider : ILlmProvider, IToolCallingLlmProvider
@@ -47,7 +48,12 @@ public sealed class FakeLlmProvider : ILlmProvider, IToolCallingLlmProvider
 
     private readonly Dictionary<string, IFakeAgentResponder> _responders;
     private readonly Dictionary<string, IFakeToolScript> _scripts;
+    private readonly Dictionary<string, IFakeToolConversation> _conversations;
     private readonly IFakeLlmObserver[] _observers;
+
+    /// <summary>The agent's reply per conversation (a tool loop sends the same request object on every turn), so a responder
+    /// answers once per conversation, as in a plain completion.</summary>
+    private readonly ConditionalWeakTable<LlmRequest, string> _replies = [];
 
     public FakeLlmProvider(IEnumerable<IFakeAgentResponder> responders)
         : this(responders, [])
@@ -60,12 +66,23 @@ public sealed class FakeLlmProvider : ILlmProvider, IToolCallingLlmProvider
     }
 
     public FakeLlmProvider(IEnumerable<IFakeAgentResponder> responders, IEnumerable<IFakeToolScript> scripts, IEnumerable<IFakeLlmObserver> observers)
+        : this(responders, scripts, observers, [])
     {
+    }
+
+    public FakeLlmProvider(
+        IEnumerable<IFakeAgentResponder> responders,
+        IEnumerable<IFakeToolScript> scripts,
+        IEnumerable<IFakeLlmObserver> observers,
+        IEnumerable<IFakeToolConversation> conversations)
+    {
+        ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(responders);
         ArgumentNullException.ThrowIfNull(scripts);
         ArgumentNullException.ThrowIfNull(observers);
         _responders = responders.GroupBy(r => r.Agent).ToDictionary(g => g.Key, g => g.Last());
         _scripts = scripts.GroupBy(s => s.Agent).ToDictionary(g => g.Key, g => g.Last());
+        _conversations = conversations.GroupBy(c => c.Agent).ToDictionary(g => g.Key, g => g.Last());
         _observers = [.. observers];
     }
 
@@ -107,6 +124,19 @@ public sealed class FakeLlmProvider : ILlmProvider, IToolCallingLlmProvider
             var next = script[made];
             var call = new LlmToolCall(LlmHttp.CallId(toolRequest.Exchanges.Count + 1, 1), next.Tool, next.ArgumentsJson);
             return Task.FromResult(new LlmToolTurn(string.Empty, [call], EstimateTokens(prompt), EstimateTokens(next.ArgumentsJson), ToolUseStopReason));
+        }
+
+        if (toolRequest.Request.Agent is { } converses && _conversations.TryGetValue(converses, out var conversation))
+        {
+            var reply = _replies.GetValue(toolRequest.Request, r => Answer(r, Prompt(r)));
+            var turn = conversation.NextTurn(toolRequest, reply);
+            if (turn.Calls.Count > 0 && !toolRequest.ForceFinalAnswer)
+            {
+                List<LlmToolCall> calls = [.. turn.Calls.Select((c, i) => new LlmToolCall(LlmHttp.CallId(toolRequest.Exchanges.Count + 1, i + 1), c.Tool, c.ArgumentsJson))];
+                return Task.FromResult(new LlmToolTurn(turn.Text, calls, EstimateTokens(prompt), EstimateTokens(string.Concat(turn.Calls.Select(c => c.ArgumentsJson))), ToolUseStopReason));
+            }
+
+            return Task.FromResult(new LlmToolTurn(turn.Text, [], EstimateTokens(prompt), EstimateTokens(turn.Text), StopReason));
         }
 
         var text = Answer(toolRequest.Request, Prompt(toolRequest.Request));

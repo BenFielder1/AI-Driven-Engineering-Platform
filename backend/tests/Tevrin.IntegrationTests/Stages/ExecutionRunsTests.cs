@@ -152,14 +152,17 @@ public sealed class ExecutionRunsTests(TevrinApiFactory factory)
 
         var attempts = await AttemptsAsync(fixture.Viewer.Client, id, step);
         Assert.Equal([(1, StepAttemptOutcome.Rejected), (2, StepAttemptOutcome.Accepted)], attempts.Select(a => (a.Attempt, a.Outcome)));
-        Assert.Contains(attempts[0].Violations, v => v.Code == ErrorCodes.Guardian.PlanAlignment && v.Severity == ViolationSeverity.Error);
+        Assert.Contains(attempts[0].Violations, v => v.Code == ErrorCodes.Guardian.SingleStep && v.Severity == ViolationSeverity.Error);
         Assert.Empty(attempts[0].ProducedFiles);
         Assert.Empty(attempts[1].Violations);
         Assert.Equal(["src/part1.js"], attempts[1].ProducedFiles.Select(f => f.Path));
         Assert.All(attempts, a => Assert.Equal((SdlcAgents.CodeGenerator, AgentRunStatus.Succeeded), (a.Run!.Agent, a.Run.Status)));
         Assert.NotEqual(attempts[0].Run!.Id, attempts[1].Run!.Id);
-        // FR-71: each attempt's run used the repo tools on the project branch (the Fake's default script).
-        Assert.All(attempts, a => Assert.Equal([RepoToolNames.ListFiles, RepoToolNames.ReadFile], a.ToolCalls.Select(c => c.Tool)));
+        // 0.2.0 FR-71 as amended by 1.1.0 FR-630: each attempt's run read (the Fake's default script), then wrote its file; the
+        // undeclared one was refused, so the first attempt changed nothing.
+        Assert.All(attempts, a => Assert.Equal([RepoToolNames.ListFiles, RepoToolNames.ReadFile, RepoToolNames.WriteFile], a.ToolCalls.Select(c => c.Tool)));
+        Assert.Equal((RepoToolErrors.NotDeclared, (string?)null), (attempts[0].ToolCalls[^1].Error, attempts[1].ToolCalls[^1].Error));
+        Assert.All(attempts, a => Assert.Equal((0, 3, a.Run!.Id), (a.Continuations, a.ToolCallCount, Assert.Single(a.Conversations).Id)));
         var runs = (await AgentJobs.RunsAsync(factory, id)).Where(r => r.Agent == SdlcAgents.CodeGenerator).ToList();
         Assert.Equal(runs.Select(r => r.Id).Order(), attempts.Select(a => a.Run!.Id).Order());
 

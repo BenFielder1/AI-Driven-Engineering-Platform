@@ -35,7 +35,7 @@ internal sealed class SdlcAgentStageHarness : IDisposable
 
     public SdlcAgentStageHarness(string agent, IEnumerable<IFakeToolScript> scripts, params string?[] replies)
     {
-        Provider = new SequenceProvider(new FakeLlmProvider([new AgentReplies(agent, replies)], scripts));
+        Provider = new SequenceProvider(new FakeLlmProvider([new AgentReplies(agent, replies)], scripts, [], [new Tevrin.Infrastructure.Agents.FakeCodeConversation()]));
         Data = new MemoryRunData(Store);
         Context = new NoIterationSource(Data);
         var settings = new Dictionary<string, string?>

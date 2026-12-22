@@ -28,7 +28,7 @@ namespace Tevrin.Api.Features.Lifecycle;
 /// whose job was queued fail as <c>RELEASE_CANCELLED</c>. Used by the escalation <c>rollback</c> decision and by
 /// <c>POST /rollback</c>.
 /// </summary>
-public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, BuildChecks.BuildCheckService buildChecks, Pipelines.SdlcLifecycle lifecycle)
+public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, BuildChecks.BuildCheckService buildChecks, Execution.StepEditsCleaner stepEdits, Pipelines.SdlcLifecycle lifecycle)
 {
     /// <summary>
     /// Rolls the tracked <paramref name="project"/> back to checkpoint <paramref name="targetVersion"/> of its current release
@@ -153,16 +153,15 @@ public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, B
         }
 
         var reset = plan.ResetStepIds.ToHashSet();
-        foreach (var step in steps.Where(s => reset.Contains(s.Id)))
-        {
-            step.Status = StepStatus.Invalidated;
-        }
+        stepEdits.Invalidate(steps.Where(s => reset.Contains(s.Id)));
 
         // Steps of surviving plans that were blocked or rejected get fresh attempts (their escalation gate, if any, is
-        // cancelled below), so re-entering execution can run them again.
+        // cancelled below), so re-entering execution can run them again. FR-633: from the branch, without their rejected edits
+        // (the caller drops those after its commit, StepEditsCleaner.DropForgottenAsync).
         var requeued = plan.RequeuedStepIds.ToHashSet();
         foreach (var step in steps.Where(s => requeued.Contains(s.Id)))
         {
+            stepEdits.Forget(step);
             step.Status = StepStatus.Pending;
             step.Attempt = 0;
             step.StartedAt = null;

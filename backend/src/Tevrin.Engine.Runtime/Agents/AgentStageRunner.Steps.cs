@@ -22,6 +22,13 @@ public sealed record AgentStageRunOutput(string Text, string StopReason)
     public int? MaxOutputTokens { get; init; }
 
     public int? Continuations { get; init; }
+
+    /// <summary>FR-631: the limit the conversation reached (<c>calls</c>, <c>bytes</c> or <c>turns</c>); only for a host that
+    /// sets <see cref="AgentCallOptions.ToolLoop"/>.</summary>
+    public string? Limit { get; init; }
+
+    /// <summary>FR-632: the text is the answer of a hand-off turn (<see cref="LlmToolLoopResult.IsHandOff"/>), else <c>null</c>.</summary>
+    public bool? HandOff { get; init; }
 }
 
 public sealed partial class AgentStageRunner
@@ -74,8 +81,8 @@ public sealed partial class AgentStageRunner
             // FR-317: the host's tools, else the stage's; an executor with no tools (AgentToolExecutor.None) is a plain call.
             var tools = options.Tools ?? executor;
             answer = resume is null
-                ? await LlmToolLoop.RunAsync(meter, request, tools is { Definitions.Count: 0 } ? null : tools, cancellationToken, OnTurn)
-                : await LlmToolLoop.ResumeAsync(meter, request, executor!, resume, cancellationToken, OnTurn);
+                ? await LlmToolLoop.RunAsync(meter, request, tools is { Definitions.Count: 0 } ? null : tools, cancellationToken, OnTurn, options.ToolLoop)
+                : await LlmToolLoop.ResumeAsync(meter, request, executor!, resume, cancellationToken, OnTurn, options.ToolLoop);
         }
         catch (LlmToolLoopSuspendedException ex) when (options.Tools is null && executor is not null && ex.Snapshot is not null)
         {
@@ -147,6 +154,8 @@ public sealed partial class AgentStageRunner
                 Warnings = warnings.Count == 0 ? null : warnings,
                 MaxOutputTokens = options.MaxTokens,
                 Continuations = answer.Continuations,
+                Limit = options.ToolLoop is null || answer.Limit is not { } limit ? null : limit.ToString().ToLowerInvariant(),
+                HandOff = answer.IsHandOff ? true : null,
             });
         await hooks.OnTokensUsedAsync(attempt.Run, agentRun, (long)completion.InputTokens + completion.OutputTokens, CancellationToken.None);
         return answer;

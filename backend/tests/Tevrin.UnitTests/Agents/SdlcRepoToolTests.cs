@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Tevrin.Api.Agents;
 using Tevrin.Api.Pipelines;
@@ -226,16 +227,21 @@ public sealed class SdlcRepoToolTests : IDisposable
     public void FR317_the_tools_and_context_providers_are_registered_for_the_engine()
     {
         var services = new ServiceCollection().AddSdlcPipeline().AddSdlcAgentExtensions();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         services.AddScoped<IRepoToolOpener>(_ => new FakeOpener());
         using var provider = services.BuildServiceProvider();
         var registry = provider.GetRequiredService<PipelineRegistry>();
 
         Assert.Equal(
-            [typeof(SdlcListFilesTool), typeof(SdlcReadFileTool), typeof(SdlcSearchCodeTool)],
+            [
+                typeof(SdlcListFilesTool), typeof(SdlcReadFileTool), typeof(SdlcSearchCodeTool),
+                typeof(SdlcOutlineFileTool), typeof(SdlcReadSpecSectionTool), typeof(SdlcReadPlanStepTool),
+                typeof(SdlcWriteFileTool), typeof(SdlcEditFileTool), typeof(SdlcDeleteFileTool),
+            ],
             SdlcToolNames.All.Select(name => registry.ImplementationOf(PipelineComponentKind.Tool, name)));
         using var scope = provider.CreateScope();
         Assert.Equal(
-            RepoToolDefinitions.All.Select(d => d.Name),
+            RepoToolDefinitions.Execution.Select(d => d.Name),
             SdlcToolNames.All.Select(name => scope.ServiceProvider.GetPipelineTool(name)!.Spec.Name));
         Assert.Equal(
             [typeof(SdlcProjectContextProvider), typeof(SdlcIterationContextProvider), typeof(SdlcRepoContextProvider)],

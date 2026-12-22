@@ -29,7 +29,11 @@ public sealed record ExecutionStepSummaryDto(
     string? LegacyAgentKey,
     StepOrigin Origin,
     int? BuildCheckAttempt,
-    Guid? BuildCheckId);
+    Guid? BuildCheckId)
+{
+    /// <summary>FR-632: how often the current attempt was continued in a new conversation after it reached a limit.</summary>
+    public int Continuations { get; init; }
+}
 
 /// <summary>
 /// One execution run (FR-57): the steps of one plan version. <c>id</c> is the plan artifact's id. The development run is
@@ -65,7 +69,14 @@ public sealed record StepAttemptRunDto(
     int InputTokens,
     int OutputTokens,
     long DurationMs,
-    AgentRunStatus Status);
+    AgentRunStatus Status)
+{
+    /// <summary>FR-632: the run whose work this one carried on after it reached a limit; <c>null</c> for an attempt's first run.</summary>
+    public Guid? ContinuationOf { get; init; }
+
+    /// <summary>FR-631: the tool calls the run made (calls refused because a limit was reached don't count).</summary>
+    public int ToolCallCount { get; init; }
+}
 
 /// <summary>
 /// A repository tool call made during an agent run (FR-71): the tool name, its arguments as given by the model, the bytes
@@ -76,7 +87,9 @@ public sealed record ToolCallDto(string Tool, JsonElement Arguments, int Bytes, 
 
 /// <summary>
 /// One attempt of an execution step (FR-57): its outcome, the Guardian errors (<c>violations</c>) and <c>warnings</c>, the
-/// files an accepted attempt committed, its agent run (null when the run row is gone) and that run's tool calls.
+/// files an accepted attempt committed, its agent run (null when the run row is gone) and its tool calls. FR-632: an attempt
+/// that was continued has several runs (<c>conversations</c>, oldest first): <c>run</c> is the last, and <c>toolCalls</c> are
+/// those of all of them, in order.
 /// </summary>
 public sealed record StepAttemptDto(
     int Attempt,
@@ -86,4 +99,14 @@ public sealed record StepAttemptDto(
     IReadOnlyList<StepViolationDto> Warnings,
     IReadOnlyList<FileManifestEntryDto> ProducedFiles,
     StepAttemptRunDto? Run,
-    IReadOnlyList<ToolCallDto> ToolCalls);
+    IReadOnlyList<ToolCallDto> ToolCalls)
+{
+    /// <summary>FR-632: the attempt's agent runs, oldest first: the first conversation and its continuations.</summary>
+    public IReadOnlyList<StepAttemptRunDto> Conversations { get; init; } = [];
+
+    /// <summary>FR-632: how often the attempt was continued.</summary>
+    public int Continuations { get; init; }
+
+    /// <summary>FR-631: the tool calls of all the attempt's runs (calls refused because a limit was reached don't count).</summary>
+    public int ToolCallCount { get; init; }
+}

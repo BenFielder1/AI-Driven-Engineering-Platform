@@ -54,10 +54,20 @@ public sealed record ExecutionStepDto(
     string? CommitUrl,
     StepOrigin Origin,
     int? BuildCheckAttempt,
-    Guid? BuildCheckId);
+    Guid? BuildCheckId)
+{
+    /// <summary>FR-632: how often the current attempt was continued in a new conversation after it reached a limit.</summary>
+    public int Continuations { get; init; }
+}
 
 /// <summary>A file an accepted step wrote (FR-34), with the SHA-256 of its content.</summary>
-public sealed record FileManifestEntryDto(string Path, FileAction Action, string ContentHash);
+public sealed record FileManifestEntryDto(string Path, FileAction Action, string ContentHash)
+{
+    /// <summary>FR-630: <c>true</c> when the step removed the file (<c>action</c> is the declared one); else <c>null</c>.</summary>
+    public bool? Deleted { get; init; }
+
+    internal static FileManifestEntryDto Of(FileManifestEntry entry) => new(entry.Path, entry.Action, entry.ContentHash) { Deleted = entry.Deleted };
+}
 
 /// <summary>
 /// The execution runner's state after a start/pause/resume request (FR-31, FR-37). <c>paused</c> is the project's pause flag;
@@ -300,9 +310,12 @@ public static class ExecutionEndpoints
         s.CommitSha,
         s.StartedAt,
         s.CompletedAt,
-        s.FileManifest is null ? null : [.. s.FileManifest.Select(f => new FileManifestEntryDto(f.Path, f.Action, f.ContentHash))],
+        s.FileManifest is null ? null : [.. s.FileManifest.Select(FileManifestEntryDto.Of)],
         commitUrl,
         s.Origin,
         s.BuildCheckId is { } checkId && buildCheckAttempts.TryGetValue(checkId, out var attempt) ? attempt : null,
-        s.BuildCheckId);
+        s.BuildCheckId)
+    {
+        Continuations = s.Continuations,
+    };
 }

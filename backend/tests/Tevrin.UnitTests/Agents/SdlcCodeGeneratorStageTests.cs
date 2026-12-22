@@ -42,11 +42,21 @@ public class SdlcCodeGeneratorStageTests
         return harness;
     }
 
-    /// <summary>The step's request, as <c>ExecutionJobHandler.RequestAsync</c> builds it (then the stack fields it adds).</summary>
+    /// <summary>The step's request with its step pack (FR-628), as the execution attempt builds it.</summary>
     private static SdlcAgentStageCall StepCall(
-        SdlcAgentStageHarness harness, JobExecution job, StackResolution? stack = null, string? specialist = null, string? legacy = null, IReadOnlyList<GuardianViolation>? violations = null)
+        SdlcAgentStageHarness harness, JobExecution job, StackResolution? stack = null, string? specialist = null, string? legacy = null, IReadOnlyList<GuardianViolation>? violations = null, AgentConversation? conversation = null)
     {
         IReadOnlyList<DeclaredFile> declared = [new("src/app.ts", FileAction.Create), new("README.md", FileAction.Modify)];
+        var pack = StepPack.Build(new StepPackInput
+        {
+            ProjectBrief = SdlcAgentStageHarness.ProjectRequest,
+            ProjectRules = CodeGeneration.ProjectRules(5, null),
+            Specification = SpecificationIndex.Parse("# Spec\n\n## API\nGET /api/todos"),
+            Steps = [new StepPackStep(1, "App", StepStatus.InProgress, [], "Build the app.", declared)],
+            StepNumber = 1,
+            FilesToChange = [new WorkingFileContent("src/app.ts", WorkingFileState.Missing), new WorkingFileContent("README.md", WorkingFileState.Present, "# Demo\n", 7)],
+            Feedback = CodeGeneration.RetryFeedback(violations, StepStartPoint.Checkpoint),
+        });
         var request = new AgentRunRequest
         {
             ProjectId = harness.Data.Project.Id,
@@ -55,23 +65,10 @@ public class SdlcCodeGeneratorStageTests
             StepId = StepId,
             RunKey = Api.Features.Execution.StepAttemptRecorder.RunKey(StepId, 1),
             SpecialistAgentKey = specialist,
-            Inputs = new Dictionary<string, string?>
-            {
-                ["PROJECT_REQUEST"] = SdlcAgentStageHarness.ProjectRequest,
-                ["TECHNICAL_SPECIFICATION"] = "# Spec\n\n## API\nGET /api/todos",
-                ["IMPLEMENTATION_PLAN"] = CodeGeneration.PlanWithStatuses([new PlanStepView(1, "App", "Build the app.", StepStatus.InProgress, declared, [])]),
-                ["CODEBASE_SUMMARY"] = null,
-                ["PROJECT_RULES"] = CodeGeneration.ProjectRules(5, null),
-                ["MAX_FILES_PER_STEP"] = "5",
-                ["STEP_NUMBER"] = "1",
-                ["STEP_TITLE"] = "App",
-                ["STEP_TASK"] = "Build the app.",
-                ["DECLARED_FILES"] = CodeGeneration.DeclaredFiles(declared),
-                ["STEP_USER_INSTRUCTIONS"] = null,
-                ["EXISTING_CODE"] = CodeGeneration.ExistingCode([new WorkingFileContent("src/app.ts", WorkingFileState.Missing), new WorkingFileContent("README.md", WorkingFileState.Present, "# Demo\n", 7)]),
-            },
-            UserFeedback = CodeGeneration.RetryFeedback(violations),
+            Inputs = StepPackLoader.PromptValues(pack, harness.Data.Project, 1),
+            UserFeedback = pack.Step.Feedback,
             Repo = RepoScope.WorkingTree,
+            Conversation = conversation,
         };
         return new SdlcAgentStageCall(
             request with
@@ -82,6 +79,10 @@ public class SdlcCodeGeneratorStageTests
             },
             ExecutionJobHandler.ReplySpec);
     }
+
+    /// <summary>FR-604, §4.134: the shared part of the prompt follows the system text; the step's own part is the message.</summary>
+    private static (string System, string Message) AsSent(RenderedPrompt prompt) =>
+        ($"{prompt.System}\n\n{prompt.User[..prompt.SharedLength]}", prompt.User[prompt.SharedLength..]);
 
     private static object RunStarted(AgentRun run, JobExecution job, string? stack = null, string? agentKey = null, string? legacy = null) =>
         new { runId = run.Id, jobId = job.Id, agent = SdlcAgents.CodeGenerator, provider = "fake", model = "fake-1", promptVersion = run.PromptVersion, stepId = (Guid?)StepId, stack, agentKey, legacyAgentKey = legacy };
@@ -100,7 +101,7 @@ public class SdlcCodeGeneratorStageTests
         var template = new EmbeddedPromptLibrary().Template(SdlcAgents.CodeGenerator);
         var rendered = template.Render(call.PromptValues()).Value;
         var request = Assert.Single(harness.Provider.Requests);
-        Assert.Equal((rendered.System, rendered.User), (request.System, request.Messages[^1].Content));
+        Assert.Equal(AsSent(rendered), (request.System, request.Messages[^1].Content));
         Assert.Equal(
             (expectedId, SdlcAgents.CodeGenerator, "execution", AgentRunStatus.Succeeded, (string?)null, (Guid?)StepId, (string?)null, (string?)null),
             (run.Id, run.Agent, run.Stage, run.Status, run.Error, run.StepId, run.AgentKey, run.CatalogVersion));
@@ -124,7 +125,7 @@ public class SdlcCodeGeneratorStageTests
         await harness.RunReplyJobAsync(call, "execution");
 
         var run = Assert.Single(harness.Store.AgentRuns);
-        var expected = CodeGeneration.RetryFeedback(violations);
+        var expected = CodeGeneration.RetryFeedback(violations, StepStartPoint.Checkpoint);
         Assert.Equal(expected, run.UserFeedback);
         Assert.Contains(expected!, harness.Provider.Requests.Single().Messages[^1].Content, StringComparison.Ordinal);
     }
@@ -145,7 +146,7 @@ public class SdlcCodeGeneratorStageTests
         var composed = StackPrompt.Compose(rendered, stack, specialist.Key).Value;
         var request = Assert.Single(harness.Provider.Requests);
         Assert.NotEqual(rendered.System, composed.System);
-        Assert.Equal((composed.System, composed.User), (request.System, request.Messages[^1].Content));
+        Assert.Equal(AsSent(composed), (request.System, request.Messages[^1].Content));
 
         var run = Assert.Single(harness.Store.AgentRuns);
         var packs = JsonSerializer.Serialize(
@@ -168,7 +169,7 @@ public class SdlcCodeGeneratorStageTests
         await harness.RunReplyJobAsync(call, "execution");
 
         var rendered = new EmbeddedPromptLibrary().Template(SdlcAgents.CodeGenerator).Render(call.PromptValues()).Value;
-        Assert.Equal(rendered.System, harness.Provider.Requests.Single().System);
+        Assert.Equal(AsSent(rendered).System, harness.Provider.Requests.Single().System);
         var run = Assert.Single(harness.Store.AgentRuns);
         Assert.Equal((PlanAgents.Generalist, stack.CatalogVersion, "[]"), (run.AgentKey, run.CatalogVersion, run.Packs));
     }

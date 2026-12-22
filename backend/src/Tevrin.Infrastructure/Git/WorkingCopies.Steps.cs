@@ -72,6 +72,21 @@ internal sealed partial class WorkingCopies : IStepCheckouts
             return commit;
         });
 
+    public async Task<IReadOnlyList<WorkingFileContent>> ReadAsync(StepCheckout checkout, IEnumerable<string> paths, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(checkout);
+        ArgumentNullException.ThrowIfNull(paths);
+
+        // No lock: only the step itself changes its checkout.
+        var files = new List<WorkingFileContent>();
+        foreach (var path in paths.Select(PathRules.Normalize).Distinct(StringComparer.Ordinal))
+        {
+            files.Add(await ReadOneAsync(checkout.Path, path, cancellationToken));
+        }
+
+        return files;
+    }
+
     public async Task<IReadOnlyList<StepFileChange>> ListChangesAsync(Guid projectId, Guid stepId, string baseCommit, CancellationToken cancellationToken)
     {
         RequireRevision(baseCommit);

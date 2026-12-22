@@ -241,7 +241,8 @@ public sealed class CompositionAgentTests(TevrinApiFactory factory)
     {
         const string migration = "backend/src/App.Infrastructure/Migrations/20260101000000_Init.cs";
         var reply = JsonSerializer.Serialize(new { stepNumber = 1, files = new[] { new { path = migration, content = "// edited\n" } }, notes = "scripted" });
-        await using var app = AgentJobs.WithResponders(factory, new ScriptedResponder(SdlcAgents.CodeGenerator, reply));
+        // A model without tools (FR-630's fallback); StepContextTests has the edit tool's own refusal.
+        await using var app = StepConversations.WithoutTools(factory, new ScriptedResponder(SdlcAgents.CodeGenerator, reply));
         using var fixture = await ProjectApi.FixtureAsync(app);
         var id = fixture.Project.Id;
         await SetCompositionAsync(app, id);

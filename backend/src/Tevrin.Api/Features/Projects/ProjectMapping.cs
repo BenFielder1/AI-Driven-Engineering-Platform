@@ -51,6 +51,7 @@ internal static class ProjectMapping
             Kind = p.Kind,
             Description = p.Description,
             Pack = pack,
+            MaxStepToolCalls = p.MaxStepToolCalls,
             MovedTo = [], // FR-444: GET and PATCH /api/projects/{id} fill it (ProjectMoves)
         };
 

@@ -77,6 +77,8 @@ public sealed partial class RepoToolSession : ILlmToolExecutor
     /// <summary>FR-631: <see cref="LimitReached"/> is about the bytes of output, not the calls.</summary>
     public bool ByteLimitReached { get; private set; }
 
+    public LlmToolLoopLimit ReachedLimit => ByteLimitReached ? LlmToolLoopLimit.Bytes : LlmToolLoopLimit.Calls;
+
     public IReadOnlyList<RepoToolCallRecord> Calls
     {
         get
@@ -174,6 +176,11 @@ public sealed partial class RepoToolSession : ILlmToolExecutor
         }
 
         text.Append("</repository_files>");
+        if (_options.FallbackInstruction is { } instruction)
+        {
+            text.Append("\n\n").Append(instruction);
+        }
+
         return Task.FromResult<string?>(text.ToString());
     }
 

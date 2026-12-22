@@ -14,20 +14,27 @@ namespace Tevrin.Api.Features.Execution;
 /// </summary>
 public static class StepAttemptRecorder
 {
-    /// <summary>The run key of a step attempt's Code Generator run (the run id derives from the job id and this key).</summary>
-    public static string RunKey(Guid stepId, int attempt) =>
-        $"step-{stepId:N}-attempt-{attempt.ToString(CultureInfo.InvariantCulture)}";
+    /// <summary>
+    /// The run key of a step attempt's Code Generator run (the run id derives from the job id and this key). FR-632: its
+    /// continuations are <c>:c1</c>, <c>:c2</c>, ….
+    /// </summary>
+    public static string RunKey(Guid stepId, int attempt, int continuation = 0)
+    {
+        var key = $"step-{stepId:N}-attempt-{attempt.ToString(CultureInfo.InvariantCulture)}";
+        return continuation == 0 ? key : $"{key}:c{continuation.ToString(CultureInfo.InvariantCulture)}";
+    }
 
     /// <summary>
-    /// The agent run of <paramref name="step"/>'s current attempt within job <paramref name="jobId"/>, if that run row
+    /// The newest agent run (FR-632: of its last continuation) of <paramref name="step"/>'s current attempt within job <paramref name="jobId"/>, if that run row
     /// exists (an attempt completed from an existing commit or interrupted before the provider call may have none).
     /// </summary>
     public static async Task<Guid?> AttemptRunIdAsync(TevrinDbContext db, Guid jobId, ExecutionStep step, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(step);
-        var runId = AgentRunRules.RunId(jobId, RunKey(step.Id, step.Attempt));
-        return await db.AgentRuns.AsNoTracking().AnyAsync(r => r.Id == runId, cancellationToken) ? runId : null;
+        List<Guid> newestFirst = [.. Enumerable.Range(0, step.Continuations + 1).Reverse().Select(c => AgentRunRules.RunId(jobId, RunKey(step.Id, step.Attempt, c)))];
+        var found = await db.AgentRuns.AsNoTracking().Where(r => newestFirst.Contains(r.Id)).Select(r => r.Id).ToListAsync(cancellationToken);
+        return newestFirst.Where(found.Contains).Select(id => (Guid?)id).FirstOrDefault();
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Tevrin.Api.Features.Execution;
 using Tevrin.Api.Features.Lifecycle;
 using Tevrin.Api.Features.Stack;
@@ -13,7 +14,6 @@ using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Common;
-using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Jobs;
@@ -77,10 +77,10 @@ public sealed class ExecutionJobHandler(SdlcStageHandlerJob stages, SdlcExecutio
 /// (<c>STEP_STARTED</c>), so a preparation failure never leaves a step in progress. If the step's commit already exists on
 /// the branch (a redelivery after the commit, D17), complete the step from it without calling the agent, with the Guardian's
 /// warnings for the committed files.</item>
-/// <item>Run the Code Generator with the project request, spec, plan with step statuses, project rules, the declared files'
-/// current content and, on a retry, the previous violations as feedback. The run id derives from the job and attempt, so a
-/// redelivered job reuses a succeeded run instead of calling the provider again.</item>
-/// <item>The Guardian checks the reply (§4.6, all checks). Accepted: write and commit the files (FR-34), publish the branch
+/// <item>Run the attempt (FR-628–FR-633): the Code Generator edits the step's own checkout with tools, given its step pack
+/// and, on a retry, the previous violations as feedback; see <see cref="RunAttemptAsync"/>. The run id derives from the job,
+/// the attempt and the continuation, so a redelivered job reuses a succeeded run instead of calling the provider again.</item>
+/// <item>The Guardian checks what changed (§4.6, all checks). Accepted: join the change to the branch as one commit (FR-34), publish it
 /// (a failed push is recorded as <c>GIT_PUSH_FAILED</c>, never undoes the step), record branch, SHA and manifest,
 /// <c>STEP_COMPLETED</c> (warnings kept on the step); the last step also writes
 /// <c>EXECUTION_COMPLETED</c> and calls <see cref="IExecutionCompletionHook"/>. Rejected: <c>STEP_REJECTED</c> with every
@@ -100,9 +100,12 @@ public sealed class ExecutionJobHandler(SdlcStageHandlerJob stages, SdlcExecutio
 public sealed partial class SdlcExecutionStageHandler(
     TevrinDbContext db,
     SdlcAgentStageJob agentJob,
-    AgentJobInputs inputs,
     WorkingCopyPreparer preparer,
     IWorkingCopies workingCopies,
+    IStepCheckouts checkouts,
+    StepPackLoader packs,
+    StepEditsCleaner stepEdits,
+    IOptions<AgentLimitsOptions> limitOptions,
     LifecycleWriter writer,
     IExecutionCompletionHook completion,
     VersionStackLoader stacks,
@@ -164,59 +167,13 @@ public sealed partial class SdlcExecutionStageHandler(
         {
             // D17 redelivery: the warnings are those of the committed files, not of an earlier rejected attempt.
             LogAlreadyCommitted(logger, existing.Sha);
-            var committed = existing.Files.Select(f => new ProducedFile(f.Path, f.Content)).ToList();
-            var check = ExecutionGuardian.Validate(new GuardianInput(step.StepNumber, step.StepNumber, [.. steps.Select(ExecutionQueries.ToState)], committed, project.MaxFilesPerStep, version.ExistsOnBase, version.Stack));
+            var check = ExecutionGuardian.Validate(new GuardianInput(step.StepNumber, step.StepNumber, [.. steps.Select(ExecutionQueries.ToState)], existing.ToProducedFiles(), project.MaxFilesPerStep, version.ExistsOnBase, version.Stack));
             var runId = await StepAttemptRecorder.AttemptRunIdAsync(db, job.Id, step, cancellationToken);
             await CompleteAsync(project.Id, planId, step, steps, existing, [.. check.Warnings], working, runId, cancellationToken);
             return;
         }
 
-        var request = await RequestAsync(job, project, planId, step, steps, cancellationToken);
-        var outcome = await agentJob.RunReplyAsync(
-            request with
-            {
-                Stack = version.Stack,
-                LegacyAgentKey = step.LegacyAgentKey,
-                Warnings = legacyWarning is null ? request.Warnings : [.. request.Warnings, AgentRunWarnings.LegacyAgentMapped],
-            },
-            ExecutionJobHandler.ReplySpec,
-            JobTriggers.StageEntered,
-            cancellationToken);
-        var reply = CodeGeneration.Parse(outcome.Text);
-        var buildFix = step.Origin == StepOrigin.BuildFix;
-        var previous = buildFix && reply.IsSuccess ? await PreviousContentAsync(project.Id, reply.Value.Files, cancellationToken) : null;
-        var result = reply.IsSuccess
-            ? ExecutionGuardian.Validate(new GuardianInput(step.StepNumber, reply.Value.StepNumber, [.. steps.Select(ExecutionQueries.ToState)], reply.Value.Files, project.MaxFilesPerStep, version.ExistsOnBase, version.Stack)
-            {
-                // FR-257: a build-fix step may not hide errors, compared with each file's content before the step.
-                BuildFix = buildFix,
-                PreviousContent = previous is null ? null : path => previous.GetValueOrDefault(PathRules.Normalize(path)),
-            })
-            : new GuardianResult([CodeGeneration.UnreadableViolation(reply.Error!)]);
-        if (!result.Accepted)
-        {
-            await RejectAsync(project.Id, step, result, outcome.RunId, cancellationToken);
-            return;
-        }
-
-        var coAuthor = await commitCredit.ForStepAsync(project.Id, planId, cancellationToken);
-        var message = CodeGeneration.CommitMessage(step.StepNumber, step.Title, reply.Value.Files.Select(f => f.Path), step.Id, coAuthor);
-        var normalised = reply.Value.Files.Select(f => new ProducedFile(PathRules.Normalize(f.Path), f.Content)).ToList();
-        var commit = await Git(() => workingCopies.CommitStepAsync(project.Id, working.Branch, step.Id, normalised, message, cancellationToken));
-        await CompleteAsync(project.Id, planId, step, steps, commit!, [.. result.Warnings], working, outcome.RunId, cancellationToken);
-    }
-
-    /// <summary>
-    /// FR-257: the working copy's content of the produced files before the step (missing or unreadable files are absent, so
-    /// they count as new), by normalised path.
-    /// </summary>
-    private async Task<Dictionary<string, string?>> PreviousContentAsync(Guid projectId, IReadOnlyList<ProducedFile> files, CancellationToken cancellationToken)
-    {
-        var paths = files.Select(f => PathRules.Normalize(f.Path)).Where(p => p.Length > 0 && !PathRules.IsUnsafe(p)).Distinct(StringComparer.Ordinal).ToList();
-        var read = await Git(() => workingCopies.ReadAsync(projectId, paths, cancellationToken)) ?? [];
-        return read.Where(f => f.State == WorkingFileState.Present)
-            .GroupBy(f => PathRules.Normalize(f.Path), StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.First().Content, StringComparer.Ordinal);
+        await RunAttemptAsync(new StepAttempt(job, project, planId, step, steps, working, version, legacyWarning), cancellationToken);
     }
 
     /// <summary>
@@ -311,7 +268,10 @@ public sealed partial class SdlcExecutionStageHandler(
         LogExecutionCompleted(logger, steps.Count);
     }
 
-    /// <summary>Starts a new attempt of <paramref name="step"/> (<c>STEP_STARTED</c>); <c>false</c> if it can't start.</summary>
+    /// <summary>
+    /// Starts a new attempt of <paramref name="step"/> (<c>STEP_STARTED</c>); <c>false</c> if it can't start. FR-632, FR-633:
+    /// an attempt that starts clean forgets the earlier edits here; one stopped by the token budget goes on as the same attempt.
+    /// </summary>
     private async Task<bool> BeginAttemptAsync(Project project, ExecutionStep step, CancellationToken cancellationToken)
     {
         var begun = StepRules.BeginAttempt(step.Status, step.Attempt);
@@ -320,9 +280,21 @@ public sealed partial class SdlcExecutionStageHandler(
             return false;
         }
 
+        var (interrupted, budgetStop) = await InterruptionAsync(step, cancellationToken);
+        if (StepRules.StartPoint(begun.Value with { NewAttempt = !interrupted }, step.CheckpointRef is not null) == StepStartPoint.Clean)
+        {
+            step.CheckpointRef = null;
+        }
+
+        if (!budgetStop)
+        {
+            step.Continuations = 0;
+            step.HandOff = null;
+        }
+
         var now = time.GetUtcNow();
         step.Status = StepStatus.InProgress;
-        step.Attempt = begun.Value.Attempt;
+        step.Attempt = budgetStop ? Math.Max(step.Attempt, 1) : begun.Value.Attempt;
         step.StartedAt = now;
         step.CompletedAt = null;
         db.AddEvent(
@@ -334,49 +306,6 @@ public sealed partial class SdlcExecutionStageHandler(
         await SaveStepAsync(cancellationToken);
         LogStepStarted(logger, step.StepNumber, step.Attempt);
         return true;
-    }
-
-    private async Task<AgentRunRequest> RequestAsync(
-        JobExecution job, Project project, Guid planId, ExecutionStep step, List<ExecutionStep> steps, CancellationToken cancellationToken)
-    {
-        var projectRequest = await inputs.CurrentAsync(project.Id, SdlcArtifacts.ProjectRequest, cancellationToken);
-        var spec = await inputs.CurrentAsync(project.Id, SdlcArtifacts.TechnicalSpecification, cancellationToken);
-        var summary = await inputs.CurrentAsync(project.Id, SdlcArtifacts.CodebaseSummary, cancellationToken);
-        var plan = await db.Artifacts.Sdlc().AsNoTracking().FirstAsync(a => a.Id == planId, cancellationToken);
-        var files = await Git(() => workingCopies.ReadAsync(project.Id, step.DeclaredFiles.Select(f => f.Path), cancellationToken));
-        var rules = await Git(() => workingCopies.ReadRulesAsync(project.Id, cancellationToken));
-        var planView = CodeGeneration.PlanWithStatuses(steps.Select(s => new PlanStepView(s.StepNumber, s.Title, s.Task, s.Status, s.DeclaredFiles, s.Dependencies)));
-        return new AgentRunRequest
-        {
-            ProjectId = project.Id,
-            Agent = SdlcAgents.CodeGenerator,
-            Job = job,
-            StepId = step.Id,
-            RunKey = StepAttemptRecorder.RunKey(step.Id, step.Attempt),
-
-            // FR-121: the step runs as its specialist (with a composition that has the step's agent).
-            SpecialistAgentKey = step.AgentKey,
-            Inputs = new Dictionary<string, string?>
-            {
-                ["PROJECT_REQUEST"] = projectRequest?.Content,
-                ["TECHNICAL_SPECIFICATION"] = spec?.Content,
-                ["IMPLEMENTATION_PLAN"] = planView,
-                ["CODEBASE_SUMMARY"] = summary?.Content,
-                ["PROJECT_RULES"] = CodeGeneration.ProjectRules(project.MaxFilesPerStep, rules),
-                ["MAX_FILES_PER_STEP"] = project.MaxFilesPerStep.ToString(CultureInfo.InvariantCulture),
-                ["STEP_NUMBER"] = step.StepNumber.ToString(CultureInfo.InvariantCulture),
-                ["STEP_TITLE"] = step.Title,
-                ["STEP_TASK"] = step.Task,
-                ["DECLARED_FILES"] = CodeGeneration.DeclaredFiles(step.DeclaredFiles),
-                ["STEP_USER_INSTRUCTIONS"] = step.UserInstructions,
-                ["EXISTING_CODE"] = CodeGeneration.ExistingCode(files!),
-            },
-            InputArtifacts = [.. new[] { projectRequest, spec, plan, summary }.OfType<Artifact>().Select(AgentJobInputs.Ref)],
-            UserFeedback = CodeGeneration.RetryFeedback(step.Violations),
-
-            // FR-71: the code generator reads the project branch's working tree through the repo tools.
-            Repo = RepoScope.WorkingTree,
-        };
     }
 
     private async Task CompleteAsync(
@@ -414,7 +343,9 @@ public sealed partial class SdlcExecutionStageHandler(
         step.Status = StepStatus.Completed;
         step.CommitSha = commit.Sha;
         step.BranchName = working.Branch;
-        step.FileManifest = CodeGeneration.Manifest(commit.Files.Select(f => new ProducedFile(f.Path, f.Content)), step.DeclaredFiles);
+        step.FileManifest = CodeGeneration.Manifest(commit.ToProducedFiles(), step.DeclaredFiles);
+        step.CheckpointRef = null;
+        step.HandOff = null;
         step.Violations = warnings.Count == 0 ? null : warnings;
         step.CompletedAt = now;
         await StepAttemptRecorder.RecordAsync(db, step, StepAttemptOutcome.Accepted, agentRunId, [], warnings, step.FileManifest, now, cancellationToken);
@@ -450,6 +381,7 @@ public sealed partial class SdlcExecutionStageHandler(
 
         await SaveStepAsync(cancellationToken);
         LogStepCompleted(logger, step.StepNumber, commit.Sha, warnings.Count);
+        await stepEdits.DropAsync(projectId, step.Id); // FR-632: the change is on the branch
     }
 
     private async Task RejectAsync(Guid projectId, ExecutionStep step, GuardianResult result, Guid agentRunId, CancellationToken cancellationToken)
@@ -688,6 +620,8 @@ public static class ExecutionJobServiceCollectionExtensions
     public static IServiceCollection AddExecution(this IServiceCollection services)
     {
         services.AddScoped<WorkingCopyPreparer>();
+        services.AddScoped<StepPackLoader>();
+        services.AddScoped<StepEditsCleaner>();
         services.AddScoped<ExecutionService>();
         services.AddScoped<ExecutionRunReader>();
         services.AddScoped<IJobSucceededHook, ExecutionContinuationHook>();

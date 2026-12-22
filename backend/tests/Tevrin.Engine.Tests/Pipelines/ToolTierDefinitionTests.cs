@@ -206,14 +206,15 @@ public class ToolTierDefinitionTests
     // ---- registration ----
 
     [Fact]
-    public void FR358_the_sdlc_registers_its_repo_tools_as_read_and_still_validates()
+    public void FR358_FR630_the_sdlc_registers_its_read_and_edit_tools_with_their_tiers_and_the_same_definition()
     {
         var registry = RegistryOf(new SdlcPack());
 
         Assert.Empty(registry.Errors.Select(e => e.Error.ToString()));
         Assert.True(registry.TryGet(SdlcPack.PipelineId, out var loaded));
         Assert.Equal(AgentBindingHashTests.SdlcHash, loaded.Hash);
-        Assert.All(SdlcToolNames.All, tool => Assert.Equal(ToolTier.Read, registry.ToolTierOf(tool)));
+        Assert.All(SdlcToolNames.Reads, tool => Assert.Equal(ToolTier.Read, registry.ToolTierOf(tool)));
+        Assert.All(SdlcToolNames.Edits, tool => Assert.Equal(ToolTier.Write, registry.ToolTierOf(tool)));
     }
 
     [Fact]

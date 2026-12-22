@@ -44,11 +44,16 @@ public sealed class SdlcPack : IPipelinePack
             registry.AddGuard(guard);
         }
 
-        // FR-317: the repo tools (agent.tools) and the context sections the host's providers supply. FR-358: they only
-        // read the working copy, so they're 'read' (under every stage's default max_tier; the SDLC is unchanged).
-        foreach (var tool in SdlcToolNames.All)
+        // FR-317: the repo tools (agent.tools) and the context sections the host's providers supply. FR-358: the read tools
+        // are 'read' (under every stage's default max_tier); FR-630: the edit tools change a step's checkout, so 'write'.
+        foreach (var tool in SdlcToolNames.Reads)
         {
             registry.AddTool(tool, ToolTier.Read);
+        }
+
+        foreach (var tool in SdlcToolNames.Edits)
+        {
+            registry.AddTool(tool, ToolTier.Write);
         }
 
         foreach (var name in SdlcContextNames.All)

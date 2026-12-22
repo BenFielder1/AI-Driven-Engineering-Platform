@@ -33,6 +33,7 @@ public sealed partial class GateService(
     JobEnqueuer jobs,
     WorkingCopyPreparer workingCopies,
     BuildChecks.BuildCheckService buildChecks,
+    StepEditsCleaner stepEdits,
     SdlcLifecycle lifecycle,
     Infrastructure.Agents.IBuildLlmStartCheck llm,
     TimeProvider time,
@@ -226,6 +227,7 @@ public sealed partial class GateService(
             await transaction.CommitAsync(cancellationToken);
         }
 
+        await stepEdits.DropForgottenAsync();
         LogApproved(logger, project.Id, gate.Id, gate.Type, resolution.FollowUp);
         return Result.Success(gate);
     }
@@ -268,6 +270,7 @@ public sealed partial class GateService(
                 continue;
             }
 
+            stepEdits.Forget(step); // FR-633: the fresh attempts start from the branch
             step.Status = change.NewStatus;
             step.Attempt = 0;
             db.AddEvent(

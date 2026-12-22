@@ -65,6 +65,9 @@ public sealed partial record ProjectDto(
 
     /// <summary>FR-440: the pack an engine or app project runs; <c>null</c> for SDLC projects.</summary>
     public ProjectPackDto? Pack { get; init; }
+
+    /// <summary>FR-631: the tool calls an execution agent may make in one conversation (40–200, default 80).</summary>
+    public int MaxStepToolCalls { get; init; }
 }
 
 /// <summary>
@@ -293,6 +296,10 @@ public sealed record UpdateProjectRequest
     /// <summary>FR-258: build-fix attempts per review cycle (0–10); 0 turns the build check off.</summary>
     [Range(Domain.Execution.BuildCheckRules.MinAttempts, Domain.Execution.BuildCheckRules.MaxAttempts)]
     public int? MaxBuildFixAttempts { get; init; }
+
+    /// <summary>FR-631: the tool calls an execution agent may make in one conversation (40–200).</summary>
+    [Range(Domain.Agents.AgentLimits.MinOwnerToolCalls, Domain.Agents.AgentLimits.MaxOwnerToolCalls)]
+    public int? MaxStepToolCalls { get; init; }
 
     /// <summary>Sets the token budget (at least 1000). To remove the budget, send <c>clearTokenBudget: true</c>.</summary>
     [Range(ProjectLimits.MinTokenBudget, ProjectLimits.MaxTokenBudget)]

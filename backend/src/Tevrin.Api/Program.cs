@@ -150,6 +150,7 @@ builder.Services.AddScoped<RollbackWriter>();
 builder.Services.AddScoped<GateService>();
 builder.Services.AddScoped<GateReader>();
 builder.Services.AddPipelineApiHost(); // FR-299–FR-303: the engine's generic API (Tevrin.Engine.Api)
+builder.Services.AddHostedService<Tevrin.Api.Features.Execution.StepCheckoutStartup>(); // FR-632: before the job worker (AddTevrinJobs)
 builder.Services.AddTevrinJobs();
 builder.Services.AddSdlcJobHandlers();
 

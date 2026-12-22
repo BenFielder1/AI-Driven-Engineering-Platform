@@ -38,6 +38,7 @@ public sealed partial class ArtifactService(
     LifecycleWriter writer,
     JobEnqueuer jobs,
     BuildChecks.BuildCheckService buildChecks,
+    StepEditsCleaner stepEdits,
     VersionStackLoader stacks,
     ProjectStackService projectStacks,
     Analysis.StackProfileBaseReader profileBases,
@@ -423,10 +424,7 @@ public sealed partial class ArtifactService(
         }
 
         var reset = cascade.ResetStepIds.ToHashSet();
-        foreach (var step in steps.Where(s => reset.Contains(s.Id)))
-        {
-            step.Status = StepStatus.Invalidated;
-        }
+        stepEdits.Invalidate(steps.Where(s => reset.Contains(s.Id))); // FR-632: their saved edits too
 
         if (reset.Count > 0 || invalidated.Count > 0)
         {
@@ -479,6 +477,7 @@ public sealed partial class ArtifactService(
             return Result.Failure<Artifact>(saved.Error!);
         }
 
+        await stepEdits.DropForgottenAsync();
         LogApproved(logger, projectId, artifact.Type, artifact.Version, invalidated.Count, reset.Count, cascade.Effect.FallbackPhase);
         return Result.Success(artifact);
     }

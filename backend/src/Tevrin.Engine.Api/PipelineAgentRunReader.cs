@@ -54,6 +54,7 @@ public sealed class PipelineAgentRunReader(IEngineDbContext db, IAgentRunDetails
                 Agent = r.Agent,
                 Stage = r.Stage,
                 StepId = r.StepId,
+                ContinuationOf = r.ContinuationOf,
                 Provider = r.Provider,
                 Model = r.Model,
                 PromptVersion = r.PromptVersion,
@@ -97,6 +98,7 @@ public sealed class PipelineAgentRunReader(IEngineDbContext db, IAgentRunDetails
                 Agent = r.Agent,
                 Stage = r.Stage,
                 StepId = r.StepId,
+                ContinuationOf = r.ContinuationOf,
                 Provider = r.Provider,
                 Model = r.Model,
                 PromptVersion = r.PromptVersion,
@@ -190,7 +192,10 @@ public sealed class PipelineAgentRunReader(IEngineDbContext db, IAgentRunDetails
             AgentRunOutput.ToolCallCount(r.ToolCalls),
             host.CredentialLabel,
             host.LegacyAgentKey,
-            AgentRunUsageDto.Of(r));
+            AgentRunUsageDto.Of(r))
+        {
+            ContinuationOf = r.ContinuationOf,
+        };
     }
 }
 

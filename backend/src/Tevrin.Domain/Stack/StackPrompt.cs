@@ -32,7 +32,7 @@ public static class StackPrompt
                 $"The composition has no specialist '{agentKey}'; it has {string.Join(", ", resolution.AgentKeys)}."));
         }
 
-        return Result.Success(new RenderedPrompt(ComposeSystem(basePrompt.System, resolution, specialist), basePrompt.User));
+        return Result.Success(basePrompt with { System = ComposeSystem(basePrompt.System, resolution, specialist) });
     }
 
     /// <summary>The composed system prompt (base → composition summary → agent → skills).</summary>

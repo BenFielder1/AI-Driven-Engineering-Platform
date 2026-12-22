@@ -25,6 +25,8 @@ public sealed partial class SdlcAgentExtension
     /// <summary>
     /// FR-71, as 0.6.1 after the run and its attempt are saved: the repo tools over the snapshot (a missing one is the
     /// <c>snapshot_unavailable</c> warning, after the request's own), then the budget the tool turns are checked against.
+    /// FR-631, FR-634: every SDLC agent's loop has a turn limit and trims old results; an execution step brings its own
+    /// tools and loop (<see cref="AgentRunRequest.Conversation"/>).
     /// </summary>
     public override async Task<AgentCallOptions> PrepareCallAsync(AgentAttempt attempt, AgentCallOptions options, CancellationToken cancellationToken)
     {
@@ -33,6 +35,11 @@ public sealed partial class SdlcAgentExtension
         var request = CallOf(attempt).Request;
         var run = attempt.AgentRun!;
         LogCalling(logger, run.Provider, run.Model, run.Attempts, options.MaxTokens ?? 0);
+        if (request.Conversation is { } conversation)
+        {
+            tools.Use(conversation.Tools);
+        }
+
         var session = request.Repo == RepoScope.None ? null : await tools.OpenAsync(cancellationToken);
         var project = await data.ProjectAsync(run.ProjectId, cancellationToken);
         _callBudget = (project?.TokenBudget, project?.TokensUsed ?? 0);
@@ -42,6 +49,7 @@ public sealed partial class SdlcAgentExtension
             // 0.6.1: no snapshot (or no repo scope) is a plain call, never the stage's tools.
             Tools = (ILlmToolExecutor?)session ?? AgentToolExecutor.None,
             ToolCalls = request.Repo == RepoScope.None ? null : tools.ToolCallsJson,
+            ToolLoop = request.Conversation?.Loop ?? new LlmToolLoopOptions { MaxTurns = limits.Value.Other.MaxTurns, Trim = new LlmTrimOptions() },
         };
     }
 
@@ -122,6 +130,8 @@ public sealed partial class SdlcAgentExtension
             Warnings = output.Warnings,
             MaxOutputTokens = output.MaxOutputTokens,
             Continuations = output.Continuations,
+            Limit = output.Limit,
+            HandOff = output.HandOff,
         });
     }
 

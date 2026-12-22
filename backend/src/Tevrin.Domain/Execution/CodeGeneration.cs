@@ -304,7 +304,7 @@ public static class CodeGeneration
     /// <summary>
     /// FR-34: the file manifest of an accepted step — each file's normalised path, its declared action (a file the step
     /// doesn't declare counts as <c>modify</c>) and the SHA-256 of its content (§4.3 hashing), in path order. FR-630: a deleted
-    /// file keeps its declared action and has the hash of empty content.
+    /// file keeps its declared action, has the hash of empty content and is marked <see cref="FileManifestEntry.Deleted"/>.
     /// </summary>
     public static IReadOnlyList<FileManifestEntry> Manifest(IEnumerable<ProducedFile> files, IReadOnlyList<DeclaredFile> declared)
     {
@@ -316,9 +316,9 @@ public static class CodeGeneration
         return
         [
             .. files
-                .Select(f => (Path: PathRules.Normalize(f.Path), Content: f.Deleted ? string.Empty : f.Content))
+                .Select(f => (Path: PathRules.Normalize(f.Path), Content: f.Deleted ? string.Empty : f.Content, f.Deleted))
                 .OrderBy(f => f.Path, StringComparer.Ordinal)
-                .Select(f => new FileManifestEntry(f.Path, actions.GetValueOrDefault(f.Path, FileAction.Modify), ContentHash.Compute(f.Content))),
+                .Select(f => new FileManifestEntry(f.Path, actions.GetValueOrDefault(f.Path, FileAction.Modify), ContentHash.Compute(f.Content)) { Deleted = f.Deleted ? true : null }),
         ];
     }
 

@@ -93,6 +93,9 @@ public sealed record AgentCallOptions(int? MaxTokens = null, int? ContextTokens 
     /// a <c>null</c> result keeps the run's current log. <c>null</c>: the stage tools' log (<c>[]</c> without tools).
     /// </summary>
     public Func<string?>? ToolCalls { get; init; }
+
+    /// <summary>FR-631, FR-632, FR-634: the tool loop's turn limit, hand-off, trimming and turn callback; <c>null</c>: its defaults.</summary>
+    public LlmToolLoopOptions? ToolLoop { get; init; }
 }
 
 /// <summary>
@@ -110,6 +113,9 @@ public sealed record AgentRunMetadata
     public string? AgentKey { get; init; }
 
     public Guid? StepId { get; init; }
+
+    /// <summary>FR-632: the run whose work this one carries on.</summary>
+    public Guid? ContinuationOf { get; init; }
 
     /// <summary>The stage recorded on the run (default: the stage id), e.g. the host's current phase.</summary>
     public string? Stage { get; init; }

@@ -304,6 +304,7 @@ public static partial class ProjectEndpoints
         Set("maxFilesPerStep", project.MaxFilesPerStep, request.MaxFilesPerStep, v => project.MaxFilesPerStep = v);
         Set("maxReviewCycles", project.MaxReviewCycles, request.MaxReviewCycles, v => project.MaxReviewCycles = v);
         Set("maxBuildFixAttempts", project.MaxBuildFixAttempts, request.MaxBuildFixAttempts, v => project.MaxBuildFixAttempts = v);
+        Set("maxStepToolCalls", project.MaxStepToolCalls, request.MaxStepToolCalls, v => project.MaxStepToolCalls = v);
         if (request.ClearTokenBudget && project.TokenBudget is not null)
         {
             project.TokenBudget = null;

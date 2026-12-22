@@ -6,7 +6,12 @@ namespace Tevrin.Domain.Entities;
 // Shapes of the jsonb columns. Enums inside them use the same snake_case wire values as columns.
 
 /// <summary>A file written by an accepted step (FR-34): path, action and SHA-256 of the content.</summary>
-public sealed record FileManifestEntry(string Path, FileAction Action, string ContentHash);
+public sealed record FileManifestEntry(string Path, FileAction Action, string ContentHash)
+{
+    /// <summary>FR-630: <c>true</c> when the step removed the file (<see cref="Action"/> stays the declared one); otherwise left out.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Deleted { get; init; }
+}
 
 /// <summary>A compliance category score (FR-38, §4.7): the agent's 0–1 score, the deterministic penalty applied to it,
 /// the resulting <see cref="Score"/> (floored at 0) and the agent's evidence. Reports written before the breakdown existed

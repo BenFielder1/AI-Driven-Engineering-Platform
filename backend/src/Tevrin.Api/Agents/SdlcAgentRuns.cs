@@ -51,6 +51,7 @@ public static partial class SdlcAgentRuns
         return new AgentRunOutcome(run.Id, output?.Text ?? string.Empty, output?.StopReason ?? string.Empty, run.Provider, run.Model, run.PromptVersion, run.InputTokens, run.OutputTokens, run.CompletedAt ?? run.CreatedAt)
         {
             Warnings = output?.Warnings ?? [],
+            HandOff = output?.HandOff == true,
         };
     }
 

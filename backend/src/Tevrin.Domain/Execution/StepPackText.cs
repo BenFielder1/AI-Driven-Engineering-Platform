@@ -66,7 +66,7 @@ internal static class StepPackText
     {
         var sb = new StringBuilder();
         sb.Append("Files changed:\n").Append(step.Manifest is { Count: > 0 } manifest
-            ? string.Join('\n', manifest.Select(f => $"- {PathRules.Normalize(f.Path)} ({f.Action.ToWire()})"))
+            ? string.Join('\n', manifest.Select(f => $"- {PathRules.Normalize(f.Path)} ({(f.Deleted == true ? "deleted" : f.Action.ToWire())})"))
             : "none recorded").Append('\n');
         sb.Append("Notes: ").Append(NullIfBlank(step.Notes) ?? "none");
         return sb.ToString();

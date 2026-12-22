@@ -47,7 +47,7 @@ public enum BuildCheckGate
 /// <c>BUILD_CHECK_COMPLETED</c>, <c>BUILD_FIX_PLANNED</c>, each carrying the build check item for the live
 /// <c>buildCheckUpdated</c> message) and a structured log entry. Nothing is saved here: the caller saves.
 /// </summary>
-public sealed partial class BuildCheckService(TevrinDbContext db, JobEnqueuer jobs, Git.PullRequestJobs pullRequests, ILogger<BuildCheckService> logger)
+public sealed partial class BuildCheckService(TevrinDbContext db, JobEnqueuer jobs, Git.PullRequestJobs pullRequests, Execution.StepEditsCleaner stepEdits, ILogger<BuildCheckService> logger)
 {
     /// <summary>The pull request job's trigger after an exhausted check whose fix steps were dropped (escalation <c>continue</c>).</summary>
     public const string ExhaustedTrigger = "build_check_exhausted";
@@ -289,10 +289,7 @@ public sealed partial class BuildCheckService(TevrinDbContext db, JobEnqueuer jo
         var dropped = await db.ExecutionSteps
             .Where(s => s.BuildCheckId == check.Id && s.Status != StepStatus.Completed && s.Status != StepStatus.Invalidated)
             .ToListAsync(cancellationToken);
-        foreach (var step in dropped)
-        {
-            step.Status = StepStatus.Invalidated;
-        }
+        stepEdits.Invalidate(dropped);
 
         Complete(check, next, [], [], now, actor, reason);
         if (planArtifactId is { } planId)

@@ -3,8 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using Tevrin.Api.Pipelines;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Execution;
+using Tevrin.Domain.RepoTools;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Artifacts;
+using Tevrin.Engine.Domain.Entities;
 using Tevrin.Infrastructure.Persistence;
 
 namespace Tevrin.Api.Features.Execution;
@@ -104,13 +106,16 @@ public sealed class ExecutionRunReader(TevrinDbContext db)
                             s.Status,
                             Math.Max(s.Attempt, attempts.GetValueOrDefault(s.Id)),
                             [.. s.DeclaredFiles.Select(f => new DeclaredFileDto(f.Path, f.Action, PathRules.IsProtected(f.Path)))],
-                            [.. (s.FileManifest ?? []).Select(f => new FileManifestEntryDto(f.Path, f.Action, f.ContentHash))],
+                            [.. (s.FileManifest ?? []).Select(FileManifestEntryDto.Of)],
                             s.CommitSha,
                             git is null ? null : ExecutionQueries.CommitUrl(git.Provider, git.RepoUrl, s.CommitSha),
                             s.LegacyAgentKey,
                             s.Origin,
                             s.BuildCheckId is { } checkId && checkAttempts.TryGetValue(checkId, out var checkAttempt) ? checkAttempt : null,
-                            s.BuildCheckId)),
+                            s.BuildCheckId)
+                        {
+                            Continuations = s.Continuations,
+                        }),
                     ],
                     owners[plan.Id]?.Id);
             }),
@@ -146,30 +151,61 @@ public sealed class ExecutionRunReader(TevrinDbContext db)
             .OrderBy(a => a.Attempt)
             .ToListAsync(cancellationToken);
         var runIds = attempts.Select(a => a.AgentRunId).OfType<Guid>().Distinct().ToList();
+
+        // FR-632: the runs a listed run continues belong to the same step, so one query reads every chain.
         var runs = runIds.Count == 0
             ? []
             : await db.AgentRuns.AsNoTracking()
-                .Where(r => runIds.Contains(r.Id))
-                .Select(r => new { r.Id, r.Agent, r.AgentKey, r.Model, r.InputTokens, r.OutputTokens, r.DurationMs, r.Status, r.ToolCalls })
+                .Where(r => runIds.Contains(r.Id) || r.StepId == stepId)
+                .Select(r => new AttemptRun(r.Id, r.Agent, r.AgentKey, r.Model, r.InputTokens, r.OutputTokens, r.DurationMs, r.Status, r.ToolCalls, r.ContinuationOf))
                 .ToDictionaryAsync(r => r.Id, cancellationToken);
 
         return
         [
             .. attempts.Select(a =>
             {
-                var run = a.AgentRunId is { } id ? runs.GetValueOrDefault(id) : null;
+                var chain = Chain(a.AgentRunId, runs);
+                List<IReadOnlyList<ToolCallDto>> calls = [.. chain.Select(r => ToolCalls(r.ToolCalls))];
+                List<StepAttemptRunDto> conversations = [.. chain.Select((r, i) => ToDto(r, calls[i]))];
                 return new StepAttemptDto(
                     a.Attempt,
                     a.Outcome,
                     a.CreatedAt,
                     [.. a.Violations.Select(ToDto)],
                     [.. a.Warnings.Select(ToDto)],
-                    [.. a.ProducedFiles.Select(f => new FileManifestEntryDto(f.Path, f.Action, f.ContentHash))],
-                    run is null ? null : new StepAttemptRunDto(run.Id, run.Agent, run.AgentKey, run.Model, run.InputTokens, run.OutputTokens, run.DurationMs, run.Status),
-                    run is null ? [] : ToolCalls(run.ToolCalls));
+                    [.. a.ProducedFiles.Select(FileManifestEntryDto.Of)],
+                    conversations.LastOrDefault(),
+                    [.. calls.SelectMany(c => c)])
+                {
+                    Conversations = conversations,
+                    Continuations = Math.Max(0, chain.Count - 1),
+                    ToolCallCount = conversations.Sum(c => c.ToolCallCount),
+                };
             }),
         ];
     }
+
+    private sealed record AttemptRun(
+        Guid Id, string Agent, string? AgentKey, string Model, int InputTokens, int OutputTokens, long DurationMs, AgentRunStatus Status, string? ToolCalls, Guid? ContinuationOf);
+
+    /// <summary>FR-632: the run <paramref name="last"/> and those it carried on from, oldest first.</summary>
+    private static List<AttemptRun> Chain(Guid? last, Dictionary<Guid, AttemptRun> runs)
+    {
+        var chain = new List<AttemptRun>();
+        for (var id = last; id is { } runId && runs.TryGetValue(runId, out var run) && !chain.Contains(run); id = run.ContinuationOf)
+        {
+            chain.Insert(0, run);
+        }
+
+        return chain;
+    }
+
+    private static StepAttemptRunDto ToDto(AttemptRun run, IReadOnlyList<ToolCallDto> calls) =>
+        new(run.Id, run.Agent, run.AgentKey, run.Model, run.InputTokens, run.OutputTokens, run.DurationMs, run.Status)
+        {
+            ContinuationOf = run.ContinuationOf,
+            ToolCallCount = calls.Count(c => c.Error != RepoToolErrors.ToolLimit),
+        };
 
     /// <summary>
     /// FR-71: the run's tool calls from its <c>tool_calls</c> JSON array (<c>{tool, arguments, bytes, truncated}</c> each);

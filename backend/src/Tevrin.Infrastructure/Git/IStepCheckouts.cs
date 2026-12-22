@@ -69,6 +69,9 @@ public interface IStepCheckouts
     /// </summary>
     Task<string?> CheckpointAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken);
 
+    /// <summary>The current content of <paramref name="paths"/> in <paramref name="checkout"/>, in that order (as <see cref="IWorkingCopies.ReadAsync"/>).</summary>
+    Task<IReadOnlyList<WorkingFileContent>> ReadAsync(StepCheckout checkout, IEnumerable<string> paths, CancellationToken cancellationToken);
+
     /// <summary>The files that differ between <paramref name="baseCommit"/> and the checkout, sorted, with their complete text.</summary>
     Task<IReadOnlyList<StepFileChange>> ListChangesAsync(Guid projectId, Guid stepId, string baseCommit, CancellationToken cancellationToken);
 

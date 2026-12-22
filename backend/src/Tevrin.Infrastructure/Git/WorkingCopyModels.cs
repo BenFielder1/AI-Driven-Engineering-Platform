@@ -10,7 +10,18 @@ public sealed record GitCommitIdentity(string Name, string Email);
 public sealed record CommittedFile(string Path, string Content);
 
 /// <summary>A step's commit (FR-34): its SHA, whether it already existed (a redelivery), and the files it holds.</summary>
-public sealed record StepCommitResult(string Sha, bool AlreadyCommitted, IReadOnlyList<CommittedFile> Files);
+public sealed record StepCommitResult(string Sha, bool AlreadyCommitted, IReadOnlyList<CommittedFile> Files)
+{
+    /// <summary>FR-630: the files the step removed.</summary>
+    public IReadOnlyList<string> DeletedPaths { get; init; } = [];
+
+    /// <summary>Every file of the commit as the step's output, removals included.</summary>
+    public IReadOnlyList<Domain.Execution.ProducedFile> ToProducedFiles() =>
+    [
+        .. Files.Select(f => new Domain.Execution.ProducedFile(f.Path, f.Content)),
+        .. DeletedPaths.Select(Domain.Execution.ProducedFile.Deletion),
+    ];
+}
 
 /// <summary>
 /// A remote repository and how to reach it (FR-35): the clean URL (never holding credentials) and the per-command git

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Agents;
@@ -24,6 +25,7 @@ public sealed partial class SdlcAgentExtension(
     ILlmProviderCatalog catalog,
     ILlmOutputLimits outputLimits,
     SdlcRepoToolScope tools,
+    IOptions<AgentLimitsOptions> limits,
     TimeProvider time,
     ILogger<SdlcAgentExtension> logger) : AgentStageExtension
 {
@@ -120,6 +122,7 @@ public sealed partial class SdlcAgentExtension(
             Packs = stamped.Packs,
             AgentKey = stamped.AgentKey,
             StepId = request.StepId,
+            ContinuationOf = request.Conversation?.ContinuationOf,
             Stage = phase.ToWire(),
             InputArtifacts = request.InputArtifacts,
             SetsUserFeedback = true,

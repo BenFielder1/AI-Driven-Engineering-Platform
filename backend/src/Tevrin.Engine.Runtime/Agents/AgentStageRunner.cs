@@ -238,9 +238,12 @@ public sealed partial class AgentStageRunner(
         var executor = prepared.Tools.Count > 0 ? AgentToolExecutor.ForStage(prepared.Tools, prepared.MaxTier, options.ToolSession, logger) : null;
 
         // FR-604, §4.134: the system text is part 2 and the user message parts 3 and 4 (the golden-frozen prompts keep their
-        // text and order and only get cache markers); the cache key is the project's and the agent's.
+        // text and order and only get cache markers); the cache key is the project's and the agent's. A template with a
+        // shared part has it as part 3, after the system text, and the step's own material as the first message.
         var llmRequest = LlmPromptLayout.Build(
-            new LlmPromptParts(prepared.System) { Material = prepared.User },
+            prepared.SharedLength > 0
+                ? new LlmPromptParts(prepared.System) { Project = "\n\n" + prepared.User[..prepared.SharedLength], Material = prepared.User[prepared.SharedLength..] }
+                : new LlmPromptParts(prepared.System) { Material = prepared.User },
             run.ProjectId,
             agent.Key,
             agentRun.Model,

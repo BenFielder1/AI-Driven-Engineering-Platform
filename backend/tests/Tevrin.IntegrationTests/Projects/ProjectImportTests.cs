@@ -61,6 +61,9 @@ public sealed class ProjectImportTests(TevrinApiFactory factory) : IAsyncLifetim
         return ValueTask.CompletedTask;
     }
 
+    private WebApplicationFactory<Program> App(FakeToolScript script, IFakeToolConversation conversation) =>
+        App(script).WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(conversation)));
+
     private WebApplicationFactory<Program> App(params IFakeToolScript[] scripts) =>
         factory.WithWebHostBuilder(b =>
         {
@@ -267,15 +270,17 @@ public sealed class ProjectImportTests(TevrinApiFactory factory) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task FR71_Given_the_26th_tool_call_in_a_run_then_the_tool_returns_TOOL_LIMIT_and_the_agent_answers_with_what_it_has()
+    public async Task FR71_FR631_Given_the_51st_tool_call_in_a_run_then_the_tool_returns_TOOL_LIMIT_and_the_agent_answers_with_what_it_has()
     {
-        await using var app = App(new FakeToolScript(SdlcAgents.IdeaRefinement, FakeToolScripts.Many(30)));
+        // 0.2.0 FR-71 as amended by 1.1.0 FR-631: an SDLC agent other than execution gets 50 calls (was 25). Several calls a
+        // turn, or its 40 turns would end first.
+        await using var app = App(new FakeToolScript(SdlcAgents.IdeaRefinement, []), new ListFilesInPairs());
         var run = await RefinementRunAsync(app);
 
         var calls = Tevrin.Api.Features.Execution.ExecutionRunReader.ToolCalls(run.ToolCalls);
-        Assert.Equal(26, calls.Count);
-        Assert.All(calls.Take(25), c => Assert.Null(c.Error));
-        Assert.Equal("TOOL_LIMIT", calls[25].Error);
+        Assert.Equal(52, calls.Count);
+        Assert.All(calls.Take(50), c => Assert.Null(c.Error));
+        Assert.All(calls.Skip(50), c => Assert.Equal("TOOL_LIMIT", c.Error));
         Assert.Equal(AgentRunStatus.Succeeded, run.Status);
         Assert.NotEmpty(await AgentJobs.ArtifactsAsync(app, run.ProjectId, SdlcArtifacts.ProjectRequest));
     }
@@ -335,6 +340,15 @@ public sealed class ProjectImportTests(TevrinApiFactory factory) : IAsyncLifetim
         Assert.Equal((AgentRunStatus.Succeeded, 2), (run.Status, run.Attempts));
         Assert.True(run.InputTokens > 2 * failed.InputTokens - 1);
         Assert.Equal(before + run.InputTokens + run.OutputTokens, (await LifecycleSeed.ProjectAsync(flakyApp, project.Id)).TokensUsed);
+    }
+
+    /// <summary>Two <c>list_files</c> calls a turn until the loop asks for an answer.</summary>
+    private sealed class ListFilesInPairs : IFakeToolConversation
+    {
+        public string Agent => SdlcAgents.IdeaRefinement;
+
+        public FakeToolTurn NextTurn(LlmToolRequest toolRequest, string reply) =>
+            toolRequest.ForceFinalAnswer ? FakeToolTurn.Answer(reply) : new FakeToolTurn(string.Empty, FakeToolScripts.Many(2));
     }
 
     /// <summary>The Fake refinement reply, except that the first final answer fails as a transient provider error.</summary>

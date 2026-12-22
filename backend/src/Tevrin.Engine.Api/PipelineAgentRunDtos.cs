@@ -44,7 +44,11 @@ public sealed record PipelineAgentRunDto(
     int ToolCallCount,
     string? CredentialLabel,
     string? LegacyAgentKey,
-    AgentRunUsageDto Usage);
+    AgentRunUsageDto Usage)
+{
+    /// <summary>FR-632: the agent run whose work this one carried on after it reached a limit; <c>null</c> for any other run.</summary>
+    public Guid? ContinuationOf { get; init; }
+}
 
 /// <summary>FR-612: a page of a run's agent runs, newest first (<c>total</c> counts every match).</summary>
 public sealed record PipelineAgentRunPageDto(IReadOnlyList<PipelineAgentRunDto> Items, int Page, int Limit, int Total);
