@@ -59,6 +59,13 @@ public sealed record ExecutionStepDto(
     /// <summary>FR-632: how often the current attempt was continued in a new conversation after it reached a limit.</summary>
     public int Continuations { get; init; }
 
+    /// <summary>
+    /// FR-637: how often in a row the step's finished change didn't fit the branch. While the step is <c>pending</c> or
+    /// <c>in_progress</c>, above 0 means that it runs again (or will) for that reason, from 2 with no other step beside it. 0 once
+    /// it is completed, unblocked or reset.
+    /// </summary>
+    public int JoinFailures { get; init; }
+
     /// <summary>FR-635: the specification headings the plan names for the step; <c>null</c> when it doesn't say.</summary>
     public IReadOnlyList<string>? Sections { get; init; }
 
@@ -347,6 +354,7 @@ public static class ExecutionEndpoints
         s.BuildCheckId)
     {
         Continuations = s.Continuations,
+        JoinFailures = s.JoinFailures,
         Sections = s.Sections,
         Read = s.Reads,
         Shared = s.Shared,

@@ -172,6 +172,46 @@ public sealed class ExecutionRunsTests(TevrinApiFactory factory)
     }
 
     [Fact]
+    public async Task FR638_A_steps_cached_share_is_unknown_while_a_run_that_sent_input_has_no_split()
+    {
+        using var fixture = await ProjectApi.FixtureAsync(factory);
+        var id = fixture.Project.Id;
+        var plan = await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.ImplementationPlan);
+        var step = (await LifecycleSeed.AddStepsAsync(factory, id, plan.Id, 1))[0].Id;
+        AgentRun Run(int input, int? cached) => new()
+        {
+            ProjectId = id,
+            StepId = step,
+            Agent = SdlcAgents.CodeGenerator,
+            Stage = Phase.Execution.ToWire(),
+            Provider = LlmProvider.Fake,
+            Model = "fake-1",
+            PromptVersion = "1",
+            Status = AgentRunStatus.Succeeded,
+            Attempts = 1,
+            InputTokens = input,
+            CachedInputTokens = cached,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        Task AddAsync(params AgentRun[] added) => ProjectApi.WithDbAsync(factory, db =>
+        {
+            db.AgentRuns.AddRange(added);
+            return db.SaveChangesAsync(Ct);
+        });
+        async Task<Tevrin.Engine.Api.AgentRunUsageDto> UsageAsync() =>
+            Assert.Single(Assert.Single(await RunsAsync(fixture.Viewer.Client, $"{fixture.Path}/execution/runs")).Steps).Usage;
+
+        // A run that sent nothing yet doesn't make the share unknown.
+        await AddAsync(Run(1_000, 750), Run(0, null));
+        var known = await UsageAsync();
+        Assert.Equal((1_000, 750, 0.75), (known.InputTokens, known.CachedInputTokens, known.CachedShare));
+
+        await AddAsync(Run(1_000, null));
+        var unknown = await UsageAsync();
+        Assert.Equal((2_000, 750, (double?)null), (unknown.InputTokens, unknown.CachedInputTokens, unknown.CachedShare));
+    }
+
+    [Fact]
     public void FR71_Tool_calls_are_read_from_the_runs_tool_call_array()
     {
         var calls = ExecutionRunReader.ToolCalls("""[{"tool":"read_file","arguments":{"path":"a.js"},"bytes":12,"truncated":true},{"nope":1},"x"]""");

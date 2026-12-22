@@ -35,7 +35,8 @@ public sealed record ExecutionStepSummaryDto(
     /// <summary>FR-632: how often the current attempt was continued in a new conversation after it reached a limit.</summary>
     public int Continuations { get; init; }
 
-    /// <summary>FR-638: the tokens of all the step's agent runs, with the cached share of the input.</summary>
+    /// <summary>FR-638: the tokens of all the step's agent runs, with the cached share of the input. <c>cachedShare</c> is
+    /// <c>null</c> when a run that sent input didn't record how much of it was cached; the cache counts are over the runs that did.</summary>
     public AgentRunUsageDto Usage { get; init; } = AgentRunUsageDto.Of(0, null, null, 0, null);
 
     /// <summary>FR-638: the tool calls of all the step's agent runs (calls refused because a limit was reached don't count).</summary>

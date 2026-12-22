@@ -305,6 +305,7 @@ public sealed class ParallelExecutionTests(TevrinApiFactory factory)
         await two;
         var step = await StepAsync(run, 2);
         Assert.Equal((StepStatus.Pending, 0, 1, (string?)null), (step.Status, step.Attempt, step.JoinFailures, step.CheckpointRef));
+        Assert.Equal([0, 1, 0], (await StepsDtoAsync(run)).Steps.Select(s => s.JoinFailures));
         Assert.Equal([2], await QueuedStepsAsync(run));
 
         // Twice: it has to wait until nothing else runs.

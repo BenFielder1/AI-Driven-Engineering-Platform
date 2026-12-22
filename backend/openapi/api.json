@@ -32982,6 +32982,11 @@
             "description": "FR-632: how often the current attempt was continued in a new conversation after it reached a limit.",
             "format": "int32"
           },
+          "joinFailures": {
+            "type": "integer",
+            "description": "FR-637: how often in a row the step's finished change didn't fit the branch. While the step is `pending` or\n`in_progress`, above 0 means that it runs again (or will) for that reason, from 2 with no other step beside it. 0 once\nit is completed, unblocked or reset.",
+            "format": "int32"
+          },
           "sections": {
             "type": [
               "null",
@@ -33122,7 +33127,7 @@
             "format": "int32"
           },
           "usage": {
-            "description": "FR-638: the tokens of all the step's agent runs, with the cached share of the input.",
+            "description": "FR-638: the tokens of all the step's agent runs, with the cached share of the input. `cachedShare` is\n    `null` when a run that sent input didn't record how much of it was cached; the cache counts are over the runs that did.",
             "$ref": "#/components/schemas/AgentRunUsageDto"
           },
           "toolCallCount": {

@@ -56,7 +56,8 @@ public sealed class ExecutionRunReader(TevrinDbContext db, StepScheduler schedul
                 g.Max(r => r.CacheWriteTokens),
                 g.Sum(r => (long)r.OutputTokens),
                 g.Sum(r => r.CostEstimate),
-                g.Max(r => r.CostEstimate)))
+                g.Max(r => r.CostEstimate),
+                g.Count(r => r.CachedInputTokens == null && r.InputTokens > 0)))
             .ToDictionaryAsync(x => x.StepId, cancellationToken);
         var toolCalls = await ToolCallCountsAsync(stepIds, cancellationToken);
         var attempts = await db.ExecutionStepAttempts.AsNoTracking()
@@ -139,16 +140,21 @@ public sealed class ExecutionRunReader(TevrinDbContext db, StepScheduler schedul
         ];
     }
 
-    /// <summary>FR-638: a step's tokens over all its runs. A sum is 0 also when no run reported the number; then its maximum is <c>null</c>.</summary>
+    /// <summary>FR-638: a step's tokens over all its runs. A sum is 0 also when no run reported the number; then its maximum is <c>null</c>.
+    /// <c>WithoutSplit</c> counts the runs that sent input but didn't record how much was cached: with one of those the share isn't known.</summary>
     private sealed record StepTokens(
-        Guid StepId, long Input, long? Cached, int? MaxCached, long? CacheWrite, int? MaxCacheWrite, long Output, decimal? Cost, decimal? MaxCost)
+        Guid StepId, long Input, long? Cached, int? MaxCached, long? CacheWrite, int? MaxCacheWrite, long Output, decimal? Cost, decimal? MaxCost, int WithoutSplit)
     {
-        public AgentRunUsageDto ToUsage() => AgentRunUsageDto.Of(
-            Clamp(Input),
-            MaxCached is null ? null : Clamp(Cached ?? 0),
-            MaxCacheWrite is null ? null : Clamp(CacheWrite ?? 0),
-            Clamp(Output),
-            MaxCost is null ? null : Cost);
+        public AgentRunUsageDto ToUsage()
+        {
+            var usage = AgentRunUsageDto.Of(
+                Clamp(Input),
+                MaxCached is null ? null : Clamp(Cached ?? 0),
+                MaxCacheWrite is null ? null : Clamp(CacheWrite ?? 0),
+                Clamp(Output),
+                MaxCost is null ? null : Cost);
+            return WithoutSplit > 0 ? usage with { CachedShare = null } : usage;
+        }
 
         private static int Clamp(long tokens) => (int)Math.Min(tokens, int.MaxValue);
     }
