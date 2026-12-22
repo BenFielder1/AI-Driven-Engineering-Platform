@@ -28,6 +28,16 @@ setup('a11y fixture: a released project and a two-version project request', asyn
   const context = await browser.newContext()
   await registerViaApi(context, 'a11y', 'Accessibility Tester')
   const vercelConnectionId = await createVercelConnection(context, 'A11y Fake Vercel')
+
+  // FR-644: a recommendation to agree, with one connection there (Vercel) and one missing (Supabase). It must be drafted
+  // before the Render and Railway connections below: both can host the database, so the advisor would choose them over
+  // Supabase (§4.138 rule 3). The draft keeps its hosts when connections are added later.
+  const recommendProject = await createLocalProject(context, {
+    name: `E2E Accessibility recommend ${String(Date.now())}`,
+    stackSource: 'recommend',
+  })
+  await waitForProfileDraft(context, recommendProject.id)
+
   const project = await createLocalProject(context, { name: `E2E Accessibility ${String(Date.now())}`, vercelConnectionId })
   await driveProject(context, project.id, 'released')
 
@@ -61,10 +71,6 @@ setup('a11y fixture: a released project and a two-version project request', asyn
   await waitForProfileDraft(context, inputProject.id)
   const draft = await saveRailwayProfileViaApi(context, approvedProject.id, await waitForProfileDraft(context, approvedProject.id))
   await approveProfileViaApi(context, approvedProject.id, draft)
-
-  // FR-644: a recommendation to agree, with one connection there and one missing.
-  const recommendProject = await createLocalProject(context, { name: `E2E Accessibility recommend ${stamp}`, stackSource: 'recommend' })
-  await waitForProfileDraft(context, recommendProject.id)
 
   // FR-564, FR-574 (1.0.0 M116): an engine project on the official coach pack (FR-441) with a locked athlete profile and
   // one run (FR-362), as CoachPackTests starts it. Under the Fake LLM the run goes as far as the fake's output allows;
