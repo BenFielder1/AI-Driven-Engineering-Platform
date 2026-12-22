@@ -82,7 +82,8 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
     [Fact]
     public async Task FR636_FR637_Jobs_of_a_replaced_plan_whose_leases_expire_together_still_start_the_new_plan()
     {
-        using var actors = new StepActors(Edits);
+        // Only the new plan's steps run here, so the calls write the files that plan declares (AddPlanDraftAsync).
+        using var actors = new StepActors((step, _) => [Write($"src/new{step}.js", $"// {step}\n")]);
         var run = await StartAsync(actors, Independent(2), atOnce: 2);
         using var _ = run.Fixture;
         await DispatchAsync(run);
@@ -172,14 +173,17 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
         await actors.HeldAsync(2);
         var root = run.App.Services.GetRequiredService<IWorkingCopies>().PathFor(run.Id);
         Assert.True(Directory.Exists(root));
+        var checkouts = Path.Combine(factory.WorkspacesRoot, ".steps", run.Id.ToString("N"));
+        Assert.Equal(2, Directory.GetDirectories(checkouts).Length);
 
         var deletion = run.Fixture.Owner.Client.DeleteAsync(new Uri(run.Fixture.Path, UriKind.Relative), Ct);
         await ReleaseStoppedAsync(actors, 1, 2);
         Assert.Equal(HttpStatusCode.NoContent, (await deletion).StatusCode);
         await Task.WhenAll(running);
 
+        // Only this project's folders: the host also has the checkouts that other tests' unfinished steps keep.
         Assert.False(Directory.Exists(root));
-        Assert.Equal(0, await run.App.Services.GetRequiredService<IStepCheckouts>().RemoveLeftoversAsync(Ct));
+        Assert.False(Directory.Exists(checkouts), $"Left behind: {(Directory.Exists(checkouts) ? string.Join(", ", Directory.GetFileSystemEntries(checkouts)) : "nothing")}");
         Assert.Equal(2, actors.Starts.Count);
     }
 
