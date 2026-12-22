@@ -1,4 +1,5 @@
 using Tevrin.Domain.Common;
+using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Common;
 
 namespace Tevrin.Domain.Execution;
@@ -10,6 +11,31 @@ public sealed record StepState(int Number, StepStatus Status, IReadOnlyList<int>
         : this(number, status, dependencies, [])
     {
     }
+
+    /// <summary>The files the step reads but doesn't change (FR-635).</summary>
+    public IReadOnlyList<string> Reads { get; init; } = [];
+
+    /// <summary>The step's effective shared resources (<see cref="StackSharedResources.Effective"/>).</summary>
+    public IReadOnlyList<string> Shared { get; init; } = [];
+
+    /// <summary>FR-635: whether the step has any of the plan fields for small steps (<see cref="PlanStepFields.AreDeclared"/>).</summary>
+    public bool UsesPlanFields { get; init; }
+
+    public StepOrigin Origin { get; init; }
+
+    /// <summary>FR-637: how often the step's change didn't fit the branch (<see cref="StepJoinRules"/>).</summary>
+    public int JoinFailures { get; init; }
+
+    /// <summary>FR-637: whether no other step may run beside this one.</summary>
+    public bool RunsAlone => JoinFailures >= StepJoinRules.FailuresBeforeAlone;
+
+    /// <summary>The state with the step's stored plan fields (<c>null</c>: not declared) and what <paramref name="stack"/> makes shared.</summary>
+    public StepState WithPlanFields(IReadOnlyList<string>? sections, IReadOnlyList<string>? read, IReadOnlyList<string>? shared, StackResolution? stack) => this with
+    {
+        Reads = read ?? [],
+        Shared = StackSharedResources.Effective(stack, shared, DeclaredPaths),
+        UsesPlanFields = PlanStepFields.AreDeclared(sections, read, shared),
+    };
 }
 
 /// <summary>What happens to a step after the Guardian rejects an attempt (FR-33).</summary>

@@ -25,6 +25,10 @@ namespace Tevrin.Domain.Execution;
 /// only from a stored document (<see cref="ParseMarkdown"/>), never from an agent's reply, so an agent can't claim the badge;
 /// they are written only when set, so older documents render byte-identically and read as agent-written.
 /// </para>
+/// <para>
+/// FR-635: a step may also have <c>"sections"</c>, <c>"read"</c> and <c>"shared"</c>, lists of strings. Each is written only when the
+/// plan has it (an empty list is kept), so older documents and their content hashes don't change.
+/// </para>
 /// </summary>
 public static partial class PlanDocument
 {
@@ -139,6 +143,9 @@ public static partial class PlanDocument
                 sb.Append("\n**Covers:** ").Append(string.Join(", ", step.Covers.Select(c => Neutralise(OneLine(c))))).Append('\n');
             }
 
+            AppendList(sb, "Sections", step.Sections);
+            AppendList(sb, "Reads", step.Read);
+            AppendList(sb, "Shares", step.Shared);
             if (!string.IsNullOrWhiteSpace(step.Agent) && step.Agent != PlanAgents.Generalist)
             {
                 sb.Append("\n**Agent:** ").Append(Neutralise(OneLine(step.Agent))).Append('\n');
@@ -157,6 +164,14 @@ public static partial class PlanDocument
 
         sb.Append("\n## Plan data\n\n```").Append(BlockLanguage).Append('\n').Append(ToJson(steps)).Append("\n```\n");
         return sb.ToString();
+    }
+
+    private static void AppendList(StringBuilder sb, string label, IReadOnlyList<string>? values)
+    {
+        if (values is { Count: > 0 })
+        {
+            sb.Append("\n**").Append(label).Append(":** ").Append(string.Join(", ", values.Select(v => Neutralise(OneLine(v))))).Append('\n');
+        }
     }
 
     /// <summary>The block JSON: <c>{"format": 1, "steps": [...]}</c>, indented, with backticks escaped.</summary>
@@ -195,6 +210,14 @@ public static partial class PlanDocument
         if (source.Covers.Count > 0)
         {
             step["covers"] = source.Covers;
+        }
+
+        foreach (var (name, values) in new[] { ("sections", source.Sections), ("read", source.Read), ("shared", source.Shared) })
+        {
+            if (values is not null)
+            {
+                step[name] = values;
+            }
         }
 
         // FR-243, FR-244: only on steps Tevrin added.
@@ -389,6 +412,10 @@ public static partial class PlanDocument
             reasons.Add($"{name}: \"covers\" must be an array of requirement IDs (FR-n).");
         }
 
+        var sections = StringsOf(item, "sections", name, reasons);
+        var read = StringsOf(item, "read", name, reasons);
+        var shared = StringsOf(item, "shared", name, reasons);
+
         // FR-244: only "tevrin" is a provenance; anything else reads as agent-written.
         var addedBy = readProvenance && StringOf(item, "addedBy")?.Trim() == PlanStep.AddedByTevrin ? PlanStep.AddedByTevrin : null;
         var addedReason = addedBy is null ? null : StringOf(item, "addedReason")?.Trim();
@@ -402,9 +429,29 @@ public static partial class PlanDocument
             string.IsNullOrWhiteSpace(agent) ? null : agent.Trim(),
             covers)
         {
+            Sections = sections,
+            Read = read,
+            Shared = shared,
             AddedBy = addedBy,
             AddedReason = string.IsNullOrEmpty(addedReason) ? null : addedReason,
         };
+    }
+
+    /// <summary>FR-635: an optional list of strings; <c>null</c> when the step doesn't have it.</summary>
+    private static List<string>? StringsOf(JsonElement step, string property, string stepName, List<string> reasons)
+    {
+        if (!step.TryGetProperty(property, out var list) || list.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (list.ValueKind != JsonValueKind.Array || list.EnumerateArray().Any(v => v.ValueKind != JsonValueKind.String))
+        {
+            reasons.Add($"{stepName}: \"{property}\" must be an array of strings.");
+            return null;
+        }
+
+        return [.. list.EnumerateArray().Select(v => v.GetString()!)];
     }
 
     private static string? StringOf(JsonElement obj, string name) =>

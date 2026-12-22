@@ -147,6 +147,13 @@ public static class PathRules
         return path.Any(c => char.IsControl(c) || c == '`');
     }
 
+    /// <summary>Whether the file is a package manager's lockfile, in any folder.</summary>
+    public static bool IsLockfile(string normalisedPath)
+    {
+        ArgumentNullException.ThrowIfNull(normalisedPath);
+        return LockFileNames.Contains(normalisedPath.Split('/')[^1]);
+    }
+
     /// <summary>
     /// Protected paths (§4.6 scope-creep): <c>.git/</c>, <c>.tevrin/</c> and <c>.aide/</c>, CI workflow files, lockfiles and env files.
     /// Matching ignores case so a case-insensitive checkout can't sneak past.

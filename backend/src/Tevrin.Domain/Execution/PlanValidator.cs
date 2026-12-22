@@ -38,6 +38,18 @@ public sealed record PlanStep(
     /// <summary>FR-244: why Tevrin added the step (e.g. "frontend/vercel.json was missing from the plan"), or <c>null</c>.</summary>
     public string? AddedReason { get; init; }
 
+    /// <summary>FR-635: the specification headings the step needs, or <c>null</c> when the plan doesn't say.</summary>
+    public IReadOnlyList<string>? Sections { get; init; }
+
+    /// <summary>FR-635: the files the step reads but doesn't change, or <c>null</c> when the plan doesn't say.</summary>
+    public IReadOnlyList<string>? Read { get; init; }
+
+    /// <summary>
+    /// FR-635: the resources the step shares with others (a lockfile, migrations, generated code, a registration file), or
+    /// <c>null</c> when the plan doesn't say. <see cref="StackSharedResources.Effective"/> adds what the stack makes shared.
+    /// </summary>
+    public IReadOnlyList<string>? Shared { get; init; }
+
     /// <summary>The <see cref="AddedBy"/> value of a step Tevrin added.</summary>
     public const string AddedByTevrin = "tevrin";
 }
@@ -84,6 +96,12 @@ public sealed record PlanAgents(IReadOnlyCollection<string> Keys)
 
     /// <summary>§4.23: the 0.2.0 agent-key map and the frozen preset of a migrated version, or <c>null</c>.</summary>
     public LegacyPlanAgents? Legacy { get; init; }
+
+    /// <summary>
+    /// FR-635: set while an implementation plan is generated or edited, so <see cref="PlanStepFields"/> checks a plan that uses the
+    /// new fields; <c>null</c> when a stored plan is read.
+    /// </summary>
+    public PlanReferences? References { get; init; }
 
     /// <summary>FR-124: the specialists of a resolved composition (never <see cref="Generalist"/>) and its plan rules.</summary>
     public static PlanAgents ForStack(StackResolution stack, bool repoEmpty = false, IReadOnlySet<string>? baseFiles = null)
@@ -138,6 +156,9 @@ public sealed record LegacyPlanAgents(LegacyPresets Map, LegacyPreset? Preset);
 /// and de-duplicated). §4.13: steps may modify files that already exist in the repository, and "a file is created by one
 /// step only" applies within the plan. With a composition, its plan rules follow the 0.1.0 rules
 /// (<see cref="CompositionPlanValidator.Errors"/>); its warnings come from <see cref="CompositionPlanValidator.Warnings"/>.
+/// </para>
+/// <para>
+/// FR-635: a new or edited plan that uses <c>sections</c>, <c>read</c> or <c>shared</c> also follows <see cref="PlanStepFields"/>.
 /// </para>
 /// </summary>
 public static class PlanValidator
@@ -310,10 +331,13 @@ public static class PlanValidator
                 }
             }
 
-            normalised.Add(step with { Title = step.Title.Trim(), Task = step.Task.Trim(), Files = files, Agent = agent, Covers = covers, LegacyAgent = legacy?.LegacyAgentKey });
+            normalised.Add(PlanStepFields.Normalise(
+                step with { Title = step.Title.Trim(), Task = step.Task.Trim(), Files = files, Agent = agent, Covers = covers, LegacyAgent = legacy?.LegacyAgentKey },
+                reasons));
         }
 
         reasons.AddRange(ModifyOrderReasons(normalised, created));
+        reasons.AddRange(PlanStepFields.Reasons(normalised, agents.References));
 
         // FR-124: the composed plan rules. A plan whose only problem is a missing step for a changed layer is STACK_CHANGE_UNPLANNED.
         IReadOnlyList<PlanIssue> issues = agents.Stack is { } composed && agents.ApplyPlanRules
@@ -331,27 +355,16 @@ public static class PlanValidator
     }
 
     /// <summary>The path with control characters shown as <c>\uXXXX</c>, so a reason stays on one line.</summary>
-    private static string Display(string path) =>
+    internal static string Display(string path) =>
         string.Concat(path.Select(c => char.IsControl(c) ? "\\u" + ((int)c).ToString("x4", System.Globalization.CultureInfo.InvariantCulture) : c.ToString()));
 
     /// <summary>A step that modifies a file created in the plan must come after, and depend on, the step creating it.</summary>
     private static IEnumerable<string> ModifyOrderReasons(IReadOnlyList<PlanStep> steps, Dictionary<string, int> created)
     {
-        // Transitive dependencies, built in order (dependencies only point to earlier steps once the plan is valid).
-        var closure = new Dictionary<int, HashSet<int>>();
+        var closure = PlanDependencies.Closure(steps);
         foreach (var step in steps)
         {
-            var all = new HashSet<int>();
-            foreach (var dep in step.Dependencies.Where(d => d >= 1 && d < step.Number))
-            {
-                all.Add(dep);
-                if (closure.TryGetValue(dep, out var inherited))
-                {
-                    all.UnionWith(inherited);
-                }
-            }
-
-            closure.TryAdd(step.Number, all);
+            var all = closure[step.Number];
             foreach (var file in step.Files.Where(f => f.Action == FileAction.Modify))
             {
                 if (!created.TryGetValue(file.Path, out var creator) || creator == step.Number)
