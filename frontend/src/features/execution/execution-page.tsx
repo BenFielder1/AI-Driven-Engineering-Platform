@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 
 import { Alert } from '../../components/ui/alert'
 import { isLlmRefusal, LlmRefusal } from '../../components/shared/llm-refusal'
-import { Button } from '../../components/ui/button'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states'
 import { errorMessage, errorReasons } from '../../lib/errors'
 import { useDocumentTitle } from '../../lib/use-document-title'
@@ -30,14 +29,9 @@ import {
 import { BuildCheckPanel } from './build-check-panel'
 import { ExecutionRuns, RunsState, StepRunExtras } from './execution-runs'
 import { ExecutionStepItem } from './execution-steps'
-import { onHoldText, runsAgain } from './step-wait'
+import { ExecutionControls, type Control } from './execution-controls'
+import { onHoldText } from './step-wait'
 import { ProgressSummary } from './progress-summary'
-
-const actionLabels: Record<ExecutionAction, { label: string; pending: string }> = {
-  start: { label: 'Start execution', pending: 'Starting…' },
-  pause: { label: 'Pause execution', pending: 'Pausing…' },
-  resume: { label: 'Resume execution', pending: 'Resuming…' },
-}
 
 /** SPEC 7.1: the async result of a control call, as a toast. */
 const controlToast = (action: ExecutionAction, running: number) =>
@@ -46,12 +40,6 @@ const controlToast = (action: ExecutionAction, running: number) =>
     pause: `Execution will pause after the ${running > 1 ? 'running steps' : 'current step'}.`,
     resume: 'Execution resumed.',
   })[action]
-
-interface Control {
-  action: ExecutionAction
-  /** Why the button is disabled; `null` when it can be used. */
-  disabledReason: string | null
-}
 
 /**
  * FR-31, FR-33: steps a start can run: pending ones, rejected ones (retried first) and an interrupted `in_progress`
@@ -171,10 +159,8 @@ export function ExecutionPage() {
     gates.data?.find((g) => g.type === 'escalation' && g.status === 'pending' && g.executionStepId === step.id) ?? null
   const ctl = controlFor(status, s, plan !== null && list.length > 0)
   // Execution on hold needs Start, also while other steps still run.
-  const onHold = onHoldText(list)
+  const onHold = onHoldText(list, status === 'paused')
   const controls: Control[] = ctl === null ? [] : ctl.action === 'pause' && onHold ? [ctl, { ...ctl, action: 'start' }] : [ctl]
-
-  const holdNote = controls.some((c) => c.action === 'start' && c.disabledReason === null) ? onHold : null
 
   const run = (action: ExecutionAction) => {
     setControlError(null)
@@ -204,8 +190,9 @@ export function ExecutionPage() {
               running={running.includes(step)}
               current={step.id === current?.id}
               withPlanFields={withPlanFields}
+              paused={status === 'paused'}
               escalationGate={step.status === 'blocked' ? escalationGateFor(step) : null}
-              extra={summary ? <StepRunExtras step={summary} again={runsAgain(step)} /> : undefined}
+              extra={summary ? <StepRunExtras step={summary} /> : undefined}
             />
           )
         })}
@@ -228,36 +215,8 @@ export function ExecutionPage() {
     <section aria-labelledby="execution-title">
       {header}
       <div className="flex flex-col gap-5">
-        {writer && ctl && (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap gap-2">
-              {controls.map(({ action, disabledReason }) => (
-                <Button
-                  key={action}
-                  variant={action === 'pause' ? 'secondary' : 'primary'}
-                  disabled={disabledReason !== null || control.isPending}
-                  aria-describedby={
-                    disabledReason ? 'execution-control-reason' : action === 'start' && holdNote ? 'execution-on-hold' : undefined
-                  }
-                  pending={control.isPending && control.variables === action}
-                  pendingLabel={actionLabels[action].pending}
-                  onClick={() => {
-                    run(action)
-                  }}
-                >
-                  {actionLabels[action].label}
-                </Button>
-              ))}
-            </div>
-            <div aria-live="polite" className="text-sm">
-              {holdNote && <p id="execution-on-hold">{holdNote}</p>}
-            </div>
-            {ctl.disabledReason && (
-              <p id="execution-control-reason" className="text-sm text-muted-foreground">
-                {ctl.disabledReason}
-              </p>
-            )}
-          </div>
+        {writer && (
+          <ExecutionControls controls={controls} onHold={onHold} pendingAction={control.isPending ? control.variables : null} onRun={run} />
         )}
         {!writer && !readOnly && (
           <Alert tone="info">You can follow execution here. Only Contributors and Owners can start, pause or resume it.</Alert>

@@ -147,6 +147,7 @@ export function ExecutionStepItem({
   running,
   current,
   withPlanFields,
+  paused,
   escalationGate,
   extra,
 }: {
@@ -158,6 +159,7 @@ export function ExecutionStepItem({
   current: boolean
   /** FR-635: some step of the plan has the plan fields, so a step without them says "Not stated". */
   withPlanFields: boolean
+  paused: boolean
   /** The pending escalation gate created for this step when it was blocked (FR-33), if listed. */
   escalationGate: Gate | null
   /** FR-57: the run's view of the step (specialist, produced files, attempt history). */
@@ -181,7 +183,7 @@ export function ExecutionStepItem({
         <BuildFixBadge step={step} />
         {running && <span className="text-xs font-medium">(running now)</span>}
       </div>
-      <StepWaitNote waits={step.waits} />
+      <StepWaitNote waits={step.waits} paused={paused} />
       <RunsAgainNote step={step} />
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
         <div className="flex gap-1">

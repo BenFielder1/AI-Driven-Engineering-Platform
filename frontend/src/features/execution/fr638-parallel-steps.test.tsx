@@ -29,7 +29,7 @@ function seed(states: Partial<StoredExecutionStep>[], setup?: (p: StoredProject)
 
 async function open(project: StoredProject) {
   const utils = await renderRoute(`/build/${project.id}/execution`)
-  await screen.findByRole('list', { name: 'Runs' }, { timeout: 15_000 })
+  await screen.findByRole('list', { name: 'Runs' })
   return { ...utils, user: userEvent.setup() }
 }
 
@@ -183,6 +183,83 @@ describe('Several steps at once (FR-638)', () => {
       await user.click(start)
       expect(await screen.findByText('Execution started.')).toBeInTheDocument()
       expect(requestsTo('POST', '/execution/start')).toHaveLength(1)
+
+      // The hold is over: Start, its note and the step's wait go, and the focus Start had is on Pause.
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Start execution' })).not.toBeInTheDocument()
+      })
+      expect(screen.queryByText(sentence)).not.toBeInTheDocument()
+      expect(within(stepItem(2)).queryByText(/^Waiting/)).not.toBeInTheDocument()
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Pause execution' })).toHaveFocus()
+      })
+    })
+
+    it('FR638_a_second_click_while_start_is_pending_sends_nothing', async () => {
+      const answer = new EventTarget()
+      let posts = 0
+      server.use(
+        http.post('*/api/projects/:id/execution/start', async () => {
+          posts += 1
+          await new Promise((resolve) => {
+            answer.addEventListener('send', resolve)
+          })
+          // No response: the mock API's own handler answers.
+        }),
+      )
+      const { user } = await open(seed([running, held]))
+      await user.click(screen.getByRole('button', { name: 'Start execution' }))
+      const pending = await screen.findByRole('button', { name: 'Starting…' })
+      expect(screen.getByRole('button', { name: 'Pause execution' })).toBeDisabled()
+      await user.click(pending)
+      answer.dispatchEvent(new Event('send'))
+
+      expect(await screen.findByText('Execution started.')).toBeInTheDocument()
+      expect(posts).toBe(1)
+    })
+
+    it('FR638_focus_the_user_moved_elsewhere_stays_there', async () => {
+      const project = seed([running, held])
+      const { live } = await open(project)
+      screen.getByRole('button', { name: 'Start execution' }).focus()
+      const elsewhere = within(stepItem(1)).getByRole('button', { name: /^Show attempt history/ })
+      elsewhere.focus()
+
+      Object.assign(project.executionSteps[1] ?? {}, { waits: null })
+      live.latest.emit(projectEvent(project.id, 'step', { type: 'EXECUTION_STARTED' }))
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Start execution' })).not.toBeInTheDocument()
+      })
+      expect(elsewhere).toHaveFocus()
+    })
+
+    it('FR638_with_no_control_left_the_progress_heading_takes_the_focus', async () => {
+      const project = seed([done, held], (p) => {
+        p.executionStarted = false
+      })
+      const { live } = await open(project)
+      screen.getByRole('button', { name: 'Start execution' }).focus()
+
+      Object.assign(project.executionSteps[1] ?? {}, done, { waits: null })
+      syncExecutionState(project)
+      live.latest.emit(projectEvent(project.id, 'step', { type: 'STEP_COMPLETED' }))
+      await waitFor(() => {
+        expect(within(progress()).getByRole('heading', { name: 'Progress' })).toHaveFocus()
+      })
+    })
+
+    it('FR638_on_hold_and_paused_names_resume_which_is_the_button_there', async () => {
+      await open(
+        seed([done, held], (p) => {
+          p.executionPaused = true
+        }),
+      )
+
+      const text = 'xecution stopped because step 2 failed; resume it to go on.'
+      expect(screen.getByRole('button', { name: 'Resume execution' })).toHaveAccessibleDescription(`E${text}`)
+      expect(within(stepItem(2)).getByText(`Waiting: e${text}`)).toBeVisible()
+      expect(screen.queryByText(/start it again/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Start execution' })).not.toBeInTheDocument()
     })
 
     it('FR638_start_explains_the_hold_when_nothing_runs', async () => {
@@ -199,15 +276,21 @@ describe('Several steps at once (FR-638)', () => {
 })
 
 describe("A change that didn't fit the branch (FR-637)", () => {
-  it('FR637_a_step_that_runs_again_says_why_and_never_reads_not_attempted_yet', async () => {
-    await open(seed([running, { attempt: 0, joinFailures: 1 }, { ...running, joinFailures: 2 }, { ...done, joinFailures: 0 }, {}]))
+  it('FR637_a_step_that_ran_before_says_so_and_never_reads_not_attempted_yet', async () => {
+    await open(
+      seed([running, { attempt: 0, joinFailures: 1 }, { ...running, joinFailures: 2 }, { ...done, joinFailures: 0 }, {}], (p) => {
+        const second = p.executionSteps[1]
+        if (second) {
+          seedStepAttempts(p, second, [{ outcome: 'error' }])
+        }
+      }),
+    )
 
-    expect(within(stepItem(2)).getByText("Its finished change didn't fit the branch, so it runs again.")).toBeVisible()
+    expect(within(stepItem(2)).getByText("An earlier change of this step didn't fit the branch.")).toBeVisible()
     expect(within(stepItem(2)).getByText('Runs again')).toBeInTheDocument()
     expect(within(stepItem(2)).queryByText('Not attempted yet')).not.toBeInTheDocument()
-    // Its attempt number (0) isn't how often it ran.
-    expect(within(stepItem(2)).getByRole('button', { name: 'Show attempt history of step 2' })).toBeInTheDocument()
-    expect(within(stepItem(3)).getByText(/didn't fit the branch more than once, so it runs again with no other step beside it/)).toBeVisible()
+    expect(within(stepItem(2)).getByRole('button', { name: 'Show attempt history (1) of step 2' })).toBeInTheDocument()
+    expect(within(stepItem(3)).getByText("Earlier changes of this step didn't fit the branch, so no other step runs beside it.")).toBeVisible()
     expect(within(stepItem(4)).queryByText(/didn't fit/)).not.toBeInTheDocument()
     expect(within(stepItem(5)).getByText('Not attempted yet')).toBeInTheDocument()
   })

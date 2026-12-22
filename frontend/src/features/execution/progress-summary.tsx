@@ -9,7 +9,7 @@ import type { ProjectState } from '../projects/projects-api'
 import { RelativeTime } from '../projects/relative-time'
 import type { ExecutionRunStatus, ExecutionStep } from './execution-api'
 import { attemptText, stepAnchor } from './execution-steps'
-import { waitText } from './step-wait'
+import { stepList, waitText } from './step-wait'
 
 function Stat({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -20,12 +20,10 @@ function Stat({ term, children }: { term: string; children: ReactNode }) {
   )
 }
 
-/** "step 2", "steps 2 and 3", "steps 2, 3 and 4". */
-function stepList(steps: readonly ExecutionStep[]): string {
-  const numbers = steps.map((s) => String(s.number))
-  const last = numbers.pop() ?? ''
-  return numbers.length === 0 ? `step ${last}` : `steps ${numbers.join(', ')} and ${last}`
-}
+const stepsText = (steps: readonly ExecutionStep[]) => stepList(steps.map((s) => s.number))
+
+/** The Progress heading, which takes the focus of a control that is gone. */
+export const PROGRESS_HEADING_ID = 'execution-progress'
 
 /** What execution is doing, in words (FR-31, FR-37, FR-638); null when the status word says it all. */
 function progressText(status: ExecutionRunStatus, running: readonly ExecutionStep[], steps: readonly ExecutionStep[]): string | null {
@@ -43,12 +41,12 @@ function progressText(status: ExecutionRunStatus, running: readonly ExecutionSte
   if (status === 'paused') {
     return running.length === 1
       ? `Pausing: step ${String(first.number)} (${first.title}) finishes, then no new step starts until execution is resumed.`
-      : `Pausing: ${stepList(running)} finish, then no new step starts until execution is resumed.`
+      : `Pausing: ${stepsText(running)} finish, then no new step starts until execution is resumed.`
   }
-  const text = running.length === 1 ? `Running step ${String(first.number)}: ${first.title}` : `Running ${stepList(running)}`
+  const text = running.length === 1 ? `Running step ${String(first.number)}: ${first.title}` : `Running ${stepsText(running)}`
   // §4.137: a blocked step lets the running ones finish.
   const blocked = steps.filter((s) => s.status === 'blocked')
-  return blocked.length === 0 ? text : `${text}. No new step starts, because ${stepList(blocked)} ${blocked.length === 1 ? 'is' : 'are'} blocked.`
+  return blocked.length === 0 ? text : `${text}. No new step starts, because ${stepsText(blocked)} ${blocked.length === 1 ? 'is' : 'are'} blocked.`
 }
 
 /** FR-638: with several steps running, all of them in one place, each linked to its details further down. */
@@ -108,9 +106,9 @@ export function ProgressSummary({
   const c = state.execution
   const text = progressText(status, running, steps)
   return (
-    <section aria-labelledby="execution-progress" className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
+    <section aria-labelledby={PROGRESS_HEADING_ID} className={cn(panelClass, 'flex flex-col gap-3 p-4')}>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 id="execution-progress" className="text-lg">
+        <h3 id={PROGRESS_HEADING_ID} tabIndex={-1} className="text-lg">
           Progress
         </h3>
         <StatusWord status={executionStatus(status, canAct)} />

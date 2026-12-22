@@ -367,6 +367,9 @@ function control(action: "start" | "pause" | "resume") {
       } else {
         p.executionPaused = false;
         p.executionStarted = true;
+        for (const s of currentPlanSteps(p).filter((x) => x.waits?.kind === "on_hold")) {
+          s.waits = null;
+        }
       }
       return HttpResponse.json<Schemas["ExecutionStateDto"]>(
         executionState(p),
@@ -502,7 +505,8 @@ export function executionRuns(project: StoredProject, releaseVersionId: string):
         agentKey: s.agentKey ?? null,
         legacyAgentKey: s.legacyAgentKey ?? null,
         status: s.status,
-        attempt: s.attempt, continuations: s.continuations ?? 0,
+        // As ExecutionRunReader: a failed join gives the attempt back, so the recorded ones can be more.
+        attempt: Math.max(s.attempt, project.stepAttempts?.[s.id]?.length ?? 0), continuations: s.continuations ?? 0,
         usage: s.usage ?? mockUsage(0, 0, null),
         toolCallCount: s.toolCallCount ?? 0,
         waits: s.waits ?? null,
