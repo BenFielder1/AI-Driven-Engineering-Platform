@@ -51,8 +51,21 @@ public sealed partial class SdlcExecutionStageHandler
 
             await RunStepAsync(job, project, planId, step, steps, step.Status == StepStatus.InProgress, run.Token);
         }
-        catch (OperationCanceledException) when (run.Stopped && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ex is OperationCanceledException or DbUpdateException or JobFailedException && !cancellationToken.IsCancellationRequested)
         {
+            // Deleting the project deletes this job too, so there is nothing to retry or report. A save that was under way, such as
+            // the one of a paid call, fails on the missing project.
+            if (!await db.Projects.AsNoTracking().AnyAsync(p => p.Id == projectId, cancellationToken))
+            {
+                LogProjectDeleted(logger, stepId);
+                return;
+            }
+
+            if (ex is not OperationCanceledException || !run.Stopped)
+            {
+                throw;
+            }
+
             // Failed for good, so its agent run doesn't stay running; whoever stopped it removes the checkout.
             LogStopped(logger, stepId);
             throw new JobFailedException("The step was stopped.", transient: false, ErrorCodes.Conflict);
@@ -262,4 +275,7 @@ public sealed partial class SdlcExecutionStageHandler
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Step {StepId} was stopped while it ran")]
     private static partial void LogStopped(ILogger logger, Guid stepId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Step {StepId} ended: its project was deleted")]
+    private static partial void LogProjectDeleted(ILogger logger, Guid stepId);
 }

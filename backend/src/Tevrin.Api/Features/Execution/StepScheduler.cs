@@ -157,7 +157,7 @@ public sealed partial class StepScheduler(TevrinDbContext db, JobEnqueuer jobs, 
     /// <summary>FR-638: why the steps of <paramref name="planId"/> wait, by step id. Empty unless it is the plan being executed.</summary>
     public async Task<IReadOnlyDictionary<Guid, StepWait>> WaitsAsync(Guid projectId, Guid planId, CancellationToken cancellationToken)
     {
-        if (await ReadAsync(projectId, exceptJobId: null, await StackAsync(projectId, cancellationToken), cancellationToken) is not { } state || state.PlanId != planId)
+        if (await ReadAsync(projectId, exceptJobId: null, stack: null, cancellationToken, loadStack: true) is not { } state || state.PlanId != planId)
         {
             return new Dictionary<Guid, StepWait>();
         }
@@ -173,7 +173,10 @@ public sealed partial class StepScheduler(TevrinDbContext db, JobEnqueuer jobs, 
             ? (await stacks.CurrentAsync(projectId, cancellationToken, readBase: false)).Stack
             : null;
 
-    private async Task<StepScheduleState?> ReadAsync(Guid projectId, Guid? exceptJobId, StackResolution? stack, CancellationToken cancellationToken)
+    /// <summary>The current plan's state, or <c>null</c> when the project isn't in execution. A caller that holds the project's lock loads
+    /// <paramref name="stack"/> before it takes the lock; with <paramref name="loadStack"/> it is read here, only if it matters.</summary>
+    private async Task<StepScheduleState?> ReadAsync(
+        Guid projectId, Guid? exceptJobId, StackResolution? stack, CancellationToken cancellationToken, bool loadStack = false)
     {
         var project = await db.Projects.AsNoTracking()
             .Where(p => p.Id == projectId)
@@ -183,6 +186,11 @@ public sealed partial class StepScheduler(TevrinDbContext db, JobEnqueuer jobs, 
             || await ExecutionQueries.CurrentPlanIdAsync(db, projectId, cancellationToken) is not { } planId)
         {
             return null;
+        }
+
+        if (loadStack && project.MaxParallelSteps > ParallelSteps.MinSetting)
+        {
+            stack = (await stacks.CurrentAsync(projectId, cancellationToken, readBase: false)).Stack;
         }
 
         var steps = await ExecutionQueries.CurrentStepsAsync(db, planId, track: false, cancellationToken);

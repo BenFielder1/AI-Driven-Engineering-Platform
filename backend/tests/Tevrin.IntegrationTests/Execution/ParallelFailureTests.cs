@@ -183,6 +183,26 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
         Assert.Equal(2, actors.Starts.Count);
     }
 
+    [Fact]
+    public async Task FR637_A_step_whose_project_another_host_deleted_ends_quietly()
+    {
+        using var actors = new StepActors(Edits);
+        var run = await StartAsync(actors, Independent(1), atOnce: 2);
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+        actors.Hold(1);
+        var running = Deliver(run, 1);
+        await actors.HeldAsync(1);
+
+        // Nothing tells this host, so the step works on and fails when it saves its paid call.
+        Assert.Equal(1, await ProjectApi.WithDbAsync(run.App, db => db.Projects.Where(p => p.Id == run.Id).ExecuteDeleteAsync(Ct)));
+        actors.Release(1);
+        await running;
+
+        var step = run.Numbers.Single().Key.ToString();
+        Assert.Single(factory.Logs.Entries, l => l.Message.Contains(step, StringComparison.Ordinal) && l.Message.EndsWith("its project was deleted", StringComparison.Ordinal));
+    }
+
     // ---------- starting ----------
 
     [Fact]

@@ -197,11 +197,16 @@ public sealed class ParallelExecutionTests(TevrinApiFactory factory)
         using var _ = run.Fixture;
         await DispatchAsync(run);
         var limited = (await QueuedAsync(run)).Single(j => run.Number(j) == 1);
+        actors.Hold(2);
+        var two = Deliver(run, 2);
+        await actors.HeldAsync(2);
         await Deliver(run, 1);
         await RequeueAsync(run, limited, DateTimeOffset.UtcNow.AddHours(1)); // as the worker does, with the error the handler gave
 
-        await Deliver(run, 2);
+        actors.Release(2);
+        await two;
 
+        Assert.Equal([2], await CommittedAsync(run)); // the limit doesn't stop a step that runs
         Assert.Equal([1], await QueuedStepsAsync(run)); // step 3 waits although a place is free
         Assert.Equal(StepWaitKind.RateLimit, (await StepsDtoAsync(run)).Steps.Single(s => s.Number == 3).Waits!.Kind);
         actors.Hold(1, run: 2);
@@ -210,6 +215,31 @@ public sealed class ParallelExecutionTests(TevrinApiFactory factory)
         Assert.Equal([3], await QueuedStepsAsync(run));
         actors.Release(1, run: 2);
         await retry;
+    }
+
+    [Fact]
+    public async Task FR636_A_step_that_was_queued_but_had_not_started_waits_for_the_rate_limit_too()
+    {
+        using var actors = new StepActors(Edits) { Crash = (1, 1), CrashStatus = 429 };
+        var run = await StartAsync(actors, Independent(3), atOnce: 2);
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+        var limited = (await QueuedAsync(run)).Single(j => run.Number(j) == 1);
+        await Deliver(run, 1);
+        await RequeueAsync(run, limited, DateTimeOffset.UtcNow.AddHours(1));
+
+        await Deliver(run, 2);
+
+        Assert.Equal([(1, 1)], actors.Starts);
+        Assert.Equal([1], await QueuedStepsAsync(run));
+        Assert.All((await StepsDtoAsync(run)).Steps.Where(s => s.Number != 1), s => Assert.Equal(StepWaitKind.RateLimit, s.Waits!.Kind));
+        actors.Hold(1, run: 2);
+        var retry = Deliver(run, 1);
+        await actors.HeldAsync(1, run: 2);
+        Assert.Equal([2], await QueuedStepsAsync(run)); // the limit is over: the lowest waiting step gets the free place
+        actors.Release(1, run: 2);
+        await retry;
+        Assert.Equal([2, 3], await QueuedStepsAsync(run));
     }
 
     [Fact]
