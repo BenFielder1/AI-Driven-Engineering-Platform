@@ -97,7 +97,8 @@ public sealed partial class SdlcExecutionStageHandler
                 : null;
             var checkpoint = await Git(() => checkouts.CheckpointAsync(project.Id, step.Id, fallback?.Written ?? conversation.Edited, cancellationToken));
             step.CheckpointRef = checkpoint is null ? null : IStepCheckouts.CheckpointRef(step.Id);
-            if (StepWorkRules.MustRedo(conversation.Reused, fallback is not null, checkpoint is not null))
+            var editsRecorded = conversation.Reused && await EditsRecordedAsync(attempt, redo, cancellationToken);
+            if (StepWorkRules.MustRedo(conversation.Reused, fallback is not null, checkpoint is not null, editsRecorded))
             {
                 // The edits of the stored runs are gone: the attempt starts again, with new runs and from its first conversation.
                 redo++;
@@ -365,6 +366,15 @@ public sealed partial class SdlcExecutionStageHandler
         }
 
         await CompleteAsync(project.Id, attempt.PlanId, step, attempt.Steps, commit, [.. result.Warnings], attempt.Working, runId, cancellationToken);
+    }
+
+    /// <summary>Whether a stored conversation of the attempt (in its current redo) recorded an edit that succeeded.</summary>
+    private async Task<bool> EditsRecordedAsync(StepAttempt attempt, int redo, CancellationToken cancellationToken)
+    {
+        var step = attempt.Step;
+        List<Guid> runs = [.. Enumerable.Range(0, step.Continuations + 1).Select(c => AgentRunRules.RunId(attempt.Job.Id, StepAttemptRecorder.RunKey(step.Id, step.Attempt, c, redo)))];
+        var logs = await db.AgentRuns.AsNoTracking().Where(r => runs.Contains(r.Id)).Select(r => r.ToolCalls).ToListAsync(cancellationToken);
+        return logs.SelectMany(ExecutionRunReader.ToolCalls).Any(c => c.Error is null && RepoToolNames.Edits.Contains(c.Tool));
     }
 
     /// <summary>

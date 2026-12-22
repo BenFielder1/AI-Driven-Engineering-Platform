@@ -1,10 +1,12 @@
 using Tevrin.Api.Agents;
 using Tevrin.Api.Features.Execution;
 using Tevrin.Domain.Agents;
+using Tevrin.Domain.Common;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.RepoTools;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Engine.Domain.Agents;
+using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Llm;
 using Tevrin.Infrastructure.Agents;
@@ -61,6 +63,38 @@ public sealed class StepConversationStageTests : IDisposable
         Assert.Equal(40, tools.Calls.Count(c => c.Error is null));
         var output = SdlcAgentRuns.ReadOutput(Assert.Single(harness.Store.AgentRuns).Output)!;
         Assert.Equal(("calls", (bool?)true), (output.Limit, output.HandOff));
+    }
+
+    [Fact]
+    public async Task FR632_The_token_budget_stops_a_conversation_between_turns_with_its_earlier_edits_kept()
+    {
+        using var harness = new SdlcAgentStageHarness(SdlcAgents.CodeGenerator, [], new LongSecondTurn(), "Done.");
+        harness.Data.Phase = Domain.Lifecycle.Phase.Execution;
+        harness.Data.Project.TokenBudget = 200_000;
+        var tools = Tools(AgentLimits.Execution);
+
+        var stopped = await Assert.ThrowsAsync<JobFailedException>(() => harness.RunReplyJobAsync(Call(harness, tools, AgentLimits.Execution), "execution"));
+
+        Assert.Equal((ErrorCodes.BudgetExceeded, false), (stopped.ErrorCode, stopped.Transient));
+        var run = Assert.Single(harness.Store.AgentRuns);
+        Assert.Equal(AgentRunStatus.Failed, run.Status);
+        Assert.InRange(run.OutputTokens, 500_000, 510_000); // the text of a turn with calls is counted
+        Assert.Equal(RepoToolNames.WriteFile, Assert.Single(tools.Calls).Tool); // the second turn's call never ran
+        Assert.Single(_turns);
+        Assert.True(File.Exists(Path.Combine(_root.FullName, "src", "app.ts")));
+    }
+
+    /// <summary>Writes a file, then says 2,000,000 characters with its next call.</summary>
+    private sealed class LongSecondTurn : IFakeToolConversation
+    {
+        public string Agent => SdlcAgents.CodeGenerator;
+
+        public FakeToolTurn NextTurn(LlmToolRequest toolRequest, string reply) => toolRequest.Exchanges.Count switch
+        {
+            0 => new FakeToolTurn(string.Empty, [new FakeToolCall(RepoToolNames.WriteFile, """{"path":"src/app.ts","content":"// kept\n"}""")]),
+            1 => new FakeToolTurn(new string('x', 2_000_000), [new FakeToolCall(RepoToolNames.ListFiles, """{"path":"."}""")]),
+            _ => FakeToolTurn.Answer(reply),
+        };
     }
 
     [Fact]

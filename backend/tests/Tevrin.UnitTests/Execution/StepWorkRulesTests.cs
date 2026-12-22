@@ -6,12 +6,13 @@ namespace Tevrin.UnitTests.Execution;
 public class StepWorkRulesTests
 {
     [Theory]
-    [InlineData(true, false, false, true)]
-    [InlineData(true, false, true, false)] // its edits are in the checkpoint
-    [InlineData(true, true, false, false)] // whole files are written again
-    [InlineData(false, false, false, false)] // it ran now
-    public void FR632_Only_a_stored_run_whose_edits_are_gone_is_done_again(bool reused, bool wholeFiles, bool hasChanges, bool expected) =>
-        Assert.Equal(expected, StepWorkRules.MustRedo(reused, wholeFiles, hasChanges));
+    [InlineData(true, false, false, true, true)]
+    [InlineData(true, false, false, false, false)] // every edit was refused, or none was made: nothing to lose
+    [InlineData(true, false, true, true, false)] // its edits are in the checkpoint
+    [InlineData(true, true, false, true, false)] // whole files are written again
+    [InlineData(false, false, false, true, false)] // it ran now
+    public void FR632_Only_a_stored_run_whose_edits_are_gone_is_done_again(bool reused, bool wholeFiles, bool hasChanges, bool editsRecorded, bool expected) =>
+        Assert.Equal(expected, StepWorkRules.MustRedo(reused, wholeFiles, hasChanges, editsRecorded));
 
     [Theory]
     [InlineData(true, false, 1, true)]

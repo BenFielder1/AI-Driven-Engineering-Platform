@@ -133,7 +133,7 @@ public sealed class FakeLlmProvider : ILlmProvider, IToolCallingLlmProvider
             if (turn.Calls.Count > 0 && !toolRequest.ForceFinalAnswer)
             {
                 List<LlmToolCall> calls = [.. turn.Calls.Select((c, i) => new LlmToolCall(LlmHttp.CallId(toolRequest.Exchanges.Count + 1, i + 1), c.Tool, c.ArgumentsJson))];
-                return Task.FromResult(new LlmToolTurn(turn.Text, calls, EstimateTokens(prompt), EstimateTokens(string.Concat(turn.Calls.Select(c => c.ArgumentsJson))), ToolUseStopReason));
+                return Task.FromResult(new LlmToolTurn(turn.Text, calls, EstimateTokens(prompt), EstimateTokens(turn.Text + string.Concat(turn.Calls.Select(c => c.ArgumentsJson))), ToolUseStopReason));
             }
 
             return Task.FromResult(new LlmToolTurn(turn.Text, [], EstimateTokens(prompt), EstimateTokens(turn.Text), StopReason));
