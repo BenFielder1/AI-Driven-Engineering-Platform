@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 
 import { panelClass } from '../../components/shared/panel-class'
 import { StatusWord } from '../../components/shared/status-badge'
@@ -51,12 +52,26 @@ function progressText(status: ExecutionRunStatus, running: readonly ExecutionSte
 }
 
 /** FR-638: with several steps running, all of them in one place, each linked to its details further down. */
-function RunningSteps({ steps }: { steps: readonly ExecutionStep[] }) {
+function RunningSteps({ steps, onShowSteps }: { steps: readonly ExecutionStep[]; onShowSteps: () => void }) {
+  // The target must exist before the browser follows the link, and its run may be collapsed.
+  const follow = (event: MouseEvent, step: ExecutionStep) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) {
+      return
+    }
+    flushSync(onShowSteps)
+    document.getElementById(stepAnchor(step))?.focus({ preventScroll: true })
+  }
   return (
     <ul aria-label="Running steps" className="flex flex-col divide-y divide-border/60 border-y border-border/60">
       {steps.map((step) => (
         <li key={step.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
-          <a href={`#${stepAnchor(step)}`} className="min-h-6 min-w-0 font-medium break-words text-primary underline">
+          <a
+            href={`#${stepAnchor(step)}`}
+            onClick={(event) => {
+              follow(event, step)
+            }}
+            className="min-h-6 min-w-0 font-medium break-words text-primary underline"
+          >
             Step {step.number}: {step.title}
           </a>
           <span className="text-muted-foreground">{attemptText(step)}</span>
@@ -77,6 +92,7 @@ export function ProgressSummary({
   state,
   steps,
   running,
+  onShowSteps,
   canAct,
 }: {
   status: ExecutionRunStatus
@@ -84,6 +100,8 @@ export function ProgressSummary({
   /** The current plan's steps, and those of them that run now (lowest number first). */
   steps: readonly ExecutionStep[]
   running: readonly ExecutionStep[]
+  /** Opens the run that has the steps. */
+  onShowSteps: () => void
   /** FR-565: the viewer decides the blocked step's escalation gate (Owners), so Blocked reads "Waiting for you". */
   canAct: boolean
 }) {
@@ -108,7 +126,7 @@ export function ProgressSummary({
           </p>
         )}
       </div>
-      {running.length > 1 && <RunningSteps steps={running} />}
+      {running.length > 1 && <RunningSteps steps={running} onShowSteps={onShowSteps} />}
       {c.total > 0 && (
         <>
           <label className="flex flex-col gap-1 text-sm">

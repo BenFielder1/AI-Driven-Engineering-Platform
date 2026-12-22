@@ -14,6 +14,7 @@ import { stageGates } from '../stages/stage-model'
 import { StageRuns } from '../stages/stage-runs'
 import { useGates } from '../gates/gates-api'
 import type { ArtifactType } from '../artifacts/artifacts-api'
+import { hasPlanFields, planFieldsOf } from '../artifacts/plan-step-fields'
 import { phaseLabels } from '../projects/labels'
 import { useProjectAccess } from '../projects/project-context'
 import { useProjectState, type ProjectState } from '../projects/projects-api'
@@ -121,6 +122,8 @@ export function ExecutionPage() {
   const gates = useGates(project.id)
   const writer = can('startExecution')
   const control = useExecutionControl(project.id)
+  /** Which runs the user opened or closed, by run id. */
+  const [toggledRuns, setToggledRuns] = useState<Record<string, boolean>>({})
   const [controlError, setControlError] = useState<unknown>(null)
   const [failedAction, setFailedAction] = useState<ExecutionAction>('start')
 
@@ -162,6 +165,7 @@ export function ExecutionPage() {
   const status = s.executionStatus
   const running = runningSteps(steps.data)
   const [current] = running
+  const withPlanFields = list.some((x) => hasPlanFields(planFieldsOf(x)))
   // FR-33: a blocked step links to its own pending escalation gate.
   const escalationGateFor = (step: ExecutionStep) =>
     gates.data?.find((g) => g.type === 'escalation' && g.status === 'pending' && g.executionStepId === step.id) ?? null
@@ -197,6 +201,7 @@ export function ExecutionPage() {
               step={step}
               running={running.includes(step)}
               current={step.id === current?.id}
+              withPlanFields={withPlanFields}
               escalationGate={step.status === 'blocked' ? escalationGateFor(step) : null}
               extra={summary ? <StepRunExtras step={summary} /> : undefined}
             />
@@ -210,6 +215,11 @@ export function ExecutionPage() {
   const fixStepCandidates = [...list, ...(runs.data ?? []).flatMap((r) => r.steps)].filter((x) => x.origin === 'build_fix')
 
   const activeRunId = readOnly ? null : (plan?.artifactId ?? null)
+  const showSteps = () => {
+    if (activeRunId !== null) {
+      setToggledRuns((t) => ({ ...t, [activeRunId]: true }))
+    }
+  }
   const activeInRuns = activeRunId !== null && (runs.data ?? []).some((r) => r.id === activeRunId && !r.superseded)
 
   return (
@@ -267,7 +277,7 @@ export function ExecutionPage() {
         </div>
         <LlmRefusal error={controlError} project={{ id: project.id, kind: 'build' }} title={`We couldn't ${failedAction} execution`} />
 
-        {!readOnly && <ProgressSummary status={status} state={s} steps={list} running={running} canAct={can('decideGates')} />}
+        {!readOnly && <ProgressSummary status={status} state={s} steps={list} running={running} onShowSteps={showSteps} canAct={can('decideGates')} />}
 
         {!readOnly && <PullRequestSection projectId={project.id} state={s} writer={writer} />}
 
@@ -302,6 +312,8 @@ export function ExecutionPage() {
             runs={runs.data}
             activeRunId={activeInRuns ? activeRunId : null}
             activeSteps={activeInRuns ? activeSteps : null}
+            toggled={toggledRuns}
+            setToggled={setToggledRuns}
           />
         )}
 

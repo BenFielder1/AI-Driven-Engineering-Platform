@@ -8,7 +8,7 @@ import { StepWaitNote } from './step-wait'
 import { guardianCheckLabels, stepStatusLabels } from '../projects/labels'
 import { RelativeTime } from '../projects/relative-time'
 import type { Gate } from '../gates/gates-api'
-import { hasPlanFields, PlanStepFields } from '../artifacts/plan-step-fields'
+import { planFieldsOf, PlanStepFields } from '../artifacts/plan-step-fields'
 import { continuationsText, MAX_STEP_ATTEMPTS, type ExecutionStep, type StepViolation } from './execution-api'
 
 
@@ -145,6 +145,7 @@ export function ExecutionStepItem({
   step,
   running,
   current,
+  withPlanFields,
   escalationGate,
   extra,
 }: {
@@ -154,6 +155,8 @@ export function ExecutionStepItem({
   running: boolean
   /** The lowest running step: `aria-current` marks one item of a set. */
   current: boolean
+  /** FR-635: some step of the plan has the plan fields, so a step without them says "Not stated". */
+  withPlanFields: boolean
   /** The pending escalation gate created for this step when it was blocked (FR-33), if listed. */
   escalationGate: Gate | null
   /** FR-57: the run's view of the step (specialist, produced files, attempt history). */
@@ -161,10 +164,10 @@ export function ExecutionStepItem({
 }) {
   const titleId = `step-${String(step.number)}-title`
   const violations = step.violations ?? []
-  const planFields = { sections: step.sections ?? null, read: step.read ?? null, shared: step.shared ?? null }
   return (
     <li
       id={stepAnchor(step)}
+      tabIndex={-1}
       aria-labelledby={titleId}
       aria-current={current ? 'step' : undefined}
       className={`flex scroll-mt-24 flex-col gap-2 rounded-lg border bg-card p-4 ${running ? 'border-primary' : 'border-border'}`}
@@ -246,7 +249,7 @@ export function ExecutionStepItem({
             </li>
           ))}
         </ul>
-        {hasPlanFields(planFields) && <PlanStepFields step={planFields} />}
+        {withPlanFields && <PlanStepFields step={planFieldsOf(step)} />}
       </details>
 
       {step.fileManifest && step.fileManifest.length > 0 && (

@@ -15,7 +15,7 @@ test('FR636_setting_saves: the Owner sets three steps at the same time and it su
   await expect(field).toHaveValue('1')
   await field.fill('3')
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByText('Settings saved.')).toBeVisible()
+  await expect(page.getByText('Settings saved.', { exact: true })).toBeVisible()
 
   const project = await apiJson<{ maxParallelSteps: number; maxStepToolCalls: number }>(context, 'GET', `/api/projects/${id}`)
   expect(project).toMatchObject({ maxParallelSteps: 3, maxStepToolCalls: 80 })
@@ -34,7 +34,7 @@ test('FR635_FR638: a plan without the fields warns, and the Execution page shows
 
   // The Fake planner's plans don't have the fields.
   await page.goto(`/build/${id}/planning`)
-  await expect(page.getByText('Steps will run one at a time')).toBeVisible()
+  await expect(page.getByText('Steps will run one at a time', { exact: true })).toBeVisible()
 
   const plan = await apiJson<{ id: string }>(context, 'GET', `/api/projects/${id}/artifacts/implementation_plan/latest`)
   await apiJson(context, 'POST', `/api/projects/${id}/artifacts/${plan.id}/approve`, {})
@@ -48,7 +48,11 @@ test('FR635_FR638: a plan without the fields warns, and the Execution page shows
   await expect(steps.getByText('Waiting: shares App.tsx with step 2.')).toBeVisible()
   await expect(steps.getByText('76.9%').first()).toBeVisible()
 
-  // By keyboard: the link goes to the step's details.
-  await running.getByRole('link', { name: 'Step 2: Parallel step 2' }).press('Enter')
-  await expect(steps.getByRole('listitem', { name: 'Step 2: Parallel step 2' })).toBeInViewport()
+  // By keyboard: the link opens the collapsed run and goes to the step's details.
+  await page.getByRole('list', { name: 'Runs', exact: true }).getByRole('button', { name: /^Implementation plan v1/ }).press('Enter')
+  await expect(steps).toHaveCount(0)
+  await running.getByRole('link', { name: 'Step 2: Parallel step 2', exact: true }).press('Enter')
+  const second = steps.getByRole('listitem', { name: 'Step 2: Parallel step 2', exact: true })
+  await expect(second).toBeFocused()
+  await expect(second).toBeInViewport()
 })

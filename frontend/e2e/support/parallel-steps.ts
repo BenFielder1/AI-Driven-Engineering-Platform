@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 
 import type { components } from '../../src/api/generated/schema.ts'
 
@@ -30,7 +30,17 @@ const states: Partial<Step>[] = [
 export async function showParallelSteps(page: Page) {
   const threeOf = <T extends { id: string }>(first: T) =>
     states.map((state, i) => ({ ...first, ...state, id: `${first.id.slice(0, -1)}${String(i)}`, number: i + 1, title: `Parallel step ${String(i + 1)}` }))
-  await page.route('**/api/projects/*/execution/steps?*', async (route) => {
+  // The page refetches by itself, so a request can still be open when the test closes the page.
+  const whileOpen = (handle: (route: Route) => Promise<void>) => async (route: Route) => {
+    try {
+      await handle(route)
+    } catch (error) {
+      if (!page.isClosed()) {
+        throw error
+      }
+    }
+  }
+  await page.route(/\/api\/projects\/[^/]+\/execution\/steps(\?|$)/, whileOpen(async (route) => {
     const response = await route.fetch()
     const body = (await response.json()) as Steps
     const [first] = body.steps
@@ -39,8 +49,8 @@ export async function showParallelSteps(page: Page) {
     }
     const step: Step = { ...first, completedAt: null, commitSha: null, commitUrl: null, fileManifest: null, dependencies: [], sections: ['5. Data'], read: [], shared: null }
     await route.fulfill({ response, json: { ...body, steps: threeOf(step), currentStepNumber: 1, runningStepNumbers: [1, 2] } satisfies Steps })
-  })
-  await page.route(/\/api\/projects\/[^/]+\/execution\/runs(\?|$)/, async (route) => {
+  }))
+  await page.route(/\/api\/projects\/[^/]+\/execution\/runs(\?|$)/, whileOpen(async (route) => {
     const response = await route.fetch()
     const body = (await response.json()) as Runs
     const json = body.map((run) => {
@@ -48,5 +58,5 @@ export async function showParallelSteps(page: Page) {
       return first ? { ...run, steps: threeOf({ ...first, commitSha: null, commitUrl: null, usage, toolCallCount: 95 }) } : run
     })
     await route.fulfill({ response, json })
-  })
+  }))
 }

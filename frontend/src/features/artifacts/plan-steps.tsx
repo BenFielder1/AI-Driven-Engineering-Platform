@@ -5,7 +5,7 @@ import { stepStatusLabels } from '../projects/labels'
 import type { Artifact } from './artifacts-api'
 import { AddedByTevrin } from './added-by-tevrin'
 import { PLAN_BLOCK_LANGUAGE, readPlanBlock, type PlanPreviewStep } from './plan-block'
-import { hasPlanFields, PlanStepFields } from './plan-step-fields'
+import { hasPlanFields, planFieldsOf, PlanStepFields } from './plan-step-fields'
 import { panelClass } from '../../components/shared/panel-class'
 import { cn } from '../../lib/utils'
 
@@ -143,9 +143,7 @@ function VersionSteps({ projectId, artifact }: { projectId: string; artifact: Ar
         files: s.declaredFiles,
         dependencies: s.dependencies,
         status: s.status,
-        sections: s.sections ?? null,
-        read: s.read ?? null,
-        shared: s.shared ?? null,
+        ...planFieldsOf(s),
         addedBy: planned.get(s.number)?.addedBy ?? null,
         addedReason: planned.get(s.number)?.addedReason ?? null,
       }))}

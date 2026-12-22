@@ -16,7 +16,12 @@ const isKnownKind = (kind: string): kind is StepWaitKind => Object.hasOwn(whatNe
 
 /** FR-638: "Waiting: shares App.tsx with step 3." The API's reason names the steps. */
 export function waitText(waits: StepWait): string {
-  const next = isKnownKind(waits.kind) ? whatNext[waits.kind] : null
+  const next =
+    waits.kind === 'blocked_step' && waits.steps.length > 1
+      ? 'New steps start once an Owner decides their escalation gates.'
+      : isKnownKind(waits.kind)
+        ? whatNext[waits.kind]
+        : null
   return `Waiting: ${waits.reason}.${next ? ` ${next}` : ''}`
 }
 

@@ -88,6 +88,40 @@ describe('Several steps at once (FR-638)', () => {
     expect(liveRegion()).toHaveTextContent('Pausing: steps 1, 2 and 3 finish, then no new step starts until execution is resumed.')
   })
 
+  it('FR638_a_running_step_link_opens_its_collapsed_run_and_focuses_the_step', async () => {
+    const { user } = await open(seed([running, running]))
+    const toggle = screen.getByRole('button', { name: /^Implementation plan v1/ })
+    await user.click(toggle)
+    expect(screen.queryByRole('list', { name: 'Execution steps' })).not.toBeInTheDocument()
+
+    await user.click(within(runningList() ?? progress()).getByRole('link', { name: 'Step 2: Step 2 title' }))
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(stepItem(2)).toHaveFocus()
+  })
+
+  it('FR638_two_blocked_steps_wait_for_their_gates', async () => {
+    const blocked = { status: 'blocked', attempt: 4 } as const
+    await open(seed([blocked, blocked, wait('blocked_step', [1, 2], 'steps 1 and 2 are blocked')]))
+
+    expect(
+      within(stepItem(3)).getByText('Waiting: steps 1 and 2 are blocked. New steps start once an Owner decides their escalation gates.'),
+    ).toBeVisible()
+  })
+
+  it('FR635_the_plan_decides_whether_its_steps_show_the_plan_fields', async () => {
+    await open(seed([{ sections: ['5. Data'], read: [], shared: null }, {}]))
+
+    expect(stepItem(1)).toHaveTextContent('Spec sections5. DataFiles to readNoneShared resourcesNot stated')
+    expect(stepItem(2)).toHaveTextContent('Spec sectionsNot statedFiles to readNot statedShared resourcesNot stated')
+  })
+
+  it('FR635_steps_of_a_plan_without_the_fields_do_not_mention_them', async () => {
+    await open(seed([{}, {}]))
+
+    expect(screen.queryByText('Spec sections')).not.toBeInTheDocument()
+  })
+
   it.each([
     ['dependencies', 'depends on steps 1 and 2', 'Waiting: depends on steps 1 and 2.'],
     ['blocked_step', 'step 2 is blocked', 'Waiting: step 2 is blocked. New steps start once an Owner decides its escalation gate.'],

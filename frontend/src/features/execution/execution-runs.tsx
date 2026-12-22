@@ -1,6 +1,6 @@
 import { Link } from '../../lib/navigation'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 
 import { StatusBadge, type StatusTone } from '../../components/shared/status-badge'
 import { Badge } from '../../components/ui/badge'
@@ -302,12 +302,16 @@ export function ExecutionRuns({
   runs,
   activeRunId,
   activeSteps,
+  toggled,
+  setToggled,
 }: {
   runs: ExecutionRun[]
   activeRunId: string | null
   activeSteps: ReactNode
+  /** Which runs the user opened or closed, by run id. The page keeps it, so a link to a step can open its run. */
+  toggled: Record<string, boolean>
+  setToggled: Dispatch<SetStateAction<Record<string, boolean>>>
 }) {
-  const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const live = runs.filter((r) => !r.superseded)
   const superseded = runs.filter((r) => r.superseded)
   // The active run is open; without one (e.g. a past release version), the latest run is.

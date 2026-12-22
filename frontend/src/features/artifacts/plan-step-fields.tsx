@@ -5,6 +5,13 @@ export interface PlanFields {
   shared: string[] | null
 }
 
+/** The fields of an execution step, which the API may leave out. */
+export const planFieldsOf = (step: { [K in keyof PlanFields]?: PlanFields[K] | undefined }): PlanFields => ({
+  sections: step.sections ?? null,
+  read: step.read ?? null,
+  shared: step.shared ?? null,
+})
+
 /** Whether a step says anything about what it needs; with none that does, the plan runs one step at a time. */
 export const hasPlanFields = (step: PlanFields) => step.sections !== null || step.read !== null || step.shared !== null
 
