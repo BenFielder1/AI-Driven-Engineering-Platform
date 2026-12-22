@@ -62,6 +62,7 @@ public partial class PlanPromptTests
     public static TheoryData<string, string, string> Rules() => new()
     {
         { "numbered 1..n in order with no gaps", "gap", "Steps must be numbered 1..n in order" },
+        { "with no gaps, at most 100.", "too-many-steps", "100" },
         { "`dependencies` lists only **earlier** steps, each once", "later-dependency", "dependencies must point to earlier steps" },
         { "`dependencies` lists only **earlier** steps, each once", "repeated-dependency", "lists a dependency more than once" },
         { "at least one and at most 10 files per step", "no-files", "declares no files" },
@@ -84,7 +85,7 @@ public partial class PlanPromptTests
 
     [Theory]
     [MemberData(nameof(Rules))]
-    public void FR635_Each_plan_rule_of_the_prompt_is_one_the_validator_enforces(string inPrompt, string broken, string reason)
+    public void FR635_The_listed_plan_rules_of_the_prompt_are_ones_the_validator_enforces(string inPrompt, string broken, string reason)
     {
         Assert.Contains(inPrompt, OneLine(Rendered()), StringComparison.Ordinal);
 
@@ -117,6 +118,7 @@ public partial class PlanPromptTests
         DeclaredFile readme = new("README.md", FileAction.Modify);
         switch (how)
         {
+            case "too-many-steps": plan.AddRange(Enumerable.Range(4, PlanValidator.MaxSteps - 2).Select(n => third with { Number = n, Files = [new DeclaredFile($"src/s{n}.ts", FileAction.Create)] })); break;
             case "gap": plan[2] = third with { Number = 4 }; break;
             case "later-dependency": plan[1] = second with { Dependencies = [1, 3] }; break;
             case "repeated-dependency": plan[1] = second with { Dependencies = [1, 1] }; break;

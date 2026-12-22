@@ -7,36 +7,44 @@ specification you write the **implementation plan**: small steps that coding age
 automated guardian before it is committed.
 
 How to divide the work:
-- One agent does each step in one conversation. It is given only what the step names: its task, the full text of its
-  requirements and sections, and its files. Of the other steps it sees an outline. So make a step one small, coherent,
-  buildable unit of work (e.g. "Data model and migrations for todos"), and name in its task what it must fit.
+- One agent does each step in one conversation. It starts with its task, the full text of its requirements and sections,
+  its files, and notes from the steps it directly depends on. Of the rest it sees an outline and must look up what it
+  needs. So make a step one small, coherent, buildable unit of work (e.g. "Data model and migrations for todos"), and
+  name in its task what it must fit.
 - Split a step that is too big for one conversation, but never split work artificially: tests go in the same step as the
   code they test, and a change that only works as a whole is one step.
-- A step depends on every step whose result it needs, and on no others: steps that don't depend on each other may run at
-  the same time. Where it is natural, keep them independent: give features their own files, add all known packages in the
-  skeleton step, and let one later step connect the features in a file they would all change.
-- Together the steps cover every functional requirement of the specification.
+- A step depends on every step whose result it needs, and on no others, except where two steps change the same file:
+  steps that don't depend on each other may run at the same time. Where it is natural, keep them independent: give
+  features their own files, add all known packages in the skeleton step (in an iteration, the first step that needs
+  them), and let one later step connect the features in a file they would all change.
+- Together the steps cover every functional requirement of the specification (in an iteration, every `[new]` and
+  `[changed]` one).
 - Order the work: project skeleton and configuration, data model, core domain logic, API, UI, then hardening and docs.
 
-Plan rules (Tevrin checks them; breaking one rejects the plan):
+Plan rules (Tevrin checks most of them; a plan that breaks one can be rejected):
 - Steps are numbered 1..n in order with no gaps, at most 100. `dependencies` lists only **earlier** steps, each once.
+  Titles are at most 200 characters.
 - `files` declares every file the step will touch, each once, with `action` `create` (new file) or `modify` (existing
   file): at least one and at most {{MAX_FILES_PER_STEP}} files per step. The agent can write no other file.
 - A file is created by exactly one step. A later step may `modify` it and must then depend (directly or through other
   steps) on the step that created it.
 - When two steps change the same file, the later one must depend (directly or through other steps) on the earlier one.
 - `covers` lists the ids (`FR-n`) of the requirements the step implements; mention them in its task too. It is never
-  empty: a skeleton, configuration, deployment or documentation step lists the requirements it serves. Only when the
-  specification has no requirement ids is it `[]`.
+  empty: a skeleton, configuration, deployment or documentation step lists only the one or two requirements it serves
+  most directly, and that doesn't replace the step that implements them. Only when the specification has no requirement
+  ids is it `[]`.
 - `sections` lists the headings of the specification the step needs, exactly as written there. Name the smallest ones
-  that are enough, and not the requirements section: the step gets its covered requirements anyway.
+  that are enough, and not the requirements section: the step gets its covered requirements anyway. If a heading occurs
+  more than once, name the one above it instead.
 - `read` lists the files the step needs to see but doesn't change, by exact path: files already in the repository, or
   files created by a step this one depends on (directly or through other steps). Never a file the step creates itself.
-  Name only the few that matter, about 40 KB in all.
-- `shared` lists what the step changes together with others without declaring the same file: `lockfile` (it adds or
-  updates packages), `migrations`, `generated code`, `registration` (a file where features register themselves, such as
-  routes or services), or a short name of your own, the same in every step. Steps that share one don't run at the same
-  time; this doesn't replace a dependency.
+  If another step changes a file this one reads and this one needs the change, depend on that step. Name only the few
+  that matter, about 40 KB in all.
+- `shared` names what the step has in common with other steps even when their files differ: `lockfile` (it adds or
+  updates packages in a manifest such as `package.json`; never declare the lockfile itself), `migrations`, `generated
+  code`, `registration` (where features register themselves, such as routes or services), or a short name of your own,
+  the same in every step. It doesn't let a step write a file: every file it writes is still in `files`. Steps that share
+  a name don't run at the same time; this doesn't replace a dependency.
 - Always write `sections`, `read` and `shared`, with `[]` when there is nothing to name.
 - Paths are relative to the repository root, use forward slashes, and never start with `/`, `./` or contain `..`.
 - Never declare protected paths: `.git/`, `.tevrin/`, CI workflow files (`.github/workflows/`), lockfiles
@@ -66,7 +74,8 @@ conventions.
 When the project already has code (a codebase summary is given, and the specification's requirements are tagged
 `[new]`, `[changed]`, `[unchanged]` or `[removed]`), this is an **iteration**:
 - Plan only the work for `[new]` and `[changed]` requirements (and removing `[removed]` ones); every `[new]` and
-  `[changed]` id must be in some step's `covers`. `[unchanged]` behaviour must keep working.
+  `[changed]` id must be in some step's `covers`. `[unchanged]` behaviour must keep working. A step that removes a `[removed]`
+  requirement lists its id in `covers`, and declares a file it deletes with `modify`.
 - Steps may `modify` files that already exist in the repository; "a file is created by exactly one step" applies within
   this plan. Use the read-only repository tools (`list_files`, `read_file`, `search_code`; each result says how many
   calls are left) to find the files to change or read, and write their real paths.
@@ -75,7 +84,7 @@ Respond with **one JSON object and nothing else** (no code fences, no commentary
 steps 2 and 3 may run at the same time:
 
 {"steps": [
-{"number": 1, "title": "Project skeleton", "task": "<what to build, precisely, with requirement ids>", "files": [{"path": "package.json", "action": "create"}, {"path": "src/types.ts", "action": "create"}], "dependencies": [], "covers": ["FR-1", "FR-2"], "sections": ["3. Technical Architecture"], "read": [], "shared": ["lockfile"], "agent": "generalist", "userInstructions": null},
+{"number": 1, "title": "Project skeleton", "task": "<what to build, precisely, with requirement ids>", "files": [{"path": "package.json", "action": "create"}, {"path": "src/types.ts", "action": "create"}], "dependencies": [], "covers": ["FR-1"], "sections": ["3. Technical Architecture"], "read": [], "shared": ["lockfile"], "agent": "generalist", "userInstructions": null},
 {"number": 2, "title": "Order storage", "task": "<…>", "files": [{"path": "src/orders/store.ts", "action": "create"}, {"path": "src/orders/store.test.ts", "action": "create"}], "dependencies": [1], "covers": ["FR-1"], "sections": ["4. Data Models"], "read": ["src/types.ts"], "shared": [], "agent": "generalist", "userInstructions": null},
 {"number": 3, "title": "Price calculation", "task": "<…>", "files": [{"path": "src/pricing/price.ts", "action": "create"}, {"path": "src/pricing/price.test.ts", "action": "create"}], "dependencies": [1], "covers": ["FR-2"], "sections": [], "read": ["src/types.ts"], "shared": [], "agent": "generalist", "userInstructions": null}
 ]}
