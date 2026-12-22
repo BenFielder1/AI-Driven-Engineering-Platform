@@ -448,11 +448,6 @@ public sealed partial class ArtifactService(
         }
 
         await CancelStaleGatesAsync(project, artifact, invalidated, fellBack, run.Definition, actor, now, cancellationToken);
-        if (reset.Count > 0)
-        {
-            await CancelQueuedExecutionAsync(projectId, now, cancellationToken);
-        }
-
         foreach (var planStep in planSteps)
         {
             var step = PlanSteps.New(projectId, SdlcRows.ReleaseVersion(artifact.ReleaseVersionId), artifact.Id, planStep);
@@ -470,7 +465,7 @@ public sealed partial class ArtifactService(
             await PinProfileAsync(project, profileVersion, artifact, approval, actor, now, cancellationToken);
         }
 
-        var saved = await LifecyclePersistence.SaveAsync(db, cancellationToken);
+        var saved = await SaveApprovalAsync(projectId, cancelQueued: reset.Count > 0, now, cancellationToken);
         if (saved.IsFailure)
         {
             return Result.Failure<Artifact>(saved.Error!);
@@ -599,17 +594,33 @@ public sealed partial class ArtifactService(
         }
     }
 
-    /// <summary>Queued execution jobs would run steps the cascade just reset; running ones finish and find them invalidated.</summary>
-    private async Task CancelQueuedExecutionAsync(Guid projectId, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>
+    /// Saves the approval in the lock order of <see cref="ProjectExecutionLock"/> (jobs, project, steps). With <paramref name="cancelQueued"/>
+    /// it cancels the queued execution jobs: they would run steps the cascade just reset; running ones find them invalidated.
+    /// </summary>
+    private async Task<Result> SaveApprovalAsync(Guid projectId, bool cancelQueued, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var queued = await db.Jobs
-            .Where(j => j.ProjectId == projectId && j.Type == SdlcJobTypes.Execution && j.Status == JobStatus.Queued)
-            .ToListAsync(cancellationToken);
-        foreach (var job in queued)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (cancelQueued)
         {
-            job.Status = JobPolicy.Cancel(job.Status);
-            job.CompletedAt = now;
+            var queued = await db.Jobs
+                .FromSql($"SELECT * FROM jobs WHERE project_id = {projectId} AND type = {SdlcJobTypes.Execution} AND status = 'queued' ORDER BY id FOR UPDATE")
+                .ToListAsync(cancellationToken);
+            foreach (var job in queued)
+            {
+                job.Status = JobPolicy.Cancel(job.Status);
+                job.CompletedAt = now;
+            }
         }
+
+        await ProjectExecutionLock.TakeAsync(db, projectId, cancellationToken);
+        var saved = await LifecyclePersistence.SaveAsync(db, cancellationToken);
+        if (saved.IsSuccess)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return saved;
     }
 
     /// <summary>

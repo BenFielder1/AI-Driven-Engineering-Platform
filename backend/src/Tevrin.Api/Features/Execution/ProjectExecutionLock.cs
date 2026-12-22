@@ -17,12 +17,15 @@ namespace Tevrin.Api.Features.Execution;
 /// caller's commit, with nothing held;</item>
 /// <item>the project's turn to join (<see cref="StepJoinTurns"/>);</item>
 /// <item>the working copy's lock (inside <c>IWorkingCopies</c> and <c>IStepCheckouts</c>), held for up to minutes by a fetch, a
-/// clone or a push. So no git call is made under 4 or 5; the join takes 5 inside 3 (<c>StepJoinGuard</c>);</item>
-/// <item>a job's row (the worker's completion and its hooks, a rollback, a dead letter's retry);</item>
-/// <item>the project's row: this lock, or an update of the project.</item>
+/// clone or a push. So no git call is made under 4 to 6; the join takes 5 inside 3 (<c>StepJoinGuard</c>);</item>
+/// <item>a job's row (the worker's completion and its hooks, a rollback, an approval that cancels queued jobs, a dead letter's
+/// retry);</item>
+/// <item>the project's row: this lock, or an update of the project;</item>
+/// <item>the rows of its steps.</item>
 /// </list>
-/// One save goes the other way: approving an artifact updates the project and cancels queued jobs together. A worker holds none
-/// of those rows while it waits, unless it claimed and finished one meanwhile; PostgreSQL then ends one of the two.
+/// EF doesn't keep to this by itself: one save updates its tables in the order of their names (<c>execution_steps</c>, <c>jobs</c>,
+/// <c>projects</c>). So a save that changes steps a job may be working on, together with the project, takes this lock first
+/// (an approval, a rollback). A gate's "continue" doesn't need to: it changes blocked steps, and no job works on those.
 /// </summary>
 public static class ProjectExecutionLock
 {

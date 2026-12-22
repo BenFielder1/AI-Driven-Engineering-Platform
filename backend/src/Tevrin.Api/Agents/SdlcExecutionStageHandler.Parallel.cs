@@ -17,6 +17,9 @@ namespace Tevrin.Api.Agents;
 /// </summary>
 public sealed partial class SdlcExecutionStageHandler
 {
+    /// <summary>How long a step's job waits before it asks again whether it may go on (<see cref="StepResume.Later"/>).</summary>
+    private static readonly TimeSpan ResumeRecheck = TimeSpan.FromSeconds(10);
+
     /// <summary>
     /// Runs the step the job names. A step that is gone, done or no longer allowed to start ends the job quietly:
     /// <see cref="ExecutionContinuationHook"/> schedules what comes next.
@@ -76,16 +79,24 @@ public sealed partial class SdlcExecutionStageHandler
             },
             cancellationToken);
 
-    /// <summary>Whether a step that is in progress may go on in its own job; it can't while another job may be working on it.</summary>
+    /// <summary>
+    /// Whether a step that is in progress may go on in its own job. While another job may be working on it, the job is put back to
+    /// ask again: if it ended here, the step could stay in progress with no job.
+    /// </summary>
     private async Task<bool> MayResumeStepJobAsync(Guid projectId, CancellationToken cancellationToken)
     {
-        var may = await ProjectExecutionLock.RunAsync(db, projectId, () => scheduler.MayResumeAsync(projectId, cancellationToken), cancellationToken);
-        if (!may)
+        var resume = await ProjectExecutionLock.RunAsync(db, projectId, () => scheduler.ResumeAsync(projectId, cancellationToken), cancellationToken);
+        if (resume == StepResume.Later)
         {
-            LogSkipped(logger, "another job works on the project's steps");
+            throw new JobDeferredException("Waiting for the job that may be working on this step.", time.GetUtcNow() + ResumeRecheck);
         }
 
-        return may;
+        if (resume == StepResume.No)
+        {
+            LogSkipped(logger, "the project is not in execution");
+        }
+
+        return resume == StepResume.Now;
     }
 
     /// <summary>The Guardian (FR-32) on <paramref name="changes"/>, compared with the branch's commit <paramref name="baseCommit"/>.</summary>

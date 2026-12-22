@@ -7,6 +7,7 @@ using Tevrin.Domain.Execution;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Domain.Stack;
+using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Infrastructure.Git;
@@ -18,6 +19,18 @@ namespace Tevrin.Api.Features.Execution;
 public sealed record StepScheduleState(Guid PlanId, IReadOnlyList<ExecutionStep> Steps, StepDispatchFacts Facts, long? TokenBudget, long TokensUsed)
 {
     public bool BudgetUsedUp => Engine.Domain.Agents.TokenBudget.IsExhausted(TokenBudget, TokensUsed);
+}
+
+/// <summary>Whether a step's own job may go on with a step that is already in progress (<see cref="StepScheduler.ResumeAsync"/>).</summary>
+public enum StepResume
+{
+    /// <summary>The project isn't in execution any more.</summary>
+    No = 0,
+
+    /// <summary>Another job may be working on the step: ask again later.</summary>
+    Later = 1,
+
+    Now = 2,
 }
 
 /// <summary>
@@ -120,13 +133,22 @@ public sealed partial class StepScheduler(TevrinDbContext db, JobEnqueuer jobs, 
         && StepDispatchRules.MayStart(state.Facts, stepNumber);
 
     /// <summary>
-    /// Whether the step's own job may go on with a step that is in progress, read under the lock the caller holds: not while the
-    /// job that runs one step at a time works, because it may be on this very step (after a dead letter was retried, say).
+    /// Whether the step's own job may go on with a step that is in progress, read under the lock the caller holds. While a job
+    /// that names no step runs, it has to wait: that one may be on this very step (after a dead letter was retried, say), or only
+    /// be starting others, which the database doesn't tell apart.
     /// </summary>
-    public async Task<bool> MayResumeAsync(Guid projectId, CancellationToken cancellationToken) =>
-        (await db.ReadStateAsync(projectId, cancellationToken))?.Phase == Phase.Execution
-        && !await db.Jobs.AsNoTracking().AnyAsync(
-            j => j.ProjectId == projectId && j.Type == SdlcJobTypes.Execution && j.StepId == null && j.Status == JobStatus.Running, cancellationToken);
+    public async Task<StepResume> ResumeAsync(Guid projectId, CancellationToken cancellationToken)
+    {
+        if ((await db.ReadStateAsync(projectId, cancellationToken))?.Phase != Phase.Execution)
+        {
+            return StepResume.No;
+        }
+
+        return await db.Jobs.AsNoTracking().AnyAsync(
+            j => j.ProjectId == projectId && j.Type == SdlcJobTypes.Execution && j.StepId == null && j.Status == JobStatus.Running, cancellationToken)
+            ? StepResume.Later
+            : StepResume.Now;
+    }
 
     /// <summary>Whether a step's job failed for good and nobody has started execution since.</summary>
     public async Task<bool> IsOnHoldAsync(Guid projectId, CancellationToken cancellationToken) =>
@@ -166,8 +188,13 @@ public sealed partial class StepScheduler(TevrinDbContext db, JobEnqueuer jobs, 
         var steps = await ExecutionQueries.CurrentStepsAsync(db, planId, track: false, cancellationToken);
         var active = await db.Jobs.AsNoTracking()
             .Where(j => j.ProjectId == projectId && j.Type == SdlcJobTypes.Execution && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running) && j.Id != exceptJobId)
-            .Select(j => new { j.StepId, j.Status, j.RunAfter, j.LastError })
+            .Select(j => new { j.Id, j.StepId, j.Status, j.RunAfter, j.LastError })
             .ToListAsync(cancellationToken);
+
+        // Jobs that ended in this unit of work but aren't saved yet: the reaper ends several in one transaction, and the hook of
+        // the last one has to see that the others are over.
+        var ended = db.ChangeTracker.Entries<Job>().Where(e => e.Entity.Status is not (JobStatus.Queued or JobStatus.Running)).Select(e => e.Entity.Id).ToHashSet();
+        active.RemoveAll(j => ended.Contains(j.Id));
         var now = time.GetUtcNow();
         var rateLimited = active.Any(j => j.Status == JobStatus.Queued && j.RunAfter > now
             && j.LastError?.StartsWith(ErrorCodes.RateLimited, StringComparison.Ordinal) == true);

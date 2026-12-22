@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tevrin.Api.Features.Execution;
 using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Common;
@@ -57,13 +58,15 @@ internal static class ParallelRuns
     public static async Task<Started> StartAsync(
         TevrinApiFactory factory, StepActors actors, PlanStep[] plan, int atOnce, bool planFields = true, Action<IServiceCollection>? services = null)
     {
-        var app = WithConversation(factory, actors);
-        if (services is not null)
+        var app = WithConversation(factory, actors).WithWebHostBuilder(b => b.ConfigureTestServices(s =>
         {
-            app = app.WithWebHostBuilder(b => b.ConfigureTestServices(services));
-        }
+            s.RemoveAll<ILlmProvider>();
+            s.AddTransient(sp => actors.Observe(sp.GetRequiredService<FakeLlmProvider>()));
+            services?.Invoke(s);
+        }));
 
-        var fixture = await ProjectApi.FixtureAsync(factory);
+        // The requests go to the host that runs the steps, so an approval, a rollback or a deletion finds them there and stops them.
+        var fixture = await ProjectApi.FixtureAsync(app);
         var id = fixture.Project.Id;
         await LifecycleSeed.SetProjectAsync(factory, id, Phase.Execution, 4, ApprovalMode.Advisory);
         await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.ProjectRequest, content: "# Parts\n\n## Summary\nMake parts.");
@@ -182,22 +185,43 @@ internal static class ParallelRuns
         return (await copies.ReadTextAtCommitAsync(run.Id, head!, [path], 1_000_000, Ct)).GetValueOrDefault(path);
     }
 
-    /// <summary>
-    /// Approves a new plan with <paramref name="count"/> steps while steps of the old one run. The Fake model can't be
-    /// interrupted, so <paramref name="saved"/> lets it go once the approval is saved. The run knows the new steps afterwards.
-    /// </summary>
-    public static async Task<Started> ReplacePlanAsync(Started run, int count, Action saved)
+    /// <summary>The transitions up to execution, so the project can be rolled back.</summary>
+    public static async Task AddHistoryAsync(Started run)
+    {
+        (Phase From, Phase To)[] history = [(Phase.Refinement, Phase.Specification), (Phase.Specification, Phase.Planning), (Phase.Planning, Phase.Execution)];
+        for (var i = 0; i < history.Length; i++)
+        {
+            await LifecycleSeed.AddTransitionAsync(run.App, run.Id, history[i].From, history[i].To, i + 2, DateTimeOffset.UtcNow.AddHours(-1).AddMinutes(i));
+        }
+    }
+
+    /// <summary>Lets held first runs of <paramref name="steps"/> go once each has been told to stop.</summary>
+    public static async Task ReleaseStoppedAsync(StepActors actors, params int[] steps)
+    {
+        await Task.WhenAll(steps.Select(s => actors.StoppedAsync(s)));
+        foreach (var step in steps)
+        {
+            actors.Release(step);
+        }
+    }
+
+    /// <summary>A draft of a new plan with <paramref name="count"/> steps.</summary>
+    public static Task<Artifact> AddPlanDraftAsync(Started run, int count)
     {
         PlanStep[] plan = [.. Enumerable.Range(1, count).Select(n => Step(n, [], $"src/new{n}.js") with { Covers = ["FR-1"], Sections = [], Read = [], Shared = [] })];
-        var draft = await LifecycleSeed.AddArtifactAsync(
+        return LifecycleSeed.AddArtifactAsync(
             run.App, run.Id, SdlcArtifacts.ImplementationPlan, ArtifactStatus.Draft, version: 2, projectVersionAtCreation: 4, content: PlanDocument.Render(SdlcArtifacts.ImplementationPlan, plan));
-        var approval = ArtifactApi.DecideAsync(run.Fixture.Owner.Client, run.Id, draft.Id, "approve");
-        while (!approval.IsCompleted && !await ProjectApi.WithDbAsync(run.App, db => db.Artifacts.AnyAsync(a => a.Id == draft.Id && a.Status == ArtifactStatus.Locked, Ct)))
-        {
-            await Task.Yield();
-        }
+    }
 
-        saved();
+    /// <summary>
+    /// Approves a new plan with <paramref name="count"/> steps; <paramref name="meanwhile"/> lets running steps go, which the
+    /// approval waits for. The run knows the new steps afterwards.
+    /// </summary>
+    public static async Task<Started> ReplacePlanAsync(Started run, int count, Func<Task>? meanwhile = null)
+    {
+        var draft = await AddPlanDraftAsync(run, count);
+        var approval = ArtifactApi.DecideAsync(run.Fixture.Owner.Client, run.Id, draft.Id, "approve");
+        await (meanwhile?.Invoke() ?? Task.CompletedTask);
         await ArtifactApi.ReadAsync(await approval);
         var steps = await ProjectApi.WithDbAsync(run.App, db => db.ExecutionSteps.AsNoTracking().Where(s => s.PlanArtifactId == draft.Id).ToListAsync(Ct));
         return run with { Numbers = steps.ToDictionary(s => s.Id, s => s.StepNumber) };

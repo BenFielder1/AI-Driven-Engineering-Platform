@@ -67,6 +67,7 @@ public sealed partial class StepRunRegistry(ILogger<StepRunRegistry> logger)
             run.Discard();
             if (_running.TryGetValue(stepId, out var earlier))
             {
+                LogWaiting(logger, stepId);
                 await earlier.Left.WaitAsync(cancellationToken);
             }
         }
@@ -101,6 +102,9 @@ public sealed partial class StepRunRegistry(ILogger<StepRunRegistry> logger)
     /// <summary>Stops every step of the project that runs here.</summary>
     public Task StopProjectAsync(Guid projectId) =>
         Task.WhenAll(_running.Values.Where(r => r.ProjectId == projectId).Select(r => StopAsync(r.StepId)));
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Step {StepId} waits until its earlier run has left the worktree")]
+    private static partial void LogWaiting(ILogger logger, Guid stepId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Step {StepId} was told to stop but still ran after {Seconds} s")]
     private static partial void LogStillRunning(ILogger logger, Guid stepId, double seconds);

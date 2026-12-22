@@ -5,6 +5,7 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Engine.Runtime.Persistence;
@@ -36,7 +37,8 @@ public sealed class ExecutionContinuationHook(StepScheduler scheduler) : IJobSuc
 /// (<see cref="StepRules.AbandonAttempt"/>) and a <c>STEP_REJECTED</c> event (<c>interrupted: true</c>); starting execution
 /// again retries it. FR-636: a job that names a step touches only that one. For a job that names none, nothing changes while
 /// another such job of the project is still running, and steps that have a job of their own are left to it. A step's job that
-/// was stopped because its plan was replaced schedules the new plan's steps, as the job without a step picks them up on its retry.
+/// was stopped because its plan was replaced schedules the new plan's steps, as the job without a step picks them up on its
+/// retry; not when a rollback cancelled it.
 /// </summary>
 public sealed partial class ExecutionJobEndedHook(StepScheduler scheduler, TimeProvider time, ILogger<ExecutionJobEndedHook> logger) : IJobEndedHook
 {
@@ -98,7 +100,9 @@ public sealed partial class ExecutionJobEndedHook(StepScheduler scheduler, TimeP
             LogAbandoned(logger, step.StepNumber, step.Attempt, job.JobId);
         }
 
-        if (job.StepId is { } own && !await db.ExecutionSteps.AsNoTracking().AnyAsync(s => s.Id == own && s.Status != StepStatus.Invalidated, cancellationToken))
+        // A rollback cancels the job in its own unit of work before it runs the hooks: it never starts steps, so neither does this.
+        var cancelled = db.ChangeTracker.Entries<Job>().Any(e => e.Entity.Id == job.JobId && e.Entity.Status == JobStatus.Cancelled);
+        if (!cancelled && job.StepId is { } own && !await db.ExecutionSteps.AsNoTracking().AnyAsync(s => s.Id == own && s.Status != StepStatus.Invalidated, cancellationToken))
         {
             await scheduler.ScheduleAsync(projectId, job.JobId, continueOne: true, cancellationToken);
         }

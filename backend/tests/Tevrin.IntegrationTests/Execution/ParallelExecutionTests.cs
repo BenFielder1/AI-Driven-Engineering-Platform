@@ -7,7 +7,6 @@ using Tevrin.Api.Features.Rollback;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
-using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Git;
 using Tevrin.IntegrationTests.Support;
@@ -361,12 +360,7 @@ public sealed class ParallelExecutionTests(TevrinApiFactory factory)
         using var actors = new StepActors(Edits);
         var run = await StartAsync(actors, Independent(3), atOnce: 2);
         using var _ = run.Fixture;
-        (Phase From, Phase To)[] history = [(Phase.Refinement, Phase.Specification), (Phase.Specification, Phase.Planning), (Phase.Planning, Phase.Execution)];
-        for (var i = 0; i < history.Length; i++)
-        {
-            await LifecycleSeed.AddTransitionAsync(run.App, run.Id, history[i].From, history[i].To, i + 2, DateTimeOffset.UtcNow.AddHours(-1).AddMinutes(i));
-        }
-
+        await AddHistoryAsync(run);
         await DispatchAsync(run);
         actors.Hold(1);
         actors.Hold(2);
@@ -374,15 +368,8 @@ public sealed class ParallelExecutionTests(TevrinApiFactory factory)
         await actors.HeldAsync(1);
         await actors.HeldAsync(2);
 
-        // The Fake model can't be interrupted, so it is let go once the rollback is saved and waits for the steps to leave.
         var rollback = run.Fixture.Owner.Client.PostAsJsonAsync($"{run.Fixture.Path}/rollback", new { targetCheckpoint = 3, reason = "Plan again" }, Ct);
-        while ((await LifecycleSeed.ProjectAsync(run.App, run.Id)).CurrentPhase == Phase.Execution && !rollback.IsCompleted)
-        {
-            await Task.Yield();
-        }
-
-        actors.Release(1);
-        actors.Release(2);
+        await ReleaseStoppedAsync(actors, 1, 2);
         var rolledBack = await ProjectApi.ReadAsync<RollbackDto>(await rollback);
         await Task.WhenAll(running);
 

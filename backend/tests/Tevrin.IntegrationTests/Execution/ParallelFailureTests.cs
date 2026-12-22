@@ -1,13 +1,18 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Tevrin.Api.Features.Admin;
+using Tevrin.Api.Features.Execution;
+using Tevrin.Api.Features.Rollback;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Sdlc;
 using Tevrin.Infrastructure.Git;
+using Tevrin.Infrastructure.Persistence;
+using Tevrin.IntegrationTests.Artifacts;
 using Tevrin.IntegrationTests.Support;
 using static Tevrin.IntegrationTests.Support.ParallelRuns;
 using static Tevrin.IntegrationTests.Support.StepConversations;
@@ -39,11 +44,7 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
         await actors.HeldAsync(1);
         await actors.HeldAsync(2);
 
-        var replaced = await ReplacePlanAsync(run, 3, () =>
-        {
-            actors.Release(1);
-            actors.Release(2);
-        });
+        var replaced = await ReplacePlanAsync(run, 3, () => ReleaseStoppedAsync(actors, 1, 2));
         await Task.WhenAll(running);
 
         Assert.Empty(await CommittedAsync(run));
@@ -72,10 +73,89 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
         Assert.Equal(1, await WorktreesAsync(run));
         Assert.NotEqual(string.Empty, await CheckpointsAsync(run));
 
-        await ReplacePlanAsync(run, 1, () => { });
+        await ReplacePlanAsync(run, 1);
 
         Assert.Equal((0, string.Empty), (await WorktreesAsync(run), await CheckpointsAsync(run)));
         Assert.Equal(JobStatus.Cancelled, await JobStatusAsync(run, waiting.Id));
+    }
+
+    [Fact]
+    public async Task FR636_FR637_Jobs_of_a_replaced_plan_whose_leases_expire_together_still_start_the_new_plan()
+    {
+        using var actors = new StepActors(Edits);
+        var run = await StartAsync(actors, Independent(2), atOnce: 2);
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+        var lost = (await QueuedAsync(run)).Select(j => j.Id).ToList();
+        await ProjectApi.WithDbAsync(run.App, db => db.Jobs.Where(j => lost.Contains(j.Id)).ExecuteUpdateAsync(
+            s => s.SetProperty(j => j.Status, JobStatus.Running).SetProperty(j => j.Attempts, 4)
+                .SetProperty(j => j.LockedBy, "a lost host").SetProperty(j => j.LockedAt, DateTimeOffset.UtcNow.AddHours(-1)), Ct));
+        var replaced = await ReplacePlanAsync(run, 3);
+        Assert.Empty(await QueuedAsync(replaced));
+
+        // One poll: both jobs end in one transaction, and what that starts is claimed.
+        var worker = await WorkerAsync(run, concurrency: 2);
+        Assert.Equal(2, await worker.RunOnceAsync(Ct));
+
+        foreach (var job in lost)
+        {
+            Assert.Equal(JobStatus.Dead, await JobStatusAsync(run, job));
+        }
+
+        Assert.Equal(
+            [StepStatus.Completed, StepStatus.Completed, StepStatus.Pending],
+            (await StepsAsync(run)).Where(s => replaced.Numbers.ContainsKey(s.Id)).Select(s => s.Status));
+        Assert.Equal([3], await QueuedStepsAsync(replaced));
+    }
+
+    [Fact]
+    public async Task FR637_A_rollback_that_ends_a_job_of_a_replaced_plan_starts_nothing()
+    {
+        using var actors = new StepActors(Edits);
+        var run = await StartAsync(actors, Independent(1), atOnce: 2);
+        using var _ = run.Fixture;
+        await AddHistoryAsync(run);
+        await DispatchAsync(run);
+        var elsewhere = Assert.Single(await QueuedAsync(run));
+        await SetJobAsync(run, elsewhere.Id, JobStatus.Running); // on another host, so nothing here ends it
+        var replaced = await ReplacePlanAsync(run, 2);
+
+        await ProjectApi.ReadAsync<RollbackDto>(
+            await run.Fixture.Owner.Client.PostAsJsonAsync($"{run.Fixture.Path}/rollback", new { targetCheckpoint = 3, reason = "Plan again" }, Ct));
+
+        Assert.Equal(JobStatus.Cancelled, await JobStatusAsync(run, elsewhere.Id));
+        Assert.DoesNotContain(await LifecycleSeed.JobsAsync(run.App, run.Id), j => j.StepId is { } step && replaced.Numbers.ContainsKey(step));
+        Assert.Empty(await QueuedAsync(replaced));
+        Assert.Empty(actors.Starts);
+    }
+
+    [Fact]
+    public async Task FR636_FR637_An_approval_waits_for_the_project_before_it_locks_any_step()
+    {
+        using var actors = new StepActors(Edits);
+        var run = await StartAsync(actors, Independent(2), atOnce: 2);
+        using var _ = run.Fixture;
+        await DispatchAsync(run);
+        var draft = await AddPlanDraftAsync(run, 1);
+        await using var scope = run.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TevrinDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await ProjectExecutionLock.TakeAsync(db, run.Id, Ct);
+
+        var approval = ArtifactApi.DecideAsync(run.Fixture.Owner.Client, run.Id, draft.Id, "approve");
+        while (!await db.Database.SqlQuery<bool>($"""SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY (pg_blocking_pids(pid))) AS "Value" """).SingleAsync(Ct))
+        {
+            Assert.False(approval.IsCompleted);
+            await Task.Yield();
+        }
+
+        // What a step's job does under the lock. If the approval had locked the steps already, this would fail (55P03).
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM execution_steps WHERE project_id = {run.Id} FOR UPDATE NOWAIT", Ct);
+        await transaction.CommitAsync(Ct);
+        await ArtifactApi.ReadAsync(await approval);
+
+        Assert.All(await StepsAsync(run), s => Assert.Equal(s.PlanArtifactId == draft.Id ? StepStatus.Pending : StepStatus.Invalidated, s.Status));
+        Assert.Empty(await QueuedAsync(run)); // both step jobs were cancelled
     }
 
     [Fact]
@@ -94,13 +174,7 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
         Assert.True(Directory.Exists(root));
 
         var deletion = run.Fixture.Owner.Client.DeleteAsync(new Uri(run.Fixture.Path, UriKind.Relative), Ct);
-        while (!deletion.IsCompleted && await ProjectApi.WithDbAsync(run.App, db => db.Projects.AnyAsync(p => p.Id == run.Id, Ct)))
-        {
-            await Task.Yield();
-        }
-
-        actors.Release(1);
-        actors.Release(2);
+        await ReleaseStoppedAsync(actors, 1, 2);
         Assert.Equal(HttpStatusCode.NoContent, (await deletion).StatusCode);
         await Task.WhenAll(running);
 
@@ -171,8 +245,15 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
         var dead = await AddDeadStepJobAsync(run, 1);
         await RetryAsync(run, dead);
 
-        // The same process: it waits for the step to be left, and finds it done.
+        // The same process: it waits for the step to be left, and finds it done. Without that it would run the step now.
         var retried = Deliver(run, 1);
+        var step = run.Numbers.Single(n => n.Value == 1).Key.ToString();
+        while (!factory.Logs.Entries.Any(l => l.Category == typeof(StepRunRegistry).FullName && l.Message.Contains(step, StringComparison.Ordinal)))
+        {
+            Assert.False(retried.IsCompleted);
+            await Task.Yield();
+        }
+
         actors.Release(1);
         await Task.WhenAll(one, retried);
 
@@ -183,7 +264,7 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR636_A_step_job_does_not_go_on_with_a_step_while_another_host_runs_one_step_at_a_time()
+    public async Task FR636_A_step_job_asks_again_later_while_a_job_without_a_step_runs_on_another_host_and_then_goes_on()
     {
         using var actors = new StepActors(Edits);
         var run = await StartAsync(actors, Independent(2), atOnce: 1);
@@ -198,7 +279,15 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
 
         Assert.Empty(actors.Starts);
         Assert.Equal((StepStatus.InProgress, 1), ((await StepAsync(run, 1)).Status, (await StepAsync(run, 1)).Attempt));
-        Assert.Empty(await QueuedAsync(run));
+        var waiting = Assert.Single(await QueuedAsync(run));
+        Assert.Equal((1, 0), (run.Number(waiting), waiting.Attempts)); // the wait isn't an attempt
+        Assert.True(waiting.RunAfter > waiting.CreatedAt);
+
+        // That job only started others, or was lost: the step isn't left in progress without a job.
+        await SetJobAsync(run, elsewhere.Id, JobStatus.Succeeded);
+        await Deliver(run, 1);
+        Assert.Equal((StepStatus.Completed, 1), ((await StepAsync(run, 1)).Status, (await StepAsync(run, 1)).Attempt));
+        Assert.Equal([1], await CommittedAsync(run));
     }
 
     // ---------- joining ----------
@@ -318,16 +407,7 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
         var run = await StartAsync(actors, Example(), atOnce: 3);
         using var _ = run.Fixture;
 
-        // The database is shared: jobs other tests left queued mustn't be claimed here.
-        await ProjectApi.WithDbAsync(run.App, db => db.Jobs
-            .Where(j => j.ProjectId != run.Id && j.Type == SdlcJobTypes.Execution && j.Status == JobStatus.Queued)
-            .ExecuteUpdateAsync(s => s.SetProperty(j => j.RunAfter, DateTimeOffset.UtcNow.AddDays(1)), Ct));
-        var worker = new JobWorker(
-            run.App.Services.GetRequiredService<IServiceScopeFactory>(),
-            [.. run.App.Services.GetServices<JobHandlerRegistration>().Where(r => r.JobType == SdlcJobTypes.Execution)],
-            Options.Create(new JobOptions { Enabled = true, Concurrency = 3 }),
-            TimeProvider.System,
-            run.App.Services.GetRequiredService<ILogger<JobWorker>>());
+        var worker = await WorkerAsync(run, concurrency: 3);
 
         var claimed = new List<int>();
         while (claimed.Count < 10 && (claimed.Count == 0 || claimed[^1] > 0))
@@ -344,6 +424,20 @@ public sealed class ParallelFailureTests(TevrinApiFactory factory)
     // ---------- helpers ----------
 
     private sealed class HostLostException : Exception;
+
+    /// <summary>A worker for execution jobs. The database is shared, so the jobs other tests left queued are put off.</summary>
+    private static async Task<JobWorker> WorkerAsync(Started run, int concurrency)
+    {
+        await ProjectApi.WithDbAsync(run.App, db => db.Jobs
+            .Where(j => j.ProjectId != run.Id && j.Type == SdlcJobTypes.Execution && j.Status == JobStatus.Queued)
+            .ExecuteUpdateAsync(s => s.SetProperty(j => j.RunAfter, DateTimeOffset.UtcNow.AddDays(1)), Ct));
+        return new JobWorker(
+            run.App.Services.GetRequiredService<IServiceScopeFactory>(),
+            [.. run.App.Services.GetServices<JobHandlerRegistration>().Where(r => r.JobType == SdlcJobTypes.Execution)],
+            Options.Create(new JobOptions { Enabled = true, Concurrency = concurrency }),
+            TimeProvider.System,
+            run.App.Services.GetRequiredService<ILogger<JobWorker>>());
+    }
 
     private Task<Started> StartAsync(StepActors actors, PlanStep[] plan, int atOnce) => ParallelRuns.StartAsync(factory, actors, plan, atOnce);
 
