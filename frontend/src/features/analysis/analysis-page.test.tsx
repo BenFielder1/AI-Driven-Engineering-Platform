@@ -404,7 +404,7 @@ describe('Edit, approve, reject (FR-183)', () => {
   it('FR185_continue_still_opens_refinement_when_a_live_update_removes_the_button_before_the_answer', async () => {
     const project = seedAnalysis('owner', { profileStatus: 'locked' })
     const { user, router, queryClient } = await openAnalysis(project)
-    let answer = () => {}
+    let answer: () => void = () => undefined
     const held = new Promise<void>((resolve) => {
       answer = resolve
     })
