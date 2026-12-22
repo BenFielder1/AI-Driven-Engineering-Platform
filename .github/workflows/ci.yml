@@ -48,12 +48,9 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
-      - name: Characterisation snapshots and golden prompts frozen (FR-261, FR-328)
+      - name: Characterisation snapshots and golden prompts frozen (FR-261, FR-640)
         working-directory: .
         run: bash scripts/ci/check-snapshots-frozen.sh
-      - name: Snapshots and golden prompts changed only by the Tevrin rename (FR-328)
-        working-directory: .
-        run: bash scripts/ci/check-snapshots-rebaseline.sh
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: backend/global.json
@@ -277,8 +274,6 @@ jobs:
           bash scripts/ci/check-file-size.sh
       - name: Migration baseline check works (FR-578)
         run: bash scripts/ci/check-migration-baseline.test.sh
-      - name: Snapshot re-baseline check works (FR-328)
-        run: bash scripts/ci/check-snapshots-rebaseline.test.sh
       # FR-603: the weekly drift workflow's comparison (model-catalog.yml), with fixture lists and a fake fetch.
       - uses: actions/setup-node@v7
         with:

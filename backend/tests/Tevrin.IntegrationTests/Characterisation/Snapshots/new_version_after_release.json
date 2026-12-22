@@ -25,28 +25,28 @@
       "agent": "code_generator",
       "id": "agent_run#1",
       "phase": "execution",
-      "promptVersion": "5",
+      "promptVersion": "6",
       "status": "succeeded"
     },
     {
       "agent": "code_generator",
       "id": "agent_run#2",
       "phase": "execution",
-      "promptVersion": "5",
+      "promptVersion": "6",
       "status": "succeeded"
     },
     {
       "agent": "code_generator",
       "id": "agent_run#3",
       "phase": "execution",
-      "promptVersion": "5",
+      "promptVersion": "6",
       "status": "succeeded"
     },
     {
       "agent": "code_generator",
       "id": "agent_run#4",
       "phase": "execution",
-      "promptVersion": "5",
+      "promptVersion": "6",
       "status": "succeeded"
     },
     {
@@ -408,7 +408,7 @@
         "jobId": "job#4",
         "legacyAgentKey": null,
         "model": "fake-1",
-        "promptVersion": "5",
+        "promptVersion": "6",
         "provider": "fake",
         "runId": "agent_run#1",
         "stack": null,
@@ -462,7 +462,7 @@
         "jobId": "job#5",
         "legacyAgentKey": null,
         "model": "fake-1",
-        "promptVersion": "5",
+        "promptVersion": "6",
         "provider": "fake",
         "runId": "agent_run#2",
         "stack": null,
@@ -516,7 +516,7 @@
         "jobId": "job#6",
         "legacyAgentKey": null,
         "model": "fake-1",
-        "promptVersion": "5",
+        "promptVersion": "6",
         "provider": "fake",
         "runId": "agent_run#3",
         "stack": null,
@@ -570,7 +570,7 @@
         "jobId": "job#7",
         "legacyAgentKey": null,
         "model": "fake-1",
-        "promptVersion": "5",
+        "promptVersion": "6",
         "provider": "fake",
         "runId": "agent_run#4",
         "stack": null,

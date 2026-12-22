@@ -25,7 +25,7 @@
       "agent": "code_generator",
       "id": "agent_run#1",
       "phase": "execution",
-      "promptVersion": "5",
+      "promptVersion": "6",
       "status": "succeeded"
     }
   ],
@@ -354,7 +354,7 @@
         "jobId": "job#4",
         "legacyAgentKey": null,
         "model": "fake-1",
-        "promptVersion": "5",
+        "promptVersion": "6",
         "provider": "fake",
         "runId": "agent_run#1",
         "stack": null,

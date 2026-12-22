@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # FR-261 (0.7.0): the SDLC characterisation snapshots are the behaviour contract of the engine extraction. They were
 # committed in 8dce91a (milestone M54, from CI run 44108300811) and re-sorted once in d4d84f8 (D-0.7.0-22: id-label arrays sorted as sets).
-# FR-328 (0.8.0): the rename re-baselined them and the golden prompt files once, in the commit named by `rebaseline`
-# below (checked by check-snapshots-rebaseline.sh). No later commit may change, add or remove one.
-# While `rebaseline` is empty (the re-baseline commit itself, which can't name its own SHA), the bytes aren't compared:
-# check-snapshots-rebaseline.sh stands in, and the next commit sets `rebaseline`.
+# FR-328 (0.8.0): the rename re-baselined them and the golden prompt files once, in 4865d264.
+# FR-640 (1.1.0, D-1.1.0-3, D-1.1.0-56): the files a new code generator prompt changed were recorded again, in the commit
+# named by `rebaseline` below. No later commit may change, add or remove one without a decision of Ben's.
+# While `rebaseline` is empty (the re-recording commit itself, which can't name its own SHA), the bytes aren't compared;
+# the next commit sets it.
 # Usage: scripts/ci/check-snapshots-frozen.sh   (run from the repo root; fetches the base commit if it's missing)
 set -euo pipefail
 
@@ -36,22 +37,22 @@ frozen() {
   return "$bad"
 }
 
-rebaseline=4865d264ac0585a6e2b4585a0d104f2937be4f90
+rebaseline=
 if [ -z "$rebaseline" ]; then
-  echo "FR-328 re-baseline commit: byte freeze deferred to the next commit; check-snapshots-rebaseline.sh checks the change"
+  echo "FR-640 re-recording commit: the byte freeze starts with the next commit"
   exit 0
 fi
 
 dir=backend/tests/Tevrin.IntegrationTests/Characterisation/Snapshots
 if ! frozen "$rebaseline" "$dir" "$dir"; then
-  echo "::error::The characterisation snapshots in $dir differ from the FR-328 re-baseline ($rebaseline). They are frozen (FR-261, FR-328): fix the behaviour change instead." >&2
+  echo "::error::The characterisation snapshots in $dir differ from the FR-640 re-recording ($rebaseline). They are frozen (FR-261, FR-640): fix the behaviour change instead." >&2
   exit 1
 fi
-echo "Characterisation snapshots unchanged since the FR-328 re-baseline ($rebaseline)"
+echo "Characterisation snapshots unchanged since the FR-640 re-recording ($rebaseline)"
 
 golden_dir=backend/tests/Tevrin.UnitTests/Agents/Golden
 if ! frozen "$rebaseline" "$golden_dir" "$golden_dir"; then
-  echo "::error::The golden prompt files in $golden_dir differ from the FR-328 re-baseline ($rebaseline). They are frozen (§3.10, FR-328): fix the prompt change instead." >&2
+  echo "::error::The golden prompt files in $golden_dir differ from the FR-640 re-recording ($rebaseline). They are frozen (FR-328, FR-640): fix the prompt change instead." >&2
   exit 1
 fi
-echo "Golden prompt files unchanged since the FR-328 re-baseline ($rebaseline)"
+echo "Golden prompt files unchanged since the FR-640 re-recording ($rebaseline)"
