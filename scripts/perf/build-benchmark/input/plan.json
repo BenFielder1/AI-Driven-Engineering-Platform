@@ -1,0 +1,256 @@
+{
+  "steps": [
+    {
+      "number": 1,
+      "title": "Project skeleton, settings and errors",
+      "task": "Create the project of section 3.2 with nothing in it but its frame. package.json has the packages of section 3.1 and the scripts dev, build, test and migrate. tsconfig.json is strict and covers both parts. server/src/config.ts reads and checks every setting of section 3.4, naming a wrong setting but never its value. server/src/errors.ts has AppError, one constructor for each code of section 5.2, and the error middleware that turns a Zod error into VALIDATION with fields and anything unknown into INTERNAL. server/src/app.ts has createApp({ db, now, config }) with the JSON body limit, the security headers of section 8.2, the X-Requested-With check, a marked place where routers are registered, and GET /api/health. server/src/main.ts starts it. web/index.html, web/src/main.tsx and web/src/App.tsx draw an empty frame with a header, a main area and one route. Add tests for the settings and for the error middleware.",
+      "files": [
+        { "path": "package.json", "action": "create" },
+        { "path": "tsconfig.json", "action": "create" },
+        { "path": "server/src/config.ts", "action": "create" },
+        { "path": "server/src/errors.ts", "action": "create" },
+        { "path": "server/src/app.ts", "action": "create" },
+        { "path": "server/src/main.ts", "action": "create" },
+        { "path": "server/test/config.test.ts", "action": "create" },
+        { "path": "server/test/errors.test.ts", "action": "create" },
+        { "path": "web/index.html", "action": "create" },
+        { "path": "web/src/main.tsx", "action": "create" },
+        { "path": "web/src/App.tsx", "action": "create" }
+      ],
+      "dependencies": [],
+      "covers": ["FR-1"],
+      "sections": ["Stack", "Project layout", "Conventions", "Settings", "General rules", "Errors", "Input and output"],
+      "read": [],
+      "shared": ["API routes", "web routes"]
+    },
+    {
+      "number": 2,
+      "title": "Database schema and access",
+      "task": "Write the first migration with every table, check, sequence and index of section 4.1 (not the notices table of section 4.2). server/src/db.ts has createPool, the Db type that a pool and a client both satisfy, and withTransaction, which rolls back on any error. server/src/migrate.ts runs the numbered files that schema_migrations doesn't list, each in its own transaction, and stops at the first that fails. server/src/types.ts has a type for each row and for each role, status, category, condition and availability. server/test/database.ts gives a test its own schema and drops it afterwards, and skips with a message when TEST_DATABASE_URL isn't set. Test that the migration runs twice without a change and that a second open loan of one tool is refused by the index.",
+      "files": [
+        { "path": "server/migrations/001_init.sql", "action": "create" },
+        { "path": "server/src/db.ts", "action": "create" },
+        { "path": "server/src/migrate.ts", "action": "create" },
+        { "path": "server/src/types.ts", "action": "create" },
+        { "path": "server/test/database.ts", "action": "create" },
+        { "path": "server/test/migrate.test.ts", "action": "create" }
+      ],
+      "dependencies": [1],
+      "covers": ["FR-1", "FR-5", "FR-8", "FR-11", "FR-13"],
+      "sections": ["Database schema", "Availability", "Conventions", "Deployment & Infrastructure"],
+      "read": ["server/src/config.ts"],
+      "shared": ["migrations"]
+    },
+    {
+      "number": 3,
+      "title": "Loan, date and fee rules",
+      "task": "Write the pure rules of sections 6.1, 6.2 and 6.3, with no database, no clock and no Express. server/src/domain/open-days.ts knows the open days and moves a YYYY-MM-DD date to the next one, counts the open days between two dates, and gives the end of a hold. server/src/domain/loan-rules.ts has checkLoan, checkRenewal and checkReservation, each returning every reason that applies in the order of section 6.1, and dueDate. server/src/domain/fee-rules.ts has daysLate, chargeableDays and lateFee in pence with both limits. server/src/domain/money.ts turns pence into a string with two decimals and back, and refuses anything else. Test every reason, two reasons together, every row of the due-date table, the hold example, the fee example and both fee limits.",
+      "files": [
+        { "path": "server/src/domain/open-days.ts", "action": "create" },
+        { "path": "server/src/domain/loan-rules.ts", "action": "create" },
+        { "path": "server/src/domain/fee-rules.ts", "action": "create" },
+        { "path": "server/src/domain/money.ts", "action": "create" },
+        { "path": "server/test/open-days.test.ts", "action": "create" },
+        { "path": "server/test/loan-rules.test.ts", "action": "create" },
+        { "path": "server/test/fee-rules.test.ts", "action": "create" }
+      ],
+      "dependencies": [1],
+      "covers": ["FR-8", "FR-9", "FR-10", "FR-12"],
+      "sections": ["Loan rules", "Due dates", "Late fees", "Conventions"],
+      "read": [],
+      "shared": []
+    },
+    {
+      "number": 4,
+      "title": "Web components and API client",
+      "task": "Write the shared parts of section 7.1 in web/src/components, each with its states and the rules of section 7.5: Button, Field, Badge, Table, Pager, Notice and Dialog. web/src/styles.css has the variables, the base styles and the visible focus. web/src/api.ts has one request function that adds the X-Requested-With header, reads the error shape of section 5.2 into an ApiError with code, reasons and fields, and typed functions for the session and tool endpoints. web/src/format.ts shows money, dates and days late in words. Test Field, Dialog and the error handling of the client.",
+      "files": [
+        { "path": "web/src/components/Button.tsx", "action": "create" },
+        { "path": "web/src/components/Field.tsx", "action": "create" },
+        { "path": "web/src/components/Badge.tsx", "action": "create" },
+        { "path": "web/src/components/Table.tsx", "action": "create" },
+        { "path": "web/src/components/Pager.tsx", "action": "create" },
+        { "path": "web/src/components/Notice.tsx", "action": "create" },
+        { "path": "web/src/components/Dialog.tsx", "action": "create" },
+        { "path": "web/src/styles.css", "action": "create" },
+        { "path": "web/src/api.ts", "action": "create" },
+        { "path": "web/src/format.ts", "action": "create" },
+        { "path": "web/src/components/components.test.tsx", "action": "create" },
+        { "path": "web/src/api.test.ts", "action": "create" }
+      ],
+      "dependencies": [1],
+      "covers": ["FR-1", "FR-16"],
+      "sections": ["Look and components", "Accessibility", "General rules", "Errors", "Tools API"],
+      "read": ["tsconfig.json"],
+      "shared": []
+    },
+    {
+      "number": 5,
+      "title": "Tools API",
+      "task": "Write every endpoint of section 5.3. server/src/repos/tools-repo.ts has the search with its filters and the availability of section 4.3 in SQL, one tool with its loan and queue length, insert, update, the condition, retire and restore. server/src/routes/tools.ts reads the input with strict Zod schemas, hides the borrower and the condition note from anyone who isn't a volunteer, and gives TAG_TAKEN and TOOL_IN_USE. Until step 6 adds sessions, server/src/routes/auth.ts has currentMember, requireSignIn and requireRole, reading a session from the cookie's hash in the sessions table. Register the router in server/src/app.ts. Moving the queue when a broken tool is mended comes in step 8: leave a clear place for it. Test the acceptance criteria of FR-1 to FR-4 and every error code.",
+      "files": [
+        { "path": "server/src/repos/tools-repo.ts", "action": "create" },
+        { "path": "server/src/routes/auth.ts", "action": "create" },
+        { "path": "server/src/routes/tools.ts", "action": "create" },
+        { "path": "server/test/tools.test.ts", "action": "create" },
+        { "path": "server/src/app.ts", "action": "modify" }
+      ],
+      "dependencies": [2, 3],
+      "covers": ["FR-1", "FR-2", "FR-3", "FR-4"],
+      "sections": ["Tools API", "General rules", "Availability", "Sessions and roles"],
+      "read": ["server/src/db.ts", "server/src/types.ts", "server/src/errors.ts", "server/src/domain/money.ts", "server/test/database.ts"],
+      "shared": ["API routes"]
+    },
+    {
+      "number": 6,
+      "title": "Members, sign-in and accounts API",
+      "task": "Write every endpoint of section 5.4. server/src/services/session-service.ts signs in with scrypt in constant time, counts wrong PINs and locks the card (FR-7), and ends sessions. server/src/repos/members-repo.ts finds members by card, phone digits and part of a name, inserts with the next card number, and updates. server/src/repos/account-repo.ts adds entries and gives the balance and the entries with who made them. server/src/routes/members.ts keeps role and status changes to a coordinator, refuses to close a member with open loans or fees, and ends the sessions of a paused or closed member. Move the session lookup of server/src/routes/auth.ts into the service. Register both routers in server/src/app.ts. Test the acceptance criteria of FR-5, FR-6, FR-7 and FR-13, and that no answer has a PIN or its hash.",
+      "files": [
+        { "path": "server/src/services/session-service.ts", "action": "create" },
+        { "path": "server/src/repos/members-repo.ts", "action": "create" },
+        { "path": "server/src/repos/account-repo.ts", "action": "create" },
+        { "path": "server/src/routes/session.ts", "action": "create" },
+        { "path": "server/src/routes/members.ts", "action": "create" },
+        { "path": "server/test/session.test.ts", "action": "create" },
+        { "path": "server/test/members.test.ts", "action": "create" },
+        { "path": "server/src/routes/auth.ts", "action": "modify" },
+        { "path": "server/src/app.ts", "action": "modify" }
+      ],
+      "dependencies": [5],
+      "covers": ["FR-5", "FR-6", "FR-7", "FR-13"],
+      "sections": ["Members API", "General rules", "Sessions and roles", "Input and output"],
+      "read": ["server/src/db.ts", "server/src/types.ts", "server/src/errors.ts", "server/src/domain/money.ts", "server/test/database.ts"],
+      "shared": ["API routes"]
+    },
+    {
+      "number": 7,
+      "title": "Catalogue and account pages",
+      "task": "Write the pages of section 7.2. CatalogPage keeps the search, the filters and the page in the address, waits 300 ms while someone types, and has the loading, empty and error states. ToolPage shows one tool with Reserve for a member, and Edit and Retire for a coordinator, both in a Dialog. SignInPage shows a locked card with the time left. MyPage shows loans with Renew, reservations with Cancel and the balance. web/src/session.tsx holds who is signed in. Add the routes and the menu for each role in web/src/App.tsx, and the functions these pages need for loans, reservations and me in web/src/api.ts. Test the filters in the address, the states of the catalogue, and reserving a tool.",
+      "files": [
+        { "path": "web/src/session.tsx", "action": "create" },
+        { "path": "web/src/pages/CatalogPage.tsx", "action": "create" },
+        { "path": "web/src/pages/ToolPage.tsx", "action": "create" },
+        { "path": "web/src/pages/SignInPage.tsx", "action": "create" },
+        { "path": "web/src/pages/MyPage.tsx", "action": "create" },
+        { "path": "web/src/pages/catalog.test.tsx", "action": "create" },
+        { "path": "web/src/App.tsx", "action": "modify" },
+        { "path": "web/src/api.ts", "action": "modify" },
+        { "path": "web/src/styles.css", "action": "modify" }
+      ],
+      "dependencies": [4],
+      "covers": ["FR-1", "FR-2", "FR-3", "FR-7", "FR-10", "FR-11"],
+      "sections": ["Catalogue pages", "Accessibility", "Tools API", "Loans API", "Reservations API"],
+      "read": ["web/src/format.ts", "web/src/components/Field.tsx", "web/src/components/Dialog.tsx"],
+      "shared": ["web routes"]
+    },
+    {
+      "number": 8,
+      "title": "Loans, returns, renewals and reservations API",
+      "task": "Write every endpoint of sections 5.5 and 5.6 and join them to what is already there. server/src/services/loan-service.ts lends, returns, undoes a return and renews, each in one transaction that first locks the tool's row (section 6.4). server/src/services/reservation-service.ts reserves and cancels. server/src/services/queue-service.ts has placeNext, the only code that moves a queue. server/src/repos/loans-repo.ts and server/src/repos/reservations-repo.ts hold the SQL, with the facts that checkLoan, checkRenewal and checkReservation need read in one query each. A return adds the late fee through the account repository, and undoing it adds a reversal. Change server/src/routes/tools.ts and server/src/repos/tools-repo.ts so that mending a broken tool calls placeNext and GET /api/tools/:tag/queue works. Change server/src/routes/members.ts and server/src/repos/members-repo.ts so that a member and /api/me have their loans and reservations, and server/src/domain/loan-rules.ts if a rule needs a fact it doesn't have. Add the reasons to server/src/errors.ts and what is missing to server/src/types.ts. Register the routers in server/src/app.ts. Test every acceptance criterion of FR-8 to FR-12, every refusal reason through the API, the two races of section 9, and that an undone return leaves the queue and the account as they were.",
+      "files": [
+        { "path": "server/src/repos/loans-repo.ts", "action": "create" },
+        { "path": "server/src/repos/reservations-repo.ts", "action": "create" },
+        { "path": "server/src/services/queue-service.ts", "action": "create" },
+        { "path": "server/src/services/loan-service.ts", "action": "create" },
+        { "path": "server/src/services/reservation-service.ts", "action": "create" },
+        { "path": "server/src/routes/loans.ts", "action": "create" },
+        { "path": "server/src/routes/reservations.ts", "action": "create" },
+        { "path": "server/test/loans.test.ts", "action": "create" },
+        { "path": "server/test/returns.test.ts", "action": "create" },
+        { "path": "server/test/reservations.test.ts", "action": "create" },
+        { "path": "server/src/app.ts", "action": "modify" },
+        { "path": "server/src/errors.ts", "action": "modify" },
+        { "path": "server/src/types.ts", "action": "modify" },
+        { "path": "server/src/domain/loan-rules.ts", "action": "modify" },
+        { "path": "server/src/repos/tools-repo.ts", "action": "modify" },
+        { "path": "server/src/repos/members-repo.ts", "action": "modify" },
+        { "path": "server/src/routes/tools.ts", "action": "modify" },
+        { "path": "server/src/routes/members.ts", "action": "modify" }
+      ],
+      "dependencies": [3, 6],
+      "covers": ["FR-4", "FR-8", "FR-9", "FR-10", "FR-11", "FR-12", "FR-13"],
+      "sections": ["Loans API", "Reservations API", "Errors", "Loan rules", "Late fees", "Queue and holds", "Testing Strategy"],
+      "read": ["server/src/db.ts", "server/src/repos/account-repo.ts", "server/src/routes/auth.ts", "server/src/domain/open-days.ts", "server/src/domain/fee-rules.ts", "server/test/database.ts"],
+      "shared": ["API routes"]
+    },
+    {
+      "number": 9,
+      "title": "Desk pages",
+      "task": "Write the pages of section 7.3. DeskPage has the one input of FR-16: a card number selects the member, a tag lends or takes back, and the focus always returns to the input. web/src/pages/desk-actions.ts keeps the last 10 actions with their undo and turns every refusal reason into the words of section 7.3. Results are announced in one live region and refusals as an alert. DeskMemberPage shows a member with loans, reservations and account, with payment, edit and waive in a Dialog. NoticesPage lists the notices to send. Add the routes in web/src/App.tsx for volunteers only, and the functions for members, loans, payments and notices in web/src/api.ts. Test every acceptance criterion of FR-16, a refusal with two reasons, and an undo that has expired.",
+      "files": [
+        { "path": "web/src/pages/desk-actions.ts", "action": "create" },
+        { "path": "web/src/pages/DeskPage.tsx", "action": "create" },
+        { "path": "web/src/pages/DeskMemberPage.tsx", "action": "create" },
+        { "path": "web/src/pages/NoticesPage.tsx", "action": "create" },
+        { "path": "web/src/pages/desk.test.tsx", "action": "create" },
+        { "path": "web/src/App.tsx", "action": "modify" },
+        { "path": "web/src/api.ts", "action": "modify" },
+        { "path": "web/src/styles.css", "action": "modify" }
+      ],
+      "dependencies": [7],
+      "covers": ["FR-6", "FR-8", "FR-9", "FR-13", "FR-14", "FR-16"],
+      "sections": ["Desk pages", "Accessibility", "Members API", "Loans API", "Notices API"],
+      "read": ["web/src/session.tsx", "web/src/format.ts", "web/src/components/Field.tsx", "web/src/components/Dialog.tsx", "web/src/components/Table.tsx"],
+      "shared": ["web routes"]
+    },
+    {
+      "number": 10,
+      "title": "Daily job and notices API",
+      "task": "Write the second migration with the notices table of section 4.2. server/src/jobs/daily-job.ts has runDailyJob with the three parts of section 6.5 in order, the advisory lock, and a failure of one item that doesn't stop the rest, and startDailyTimer, which checks each minute whether today's run is due in Europe/London. server/src/repos/notices-repo.ts finds the late loans with the levels they were given and writes and lists notices. server/src/routes/notices.ts has the endpoints of section 5.7. Expiring holds uses placeNext. Add what the job needs to server/src/repos/loans-repo.ts and server/src/repos/reservations-repo.ts, start the timer in server/src/main.ts when the setting is on, and register the router in server/src/app.ts. Test the acceptance criteria of FR-12 and FR-14, a second run on the same day, two runs at once, and a loan that fails.",
+      "files": [
+        { "path": "server/migrations/002_notices.sql", "action": "create" },
+        { "path": "server/src/jobs/daily-job.ts", "action": "create" },
+        { "path": "server/src/repos/notices-repo.ts", "action": "create" },
+        { "path": "server/src/routes/notices.ts", "action": "create" },
+        { "path": "server/test/daily-job.test.ts", "action": "create" },
+        { "path": "server/test/notices.test.ts", "action": "create" },
+        { "path": "server/src/main.ts", "action": "modify" },
+        { "path": "server/src/app.ts", "action": "modify" },
+        { "path": "server/src/repos/loans-repo.ts", "action": "modify" },
+        { "path": "server/src/repos/reservations-repo.ts", "action": "modify" }
+      ],
+      "dependencies": [8],
+      "covers": ["FR-12", "FR-14"],
+      "sections": ["Notices table", "Notices API", "Queue and holds", "Daily job", "Settings"],
+      "read": ["server/src/db.ts", "server/src/config.ts", "server/src/services/queue-service.ts", "server/src/domain/fee-rules.ts", "server/test/database.ts"],
+      "shared": ["API routes", "migrations"]
+    },
+    {
+      "number": 11,
+      "title": "Reports API and CSV",
+      "task": "Write the three reports of section 5.8. server/src/repos/reports-repo.ts has one query for each: the late loans with their fee so far, the loans per tool with days on loan, and the months with zeros for a month that has nothing. server/src/csv.ts writes CSV with the byte-order mark, the quoting and the apostrophe rule. server/src/routes/reports.ts checks the range (at most 366 days, from not after to), keeps the reports to coordinators, and picks JSON or CSV by the query or the Accept header. The fee so far uses the rule of section 6.3, not SQL. Register the router in server/src/app.ts. Test the acceptance criteria of FR-15, the order of each report, and the CSV rules with a comma, a quote, a line break, a formula and a negative number.",
+      "files": [
+        { "path": "server/src/csv.ts", "action": "create" },
+        { "path": "server/src/repos/reports-repo.ts", "action": "create" },
+        { "path": "server/src/routes/reports.ts", "action": "create" },
+        { "path": "server/test/csv.test.ts", "action": "create" },
+        { "path": "server/test/reports.test.ts", "action": "create" },
+        { "path": "server/src/app.ts", "action": "modify" }
+      ],
+      "dependencies": [10],
+      "covers": ["FR-15"],
+      "sections": ["Reports API", "Late fees", "General rules"],
+      "read": ["server/src/db.ts", "server/src/types.ts", "server/src/routes/auth.ts", "server/src/domain/fee-rules.ts", "server/src/domain/money.ts", "server/test/database.ts"],
+      "shared": ["API routes"]
+    },
+    {
+      "number": 12,
+      "title": "Reports page and running notes",
+      "task": "Write the page of section 7.4: a tab for each report, two date inputs with the last 30 days by default, totals in the fees report, and Download CSV as a plain link. Add the route in web/src/App.tsx for coordinators only and the report functions in web/src/api.ts. Go through web/src/styles.css so that the tables scroll sideways with their first column in view and every page works at 360 px. Serve web/dist from server/src/app.ts, with the web app's page for any address that isn't under /api. Write docs/running.md: the settings, how to migrate, start, test and back up. Test the tabs with the keyboard, a wrong range, and the CSV link.",
+      "files": [
+        { "path": "web/src/pages/ReportsPage.tsx", "action": "create" },
+        { "path": "web/src/pages/reports.test.tsx", "action": "create" },
+        { "path": "docs/running.md", "action": "create" },
+        { "path": "web/src/App.tsx", "action": "modify" },
+        { "path": "web/src/api.ts", "action": "modify" },
+        { "path": "web/src/styles.css", "action": "modify" },
+        { "path": "server/src/app.ts", "action": "modify" }
+      ],
+      "dependencies": [9, 11],
+      "covers": ["FR-15"],
+      "sections": ["Reports page", "Accessibility", "Reports API", "Settings", "Deployment & Infrastructure"],
+      "read": ["package.json", "web/src/format.ts", "web/src/components/Table.tsx", "server/src/config.ts"],
+      "shared": ["API routes", "web routes"]
+    }
+  ]
+}
