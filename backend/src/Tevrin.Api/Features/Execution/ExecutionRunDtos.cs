@@ -3,6 +3,7 @@ using Tevrin.Api.Features.Projects;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Entities;
 
 namespace Tevrin.Api.Features.Execution;
@@ -33,6 +34,15 @@ public sealed record ExecutionStepSummaryDto(
 {
     /// <summary>FR-632: how often the current attempt was continued in a new conversation after it reached a limit.</summary>
     public int Continuations { get; init; }
+
+    /// <summary>FR-638: the tokens of all the step's agent runs, with the cached share of the input.</summary>
+    public AgentRunUsageDto Usage { get; init; } = AgentRunUsageDto.Of(0, null, null, 0, null);
+
+    /// <summary>FR-638: the tool calls of all the step's agent runs (calls refused because a limit was reached don't count).</summary>
+    public int ToolCallCount { get; init; }
+
+    /// <summary>FR-638: why the step hasn't started; <c>null</c> when it has, starts next, or its plan isn't being executed.</summary>
+    public StepWaitDto? Waits { get; init; }
 }
 
 /// <summary>
@@ -76,6 +86,9 @@ public sealed record StepAttemptRunDto(
 
     /// <summary>FR-631: the tool calls the run made (calls refused because a limit was reached don't count).</summary>
     public int ToolCallCount { get; init; }
+
+    /// <summary>FR-638: the run's tokens with the cached share of the input.</summary>
+    public AgentRunUsageDto Usage { get; init; } = AgentRunUsageDto.Of(0, null, null, 0, null);
 }
 
 /// <summary>

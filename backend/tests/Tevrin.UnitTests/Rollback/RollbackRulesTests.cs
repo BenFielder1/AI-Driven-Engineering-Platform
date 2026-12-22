@@ -93,6 +93,18 @@ public class RollbackRulesTests
     }
 
     [Fact]
+    public void FR637_Rollback_also_requeues_a_pending_step_that_a_failed_join_left()
+    {
+        var plan4 = new ArtifactRef(Guid.NewGuid(), SdlcArtifacts.ImplementationPlan, ArtifactStatus.Locked, 4);
+        var untouched = new StepRef(Guid.NewGuid(), plan4.Id, StepStatus.Pending);
+        var didNotFit = new StepRef(Guid.NewGuid(), plan4.Id, StepStatus.Pending, JoinFailures: 1);
+
+        var plan = Plan(Request(artifacts: [plan4], steps: [untouched, didNotFit])).Value;
+
+        Assert.Equal([didNotFit.Id], plan.RequeuedStepIds);
+    }
+
+    [Fact]
     public void FR44_Rollback_into_a_release_is_invalid_target_version()
     {
         RecordedTransition[] history = [.. History, new(7, Phase.Release, T0.AddMinutes(9)), new(8, Phase.Release, T0.AddMinutes(10))];

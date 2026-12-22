@@ -212,6 +212,13 @@ public sealed class ArtifactReader(TevrinDbContext db, ArtifactIntegrityGuard in
                 warnings = [.. warnings, vercel];
             }
         }
+
+        // FR-635: only while a generated plan waits for approval, so plans of older versions don't get it.
+        if (artifact is { Status: ArtifactStatus.Draft, CreatedByUserId: null } && PlanStepFields.OneAtATimeWarning(plan.Value) is { } oneAtATime)
+        {
+            warnings = [.. warnings, oneAtATime];
+        }
+
         return [.. warnings.Select(w => new ArtifactWarningDto(w.Code, w.Message, w.Details))];
     }
 

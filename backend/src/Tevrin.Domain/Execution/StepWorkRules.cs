@@ -9,12 +9,12 @@ public static class StepWorkRules
 {
     /// <summary>
     /// Whether the conversations start again: the run was stored by an earlier delivery of the job (<paramref name="reused"/>)
-    /// and the checkout has no change although an edit of the attempt so far succeeded (<paramref name="editsRecorded"/>), so
-    /// those edits are gone. A stored answer of whole files (<paramref name="wholeFiles"/>) is written into the checkout again,
-    /// so it loses nothing.
+    /// and an edit of the attempt so far succeeded (<paramref name="editsRecorded"/>), but the checkout has no change, or its
+    /// checkpoint wasn't saved after the run ended (<paramref name="savedAtEnd"/> is false), so all or some of those edits are
+    /// gone. A stored answer of whole files (<paramref name="wholeFiles"/>) is written into the checkout again, so it loses nothing.
     /// </summary>
-    public static bool MustRedo(bool reused, bool wholeFiles, bool hasChanges, bool editsRecorded) =>
-        reused && !wholeFiles && !hasChanges && editsRecorded;
+    public static bool MustRedo(bool reused, bool wholeFiles, bool hasChanges, bool savedAtEnd, bool editsRecorded) =>
+        reused && !wholeFiles && editsRecorded && (!hasChanges || !savedAtEnd);
 
     /// <summary>
     /// Whether the branch already had the step's work: nothing changed, the agent finished, and at least one of its edits

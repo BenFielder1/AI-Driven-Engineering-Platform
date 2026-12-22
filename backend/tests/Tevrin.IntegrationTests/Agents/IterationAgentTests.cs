@@ -174,8 +174,8 @@ public sealed class IterationAgentTests(TevrinApiFactory factory)
 
         var dto = await ProjectApi.ReadAsync<ArtifactDto>(await fixture.Viewer.Client.GetAsync(new Uri($"/api/projects/{id}/artifacts/implementation_plan/latest", UriKind.Relative), Ct));
 
-        var warning = Assert.Single(dto.Warnings);
-        Assert.Equal(ErrorCodes.UncoveredRequirements, warning.Code);
+        Assert.Equal([ErrorCodes.UncoveredRequirements, PlanStepFields.OneAtATimeCode], dto.Warnings.Select(w => w.Code)); // FR-635: no step has the new fields
+        var warning = dto.Warnings[0];
         Assert.Equal(["FR-3"], warning.Ids);
         var spec2 = await ProjectApi.ReadAsync<ArtifactDto>(await fixture.Viewer.Client.GetAsync(new Uri($"/api/projects/{id}/artifacts/technical_specification/latest", UriKind.Relative), Ct));
         Assert.Empty(spec2.Warnings);

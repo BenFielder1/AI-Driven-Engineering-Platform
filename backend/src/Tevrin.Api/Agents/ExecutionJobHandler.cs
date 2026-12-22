@@ -15,9 +15,7 @@ using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Agents;
 using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Gates;
-using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Engine.Runtime.Jobs;
-using Tevrin.Engine.Runtime.Persistence;
 using Tevrin.Infrastructure.Git;
 using Tevrin.Infrastructure.Persistence;
 using Tevrin.Infrastructure.Persistence.Conversion;
@@ -36,7 +34,8 @@ public interface IExecutionCompletionHook
 }
 
 /// <summary>
-/// The <c>execution</c> job (FR-31–FR-37, §4.9): one step attempt of the current plan. Its queueing, continuation
+/// The <c>execution</c> job (FR-31–FR-37, §4.9): one step attempt of the current plan, of the step it names or else the next
+/// one; FR-636: with parallel steps the job that names none only starts the others. Its queueing, continuation
 /// (<see cref="ExecutionContinuationHook"/>) and end hook are unchanged; the attempt itself is the <c>execution</c> stage's
 /// handler <see cref="SdlcExecutionStageHandler"/> (FR-319, D-0.7.0-43), run through the engine when the run's definition
 /// declares it, else directly (<see cref="SdlcStageHandlerJob"/>).
@@ -105,6 +104,10 @@ public sealed partial class SdlcExecutionStageHandler(
     IStepCheckouts checkouts,
     StepPackLoader packs,
     StepEditsCleaner stepEdits,
+    StepScheduler scheduler,
+    StepRunRegistry stepRuns,
+    StepJoinTurns joinQueue,
+    LiveTokenUse liveTokens,
     IOptions<AgentLimitsOptions> limitOptions,
     LifecycleWriter writer,
     IExecutionCompletionHook completion,
@@ -119,6 +122,12 @@ public sealed partial class SdlcExecutionStageHandler(
     public override async Task RunJobAsync(JobExecution job, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
+        if (job is { StepId: { } stepId, ProjectId: { } stepProjectId })
+        {
+            await RunStepJobAsync(job, stepProjectId, stepId, cancellationToken);
+            return;
+        }
+
         var payload = Payload(job);
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == payload.ProjectId, cancellationToken);
         if (project is null || (await db.ReadStateAsync(project.Id, cancellationToken))?.Phase != Phase.Execution)
@@ -133,6 +142,13 @@ public sealed partial class SdlcExecutionStageHandler(
             return;
         }
 
+        // FR-636: with parallel steps this job only starts them. It does step work itself one at a time, never beside a step job.
+        if (await scheduler.ScheduleAsync(project.Id, job.Id, continueOne: false, cancellationToken) != StepDispatchMode.OneAtATime)
+        {
+            LogSkipped(logger, "the steps have jobs of their own");
+            return;
+        }
+
         var steps = await ExecutionQueries.CurrentStepsAsync(db, planId, track: true, cancellationToken);
         var step = steps.FirstOrDefault(s => s.Status == StepStatus.InProgress);
         var resuming = step is not null;
@@ -143,6 +159,13 @@ public sealed partial class SdlcExecutionStageHandler(
             return;
         }
 
+        await RunStepAsync(job, project, planId, step, steps, resuming, cancellationToken);
+    }
+
+    /// <summary>One attempt of <paramref name="step"/>, or the rest of one that was interrupted (<paramref name="resuming"/>).</summary>
+    private async Task RunStepAsync(
+        JobExecution job, Project project, Guid planId, ExecutionStep step, List<ExecutionStep> steps, bool resuming, CancellationToken cancellationToken)
+    {
         using var scope = logger.BeginScope(new Dictionary<string, object?> { ["StepId"] = step.Id, ["StepNumber"] = step.StepNumber });
 
         // Prepare the working copy and look for the step's commit before the step is marked in progress: a preparation
@@ -161,7 +184,7 @@ public sealed partial class SdlcExecutionStageHandler(
         var newAttempt = false;
         if (!resuming)
         {
-            if (await BeginAttemptAsync(project, step, cancellationToken) is not { } begun)
+            if (await (job.StepId is null ? BeginAttemptAsync(job, project, step, cancellationToken) : BeginStepJobAsync(job, project, step, version, cancellationToken)) is not { } begun)
             {
                 return;
             }
@@ -278,7 +301,7 @@ public sealed partial class SdlcExecutionStageHandler(
     /// Starts a new attempt of <paramref name="step"/> (<c>STEP_STARTED</c>): whether it is a new one, <c>false</c> when it goes on from an interrupted one's edits; <c>null</c> if it can't start. FR-632, FR-633:
     /// an attempt that starts clean forgets the earlier edits here; one stopped by the token budget goes on as the same attempt.
     /// </summary>
-    private async Task<bool?> BeginAttemptAsync(Project project, ExecutionStep step, CancellationToken cancellationToken)
+    private async Task<bool?> BeginAttemptAsync(JobExecution job, Project project, ExecutionStep step, CancellationToken cancellationToken)
     {
         var begun = StepRules.BeginAttempt(step.Status, step.Attempt);
         if (begun.IsFailure)
@@ -286,7 +309,7 @@ public sealed partial class SdlcExecutionStageHandler(
             return null;
         }
 
-        var (interrupted, budgetStop) = await InterruptionAsync(step, cancellationToken);
+        var (interrupted, budgetStop) = await InterruptionAsync(job, step, cancellationToken);
         if (StepRules.StartPoint(begun.Value with { NewAttempt = !interrupted }, step.CheckpointRef is not null) == StepStartPoint.Clean)
         {
             step.CheckpointRef = null;
@@ -328,10 +351,42 @@ public sealed partial class SdlcExecutionStageHandler(
         // FR-34: push after the commit (GitHub). A failed push doesn't undo the step: the commit is on the project branch,
         // the next step's push or the pull request job pushes it again, and GIT_PUSH_FAILED tells the users why.
         var published = await working.Provider.PublishBranchAsync(working.Connection, working.Branch, working.Token, cancellationToken);
+        var allDone = await ProjectExecutionLock.RunAsync(
+            db, projectId, () => SaveCompletedAsync(projectId, planId, step, steps.Count, commit, warnings, working, published, agentRunId, cancellationToken), cancellationToken);
+        if (allDone is null)
+        {
+            return;
+        }
+
+        if (allDone.Value)
+        {
+            LogExecutionCompleted(logger, steps.Count);
+        }
+
+        LogStepCompleted(logger, step.StepNumber, commit.Sha, warnings.Count);
+        await stepEdits.DropAsync(projectId, step.Id); // FR-632: the change is on the branch
+    }
+
+    /// <summary>
+    /// Saves the completed step under the project's lock: of steps that finish together (FR-637), the last one to get here sees
+    /// that all are done. Whether they are, or <c>null</c> when the step was completed already.
+    /// </summary>
+    private async Task<bool?> SaveCompletedAsync(
+        Guid projectId,
+        Guid planId,
+        ExecutionStep step,
+        int stepCount,
+        StepCommitResult commit,
+        List<GuardianViolation> warnings,
+        PreparedWorkingCopy working,
+        GitOutcome published,
+        Guid? agentRunId,
+        CancellationToken cancellationToken)
+    {
         var completed = StepRules.Complete(step.Status);
         if (completed.IsFailure || !completed.Value.Changed)
         {
-            return;
+            return null;
         }
 
         var now = time.GetUtcNow();
@@ -352,6 +407,7 @@ public sealed partial class SdlcExecutionStageHandler(
         step.FileManifest = CodeGeneration.Manifest(commit.ToProducedFiles(), step.DeclaredFiles);
         step.CheckpointRef = null;
         step.HandOff = null;
+        step.JoinFailures = 0;
         step.Violations = warnings.Count == 0 ? null : warnings;
         step.CompletedAt = now;
         await StepAttemptRecorder.RecordAsync(db, step, StepAttemptOutcome.Accepted, agentRunId, [], warnings, step.FileManifest, now, cancellationToken);
@@ -372,25 +428,35 @@ public sealed partial class SdlcExecutionStageHandler(
             SystemActor.Name,
             now);
 
-        if (ExecutionRules.AllCompleted([.. steps.Select(s => s.Status)]))
+        var others = await db.ExecutionSteps.AsNoTracking()
+            .Where(s => s.PlanArtifactId == planId && s.Status != StepStatus.Invalidated && s.Id != step.Id)
+            .Select(s => s.Status)
+            .ToListAsync(cancellationToken);
+        var allDone = ExecutionRules.AllCompleted([.. others, step.Status]);
+        if (allDone)
         {
             db.AddEvent(
                 EventTypes.ExecutionCompleted,
                 projectId,
-                new { planArtifactId = planId, stepCount = steps.Count, branch = working.Branch, commitSha = commit.Sha },
+                new { planArtifactId = planId, stepCount, branch = working.Branch, commitSha = commit.Sha },
                 SystemActor.Name,
                 now);
             var project = await db.Projects.FirstAsync(p => p.Id == projectId, cancellationToken);
             await completion.OnExecutionCompletedAsync(db, project, planId, now, cancellationToken);
-            LogExecutionCompleted(logger, steps.Count);
         }
 
         await SaveStepAsync(cancellationToken);
-        LogStepCompleted(logger, step.StepNumber, commit.Sha, warnings.Count);
-        await stepEdits.DropAsync(projectId, step.Id); // FR-632: the change is on the branch
+        return allDone;
     }
 
     private async Task RejectAsync(Guid projectId, ExecutionStep step, GuardianResult result, Guid agentRunId, CancellationToken cancellationToken)
+    {
+        // Under the lock: of two steps blocked at once (FR-636), one raises the escalation gate.
+        var status = await ProjectExecutionLock.RunAsync(db, projectId, () => SaveRejectedAsync(projectId, step, result, agentRunId, cancellationToken), cancellationToken);
+        LogStepRejected(logger, step.StepNumber, step.Attempt, status, result.Errors.Count());
+    }
+
+    private async Task<StepStatus> SaveRejectedAsync(Guid projectId, ExecutionStep step, GuardianResult result, Guid agentRunId, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var outcome = StepRules.OnRejected(step.Attempt);
@@ -440,7 +506,7 @@ public sealed partial class SdlcExecutionStageHandler(
         }
 
         await SaveStepAsync(cancellationToken);
-        LogStepRejected(logger, step.StepNumber, step.Attempt, outcome.NewStatus, result.Errors.Count());
+        return outcome.NewStatus;
     }
 
     /// <summary>A concurrent change (rollback, cascade, a pause racing the project row) retries the job, which re-reads.</summary>
@@ -515,123 +581,4 @@ public sealed partial class SdlcExecutionStageHandler(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Execution completed: all {StepCount} steps of the current plan are completed")]
     private static partial void LogExecutionCompleted(ILogger logger, int stepCount);
-}
-
-/// <summary>
-/// §4.9: when an execution job succeeds, queue the next one in the same transaction — unless the project left execution,
-/// is paused (FR-37) or has nothing runnable (all completed, or a step is blocked).
-/// </summary>
-public sealed class ExecutionContinuationHook(JobEnqueuer jobs) : IJobSucceededHook
-{
-    public async Task OnJobSucceededAsync(IEngineDbContext engineDb, JobExecution job, CancellationToken cancellationToken)
-    {
-        var db = engineDb.AsTevrin();
-        ArgumentNullException.ThrowIfNull(db);
-        ArgumentNullException.ThrowIfNull(job);
-        if (job.Type != SdlcJobTypes.Execution || job.ProjectId is not { } projectId)
-        {
-            return;
-        }
-
-        var project = await db.Projects.AsNoTracking()
-            .Where(p => p.Id == projectId)
-            .Select(p => new { p.ExecutionPaused })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (project is null || (await db.ReadStateAsync(projectId, cancellationToken))?.Phase != Phase.Execution
-            || await ExecutionQueries.CurrentPlanIdAsync(db, projectId, cancellationToken) is not { } planId)
-        {
-            return;
-        }
-
-        var steps = await ExecutionQueries.CurrentStepsAsync(db, planId, track: false, cancellationToken);
-        if (ExecutionRules.ShouldContinue([.. steps.Select(ExecutionQueries.ToState)], project.ExecutionPaused))
-        {
-            await jobs.EnqueueAsync(SdlcJobTypes.Execution, new ExecutionJobPayload(projectId, ExecutionJobPayload.Continue), projectId, cancellationToken);
-        }
-    }
-}
-
-/// <summary>
-/// An execution job that ends without succeeding (dead-lettered by the handler or the lease reaper, or failed permanently)
-/// must not leave its step <c>in_progress</c>: that would stop execution and refuse every rollback (<c>ROLLBACK_BLOCKED</c>)
-/// forever. The step's attempt is over, so it becomes <c>rejected</c> with its attempt count kept
-/// (<see cref="StepRules.AbandonAttempt"/>) and a <c>STEP_REJECTED</c> event (<c>interrupted: true</c>); starting execution
-/// again retries it. Nothing changes while another execution job of the project is still running (§4.9: one at a time).
-/// </summary>
-public sealed partial class ExecutionJobEndedHook(TimeProvider time, ILogger<ExecutionJobEndedHook> logger) : IJobEndedHook
-{
-    public async Task OnJobEndedAsync(IEngineDbContext engineDb, JobEnded job, CancellationToken cancellationToken)
-    {
-        var db = engineDb.AsTevrin();
-        ArgumentNullException.ThrowIfNull(db);
-        ArgumentNullException.ThrowIfNull(job);
-        if (job.JobType != SdlcJobTypes.Execution || job.ProjectId is not { } projectId)
-        {
-            return;
-        }
-
-        var otherRunning = await db.Jobs.AsNoTracking().AnyAsync(
-            j => j.ProjectId == projectId && j.Type == SdlcJobTypes.Execution && j.Status == JobStatus.Running && j.Id != job.JobId,
-            cancellationToken);
-        if (otherRunning)
-        {
-            return;
-        }
-
-        var steps = await db.ExecutionSteps
-            .Where(s => s.ProjectId == projectId && s.Status == StepStatus.InProgress)
-            .ToListAsync(cancellationToken);
-        var now = time.GetUtcNow();
-        foreach (var step in steps)
-        {
-            var change = StepRules.AbandonAttempt(step.Status);
-            if (!change.Changed)
-            {
-                continue;
-            }
-
-            step.Status = change.NewStatus;
-
-            // D-V2-14: the interrupted attempt is recorded as an error (with its run, when the provider was called).
-            var runId = await StepAttemptRecorder.AttemptRunIdAsync(db, job.JobId, step, cancellationToken);
-            await StepAttemptRecorder.RecordAsync(db, step, StepAttemptOutcome.Error, runId, [], [], [], now, cancellationToken, keepExisting: true);
-            db.AddEvent(
-                EventTypes.StepRejected,
-                projectId,
-                new
-                {
-                    stepId = step.Id,
-                    stepNumber = step.StepNumber,
-                    attempt = step.Attempt,
-                    retry = true,
-                    interrupted = true,
-                    deadLettered = job.DeadLettered,
-                    codes = Array.Empty<string>(),
-                    errorCount = 0,
-                    warningCount = 0,
-                },
-                SystemActor.Name,
-                now);
-            LogAbandoned(logger, step.StepNumber, step.Attempt, job.JobId);
-        }
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Step {StepNumber} attempt {Attempt} was abandoned because execution job {JobId} ended; the step is rejected and will be retried")]
-    private static partial void LogAbandoned(ILogger logger, int stepNumber, int attempt, Guid jobId);
-}
-
-public static class ExecutionJobServiceCollectionExtensions
-{
-    /// <summary>The execution runner (FR-31–FR-37): job handler, continuation and the endpoints' services (the completion hook is registered by <c>AddPullRequests</c>).</summary>
-    public static IServiceCollection AddExecution(this IServiceCollection services)
-    {
-        services.AddScoped<WorkingCopyPreparer>();
-        services.AddScoped<StepPackLoader>();
-        services.AddScoped<StepEditsCleaner>();
-        services.AddScoped<ExecutionService>();
-        services.AddScoped<ExecutionRunReader>();
-        services.AddScoped<IJobSucceededHook, ExecutionContinuationHook>();
-        services.AddScoped<IJobEndedHook, ExecutionJobEndedHook>();
-        return services;
-    }
 }

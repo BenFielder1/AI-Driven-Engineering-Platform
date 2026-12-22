@@ -99,7 +99,7 @@ public static class AgentJobs
             try
             {
                 await registration.Factory(scope.ServiceProvider)
-                    .HandleAsync(new JobExecution(job.Id, job.Type, job.Payload, job.ProjectId, attempt), Ct);
+                    .HandleAsync(new JobExecution(job.Id, job.Type, job.Payload, job.ProjectId, attempt, job.StepId), Ct);
             }
             catch (JobDeferredException ex)
             {
@@ -151,7 +151,7 @@ public static class AgentJobs
             .ExecuteUpdateAsync(s => s.SetProperty(j => j.Status, JobStatus.Succeeded).SetProperty(j => j.LastError, (string?)null).SetProperty(j => j.CompletedAt, DateTimeOffset.UtcNow), Ct);
         foreach (var hook in hookScope.ServiceProvider.GetServices<IJobSucceededHook>())
         {
-            await hook.OnJobSucceededAsync(hookDb, new JobExecution(job.Id, job.Type, job.Payload, job.ProjectId, attempt), Ct);
+            await hook.OnJobSucceededAsync(hookDb, new JobExecution(job.Id, job.Type, job.Payload, job.ProjectId, attempt, job.StepId), Ct);
         }
 
         await hookDb.SaveChangesAsync(Ct);

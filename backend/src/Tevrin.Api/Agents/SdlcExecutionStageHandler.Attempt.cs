@@ -95,12 +95,16 @@ public sealed partial class SdlcExecutionStageHandler
             var fallback = outcome.Warnings.Contains(LlmToolLoop.ToolsUnsupportedWarning)
                 ? await WriteFallbackAsync(attempt, checkout, outcome.Text, cancellationToken)
                 : null;
-            var checkpoint = await Git(() => checkouts.CheckpointAsync(project.Id, step.Id, fallback?.Written ?? conversation.Edited, cancellationToken));
+
+            // FR-632: the checkpoint names the run it completes. One left by a failed save doesn't, and then the stored run is not used.
+            var savedAtEnd = !conversation.Reused || fallback is not null || checkout.FinishedRun == outcome.RunId;
+            var checkpoint = await Git(() => checkouts.CheckpointAsync(
+                project.Id, step.Id, fallback?.Written ?? conversation.Edited, cancellationToken, savedAtEnd ? outcome.RunId : null));
             step.CheckpointRef = checkpoint is null ? null : IStepCheckouts.CheckpointRef(step.Id);
             var editsRecorded = conversation.Reused && await EditsRecordedAsync(attempt, redo, cancellationToken);
-            if (StepWorkRules.MustRedo(conversation.Reused, fallback is not null, checkpoint is not null, editsRecorded))
+            if (StepWorkRules.MustRedo(conversation.Reused, fallback is not null, checkpoint is not null, savedAtEnd, editsRecorded))
             {
-                // The edits of the stored runs are gone: the attempt starts again, with new runs and from its first conversation.
+                // Edits of the stored runs are gone: the attempt starts again, with new runs and from its first conversation.
                 redo++;
                 (step.Continuations, step.HandOff) = (0, null);
                 await SaveStepAsync(cancellationToken);
@@ -166,7 +170,7 @@ public sealed partial class SdlcExecutionStageHandler
                 FallbackInstruction = StepConversation.FallbackInstruction(step.StepNumber),
                 ResultSuffix = (used, _) => limits.LeftLine(used),
             });
-        var saver = new CheckpointSaver(db, checkouts, logger, project.Id, step, tools);
+        var saver = new CheckpointSaver(db, checkouts, logger, project.Id, step, tools, watchesStep: attempt.Job.StepId is not null);
         var runKey = StepAttemptRecorder.RunKey(step.Id, step.Attempt, step.Continuations, redo);
         var runId = AgentRunRules.RunId(attempt.Job.Id, runKey);
         var reused = await db.AgentRuns.AsNoTracking().AnyAsync(r => r.Id == runId && r.Status == AgentRunStatus.Succeeded, cancellationToken);
@@ -208,6 +212,14 @@ public sealed partial class SdlcExecutionStageHandler
         catch (JobFailedException) when (saver.Conflicted)
         {
             throw StepChanged();
+        }
+        catch (JobFailedException ex) when (ex.Transient && attempt.Job.StepId is not null && agentJob.RateLimited)
+        {
+            throw new JobFailedException(ex.Message, transient: true, ErrorCodes.RateLimited); // §4.137: no new step starts until the retry
+        }
+        finally
+        {
+            liveTokens.Remove(runId);
         }
     }
 
@@ -311,35 +323,9 @@ public sealed partial class SdlcExecutionStageHandler
     private async Task JudgeAsync(
         StepAttempt attempt, StepCheckout checkout, string? checkpoint, FallbackReply? fallback, bool finished, int liveEdits, Guid runId, CancellationToken cancellationToken)
     {
-        var (step, project, version) = (attempt.Step, attempt.Project, attempt.Version);
+        var (step, project) = (attempt.Step, attempt.Project);
         var changes = await Git(() => checkouts.ListChangesAsync(project.Id, step.Id, checkout.BaseCommit, cancellationToken)) ?? [];
-        List<ProducedFile> files = [.. changes.Select(c => new ProducedFile(c.Path, c.Content ?? string.Empty, c.Kind == StepFileChangeKind.Deleted))];
-        var previous = step.Origin == StepOrigin.BuildFix
-            ? await Git(() => workingCopies.ReadTextAtCommitAsync(project.Id, checkout.BaseCommit, [.. files.Select(f => f.Path)], MaxPreviousContentBytes, cancellationToken))
-            : null;
-        var result = fallback is { Unreadable: true }
-            ? new GuardianResult([])
-            : ExecutionGuardian.Validate(new GuardianInput(
-                step.StepNumber,
-                fallback?.StepNumber ?? step.StepNumber,
-                [.. attempt.Steps.Select(ExecutionQueries.ToState)],
-                [.. files, .. (fallback?.NotWritten ?? []).Select(f => f.File)],
-                project.MaxFilesPerStep,
-                version.ExistsOnBase,
-                version.Stack)
-            {
-                // FR-257: a build-fix step may not hide errors, compared with each file's content before the step.
-                BuildFix = previous is not null,
-                PreviousContent = previous is null ? null : path => previous.GetValueOrDefault(PathRules.Normalize(path)),
-            });
-        result = new GuardianResult(
-        [
-            .. result.Violations,
-            .. fallback?.Violations ?? [],
-            .. (fallback?.NotWritten ?? []).Select(f => f.Refusal).Where(r => !result.Errors.Any(e => e.Path == r.Path)),
-            .. changes.Where(c => c.Binary).Select(c => new GuardianViolation(
-                GuardianCheck.SingleStep, ErrorCodes.InvalidOutput, ViolationSeverity.Error, $"'{c.Path}' is not a text file.", c.Path)),
-        ]);
+        var result = await CheckAsync(attempt, changes, fallback, checkout.BaseCommit, [.. attempt.Steps.Select(ExecutionQueries.ToState)], cancellationToken);
         if (NothingLeftToDo(step, fallback, finished, changes.Count > 0, liveEdits))
         {
             await CompleteUnchangedAsync(attempt, runId, cancellationToken);
@@ -352,9 +338,15 @@ public sealed partial class SdlcExecutionStageHandler
             return;
         }
 
+        if (attempt.Job.StepId is not null)
+        {
+            await JoinInTurnAsync(attempt, checkout, checkpoint, fallback, result, runId, cancellationToken);
+            return;
+        }
+
         var coAuthor = await commitCredit.ForStepAsync(project.Id, attempt.PlanId, cancellationToken);
         await RequireUnchangedAsync(step, cancellationToken);
-        var message = CodeGeneration.CommitMessage(step.StepNumber, step.Title, files.Select(f => f.Path), step.Id, coAuthor);
+        var message = CodeGeneration.CommitMessage(step.StepNumber, step.Title, changes.Select(f => f.Path), step.Id, coAuthor);
         var joined = (await Git(() => checkouts.JoinAsync(project.Id, attempt.Working.Branch, step.Id, checkpoint, message, cancellationToken)))!;
         if (joined.Commit is not { } commit)
         {
@@ -413,9 +405,10 @@ public sealed partial class SdlcExecutionStageHandler
 
     /// <summary>
     /// How the last attempt of a rejected step ended when it was interrupted: by a stop of the token budget (the attempt goes
-    /// on, no retry is used, §4.136) or otherwise (its job ended). Both keep their edits.
+    /// on, no retry is used, §4.136) or otherwise (its job ended). Both keep their edits. FR-636: a step with a job of its own
+    /// only looks at stops of its own jobs, as another step's budget stop says nothing about it.
     /// </summary>
-    private async Task<(bool Interrupted, bool BudgetStop)> InterruptionAsync(ExecutionStep step, CancellationToken cancellationToken)
+    private async Task<(bool Interrupted, bool BudgetStop)> InterruptionAsync(JobExecution job, ExecutionStep step, CancellationToken cancellationToken)
     {
         if (step.Status != StepStatus.Rejected || step.StartedAt is not { } startedAt)
         {
@@ -427,18 +420,29 @@ public sealed partial class SdlcExecutionStageHandler
             .OrderByDescending(a => a.Attempt)
             .Select(a => (StepAttemptOutcome?)a.Outcome)
             .FirstOrDefaultAsync(cancellationToken);
-        return last != StepAttemptOutcome.Error
-            ? (false, false)
-            : (true, await db.Events.AsNoTracking().AnyAsync(
-                e => e.ProjectId == step.ProjectId && e.Type == EventTypes.BudgetExceeded && e.CreatedAt >= startedAt, cancellationToken));
+        if (last != StepAttemptOutcome.Error)
+        {
+            return (false, false);
+        }
+
+        var stops = db.Events.AsNoTracking().Where(e => e.ProjectId == step.ProjectId && e.Type == EventTypes.BudgetExceeded && e.CreatedAt >= startedAt);
+        if (job.StepId is null)
+        {
+            return (true, await stops.AnyAsync(cancellationToken));
+        }
+
+        var stepJobs = await db.Jobs.AsNoTracking().Where(j => j.StepId == step.Id).Select(j => j.Id).ToListAsync(cancellationToken);
+        var payloads = await stops.Select(e => e.Payload).ToListAsync(cancellationToken);
+        return (true, payloads.Any(p => stepJobs.Any(id => p.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase))));
     }
 
     /// <summary>
     /// FR-632: saves the edits after each turn that changed a file, for one conversation. A failed save is logged and tried
-    /// again on the next turn: the end of the conversation saves them for good.
+    /// again on the next turn: the end of the conversation saves them for good. With <paramref name="watchesStep"/> every turn
+    /// also looks whether the step was changed or stopped (§4.137), possibly on another host.
     /// </summary>
     private sealed class CheckpointSaver(
-        TevrinDbContext db, IStepCheckouts checkouts, ILogger logger, Guid projectId, ExecutionStep step, RepoToolSession tools)
+        TevrinDbContext db, IStepCheckouts checkouts, ILogger logger, Guid projectId, ExecutionStep step, RepoToolSession tools, bool watchesStep)
     {
         private int _saved;
 
@@ -450,6 +454,7 @@ public sealed partial class SdlcExecutionStageHandler
             var changes = tools.ChangeCount;
             if (changes == _saved)
             {
+                await CheckStepAsync(cancellationToken);
                 return;
             }
 
@@ -467,6 +472,7 @@ public sealed partial class SdlcExecutionStageHandler
             _saved = changes;
             if (step.CheckpointRef == reference)
             {
+                await CheckStepAsync(cancellationToken);
                 return;
             }
 
@@ -477,11 +483,24 @@ public sealed partial class SdlcExecutionStageHandler
             }
             catch (DbUpdateConcurrencyException)
             {
-                // Read again so the run can still be saved, as failed; this ends the conversation here, and its attempt.
-                Conflicted = true;
-                await db.Entry(step).ReloadAsync(cancellationToken);
-                throw new LlmProviderException(StepChangedMessage, transient: false, errorCode: ErrorCodes.Conflict);
+                await StopAsync(cancellationToken);
             }
+        }
+
+        private async Task CheckStepAsync(CancellationToken cancellationToken)
+        {
+            if (watchesStep && !await db.ExecutionSteps.AsNoTracking().AnyAsync(s => s.Id == step.Id && s.RowVersion == step.RowVersion, cancellationToken))
+            {
+                await StopAsync(cancellationToken);
+            }
+        }
+
+        /// <summary>Reads the step again so the run can still be saved, as failed; this ends the conversation here, and its attempt.</summary>
+        private async Task StopAsync(CancellationToken cancellationToken)
+        {
+            Conflicted = true;
+            await db.Entry(step).ReloadAsync(cancellationToken);
+            throw new LlmProviderException(StepChangedMessage, transient: false, errorCode: ErrorCodes.Conflict);
         }
     }
 

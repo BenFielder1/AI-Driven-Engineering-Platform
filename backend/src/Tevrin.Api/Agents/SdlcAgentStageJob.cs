@@ -126,6 +126,9 @@ public sealed partial class SdlcAgentStageJob(
     /// <summary>The message of a job refused because the project has no pipeline run.</summary>
     public const string NoRunMessage = "The project has no pipeline run for its current version, so its agents can't run.";
 
+    /// <summary>§4.137: whether the last failed call was refused by the provider's rate limit.</summary>
+    public bool RateLimited => extension.RateLimited;
+
     /// <summary>Runs <paramref name="request"/> (with its corrective re-run if needed); returns the id of the run that produced the draft.</summary>
     public async Task<Guid> RunAsync(AgentRunRequest request, ArtifactAgentSpec spec, string trigger, CancellationToken cancellationToken) =>
         (await RunCoreAsync(request, spec, trigger, cancellationToken)).Id;

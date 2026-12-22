@@ -459,17 +459,19 @@ internal sealed partial class WorkingCopies(IWorkspaceStore workspaces, IGitCli 
         return result;
     }
 
-    public async Task<string?> ReadRulesAsync(Guid projectId, CancellationToken cancellationToken)
-    {
-        foreach (var path in new[] { RulesPath, LegacyRulesPath })
+    /// <summary>Under the lock: another step's join may be rewriting the working copy (FR-637).</summary>
+    public Task<string?> ReadRulesAsync(Guid projectId, CancellationToken cancellationToken) =>
+        WithLockAsync<string?>(projectId, async () =>
         {
-            var file = await ReadOneAsync(PathFor(projectId), path, cancellationToken, allowProtected: true);
-            if (file.State == WorkingFileState.Present)
+            foreach (var path in new[] { RulesPath, LegacyRulesPath })
             {
-                return file.Content;
+                var file = await ReadOneAsync(PathFor(projectId), path, cancellationToken, allowProtected: true);
+                if (file.State == WorkingFileState.Present)
+                {
+                    return file.Content;
+                }
             }
-        }
 
-        return null;
-    }
+            return null;
+        });
 }

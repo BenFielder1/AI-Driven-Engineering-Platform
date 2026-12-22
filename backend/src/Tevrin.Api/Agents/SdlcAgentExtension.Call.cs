@@ -70,19 +70,28 @@ public sealed partial class SdlcAgentExtension
                 : prompt);
     }
 
-    /// <summary>FR-26, FR-71: the budget between tool turns, as of the call's start plus this run's tokens.</summary>
-    public override Task<string?> CheckToolTurnAsync(AgentAttempt attempt, LlmTurnTokens soFar, CancellationToken cancellationToken)
+    /// <summary>
+    /// FR-26, FR-71: the budget between tool turns, as of the call's start plus this run's tokens. FR-636: for a step that may
+    /// run beside others, as of now plus the tokens of every running step.
+    /// </summary>
+    public override async Task<string?> CheckToolTurnAsync(AgentAttempt attempt, LlmTurnTokens soFar, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(attempt);
         var run = attempt.AgentRun!;
         var runTokens = (long)run.InputTokens + run.OutputTokens + soFar.InputTokens + soFar.OutputTokens;
+        if (CallOf(attempt).Request.Job.StepId is not null)
+        {
+            var project = await data.ProjectAsync(run.ProjectId, cancellationToken);
+            _callBudget = (project?.TokenBudget, (project?.TokensUsed ?? 0) + liveTokens.Report(run.ProjectId, run.Id, runTokens));
+        }
+
         if (TokenBudget.CheckCanContinue(_callBudget.TokenBudget, _callBudget.TokensUsed, runTokens).IsSuccess)
         {
-            return Task.FromResult<string?>(null);
+            return null;
         }
 
         var used = _callBudget.TokensUsed + runTokens;
-        return Task.FromResult<string?>(TokenBudget.CheckCanStart(_callBudget.TokenBudget, used).Error?.Message ?? "The project's token budget is used up.");
+        return TokenBudget.CheckCanStart(_callBudget.TokenBudget, used).Error?.Message ?? "The project's token budget is used up.";
     }
 
     /// <summary>
@@ -95,6 +104,7 @@ public sealed partial class SdlcAgentExtension
         ArgumentNullException.ThrowIfNull(failure);
         var run = attempt.AgentRun!;
         LogAttempt(run, failure, statusCode);
+        RateLimited = statusCode == StatusCodes.Status429TooManyRequests;
         if (LlmConnectionRules.RunFailureInvalidatesKey(statusCode) && run.CredentialId is { } credentialId)
         {
             var rejected = $"The bound {run.Provider.ToWire()} connection's key was rejected (HTTP {statusCode}); its owner must replace it.";

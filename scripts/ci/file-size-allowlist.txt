@@ -5,7 +5,6 @@
 # shrank). A listed file may not grow past its count. When it drops to 600 lines or fewer, remove it from this list.
 # This list only shrinks: never add a path or raise a count (the check compares it with origin/main's copy).
 # Keep it sorted by path (LC_ALL=C sort).
-backend/src/Tevrin.Api/Agents/ExecutionJobHandler.cs 697
 backend/src/Tevrin.Api/Features/Artifacts/ArtifactService.cs 706
 backend/src/Tevrin.Api/Features/Deployments/DeploymentEndpoints.cs 828
 backend/src/Tevrin.Api/Features/Projects/ProjectCreator.cs 750

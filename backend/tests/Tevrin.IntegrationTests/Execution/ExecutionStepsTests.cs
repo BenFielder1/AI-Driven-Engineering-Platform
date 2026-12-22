@@ -20,6 +20,31 @@ public sealed class ExecutionStepsTests(TevrinApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task FR635_An_edited_plan_may_only_read_files_that_exist_also_without_a_stack()
+    {
+        using var fixture = await ProjectApi.FixtureAsync(factory);
+        var id = fixture.Project.Id;
+        await LifecycleSeed.SetProjectAsync(factory, id, Phase.Planning, 3, ApprovalMode.Advisory);
+        await LifecycleSeed.AddArtifactAsync(factory, id, SdlcArtifacts.ImplementationPlan, ArtifactStatus.Draft, content: AgentJobs.PlanMarkdown(2), projectVersionAtCreation: 3);
+        string Reading(string path) => PlanDocument.Render(SdlcArtifacts.ImplementationPlan,
+        [
+            new PlanStep(1, "One", "Create it.", [new DeclaredFile("src/one.js", FileAction.Create)], [], Covers: ["FR-1"]) { Read = [] },
+            new PlanStep(2, "Two", "Use it.", [new DeclaredFile("src/two.js", FileAction.Create)], [1], Covers: ["FR-1"]) { Read = [path] },
+        ]);
+
+        await Problems.AssertAsync(await ArtifactApi.CreateDraftAsync(fixture.Owner.Client, id, Plan, Reading("src/missing.js")), HttpStatusCode.BadRequest, ErrorCodes.InvalidPlan);
+        var saved = await ArtifactApi.ReadAsync(await ArtifactApi.CreateDraftAsync(fixture.Owner.Client, id, Plan, Reading("src/One.js")), HttpStatusCode.Created);
+
+        // The file is stored by its exact name, and the approved steps keep missing and empty fields apart.
+        Assert.Equal(["src/one.js"], PlanDocument.ReadSteps(saved.Content)[1].Read!);
+        await ArtifactApi.ReadAsync(await ArtifactApi.DecideAsync(fixture.Owner.Client, id, saved.Id, "approve"));
+        var steps = await ProjectApi.WithDbAsync(factory, db => db.ExecutionSteps.AsNoTracking().Where(s => s.ProjectId == id).OrderBy(s => s.StepNumber).ToListAsync(Ct));
+        Assert.Empty(steps[0].Reads!);
+        Assert.Equal(["src/one.js"], steps[1].Reads!);
+        Assert.All(steps, s => Assert.Null(s.Shared));
+    }
+
+    [Fact]
     public async Task FR30_An_approved_plan_with_12_steps_lists_12_pending_steps_for_that_plan_version()
     {
         using var fixture = await ProjectApi.FixtureAsync(factory);

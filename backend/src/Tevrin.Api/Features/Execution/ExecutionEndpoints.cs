@@ -58,6 +58,18 @@ public sealed record ExecutionStepDto(
 {
     /// <summary>FR-632: how often the current attempt was continued in a new conversation after it reached a limit.</summary>
     public int Continuations { get; init; }
+
+    /// <summary>FR-635: the specification headings the plan names for the step; <c>null</c> when it doesn't say.</summary>
+    public IReadOnlyList<string>? Sections { get; init; }
+
+    /// <summary>FR-635: the files the step reads but doesn't change; <c>null</c> when the plan doesn't say.</summary>
+    public IReadOnlyList<string>? Read { get; init; }
+
+    /// <summary>FR-635: the shared resources the step uses (e.g. the lockfile); <c>null</c> when the plan doesn't say.</summary>
+    public IReadOnlyList<string>? Shared { get; init; }
+
+    /// <summary>FR-638: why the step hasn't started; <c>null</c> when it has, starts next, or its plan isn't being executed.</summary>
+    public StepWaitDto? Waits { get; init; }
 }
 
 /// <summary>A file an accepted step wrote (FR-34), with the SHA-256 of its content.</summary>
@@ -71,19 +83,30 @@ public sealed record FileManifestEntryDto(string Path, FileAction Action, string
 
 /// <summary>
 /// The execution runner's state after a start/pause/resume request (FR-31, FR-37). <c>paused</c> is the project's pause flag;
-/// <c>currentStepNumber</c> is the step <c>in_progress</c>, if any; <c>counts</c> are over the current plan version's steps.
+/// <c>currentStepNumber</c> is the lowest step <c>in_progress</c>, if any (FR-638: <c>runningStepNumbers</c> has all of them); <c>counts</c> are over the current plan version's steps.
 /// </summary>
 public sealed record ExecutionStateDto(
     ExecutionRunStatus Status,
     bool Paused,
     int? CurrentStepNumber,
-    ExecutionCountsDto Counts);
+    ExecutionCountsDto Counts)
+{
+    /// <summary>FR-638: the numbers of every step in progress, lowest first.</summary>
+    public IReadOnlyList<int> RunningStepNumbers { get; init; } = [];
+}
 
 /// <summary>The plan version the steps belong to.</summary>
 public sealed record ExecutionPlanDto(Guid ArtifactId, [WireEnum(typeof(SdlcArtifacts))] string Type, int Version, ArtifactStatus Status);
 
 /// <summary>A plan version's execution steps in step order (FR-30); <c>plan</c> is <c>null</c> (and no steps) before any plan is approved.</summary>
-public sealed record ExecutionStepsDto(ExecutionPlanDto? Plan, IReadOnlyList<ExecutionStepDto> Steps);
+public sealed record ExecutionStepsDto(ExecutionPlanDto? Plan, IReadOnlyList<ExecutionStepDto> Steps)
+{
+    /// <summary>The lowest step in progress, if any.</summary>
+    public int? CurrentStepNumber { get; init; }
+
+    /// <summary>FR-638: the numbers of every step in progress, lowest first.</summary>
+    public IReadOnlyList<int> RunningStepNumbers { get; init; } = [];
+}
 
 /// <summary>FR-30–FR-34: execution of a project's plan (§6 <c>/api/projects/:id/execution</c>).</summary>
 public static class ExecutionEndpoints
@@ -141,6 +164,7 @@ public static class ExecutionEndpoints
         Guid id,
         IProjectAccess access,
         TevrinDbContext db,
+        StepScheduler scheduler,
         CancellationToken cancellationToken,
         [Range(1, int.MaxValue)] int? planVersion = null,
         [WireEnum(typeof(SdlcArtifacts))] string? planType = null,
@@ -165,7 +189,7 @@ public static class ExecutionEndpoints
             var current = currentId is { } cid ? await db.Artifacts.Sdlc().AsNoTracking().FirstAsync(a => a.Id == cid, cancellationToken) : null;
             return current is null
                 ? TypedResults.Ok(new ExecutionStepsDto(null, []))
-                : TypedResults.Ok(await StepsAsync(db, id, current, cancellationToken));
+                : TypedResults.Ok(await StepsAsync(db, scheduler, id, current, cancellationToken));
         }
 
         var type = planType is null ? SdlcArtifacts.ImplementationPlan : SdlcArtifacts.Parse(planType);
@@ -188,7 +212,7 @@ public static class ExecutionEndpoints
                 : ApiProblems.NotFound($"Version {planVersion} of the {type} was not found.");
         }
 
-        return TypedResults.Ok(await StepsAsync(db, id, plan, cancellationToken));
+        return TypedResults.Ok(await StepsAsync(db, scheduler, id, plan, cancellationToken));
     }
 
     /// <summary>FR-57: members; <see cref="ExecutionRunReader"/> reads and derives the runs.</summary>
@@ -230,7 +254,7 @@ public static class ExecutionEndpoints
             : ApiProblems.NotFound("The execution step was not found.");
     }
 
-    private static async Task<ExecutionStepsDto> StepsAsync(TevrinDbContext db, Guid id, Artifact plan, CancellationToken cancellationToken)
+    private static async Task<ExecutionStepsDto> StepsAsync(TevrinDbContext db, StepScheduler scheduler, Guid id, Artifact plan, CancellationToken cancellationToken)
     {
         var steps = await db.ExecutionSteps.AsNoTracking()
             .Where(s => s.ProjectId == id && s.PlanArtifactId == plan.Id)
@@ -241,9 +265,15 @@ public static class ExecutionEndpoints
             .Select(g => new { g.Provider, RepoUrl = g.Provider == GitProvider.GithubApp ? "https://github.com/" + g.RepoFullName : g.RepoUrl })
             .FirstOrDefaultAsync(cancellationToken);
         var attempts = await ExecutionQueries.BuildCheckAttemptsAsync(db, steps, cancellationToken);
+        var waits = await scheduler.WaitsAsync(id, plan.Id, cancellationToken);
+        List<int> running = [.. steps.Where(s => s.Status == StepStatus.InProgress).Select(s => s.StepNumber)];
         return new ExecutionStepsDto(
             new ExecutionPlanDto(plan.Id, plan.Type, plan.Version, plan.Status),
-            [.. steps.Select(s => ToDto(s, git is null ? null : ExecutionQueries.CommitUrl(git.Provider, git.RepoUrl, s.CommitSha), attempts))]);
+            [.. steps.Select(s => ToDto(s, git is null ? null : ExecutionQueries.CommitUrl(git.Provider, git.RepoUrl, s.CommitSha), attempts) with { Waits = StepWaitDto.Of(waits.GetValueOrDefault(s.Id)) })])
+        {
+            CurrentStepNumber = running.Count == 0 ? null : running[0],
+            RunningStepNumbers = running,
+        };
     }
 
     private static RouteHandlerBuilder WithExecutionControlResponses(this RouteHandlerBuilder builder, string conflicts) => builder
@@ -317,5 +347,8 @@ public static class ExecutionEndpoints
         s.BuildCheckId)
     {
         Continuations = s.Continuations,
+        Sections = s.Sections,
+        Read = s.Reads,
+        Shared = s.Shared,
     };
 }

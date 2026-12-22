@@ -193,6 +193,71 @@ public sealed class StepCheckoutTests : IDisposable
     }
 
     [Fact]
+    public async Task FR632_a_checkpoint_names_a_run_only_when_it_was_saved_after_the_run_ended()
+    {
+        var head = await RepositoryAsync();
+        var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
+        var run = Guid.CreateVersion7();
+        Write(checkout.Path, "a.txt", "first turn\n");
+        var during = await _steps.CheckpointAsync(_project, _step, ["a.txt"], Ct);
+        Assert.Null((await _steps.RestoreAsync(_project, _step, Ct))!.FinishedRun);
+
+        // The end of the run changed nothing more, but says that nothing is missing.
+        var atEnd = await _steps.CheckpointAsync(_project, _step, ["a.txt"], Ct, run);
+
+        Assert.NotEqual(during, atEnd);
+        Assert.Equal(run, (await _steps.RestoreAsync(_project, _step, Ct))!.FinishedRun);
+        Assert.Equal(atEnd, await _steps.CheckpointAsync(_project, _step, [], Ct, run));
+
+        // A later run's first turn: the checkpoint is no longer that of a finished run.
+        Write(checkout.Path, "a.txt", "next run\n");
+        await _steps.CheckpointAsync(_project, _step, ["a.txt"], Ct);
+        Assert.Null((await _steps.RestoreAsync(_project, _step, Ct))!.FinishedRun);
+    }
+
+    [Fact]
+    public async Task FR637_a_preview_shows_the_change_on_the_newest_commit_and_changes_nothing()
+    {
+        var head = await RepositoryAsync();
+        var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
+        Write(checkout.Path, "new.txt", "mine\n");
+        File.Delete(Path.Combine(checkout.Path, "gone.txt"));
+        var checkpoint = (await _steps.CheckpointAsync(_project, _step, ["new.txt", "gone.txt"], Ct))!;
+        Write(Root, "other.txt", "x\n");
+        var newest = await CommitOnBranchAsync("another step");
+
+        var preview = await _steps.PreviewJoinAsync(_project, Branch, checkpoint, Ct);
+
+        Assert.Equal(newest, preview.Head);
+        Assert.Equal(
+            [new StepFileChange("gone.txt", StepFileChangeKind.Deleted, null), new StepFileChange("new.txt", StepFileChangeKind.Added, "mine\n")],
+            preview.Changes!);
+        Assert.Equal(newest, await GitAsync(Root, "rev-parse", $"refs/heads/{Branch}"));
+        Assert.Equal(string.Empty, await GitAsync(Root, "status", "--porcelain"));
+
+        // Checked against an older commit: the branch has moved, so it isn't joined.
+        Assert.Equal(StepJoinStatus.BranchMoved, (await _steps.JoinAsync(_project, Branch, _step, checkpoint, Message(_step), Ct, head)).Status);
+        Assert.Equal(StepJoinStatus.Joined, (await _steps.JoinAsync(_project, Branch, _step, checkpoint, Message(_step), Ct, newest)).Status);
+        Assert.Empty((await _steps.PreviewJoinAsync(_project, Branch, checkpoint, Ct)).Changes!);
+    }
+
+    [Fact]
+    public async Task FR637_a_preview_of_a_change_that_does_not_fit_names_the_files()
+    {
+        var head = await RepositoryAsync();
+        var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
+        Write(checkout.Path, "a.txt", "mine\n");
+        var checkpoint = (await _steps.CheckpointAsync(_project, _step, ["a.txt"], Ct))!;
+        Write(Root, "a.txt", "theirs\n");
+        await CommitOnBranchAsync("another step");
+
+        var preview = await _steps.PreviewJoinAsync(_project, Branch, checkpoint, Ct);
+
+        Assert.Null(preview.Changes);
+        Assert.Equal(["a.txt"], preview.Conflicts);
+    }
+
+    [Fact]
     public async Task FR633_without_edits_there_is_no_checkpoint_and_a_dropped_step_starts_clean()
     {
         var head = await RepositoryAsync();

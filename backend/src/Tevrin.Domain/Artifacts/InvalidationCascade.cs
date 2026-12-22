@@ -18,7 +18,7 @@ public enum StepReset
 public sealed record ArtifactRef(Guid Id, string Type, ArtifactStatus Status, int ProjectVersionAtCreation);
 
 /// <summary>An execution step row as the cascade and rollback see it.</summary>
-public sealed record StepRef(Guid Id, Guid PlanArtifactId, StepStatus Status);
+public sealed record StepRef(Guid Id, Guid PlanArtifactId, StepStatus Status, int JoinFailures = 0);
 
 /// <summary>The effect of approving a new version of a type (§4.4).</summary>
 public sealed record InvalidationEffect(IReadOnlyList<string> InvalidatedTypes, StepReset StepReset, Phase? FallbackPhase);

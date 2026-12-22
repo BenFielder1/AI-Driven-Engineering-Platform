@@ -218,7 +218,7 @@ public sealed partial class JobWorker : BackgroundService
     /// <paramref name="db"/>, which the caller saves with the job's final status.</summary>
     private static async Task NotifyEndedAsync(IServiceProvider services, IEngineDbContext db, Job job, bool deadLettered, string? error, CancellationToken cancellationToken)
     {
-        var ended = new JobEnded(job.Id, job.Type, job.ProjectId, deadLettered, error);
+        var ended = new JobEnded(job.Id, job.Type, job.ProjectId, deadLettered, error, job.StepId);
         foreach (var hook in services.GetServices<IJobEndedHook>())
         {
             await hook.OnJobEndedAsync(db, ended, cancellationToken);
@@ -274,7 +274,7 @@ public sealed partial class JobWorker : BackgroundService
         {
             await using var scope = _scopes.CreateAsyncScope();
             var handler = _handlers[job.Type].Factory(scope.ServiceProvider);
-            await handler.HandleAsync(new JobExecution(job.Id, job.Type, job.Payload, job.ProjectId, job.Attempts), handlerCts.Token);
+            await handler.HandleAsync(new JobExecution(job.Id, job.Type, job.Payload, job.ProjectId, job.Attempts, job.StepId), handlerCts.Token);
             succeeded = true;
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -544,7 +544,7 @@ public sealed partial class JobWorker : BackgroundService
         {
             try
             {
-                var execution = new JobExecution(job.Id, job.Type, job.Payload, job.ProjectId, job.Attempts);
+                var execution = new JobExecution(job.Id, job.Type, job.Payload, job.ProjectId, job.Attempts, job.StepId);
                 foreach (var hook in hooks)
                 {
                     await hook.OnJobSucceededAsync(db, execution, CancellationToken.None);

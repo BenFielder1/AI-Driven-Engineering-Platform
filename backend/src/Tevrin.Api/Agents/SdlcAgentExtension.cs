@@ -25,6 +25,7 @@ public sealed partial class SdlcAgentExtension(
     ILlmProviderCatalog catalog,
     ILlmOutputLimits outputLimits,
     SdlcRepoToolScope tools,
+    LiveTokenUse liveTokens,
     IOptions<AgentLimitsOptions> limits,
     TimeProvider time,
     ILogger<SdlcAgentExtension> logger) : AgentStageExtension
@@ -37,6 +38,9 @@ public sealed partial class SdlcAgentExtension(
 
     /// <summary>FR-315: 0.6.1's order: the run is saved when it starts, before the call and when answered.</summary>
     public override AgentRunPolicy Policy => AgentRunPolicy.Separate;
+
+    /// <summary>§4.137: whether the last failed call was refused by the provider's rate limit (HTTP 429).</summary>
+    public bool RateLimited { get; private set; }
 
     /// <summary>Whether the attempt is saving its draft: a conflict then is the job's transient <c>CONFLICT</c>.</summary>
     public bool SavingDraft { get; private set; }
@@ -64,6 +68,7 @@ public sealed partial class SdlcAgentExtension(
         }
 
         SavingDraft = false;
+        RateLimited = false;
         _deadLetter = false;
         hooks.StartProject = null;
         hooks.StartPhase = null;

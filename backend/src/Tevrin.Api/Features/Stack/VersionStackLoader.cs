@@ -136,24 +136,10 @@ public sealed partial class VersionStackLoader(
             return new VersionStackContext(version, RepoEmpty: false, BaseFiles: null) { Stack = stack, Legacy = legacy };
         }
 
-        IReadOnlyList<string>? paths = null;
-        try
-        {
-            paths = await workingCopies.ListPathsAtCommitAsync(version.ProjectId, version.BaseCommitSha, MaxBaseFiles, cancellationToken);
-
-            // A hosted commit not in the working copy yet (e.g. planning before execution): fetch it, then list again.
-            if (paths is null && await repoContext.FetchAsync(version.ProjectId, cancellationToken))
-            {
-                paths = await workingCopies.ListPathsAtCommitAsync(version.ProjectId, version.BaseCommitSha, MaxBaseFiles, cancellationToken);
-            }
-        }
-        catch (Exception ex) when (ex is GitCommandException or WorkingCopyException or IOException)
-        {
-            LogBaseUnreadable(logger, version.Id, ex.GetType().Name);
-        }
+        var paths = await ListBaseAsync(version, cancellationToken);
 
         // Unknown base (fetch failed, or too many files): the repository has code; generated plans can't add immutable files.
-        if (paths is null || paths.Count >= MaxBaseFiles)
+        if (paths is null)
         {
             return new VersionStackContext(version, RepoEmpty: false, BaseFiles: null) { Stack = stack, Legacy = legacy };
         }
@@ -165,6 +151,39 @@ public sealed partial class VersionStackLoader(
             Detection = detection,
             Legacy = legacy,
         };
+    }
+
+    /// <summary>
+    /// FR-635: the files of the version's base commit by their exact names, also for a version without a composition (whose
+    /// <see cref="VersionStackContext.BaseFiles"/> are never read). Empty without a base commit; <c>null</c>: unknown.
+    /// </summary>
+    public async Task<IReadOnlySet<string>?> BaseFilesAsync(ReleaseVersion version, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        IReadOnlyList<string>? paths = string.IsNullOrWhiteSpace(version.BaseCommitSha) ? [] : await ListBaseAsync(version, cancellationToken);
+        return paths?.Select(PathRules.Normalize).ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>The paths of the version's base commit, or <c>null</c> when they can't be read or are too many.</summary>
+    private async Task<IReadOnlyList<string>?> ListBaseAsync(ReleaseVersion version, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string>? paths = null;
+        try
+        {
+            paths = await workingCopies.ListPathsAtCommitAsync(version.ProjectId, version.BaseCommitSha!, MaxBaseFiles, cancellationToken);
+
+            // A hosted commit not in the working copy yet (e.g. planning before execution): fetch it, then list again.
+            if (paths is null && await repoContext.FetchAsync(version.ProjectId, cancellationToken))
+            {
+                paths = await workingCopies.ListPathsAtCommitAsync(version.ProjectId, version.BaseCommitSha!, MaxBaseFiles, cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is GitCommandException or WorkingCopyException or IOException)
+        {
+            LogBaseUnreadable(logger, version.Id, ex.GetType().Name);
+        }
+
+        return paths is null || paths.Count >= MaxBaseFiles ? null : paths;
     }
 
     /// <summary>

@@ -26,8 +26,9 @@ public sealed class JobOptions
     public TimeSpan LeaseDuration { get; set; } = JobPolicy.LeaseDuration;
 }
 
-/// <summary>A claimed job, as handed to its <see cref="IJobHandler"/>. <see cref="Attempt"/> is 1-based.</summary>
-public sealed record JobExecution(Guid Id, string Type, string Payload, Guid? ProjectId, int Attempt);
+/// <summary>A claimed job, as handed to its <see cref="IJobHandler"/>. <see cref="Attempt"/> is 1-based. FR-636: <see cref="StepId"/> is
+/// the step of the project the job runs, or <c>null</c> when it names none.</summary>
+public sealed record JobExecution(Guid Id, string Type, string Payload, Guid? ProjectId, int Attempt, Guid? StepId = null);
 
 /// <summary>
 /// Runs one job type. Handlers are idempotent (§4.9): a job can be delivered again after a lease expiry. Throw
@@ -40,8 +41,8 @@ public interface IJobHandler
 }
 
 /// <summary>A job that ended without succeeding: dead-lettered (retries used up, or the lease expired on the last
-/// attempt) or failed permanently. <see cref="Error"/> is the job's last error.</summary>
-public sealed record JobEnded(Guid JobId, string JobType, Guid? ProjectId, bool DeadLettered, string? Error);
+/// attempt) or failed permanently. <see cref="Error"/> is the job's last error, <see cref="StepId"/> the step it ran (FR-636).</summary>
+public sealed record JobEnded(Guid JobId, string JobType, Guid? ProjectId, bool DeadLettered, string? Error, Guid? StepId = null);
 
 /// <summary>A handled job failure; <see cref="Transient"/> decides between retry and immediate failure (JobPolicy).</summary>
 public sealed class JobFailedException : Exception
@@ -76,7 +77,8 @@ public sealed class JobFailedException : Exception
 /// A handler for one job type. Only registered types are claimed by the worker, and only registered types can be enqueued
 /// (FR-272, <see cref="JobTypeRegistry"/>). <see cref="OnePerProject"/>: at most one job of the type is queued or running
 /// per project (§4.9, e.g. the SDLC's <c>execution</c>); <see cref="JobEnqueuer.EnqueueAsync"/> returns the active one
-/// instead of adding another, and a dead letter isn't retried while one is active.
+/// instead of adding another, and a dead letter isn't retried while one is active. FR-636: a job that names a step
+/// (<see cref="Domain.Entities.Job.StepId"/>) is exclusive for that step instead, and one that names none for the project.
 /// </summary>
 public sealed record JobHandlerRegistration(string JobType, Func<IServiceProvider, IJobHandler> Factory, bool OnePerProject = false);
 
@@ -130,7 +132,8 @@ public sealed class JobTypeRegistry
     /// <summary>Whether a handler is registered for <paramref name="jobType"/> (ordinal).</summary>
     public bool IsRegistered(string jobType) => _types.ContainsKey(jobType);
 
-    /// <summary>Whether <paramref name="jobType"/> allows at most one queued or running job per project (§4.9).</summary>
+    /// <summary>Whether <paramref name="jobType"/> allows at most one queued or running job per project (§4.9), and per step for
+    /// jobs that name one (FR-636).</summary>
     public bool IsOnePerProject(string jobType) => _types.TryGetValue(jobType, out var one) && one;
 }
 

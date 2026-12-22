@@ -18,7 +18,7 @@ namespace Tevrin.Api.Features.Admin;
 public sealed partial class DeadLetterService(TevrinDbContext db, ICurrentUser currentUser, TimeProvider time, JobTypeRegistry jobTypes, ILogger<DeadLetterService> logger)
 {
     /// <summary>The new queued job; <c>NOT_FOUND</c> when the job doesn't exist or isn't dead, <c>CONFLICT</c> when its type is
-    /// one per project (the SDLC's <c>execution</c>, FR-272) and the project already has an active job of that type (§4.9).</summary>
+    /// one per project (the SDLC's <c>execution</c>, FR-272) and the project already has an active job of that type (§4.9), or the dead job's step has (FR-636).</summary>
     public async Task<Result<Job>> RetryAsync(Guid jobId, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -34,7 +34,7 @@ public sealed partial class DeadLetterService(TevrinDbContext db, ICurrentUser c
         var onePerProject = jobTypes.IsOnePerProject(dead.Type);
         var sameTypeActive = onePerProject && dead.ProjectId is { } projectId
             && await db.Jobs.AnyAsync(
-                j => j.ProjectId == projectId && j.Type == dead.Type && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running),
+                j => j.ProjectId == projectId && j.StepId == dead.StepId && j.Type == dead.Type && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running),
                 cancellationToken);
         var now = time.GetUtcNow();
         var retry = JobPolicy.RetryDeadLetter(new JobSnapshot(dead.Id, dead.Type, dead.Payload, dead.ProjectId, dead.Status), now, onePerProject, sameTypeActive);
@@ -50,6 +50,7 @@ public sealed partial class DeadLetterService(TevrinDbContext db, ICurrentUser c
             Type = replacement.Type,
             Payload = replacement.Payload,
             ProjectId = replacement.ProjectId,
+            StepId = dead.StepId,
             Status = replacement.Status,
             Attempts = replacement.Attempts,
             RunAfter = replacement.RunAfter,

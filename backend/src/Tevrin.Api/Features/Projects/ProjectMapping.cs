@@ -52,6 +52,7 @@ internal static class ProjectMapping
             Description = p.Description,
             Pack = pack,
             MaxStepToolCalls = p.MaxStepToolCalls,
+            MaxParallelSteps = p.MaxParallelSteps,
             MovedTo = [], // FR-444: GET and PATCH /api/projects/{id} fill it (ProjectMoves)
         };
 

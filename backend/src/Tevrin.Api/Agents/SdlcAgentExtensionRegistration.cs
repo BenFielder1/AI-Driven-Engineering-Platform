@@ -38,7 +38,9 @@ public static class SdlcAgentExtensionRegistration
 
         // FR-310–FR-316, FR-318: the engine runner with the SDLC behaviour (one extension and hooks instance per scope).
         services.AddScoped<ISdlcAgentRunData, SdlcAgentRunData>();
+        services.AddSingleton<LiveTokenUse>();
         services.AddScoped<SdlcPlanChecks>();
+        services.AddScoped<Features.Artifacts.PlanReferenceLoader>();
         services.AddScoped<SdlcAgentStageHooks>();
         services.AddScoped<IAgentStageHooks, PipelineAgentStageHooks>(); // FR-341: every pipeline; SDLC runs go to SdlcAgentStageHooks
         services.AddScoped<SdlcAgentExtension>();

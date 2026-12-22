@@ -20,6 +20,22 @@ public sealed class ProjectSettingsTests(TevrinApiFactory factory)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    // ------------------------------------------------------------------ Execution
+
+    [Fact]
+    public async Task FR636_maxParallelSteps_defaults_to_1_and_only_an_Owner_may_set_it_from_1_to_3()
+    {
+        using var fixture = await ProjectApi.FixtureAsync(factory);
+        Assert.Equal(1, fixture.Project.MaxParallelSteps);
+
+        var updated = await ProjectApi.ReadAsync<ProjectDto>(await ProjectApi.PatchAsync(fixture.Owner.Client, fixture.Path, new { maxParallelSteps = 3 }));
+
+        Assert.Equal(3, updated.MaxParallelSteps);
+        await Problems.AssertAsync(await ProjectApi.PatchAsync(fixture.Owner.Client, fixture.Path, new { maxParallelSteps = 0 }), HttpStatusCode.BadRequest, ErrorCodes.Validation);
+        await Problems.AssertAsync(await ProjectApi.PatchAsync(fixture.Owner.Client, fixture.Path, new { maxParallelSteps = 4 }), HttpStatusCode.BadRequest, ErrorCodes.Validation);
+        await Problems.AssertAsync(await ProjectApi.PatchAsync(fixture.Contributor.Client, fixture.Path, new { maxParallelSteps = 2 }), HttpStatusCode.Forbidden, ErrorCodes.Forbidden);
+    }
+
     // ------------------------------------------------------------------ Git
 
     [Fact]

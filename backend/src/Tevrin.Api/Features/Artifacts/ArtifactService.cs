@@ -40,6 +40,7 @@ public sealed partial class ArtifactService(
     BuildChecks.BuildCheckService buildChecks,
     StepEditsCleaner stepEdits,
     VersionStackLoader stacks,
+    PlanReferenceLoader planReferences,
     ProjectStackService projectStacks,
     Analysis.StackProfileBaseReader profileBases,
     IStackCatalog catalogs,
@@ -75,17 +76,15 @@ public sealed partial class ArtifactService(
         // its specialists and plan rules apply as to a generated plan.
         if (IsPlan(type))
         {
-            var agents = (await stacks.CurrentAsync(projectId, cancellationToken)).PlanAgents(type);
+            var latest = await db.Artifacts.Sdlc().AsNoTracking()
+                .Where(a => a.ProjectId == projectId && a.Type == type)
+                .OrderByDescending(a => a.Version)
+                .Select(a => a.Content)
+                .FirstOrDefaultAsync(cancellationToken);
+            var agents = await planReferences.ForEditAsync(projectId, type, await stacks.CurrentAsync(projectId, cancellationToken), latest, cancellationToken);
             var plan = PlanDocument.ParseMarkdown(content, project.MaxFilesPerStep, agents);
 
             // FR-244: an edit keeps "added by Tevrin" only on steps Tevrin added in the latest version (same agent and files).
-            var latest = plan.IsSuccess
-                ? await db.Artifacts.Sdlc().AsNoTracking()
-                    .Where(a => a.ProjectId == projectId && a.Type == type)
-                    .OrderByDescending(a => a.Version)
-                    .Select(a => a.Content)
-                    .FirstOrDefaultAsync(cancellationToken)
-                : null;
             var steps = plan.IsSuccess ? DeployFileSteps.KeepProvenance(plan.Value, latest is null ? [] : PlanDocument.ReadSteps(latest)) : null;
             var rendered = steps is not null ? PlanDocument.RenderChecked(type, steps, project.MaxFilesPerStep, agents) : Result.Failure<string>(plan.Error!);
             if (rendered.IsFailure)
@@ -456,7 +455,7 @@ public sealed partial class ArtifactService(
 
         foreach (var planStep in planSteps)
         {
-            var step = NewStep(projectId, SdlcRows.ReleaseVersion(artifact.ReleaseVersionId), artifact.Id, planStep);
+            var step = PlanSteps.New(projectId, SdlcRows.ReleaseVersion(artifact.ReleaseVersionId), artifact.Id, planStep);
             db.ExecutionSteps.Add(step);
             steps.Add(step);
         }
@@ -660,28 +659,6 @@ public sealed partial class ArtifactService(
                 $"{artifact.Type} v{artifact.Version} belongs to a released version and is read-only. Start a new version to change it.");
 
     private static bool IsPlan(string type) => type is SdlcArtifacts.ImplementationPlan or SdlcArtifacts.OptimizationPlan;
-
-    /// <summary>FR-30: a <c>pending</c> execution step of a locked plan version.</summary>
-    private static ExecutionStep NewStep(Guid projectId, Guid releaseVersionId, Guid planArtifactId, PlanStep step) => new()
-    {
-        ProjectId = projectId,
-        ReleaseVersionId = releaseVersionId,
-        PlanArtifactId = planArtifactId,
-        StepNumber = step.Number,
-        Title = step.Title,
-        Task = step.Task,
-        DeclaredFiles = step.Files,
-        Dependencies = step.Dependencies,
-        UserInstructions = step.UserInstructions,
-
-        // FR-76, FR-124: the agent that runs the step (generalist without a stack) and the requirements it covers; §4.23:
-        // a migrated 0.2.0 plan's steps run as their mapped specialist and keep the 0.2.0 key as history.
-        AgentKey = step.Agent,
-        LegacyAgentKey = step.LegacyAgent,
-        Covers = step.Covers,
-        Status = StepStatus.Pending,
-        Attempt = 0,
-    };
 
     private static string? Clean(string? comment) => string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
 

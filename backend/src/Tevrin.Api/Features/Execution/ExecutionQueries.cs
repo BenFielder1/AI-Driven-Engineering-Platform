@@ -6,6 +6,7 @@ using Tevrin.Domain.Entities;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Projects;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Domain.Stack;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Jobs;
 using Tevrin.Infrastructure.Persistence;
@@ -56,7 +57,7 @@ public static class ExecutionQueries
             : await db.BuildChecks.AsNoTracking().Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Attempt, cancellationToken);
     }
 
-    /// <summary>An execution job of the project is queued or running (§4.9: at most one).</summary>
+    /// <summary>An execution job of the project is queued or running (§4.9: at most one, and one per step that has its own, FR-636).</summary>
     public static Task<bool> JobActiveAsync(TevrinDbContext db, Guid projectId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
@@ -65,10 +66,17 @@ public static class ExecutionQueries
             cancellationToken);
     }
 
-    public static StepState ToState(ExecutionStep step)
+    public static StepState ToState(ExecutionStep step) => ToState(step, null);
+
+    /// <summary>The step with its plan fields; <paramref name="stack"/> adds the shared resources its files imply (FR-635).</summary>
+    public static StepState ToState(ExecutionStep step, StackResolution? stack)
     {
         ArgumentNullException.ThrowIfNull(step);
-        return new StepState(step.StepNumber, step.Status, step.Dependencies, [.. step.DeclaredFiles.Select(f => f.Path)]);
+        return new StepState(step.StepNumber, step.Status, step.Dependencies, [.. step.DeclaredFiles.Select(f => f.Path)])
+        {
+            Origin = step.Origin,
+            JoinFailures = step.JoinFailures,
+        }.WithPlanFields(step.Sections, step.Reads, step.Shared, stack);
     }
 
     /// <summary>The runner's state for <paramref name="project"/> (FR-31, FR-37), over the current plan's steps.</summary>
@@ -79,12 +87,16 @@ public static class ExecutionQueries
         var steps = planId is { } id ? await CurrentStepsAsync(db, id, track: false, cancellationToken) : [];
         var jobActive = await JobActiveAsync(db, project.Id, cancellationToken);
         var statuses = steps.Select(s => s.Status).ToList();
+        var running = steps.Where(s => s.Status == StepStatus.InProgress).Select(s => s.StepNumber).ToList();
         int Count(StepStatus status) => statuses.Count(s => s == status);
         return new ExecutionStateDto(
             ExecutionRules.Status(statuses, project.ExecutionPaused, jobActive),
             project.ExecutionPaused,
-            steps.FirstOrDefault(s => s.Status == StepStatus.InProgress)?.StepNumber,
-            new ExecutionCountsDto(statuses.Count, Count(StepStatus.Pending), Count(StepStatus.InProgress), Count(StepStatus.Completed), Count(StepStatus.Rejected), Count(StepStatus.Blocked)));
+            running.Count == 0 ? null : running[0],
+            new ExecutionCountsDto(statuses.Count, Count(StepStatus.Pending), Count(StepStatus.InProgress), Count(StepStatus.Completed), Count(StepStatus.Rejected), Count(StepStatus.Blocked)))
+        {
+            RunningStepNumbers = running,
+        };
     }
 
     /// <summary>

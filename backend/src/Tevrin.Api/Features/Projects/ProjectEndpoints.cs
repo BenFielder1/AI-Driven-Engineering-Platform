@@ -304,6 +304,7 @@ public static partial class ProjectEndpoints
         Set("maxFilesPerStep", project.MaxFilesPerStep, request.MaxFilesPerStep, v => project.MaxFilesPerStep = v);
         Set("maxReviewCycles", project.MaxReviewCycles, request.MaxReviewCycles, v => project.MaxReviewCycles = v);
         Set("maxBuildFixAttempts", project.MaxBuildFixAttempts, request.MaxBuildFixAttempts, v => project.MaxBuildFixAttempts = v);
+        Set("maxParallelSteps", project.MaxParallelSteps, request.MaxParallelSteps, v => project.MaxParallelSteps = v);
         Set("maxStepToolCalls", project.MaxStepToolCalls, request.MaxStepToolCalls, v => project.MaxStepToolCalls = v);
         if (request.ClearTokenBudget && project.TokenBudget is not null)
         {
@@ -352,6 +353,7 @@ public static partial class ProjectEndpoints
         ICurrentUser currentUser,
         TevrinDbContext db,
         IWorkspaceStore workspaces,
+        Execution.StepRunRegistry stepRuns,
         TimeProvider time,
         ILoggerFactory loggers,
         CancellationToken cancellationToken)
@@ -399,6 +401,7 @@ public static partial class ProjectEndpoints
             return ApiProblems.Of(ErrorCodes.Conflict, "Something else still uses this project, so it can't be deleted yet.");
         }
 
+        await stepRuns.StopProjectAsync(project.Id); // §4.137: their worktrees are in the workspace
         workspaces.TryDelete(project.Id);
         var logger = loggers.CreateLogger(typeof(ProjectEndpoints));
         LogDeleted(logger, project.Id);

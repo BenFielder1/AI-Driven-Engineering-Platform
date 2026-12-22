@@ -24,6 +24,9 @@ public sealed record ExecutionJobPayload(Guid ProjectId, string Trigger)
 
     /// <summary>Queued when a review cycle re-enters execution for the approved optimisation plan (FR-39, FR-40).</summary>
     public const string ReviewCycle = "review_cycle";
+
+    /// <summary>Queued by the scheduler for one step, which the job names (FR-636).</summary>
+    public const string Step = "step";
 }
 
 /// <summary>

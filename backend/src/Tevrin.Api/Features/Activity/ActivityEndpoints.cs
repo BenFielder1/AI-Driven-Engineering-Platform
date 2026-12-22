@@ -226,6 +226,7 @@ internal static class ActivitySummary
             EventTypes.StackDetected => $"Stack detected at the base of version {Get("version") ?? "?"}",
             EventTypes.StepStarted => $"Step {Get("stepNumber") ?? "?"} started (attempt {Get("attempt") ?? "?"})",
             EventTypes.StepCompleted => $"Step {Get("stepNumber") ?? "?"} completed",
+            EventTypes.StepRejected when Get("joinFailures") is not null => $"Step {Get("stepNumber") ?? "?"} didn't fit the newest commit of the branch and runs again",
             EventTypes.StepRejected => $"Step {Get("stepNumber") ?? "?"} rejected by the Execution Guardian (attempt {Get("attempt") ?? "?"})",
             EventTypes.StepBlocked => $"Step {Get("stepNumber") ?? "?"} blocked after {Get("attempt") ?? "?"} attempts",
             EventTypes.StepUnblocked => $"Step {Get("stepNumber") ?? "?"} unblocked",

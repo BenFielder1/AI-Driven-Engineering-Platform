@@ -68,6 +68,9 @@ public sealed partial record ProjectDto(
 
     /// <summary>FR-631: the tool calls an execution agent may make in one conversation (40–200, default 80).</summary>
     public int MaxStepToolCalls { get; init; }
+
+    /// <summary>FR-636: how many execution steps may run at once (1–3, default 1).</summary>
+    public int MaxParallelSteps { get; init; }
 }
 
 /// <summary>
@@ -300,6 +303,10 @@ public sealed record UpdateProjectRequest
     /// <summary>FR-631: the tool calls an execution agent may make in one conversation (40–200).</summary>
     [Range(Domain.Agents.AgentLimits.MinOwnerToolCalls, Domain.Agents.AgentLimits.MaxOwnerToolCalls)]
     public int? MaxStepToolCalls { get; init; }
+
+    /// <summary>FR-636: how many execution steps may run at once (1–3).</summary>
+    [Range(Domain.Execution.ParallelSteps.MinSetting, Domain.Execution.ParallelSteps.MaxSetting)]
+    public int? MaxParallelSteps { get; init; }
 
     /// <summary>Sets the token budget (at least 1000). To remove the budget, send <c>clearTokenBudget: true</c>.</summary>
     [Range(ProjectLimits.MinTokenBudget, ProjectLimits.MaxTokenBudget)]

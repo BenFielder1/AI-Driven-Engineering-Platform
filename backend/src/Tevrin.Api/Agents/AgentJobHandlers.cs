@@ -208,6 +208,7 @@ public sealed class PlanGenerationJobHandler(
     IterationContextReader iterations,
     VersionStackLoader stacks,
     SdlcPlanChecks planChecks,
+    Features.Artifacts.PlanReferenceLoader planReferences,
     ILogger<PlanGenerationJobHandler> logger) : IJobHandler
 {
     public async Task HandleAsync(JobExecution job, CancellationToken cancellationToken)
@@ -233,7 +234,7 @@ public sealed class PlanGenerationJobHandler(
         // FR-124: the composition's specialists and composed rules, else none (generalist).
         var guidance = version.Stack is { } stack ? StackGuidance.Plan(stack, version.RepoEmpty, version.BaseFiles) : null;
         // FR-321: the same check backs the content and the planning stage's sdlc.plan-valid guard (no second stack read).
-        var check = SdlcPlanCheck.Of(maxFiles, version);
+        var check = SdlcPlanCheck.Of(maxFiles, version, await planReferences.LoadAsync(project.Id, version, cancellationToken));
         planChecks.Set(project.Id, check);
         AgentRunRequest Request(string? previousPlan, string? feedback) => new()
         {

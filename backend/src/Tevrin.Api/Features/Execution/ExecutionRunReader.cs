@@ -5,6 +5,7 @@ using Tevrin.Domain.Common;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.RepoTools;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Api;
 using Tevrin.Engine.Domain.Artifacts;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Infrastructure.Persistence;
@@ -16,7 +17,7 @@ namespace Tevrin.Api.Features.Execution;
 /// number of runs and steps (NFR: p95 &lt; 300 ms for 10 cycles × 30 steps); <see cref="ExecutionRunRules"/> derives
 /// run order, cycle and status.
 /// </summary>
-public sealed class ExecutionRunReader(TevrinDbContext db)
+public sealed class ExecutionRunReader(TevrinDbContext db, StepScheduler scheduler)
 {
     /// <summary>Every run of release version <paramref name="releaseVersionId"/>: the development run first, then the review-fix runs by cycle.</summary>
     public async Task<IReadOnlyList<ExecutionRunDto>> ListAsync(Guid projectId, Guid? releaseVersionId, CancellationToken cancellationToken)
@@ -46,8 +47,18 @@ public sealed class ExecutionRunReader(TevrinDbContext db)
         var tokens = await db.AgentRuns.AsNoTracking()
             .Where(r => r.ProjectId == projectId && r.StepId != null && stepIds.Contains(r.StepId.Value))
             .GroupBy(r => r.StepId!.Value)
-            .Select(g => new { StepId = g.Key, Tokens = g.Sum(r => (long)r.InputTokens + r.OutputTokens) })
-            .ToDictionaryAsync(x => x.StepId, x => x.Tokens, cancellationToken);
+            .Select(g => new StepTokens(
+                g.Key,
+                g.Sum(r => (long)r.InputTokens),
+                g.Sum(r => (long?)r.CachedInputTokens),
+                g.Max(r => r.CachedInputTokens),
+                g.Sum(r => (long?)r.CacheWriteTokens),
+                g.Max(r => r.CacheWriteTokens),
+                g.Sum(r => (long)r.OutputTokens),
+                g.Sum(r => r.CostEstimate),
+                g.Max(r => r.CostEstimate)))
+            .ToDictionaryAsync(x => x.StepId, cancellationToken);
+        var toolCalls = await ToolCallCountsAsync(stepIds, cancellationToken);
         var attempts = await db.ExecutionStepAttempts.AsNoTracking()
             .Where(a => stepIds.Contains(a.StepId))
             .GroupBy(a => a.StepId)
@@ -70,6 +81,9 @@ public sealed class ExecutionRunReader(TevrinDbContext db)
         var currentPlanId = versionId == project.CurrentReleaseVersionId
             ? plans.Where(p => p.Status == ArtifactStatus.Locked).OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).Select(p => (Guid?)p.Id).FirstOrDefault()
             : null;
+        var waits = currentPlanId is { } current
+            ? await scheduler.WaitsAsync(projectId, current, cancellationToken)
+            : new Dictionary<Guid, StepWait>();
         var checkAttempts = await ExecutionQueries.BuildCheckAttemptsAsync(db, steps, cancellationToken);
         var stepsByPlan = steps.GroupBy(s => s.PlanArtifactId).ToDictionary(g => g.Key, g => g.OrderBy(s => s.StepNumber).ToList());
         var owners = plans.ToDictionary(p => p.Id, p => ExecutionRunRules.ReportOf(p, reports));
@@ -96,7 +110,7 @@ public sealed class ExecutionRunReader(TevrinDbContext db)
                     planSteps.Min(s => s.StartedAt),
                     status == PlanRunStatus.Completed ? planSteps.Max(s => s.CompletedAt) : null,
                     planSteps.Count(s => s.CommitSha is not null),
-                    planSteps.Sum(s => tokens.GetValueOrDefault(s.Id)),
+                    planSteps.Sum(s => tokens.GetValueOrDefault(s.Id) is { } used ? used.Input + used.Output : 0),
                     [
                         .. planSteps.Select(s => new ExecutionStepSummaryDto(
                             s.Id,
@@ -115,11 +129,43 @@ public sealed class ExecutionRunReader(TevrinDbContext db)
                             s.BuildCheckId)
                         {
                             Continuations = s.Continuations,
+                            Usage = tokens.GetValueOrDefault(s.Id)?.ToUsage() ?? AgentRunUsageDto.Of(0, null, null, 0, null),
+                            ToolCallCount = toolCalls.GetValueOrDefault(s.Id),
+                            Waits = StepWaitDto.Of(waits.GetValueOrDefault(s.Id)),
                         }),
                     ],
                     owners[plan.Id]?.Id);
             }),
         ];
+    }
+
+    /// <summary>FR-638: a step's tokens over all its runs. A sum is 0 also when no run reported the number; then its maximum is <c>null</c>.</summary>
+    private sealed record StepTokens(
+        Guid StepId, long Input, long? Cached, int? MaxCached, long? CacheWrite, int? MaxCacheWrite, long Output, decimal? Cost, decimal? MaxCost)
+    {
+        public AgentRunUsageDto ToUsage() => AgentRunUsageDto.Of(
+            Clamp(Input),
+            MaxCached is null ? null : Clamp(Cached ?? 0),
+            MaxCacheWrite is null ? null : Clamp(CacheWrite ?? 0),
+            Clamp(Output),
+            MaxCost is null ? null : Cost);
+
+        private static int Clamp(long tokens) => (int)Math.Min(tokens, int.MaxValue);
+    }
+
+    /// <summary>FR-638: each step's tool calls, counted in the database because the calls hold whole files.</summary>
+    private async Task<Dictionary<Guid, int>> ToolCallCountsAsync(List<Guid> stepIds, CancellationToken cancellationToken)
+    {
+        var ids = stepIds.ToArray();
+        var counts = await db.Database.SqlQuery<string>($"""
+                SELECT r.step_id::text || ' ' || count(*)::text AS "Value"
+                FROM agent_runs AS r
+                CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(r.tool_calls) = 'array' THEN r.tool_calls ELSE '[]'::jsonb END) AS c
+                WHERE r.step_id = ANY({ids}) AND c ->> 'error' IS DISTINCT FROM {RepoToolErrors.ToolLimit}
+                GROUP BY r.step_id
+                """)
+            .ToListAsync(cancellationToken);
+        return counts.Select(c => c.Split(' ')).ToDictionary(c => Guid.Parse(c[0]), c => int.Parse(c[1], System.Globalization.CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -157,7 +203,7 @@ public sealed class ExecutionRunReader(TevrinDbContext db)
             ? []
             : await db.AgentRuns.AsNoTracking()
                 .Where(r => runIds.Contains(r.Id) || r.StepId == stepId)
-                .Select(r => new AttemptRun(r.Id, r.Agent, r.AgentKey, r.Model, r.InputTokens, r.OutputTokens, r.DurationMs, r.Status, r.ToolCalls, r.ContinuationOf))
+                .Select(r => new AttemptRun(r.Id, r.Agent, r.AgentKey, r.Model, r.InputTokens, r.OutputTokens, r.DurationMs, r.Status, r.ToolCalls, r.ContinuationOf, r.CachedInputTokens, r.CacheWriteTokens, r.CostEstimate))
                 .ToDictionaryAsync(r => r.Id, cancellationToken);
 
         return
@@ -186,7 +232,8 @@ public sealed class ExecutionRunReader(TevrinDbContext db)
     }
 
     private sealed record AttemptRun(
-        Guid Id, string Agent, string? AgentKey, string Model, int InputTokens, int OutputTokens, long DurationMs, AgentRunStatus Status, string? ToolCalls, Guid? ContinuationOf);
+        Guid Id, string Agent, string? AgentKey, string Model, int InputTokens, int OutputTokens, long DurationMs, AgentRunStatus Status, string? ToolCalls, Guid? ContinuationOf,
+        int? CachedInputTokens, int? CacheWriteTokens, decimal? Cost);
 
     /// <summary>FR-632: the run <paramref name="last"/> and those it carried on from, oldest first.</summary>
     private static List<AttemptRun> Chain(Guid? last, Dictionary<Guid, AttemptRun> runs)
@@ -205,6 +252,7 @@ public sealed class ExecutionRunReader(TevrinDbContext db)
         {
             ContinuationOf = run.ContinuationOf,
             ToolCallCount = calls.Count(c => c.Error != RepoToolErrors.ToolLimit),
+            Usage = AgentRunUsageDto.Of(run.InputTokens, run.CachedInputTokens, run.CacheWriteTokens, run.OutputTokens, run.Cost),
         };
 
     /// <summary>

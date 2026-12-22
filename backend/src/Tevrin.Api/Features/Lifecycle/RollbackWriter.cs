@@ -13,6 +13,7 @@ using Tevrin.Engine.Domain.Common;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Gates;
 using Tevrin.Engine.Domain.Jobs;
+using Tevrin.Engine.Runtime.Jobs;
 using Tevrin.Infrastructure.Persistence;
 
 namespace Tevrin.Api.Features.Lifecycle;
@@ -28,7 +29,7 @@ namespace Tevrin.Api.Features.Lifecycle;
 /// whose job was queued fail as <c>RELEASE_CANCELLED</c>. Used by the escalation <c>rollback</c> decision and by
 /// <c>POST /rollback</c>.
 /// </summary>
-public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, BuildChecks.BuildCheckService buildChecks, Execution.StepEditsCleaner stepEdits, Pipelines.SdlcLifecycle lifecycle)
+public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, BuildChecks.BuildCheckService buildChecks, Execution.StepEditsCleaner stepEdits, Pipelines.SdlcLifecycle lifecycle, IEnumerable<IJobEndedHook> jobEnded)
 {
     /// <summary>
     /// Rolls the tracked <paramref name="project"/> back to checkpoint <paramref name="targetVersion"/> of its current release
@@ -70,6 +71,33 @@ public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, B
                 FOR UPDATE
                 """)
             .ToListAsync(cancellationToken);
+
+        // §4.137: step jobs are stopped, not waited for: their steps and agent runs end here, as when a job fails, and the
+        // caller stops the work itself after its commit. Only then is the project's state read.
+        var stepJobs = activeJobs.Where(j => j.Type == SdlcJobTypes.Execution && j.StepId is not null).ToList();
+        if (stepJobs.Count > 0)
+        {
+            await Execution.ProjectExecutionLock.TakeAsync(db, id, cancellationToken);
+            foreach (var job in stepJobs)
+            {
+                job.Status = JobStatus.Cancelled;
+                job.CompletedAt = now;
+                job.LastError = "Stopped by a rollback.";
+                foreach (var hook in jobEnded)
+                {
+                    await hook.OnJobEndedAsync(db, new JobEnded(job.Id, job.Type, job.ProjectId, DeadLettered: false, job.LastError, job.StepId), cancellationToken);
+                }
+
+                stepEdits.Stop(id, job.StepId!.Value);
+            }
+
+            var stopped = await LifecyclePersistence.SaveAsync(db, cancellationToken);
+            if (stopped.IsFailure)
+            {
+                return Result.Failure<RollbackEvent>(stopped.Error!);
+            }
+        }
+
         var releaseRunning = activeJobs.Any(j => j.Type == SdlcJobTypes.Release && j.Status == JobStatus.Running);
 
         // A release job waiting out a retry backoff whose attempt already merged: cancelling it would leave a merged,
@@ -119,7 +147,7 @@ public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, B
             reason,
             transitions,
             [.. artifacts.Select(a => new ArtifactRef(a.Id, a.Type, a.Status, a.CheckpointAtCreation))],
-            [.. steps.Select(s => new StepRef(s.Id, s.PlanArtifactId, s.Status))],
+            [.. steps.Select(s => new StepRef(s.Id, s.PlanArtifactId, s.Status, s.JoinFailures))],
             runInProgress,
             now,
             project.LastRollbackAt)
@@ -155,7 +183,7 @@ public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, B
         var reset = plan.ResetStepIds.ToHashSet();
         stepEdits.Invalidate(steps.Where(s => reset.Contains(s.Id)));
 
-        // Steps of surviving plans that were blocked or rejected get fresh attempts (their escalation gate, if any, is
+        // Steps of surviving plans that were blocked, rejected or left by a failed join (FR-637) get fresh attempts (their escalation gate, if any, is
         // cancelled below), so re-entering execution can run them again. FR-633: from the branch, without their rejected edits
         // (the caller drops those after its commit, StepEditsCleaner.DropForgottenAsync).
         var requeued = plan.RequeuedStepIds.ToHashSet();
@@ -191,6 +219,8 @@ public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, B
             job.CompletedAt = now;
         }
 
+        List<Guid> cancelledJobIds = [.. queuedJobs.Concat(stepJobs).Select(j => j.Id)];
+
         // A release whose job was still queued (now cancelled) will never run: its attempt fails as cancelled (FR-43, FR-44).
         var releases = await db.Releases.Where(r => r.ProjectId == id && r.Status == ReleaseStatus.InProgress).ToListAsync(cancellationToken);
         var gitProvider = releases.Count == 0 ? null : await Release.ReleaseRecords.ProviderAsync(db, id, cancellationToken);
@@ -212,7 +242,7 @@ public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, B
             ResetStepIds = plan.ResetStepIds,
             RequeuedStepIds = plan.RequeuedStepIds,
             CancelledGateIds = [.. pendingGates.Select(g => g.Id)],
-            CancelledJobIds = [.. queuedJobs.Select(j => j.Id)],
+            CancelledJobIds = cancelledJobIds,
             TriggeredBy = actor,
             CreatedAt = now,
         };
@@ -232,7 +262,7 @@ public sealed class RollbackWriter(TevrinDbContext db, LifecycleWriter writer, B
                 resetStepIds = plan.ResetStepIds,
                 requeuedStepIds = plan.RequeuedStepIds,
                 cancelledGateIds = pendingGates.Select(g => g.Id).ToList(),
-                cancelledJobIds = queuedJobs.Select(j => j.Id).ToList(),
+                cancelledJobIds,
             },
             actor,
             now);

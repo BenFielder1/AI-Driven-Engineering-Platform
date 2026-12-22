@@ -19,10 +19,11 @@ public sealed partial class JobEnqueuer(
     /// Adds a queued job created at <paramref name="now"/> (default: the clock) and runnable then, or at <paramref name="runAfter"/>.
     /// For a one-per-project type (<see cref="JobHandlerRegistration.OnePerProject"/>, §4.9, enforced by a partial unique
     /// index on the host side) there is at most one queued or running job per project: if one already exists (saved, or
-    /// added in this unit of work) it is returned instead of adding another.
+    /// added in this unit of work) it is returned instead of adding another. FR-636: with <paramref name="stepId"/> that is one
+    /// per project and step; jobs that name different steps, or none, don't exclude each other.
     /// </summary>
     /// <exception cref="InvalidOperationException"><paramref name="type"/> has no registered handler (FR-272).</exception>
-    public async Task<Job> EnqueueAsync(string type, object payload, Guid? projectId, CancellationToken cancellationToken, DateTimeOffset? now = null, DateTimeOffset? runAfter = null)
+    public async Task<Job> EnqueueAsync(string type, object payload, Guid? projectId, CancellationToken cancellationToken, DateTimeOffset? now = null, DateTimeOffset? runAfter = null, Guid? stepId = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(type);
         ArgumentNullException.ThrowIfNull(payload);
@@ -31,11 +32,11 @@ public sealed partial class JobEnqueuer(
         if (types.IsOnePerProject(type) && projectId is { } id)
         {
             var existing = db.ChangeTracker.Entries<Job>()
-                .Where(e => e.State == EntityState.Added && e.Entity.Type == type && e.Entity.ProjectId == id)
+                .Where(e => e.State == EntityState.Added && e.Entity.Type == type && e.Entity.ProjectId == id && e.Entity.StepId == stepId)
                 .Select(e => e.Entity)
                 .FirstOrDefault()
                 ?? await db.Jobs.FirstOrDefaultAsync(
-                    j => j.ProjectId == id && j.Type == type && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running),
+                    j => j.ProjectId == id && j.StepId == stepId && j.Type == type && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running),
                     cancellationToken);
             if (existing is not null)
             {
@@ -43,7 +44,7 @@ public sealed partial class JobEnqueuer(
             }
         }
 
-        return Add(type, payload, projectId, now, runAfter);
+        return Add(type, payload, projectId, now, runAfter, stepId);
     }
 
     /// <summary>
@@ -74,7 +75,7 @@ public sealed partial class JobEnqueuer(
         }
     }
 
-    private Job Add(string type, object payload, Guid? projectId, DateTimeOffset? now, DateTimeOffset? runAfter)
+    private Job Add(string type, object payload, Guid? projectId, DateTimeOffset? now, DateTimeOffset? runAfter, Guid? stepId = null)
     {
         var createdAt = now ?? time.GetUtcNow();
         var job = new Job
@@ -82,6 +83,7 @@ public sealed partial class JobEnqueuer(
             Type = type,
             Payload = serializer.Serialize(payload),
             ProjectId = projectId,
+            StepId = stepId,
             Status = JobStatus.Queued,
             Attempts = 0,
             RunAfter = runAfter ?? createdAt,

@@ -9,6 +9,9 @@ internal sealed partial class WorkingCopies : IStepCheckouts
 {
     private const string CheckpointMessage = "Tevrin step checkpoint";
 
+    /// <summary>FR-632: in a checkpoint's message, the agent run that ended with all its edits in it.</summary>
+    private const string FinishedRunTrailer = "Tevrin-Finished-Run: ";
+
     private string StepPathFor(Guid projectId, Guid stepId) =>
         Path.Combine(WorkspaceStore.StepsPathFor(workspaces.Root, projectId), stepId.ToString("N"));
 
@@ -41,10 +44,10 @@ internal sealed partial class WorkingCopies : IStepCheckouts
             await CleanAsync(checkout.Path, cancellationToken);
             await RunAsync(checkout.Path, ["read-tree", "--reset", "-u", $"{checkpoint}^{{tree}}"], cancellationToken);
             LogStepRestored(logger, stepId, projectId, checkpoint);
-            return checkout;
+            return checkout with { FinishedRun = await FinishedRunAsync(root, checkpoint, cancellationToken) };
         });
 
-    public Task<string?> CheckpointAsync(Guid projectId, Guid stepId, IEnumerable<string> editedPaths, CancellationToken cancellationToken)
+    public Task<string?> CheckpointAsync(Guid projectId, Guid stepId, IEnumerable<string> editedPaths, CancellationToken cancellationToken, Guid? finishedRun = null)
     {
         ArgumentNullException.ThrowIfNull(editedPaths);
         List<string> edited = [.. editedPaths.Select(PathRules.Normalize).Distinct(StringComparer.Ordinal)];
@@ -64,12 +67,14 @@ internal sealed partial class WorkingCopies : IStepCheckouts
 
             if (await ResolveCoreAsync(root, reference, cancellationToken) is { } saved
                 && await ResolveCoreAsync(root, $"{saved}^", cancellationToken) == head[0]
-                && await TreeOfAsync(root, saved, cancellationToken) == tree)
+                && await TreeOfAsync(root, saved, cancellationToken) == tree
+                && (finishedRun is null || await FinishedRunAsync(root, saved, cancellationToken) == finishedRun))
             {
                 return saved;
             }
 
-            var commit = (await RunAsync(path, ["commit-tree", tree, "-p", head[0], "-m", CheckpointMessage], cancellationToken)).StandardOutput.Trim();
+            string[] finished = finishedRun is { } run ? ["-m", $"{FinishedRunTrailer}{run:D}"] : [];
+            var commit = (await RunAsync(path, ["commit-tree", tree, "-p", head[0], "-m", CheckpointMessage, .. finished], cancellationToken)).StandardOutput.Trim();
             await RunAsync(root, ["update-ref", reference, commit], cancellationToken);
             LogStepCheckpoint(logger, stepId, projectId, commit);
             return commit;
@@ -123,7 +128,7 @@ internal sealed partial class WorkingCopies : IStepCheckouts
     }
 
     public Task<StepJoinResult> JoinAsync(
-        Guid projectId, string branch, Guid stepId, string checkpoint, StepCommitMessage message, CancellationToken cancellationToken)
+        Guid projectId, string branch, Guid stepId, string checkpoint, StepCommitMessage message, CancellationToken cancellationToken, string? expectedHead = null)
     {
         RequireBranchName(branch);
         RequireRevision(checkpoint);
@@ -145,6 +150,11 @@ internal sealed partial class WorkingCopies : IStepCheckouts
             var reference = $"refs/heads/{branch}";
             var head = await ResolveCoreAsync(root, reference, cancellationToken)
                 ?? throw new WorkingCopyException($"The branch '{branch}' doesn't exist in the working copy.");
+            if (expectedHead is not null && head != expectedHead)
+            {
+                return new StepJoinResult(StepJoinStatus.BranchMoved, null, []);
+            }
+
             var change = await ResolveCoreAsync(root, checkpoint, cancellationToken);
             if (change is null || await ResolveCoreAsync(root, $"{change}^", cancellationToken) is not { } baseCommit)
             {
@@ -181,6 +191,63 @@ internal sealed partial class WorkingCopies : IStepCheckouts
             var joined = await FindCoreAsync(root, branch, stepId, CancellationToken.None);
             return new StepJoinResult(StepJoinStatus.Joined, joined! with { AlreadyCommitted = false }, []);
         });
+    }
+
+    public Task<StepJoinPreview> PreviewJoinAsync(Guid projectId, string branch, string checkpoint, CancellationToken cancellationToken)
+    {
+        RequireBranchName(branch);
+        RequireRevision(checkpoint);
+        return WithLockAsync(projectId, async () =>
+        {
+            var root = RequireRepository(projectId);
+            var head = await ResolveCoreAsync(root, $"refs/heads/{branch}", cancellationToken)
+                ?? throw new WorkingCopyException($"The branch '{branch}' doesn't exist in the working copy.");
+            var baseCommit = await ResolveCoreAsync(root, $"{checkpoint}^", cancellationToken)
+                ?? throw new WorkingCopyException("The step's checkpoint is not in the working copy.");
+            if (!(await RunAsync(root, ["merge-base", "--is-ancestor", baseCommit, head], cancellationToken, allowFailure: true)).Succeeded)
+            {
+                return new StepJoinPreview(head, null, []);
+            }
+
+            var (tree, conflicts) = await MergeTreeAsync(root, head, checkpoint, cancellationToken);
+            return tree is null
+                ? new StepJoinPreview(head, null, conflicts)
+                : new StepJoinPreview(head, await TreeChangesAsync(root, head, tree, cancellationToken), []);
+        });
+    }
+
+    /// <summary>The files that differ between two trees, sorted, with their complete text in <paramref name="tree"/>.</summary>
+    private async Task<IReadOnlyList<StepFileChange>> TreeChangesAsync(string root, string from, string tree, CancellationToken cancellationToken)
+    {
+        // "<status>\0<path>\0" per file.
+        var listed = (await RunAsync(root, ["diff-tree", "-r", "--no-renames", "--name-status", "-z", from, tree], cancellationToken))
+            .StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        var changes = new List<StepFileChange>();
+        for (var i = 0; i + 1 < listed.Length; i += 2)
+        {
+            var file = listed[i + 1];
+            if (listed[i][0] == 'D')
+            {
+                changes.Add(new StepFileChange(file, StepFileChangeKind.Deleted, null));
+                continue;
+            }
+
+            var text = (await RunAsync(root, ["show", $"{tree}:{file}"], cancellationToken)).StandardOutput;
+            var kind = listed[i][0] == 'A' ? StepFileChangeKind.Added : StepFileChangeKind.Modified;
+            changes.Add(text.Contains('\0', StringComparison.Ordinal)
+                ? new StepFileChange(file, kind, null, Binary: true)
+                : new StepFileChange(file, kind, text));
+        }
+
+        return [.. changes.OrderBy(c => c.Path, StringComparer.Ordinal)];
+    }
+
+    /// <summary>FR-632: the run a checkpoint records as finished (<see cref="FinishedRunTrailer"/>), or <c>null</c>.</summary>
+    private async Task<Guid?> FinishedRunAsync(string root, string checkpoint, CancellationToken cancellationToken)
+    {
+        var message = (await RunAsync(root, ["log", "-1", "--format=%B", checkpoint, "--"], cancellationToken)).StandardOutput;
+        var line = message.Split('\n', StringSplitOptions.TrimEntries).FirstOrDefault(l => l.StartsWith(FinishedRunTrailer, StringComparison.Ordinal));
+        return line is not null && Guid.TryParseExact(line[FinishedRunTrailer.Length..], "D", out var run) ? run : null;
     }
 
     public Task DropAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken) =>

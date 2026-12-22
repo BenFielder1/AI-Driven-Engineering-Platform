@@ -193,7 +193,7 @@ public static class RollbackRules
             .ToList();
 
         var requeuedSteps = request.Steps
-            .Where(s => !invalidatedPlanIds.Contains(s.PlanArtifactId) && StepRules.RequeueOnRollback(s.Status))
+            .Where(s => !invalidatedPlanIds.Contains(s.PlanArtifactId) && StepRules.RequeueOnRollback(s.Status, s.JoinFailures))
             .Select(s => s.Id)
             .ToList();
 

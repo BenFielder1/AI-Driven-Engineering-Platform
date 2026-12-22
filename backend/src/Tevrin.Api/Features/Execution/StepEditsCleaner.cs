@@ -12,18 +12,25 @@ namespace Tevrin.Api.Features.Execution;
 /// checkout and checkpoint are removed by <see cref="DropForgottenAsync"/> once that is committed. Removing them is
 /// best effort: a step without a <c>checkpoint_ref</c> starts clean anyway. Deleting a project removes all of them with
 /// its workspace.
+/// §4.137: a step whose own job is working on it is stopped first, so its worktree isn't in use when it is removed.
 /// </summary>
-public sealed partial class StepEditsCleaner(IStepCheckouts checkouts, ILogger<StepEditsCleaner> logger)
+public sealed partial class StepEditsCleaner(IStepCheckouts checkouts, StepRunRegistry runs, ILogger<StepEditsCleaner> logger)
 {
     private readonly HashSet<(Guid ProjectId, Guid StepId)> _forgotten = [];
+    private readonly HashSet<(Guid ProjectId, Guid StepId)> _stopped = [];
 
     /// <summary>Clears what <paramref name="step"/> remembers of its attempts' edits (the caller saves).</summary>
     public void Forget(ExecutionStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
 
-        // A running step still works in its checkout: its job finds the step changed and drops the checkout itself.
-        // A completed one dropped its checkout when it joined.
+        // A running step still works in its checkout. If its own job runs it, that is stopped after the commit; else the job
+        // finds the step changed and drops the checkout itself. A completed one dropped its checkout when it joined.
+        if (step.Status == StepStatus.InProgress)
+        {
+            Stop(step.ProjectId, step.Id);
+        }
+
         if (step.Status is not (StepStatus.InProgress or StepStatus.Completed) && step.BaseCommit is not null)
         {
             _forgotten.Add((step.ProjectId, step.Id));
@@ -33,7 +40,11 @@ public sealed partial class StepEditsCleaner(IStepCheckouts checkouts, ILogger<S
         step.CheckpointRef = null;
         step.HandOff = null;
         step.Continuations = 0;
+        step.JoinFailures = 0; // FR-637: the count starts again with the step
     }
+
+    /// <summary>After the caller's commit, stops the step if its own job runs it, and removes what it leaves behind.</summary>
+    public void Stop(Guid projectId, Guid stepId) => _stopped.Add((projectId, stepId));
 
     /// <summary>Invalidates <paramref name="steps"/> and forgets their edits (the caller saves).</summary>
     public void Invalidate(IEnumerable<ExecutionStep> steps)
@@ -46,9 +57,12 @@ public sealed partial class StepEditsCleaner(IStepCheckouts checkouts, ILogger<S
         }
     }
 
-    /// <summary>After the caller's commit: removes the checkouts and checkpoints of the forgotten steps.</summary>
+    /// <summary>After the caller's commit: stops the steps that run, then removes the checkouts and checkpoints of the forgotten steps.</summary>
     public async Task DropForgottenAsync()
     {
+        var stopped = await Task.WhenAll(_stopped.Select(async s => (Step: s, WasRunning: await runs.StopAsync(s.StepId))));
+        _forgotten.UnionWith(stopped.Where(s => s.WasRunning).Select(s => s.Step));
+        _stopped.Clear();
         foreach (var (projectId, stepId) in _forgotten)
         {
             await DropAsync(projectId, stepId);

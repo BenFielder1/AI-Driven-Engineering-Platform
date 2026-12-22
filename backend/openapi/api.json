@@ -32834,9 +32834,17 @@
           },
           "counts": {
             "$ref": "#/components/schemas/ExecutionCountsDto"
+          },
+          "runningStepNumbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "FR-638: the numbers of every step in progress, lowest first."
           }
         },
-        "description": "The execution runner's state after a start/pause/resume request (FR-31, FR-37). `paused` is the project's pause flag;\n`currentStepNumber` is the step `in_progress`, if any; `counts` are over the current plan version's steps."
+        "description": "The execution runner's state after a start/pause/resume request (FR-31, FR-37). `paused` is the project's pause flag;\n`currentStepNumber` is the lowest step `in_progress`, if any (FR-638: `runningStepNumbers` has all of them); `counts` are over the current plan version's steps."
       },
       "ExecutionStepDto": {
         "required": [
@@ -32973,6 +32981,47 @@
             "type": "integer",
             "description": "FR-632: how often the current attempt was continued in a new conversation after it reached a limit.",
             "format": "int32"
+          },
+          "sections": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "FR-635: the specification headings the plan names for the step; `null` when it doesn't say."
+          },
+          "read": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "FR-635: the files the step reads but doesn't change; `null` when the plan doesn't say."
+          },
+          "shared": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "FR-635: the shared resources the step uses (e.g. the lockfile); `null` when the plan doesn't say."
+          },
+          "waits": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "FR-638: why the step hasn't started; `null` when it has, starts next, or its plan isn't being executed.",
+                "$ref": "#/components/schemas/StepWaitDto"
+              }
+            ]
           }
         },
         "description": "One execution step of a plan version (FR-30–FR-34): the plan step (number, title, task, declared files, dependencies on\nearlier step numbers, user instructions) and its progress — status, attempt, the last attempt's violations, and the\nbranch and commit once accepted. `commitUrl` links the commit on GitHub; it is `null` for the Local provider\n(no remote) and before the step is committed. FR-256, FR-259: `origin` is `plan` for the plan's own steps and\n`build_fix` for steps planned after a failed build check; `buildCheckAttempt` is that check's attempt (the\n\"Build fix · attempt n\" badge), `null` for plan steps. D-0.6.1-23: `buildCheckId` is the id of that check (to\njoin a fix step to its build check item), `null` for plan steps."
@@ -33071,6 +33120,26 @@
             "type": "integer",
             "description": "FR-632: how often the current attempt was continued in a new conversation after it reached a limit.",
             "format": "int32"
+          },
+          "usage": {
+            "description": "FR-638: the tokens of all the step's agent runs, with the cached share of the input.",
+            "$ref": "#/components/schemas/AgentRunUsageDto"
+          },
+          "toolCallCount": {
+            "type": "integer",
+            "description": "FR-638: the tool calls of all the step's agent runs (calls refused because a limit was reached don't count).",
+            "format": "int32"
+          },
+          "waits": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "FR-638: why the step hasn't started; `null` when it has, starts next, or its plan isn't being executed.",
+                "$ref": "#/components/schemas/StepWaitDto"
+              }
+            ]
           }
         },
         "description": "One step of an execution run (FR-57): number, title, the specialist that runs it (`agentKey`, FR-121; null for the\nbase Code Generator), status, attempt count, declared vs produced files, and the commit once accepted\n(`commitUrl` is null for the Local provider). `legacyAgentKey` (§4.23): the 0.2.0 agent key a plan locked before\nthe upgrade named, which now runs as `agentKey`; null otherwise. FR-256, FR-259: `origin` (`plan` or\n`build_fix`) and `buildCheckAttempt` (the attempt of the build check a build-fix step fixes; null for plan steps).\nD-0.6.1-23: `buildCheckId` is that check's id (null for plan steps)."
@@ -33097,6 +33166,22 @@
             "items": {
               "$ref": "#/components/schemas/ExecutionStepDto"
             }
+          },
+          "currentStepNumber": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The lowest step in progress, if any.",
+            "format": "int32"
+          },
+          "runningStepNumbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "FR-638: the numbers of every step in progress, lowest first."
           }
         },
         "description": "A plan version's execution steps in step order (FR-30); `plan` is `null` (and no steps) before any plan is approved."
@@ -42280,6 +42365,11 @@
             "description": "FR-631: the tool calls an execution agent may make in one conversation (40–200, default 80).",
             "format": "int32"
           },
+          "maxParallelSteps": {
+            "type": "integer",
+            "description": "FR-636: how many execution steps may run at once (1–3, default 1).",
+            "format": "int32"
+          },
           "movedTo": {
             "type": "array",
             "items": {
@@ -47091,6 +47181,10 @@
             "type": "integer",
             "description": "FR-631: the tool calls the run made (calls refused because a limit was reached don't count).",
             "format": "int32"
+          },
+          "usage": {
+            "description": "FR-638: the run's tokens with the cached share of the input.",
+            "$ref": "#/components/schemas/AgentRunUsageDto"
           }
         },
         "description": "The agent run of a step attempt (FR-57): agent, specialist key, model, tokens, duration and status."
@@ -47142,6 +47236,40 @@
           }
         },
         "description": "A Guardian violation recorded on a step's last rejected attempt (§4.6, FR-32). Never contains secret values."
+      },
+      "StepWaitDto": {
+        "required": [
+          "kind",
+          "steps",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/StepWaitKind"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "description": "FR-638: why a step hasn't started, and the numbers of the steps it waits for. `reason` follows \"Step 4 waits:\", e.g.\n\"shares App.tsx with step 3\"."
+      },
+      "StepWaitKind": {
+        "enum": [
+          "dependencies",
+          "blocked_step",
+          "rate_limit",
+          "clash",
+          "limit"
+        ],
+        "description": "Why a step isn't started (FR-638)."
       },
       "Stream": {
         "type": "string",
@@ -48613,6 +48741,16 @@
               "integer"
             ],
             "description": "FR-631: the tool calls an execution agent may make in one conversation (40–200).",
+            "format": "int32"
+          },
+          "maxParallelSteps": {
+            "maximum": 3,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "FR-636: how many execution steps may run at once (1–3).",
             "format": "int32"
           },
           "tokenBudget": {

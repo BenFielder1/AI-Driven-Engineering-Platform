@@ -1,3 +1,4 @@
+using Tevrin.Api.Features.Artifacts;
 using Tevrin.Api.Features.Stack;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Sdlc;
@@ -19,14 +20,17 @@ public sealed record SdlcPlanCheck(int MaxFilesPerStep, PlanAgents? Agents, Depl
             : Result.Failure<string>(plan.Error!);
     }
 
-    /// <summary>The check for a project and its current version's stack, as <see cref="PlanGenerationJobHandler"/> builds it.</summary>
-    public static SdlcPlanCheck Of(int maxFilesPerStep, VersionStackContext version)
+    /// <summary>
+    /// The check for a project and its current version's stack, as <see cref="PlanGenerationJobHandler"/> builds it. FR-635:
+    /// <paramref name="references"/> is what the plan's sections and files to read are checked against.
+    /// </summary>
+    public static SdlcPlanCheck Of(int maxFilesPerStep, VersionStackContext version, PlanReferences? references = null)
     {
         ArgumentNullException.ThrowIfNull(version);
         var deployFiles = version.Stack is { } composed
             ? new DeployFileCheck(StackRequiredFiles.For(composed), version.BaseFiles, Optimisation: false)
             : null;
-        return new SdlcPlanCheck(maxFilesPerStep, version.PlanAgents(SdlcArtifacts.ImplementationPlan), deployFiles);
+        return new SdlcPlanCheck(maxFilesPerStep, version.PlanAgents(SdlcArtifacts.ImplementationPlan) with { References = references }, deployFiles);
     }
 }
 
@@ -50,7 +54,9 @@ public sealed class SdlcPlanChecks(IServiceProvider services)
         // Resolved only when needed: the plan job sets its check, so a job never reads the stack twice.
         var project = await services.GetRequiredService<AgentJobInputs>().ProjectAsync(projectId, cancellationToken)
             ?? throw new InvalidOperationException($"Project {projectId} no longer exists.");
-        var check = SdlcPlanCheck.Of(project.MaxFilesPerStep, (await services.GetRequiredService<VersionStackLoader>().CurrentAsync(projectId, cancellationToken)).ThrowIfUnresolvable());
+        var version = (await services.GetRequiredService<VersionStackLoader>().CurrentAsync(projectId, cancellationToken)).ThrowIfUnresolvable();
+        var references = await services.GetRequiredService<PlanReferenceLoader>().LoadAsync(projectId, version, cancellationToken);
+        var check = SdlcPlanCheck.Of(project.MaxFilesPerStep, version, references);
         _byProject[projectId] = check;
         return check;
     }

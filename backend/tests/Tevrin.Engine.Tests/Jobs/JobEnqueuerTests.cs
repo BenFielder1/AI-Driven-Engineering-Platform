@@ -85,6 +85,21 @@ public sealed class JobEnqueuerTests : IDisposable
     }
 
     [Fact]
+    public async Task FR636_a_job_names_its_step_and_is_exclusive_for_that_step()
+    {
+        var (projectId, stepId) = (Guid.NewGuid(), Guid.NewGuid());
+        var other = await _enqueuer.EnqueueAsync(Known, new { }, projectId, TestContext.Current.CancellationToken, Now, stepId: stepId);
+        Assert.Equal(stepId, other.StepId);
+
+        var active = new Job { Type = OnePerProject, ProjectId = projectId, StepId = stepId, Payload = "{}", Status = JobStatus.Queued, CreatedAt = Now, RunAfter = Now };
+        var ofProject = new Job { Type = OnePerProject, ProjectId = projectId, Payload = "{}", Status = JobStatus.Queued, CreatedAt = Now, RunAfter = Now };
+        _db.AddRange(ofProject, active);
+
+        Assert.Same(active, await _enqueuer.EnqueueAsync(OnePerProject, new { }, projectId, TestContext.Current.CancellationToken, Now, stepId: stepId));
+        Assert.Same(ofProject, await _enqueuer.EnqueueAsync(OnePerProject, new { }, projectId, TestContext.Current.CancellationToken, Now));
+    }
+
+    [Fact]
     public void FR272_the_registry_knows_the_registered_types_and_which_are_one_per_project()
     {
         var registry = new JobTypeRegistry(
