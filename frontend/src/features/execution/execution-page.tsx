@@ -30,7 +30,7 @@ import {
 import { BuildCheckPanel } from './build-check-panel'
 import { ExecutionRuns, RunsState, StepRunExtras } from './execution-runs'
 import { ExecutionStepItem } from './execution-steps'
-import { heldStep, waitText } from './step-wait'
+import { onHoldText, runsAgain } from './step-wait'
 import { ProgressSummary } from './progress-summary'
 
 const actionLabels: Record<ExecutionAction, { label: string; pending: string }> = {
@@ -170,9 +170,11 @@ export function ExecutionPage() {
   const escalationGateFor = (step: ExecutionStep) =>
     gates.data?.find((g) => g.type === 'escalation' && g.status === 'pending' && g.executionStepId === step.id) ?? null
   const ctl = controlFor(status, s, plan !== null && list.length > 0)
-  // Running steps don't keep Start away from a step that is held: the API allows starting while others run.
-  const held = readOnly ? undefined : heldStep(list)
-  const controls: Control[] = ctl === null ? [] : ctl.action === 'pause' && held ? [ctl, { ...ctl, action: 'start' }] : [ctl]
+  // Execution on hold needs Start, also while other steps still run.
+  const onHold = onHoldText(list)
+  const controls: Control[] = ctl === null ? [] : ctl.action === 'pause' && onHold ? [ctl, { ...ctl, action: 'start' }] : [ctl]
+
+  const holdNote = controls.some((c) => c.action === 'start' && c.disabledReason === null) ? onHold : null
 
   const run = (action: ExecutionAction) => {
     setControlError(null)
@@ -203,7 +205,7 @@ export function ExecutionPage() {
               current={step.id === current?.id}
               withPlanFields={withPlanFields}
               escalationGate={step.status === 'blocked' ? escalationGateFor(step) : null}
-              extra={summary ? <StepRunExtras step={summary} /> : undefined}
+              extra={summary ? <StepRunExtras step={summary} again={runsAgain(step)} /> : undefined}
             />
           )
         })}
@@ -235,7 +237,7 @@ export function ExecutionPage() {
                   variant={action === 'pause' ? 'secondary' : 'primary'}
                   disabled={disabledReason !== null || control.isPending}
                   aria-describedby={
-                    disabledReason ? 'execution-control-reason' : action === 'start' && held ? 'execution-held' : undefined
+                    disabledReason ? 'execution-control-reason' : action === 'start' && holdNote ? 'execution-on-hold' : undefined
                   }
                   pending={control.isPending && control.variables === action}
                   pendingLabel={actionLabels[action].pending}
@@ -247,11 +249,9 @@ export function ExecutionPage() {
                 </Button>
               ))}
             </div>
-            {held?.waits && (
-              <p id="execution-held" className="text-sm">
-                Step {held.number}. {waitText(held.waits)}
-              </p>
-            )}
+            <div aria-live="polite" className="text-sm">
+              {holdNote && <p id="execution-on-hold">{holdNote}</p>}
+            </div>
             {ctl.disabledReason && (
               <p id="execution-control-reason" className="text-sm text-muted-foreground">
                 {ctl.disabledReason}

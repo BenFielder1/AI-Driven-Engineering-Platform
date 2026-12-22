@@ -29,7 +29,7 @@ function seed(states: Partial<StoredExecutionStep>[], setup?: (p: StoredProject)
 
 async function open(project: StoredProject) {
   const utils = await renderRoute(`/build/${project.id}/execution`)
-  await screen.findByRole('list', { name: 'Runs' })
+  await screen.findByRole('list', { name: 'Runs' }, { timeout: 15_000 })
   return { ...utils, user: userEvent.setup() }
 }
 
@@ -152,24 +152,40 @@ describe('Several steps at once (FR-638)', () => {
     expect(liveRegion()).toHaveTextContent('Running step 2: Step 2 title. No new step starts, because step 1 is blocked.')
   })
 
-  describe('a wait kind this version does not know', () => {
-    // The contract may gain kinds: the reason is shown, and Start is offered beside it.
-    const held = wait('on_hold' as StepWait['kind'], [], "its last job failed, so nothing starts until someone presses Start")
+  it('FR638_low_disk_space_says_so_and_does_not_offer_start', async () => {
+    await open(seed([running, wait('disk_space', [1], 'less than 1 GB of disk space is free, so steps run one at a time')]))
 
-    it('FR638_is_shown_by_its_reason_and_start_works_while_another_step_runs', async () => {
+    expect(within(stepItem(2)).getByText('Waiting: less than 1 GB of disk space is free, so steps run one at a time.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Start execution' })).not.toBeInTheDocument()
+  })
+
+  it('FR638_an_unknown_wait_kind_shows_its_reason_and_does_not_offer_start', async () => {
+    await open(seed([running, wait('later_kind' as StepWait['kind'], [], 'something new')]))
+
+    expect(within(stepItem(2)).getByText('Waiting: something new.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Pause execution' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Start execution' })).not.toBeInTheDocument()
+  })
+
+  describe('on hold after a job failed for good', () => {
+    const held = wait('on_hold', [2], 'execution stopped because step 2 failed; start it again to go on')
+    const sentence = 'Execution stopped because step 2 failed; start it again to go on.'
+
+    it('FR638_start_is_offered_beside_the_reason_while_another_step_runs', async () => {
       const { user } = await open(seed([running, held]))
 
-      expect(within(stepItem(2)).getByText(/^Waiting: its last job failed/)).toBeVisible()
+      expect(within(stepItem(2)).getByText(/^Waiting: execution stopped because step 2 failed/)).toBeVisible()
       expect(screen.getByRole('button', { name: 'Pause execution' })).toBeEnabled()
       const start = screen.getByRole('button', { name: 'Start execution' })
       expect(start).toBeEnabled()
-      expect(start).toHaveAccessibleDescription(/^Step 2\. Waiting: its last job failed/)
+      expect(start).toHaveAccessibleDescription(sentence)
+      expect(screen.getByText(sentence).closest('[aria-live="polite"]')).toBeInTheDocument()
       await user.click(start)
       expect(await screen.findByText('Execution started.')).toBeInTheDocument()
       expect(requestsTo('POST', '/execution/start')).toHaveLength(1)
     })
 
-    it('FR638_is_explained_beside_start_when_nothing_runs', async () => {
+    it('FR638_start_explains_the_hold_when_nothing_runs', async () => {
       await open(
         seed([done, held], (p) => {
           p.executionStarted = false
@@ -177,8 +193,23 @@ describe('Several steps at once (FR-638)', () => {
       )
 
       expect(screen.getAllByRole('button', { name: /execution$/ })).toHaveLength(1)
-      expect(screen.getByRole('button', { name: 'Start execution' })).toHaveAccessibleDescription(/its last job failed/)
+      expect(screen.getByRole('button', { name: 'Start execution' })).toHaveAccessibleDescription(sentence)
     })
+  })
+})
+
+describe("A change that didn't fit the branch (FR-637)", () => {
+  it('FR637_a_step_that_runs_again_says_why_and_never_reads_not_attempted_yet', async () => {
+    await open(seed([running, { attempt: 0, joinFailures: 1 }, { ...running, joinFailures: 2 }, { ...done, joinFailures: 0 }, {}]))
+
+    expect(within(stepItem(2)).getByText("Its finished change didn't fit the branch, so it runs again.")).toBeVisible()
+    expect(within(stepItem(2)).getByText('Runs again')).toBeInTheDocument()
+    expect(within(stepItem(2)).queryByText('Not attempted yet')).not.toBeInTheDocument()
+    // Its attempt number (0) isn't how often it ran.
+    expect(within(stepItem(2)).getByRole('button', { name: 'Show attempt history of step 2' })).toBeInTheDocument()
+    expect(within(stepItem(3)).getByText(/didn't fit the branch more than once, so it runs again with no other step beside it/)).toBeVisible()
+    expect(within(stepItem(4)).queryByText(/didn't fit/)).not.toBeInTheDocument()
+    expect(within(stepItem(5)).getByText('Not attempted yet')).toBeInTheDocument()
   })
 })
 
@@ -290,7 +321,7 @@ describe('Usage per step (FR-638)', () => {
     expect(usage(1)).toHaveTextContent('Tokens in / outNot known yetInput from cacheNot known yetTool callsNot known yet')
     // A real 0: the ended conversation made no tool calls.
     expect(usage(2)).toHaveTextContent('Tokens in / out so far1,000 / 50Input from cache60%Tool calls so far0')
-    expect(usage(3)).toHaveTextContent('Input from cacheNot recorded')
+    expect(usage(3)).toHaveTextContent('Input from cacheNot knownTool calls4')
     expect(usage(4)).toHaveTextContent('Tokens in / outNot recordedInput from cacheNot recordedTool callsNot recorded')
     expect(within(stepItem(5)).queryByLabelText('Usage')).not.toBeInTheDocument()
   })

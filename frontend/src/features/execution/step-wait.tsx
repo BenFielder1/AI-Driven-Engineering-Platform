@@ -1,4 +1,4 @@
-import { Clock } from 'lucide-react'
+import { Clock, RotateCcw } from 'lucide-react'
 
 import type { ExecutionStep, StepWait, StepWaitKind } from './execution-api'
 
@@ -9,6 +9,8 @@ const whatNext: Record<StepWaitKind, string | null> = {
   rate_limit: 'New steps start again when it passes.',
   clash: null,
   limit: null,
+  disk_space: null,
+  on_hold: null,
 }
 
 /** A kind this version doesn't know still shows its reason (the API can be newer than the page). */
@@ -25,12 +27,31 @@ export function waitText(waits: StepWait): string {
   return `Waiting: ${waits.reason}.${next ? ` ${next}` : ''}`
 }
 
-/**
- * FR-638: a step whose wait isn't one of the kinds above, which all end by themselves or at a gate. It may need someone to
- * press Start (a step's job failed for good), so its reason is shown beside that button.
- */
-export const heldStep = (steps: readonly ExecutionStep[]): ExecutionStep | undefined =>
-  steps.find((s) => s.waits && !isKnownKind(s.waits.kind))
+/** FR-638: why execution is on hold, as a sentence: a step's job failed for good, and nothing starts until someone presses Start. */
+export function onHoldText(steps: readonly ExecutionStep[]): string | null {
+  const reason = steps.find((s) => s.waits?.kind === 'on_hold')?.waits?.reason
+  return reason ? `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.` : null
+}
+
+/** FR-637: a step whose finished change didn't fit the branch runs again, and after the second time on its own. */
+export const runsAgain = (step: ExecutionStep): boolean =>
+  (step.joinFailures ?? 0) > 0 && (step.status === 'pending' || step.status === 'in_progress')
+
+export function RunsAgainNote({ step }: { step: ExecutionStep }) {
+  if (!runsAgain(step)) {
+    return null
+  }
+  return (
+    <p className="flex items-start gap-1.5 text-sm">
+      <RotateCcw aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0">
+        {(step.joinFailures ?? 0) > 1
+          ? "Its finished change didn't fit the branch more than once, so it runs again with no other step beside it."
+          : "Its finished change didn't fit the branch, so it runs again."}
+      </span>
+    </p>
+  )
+}
 
 /** FR-638: why a step hasn't started. */
 export function StepWaitNote({ waits }: { waits: StepWait | null | undefined }) {

@@ -4,6 +4,7 @@ import { formatNumber, formatPercent } from '../../lib/format'
 import type { ExecutionStepSummary, RunUsage } from './execution-api'
 
 const NOT_RECORDED = 'Not recorded'
+const NOT_KNOWN = 'Not known'
 const NOT_KNOWN_YET = 'Not known yet'
 
 /** A term and its value in a wrapping line of facts. */
@@ -41,7 +42,8 @@ export function StepUsage({ step }: { step: Pick<ExecutionStepSummary, 'status' 
       <Fact term={`Tokens in / out${soFar}`}>
         {usage && tokens > 0 ? `${formatNumber(usage.inputTokens)} / ${formatNumber(usage.outputTokens)}` : unknown}
       </Fact>
-      <CachedShareFact usage={usage} unknown={counted ? NOT_RECORDED : unknown} />
+      {/* The API sends no share when one of the runs didn't record its split. */}
+      <CachedShareFact usage={usage} unknown={counted ? NOT_KNOWN : unknown} />
       <Fact term={`Tool calls${soFar}`}>{counted && toolCallCount !== undefined ? formatNumber(toolCallCount) : unknown}</Fact>
     </dl>
   )

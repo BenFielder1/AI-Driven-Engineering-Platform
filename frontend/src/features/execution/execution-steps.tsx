@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Badge } from '../../components/ui/badge'
 import { BuildFixBadge } from './build-fix-badge'
 import { stepTones } from './step-tones'
-import { StepWaitNote } from './step-wait'
+import { runsAgain, RunsAgainNote, StepWaitNote } from './step-wait'
 import { guardianCheckLabels, stepStatusLabels } from '../projects/labels'
 import { RelativeTime } from '../projects/relative-time'
 import type { Gate } from '../gates/gates-api'
@@ -132,7 +132,8 @@ export const stepAnchor = (step: Pick<ExecutionStep, 'id'>) => `step-${step.id}`
 
 export function attemptText(step: ExecutionStep) {
   if (step.attempt === 0) {
-    return 'Not attempted yet'
+    // FR-637: a change that didn't fit the branch gives its attempt back, so the number alone would say it never ran.
+    return runsAgain(step) ? 'Runs again' : 'Not attempted yet'
   }
   const text = `Attempt ${String(step.attempt)} of ${String(MAX_STEP_ATTEMPTS)}`
   // FR-632: a step that reached a limit carries on in a new conversation; that isn't another attempt.
@@ -181,6 +182,7 @@ export function ExecutionStepItem({
         {running && <span className="text-xs font-medium">(running now)</span>}
       </div>
       <StepWaitNote waits={step.waits} />
+      <RunsAgainNote step={step} />
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
         <div className="flex gap-1">
           <dt className="text-muted-foreground">Attempt</dt>

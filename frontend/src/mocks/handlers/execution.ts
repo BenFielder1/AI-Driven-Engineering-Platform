@@ -63,6 +63,7 @@ export function createExecutionSteps(
       read: s.read ?? null,
       shared: s.shared ?? null,
       waits: null,
+      joinFailures: 0,
       status: "pending",
       attempt: 0,
       violations: null,

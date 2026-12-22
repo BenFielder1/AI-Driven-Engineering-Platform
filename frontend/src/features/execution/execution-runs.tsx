@@ -53,7 +53,7 @@ const runKind = (run: Pick<ExecutionRun, 'cycle' | 'planType'>) =>
       : `Review-fix run, cycle ${String(run.cycle)}`
 
 /** FR-57: a step's attempt history, loaded when first opened. */
-export function AttemptHistory({ stepId, stepNumber, attempts }: { stepId: string; stepNumber: number; attempts: number }) {
+export function AttemptHistory({ stepId, stepNumber, attempts }: { stepId: string; stepNumber: number; attempts: number | null }) {
   const { project } = useProjectAccess()
   const [open, setOpen] = useState(false)
   const regionId = useId()
@@ -69,7 +69,7 @@ export function AttemptHistory({ stepId, stepNumber, attempts }: { stepId: strin
         }}
         className="self-start text-sm text-primary underline"
       >
-        {open ? 'Hide' : 'Show'} attempt history ({attempts}){' '}<span className="sr-only">of step {stepNumber}</span>
+        {open ? 'Hide' : 'Show'} attempt history{attempts !== null && ` (${String(attempts)})`}{' '}<span className="sr-only">of step {stepNumber}</span>
       </button>
       <div id={regionId} hidden={!open}>
         {open &&
@@ -122,7 +122,14 @@ function Files({ step }: { step: ExecutionStepSummary }) {
 }
 
 /** FR-57: what the run adds to the active run's detailed step: specialist, usage (FR-638), declared vs produced files, attempts. */
-export function StepRunExtras({ step }: { step: ExecutionStepSummary }) {
+export function StepRunExtras({
+  step,
+  again,
+}: {
+  step: ExecutionStepSummary
+  /** FR-637: it runs again after a change that didn't fit, so its attempt number isn't how often it ran. */
+  again: boolean
+}) {
   return (
     <div className="flex flex-col gap-2 border-t border-border/60 pt-2">
       <p className="text-sm">
@@ -131,7 +138,7 @@ export function StepRunExtras({ step }: { step: ExecutionStepSummary }) {
       </p>
       <StepUsage step={step} />
       <Files step={step} />
-      <AttemptHistory stepId={step.id} stepNumber={step.number} attempts={step.attempt} />
+      <AttemptHistory stepId={step.id} stepNumber={step.number} attempts={again ? null : step.attempt} />
     </div>
   )
 }

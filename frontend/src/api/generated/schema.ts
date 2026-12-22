@@ -6986,6 +6986,13 @@ export interface components {
              * @description FR-632: how often the current attempt was continued in a new conversation after it reached a limit.
              */
             continuations?: number;
+            /**
+             * Format: int32
+             * @description FR-637: how often in a row the step's finished change didn't fit the branch. While the step is `pending` or
+             *     `in_progress`, above 0 means that it runs again (or will) for that reason, from 2 with no other step beside it. 0 once
+             *     it is completed, unblocked or reset.
+             */
+            joinFailures?: number;
             /** @description FR-635: the specification headings the plan names for the step; `null` when it doesn't say. */
             sections?: null | string[];
             /** @description FR-635: the files the step reads but doesn't change; `null` when the plan doesn't say. */
@@ -7027,7 +7034,10 @@ export interface components {
              * @description FR-632: how often the current attempt was continued in a new conversation after it reached a limit.
              */
             continuations?: number;
-            /** @description FR-638: the tokens of all the step's agent runs, with the cached share of the input. */
+            /**
+             * @description FR-638: the tokens of all the step's agent runs, with the cached share of the input. `cachedShare` is
+             *         `null` when a run that sent input didn't record how much of it was cached; the cache counts are over the runs that did.
+             */
             usage?: components["schemas"]["AgentRunUsageDto"];
             /**
              * Format: int32
@@ -11876,7 +11886,7 @@ export interface components {
          * @description Why a step isn't started (FR-638).
          * @enum {unknown}
          */
-        StepWaitKind: "dependencies" | "blocked_step" | "rate_limit" | "clash" | "limit";
+        StepWaitKind: "dependencies" | "blocked_step" | "rate_limit" | "clash" | "limit" | "disk_space" | "on_hold";
         /** Format: binary */
         Stream: string;
         /** @enum {unknown} */

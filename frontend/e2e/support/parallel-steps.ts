@@ -16,10 +16,10 @@ const usage: components['schemas']['AgentRunUsageDto'] = {
   cachedShare: 0.7692,
 }
 
-/** Steps 1 and 2 run and step 3 waits for step 2. */
+/** Steps 1 and 2 run (2 again, as its change didn't fit) and step 3 waits for step 2. */
 const states: Partial<Step>[] = [
-  { status: 'in_progress', waits: null },
-  { status: 'in_progress', waits: null },
+  { status: 'in_progress', waits: null, joinFailures: 0 },
+  { status: 'in_progress', waits: null, joinFailures: 1 },
   { status: 'pending', attempt: 0, startedAt: null, waits: { kind: 'clash', steps: [2], reason: 'shares App.tsx with step 2' } },
 ]
 
