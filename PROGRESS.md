@@ -165,6 +165,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 **Release** — M145
 
 ## Decisions
+- 2026-12-22 — D-1.1.0-56 to D-1.1.0-59: the M132 re-recording (df506d0f) and the retired rename check; the planner's golden prompt may follow in M133; cache writes count as uncached; a 1.0.1 release with the YamlDotNet fix — Ben — SPEC updated: yes
 - 2026-12-22 — D-1.1.0-53 to D-1.1.0-55 added to SPEC §10, and §5 updated for M133: when a plan counts as declaring the new fields, run-alone steps and the third failed join, where shared resources come from — Claude — SPEC updated: yes
 - 2026-12-22 — D-1.1.0-45 to D-1.1.0-52 added to SPEC §10 during M132 and M134: step worktrees, checkpoints and continuations; whole-file replies for models without tools; where limits come from; how trimming keeps the cache; step pack readings; the wizard drops "No stack" but the API keeps it; a locked recommendation stays locked; whose connections count — Claude — SPEC updated: yes
 - 2026-12-22 — YamlDotNet 18.1.1 to 18.1.2 for GHSA-r5w3-c3gf-w53h (high: stack exhaustion). The released 1.0.0 has 18.1.0 and is affected; whether to ship a 1.0.1 is Ben's decision — Claude — SPEC updated: no

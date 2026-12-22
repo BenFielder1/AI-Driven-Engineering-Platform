@@ -37,7 +37,7 @@ frozen() {
   return "$bad"
 }
 
-rebaseline=
+rebaseline=df506d0fe91071e0026eb53398964329b115b777
 if [ -z "$rebaseline" ]; then
   echo "FR-640 re-recording commit: the byte freeze starts with the next commit"
   exit 0

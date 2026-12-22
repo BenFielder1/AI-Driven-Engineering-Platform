@@ -92,7 +92,7 @@ deploy/
   railway/                  Railway ops docs (README.md) and variable inventory (variables.md)
 .railway/                   Railway IaC (railway.ts), applied with `railway config plan|apply`
 scripts/ci/check-generated.sh  CI: fails if generated files differ from what is committed
-scripts/ci/check-snapshots-frozen.sh  CI: fails if a characterisation snapshot differs from the M54 commit
+scripts/ci/check-snapshots-frozen.sh  CI: fails if a characterisation snapshot or golden prompt differs from the commit it names (FR-640)
 scripts/ci/check-version.sh    CI + release deploy: the three version sources agree (and equal the release tag)
 docker-compose.yml          dev-loop database only
 .github/workflows/ci.yml · deploy.yml   CI gate · Railway deploy (preview after CI on main, production on a published release or dispatch); both environments run the reusable deploy-environment.yml
