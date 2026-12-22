@@ -165,6 +165,7 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 **Release** — M145
 
 ## Decisions
+- 2026-12-22 — D-1.1.0-53 to D-1.1.0-55 added to SPEC §10, and §5 updated for M133: when a plan counts as declaring the new fields, run-alone steps and the third failed join, where shared resources come from — Claude — SPEC updated: yes
 - 2026-12-22 — D-1.1.0-45 to D-1.1.0-52 added to SPEC §10 during M132 and M134: step worktrees, checkpoints and continuations; whole-file replies for models without tools; where limits come from; how trimming keeps the cache; step pack readings; the wizard drops "No stack" but the API keeps it; a locked recommendation stays locked; whose connections count — Claude — SPEC updated: yes
 - 2026-12-22 — YamlDotNet 18.1.1 to 18.1.2 for GHSA-r5w3-c3gf-w53h (high: stack exhaustion). The released 1.0.0 has 18.1.0 and is affected; whether to ship a 1.0.1 is Ben's decision — Claude — SPEC updated: no
 - 2026-12-21 — D-1.1.0-39 to D-1.1.0-44 added to SPEC §10 during M131: what a copy is and when it's made, what it keeps from its origin (kept data sources matched by value), discard is Owner only and versioned, `PACK_NOT_PUBLISHABLE` on publishing paths only, the `packUpdated` event, built-ins locked wherever the graph is drawn — Claude — SPEC updated: yes
@@ -179,6 +180,8 @@ Agents never run the full gate, Docker, Testcontainers or E2E locally.
 - 2026-12-16 — D-1.1.0-1 to D-1.1.0-23 are in SPEC §10 (Ben's brief, two interview rounds, and Claude's assumptions) — Ben and Claude — SPEC updated: yes
 
 ## Manual checks (Ben)
+- PR 6: two migrations (M132StepContext, M133ParallelSteps) — Docker Desktop redeploy and smoke test. Deploy while no Build step is running: M133ParallelSteps locks `jobs`, `projects` and `execution_steps` in one transaction, so in rare timing PostgreSQL could cancel it or a step's save. A cancelled migration changes nothing; deploy again.
+- PR 6, on preview: create a project with Recommend a stack, and look at the recommendation page at 360 px and in both themes; approve it, ask again, and check Continue to Refinement stays.
 - PR 5, on preview: edit a careers agent's prompt, run it, check the Pack page updates in a second tab, then discard the changes; check a forecasting project still runs after a first edit, and that a copy's Publish page explains why it can't be published.
 - PR 5: two migrations (M129RenderRules, M131PackCopies) — Docker Desktop redeploy and smoke test.
 - Before PR 1 deploys to preview: back up the preview database. After it deploys, confirm the migration step ran no migration (the baseline reuses the last 1.0.0 id, SPEC §4.128).

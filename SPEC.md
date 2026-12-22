@@ -848,9 +848,9 @@ A JSON artefact, written from a published version, with keys in a fixed order:
 | Project (`projects`) | phase, status, checkpoint and review columns: unused and nullable in PR 4, **dropped in PR 7**; `approval_mode` stays as the default mode of engine and app projects until `pipeline_defaults` (D-1.1.0-32) | | 4, 7 | FR-615 |
 | Pack (`packs`) | + `origin_pack_id?`, `origin_version_id?`, `origin_content_hash?`, `reuse_policy` | default `none` | 5, 8 | a copy's row belongs to its engine project |
 | PackRule (`pack_rules`) | `type` adds `render` | | 5 | |
-| ExecutionStep (`execution_steps`) | + `sections`, `reads`, `shared` (jsonb), `base_commit?`, `checkpoint_ref?`, `hand_off?`, `continuations` | | 6 | edits are kept as a commit on a private ref in the working copy |
+| ExecutionStep (`execution_steps`) | + `sections`, `reads`, `shared` (jsonb), `base_commit?`, `checkpoint_ref?`, `hand_off?`, `continuations`, `join_failures` (default 0) | | 6 | edits are kept as a commit on a private ref in the working copy; `sections`, `reads` and `shared` are null when the plan doesn't declare them, which differs from an empty list |
 | Project | + `max_parallel_steps` (default 1), `max_step_tool_calls` (default 80) | 1–3; 40–200 | 6 | |
-| Jobs | the unique index of active execution jobs is per step | unique (`project_id`, `step_id`) while active | 6 | |
+| Jobs | + `step_id?`; the unique index of active execution jobs is per step | unique (`project_id`, `step_id`) while active, where two jobs without a step count as the same | 6 | no foreign key: a job may outlive its step |
 | StageExecution (`stage_executions`) | + `input_versions`, `checks` (jsonb) | | 7 | FR-647; null on old stages |
 | PipelineRun | + `paused_at?`, `paused_by?`, `budget` (jsonb), `source_run_id?` | | 7 | `paused` isn't a generic status |
 | PipelineDefault (`pipeline_defaults`) | `project_id`, `pipeline_id`, `approval_mode?`, `budget?` | unique pair | 7 | FR-652, FR-653 |
@@ -1139,6 +1139,9 @@ As 1.0.0 §9.5, with no new service or domain.
 | D-1.1.0-50 | FR-641. "No stack (general)" goes from the wizard, for imports too. The API still accepts a project without a stack, as contract changes are additive and the characterisation projects use it. `recommend` is refused for a repository that has code. The wizard's no-stack Vercel step (0.2.0 FR-88) goes with it | Claude (M134) | assumed |
 | D-1.1.0-51 | FR-645. After an approved recommendation, asking again makes a second version, which becomes the current one when approved. The first stays `locked`, as every locked artefact does; only an unapproved one becomes `superseded` | Claude (M134) | assumed |
 | D-1.1.0-52 | FR-643. Connections are those of all the project's Owners, and only ones checked as valid and not expired count. GitHub Pages is used only if the advisor picked it. A brief that nothing fits gives a draft with open layers, which can't be approved until the Owner chooses a stack | Claude (M134) | assumed |
+| D-1.1.0-53 | FR-635. A plan declares the new fields when at least one step has `sections`, `read` or `shared`, even an empty list. A plan without them runs one step at a time, and a newly generated one carries a warning saying so. In a newly generated plan, two steps that change one file must depend on each other whether or not it has the fields. An empty `covers` is refused only when the plan has the fields, because the Fake planner's plans in the characterisation snapshots have steps that cover nothing. An older plan stays valid when edited | Claude (M133) | assumed |
+| D-1.1.0-54 | FR-637. While a step that must run alone is ready, nothing new starts. If its change still doesn't fit when it ran alone, that counts as a rejection by the Guardian, so it can't repeat for ever; the first two failed joins use no retry | Claude (M133) | assumed |
+| D-1.1.0-55 | §4.137 shared resources. Lockfiles, migrations and generated folders come from the stack packs' manifests. The manifests don't list registration files (such as `App.tsx`), so those are a table in code. A shared name that Tevrin doesn't know is kept, and clashes with the same name in another step | Claude (M133) | assumed |
 
 ## 11. Open questions
 
