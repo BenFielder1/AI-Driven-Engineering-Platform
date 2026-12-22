@@ -79,7 +79,7 @@ public sealed class OllamaLlmProvider(HttpClient http, IOptions<LlmOptions> opti
         var request = toolRequest.Request;
         var messages = new List<object> { new { role = "system", content = request.System } };
         messages.AddRange(request.Messages.Select(m => new { role = m.Role == LlmRole.Assistant ? "assistant" : "user", content = m.Content }));
-        foreach (var exchange in toolRequest.Exchanges)
+        foreach (var exchange in toolRequest.SentExchanges)
         {
             messages.Add(new
             {

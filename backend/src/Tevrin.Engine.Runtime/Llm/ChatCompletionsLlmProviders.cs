@@ -14,6 +14,8 @@ public sealed class MistralLlmProvider(HttpClient http, IOptions<LlmOptions> opt
 {
     public const string DefaultBaseUrl = "https://api.mistral.ai/v1";
 
+    private protected override bool TakesUserAfterTool(string model) => false;
+
     private protected override ProviderListedModel? ReadModel(JsonElement model, string id) =>
         !LlmHttp.IsChatModelId(id) || IsFalse(model, "completion_chat") || IsFalse(model, "function_calling")
             ? null
@@ -35,6 +37,8 @@ public sealed class OpenRouterLlmProvider(HttpClient http, IOptions<LlmOptions> 
     : ChatCompletionsLlmProvider(http, options, LlmProvider.Openrouter, "OpenRouter", DefaultBaseUrl, keyCheckPath: "key")
 {
     public const string DefaultBaseUrl = "https://openrouter.ai/api/v1";
+
+    private protected override bool TakesUserAfterTool(string model) => !model.StartsWith("mistralai/", StringComparison.OrdinalIgnoreCase);
 
     private protected override object? Routing => new { requireParameters = true };
 
@@ -101,6 +105,10 @@ public abstract class ChatCompletionsLlmProvider : IHostedLlmProvider, IToolCall
     /// <summary>The provider's usage accounting request (<c>usage</c>), or <c>null</c>.</summary>
     private protected virtual object? UsageAccounting => null;
 
+    /// <summary>FR-632: whether <paramref name="model"/> takes a <c>user</c> message straight after a <c>tool</c> message
+    /// (Mistral's models reject that order).</summary>
+    private protected virtual bool TakesUserAfterTool(string model) => true;
+
     private string BaseUrl => LlmHttp.BaseUrl(_options.Value, Kind, _fixedBaseUrl);
 
     public async Task<LlmCompletion> CompleteAsync(LlmRequest request, CancellationToken cancellationToken)
@@ -122,7 +130,7 @@ public abstract class ChatCompletionsLlmProvider : IHostedLlmProvider, IToolCall
         var tools = toolRequest.Tools
             .Select(t => (object)new { type = "function", function = new { name = t.Name, description = t.Description, parameters = t.InputSchema } })
             .ToArray();
-        var body = Body(request, Messages(request, toolRequest.Exchanges, toolRequest.TrailingMessages), tools, toolRequest.ForceFinalAnswer);
+        var body = Body(request, Messages(request, toolRequest.SentExchanges, toolRequest.TrailingMessages), tools, toolRequest.ForceFinalAnswer);
         var reply = await SendAsync(body, apiKey, toolRequest.Exchanges.Count + 1, cancellationToken);
         return reply.HasText || reply.Calls.Count > 0 ? reply.ToTurn() : throw NoText(reply);
     }
@@ -177,10 +185,18 @@ public abstract class ChatCompletionsLlmProvider : IHostedLlmProvider, IToolCall
         usage = UsageAccounting,
     };
 
-    private static List<object> Messages(LlmRequest request, IReadOnlyList<LlmToolExchange> exchanges, IReadOnlyList<LlmMessage> trailing)
+    private List<object> Messages(LlmRequest request, IReadOnlyList<LlmToolExchange> exchanges, IReadOnlyList<LlmMessage> trailing)
     {
         var messages = new List<object> { new { role = "system", content = request.System } };
         messages.AddRange(request.Messages.Select(Message));
+        if (exchanges.Count > 0 && trailing.Count > 0 && trailing[0].Role == LlmRole.User && !TakesUserAfterTool(request.Model))
+        {
+            // FR-632: the hand-off prompt goes in the newest tool message.
+            var last = exchanges[^1];
+            exchanges = [.. exchanges.SkipLast(1), last with { Results = [.. last.Results.SkipLast(1), last.Results[^1] with { Content = $"{last.Results[^1].Content}\n\n{trailing[0].Content}" }] }];
+            trailing = [.. trailing.Skip(1)];
+        }
+
         foreach (var exchange in exchanges)
         {
             JsonElement? reasoning = null;

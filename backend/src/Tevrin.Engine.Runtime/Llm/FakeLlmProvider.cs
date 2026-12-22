@@ -98,7 +98,7 @@ public sealed class FakeLlmProvider : ILlmProvider, IToolCallingLlmProvider
 
         var prompt = Prompt(toolRequest.Request) + "\n" + string.Join(
             "\n",
-            toolRequest.Exchanges.SelectMany(e => e.Results.Select(r => r.Content)));
+            toolRequest.SentExchanges.SelectMany(e => e.Results.Select(r => r.Content)));
         var made = toolRequest.Exchanges.Sum(e => e.Calls.Count);
         var limited = toolRequest.Exchanges.Any(e => e.Results.Any(r => r.IsError && r.Content.StartsWith(EngineErrorCodes.ToolLimit, StringComparison.Ordinal)));
         var script = toolRequest.Request.Agent is { } agent && _scripts.TryGetValue(agent, out var found) ? found.Calls : [];

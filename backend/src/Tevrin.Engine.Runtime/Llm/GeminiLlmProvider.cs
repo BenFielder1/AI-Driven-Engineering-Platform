@@ -53,7 +53,7 @@ public sealed partial class GeminiLlmProvider(HttpClient http, IOptions<LlmOptio
             ["description"] = t.Description,
             ["parametersJsonSchema"] = JsonNode.Parse(t.InputSchema.GetRawText()),
         })]);
-        var body = Body(request, Contents(request, toolRequest.Exchanges, toolRequest.TrailingMessages), declarations, toolRequest.ForceFinalAnswer);
+        var body = Body(request, Contents(request, toolRequest.SentExchanges, toolRequest.TrailingMessages), declarations, toolRequest.ForceFinalAnswer);
         var reply = await SendAsync(request, body, apiKey, toolRequest.Exchanges.Count + 1, cancellationToken);
         return reply.HasText || reply.Calls.Count > 0 ? reply.ToTurn() : throw NoText(reply);
     }

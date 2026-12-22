@@ -17,6 +17,10 @@ public sealed class AnthropicLlmProvider(HttpClient http, IOptions<LlmOptions> o
 {
     public const string DefaultBaseUrl = "https://api.anthropic.com";
     public const string ApiVersion = "2023-06-01";
+
+    /// <summary>FR-634: the <c>anthropic-beta</c> value of context editing.</summary>
+    public const string ContextManagementBeta = "context-management-2025-06-27";
+
     private const string Name = "Anthropic";
 
     /// <summary>The most pages of the models list read for one key (1,000 models a page).</summary>
@@ -51,6 +55,8 @@ public sealed class AnthropicLlmProvider(HttpClient http, IOptions<LlmOptions> o
     /// is an <c>assistant</c> message (its text and <c>tool_use</c> blocks) followed by a <c>user</c> message of
     /// <c>tool_result</c> blocks (<c>tool_use_id</c>, <c>content</c>, <c>is_error</c>). A forced final answer sends
     /// <c>tool_choice: {"type":"none"}</c>. The reply's <c>tool_use</c> blocks are the calls; its text blocks the text.
+    /// FR-634: trimmed exchanges are sent whole and cleared by Anthropic (<see cref="ContextManagement"/>), since editing them
+    /// here would invalidate the model's preserved thinking.
     /// </summary>
     public async Task<LlmToolTurn> CompleteTurnAsync(LlmToolRequest toolRequest, CancellationToken cancellationToken)
     {
@@ -86,9 +92,10 @@ public sealed class AnthropicLlmProvider(HttpClient http, IOptions<LlmOptions> o
             messages = Marked(request, messages),
             tools = toolRequest.Tools.Select(t => new { name = t.Name, description = t.Description, inputSchema = t.InputSchema }).ToArray(),
             toolChoice = toolRequest.ForceFinalAnswer ? new { type = "none" } : null,
+            contextManagement = ContextManagement(toolRequest),
         };
 
-        var reply = await SendAsync(body, apiKey, toolRequest.Exchanges.Count + 1, cancellationToken);
+        var reply = await SendAsync(body, apiKey, toolRequest.Exchanges.Count + 1, cancellationToken, toolRequest.TrimmedExchanges > 0 ? ContextManagementBeta : null);
         return reply.ToTurn();
     }
 
@@ -140,6 +147,22 @@ public sealed class AnthropicLlmProvider(HttpClient http, IOptions<LlmOptions> o
             : request.ApiKey.Trim();
 
     internal static int? PositiveOrNull(JsonElement element, params string[] path) => LlmHttp.Int(element, path) is > 0 and var value ? value : null;
+
+    /// <summary>
+    /// FR-634: clears the tool results of the first <see cref="LlmToolRequest.TrimmedExchanges"/> exchanges on Anthropic's
+    /// side: keep as many tool uses as were made after the boundary. The API is stateless, so it is sent on every request
+    /// from then on, and as the count grows with the conversation the same results stay cleared. <c>null</c>: nothing trimmed.
+    /// </summary>
+    private static object? ContextManagement(LlmToolRequest toolRequest)
+    {
+        if (toolRequest.TrimmedExchanges <= 0)
+        {
+            return null;
+        }
+
+        var kept = new { type = "tool_uses", value = toolRequest.Exchanges.Skip(toolRequest.TrimmedExchanges).Sum(e => e.Calls.Count) };
+        return new { edits = new[] { new { type = "clear_tool_uses_20250919", trigger = kept, keep = kept } } };
+    }
 
     private static string Role(LlmRole role) => role == LlmRole.Assistant ? "assistant" : "user";
 
@@ -230,14 +253,21 @@ public sealed class AnthropicLlmProvider(HttpClient http, IOptions<LlmOptions> o
         request.Headers.Add("anthropic-version", ApiVersion);
     }
 
-    private Task<LlmStreamedMessage> SendAsync(object body, string apiKey, int turn, CancellationToken cancellationToken) =>
+    private Task<LlmStreamedMessage> SendAsync(object body, string apiKey, int turn, CancellationToken cancellationToken, string? beta = null) =>
         LlmStream.SendAsync(
             http,
             options.Value,
             Name,
             LlmHttp.Combine(BaseUrl, "v1/messages"),
             body,
-            r => Authorize(r, apiKey),
+            r =>
+            {
+                Authorize(r, apiKey);
+                if (beta is not null)
+                {
+                    r.Headers.Add("anthropic-beta", beta);
+                }
+            },
             LlmStreamFormat.Sse,
             new AnthropicStreamAccumulator(Name, turn),
             cancellationToken);

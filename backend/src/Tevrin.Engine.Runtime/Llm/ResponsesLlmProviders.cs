@@ -83,7 +83,7 @@ public abstract class ResponsesLlmProvider : IHostedLlmProvider, IToolCallingLlm
         var tools = toolRequest.Tools
             .Select(t => (object)new { type = "function", name = t.Name, description = t.Description, parameters = t.InputSchema, strict = false })
             .ToArray();
-        var body = Body(request, Input(request, toolRequest.Exchanges, toolRequest.TrailingMessages), tools, toolRequest.ForceFinalAnswer);
+        var body = Body(request, Input(request, toolRequest.SentExchanges, toolRequest.TrailingMessages), tools, toolRequest.ForceFinalAnswer);
         var reply = await SendAsync(body, apiKey, toolRequest.Exchanges.Count + 1, cancellationToken);
         return reply.HasText || reply.Calls.Count > 0 ? reply.ToTurn() : throw NoText(reply);
     }
