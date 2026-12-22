@@ -1,6 +1,8 @@
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.Sdlc;
+using Tevrin.Engine.Runtime.Llm;
+using Tevrin.Infrastructure.Agents;
 
 namespace Tevrin.UnitTests.Execution;
 
@@ -147,17 +149,98 @@ public class PlanStepFieldsTests
         Assert.Contains("reads an invalid path", Assert.Single(Reasons(PlanAgents.None, plan)), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void FR635_An_older_plan_without_the_fields_stays_valid()
-    {
-        PlanStep[] plan =
-        [
-            Step(1, [], Modify("src/App.tsx")) with { Covers = [], Shared = null },
-            Step(2, [], Modify("src/App.tsx")) with { Covers = [], Shared = null },
-        ];
+    private static readonly PlanStep[] Older =
+    [
+        Step(1, [], Modify("src/App.tsx")) with { Covers = [], Shared = null },
+        Step(2, [], Modify("src/App.tsx")) with { Covers = [], Shared = null },
+    ];
 
-        Assert.False(PlanStepFields.AreUsed(plan));
-        Assert.Empty(Reasons(Checked, plan));
+    [Fact]
+    public void FR635_An_Owners_edit_of_an_older_plan_without_the_fields_stays_valid()
+    {
+        Assert.False(PlanStepFields.AreUsed(Older));
+        Assert.Empty(Reasons(PlanAgents.None with { References = References with { EditedByOwner = true } }, Older));
+    }
+
+    [Fact]
+    public void FR635_An_edit_that_removes_the_fields_does_not_switch_the_rules_off()
+    {
+        var reasons = Reasons(PlanAgents.None with { References = References with { EditedByOwner = true, EarlierPlanUsedFields = true } }, Older);
+
+        Assert.Equal(3, reasons.Count);
+        Assert.Equal(2, reasons.Count(r => r.Contains("has no \"covers\"", StringComparison.Ordinal)));
+        Assert.Contains("Steps 1 and 2 both change 'src/App.tsx'; make step 2 depend on step 1.", reasons);
+    }
+
+    [Fact]
+    public void FR635_A_generated_plan_without_the_fields_still_follows_the_same_file_rule() =>
+        Assert.Equal("Steps 1 and 2 both change 'src/App.tsx'; make step 2 depend on step 1.", Assert.Single(Reasons(Checked, Older)));
+
+    [Fact]
+    public void FR635_A_plan_without_the_fields_has_a_warning_that_it_runs_one_step_at_a_time()
+    {
+        Assert.Equal(PlanStepFields.OneAtATimeCode, PlanStepFields.OneAtATimeWarning(Older)!.Code);
+        Assert.Null(PlanStepFields.OneAtATimeWarning([Older[0], Older[1] with { Read = [] }]));
+        Assert.Null(PlanStepFields.OneAtATimeWarning([]));
+    }
+
+    /// <summary>
+    /// The characterisation snapshots record this plan. Its skeleton and documentation steps cover nothing, and in an iteration
+    /// its model step too, so <c>covers</c> can't be required of a generated plan without the fields.
+    /// </summary>
+    [Theory]
+    [InlineData("", new[] { 1, 4 })]
+    [InlineData("<technical_specification>\n## Functional Requirements\n\n- FR-1 [unchanged]: List.\n- FR-5 [new]: Export.\n</technical_specification>", new[] { 1, 2, 4 })]
+    public void FR635_The_Fake_planners_plan_is_accepted_and_stored_unchanged(string specification, int[] withoutCovers)
+    {
+        var reply = new FakePlanGeneratorResponder().Respond(new LlmRequest
+        {
+            Model = "fake-1",
+            System = "s",
+            Messages = [new LlmMessage(LlmRole.User, "<project_request>\n# Demo: Todo API\n</project_request>\n" + specification)],
+            MaxTokens = 100,
+            Agent = SdlcAgents.PlanGenerator,
+        });
+        var generated = PlanAgents.None with { References = new PlanReferences(SpecificationIndex.Parse(Specification), new HashSet<string>()) };
+
+        var before = PlanDocument.ParseAgentOutput(reply, 10, PlanAgents.None).Value;
+        var after = PlanDocument.ParseAgentOutput(reply, 10, generated);
+
+        Assert.True(after.IsSuccess, after.Error?.Message);
+        Assert.Equal(
+            PlanDocument.RenderChecked(SdlcArtifacts.ImplementationPlan, before, 10, PlanAgents.None).Value,
+            PlanDocument.RenderChecked(SdlcArtifacts.ImplementationPlan, after.Value, 10, generated).Value);
+        Assert.Equal(withoutCovers, after.Value.Where(s => s.Covers.Count == 0).Select(s => s.Number));
+        Assert.NotNull(PlanStepFields.OneAtATimeWarning(after.Value));
+    }
+
+    [Fact]
+    public void FR635_A_read_file_gets_the_spelling_of_the_file_it_names()
+    {
+        var result = PlanValidator.Validate(
+            [
+                Step(1, [], Create("src/Orders.ts")),
+                Step(2, [1], Create("b.ts")) with { Read = ["readme.MD", "README.md", "src/orders.ts"] },
+            ],
+            agents: Checked);
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Equal(["README.md", "src/Orders.ts"], result.Value[1].Read);
+    }
+
+    [Fact]
+    public void FR635_A_read_file_that_fits_two_files_is_refused_unless_it_names_one_exactly()
+    {
+        var agents = PlanAgents.None with
+        {
+            References = References with { RepoFiles = new HashSet<string>(StringComparer.Ordinal) { "Docs/a.md", "docs/a.md" } },
+        };
+        var step = Step(1, [], Create("a.ts"));
+
+        Assert.Equal(
+            "Step 1 reads 'DOCS/a.md', which could be 'Docs/a.md' or 'docs/a.md'; use the exact name.",
+            Assert.Single(Reasons(agents, step with { Read = ["DOCS/a.md"] })));
+        Assert.Empty(Reasons(agents, step with { Read = ["docs/a.md"] }));
     }
 
     [Fact]

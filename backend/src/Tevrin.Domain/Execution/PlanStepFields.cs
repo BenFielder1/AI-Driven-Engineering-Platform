@@ -1,21 +1,54 @@
 using System.Globalization;
+using Tevrin.Domain.Common;
 
 namespace Tevrin.Domain.Execution;
 
 /// <summary>
 /// FR-635: what a new plan's <c>sections</c> and <c>read</c> are checked against. <c>null</c> means unknown, and then existence
 /// isn't checked. Set it (<see cref="PlanAgents.References"/>) when an implementation plan is generated or edited; leave it out
-/// when a stored plan is read, so a plan that was accepted once stays valid.
+/// when a stored plan is read, so a plan that was accepted once stays valid. <paramref name="RepoFiles"/> needs an ordinal set:
+/// one that ignores case has already lost the second of two files whose names differ only by case.
 /// </summary>
-public sealed record PlanReferences(SpecificationIndex? Specification, IReadOnlySet<string>? RepoFiles);
+public sealed record PlanReferences(SpecificationIndex? Specification, IReadOnlySet<string>? RepoFiles)
+{
+    /// <summary>Whether an Owner edited the plan; otherwise an agent has just generated it.</summary>
+    public bool EditedByOwner { get; init; }
+
+    /// <summary>
+    /// For an edit: whether an earlier version of the plan had any of the fields (<see cref="PlanStepFields.AreUsed"/>). Then the
+    /// rules stay on when the edit removes them.
+    /// </summary>
+    public bool EarlierPlanUsedFields { get; init; }
+}
 
 /// <summary>
 /// FR-635: the rules of the plan fields for small steps (<see cref="PlanStep.Sections"/>, <see cref="PlanStep.Read"/>,
-/// <see cref="PlanStep.Shared"/>). They apply when <see cref="PlanAgents.References"/> is set and at least one step has one of
-/// the fields, even an empty one. A plan with none of them is an older plan: it stays valid and runs one step at a time.
+/// <see cref="PlanStep.Shared"/>). They apply when <see cref="PlanAgents.References"/> is set:
+/// <list type="bullet">
+/// <item>two steps that change one file depend on each other: in every generated plan, and in an edited one that has a field
+/// (even an empty one) or whose earlier version had;</item>
+/// <item><c>covers</c> is set: in a plan that has a field, or whose earlier version had;</item>
+/// <item><c>sections</c> and <c>read</c> exist: wherever they are given.</item>
+/// </list>
+/// A plan with none of the fields runs one step at a time (<see cref="OneAtATimeWarning"/>). An older plan stays valid when edited.
 /// </summary>
 public static class PlanStepFields
 {
+    /// <summary>The code of <see cref="OneAtATimeWarning"/>.</summary>
+    public const string OneAtATimeCode = "PLAN_ONE_STEP_AT_A_TIME";
+
+    /// <summary>The warning for a generated plan with none of the fields on any step, or <c>null</c>.</summary>
+    public static ValidationWarning? OneAtATimeWarning(IReadOnlyList<PlanStep> steps)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        return steps.Count == 0 || AreUsed(steps)
+            ? null
+            : new ValidationWarning(
+                OneAtATimeCode,
+                "The plan's steps will run one at a time, because no step names the sections, files to read or shared resources it needs.",
+                []);
+    }
+
     /// <summary>Whether a step has any of the fields. An empty list counts: the plan says there is nothing to name.</summary>
     public static bool AreDeclared(IReadOnlyList<string>? sections, IReadOnlyList<string>? read, IReadOnlyList<string>? shared) =>
         sections is not null || read is not null || shared is not null;
@@ -47,27 +80,70 @@ public static class PlanStepFields
         return step with { Sections = Trimmed(step.Sections), Read = step.Read is null ? null : read ?? [], Shared = Trimmed(step.Shared) };
     }
 
-    /// <summary>Why normalised steps break the rules, or nothing when the rules don't apply.</summary>
+    /// <summary>
+    /// The steps with each <c>read</c> path spelled as the file it names, in the repository or created by the plan: matching
+    /// ignores case, but the file is read later by its exact name. A path that fits several files and none exactly is refused.
+    /// </summary>
+    internal static List<PlanStep> SpellReads(List<PlanStep> steps, PlanReferences? references, List<string> reasons)
+    {
+        if (references is null || steps.All(s => s.Read is not { Count: > 0 }))
+        {
+            return steps;
+        }
+
+        var files = (references.RepoFiles ?? Enumerable.Empty<string>())
+            .Concat(steps.SelectMany(s => s.Files).Where(f => f.Action == FileAction.Create).Select(f => f.Path))
+            .Distinct(StringComparer.Ordinal)
+            .ToLookup(p => p, StringComparer.OrdinalIgnoreCase);
+        return
+        [
+            .. steps.Select(step =>
+            {
+                if (step.Read is null)
+                {
+                    return step;
+                }
+
+                var read = new List<string>();
+                foreach (var path in step.Read)
+                {
+                    var matches = files[path].Order(StringComparer.Ordinal).ToList();
+                    if (matches.Count > 1 && !matches.Contains(path, StringComparer.Ordinal))
+                    {
+                        reasons.Add($"Step {Number(step.Number)} reads '{path}', which could be {string.Join(" or ", matches.Select(m => $"'{m}'"))}; use the exact name.");
+                        continue;
+                    }
+
+                    read.Add(matches.Count == 1 ? matches[0] : path);
+                }
+
+                return step with { Read = [.. read.Distinct(StringComparer.Ordinal)] };
+            }),
+        ];
+    }
+
+    /// <summary>Why normalised steps break the rules that apply to them.</summary>
     internal static IEnumerable<string> Reasons(IReadOnlyList<PlanStep> steps, PlanReferences? references)
     {
-        if (references is null || !AreUsed(steps))
+        if (references is null)
         {
             return [];
         }
 
+        var usesFields = AreUsed(steps) || references.EarlierPlanUsedFields;
         var earlier = PlanDependencies.Closure(steps);
         return
         [
-            .. steps.SelectMany(s => StepReasons(s, steps, earlier, references)),
-            .. SameFileReasons(steps, earlier),
+            .. steps.SelectMany(s => StepReasons(s, steps, earlier, references, needsCovers: usesFields)),
+            .. usesFields || !references.EditedByOwner ? SameFileReasons(steps, earlier) : [],
         ];
     }
 
     private static IEnumerable<string> StepReasons(
-        PlanStep step, IReadOnlyList<PlanStep> steps, Dictionary<int, HashSet<int>> earlier, PlanReferences references)
+        PlanStep step, IReadOnlyList<PlanStep> steps, Dictionary<int, HashSet<int>> earlier, PlanReferences references, bool needsCovers)
     {
         // A specification without requirement IDs has nothing to cover, and a step Tevrin added implements no requirement.
-        if (step.Covers.Count == 0 && step.AddedBy != PlanStep.AddedByTevrin && references.Specification is not { Requirements.Count: 0 })
+        if (needsCovers && step.Covers.Count == 0 && step.AddedBy != PlanStep.AddedByTevrin && references.Specification is not { Requirements.Count: 0 })
         {
             yield return $"Step {Number(step.Number)} has no \"covers\"; name the requirements (FR-n) it implements.";
         }
@@ -82,12 +158,12 @@ public static class PlanStepFields
 
         foreach (var path in step.Read ?? [])
         {
-            if (references.RepoFiles?.Contains(path, StringComparer.OrdinalIgnoreCase) == true)
+            if (references.RepoFiles?.Contains(path) == true)
             {
                 continue;
             }
 
-            var creator = steps.FirstOrDefault(s => s.Files.Any(f => f.Action == FileAction.Create && SamePath(f.Path, path)));
+            var creator = steps.FirstOrDefault(s => s.Files.Any(f => f.Action == FileAction.Create && f.Path == path));
             if (creator is null)
             {
                 if (references.RepoFiles is not null)

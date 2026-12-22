@@ -34,6 +34,21 @@ public class StackSharedResourcesTests
             ["migrations", "The theme", "lockfile (yarn.lock)"],
             StackSharedResources.Effective(null, ["Migration", " The theme ", "migrations"], ["yarn.lock", "src/api/generated/x.ts"]));
 
+    [Theory]
+    [InlineData("npm lockfile", "lockfile")]
+    [InlineData("lock-file", "lockfile")]
+    [InlineData("package-lock", "lockfile")]
+    [InlineData("Lock files (frontend)", "lockfile")]
+    [InlineData("lockfile (frontend/package-lock.json)", "lockfile (frontend/package-lock.json)")]
+    [InlineData("EF migrations", "migrations")]
+    [InlineData("generated API client", "generated code")]
+    [InlineData("shared route registration", "registration")]
+    [InlineData("theme tokens", "theme tokens")]
+    [InlineData("user registration form", "user registration form")]
+    [InlineData("migration banner", "migration banner")]
+    public void FR635_A_free_name_is_kept_unless_it_plainly_means_a_known_resource(string declared, string resource) =>
+        Assert.Equal([resource], StackSharedResources.Effective(Stack, [declared], []));
+
     [Fact]
     public void FR636_A_kind_without_a_place_covers_every_place()
     {

@@ -244,11 +244,43 @@ public class ParallelStepsTests
     }
 
     [Fact]
+    public void FR637_A_step_that_runs_alone_holds_nothing_before_its_dependencies_are_complete()
+    {
+        var alone = Pending(3, [2], "c.ts") with { JoinFailures = 2 };
+
+        Assert.Equal([1, 2], ParallelSteps.NextStarts([Pending(1, [], "a.ts"), Pending(2, [], "b.ts"), alone], AtMost(3)));
+    }
+
+    [Fact]
+    public void FR636_A_step_without_files_does_not_hold_other_steps() =>
+        Assert.Equal([3], ParallelSteps.NextStarts([Running(1, "a.ts"), Pending(2, []), Pending(3, [], "c.ts")], AtMost(3)));
+
+    [Theory]
+    [InlineData(StepStatus.Pending, 0, false)]
+    [InlineData(StepStatus.Pending, 1, true)]
+    [InlineData(StepStatus.Rejected, 0, true)]
+    [InlineData(StepStatus.Blocked, 3, true)]
+    [InlineData(StepStatus.Completed, 1, false)]
+    [InlineData(StepStatus.Invalidated, 1, false)]
+    public void FR637_A_rollback_requeues_a_pending_step_a_failed_join_left(StepStatus status, int joinFailures, bool requeued) =>
+        Assert.Equal(requeued, StepRules.RequeueOnRollback(status, joinFailures));
+
+    [Fact]
     public void FR637_A_step_that_runs_alone_waits_for_the_others_and_holds_new_ones()
     {
         var alone = Pending(2, [], "b.ts") with { JoinFailures = 2 };
 
-        Assert.Empty(ParallelSteps.NextStarts([Running(1, "a.ts"), alone], AtMost(3)));
+        StepState[] steps = [Running(1, "a.ts"), alone, Pending(3, [], "c.ts"), Step(4, StepStatus.Rejected, [], "d.ts")];
+        Assert.Empty(ParallelSteps.NextStarts(steps, AtMost(3)));
+        var progress = ParallelSteps.Progress(steps, AtMost(3)).Steps;
+        Assert.Equal("runs alone, after step 1, because its change twice didn't fit the branch", progress[1].Wait!.Reason);
+        Assert.Equal("step 2 runs alone, because its change twice didn't fit the branch", progress[2].Wait!.Reason);
+        Assert.Equal([2], progress[3].Wait!.Steps);
+
+        steps[0] = steps[0] with { Status = StepStatus.Completed };
+        Assert.Equal([2], ParallelSteps.NextStarts(steps, AtMost(3)));
+        steps[1] = steps[1] with { Status = StepStatus.Completed };
+        Assert.Equal([4, 3], ParallelSteps.NextStarts(steps, AtMost(3)));
         Assert.Equal([2], ParallelSteps.NextStarts([alone, Pending(3, [], "c.ts")], AtMost(3)));
     }
 }

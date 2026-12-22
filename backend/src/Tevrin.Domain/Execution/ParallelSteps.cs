@@ -68,8 +68,14 @@ public static class ParallelSteps
         }
 
         var running = steps.Where(s => s.Status == StepStatus.InProgress).ToList();
+        if (NextAlone(steps) is { } alone)
+        {
+            // FR-637: other steps would keep it waiting, so nothing starts before it. Running steps always finish, so it gets its turn.
+            return running.Count == 0 ? [alone.Number] : [];
+        }
+
         var starts = new List<int>();
-        foreach (var step in steps.Where(s => IsReady(s, steps)).OrderBy(s => s.Status == StepStatus.Rejected ? 0 : 1).ThenBy(s => s.Number))
+        foreach (var step in ReadyInOrder(steps))
         {
             if (running.Count >= limits.MaxParallelSteps)
             {
@@ -98,6 +104,12 @@ public static class ParallelSteps
             .Distinct()
             .Any(origin => !steps.Any(s => s.Origin == origin && s.UsesPlanFields));
     }
+
+    private static IEnumerable<StepState> ReadyInOrder(IReadOnlyCollection<StepState> steps) =>
+        steps.Where(s => IsReady(s, steps)).OrderBy(s => s.Status == StepStatus.Rejected ? 0 : 1).ThenBy(s => s.Number);
+
+    /// <summary>FR-637: the ready step that runs next, with no other beside it, or <c>null</c>.</summary>
+    private static StepState? NextAlone(IReadOnlyCollection<StepState> steps) => ReadyInOrder(steps).FirstOrDefault(s => s.RunsAlone);
 
     /// <summary>§4.137: pending or rejected, with every dependency completed.</summary>
     public static bool IsReady(StepState step, IReadOnlyCollection<StepState> steps)
@@ -190,6 +202,11 @@ public static class ParallelSteps
         }
 
         var oneAtATime = limits.MaxParallelSteps == 1 || RunsOneAtATime(steps);
+        if (!oneAtATime && NextAlone(steps) is { } alone && alone.Number != step.Number)
+        {
+            return new StepWait(StepWaitKind.Clash, [alone.Number], Clash(step with { JoinFailures = 0 }, alone)!);
+        }
+
         if (!oneAtATime && active.Select(a => (a.Number, Reason: Clash(step, a))).FirstOrDefault(c => c.Reason is not null) is { Reason: { } reason } clash)
         {
             return new StepWait(StepWaitKind.Clash, [clash.Number], reason);

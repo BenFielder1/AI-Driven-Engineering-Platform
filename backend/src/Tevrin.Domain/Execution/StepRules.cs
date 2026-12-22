@@ -153,6 +153,13 @@ public static class StepRules
     public static bool RequeueOnRollback(StepStatus status) => status is StepStatus.Blocked or StepStatus.Rejected;
 
     /// <summary>
+    /// <see cref="RequeueOnRollback(StepStatus)"/>, and FR-637: also a <c>pending</c> step that a failed join left with a used
+    /// attempt. A requeued step starts again with attempt 0 and no failed joins.
+    /// </summary>
+    public static bool RequeueOnRollback(StepStatus status, int joinFailures) =>
+        RequeueOnRollback(status) || (status == StepStatus.Pending && joinFailures > 0);
+
+    /// <summary>
     /// An execution job ended (dead-lettered or failed) while its step was <c>in_progress</c>: the attempt is over, so the
     /// step becomes <c>rejected</c> (attempt kept) and is retried like a rejection, or blocked by the next one. Other
     /// statuses are unchanged.

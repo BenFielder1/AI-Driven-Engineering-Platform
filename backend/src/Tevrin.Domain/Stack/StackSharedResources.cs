@@ -19,23 +19,25 @@ public static class StackSharedResources
 
     private static readonly string[] Kinds = [Lockfile, Migrations, GeneratedCode, Registration];
 
-    /// <summary>What plans call the kinds, besides their own names.</summary>
-    private static readonly Dictionary<string, string> Synonyms = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>The word that says a name means a kind ("lock file" and "package lock" are read as "lockfile").</summary>
+    private static readonly Dictionary<string, string> KindWords = new(StringComparer.Ordinal)
     {
+        ["lockfile"] = Lockfile,
         ["lockfiles"] = Lockfile,
-        ["lock file"] = Lockfile,
-        ["lock files"] = Lockfile,
         ["migration"] = Migrations,
-        ["database migration"] = Migrations,
-        ["database migrations"] = Migrations,
+        ["migrations"] = Migrations,
         ["generated"] = GeneratedCode,
-        ["generated client"] = GeneratedCode,
-        ["generated files"] = GeneratedCode,
-        ["generated folder"] = GeneratedCode,
+        ["registration"] = Registration,
         ["registrations"] = Registration,
-        ["registration file"] = Registration,
-        ["registration files"] = Registration,
-        ["shared registration"] = Registration,
+    };
+
+    /// <summary>Words that may stand beside a kind word without changing what is meant ("npm lockfile", "generated API client").</summary>
+    private static readonly HashSet<string> Qualifiers = new(StringComparer.Ordinal)
+    {
+        "a", "the", "shared", "common", "file", "files", "folder", "folders", "code", "types", "client",
+        "npm", "yarn", "pnpm", "bun", "uv", "poetry", "nuget", "package", "dependency",
+        "database", "db", "ef", "sql", "schema", "prisma", "drizzle", "alembic", "flyway",
+        "api", "openapi", "frontend", "backend", "web", "server", "app", "route", "routes", "router", "service", "services", "di",
     };
 
     /// <summary>
@@ -48,9 +50,9 @@ public static class StackSharedResources
         var names = new List<string>();
         foreach (var name in (declared ?? []).Select(n => n.Trim()).Where(n => n.Length > 0))
         {
-            // A plan may name the file itself ("frontend/package-lock.json").
-            var places = OfPath(stack, name);
-            names.AddRange(places.Count > 0 ? places : [Synonyms.GetValueOrDefault(name, name)]);
+            // A plan may name the file itself ("frontend/package-lock.json"), alone or as a kind's place.
+            var places = OfPath(stack, name.EndsWith(')') && name.IndexOf('(', StringComparison.Ordinal) is var open and >= 0 ? name[(open + 1)..^1] : name);
+            names.AddRange(places.Count > 0 ? places : [KindOf(name) ?? name]);
         }
 
         names.AddRange(changedPaths.SelectMany(p => OfPath(stack, p)));
@@ -74,6 +76,15 @@ public static class StackSharedResources
         }
 
         return null;
+    }
+
+    /// <summary>The kind a free name plainly means, or <c>null</c>: one kind word, and otherwise only <see cref="Qualifiers"/>.</summary>
+    private static string? KindOf(string name)
+    {
+        var words = string.Join(' ', name.ToLowerInvariant().Split([' ', '-', '_', '(', ')'], StringSplitOptions.RemoveEmptyEntries));
+        words = $" {words} ".Replace(" lock file", " lockfile", StringComparison.Ordinal).Replace(" package lock ", " lockfile ", StringComparison.Ordinal);
+        var telling = words.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !Qualifiers.Contains(w)).ToList();
+        return telling.Count == 1 ? KindWords.GetValueOrDefault(telling[0]) : null;
     }
 
     private static bool Same(string a, string b) =>

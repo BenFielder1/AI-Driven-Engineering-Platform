@@ -98,8 +98,8 @@ public sealed record PlanAgents(IReadOnlyCollection<string> Keys)
     public LegacyPlanAgents? Legacy { get; init; }
 
     /// <summary>
-    /// FR-635: set while an implementation plan is generated or edited, so <see cref="PlanStepFields"/> checks a plan that uses the
-    /// new fields; <c>null</c> when a stored plan is read.
+    /// FR-635: set while an implementation plan is generated or edited, so the rules of <see cref="PlanStepFields"/>
+    /// apply; <c>null</c> when a stored plan is read.
     /// </summary>
     public PlanReferences? References { get; init; }
 
@@ -158,7 +158,7 @@ public sealed record LegacyPlanAgents(LegacyPresets Map, LegacyPreset? Preset);
 /// (<see cref="CompositionPlanValidator.Errors"/>); its warnings come from <see cref="CompositionPlanValidator.Warnings"/>.
 /// </para>
 /// <para>
-/// FR-635: a new or edited plan that uses <c>sections</c>, <c>read</c> or <c>shared</c> also follows <see cref="PlanStepFields"/>.
+/// FR-635: a new or edited plan (<see cref="PlanAgents.References"/>) also follows <see cref="PlanStepFields"/>.
 /// </para>
 /// </summary>
 public static class PlanValidator
@@ -337,6 +337,7 @@ public static class PlanValidator
         }
 
         reasons.AddRange(ModifyOrderReasons(normalised, created));
+        normalised = PlanStepFields.SpellReads(normalised, agents.References, reasons);
         reasons.AddRange(PlanStepFields.Reasons(normalised, agents.References));
 
         // FR-124: the composed plan rules. A plan whose only problem is a missing step for a changed layer is STACK_CHANGE_UNPLANNED.
