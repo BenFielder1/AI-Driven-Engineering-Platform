@@ -70,7 +70,7 @@ public sealed class StepPackLoader(TevrinDbContext db, AgentJobInputs inputs, IW
             Steps = material.Steps,
             StepNumber = step.StepNumber,
             FilesToChange = await checkouts.ReadAsync(checkout, step.DeclaredFiles.Select(f => f.Path), cancellationToken),
-            ReadFiles = await checkouts.ReadAsync(checkout, step.Reads.Where(p => !PathRules.IsUnsafe(PathRules.Normalize(p))), cancellationToken),
+            ReadFiles = await checkouts.ReadAsync(checkout, (step.Reads ?? []).Where(p => !PathRules.IsUnsafe(PathRules.Normalize(p))), cancellationToken),
             Feedback = feedback,
             HandOff = step.HandOff,
         });
@@ -123,9 +123,9 @@ public sealed class StepPackLoader(TevrinDbContext db, AgentJobInputs inputs, IW
         {
             AgentKey = step.AgentKey,
             Covers = step.Covers,
-            Sections = step.Sections,
-            Reads = step.Reads,
-            Shared = step.Shared,
+            Sections = step.Sections ?? [],
+            Reads = step.Reads ?? [],
+            Shared = step.Shared ?? [],
             UserInstructions = step.UserInstructions,
             Notes = notes,
             Manifest = step.FileManifest,

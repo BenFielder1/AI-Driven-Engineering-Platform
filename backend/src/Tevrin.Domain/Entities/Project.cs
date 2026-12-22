@@ -68,6 +68,9 @@ public sealed class Project
     /// <summary>FR-631, §4.136 (M132): tool calls an execution agent may make in one conversation (40–200).</summary>
     public int MaxStepToolCalls { get; set; } = ProjectDefaults.MaxStepToolCalls;
 
+    /// <summary>FR-636, §4.137 (M133): steps that may run at once (1–3).</summary>
+    public int MaxParallelSteps { get; set; } = ProjectDefaults.MaxParallelSteps;
+
     public long? TokenBudget { get; set; }
 
     public long TokensUsed { get; set; }

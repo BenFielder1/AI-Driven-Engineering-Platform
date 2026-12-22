@@ -36,14 +36,15 @@ public sealed class ExecutionStep
     /// <summary>Requirement IDs the step covers (FR-76).</summary>
     public IReadOnlyList<string> Covers { get; set; } = [];
 
-    /// <summary>FR-635, §4.135 (M132): specification headings whose full text the step needs; empty for plans without them.</summary>
-    public IReadOnlyList<string> Sections { get; set; } = [];
+    /// <summary>FR-635, §4.135 (M133): specification headings whose full text the step needs. Null: the plan didn't declare them (an older
+    /// plan); empty: it declared none (<see cref="PlanStepFields.AreDeclared"/>).</summary>
+    public IReadOnlyList<string>? Sections { get; set; }
 
-    /// <summary>FR-635, §4.135 (M132): files the step reads but doesn't change.</summary>
-    public IReadOnlyList<string> Reads { get; set; } = [];
+    /// <summary>FR-635, §4.135 (M133): files the step reads but doesn't change; null when not declared.</summary>
+    public IReadOnlyList<string>? Reads { get; set; }
 
-    /// <summary>FR-635, §4.137 (M132): shared resources the step changes (e.g. a lockfile or the migrations).</summary>
-    public IReadOnlyList<string> Shared { get; set; } = [];
+    /// <summary>FR-635, §4.137 (M133): shared resources the step changes (e.g. a lockfile or the migrations); null when not declared.</summary>
+    public IReadOnlyList<string>? Shared { get; set; }
 
     public StepStatus Status { get; set; } = StepStatus.Pending;
 
@@ -75,6 +76,9 @@ public sealed class ExecutionStep
 
     /// <summary>FR-632, §4.136 (M132): continuations started in the current attempt.</summary>
     public int Continuations { get; set; }
+
+    /// <summary>FR-637, §4.137 (M133): how often the step's change didn't fit the branch's newest commit (<see cref="StepJoinRules"/>).</summary>
+    public int JoinFailures { get; set; }
 
     public DateTimeOffset? StartedAt { get; set; }
 

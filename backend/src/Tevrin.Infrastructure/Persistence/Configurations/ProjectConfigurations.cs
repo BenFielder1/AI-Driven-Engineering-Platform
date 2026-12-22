@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Tevrin.Domain.Entities;
+using Tevrin.Domain.Execution;
 using Tevrin.Domain.Projects;
 using Tevrin.Engine.Domain.Entities;
 using Tevrin.Engine.Domain.Pipelines;
@@ -22,11 +23,12 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
     public void Configure(EntityTypeBuilder<Project> builder)
     {
         // FR-440, §5: an SDLC project has no pack; an engine or app project always has one.
-        // FR-631, §4.136: the Owner may set 40 to 200 tool calls per step.
+        // FR-631, §4.136: the Owner may set 40 to 200 tool calls per step. FR-636, §4.137: and 1 to 3 steps at once.
         builder.ToTable("projects", t =>
         {
             t.HasCheckConstraint("ck_projects_kind_pack_id", "(kind = 'sdlc') = (pack_id IS NULL)");
             t.HasCheckConstraint("ck_projects_max_step_tool_calls", "max_step_tool_calls BETWEEN 40 AND 200");
+            t.HasCheckConstraint("ck_projects_max_parallel_steps", $"max_parallel_steps BETWEEN {ParallelSteps.MinSetting} AND {ParallelSteps.MaxSetting}");
         });
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
@@ -49,6 +51,12 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(p => p.MaxStepToolCalls)
             .HasDefaultValue(ProjectDefaults.MaxStepToolCalls)
             .HasSentinel(ProjectDefaults.MaxStepToolCalls)
+            .IsRequired();
+
+        // FR-636 (M133): existing rows get 1 (one step at a time). The sentinel is the default, so 0 reaches the CHECK.
+        builder.Property(p => p.MaxParallelSteps)
+            .HasDefaultValue(ProjectDefaults.MaxParallelSteps)
+            .HasSentinel(ProjectDefaults.MaxParallelSteps)
             .IsRequired();
         builder.Property(p => p.ReleasedVersion).HasColumnType("text");
         builder.Property(p => p.DevelopmentVersion).HasColumnType("text");

@@ -27,11 +27,13 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
     {
         builder.HasOne<Project>().WithMany().HasForeignKey(j => j.ProjectId).OnDelete(DeleteBehavior.Cascade);
 
-        // §4.9: at most one execution job queued or running per project. Status values are otherwise
-        // unconstrained (plain varchar), so new JobStatus members need no schema change.
-        builder.HasIndex(j => j.ProjectId, "ux_jobs_project_id_active_execution")
+        // §4.9, FR-636: at most one execution job queued or running per project and step. NULLS NOT DISTINCT keeps the
+        // one-per-project guarantee for jobs that name no step; the filter leaves jobs without a project out, as before.
+        // Status values are otherwise unconstrained (plain varchar), so new JobStatus members need no schema change.
+        builder.HasIndex(j => new { j.ProjectId, j.StepId }, "ux_jobs_project_id_active_execution")
             .IsUnique()
-            .HasFilter($"type = '{SdlcJobTypes.Execution}' AND status IN ('queued', 'running')")
+            .AreNullsDistinct(false)
+            .HasFilter($"type = '{SdlcJobTypes.Execution}' AND status IN ('queued', 'running') AND project_id IS NOT NULL")
             .HasDatabaseName("ux_jobs_project_id_active_execution");
     }
 }

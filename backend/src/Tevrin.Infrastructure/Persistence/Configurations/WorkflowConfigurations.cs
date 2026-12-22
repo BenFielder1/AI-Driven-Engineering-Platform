@@ -102,7 +102,8 @@ internal sealed class ExecutionStepConfiguration : IEntityTypeConfiguration<Exec
 {
     public void Configure(EntityTypeBuilder<ExecutionStep> builder)
     {
-        builder.ToTable("execution_steps");
+        // FR-637, §4.137: join failures only count up.
+        builder.ToTable("execution_steps", t => t.HasCheckConstraint("ck_execution_steps_join_failures", "join_failures >= 0"));
         builder.HasKey(s => s.Id);
         builder.Property(s => s.Id).ValueGeneratedNever();
         builder.Property(s => s.Title).HasMaxLength(300).IsRequired();
@@ -117,14 +118,17 @@ internal sealed class ExecutionStepConfiguration : IEntityTypeConfiguration<Exec
         builder.Property(s => s.LegacyAgentKey).HasColumnType("text");
         builder.PrimitiveCollection(s => s.Covers).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]").IsRequired();
 
-        // FR-632, FR-635, §5 (M132): additive; existing steps name no sections, reads or shared resources and have no edits.
-        builder.Property(s => s.Sections).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired();
-        builder.Property(s => s.Reads).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired();
-        builder.Property(s => s.Shared).HasJsonbConversion().HasDefaultValueSql("'[]'::jsonb").IsRequired();
+        // FR-635, §5 (M133): null when the plan doesn't declare the field (every older plan), an empty array when it declares none.
+        builder.Property(s => s.Sections).HasJsonbConversion();
+        builder.Property(s => s.Reads).HasJsonbConversion();
+        builder.Property(s => s.Shared).HasJsonbConversion();
+
+        // FR-632, FR-637, §5 (M132, M133): additive; existing steps have no edits, continuations or join failures.
         builder.Property(s => s.BaseCommit).HasColumnType("text");
         builder.Property(s => s.CheckpointRef).HasColumnType("text");
         builder.Property(s => s.HandOff).HasColumnType("text");
         builder.Property(s => s.Continuations).HasDefaultValue(0).IsRequired();
+        builder.Property(s => s.JoinFailures).HasDefaultValue(0).IsRequired();
 
         // FR-256, §5: existing rows become plan steps; additive, safe for rolling updates.
         builder.Property(s => s.Origin).HasDefaultValue(StepOrigin.Plan).HasSentinel(StepOrigin.Plan).IsRequired();

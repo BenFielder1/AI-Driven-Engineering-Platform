@@ -8,8 +8,8 @@ using Tevrin.IntegrationTests.Support;
 
 namespace Tevrin.IntegrationTests.Persistence;
 
-/// <summary>FR-631, FR-632, FR-633, FR-635, §5 (M132StepContext): the step, project and agent run columns of step packs,
-/// limits and continuations, against real PostgreSQL.</summary>
+/// <summary>FR-631, FR-632, FR-633, FR-635, §5 (M132StepContext, M133ParallelSteps): the step, project and agent run columns of
+/// step packs, limits, continuations and declared plan fields, against real PostgreSQL.</summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class StepContextSchemaTests(TevrinApiFactory factory)
 {
@@ -40,7 +40,7 @@ public sealed class StepContextSchemaTests(TevrinApiFactory factory)
     }
 
     [Fact]
-    public async Task FR635_a_step_written_without_the_new_columns_reads_back_with_the_defaults()
+    public async Task FR635_a_step_written_without_the_new_columns_declares_nothing()
     {
         var step = await AddStepAsync(_ => { });
         var old = Guid.CreateVersion7();
@@ -60,13 +60,36 @@ public sealed class StepContextSchemaTests(TevrinApiFactory factory)
             return await db.ExecutionSteps.AsNoTracking().SingleAsync(s => s.Id == old, Ct);
         });
 
-        Assert.Empty(stored.Sections);
-        Assert.Empty(stored.Reads);
-        Assert.Empty(stored.Shared);
+        Assert.Null(stored.Sections);
+        Assert.Null(stored.Reads);
+        Assert.Null(stored.Shared);
         Assert.Null(stored.BaseCommit);
         Assert.Null(stored.CheckpointRef);
         Assert.Null(stored.HandOff);
         Assert.Equal(0, stored.Continuations);
+        Assert.Equal(0, stored.JoinFailures);
+    }
+
+    [Fact]
+    public async Task FR635_not_declared_and_declared_as_none_stay_apart()
+    {
+        var undeclared = await AddStepAsync(_ => { });
+        var none = await AddStepAsync(s => (s.Sections, s.Reads, s.Shared) = ([], [], []));
+
+        await ProjectApi.WithDbAsync(factory, async db =>
+        {
+            Assert.True(await db.ExecutionSteps.AnyAsync(s => s.Id == undeclared.Id && s.Sections == null && s.Reads == null && s.Shared == null, Ct));
+            var stored = await db.ExecutionSteps.SingleAsync(s => s.Id == none.Id, Ct);
+            Assert.Equal((0, 0, 0), (stored.Sections?.Count, stored.Reads?.Count, stored.Shared?.Count));
+
+            // A change between the two is seen and saved.
+            stored.Reads = null;
+            await db.SaveChangesAsync(Ct);
+        });
+
+        var changed = await ProjectApi.WithDbAsync(factory, db => db.ExecutionSteps.AsNoTracking().SingleAsync(s => s.Id == none.Id, Ct));
+        Assert.Null(changed.Reads);
+        Assert.NotNull(changed.Sections);
     }
 
     [Theory]

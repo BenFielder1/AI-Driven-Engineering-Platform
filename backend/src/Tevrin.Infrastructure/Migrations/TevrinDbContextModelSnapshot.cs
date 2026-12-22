@@ -1732,6 +1732,12 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("hand_off");
 
+                    b.Property<int>("JoinFailures")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("join_failures");
+
                     b.Property<string>("LegacyAgentKey")
                         .HasColumnType("text")
                         .HasColumnName("legacy_agent_key");
@@ -1753,11 +1759,8 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnName("project_id");
 
                     b.Property<string>("Reads")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("jsonb")
-                        .HasColumnName("reads")
-                        .HasDefaultValueSql("'[]'::jsonb");
+                        .HasColumnName("reads");
 
                     b.Property<Guid>("ReleaseVersionId")
                         .HasColumnType("uuid")
@@ -1770,18 +1773,12 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.Property<string>("Sections")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("jsonb")
-                        .HasColumnName("sections")
-                        .HasDefaultValueSql("'[]'::jsonb");
+                        .HasColumnName("sections");
 
                     b.Property<string>("Shared")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("jsonb")
-                        .HasColumnName("shared")
-                        .HasDefaultValueSql("'[]'::jsonb");
+                        .HasColumnName("shared");
 
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1835,7 +1832,10 @@ namespace Tevrin.Infrastructure.Migrations
                     b.HasIndex("ProjectId", "Status")
                         .HasDatabaseName("ix_execution_steps_project_id_status");
 
-                    b.ToTable("execution_steps", (string)null);
+                    b.ToTable("execution_steps", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_execution_steps_join_failures", "join_failures >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Tevrin.Domain.Entities.ExecutionStepAttempt", b =>
@@ -3298,6 +3298,12 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("max_files_per_step");
 
+                    b.Property<int>("MaxParallelSteps")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("max_parallel_steps");
+
                     b.Property<int>("MaxReviewCycles")
                         .HasColumnType("integer")
                         .HasColumnName("max_review_cycles");
@@ -3402,6 +3408,8 @@ namespace Tevrin.Infrastructure.Migrations
                     b.ToTable("projects", null, t =>
                         {
                             t.HasCheckConstraint("ck_projects_kind_pack_id", "(kind = 'sdlc') = (pack_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_projects_max_parallel_steps", "max_parallel_steps BETWEEN 1 AND 3");
 
                             t.HasCheckConstraint("ck_projects_max_step_tool_calls", "max_step_tool_calls BETWEEN 40 AND 200");
                         });
@@ -5205,6 +5213,10 @@ namespace Tevrin.Infrastructure.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("status");
 
+                    b.Property<Guid?>("StepId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("step_id");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -5220,10 +5232,12 @@ namespace Tevrin.Infrastructure.Migrations
                     b.HasIndex(new[] { "ProjectId" }, "ix_jobs_project_id")
                         .HasDatabaseName("ix_jobs_project_id");
 
-                    b.HasIndex(new[] { "ProjectId" }, "ux_jobs_project_id_active_execution")
+                    b.HasIndex(new[] { "ProjectId", "StepId" }, "ux_jobs_project_id_active_execution")
                         .IsUnique()
                         .HasDatabaseName("ux_jobs_project_id_active_execution")
-                        .HasFilter("type = 'execution' AND status IN ('queued', 'running')");
+                        .HasFilter("type = 'execution' AND status IN ('queued', 'running') AND project_id IS NOT NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex(new[] { "ProjectId", "StepId" }, "ux_jobs_project_id_active_execution"), false);
 
                     b.ToTable("jobs", (string)null);
                 });

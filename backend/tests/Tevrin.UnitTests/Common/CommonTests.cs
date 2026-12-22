@@ -265,4 +265,7 @@ public class ProjectDefaultsTests
         Assert.Equal(3, ProjectDefaults.MaxReviewCycles);
         Assert.Equal(new LifecycleState(Phase.Refinement, ProjectStatus.Active, ProjectDefaults.InitialVersion), LifecycleState.Initial);
     }
+
+    [Fact]
+    public void FR636_A_new_project_runs_one_step_at_a_time() => Assert.Equal(1, ProjectDefaults.MaxParallelSteps);
 }

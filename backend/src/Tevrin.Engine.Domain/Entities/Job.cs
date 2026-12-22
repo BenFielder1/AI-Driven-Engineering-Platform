@@ -15,6 +15,10 @@ public sealed class Job
 
     public Guid? ProjectId { get; set; }
 
+    /// <summary>FR-636 (M133): the step of the project the job runs; null for a job that names none. A plain id without a foreign
+    /// key, since steps belong to the host: a job may outlive its step, and its handler checks.</summary>
+    public Guid? StepId { get; set; }
+
     public JobStatus Status { get; set; } = JobStatus.Queued;
 
     public int Attempts { get; set; }
