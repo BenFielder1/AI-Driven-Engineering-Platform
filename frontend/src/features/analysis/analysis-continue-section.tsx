@@ -40,18 +40,18 @@ export function AnalysisContinueSection({
           pending={advance.isPending}
           pendingLabel="Continuing…"
           onClick={() => {
-            advance.mutate(
-              {},
-              {
-                onSuccess: (result) => {
-                  if (result.gate) {
-                    toast.info('An approval gate must be decided first.')
-                    return
-                  }
-                  toast.success('The project moved on to Refinement.')
-                  void navigate({ to: '/build/$projectId/refinement', params: { projectId: project.id } })
-                },
+            // The promise, not mutate's own callbacks: a live update can remove this section before the answer is handled, and
+            // those callbacks are then dropped, which left people on Analysis.
+            void advance.mutateAsync({}).then(
+              (result) => {
+                if (result.gate) {
+                  toast.info('An approval gate must be decided first.')
+                  return
+                }
+                toast.success('The project moved on to Refinement.')
+                void navigate({ to: '/build/$projectId/refinement', params: { projectId: project.id } })
               },
+              () => undefined, // Shown above, from advance.error.
             )
           }}
         >

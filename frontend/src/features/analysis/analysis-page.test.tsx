@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 
 import type { Schemas } from '../../api/client'
@@ -17,6 +17,7 @@ import {
 import { seedArtifact } from '../../mocks/handlers/artifacts'
 import { problem } from '../../mocks/handlers/problem'
 import { makeReleaseVersion, type StoredProject } from '../../mocks/handlers/projects'
+import { stateDto } from '../../mocks/handlers/projects/model'
 import { server } from '../../mocks/server'
 import { seedProjectAs } from '../../test/artifacts'
 import { projectEvent } from '../../test/fake-live'
@@ -398,6 +399,37 @@ describe('Edit, approve, reject (FR-183)', () => {
       expect(router.href).toBe(`/build/${project.id}/refinement`)
     })
     expect(project.currentPhase).toBe('refinement')
+  })
+
+  it('FR185_continue_still_opens_refinement_when_a_live_update_removes_the_button_before_the_answer', async () => {
+    const project = seedAnalysis('owner', { profileStatus: 'locked' })
+    const { user, router, queryClient } = await openAnalysis(project)
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    server.use(
+      http.post('*/api/projects/:id/phase/advance', async () => {
+        project.currentPhase = 'refinement'
+        await held
+        return HttpResponse.json<Schemas['AdvanceResultDto']>({ state: stateDto(project), gate: null })
+      }),
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Continue to Refinement' }))
+    await waitFor(() => {
+      expect(project.currentPhase).toBe('refinement')
+    })
+    await queryClient.invalidateQueries() // What the live PHASE event does.
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Continue' })).not.toBeInTheDocument()
+    })
+    expect(router.href).toBe(`/build/${project.id}/analysis`)
+    answer()
+
+    await waitFor(() => {
+      expect(router.href).toBe(`/build/${project.id}/refinement`)
+    })
   })
 })
 
