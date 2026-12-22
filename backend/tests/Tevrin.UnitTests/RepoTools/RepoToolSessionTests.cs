@@ -147,7 +147,7 @@ public sealed class RepoToolSessionTests : IDisposable
         Assert.Contains("src/nested/", list.Content, StringComparison.Ordinal);
         Assert.DoesNotContain(".git", list.Content, StringComparison.Ordinal);
         Assert.DoesNotContain(".aide", list.Content, StringComparison.Ordinal);
-        Assert.Contains("src/app.ts:2:", search.Content, StringComparison.Ordinal);
+        Assert.Contains("src/app.ts\n  2:", search.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("TODO-in-git", search.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("TODO-in-tevrin", search.Content, StringComparison.Ordinal);
         Assert.StartsWith("NOT_FOUND:", readLegacyRules.Content, StringComparison.Ordinal);
@@ -202,18 +202,23 @@ public sealed class RepoToolSessionTests : IDisposable
     }
 
     [Fact]
-    public async Task FR71_read_file_returns_the_range_and_truncates_at_400_lines()
+    public async Task FR71_FR629_read_file_returns_the_range_200_lines_by_default_and_truncates_at_400()
     {
         Write("big.txt", string.Join('\n', Enumerable.Range(1, 1000).Select(n => $"row {n}")) + "\n");
         var session = new RepoToolSession(_root);
 
         var range = await session.ExecuteAsync(Call(RepoToolNames.ReadFile, """{"path":"big.txt","startLine":10,"endLine":12}"""), Ct);
-        var all = await session.ExecuteAsync(Call(RepoToolNames.ReadFile, """{"path":"big.txt"}"""), Ct);
+        var all = await session.ExecuteAsync(Call(RepoToolNames.ReadFile, """{"path":"big.txt","startLine":1,"endLine":1000}"""), Ct);
+        var byDefault = await session.ExecuteAsync(Call(RepoToolNames.ReadFile, """{"path":"big.txt","startLine":301}"""), Ct);
+        var tail = await session.ExecuteAsync(Call(RepoToolNames.ReadFile, """{"path":"big.txt","startLine":801}"""), Ct);
 
         Assert.Equal("big.txt (lines 10-12 of 1000)\nrow 10\nrow 11\nrow 12\n", range.Content);
         Assert.StartsWith("big.txt (lines 1-400 of 1000; truncated", all.Content, StringComparison.Ordinal);
         Assert.EndsWith("row 400\n", all.Content, StringComparison.Ordinal);
-        Assert.Equal([false, true], session.Calls.Select(c => c.Truncated));
+        Assert.StartsWith("big.txt (lines 301-500 of 1000; truncated at the default 200 lines", byDefault.Content, StringComparison.Ordinal);
+        Assert.EndsWith("row 500\n", byDefault.Content, StringComparison.Ordinal);
+        Assert.StartsWith("big.txt (lines 801-1000 of 1000)\n", tail.Content, StringComparison.Ordinal);
+        Assert.Equal([false, true, true, false], session.Calls.Select(c => c.Truncated));
     }
 
     [Fact]
@@ -280,8 +285,8 @@ public sealed class RepoToolSessionTests : IDisposable
         var outsideGlob = await session.ExecuteAsync(Call(RepoToolNames.SearchCode, """{"query":"Hello","pathGlob":"*.ts"}"""), Ct);
         var badRegex = await session.ExecuteAsync(Call(RepoToolNames.SearchCode, """{"query":"(","regex":true}"""), Ct);
 
-        Assert.Contains("src/app.ts:2: // TODO: more", plain.Content, StringComparison.Ordinal);
-        Assert.Contains("src/app.ts:1: export const answer = 42;", regex.Content, StringComparison.Ordinal);
+        Assert.Contains("src/app.ts\n  2: // TODO: more\n", plain.Content, StringComparison.Ordinal);
+        Assert.Contains("src/app.ts\n  1: export const answer = 42;\n", regex.Content, StringComparison.Ordinal);
         Assert.StartsWith("0 matches", outsideGlob.Content, StringComparison.Ordinal);
         Assert.StartsWith("INVALID_ARGUMENT:", badRegex.Content, StringComparison.Ordinal);
     }
@@ -301,7 +306,7 @@ public sealed class RepoToolSessionTests : IDisposable
         Assert.True(watch.Elapsed < RepoToolLimits.SearchTimeout * 2, $"took {watch.Elapsed}");
         Assert.True(result.IsError);
         Assert.StartsWith("SEARCH_TIMEOUT:", result.Content, StringComparison.Ordinal);
-        Assert.Contains("0-hit.txt:1: needle here", result.Content, StringComparison.Ordinal);
+        Assert.Contains("0-hit.txt\n  1: needle here", result.Content, StringComparison.Ordinal);
         Assert.Equal("SEARCH_TIMEOUT", session.Calls[0].Error);
     }
 
@@ -325,7 +330,7 @@ public sealed class RepoToolSessionTests : IDisposable
 
         var result = await session.ExecuteAsync(Call(RepoToolNames.SearchCode, """{"query":"needle"}"""), Ct);
 
-        Assert.Equal(50, result.Content.Split('\n').Count(l => l.StartsWith("many.txt:", StringComparison.Ordinal)));
+        Assert.Equal(50, result.Content.Split('\n').Count(l => l.Contains(": needle ", StringComparison.Ordinal)));
         Assert.Contains("truncated", result.Content.Split('\n')[0], StringComparison.Ordinal);
         Assert.True(session.Calls[0].Truncated);
     }

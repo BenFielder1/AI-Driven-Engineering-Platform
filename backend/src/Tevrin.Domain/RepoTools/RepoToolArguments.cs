@@ -17,7 +17,7 @@ public sealed record SearchCodeArguments(string Query, string? PathGlob, bool Re
 /// <see cref="RepoToolErrors.UnsafePath"/>; anything else malformed is <see cref="RepoToolErrors.InvalidArgument"/>. Both
 /// camelCase and snake_case names are accepted (<c>startLine</c> / <c>start_line</c>).
 /// </summary>
-public static class RepoToolArguments
+public static partial class RepoToolArguments
 {
     public static Result<ListFilesArguments> ParseListFiles(string? json)
     {
@@ -155,8 +155,16 @@ public static class RepoToolArguments
             return false;
         }
 
-        value = element.GetString();
-        return true;
+        try
+        {
+            value = element.GetString();
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            // Text with an unpaired surrogate can't be stored as UTF-8.
+            return false;
+        }
     }
 
     private static bool TryInt(JsonElement args, out int? value, params string[] names)

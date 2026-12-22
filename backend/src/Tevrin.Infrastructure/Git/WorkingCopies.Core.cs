@@ -175,7 +175,7 @@ internal sealed partial class WorkingCopies
         {
             current = Path.Combine(current, segment);
             FileSystemInfo entry = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
-            if (entry.Exists && IsLink(entry))
+            if (entry.LinkTarget is not null || (entry.Exists && IsLink(entry)))
             {
                 throw new WorkingCopyException($"'{normalized}' goes through a link.");
             }

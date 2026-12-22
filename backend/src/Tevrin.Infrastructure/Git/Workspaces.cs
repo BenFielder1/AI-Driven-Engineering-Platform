@@ -6,7 +6,8 @@ namespace Tevrin.Infrastructure.Git;
 /// <summary>
 /// Where Git working copies live (§5, §9): <c>Workspaces:Root</c> if set; otherwise <c>/data/workspaces</c> in a
 /// container (the <c>tevrin-data</c> volume), or <c>%LOCALAPPDATA%/aide/workspaces</c> for the dev loop.
-/// A project's working copy is <c>{root}/{projectId}</c>.
+/// A project's working copy is <c>{root}/{projectId}</c>, and its steps' checkouts (FR-630) are under
+/// <c>{root}/.steps/{projectId}</c>.
 /// </summary>
 public interface IWorkspaceStore
 {
@@ -14,7 +15,7 @@ public interface IWorkspaceStore
 
     string PathFor(Guid projectId);
 
-    /// <summary>Deletes a project's working copy if there is one. Best-effort: failures are logged, never thrown.</summary>
+    /// <summary>Deletes a project's working copy and its steps' checkouts, if there are any. Best-effort: failures are logged, never thrown.</summary>
     bool TryDelete(Guid projectId);
 }
 
@@ -43,23 +44,39 @@ internal sealed partial class WorkspaceStore(IConfiguration configuration, ILogg
 
     public string PathFor(Guid projectId) => Path.Combine(Root, projectId.ToString("D"));
 
+    /// <summary>The folder of every project's step checkouts (FR-630), beside the working copies.</summary>
+    public static string StepsRoot(string root) => Path.Combine(root, ".steps");
+
+    public static string StepsPathFor(string root, Guid projectId) => Path.Combine(StepsRoot(root), projectId.ToString("N"));
+
+    /// <summary>Deletes a directory if it exists. Git marks object files read-only, which blocks deletion on Windows.</summary>
+    public static void DeleteDirectory(string path)
+    {
+        if (!Directory.Exists(path))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(path, recursive: true);
+    }
+
     public bool TryDelete(Guid projectId)
     {
         var path = PathFor(projectId);
         try
         {
+            DeleteDirectory(StepsPathFor(Root, projectId));
             if (!Directory.Exists(path))
             {
                 return true;
             }
 
-            // Git marks object files read-only, which blocks deletion on Windows.
-            foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
-            {
-                File.SetAttributes(file, FileAttributes.Normal);
-            }
-
-            Directory.Delete(path, recursive: true);
+            DeleteDirectory(path);
             LogDeleted(logger, projectId);
             return true;
         }

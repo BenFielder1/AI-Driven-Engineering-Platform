@@ -174,7 +174,7 @@ public sealed class LlmToolLoopTests : IDisposable
         Assert.Equal(("call_a", "function", "search_code", """{"query":"widget"}"""),
             (echoed[0].GetProperty("id").GetString(), echoed[0].GetProperty("type").GetString(), echoed[0].GetProperty("function").GetProperty("name").GetString(), echoed[0].GetProperty("function").GetProperty("arguments").GetString()));
         Assert.Equal(["call_a", "call_b"], messages.Skip(3).Select(m => m.GetProperty("tool_call_id").GetString()));
-        Assert.Contains("README.md:2:", messages[3].GetProperty("content").GetString(), StringComparison.Ordinal);
+        Assert.Contains("README.md\n  1: ", messages[3].GetProperty("content").GetString(), StringComparison.Ordinal);
         Assert.Equal(2, tools.Calls.Count);
     }
 

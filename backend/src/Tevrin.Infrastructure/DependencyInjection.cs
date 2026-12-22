@@ -116,7 +116,11 @@ public static class DependencyInjection
         // Git providers (FR-10, FR-35) and working copies.
         services.AddSingleton<IWorkspaceStore, WorkspaceStore>();
         services.AddSingleton<IGitCli, GitCli>();
-        services.AddSingleton<IWorkingCopies, WorkingCopies>();
+        services.AddSingleton<WorkingCopies>();
+        services.AddSingleton<IWorkingCopies>(sp => sp.GetRequiredService<WorkingCopies>());
+
+        // FR-630, FR-632: the execution steps' own checkouts; one instance with the working copies (same locks and identities).
+        services.AddSingleton<IStepCheckouts>(sp => sp.GetRequiredService<WorkingCopies>());
 
         // FR-71, D-V2-9: credential-free, read-only snapshots of the working copy for the agents' repo tools.
         services.AddSingleton<IRepoSnapshotProvider, RepoSnapshotProvider>();

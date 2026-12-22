@@ -1,0 +1,91 @@
+using Tevrin.Domain.Execution;
+
+namespace Tevrin.Infrastructure.Git;
+
+/// <summary>
+/// A step's own checkout: a detached Git worktree at <see cref="Path"/>. <see cref="BaseCommit"/> is the full SHA it started
+/// from (its <c>HEAD</c>, which never moves); <see cref="Reused"/>: it was already there at that commit, with its edits.
+/// </summary>
+public sealed record StepCheckout(Guid ProjectId, Guid StepId, string Path, string BaseCommit, bool Reused);
+
+/// <summary>What a step did to a file.</summary>
+public enum StepFileChangeKind
+{
+    Added = 0,
+    Modified = 1,
+    Deleted = 2,
+}
+
+/// <summary>
+/// A file a step changed. <see cref="Content"/> is its complete text now, <c>null</c> when it was deleted or isn't text the
+/// tools could have written (<see cref="Binary"/>).
+/// </summary>
+public sealed record StepFileChange(string Path, StepFileChangeKind Kind, string? Content, bool Binary = false);
+
+/// <summary>How <see cref="IStepCheckouts.JoinAsync"/> ended.</summary>
+public enum StepJoinStatus
+{
+    /// <summary>The change is on the branch as one new commit.</summary>
+    Joined = 0,
+
+    /// <summary>The branch already had the step's commit (a redelivery); nothing was done.</summary>
+    AlreadyJoined = 1,
+
+    /// <summary>The change conflicts with the branch, or the branch no longer holds the commit it started from; nothing was changed.</summary>
+    DoesNotApply = 2,
+}
+
+/// <summary>The step's commit when it is on the branch, else the conflicting paths (none when the base commit is gone).</summary>
+public sealed record StepJoinResult(StepJoinStatus Status, StepCommitResult? Commit, IReadOnlyList<string> Conflicts);
+
+/// <summary>
+/// The checkouts execution steps work in (FR-630, FR-632, FR-633, §4.137): a Git worktree per step beside the working copies,
+/// so nothing reaches the project's working copy before the step joins its branch. A step's edits are saved as a checkpoint:
+/// a commit on <see cref="CheckpointRef"/>, a private ref that is never pushed, whose parent is the step's base commit. Every
+/// operation holds the project's lock only for its own Git commands, never while a step works. One step's operations must
+/// not overlap each other or its edits.
+/// </summary>
+public interface IStepCheckouts
+{
+    /// <summary>The ref that holds a step's checkpoint: <c>refs/tevrin/steps/&lt;stepId&gt;</c>.</summary>
+    static string CheckpointRef(Guid stepId) => $"refs/tevrin/steps/{stepId:D}";
+
+    /// <summary>
+    /// The step's checkout at <paramref name="baseCommit"/>: created, reused with its edits when it is already at that
+    /// commit, or moved to that commit without them. A checkpoint is neither used nor dropped: for a clean start call
+    /// <see cref="DropAsync"/> first, to go on from the checkpoint call <see cref="RestoreAsync"/> instead.
+    /// </summary>
+    Task<StepCheckout> OpenAsync(Guid projectId, Guid stepId, string baseCommit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The step's checkout exactly as its checkpoint was, on the commit that one started from; created when it is gone.
+    /// Edits made since are lost. <c>null</c>: the step has no checkpoint.
+    /// </summary>
+    Task<StepCheckout?> RestoreAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves the checkout's edits as the step's checkpoint (no hooks run, no branch moves) and returns its commit. Without
+    /// edits there is no checkpoint: the ref is removed and <c>null</c> returned.
+    /// </summary>
+    Task<string?> CheckpointAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken);
+
+    /// <summary>The files that differ between <paramref name="baseCommit"/> and the checkout, sorted, with their complete text.</summary>
+    Task<IReadOnlyList<StepFileChange>> ListChangesAsync(Guid projectId, Guid stepId, string baseCommit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Puts the change of <paramref name="checkpoint"/> (a commit from <see cref="CheckpointAsync"/>) on top of
+    /// <paramref name="branch"/> as one commit with <paramref name="message"/>, which must carry the step trailer
+    /// (<see cref="CodeGeneration.CommitMessage"/>): a step whose trailer is on the branch is never committed twice. The
+    /// working copy is left clean on the branch. A change that doesn't fit changes nothing. Renames are not followed.
+    /// </summary>
+    Task<StepJoinResult> JoinAsync(Guid projectId, string branch, Guid stepId, string checkpoint, StepCommitMessage message, CancellationToken cancellationToken);
+
+    /// <summary>Removes the step's checkout and checkpoint, whichever exist.</summary>
+    Task DropAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// For host start, before any step runs: removes the checkouts left by an earlier process and returns how many. The
+    /// checkpoints stay, so <see cref="RestoreAsync"/> brings a step's edits back. Failures are logged, not thrown.
+    /// </summary>
+    Task<int> RemoveLeftoversAsync(CancellationToken cancellationToken);
+}

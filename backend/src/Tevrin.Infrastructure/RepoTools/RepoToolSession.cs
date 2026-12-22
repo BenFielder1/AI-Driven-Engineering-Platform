@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Tevrin.Domain.Execution;
 using Tevrin.Domain.RepoTools;
 using Tevrin.Engine.Domain.Common;
@@ -18,22 +17,24 @@ namespace Tevrin.Infrastructure.RepoTools;
 public sealed record RepoToolCallRecord(string Tool, JsonNode? Arguments, int Bytes, bool Truncated, string? Error);
 
 /// <summary>
-/// The repo tools of one agent run (FR-71, NFR-SEC2), over a credential-free snapshot directory
-/// (<see cref="IRepoSnapshotProvider"/>): <c>list_files</c>, <c>read_file</c> and <c>search_code</c>.
+/// The repo tools of one agent run (FR-71, FR-629, FR-630, NFR-SEC2), over a credential-free snapshot directory
+/// (<see cref="IRepoSnapshotProvider"/>) or a step's checkout (<see cref="IStepCheckouts"/>): the read tools, and with
+/// <see cref="RepoToolSessionOptions.Edits"/> the edit tools.
 /// <list type="bullet">
 /// <item>Arguments are validated by <see cref="RepoToolArguments"/>; a path breaking the 0.1.0 §4.6 rules, resolving outside the
 /// snapshot or through a symbolic link is <c>UNSAFE_PATH</c> and nothing is read.</item>
 /// <item><c>.git/</c> and <c>.aide/</c> are hidden from every tool (<see cref="RepoToolPaths.IsHidden"/>).</item>
 /// <item>File content passes through the secret scanner (<see cref="SecretScanner.Redact"/>) before it is returned or searched
 /// (a regex can't probe a secret), so flagged lines reach the model as <c>[REDACTED:…]</c>.</item>
-/// <item>Per run: <see cref="RepoToolLimits.MaxCallsPerRun"/> calls and <see cref="RepoToolLimits.MaxBytesPerRun"/> bytes of
-/// output (<see cref="RepoToolBudget"/>); the next call returns <c>TOOL_LIMIT</c>.</item>
+/// <item>Per run: the calls and bytes of output of its <see cref="RepoToolBudget"/> (<see cref="RepoToolLimits.MaxCallsPerRun"/>
+/// and <see cref="RepoToolLimits.MaxBytesPerRun"/> by default); the next call returns <c>TOOL_LIMIT</c>.</item>
 /// <item>Every call, refused ones included, is logged in <see cref="Calls"/>; <see cref="ToJson"/> is the run's
 /// <c>tool_calls</c> value.</item>
 /// </list>
-/// One run calls its tools in order; the session is not thread-safe.
+/// Reads may run at the same time (<see cref="CanRunConcurrently"/>): a call is counted and gets its place in the log before
+/// its first await, so both follow the order the calls were started in. Edits run one at a time.
 /// </summary>
-public sealed class RepoToolSession : ILlmToolExecutor
+public sealed partial class RepoToolSession : ILlmToolExecutor
 {
     private static readonly JsonSerializerOptions LogJson = new(JsonSerializerDefaults.Web)
     {
@@ -42,12 +43,17 @@ public sealed class RepoToolSession : ILlmToolExecutor
 
     private readonly string _root;
     private readonly TimeProvider _time;
-    private readonly List<RepoToolCallRecord> _calls = [];
+    private readonly RepoToolSessionOptions _options;
+    private readonly Lock _gate = new();
 
-    /// <param name="root">The snapshot directory (<see cref="RepoSnapshot.Root"/>).</param>
+    /// <summary>One entry per call in start order; <c>null</c> while it runs (and for good when it was cancelled).</summary>
+    private readonly List<RepoToolCallRecord?> _calls = [];
+
+    /// <param name="root">The snapshot directory (<see cref="RepoSnapshot.Root"/>) or checkout (<see cref="StepCheckout.Path"/>).</param>
     /// <param name="time">Clock for the search time limit.</param>
     /// <param name="budget">The run's limits (defaults: 25 calls, 400 KB).</param>
-    public RepoToolSession(string root, TimeProvider? time = null, RepoToolBudget? budget = null)
+    /// <param name="options">The tools beyond FR-71's three (default: none).</param>
+    public RepoToolSession(string root, TimeProvider? time = null, RepoToolBudget? budget = null, RepoToolSessionOptions? options = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(root);
         _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
@@ -58,30 +64,63 @@ public sealed class RepoToolSession : ILlmToolExecutor
 
         _time = time ?? TimeProvider.System;
         Budget = budget ?? new RepoToolBudget();
+        _options = options ?? new RepoToolSessionOptions();
+        Definitions = _options.Definitions ?? (_options.Edits is null ? RepoToolDefinitions.All : RepoToolDefinitions.Execution);
     }
 
     public RepoToolBudget Budget { get; }
 
-    public IReadOnlyList<LlmToolDefinition> Definitions => RepoToolDefinitions.All;
+    public IReadOnlyList<LlmToolDefinition> Definitions { get; }
 
     public bool LimitReached { get; private set; }
 
-    public IReadOnlyList<RepoToolCallRecord> Calls => _calls;
+    /// <summary>FR-631: <see cref="LimitReached"/> is about the bytes of output, not the calls.</summary>
+    public bool ByteLimitReached { get; private set; }
+
+    public IReadOnlyList<RepoToolCallRecord> Calls
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _calls.OfType<RepoToolCallRecord>()];
+            }
+        }
+    }
 
     /// <summary>The call log as the JSON array stored in <c>agent_runs.tool_calls</c> (<c>[]</c> when none).</summary>
-    public string ToJson() => JsonSerializer.Serialize(_calls, LogJson);
+    public string ToJson() => JsonSerializer.Serialize(Calls, LogJson);
+
+    /// <summary>FR-629: whether the call may run at the same time as other such calls: every read offered, no edit, no unknown tool.</summary>
+    public bool CanRunConcurrently(LlmToolCall toolCall)
+    {
+        ArgumentNullException.ThrowIfNull(toolCall);
+        return RepoToolNames.Reads.Contains(toolCall.Name, StringComparer.Ordinal) && Definitions.Any(d => d.Name == toolCall.Name);
+    }
 
     public async Task<LlmToolResult> ExecuteAsync(LlmToolCall toolCall, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(toolCall);
-        var arguments = LoggedArguments(toolCall.ArgumentsJson);
-        if (!Budget.TryBeginCall())
+        var edit = RepoToolNames.Edits.Contains(toolCall.Name, StringComparer.Ordinal);
+        var arguments = edit ? LoggedEdit(toolCall.ArgumentsJson) : LoggedArguments(toolCall.ArgumentsJson);
+
+        // Counted and given its log entry before the first await, so concurrent calls keep their order.
+        Started call;
+        Outcome? refused = null;
+        lock (_gate)
         {
-            LimitReached = true;
-            var message = Budget.CallsUsed >= Budget.MaxCalls
-                ? $"This run already made {Budget.MaxCalls} tool calls, the limit. Answer now with what you have."
-                : $"This run already read {Budget.MaxBytes / 1024} KB through tools, the limit. Answer now with what you have.";
-            return Record(toolCall, arguments, new Outcome(Error(RepoToolErrors.ToolLimit, message), RepoToolErrors.ToolLimit, false));
+            if (!Budget.TryBeginCall())
+            {
+                refused = OverLimit();
+            }
+
+            call = new Started(toolCall, arguments, _calls.Count, Budget.CallsUsed, edit);
+            _calls.Add(null);
+        }
+
+        if (refused is not null)
+        {
+            return Record(call, refused);
         }
 
         Outcome outcome;
@@ -92,7 +131,11 @@ public sealed class RepoToolSession : ILlmToolExecutor
                 RepoToolNames.ListFiles => ListFiles(toolCall.ArgumentsJson),
                 RepoToolNames.ReadFile => await ReadFileAsync(toolCall.ArgumentsJson, cancellationToken),
                 RepoToolNames.SearchCode => await SearchCodeAsync(toolCall.ArgumentsJson, cancellationToken),
-                _ => Failed(RepoToolErrors.InvalidArgument, $"Unknown tool '{Shorten(toolCall.Name, 60)}'. Use {string.Join(", ", RepoToolNames.All)}."),
+                RepoToolNames.OutlineFile => await OutlineFileAsync(toolCall.ArgumentsJson, cancellationToken),
+                RepoToolNames.ReadSpecSection => LookUp(RepoToolArguments.ParseSpecSection(toolCall.ArgumentsJson), _options.SpecSection, "specification section"),
+                RepoToolNames.ReadPlanStep => LookUp(RepoToolArguments.ParsePlanStep(toolCall.ArgumentsJson), _options.PlanStep, "plan step"),
+                RepoToolNames.WriteFile or RepoToolNames.EditFile or RepoToolNames.DeleteFile => Edit(toolCall),
+                _ => Failed(RepoToolErrors.InvalidArgument, $"Unknown tool '{Shorten(toolCall.Name, 60)}'. Use {string.Join(", ", Definitions.Select(d => d.Name))}."),
             };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -101,7 +144,18 @@ public sealed class RepoToolSession : ILlmToolExecutor
             outcome = Failed(RepoToolErrors.NotFound, "The path could not be read.");
         }
 
-        return Record(toolCall, arguments, outcome);
+        return Record(call, outcome);
+    }
+
+    /// <summary><c>TOOL_LIMIT</c>, naming the limit that was reached. Called under the gate.</summary>
+    private Outcome OverLimit()
+    {
+        LimitReached = true;
+        ByteLimitReached = Budget.CallsUsed < Budget.MaxCalls;
+        var message = ByteLimitReached
+            ? $"This run already read {Budget.MaxBytes / 1024} KB through tools, the limit. Answer now with what you have."
+            : $"This run already made {Budget.MaxCalls} tool calls, the limit. Answer now with what you have.";
+        return new Outcome(Error(RepoToolErrors.ToolLimit, message), RepoToolErrors.ToolLimit, false);
     }
 
     /// <summary>For a provider without tool support: a depth-2 listing of the repository, not counted against the budget.</summary>
@@ -171,183 +225,115 @@ public sealed class RepoToolSession : ILlmToolExecutor
         }
 
         var args = parsed.Value;
-        if (RepoToolPaths.IsHidden(args.Path))
+        var (content, other) = await ReadTextAsync(args.Path, cancellationToken);
+        if (content is null)
         {
-            return Failed(RepoToolErrors.NotFound, $"'{args.Path}' does not exist.");
+            return other!;
         }
 
-        if (!TryResolve(args.Path, out var full, out var unsafePath))
-        {
-            return unsafePath!;
-        }
-
-        if (Directory.Exists(full))
-        {
-            return Failed(RepoToolErrors.InvalidArgument, $"'{args.Path}' is a directory; use list_files.");
-        }
-
-        var info = new FileInfo(full);
-        if (!info.Exists)
-        {
-            return Failed(RepoToolErrors.NotFound, $"'{args.Path}' does not exist.");
-        }
-
-        if (info.Length > RepoToolLimits.MaxReadableFileBytes)
-        {
-            return Failed(RepoToolErrors.FileTooLarge, $"'{args.Path}' is {info.Length} bytes, larger than the {RepoToolLimits.MaxReadableFileBytes / (1024 * 1024)} MB tools can read.");
-        }
-
-        var bytes = await File.ReadAllBytesAsync(full, cancellationToken);
-        if (IsBinary(bytes))
-        {
-            return Ok($"'{args.Path}' is a binary file ({bytes.Length} bytes); its content is not shown.\n", truncated: false);
-        }
-
-        var content = SecretScanner.Redact(Decode(bytes));
         var maxBytes = Math.Min(RepoToolLimits.MaxReadBytes, Math.Max(0, Budget.RemainingBytes - 200));
-        var slice = RepoFileSlice.Take(content, args.StartLine, args.EndLine, RepoToolLimits.MaxReadLines, maxBytes);
+        var slice = RepoFileSlice.Take(content, args.StartLine, args.EndLine, args.EndLine is null ? RepoToolLimits.DefaultReadLines : RepoToolLimits.MaxReadLines, maxBytes);
         var range = slice.LastLine >= slice.FirstLine ? $"lines {slice.FirstLine}-{slice.LastLine}" : $"no lines from {slice.FirstLine}";
-        var header = $"{args.Path} ({range} of {slice.TotalLines}{(slice.Truncated ? $"; truncated at {RepoToolLimits.MaxReadLines} lines / {maxBytes / 1024} KB, ask for the next range" : string.Empty)})\n";
-        return Ok(header + slice.Text, slice.Truncated);
+        var more = slice switch
+        {
+            { Truncated: false } => string.Empty,
+            _ when args.EndLine is null && slice.LastLine - slice.FirstLine + 1 == RepoToolLimits.DefaultReadLines =>
+                $"; truncated at the default {RepoToolLimits.DefaultReadLines} lines, ask for the next range",
+            _ => $"; truncated at {RepoToolLimits.MaxReadLines} lines / {maxBytes / 1024} KB, ask for the next range",
+        };
+        return Ok($"{args.Path} ({range} of {slice.TotalLines}{more})\n{slice.Text}", slice.Truncated);
     }
 
-    private async Task<Outcome> SearchCodeAsync(string json, CancellationToken cancellationToken)
+    /// <summary>FR-629: the file's declarations as <c>line: text</c>.</summary>
+    private async Task<Outcome> OutlineFileAsync(string json, CancellationToken cancellationToken)
     {
-        var parsed = RepoToolArguments.ParseSearchCode(json);
+        var parsed = RepoToolArguments.ParseOutlineFile(json);
         if (parsed.IsFailure)
         {
             return Failed(parsed.Error!);
         }
 
-        var args = parsed.Value;
-        Regex? regex = null;
-        var backtracking = false;
-        if (args.Regex)
+        var path = parsed.Value.Path;
+        var (content, other) = await ReadTextAsync(path, cancellationToken);
+        if (content is null)
         {
-            // Linear-time matching where the pattern allows it; otherwise backtracking, bounded by the search budget.
-            try
-            {
-                regex = new Regex(args.Query, SearchRegexOptions | RegexOptions.NonBacktracking, RepoToolLimits.SearchTimeout);
-            }
-            catch (NotSupportedException)
-            {
-                backtracking = true;
-            }
-            catch (ArgumentException)
-            {
-                return Failed(RepoToolErrors.InvalidArgument, "'query' is not a valid regular expression.");
-            }
-
-            if (backtracking)
-            {
-                try
-                {
-                    regex = new Regex(args.Query, SearchRegexOptions, RepoToolLimits.SearchTimeout);
-                }
-                catch (ArgumentException)
-                {
-                    return Failed(RepoToolErrors.InvalidArgument, "'query' is not a valid regular expression.");
-                }
-            }
+            return other!;
         }
 
-        var glob = args.PathGlob is { } g ? RepoGlob.ToRegex(g) : null;
-        var globOnName = args.PathGlob is { } p && !p.Contains('/', StringComparison.Ordinal);
-        var started = _time.GetTimestamp();
-        var matches = new List<string>();
-        var truncated = false;
-        var scanned = 0;
-        foreach (var (relative, full) in Files(string.Empty, int.MaxValue))
+        var outline = FileOutline.Of(path, content, _time);
+        var total = RepoFileSlice.Take(content, 1, null, 1).TotalLines;
+        if (outline.Entries.Count == 0 && !outline.Truncated)
         {
-            if (glob is not null && !glob.IsMatch(globOnName ? relative[(relative.LastIndexOf('/') + 1)..] : relative))
-            {
-                continue;
-            }
-
-            if (++scanned > RepoToolLimits.MaxSearchFiles || _time.GetElapsedTime(started) > RepoToolLimits.SearchTimeout)
-            {
-                truncated = true;
-                break;
-            }
-
-            var info = new FileInfo(full);
-            if (info.Length > RepoToolLimits.MaxSearchFileBytes)
-            {
-                continue;
-            }
-
-            var bytes = await File.ReadAllBytesAsync(full, cancellationToken);
-            if (IsBinary(bytes))
-            {
-                continue;
-            }
-
-            // Searched after redaction: a pattern can't find (or probe) a secret.
-            var lines = SecretScanner.Redact(Decode(bytes)).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-            for (var i = 0; i < lines.Length; i++)
-            {
-                // The whole search shares one budget, checked on every line (not only between files).
-                var remaining = RepoToolLimits.SearchTimeout - _time.GetElapsedTime(started);
-                if (remaining <= TimeSpan.Zero)
-                {
-                    return TimedOut(matches);
-                }
-
-                if (backtracking && regex is not null && remaining < regex.MatchTimeout / 2)
-                {
-                    // A backtracking match may take at most what is left of the budget (rebuilt as the budget halves).
-                    regex = new Regex(args.Query, SearchRegexOptions, remaining);
-                }
-
-                bool hit;
-                try
-                {
-                    hit = regex?.IsMatch(lines[i]) ?? lines[i].Contains(args.Query, StringComparison.OrdinalIgnoreCase);
-                }
-                catch (RegexMatchTimeoutException)
-                {
-                    return TimedOut(matches);
-                }
-
-                if (!hit)
-                {
-                    continue;
-                }
-
-                if (matches.Count == RepoToolLimits.MaxSearchMatches)
-                {
-                    truncated = true;
-                    break;
-                }
-
-                matches.Add($"{relative}:{i + 1}: {Shorten(lines[i].Trim(), RepoToolLimits.MaxMatchLineLength)}");
-            }
-
-            if (truncated)
-            {
-                break;
-            }
-
-            if (_time.GetElapsedTime(started) > RepoToolLimits.SearchTimeout)
-            {
-                truncated = true;
-                break;
-            }
+            return Ok($"{path} ({total} lines): no declarations found; use read_file.\n", truncated: false);
         }
 
-        var header = $"{matches.Count} match{(matches.Count == 1 ? string.Empty : "es")} for '{Shorten(args.Query, 80)}'{(args.PathGlob is null ? string.Empty : $" in '{args.PathGlob}'")}{(truncated ? $" (truncated: at most {RepoToolLimits.MaxSearchMatches} matches, {RepoToolLimits.MaxSearchFiles} files, {RepoToolLimits.SearchTimeout.TotalSeconds:0} s)" : string.Empty)}\n";
-        return Ok(header + string.Join('\n', matches) + (matches.Count > 0 ? "\n" : string.Empty), truncated);
+        var text = new StringBuilder($"{path} ({outline.Entries.Count} declarations in {total} lines{(outline.Truncated ? "; truncated" : string.Empty)})\n");
+        foreach (var entry in outline.Entries)
+        {
+            text.Append(entry.Line).Append(": ").Append(entry.Text).Append('\n');
+        }
+
+        return Ok(text.ToString(), outline.Truncated);
     }
 
-    private const RegexOptions SearchRegexOptions = RegexOptions.CultureInvariant | RegexOptions.Multiline;
-
-    /// <summary><c>SEARCH_TIMEOUT</c> with the matches found before the budget ran out.</summary>
-    private static Outcome TimedOut(List<string> matches)
+    /// <summary>FR-629: a part of the specification or the plan, from the lookup the caller gave.</summary>
+    private static Outcome LookUp(Result<string> reference, Func<string, string?>? lookup, string what)
     {
-        var message = Error(
-            RepoToolErrors.SearchTimeout,
-            $"The search ran out of its {RepoToolLimits.SearchTimeout.TotalSeconds:0} s budget; simplify the regular expression, narrow pathGlob or use a plain-text query. {matches.Count} match{(matches.Count == 1 ? string.Empty : "es")} found before that:");
-        return new Outcome(message + "\n" + string.Join('\n', matches) + (matches.Count > 0 ? "\n" : string.Empty), RepoToolErrors.SearchTimeout, true);
+        if (reference.IsFailure)
+        {
+            return Failed(reference.Error!);
+        }
+
+        if (lookup is null)
+        {
+            return Failed(RepoToolErrors.NotFound, $"This run has no {what} to read.");
+        }
+
+        if (lookup(reference.Value) is not { } text)
+        {
+            return Failed(RepoToolErrors.NotFound, $"There is no {what} '{Shorten(reference.Value, 120)}'. Use the index in the prompt.");
+        }
+
+        var shown = SecretScanner.Redact(text);
+        var cut = CutToBytes(shown, RepoToolLimits.MaxReadBytes);
+        return cut.Length == shown.Length
+            ? Ok(shown, truncated: false)
+            : Ok($"{cut}\n(truncated at {RepoToolLimits.MaxReadBytes / 1024} KB)\n", truncated: true);
+    }
+
+    /// <summary>The redacted text of a visible file, or the result that says why there is none.</summary>
+    private async Task<(string? Content, Outcome? Other)> ReadTextAsync(string path, CancellationToken cancellationToken)
+    {
+        if (RepoToolPaths.IsHidden(path))
+        {
+            return (null, Failed(RepoToolErrors.NotFound, $"'{path}' does not exist."));
+        }
+
+        if (!TryResolve(path, out var full, out var unsafePath))
+        {
+            return (null, unsafePath);
+        }
+
+        if (Directory.Exists(full))
+        {
+            return (null, Failed(RepoToolErrors.InvalidArgument, $"'{path}' is a directory; use list_files."));
+        }
+
+        var info = new FileInfo(full);
+        if (!info.Exists)
+        {
+            return (null, Failed(RepoToolErrors.NotFound, $"'{path}' does not exist."));
+        }
+
+        if (info.Length > RepoToolLimits.MaxReadableFileBytes)
+        {
+            return (null, Failed(RepoToolErrors.FileTooLarge, $"'{path}' is {info.Length} bytes, larger than the {RepoToolLimits.MaxReadableFileBytes / (1024 * 1024)} MB tools can read."));
+        }
+
+        var bytes = await File.ReadAllBytesAsync(full, cancellationToken);
+        return IsBinary(bytes)
+            ? (null, Ok($"'{path}' is a binary file ({bytes.Length} bytes); its content is not shown.\n", truncated: false))
+            : (SecretScanner.Redact(Decode(bytes)), null);
     }
 
     // ------------------------------------------------------------------ file system
@@ -464,29 +450,47 @@ public sealed class RepoToolSession : ILlmToolExecutor
 
     private static string Error(string code, string message) => $"{code}: {message}";
 
-    private LlmToolResult Record(LlmToolCall call, JsonNode? arguments, Outcome outcome)
+    /// <summary>A counted call: its place in the log, and the calls used up to and including it.</summary>
+    private sealed record Started(LlmToolCall Call, JsonNode? Arguments, int Slot, int CallsUsed, bool Edit);
+
+    private LlmToolResult Record(Started call, Outcome outcome)
     {
-        var content = outcome.Content;
-        var truncated = outcome.Truncated;
-        if (outcome.ErrorCode is null)
+        lock (_gate)
         {
-            // The run's byte budget: whatever doesn't fit is cut (on a character boundary).
-            var size = Encoding.UTF8.GetByteCount(content);
-            if (size > Budget.RemainingBytes)
+            if (outcome.ErrorCode is null && Budget.RemainingBytes == 0 && !call.Edit)
             {
-                content = CutToBytes(content, Budget.RemainingBytes);
-                truncated = true;
+                // Calls beside this one used up the bytes: nothing of the result would be left.
+                outcome = OverLimit();
             }
-        }
 
-        var bytes = Encoding.UTF8.GetByteCount(content);
-        if (outcome.ErrorCode is null)
-        {
-            Budget.Consume(bytes);
-        }
+            var content = outcome.Content;
+            var truncated = outcome.Truncated;
+            var bytes = 0;
+            if (outcome.ErrorCode is null)
+            {
+                // The run's byte budget: whatever doesn't fit is cut (on a character boundary). An edit has happened, so its
+                // short result always says so.
+                bytes = Encoding.UTF8.GetByteCount(content);
+                if (bytes > Budget.RemainingBytes && !call.Edit)
+                {
+                    content = CutToBytes(content, Budget.RemainingBytes);
+                    truncated = true;
+                    bytes = Encoding.UTF8.GetByteCount(content);
+                }
 
-        _calls.Add(new RepoToolCallRecord(Shorten(call.Name, 60), arguments, outcome.ErrorCode is null ? bytes : 0, truncated, outcome.ErrorCode));
-        return new LlmToolResult(call.Id, content, outcome.ErrorCode is not null);
+                Budget.Consume(bytes);
+            }
+
+            _calls[call.Slot] = new RepoToolCallRecord(Shorten(call.Call.Name, 60), call.Arguments, bytes, truncated, outcome.ErrorCode);
+
+            // FR-631: what is left, after everything else (not counted as output).
+            if (_options.ResultSuffix?.Invoke(call.CallsUsed, Budget.MaxCalls) is { Length: > 0 } suffix)
+            {
+                content += (content.Length == 0 || content.EndsWith('\n') ? string.Empty : "\n") + suffix;
+            }
+
+            return new LlmToolResult(call.Call.Id, content, outcome.ErrorCode is not null);
+        }
     }
 
     /// <summary>The arguments as logged: secret-redacted, shortened, a JSON object when they parse.</summary>

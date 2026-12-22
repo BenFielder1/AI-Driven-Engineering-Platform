@@ -15,35 +15,35 @@ namespace Tevrin.Domain.RepoTools;
 public static class RepoToolPaths
 {
     /// <summary>The normalised path (empty for the root when <paramref name="allowRoot"/>), or <c>UNSAFE_PATH</c>.</summary>
-    public static Result<string> Check(string raw, bool allowRoot)
+    public static Result<string> Check(string raw, bool allowRoot, bool edit = false)
     {
         ArgumentNullException.ThrowIfNull(raw);
         if (PathRules.HasUnsafeCharacters(raw))
         {
-            return Result.Failure<string>(Unsafe(raw));
+            return Result.Failure<string>(Unsafe(raw, edit));
         }
 
         var trimmed = raw.Trim();
         if (trimmed.StartsWith('/') || trimmed.StartsWith('\\'))
         {
-            return Result.Failure<string>(Unsafe(raw));
+            return Result.Failure<string>(Unsafe(raw, edit));
         }
 
         var normalized = PathRules.Normalize(trimmed);
         if (normalized is "" or ".")
         {
-            return allowRoot ? Result.Success(string.Empty) : Result.Failure<string>(Unsafe(raw));
+            return allowRoot ? Result.Success(string.Empty) : Result.Failure<string>(Unsafe(raw, edit));
         }
 
-        return PathRules.IsUnsafe(normalized) ? Result.Failure<string>(Unsafe(raw)) : Result.Success(normalized);
+        return PathRules.IsUnsafe(normalized) ? Result.Failure<string>(Unsafe(raw, edit)) : Result.Success(normalized);
     }
 
     /// <summary>The <c>UNSAFE_PATH</c> error; the message never repeats more than a short, single-line prefix of the path.</summary>
-    public static DomainError Unsafe(string raw)
+    public static DomainError Unsafe(string raw, bool edit = false)
     {
         ArgumentNullException.ThrowIfNull(raw);
         var shown = new string([.. raw.Take(120).Select(c => char.IsControl(c) ? ' ' : c)]);
-        return new DomainError(RepoToolErrors.UnsafePath, $"'{shown}' is not a safe repository path (no absolute paths, '..', drive letters, '.git' or Windows aliases). Nothing was read.");
+        return new DomainError(RepoToolErrors.UnsafePath, $"'{shown}' is not a safe repository path (no absolute paths, '..', drive letters, '.git' or Windows aliases). Nothing was {(edit ? "changed" : "read")}.");
     }
 
     /// <summary>
