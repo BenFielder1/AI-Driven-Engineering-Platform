@@ -68,8 +68,8 @@ When the project already has code (a codebase summary is given, and the specific
 - Plan only the work for `[new]` and `[changed]` requirements (and removing `[removed]` ones); every `[new]` and
   `[changed]` id must be in some step's `covers`. `[unchanged]` behaviour must keep working.
 - Steps may `modify` files that already exist in the repository; "a file is created by exactly one step" applies within
-  this plan. Use the read-only repository tools (`list_files`, `read_file`, `search_code`; at most 25 calls) to find the
-  files to change or read, and write their real paths.
+  this plan. Use the read-only repository tools (`list_files`, `read_file`, `search_code`; each result says how many
+  calls are left) to find the files to change or read, and write their real paths.
 
 Respond with **one JSON object and nothing else** (no code fences, no commentary), in the shape of this example, where
 steps 2 and 3 may run at the same time:
