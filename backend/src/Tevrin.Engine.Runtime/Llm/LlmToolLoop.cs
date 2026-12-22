@@ -138,7 +138,7 @@ public static class LlmToolLoop
             // FR-634: the boundary stays where it was; when it wasn't saved, it follows from the saved text's size.
             trimmed = options.Trim is not { } trim ? 0
                 : resume.TrimmedExchanges is { } saved ? Math.Clamp(saved, 0, exchanges.Count)
-                : LlmToolTrimming.Boundary(trim, 0, exchanges.Count + 1, InputChars(request, exchanges) / CharsPerToken);
+                : LlmToolTrimming.Boundary(trim, 0, exchanges, InputChars(request, exchanges) / CharsPerToken);
 
             // FR-359: the rest of the stopped turn's calls (a later destructive one stops the loop again), then a new turn.
             await RunCallsAsync(tools, resume.Current with { Results = [] }, [.. resume.Current.Results], exchanges, resume.Turn, trimmed, default, options, cancellationToken);
@@ -152,6 +152,7 @@ public static class LlmToolLoop
             Exchanges = [.. exchanges],
             ForceFinalAnswer = force,
             TrimmedExchanges = trimmed,
+            CanRepeat = tools.CanRunConcurrently,
             TrailingMessages = trailing,
         };
 
@@ -212,7 +213,7 @@ public static class LlmToolLoop
             {
                 // FR-634: decided before the calls run, so a loop suspended in this turn keeps the boundary.
                 var size = answer.InputTokens > 0 ? answer.InputTokens : InputChars(request, sent.SentExchanges) / CharsPerToken;
-                trimmed = LlmToolTrimming.Boundary(trimming, trimmed, exchanges.Count + 1, size);
+                trimmed = LlmToolTrimming.Boundary(trimming, trimmed, exchanges, size);
             }
 
             await RunCallsAsync(

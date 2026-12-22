@@ -45,7 +45,11 @@ public sealed class LlmToolRequest
 
     /// <summary>FR-634: <see cref="Exchanges"/> with the results of the first <see cref="TrimmedExchanges"/> replaced by a
     /// one-line note (<see cref="LlmToolTrimming.Note"/>); the provider's own items stay untouched.</summary>
-    public IReadOnlyList<LlmToolExchange> SentExchanges => LlmToolTrimming.Apply(Exchanges, TrimmedExchanges);
+    public IReadOnlyList<LlmToolExchange> SentExchanges => LlmToolTrimming.Apply(Exchanges, TrimmedExchanges, CanRepeat);
+
+    /// <summary>FR-634: whether a trimmed call may be made again (a read, <see cref="ILlmToolExecutor.CanRunConcurrently"/>);
+    /// decides what its note says.</summary>
+    public Func<LlmToolCall, bool> CanRepeat { get; init; } = _ => true;
 
     /// <summary>Messages rendered after the exchanges (a truncated answer and the request to continue it, <see cref="LlmToolLoop"/>).</summary>
     public IReadOnlyList<LlmMessage> TrailingMessages { get; init; } = [];
@@ -103,7 +107,8 @@ public interface ILlmToolExecutor
     /// calls of a turn run together: <see cref="ExecuteAsync"/> is entered for each in call order, on one thread, up to its
     /// first incomplete await, so count the call and reserve its log entry before awaiting; what follows must be
     /// thread-safe. A call that may suspend the loop (<see cref="LlmToolCallSuspendedException"/>) shouldn't be declared:
-    /// the calls after it would run again on resume.
+    /// the calls after it would run again on resume. FR-634: it also means the call can be repeated, which the note of a
+    /// trimmed result tells the model, so the answer must depend on the call only.
     /// </summary>
     bool CanRunConcurrently(LlmToolCall toolCall) => false;
 

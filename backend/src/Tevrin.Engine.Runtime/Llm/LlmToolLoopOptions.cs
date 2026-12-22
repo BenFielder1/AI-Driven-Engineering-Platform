@@ -25,11 +25,15 @@ public sealed record LlmCompletedTurn(int Turn, LlmToolExchange Exchange, LlmTur
 /// </summary>
 public sealed record LlmTrimOptions
 {
-    /// <summary>The conversation size that starts trimming, and later moves its boundary.</summary>
+    /// <summary>The conversation size that starts trimming; past it again, the boundary may move (<see cref="MinClearTokens"/>).</summary>
     public int ThresholdTokens { get; init; } = 100_000;
 
     /// <summary>The newest turns that keep their results.</summary>
     public int KeepTurns { get; init; } = 10;
+
+    /// <summary>The least a later move of the boundary must remove (estimated, <see cref="LlmToolLoop.CharsPerToken"/>), as each
+    /// move costs the cached prefix. The first boundary doesn't need it.</summary>
+    public int MinClearTokens { get; init; } = 20_000;
 }
 
 /// <summary>
@@ -63,6 +67,7 @@ public sealed record LlmToolLoopOptions
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(trim.ThresholdTokens, 1);
             ArgumentOutOfRangeException.ThrowIfLessThan(trim.KeepTurns, 1);
+            ArgumentOutOfRangeException.ThrowIfNegative(trim.MinClearTokens);
         }
     }
 }
