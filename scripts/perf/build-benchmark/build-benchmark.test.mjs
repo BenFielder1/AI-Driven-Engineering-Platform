@@ -160,6 +160,16 @@ test('FR639 target 1: at least 60% lower, and no guess when a number is missing'
   assert.equal(checkTokens([], [result('1.1.0-n1', 1)]).result, 'cannot be checked')
 })
 
+test('FR639 target 1 counts cache writes as uncached (D-1.1.0-58), and never guesses them', () => {
+  const base = [result('1.0.0', 1_000)]
+  const withWrites = (cacheWrites) => [result('1.1.0-n1', 300, { totals: { ...result('', 300).totals, cacheWrites } })]
+  assert.equal(checkTokens(base, withWrites(100)).result, 'met')
+  assert.equal(checkTokens(base, withWrites(101)).result, 'missed')
+  assert.equal(checkTokens(base, withWrites(101), { withWrites: false }).result, 'met')
+  assert.equal(checkTokens(base, withWrites(NOT_REPORTED)).result, 'cannot be checked')
+  assert.match(report([...base, ...withWrites(200)]), /\*\*missed\*\*, 50\.0% lower \(1,000 to 500\)\. Without cache writes: 70\.0% lower/)
+})
+
 test('FR639 target 2: 11 of 12 steps is met, 10 is missed, and a blocked run counts', () => {
   const withBad = (n) => result('1.1.0-n1', 1, { steps: result('', 1).steps.map((s, i) => ({ ...s, failedAttemptsAtLimit: i < n ? 1 : 0 })) })
   assert.equal(checkSteps([withBad(1)]).result, 'met')
@@ -174,7 +184,7 @@ test('FR639 the table says not reported, and keeps an unfinished run out of the 
   const text = report([result('1.0.0', 1_000), result('1.1.0-n1', 300), result('1.1.0-n1', 9_000, { status: 'stopped' })])
   assert.match(text, /\| 1\.1\.0-n1 \| 1 \| 300 \|/)
   assert.match(text, /\| 1\.1\.0-n1 \(stopped\) \| 1 \| 9,000 \|/)
-  assert.match(text, /1\.1\.0-n1: uncached input at least 60% lower than 1\.0\.0: \*\*met\*\*, 70\.0% lower/)
+  assert.match(text, /1\.1\.0-n1: uncached input, cache writes included, at least 60% lower than 1\.0\.0: \*\*met\*\*, 70\.0% lower/)
 })
 
 test('FR639 results of different models, inputs or providers are not compared', () => {

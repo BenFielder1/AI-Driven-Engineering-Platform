@@ -109,7 +109,7 @@ Record `memory.peak` (bytes, file cache included) for `1.1.0-n1` and `1.1.0-n3`.
 
 - **Not reported** means that the version doesn't give the number. It is never written as 0. For 1.0.0 that is cached input, cache writes and continuations, and the cost of a model without a price.
 - **Only the steps count.** The agents that write the specification and plan drafts, which are replaced, are listed in the JSON under `outsideExecution`. When the instance has the Fake provider, it writes those drafts for free, and it also takes the review that starts after the last step. A review that still reaches the paid provider shows there.
-- **Uncached input** is the API's number, which leaves cache writes out. The comparison also prints the reduction with cache writes counted as uncached.
+- **Uncached input** is the API's number, which leaves cache writes out. The check of the first target adds them, because they cost full price or more (D-1.1.0-58), and also prints the reduction without them.
 - **Limit hits:** in 1.0.0, attempts with a tool call refused with `TOOL_LIMIT`. In 1.1.0, continuations, plus a last conversation that used all its calls. A last conversation that ended at the turn or size limit can't be seen.
 - **A failed attempt caused by the limit** is any failed attempt that reached a limit, because the API doesn't say why an attempt failed.
 - **Time** runs from the first step's agent run to the last step's end, on the server's clock. `mostRunsAtOnce` in the JSON shows whether steps really ran together.

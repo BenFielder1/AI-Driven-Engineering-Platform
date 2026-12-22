@@ -163,9 +163,11 @@ export function tableRow(results) {
 const verdict = (met) => (met ? 'met' : 'missed')
 const percent = (share) => `${(share * 100).toFixed(1)}%`
 
-/** Target 1: uncached input at least 60% below 1.0.0. Only completed runs can be compared. */
-export function checkTokens(base, other, name = 'uncached') {
-  const inputs = (results) => mean(results.map((r) => (name === 'uncached' ? r.totals.uncached : sum([r.totals.uncached, r.totals.cacheWrites]))))
+/**
+ * Target 1: uncached input at least 60% below 1.0.0, tokens written to the cache included (D-1.1.0-58). Only completed runs can be compared.
+ */
+export function checkTokens(base, other, { withWrites = true } = {}) {
+  const inputs = (results) => mean(results.map((r) => (withWrites ? sum([r.totals.uncached, r.totals.cacheWrites]) : r.totals.uncached)))
   const before = mean(base.map((r) => r.totals.uncached)) // 1.0.0 never asks for a cache, so it writes none
   const after = inputs(other)
   if (!known(before) || !known(after) || before === 0) {
@@ -212,9 +214,9 @@ export function report(results) {
   lines.push('')
   const measured = labels.filter((l) => l !== '1.0.0')
   for (const label of measured) {
-    const [tokens, withWrites, steps] = [checkTokens(done('1.0.0'), done(label)), checkTokens(done('1.0.0'), done(label), 'withWrites'), checkSteps(of(label))]
+    const [tokens, withoutWrites, steps] = [checkTokens(done('1.0.0'), done(label)), checkTokens(done('1.0.0'), done(label), { withWrites: false }), checkSteps(of(label))]
     lines.push(
-      `- ${label}: uncached input at least 60% lower than 1.0.0: **${tokens.result}**, ${tokens.detail}. Counting cache writes as uncached: ${withWrites.detail}.`,
+      `- ${label}: uncached input, cache writes included, at least 60% lower than 1.0.0: **${tokens.result}**, ${tokens.detail}. Without cache writes: ${withoutWrites.detail}.`,
       `- ${label}: at least 90% of steps without a failed attempt at the tool limit: **${steps.result}**, ${steps.detail}.`,
     )
   }

@@ -5,7 +5,7 @@ description: "Use when a Tevrin SDLC characterisation snapshot (backend/tests/Te
 
 # SDLC characterisation snapshots and golden prompts
 
-The snapshots record, end to end, what each SDLC scenario leaves in the database (§4.58, FR-260). They are the behaviour contract the engine refactors were checked against. They were frozen in 0.7.0 (M54, FR-261) and re-baselined **once**, for the rename to Tevrin (FR-328, commit `4865d264`). The SDLC golden prompt files are frozen the same way. Read `backend/tests/Tevrin.IntegrationTests/Characterisation/README.md` for what a snapshot holds and how it's normalised.
+The snapshots record, end to end, what each SDLC scenario leaves in the database (§4.58, FR-260). They are the behaviour contract the engine refactors were checked against. They were frozen in 0.7.0 (M54, FR-261) re-baselined for the rename to Tevrin (FR-328, commit `4865d264`), and recorded again in 1.1.0 for the new code generator prompt (FR-640, D-1.1.0-56, commit `df506d0f`). The SDLC golden prompt files are frozen the same way. Read `backend/tests/Tevrin.IntegrationTests/Characterisation/README.md` for what a snapshot holds and how it's normalised.
 
 ## What's frozen, and what isn't
 
