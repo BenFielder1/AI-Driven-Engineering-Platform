@@ -148,14 +148,14 @@ public sealed partial class AnalysisService(
             previous,
             Deployment(latest, pinned.Composition))
         {
-            Recommendation = await RecommendationAsync(projectId, document, repoHost is not null, cancellationToken),
+            Recommendation = await RecommendationAsync(projectId, version.StackSource, document, repoHost is not null, cancellationToken),
         });
     }
 
-    /// <summary>FR-644: the profile's recommendation with the connections read now; <c>null</c> without one.</summary>
-    private async Task<StackAdviceDto?> RecommendationAsync(Guid projectId, StackProfileDocument? document, bool hasRepoHost, CancellationToken cancellationToken) =>
-        document is { Recommendation: not null } && catalogs.Catalog is { } catalog
-            && StackAdviceView.Of(document, await connections.ConnectedAsync(projectId, cancellationToken), hasRepoHost) is { } view
+    /// <summary>FR-644: the profile's recommendation with the connections read now; <c>null</c> without one or for another stack source.</summary>
+    private async Task<StackAdviceDto?> RecommendationAsync(Guid projectId, StackSource? source, StackProfileDocument? document, bool hasRepoHost, CancellationToken cancellationToken) =>
+        source == StackSource.Recommend && document is { Recommendation: not null } && catalogs.Catalog is { } catalog
+            && StackAdviceView.Of(source, document, await connections.ConnectedAsync(projectId, cancellationToken), hasRepoHost) is { } view
             ? StackAdviceMapping.ToDto(view, catalog)
             : null;
 

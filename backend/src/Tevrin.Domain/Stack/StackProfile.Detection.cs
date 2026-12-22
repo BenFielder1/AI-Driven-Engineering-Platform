@@ -12,6 +12,7 @@ public static partial class StackProfile
     /// FR-180: the Stack Analyst's reply checked: one profile block, valid against <paramref name="context"/> (catalog options
     /// only, cited files present at the base commit). Failures are <c>STACK_PROFILE_INVALID</c> with every reason as details,
     /// so the corrective re-run gets them (<see cref="CorrectiveFeedback"/>), and a second failure fails the run.
+    /// FR-645: only the Stack Advisor recommends, so a <c>recommendation</c> in the analyst's reply is dropped.
     /// </summary>
     public static Result<ParsedStackProfile> CheckReply(string reply, StackProfileContext context)
     {
@@ -34,7 +35,7 @@ public static partial class StackProfile
 
         var errors = Validate(parsed.Value.Document, context);
         return errors.Count == 0
-            ? parsed
+            ? Result.Success(parsed.Value with { Document = parsed.Value.Document with { Recommendation = null } })
             : Result.Failure<ParsedStackProfile>(new DomainError(ErrorCodes.StackProfileInvalid, $"The stack profile is invalid: {string.Join("; ", errors)}")
             {
                 Details = [.. errors.Select(e => e.ToString())],

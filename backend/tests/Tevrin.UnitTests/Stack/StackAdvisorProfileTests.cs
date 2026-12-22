@@ -62,7 +62,7 @@ public class StackAdvisorProfileTests
         Assert.Equal(["frontend", "backend", "data"], StackProfile.Unresolved(document));
         Assert.Empty(StackProfile.Validate(document, new StackProfileContext(StackTestCatalog.Catalog, StackPinning.GitHubVcs, null)));
         Assert.Equal(ErrorCodes.StackProfileIncomplete, StackProfile.Approve(document, StackTestCatalog.Catalog, OnGitHub).Error!.Code);
-        var view = StackAdviceView.Of(document, new HashSet<string>(), hasRepoHost: false)!;
+        var view = StackAdviceView.Of(StackSource.Recommend, document, new HashSet<string>(), hasRepoHost: false)!;
         Assert.False(view.Fits);
         Assert.Equal("Firmware", Assert.Single(view.Uncovered).Part);
         Assert.Empty(view.MissingConnections);
@@ -75,11 +75,11 @@ public class StackAdvisorProfileTests
     {
         var document = Profile(AspNetApi(), "vercel").Document;
 
-        var before = StackAdviceView.Of(document, new HashSet<string> { "vercel" }, hasRepoHost: false)!;
+        var before = StackAdviceView.Of(StackSource.Recommend, document, new HashSet<string> { "vercel" }, hasRepoHost: false)!;
         Assert.Equal(["render"], before.MissingConnections.Select(p => p.Id));
         Assert.NotNull(before.DifferentStack);
 
-        var after = StackAdviceView.Of(document, new HashSet<string> { "vercel", "render" }, hasRepoHost: false)!;
+        var after = StackAdviceView.Of(StackSource.Recommend, document, new HashSet<string> { "vercel", "render" }, hasRepoHost: false)!;
         Assert.Empty(after.MissingConnections);
         Assert.Null(after.DifferentStack);
         Assert.Equal(StackConnectionState.Connected, after.Choices.Single(c => c.Choice == "backendHost").Connection);
@@ -95,7 +95,7 @@ public class StackAdvisorProfileTests
             Hosts = document.Hosts with { FrontendHost = "deploy-render" },
         };
 
-        var view = StackAdviceView.Of(document, new HashSet<string> { "vercel" }, hasRepoHost: false)!;
+        var view = StackAdviceView.Of(StackSource.Recommend, document, new HashSet<string> { "vercel" }, hasRepoHost: false)!;
 
         var data = view.Choices.Single(c => c.Choice == "data");
         Assert.Equal(("data-drizzle", "data-prisma", true, "Reason for data-drizzle."), (data.Option, data.RecommendedOption, data.Changed, data.Reason));
@@ -108,14 +108,34 @@ public class StackAdvisorProfileTests
     [InlineData(true, StackConnectionState.NeedsConnection)]
     public void FR644_The_repository_needs_a_Git_connection_only_when_it_has_a_host(bool hasRepoHost, StackConnectionState expected)
     {
-        var view = StackAdviceView.Of(Profile(NextJs()).Document, new HashSet<string>(), hasRepoHost)!;
+        var view = StackAdviceView.Of(StackSource.Recommend, Profile(NextJs()).Document, new HashSet<string>(), hasRepoHost)!;
 
         Assert.Equal(expected, view.Choices.Single(c => c.Choice == "vcs").Connection);
     }
 
     [Fact]
     public void FR644_An_inferred_profile_has_no_recommendation_view() =>
-        Assert.Null(StackAdviceView.Of(StackProfile.FromDetection(null, null, null), new HashSet<string>(), hasRepoHost: true));
+        Assert.Null(StackAdviceView.Of(StackSource.Recommend, StackProfile.FromDetection(null, null, null), new HashSet<string>(), hasRepoHost: true));
+
+    [Theory]
+    [InlineData(StackSource.Infer)]
+    [InlineData(StackSource.Manual)]
+    public void FR645_A_recommendation_stored_for_another_stack_source_isnt_shown(StackSource source) =>
+        Assert.Null(StackAdviceView.Of(source, Profile(NextJs()).Document, new HashSet<string>(), hasRepoHost: false));
+
+    [Fact]
+    public void FR645_A_recommendation_in_the_Stack_Analysts_reply_is_dropped()
+    {
+        var planted = Profile(NextJs());
+        Assert.NotNull(planted.Document.Recommendation);
+
+        var reply = StackProfile.CheckReply(
+            StackProfile.Render(planted.Narrative, planted.Document), new StackProfileContext(StackTestCatalog.Catalog, StackPinning.GitHubVcs, null));
+
+        Assert.True(reply.IsSuccess, reply.Error?.ToString());
+        Assert.Null(reply.Value.Document.Recommendation);
+        Assert.Equal(planted.Document.Layers.Frontend.Option, reply.Value.Document.Layers.Frontend.Option);
+    }
 
     // ---------------------------------------------------------------- FR-641: asking for it
 

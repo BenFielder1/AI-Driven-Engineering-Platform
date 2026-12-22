@@ -1,3 +1,5 @@
+using Tevrin.Domain.Entities;
+
 namespace Tevrin.Domain.Stack;
 
 /// <summary>
@@ -30,15 +32,16 @@ public sealed record StackAdviceView(
     ];
 
     /// <summary>
-    /// The view of <paramref name="document"/>, or <c>null</c> without a recommendation. Connections are read from
+    /// The view of <paramref name="document"/>, or <c>null</c> without a recommendation or when the version's stack wasn't
+    /// recommended (<paramref name="source"/>, FR-645). Connections are read from
     /// <paramref name="connected"/>, not from the stored marks, so a connection added since shows. A repository without a host
     /// (<paramref name="hasRepoHost"/> false) needs no Git connection.
     /// </summary>
-    public static StackAdviceView? Of(StackProfileDocument document, IReadOnlySet<string> connected, bool hasRepoHost)
+    public static StackAdviceView? Of(StackSource? source, StackProfileDocument document, IReadOnlySet<string> connected, bool hasRepoHost)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(connected);
-        if (document.Recommendation is not { } recommendation)
+        if (source != StackSource.Recommend || document.Recommendation is not { } recommendation)
         {
             return null;
         }

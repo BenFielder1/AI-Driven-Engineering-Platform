@@ -8,6 +8,7 @@ using Tevrin.Domain.Access;
 using Tevrin.Domain.Common;
 using Tevrin.Domain.Entities;
 using Tevrin.Domain.GitHosts;
+using Tevrin.Domain.GitHub;
 using Tevrin.Domain.Lifecycle;
 using Tevrin.Domain.Projects;
 using Tevrin.Domain.Releases;
@@ -256,6 +257,20 @@ public sealed partial class ProjectCreator(
 
         // FR-86: a repository that already has code is built on: "Never released", based on its default branch head.
         var head = appRepo is { HasCode: true } ? appRepo.HeadSha : gitLabRepo is { HasCode: true } ? gitLabRepo.HeadSha : null;
+
+        // FR-641: a repository given by URL is only read when a recommendation is asked for, which needs one without code.
+        // One that can't be read fails as an import of it does.
+        if (gitProvider == GitProvider.GithubPat && request.StackSource == StackSource.Recommend)
+        {
+            var found = await PatRepositoryAsync(git, [], cancellationToken);
+            if (found.IsFailure)
+            {
+                return Result.Failure<RepositoryStart>(found.Error!);
+            }
+
+            head = found.Value.HasCode ? found.Value.HeadCommit : null;
+        }
+
         return Result.Success(new RepositoryStart(initial.Value, null, null, null, head, appRepo?.DefaultBranch ?? gitLabRepo?.DefaultBranch, appRepo, LocalCopy: false, Imported: false)
         {
             GitLabRepo = gitLabRepo,
@@ -320,6 +335,9 @@ public sealed partial class ProjectCreator(
     private sealed record FoundRepository(IReadOnlyList<ReleaseTagRef> Tags, string? HeadCommit, string? DefaultBranch, VerifiedAppRepo? AppRepo, bool LocalCopy)
     {
         public HostRepo? GitLabRepo { get; init; }
+
+        /// <summary>FR-86: the default branch holds more than starter files. Set for a repository given by URL only.</summary>
+        public bool HasCode { get; init; }
     }
 
     /// <summary>
@@ -422,7 +440,10 @@ public sealed partial class ProjectCreator(
                 root?.HeadSha,
                 repository.DefaultBranch,
                 null,
-                LocalCopy: false));
+                LocalCopy: false)
+            {
+                HasCode = !GitHubRules.IsEmptyRepository(root?.RootEntries),
+            });
         }
         catch (GitHubApiException ex)
         {

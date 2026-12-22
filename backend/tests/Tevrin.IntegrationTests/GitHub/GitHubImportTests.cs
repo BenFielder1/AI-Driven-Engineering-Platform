@@ -127,6 +127,60 @@ public sealed class GitHubImportTests(TevrinApiFactory factory)
         Assert.Equal(("v2.3.0", V230), (version.BaseTag, version.BaseCommitSha));
     }
 
+    private static string PatScratchBody(string stackSource) =>
+        $$"""{"name":"{{ProjectApi.UniqueName("shop")}}","idea":"A shop.","stackSource":"{{stackSource}}","git":{"mode":"github_pat","repoUrl":"https://github.com/acme/shop","token":"ghp_recommend0123456789"} }""";
+
+    [Fact]
+    public async Task FR641_Recommend_for_a_repository_by_URL_that_has_code_is_VALIDATION_on_stackSource_and_creates_nothing()
+    {
+        await using var harness = GitHubAppHarness.Create(factory);
+        using var owner = await ApiSession.RegisterAsync(harness.App);
+        OnShop(harness);
+
+        var problem = await Problems.AssertAsync(await PostAsync(owner, PatScratchBody("recommend")), HttpStatusCode.BadRequest, ErrorCodes.Validation);
+
+        Assert.True(problem.GetProperty("errors").TryGetProperty("stackSource", out _));
+        Assert.False(await ProjectApi.WithDbAsync(harness.App, db => db.ProjectMembers.AnyAsync(m => m.UserId == owner.User!.Id, Ct)));
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("README.md", "LICENSE")]
+    public async Task FR641_FR86_Recommend_for_a_repository_by_URL_without_code_starts_in_analysis(params string[] files)
+    {
+        await using var harness = GitHubAppHarness.Create(factory);
+        using var owner = await ApiSession.RegisterAsync(harness.App);
+        harness.Api.On(HttpMethod.Get, "/repos/acme/shop", HttpStatusCode.OK, GitHubAppHarness.RepoJson(55, "acme", "shop", size: 0));
+        harness.OnBranchRoot("acme", "shop", "main", Head, files);
+
+        var project = await ProjectApi.ReadAsync<ProjectDto>(await PostAsync(owner, PatScratchBody("recommend")), HttpStatusCode.Created);
+
+        Assert.Contains(await LifecycleSeed.JobsAsync(harness.App, project.Id), j => j.Type == SdlcJobTypes.StackAnalysis);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, HttpStatusCode.NotFound, ErrorCodes.NotFound)]
+    [InlineData(HttpStatusCode.Unauthorized, HttpStatusCode.BadRequest, ErrorCodes.Validation)]
+    public async Task FR641_Recommend_for_a_repository_by_URL_that_cant_be_read_fails_as_an_import_does(HttpStatusCode gitHub, HttpStatusCode expected, string errorCode)
+    {
+        await using var harness = GitHubAppHarness.Create(factory);
+        using var owner = await ApiSession.RegisterAsync(harness.App);
+        harness.Api.On(HttpMethod.Get, "/repos/acme/shop", gitHub, """{"message":"no"}""");
+
+        await Problems.AssertAsync(await PostAsync(owner, PatScratchBody("recommend")), expected, errorCode);
+    }
+
+    [Fact]
+    public async Task FR641_A_repository_by_URL_isnt_read_when_no_recommendation_is_asked_for()
+    {
+        await using var harness = GitHubAppHarness.Create(factory);
+        using var owner = await ApiSession.RegisterAsync(harness.App);
+
+        await ProjectApi.ReadAsync<ProjectDto>(await PostAsync(owner, PatScratchBody("manual")), HttpStatusCode.Created);
+
+        Assert.Equal(0, harness.Api.Count(HttpMethod.Get, "/repos/acme/shop"));
+    }
+
     [Fact]
     public async Task FR73_An_existing_development_tag_is_TAG_EXISTS()
     {

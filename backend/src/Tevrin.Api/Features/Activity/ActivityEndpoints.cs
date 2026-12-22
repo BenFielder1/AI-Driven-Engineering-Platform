@@ -194,7 +194,7 @@ internal static class ActivitySummary
             EventTypes.TrackerImportCompleted => $"Imported {Get("itemCount") ?? "?"} items from {Get("provider") ?? "a tracker"} (source items v{Get("version") ?? "?"})",
             EventTypes.TrackerImportFailed => $"The import from {Get("provider") ?? "a tracker"} failed ({Get("errorCode") ?? "?"})",
             EventTypes.SourceItemsRemoved => $"Removed {Get("itemCount") ?? "?"} imported items from {Get("provider") ?? "a tracker"}",
-            EventTypes.StackProfileCreated => $"Stack profile v{Get("version") ?? "?"} drafted by the Stack Analyst",
+            EventTypes.StackProfileCreated => $"Stack profile v{Get("version") ?? "?"} drafted",
             EventTypes.StackProfileApproved => Get("generalist") == "true"
                 ? $"Stack profile v{Get("version") ?? "?"} approved with No stack (general)"
                 : $"Stack profile v{Get("version") ?? "?"} approved; the stack is pinned",
