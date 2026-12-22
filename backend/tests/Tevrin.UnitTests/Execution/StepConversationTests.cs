@@ -59,6 +59,8 @@ public class StepConversationTests
         Assert.Equal($"step-{step:N}-attempt-2", StepAttemptRecorder.RunKey(step, 2));
         Assert.Equal($"step-{step:N}-attempt-2:c1", StepAttemptRecorder.RunKey(step, 2, 1));
         Assert.Equal($"step-{step:N}-attempt-2:c2", StepAttemptRecorder.RunKey(step, 2, 2));
+        Assert.Equal($"step-{step:N}-attempt-2:r1", StepAttemptRecorder.RunKey(step, 2, redo: 1));
+        Assert.Equal($"step-{step:N}-attempt-2:r1:c2", StepAttemptRecorder.RunKey(step, 2, 2, 1));
     }
 
     [Fact]
@@ -80,22 +82,22 @@ public class StepConversationTests
         var options = new AgentLimitsOptions();
 
         Assert.True(new AgentLimitsOptionsValidator().Validate(null, options).Succeeded);
-        Assert.Equal((AgentLimits.Execution, AgentLimits.Other), (options.Execution.ToLimits(), options.Other.ToLimits()));
+        Assert.Equal((AgentLimits.Execution, AgentLimits.Other), (options.Execution.ToLimits(80), options.Other.ToLimits()));
     }
 
     [Theory]
-    [InlineData(39, 60, 800, 2, 0, "Execution:MaxToolCalls")]
-    [InlineData(201, 60, 800, 2, 0, "Execution:MaxToolCalls")]
-    [InlineData(80, 1, 800, 2, 0, "Execution:MaxTurns")]
-    [InlineData(80, 60, 0, 2, 0, "Execution:MaxToolOutputKilobytes")]
-    [InlineData(80, 60, 800, -1, 0, "Execution:MaxContinuations")]
-    [InlineData(80, 60, 800, 2, 1, "Other:MaxContinuations")]
-    public void FR631_Limits_an_agent_could_not_work_with_stop_the_host(int calls, int turns, int kilobytes, int continuations, int otherContinuations, string setting)
+    [InlineData(1, 800, 2, 50, 0, "Execution:MaxTurns")]
+    [InlineData(60, 0, 2, 50, 0, "Execution:MaxToolOutputKilobytes")]
+    [InlineData(60, 800, -1, 50, 0, "Execution:MaxContinuations")]
+    [InlineData(60, 800, 2, 0, 0, "Other:MaxToolCalls")]
+    [InlineData(60, 800, 2, 50, 1, "Other:MaxContinuations")]
+    public void FR631_Limits_an_agent_could_not_work_with_stop_the_host(int turns, int kilobytes, int continuations, int otherCalls, int otherContinuations, string setting)
     {
         var options = new AgentLimitsOptions
         {
-            Execution = new ConversationLimits { MaxToolCalls = calls, MaxTurns = turns, MaxToolOutputKilobytes = kilobytes, MaxContinuations = continuations },
+            Execution = new ExecutionLimits { MaxTurns = turns, MaxToolOutputKilobytes = kilobytes, MaxContinuations = continuations },
         };
+        options.Other.MaxToolCalls = otherCalls;
         options.Other.MaxContinuations = otherContinuations;
 
         var result = new AgentLimitsOptionsValidator().Validate(null, options);
@@ -103,6 +105,17 @@ public class StepConversationTests
         Assert.True(result.Failed);
         Assert.Contains(result.Failures!, f => f.Contains($"AgentLimits:{setting}", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("git version 2.43.0", true)]
+    [InlineData("git version 2.46.2.windows.1", true)]
+    [InlineData("git version 2.38.0\n", true)]
+    [InlineData("git version 2.37.7", false)]
+    [InlineData("git version 1.99.0", false)]
+    [InlineData("nonsense", false)]
+    [InlineData(null, false)]
+    public void FR637_Readiness_needs_git_2_38(string? output, bool accepted) =>
+        Assert.Equal(accepted, Tevrin.Api.Health.GitHealthCheck.Problem(output) is null);
 
     // ---------- FR-604: the shared part ----------
 

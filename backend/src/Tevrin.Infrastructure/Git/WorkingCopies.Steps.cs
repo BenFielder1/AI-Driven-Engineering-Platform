@@ -44,13 +44,16 @@ internal sealed partial class WorkingCopies : IStepCheckouts
             return checkout;
         });
 
-    public Task<string?> CheckpointAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken) =>
-        WithLockAsync<string?>(projectId, async () =>
+    public Task<string?> CheckpointAsync(Guid projectId, Guid stepId, IEnumerable<string> editedPaths, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(editedPaths);
+        List<string> edited = [.. editedPaths.Select(PathRules.Normalize).Distinct(StringComparer.Ordinal)];
+        return WithLockAsync<string?>(projectId, async () =>
         {
             var root = RequireRepository(projectId);
             var path = await RequireCheckoutAsync(projectId, stepId, cancellationToken);
             var reference = IStepCheckouts.CheckpointRef(stepId);
-            var tree = await StageAsync(path, cancellationToken);
+            var tree = await StageAsync(path, edited, cancellationToken);
             var head = (await RunAsync(path, ["rev-parse", "HEAD", "HEAD^{tree}"], cancellationToken)).StandardOutput
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (tree == head[1])
@@ -71,6 +74,7 @@ internal sealed partial class WorkingCopies : IStepCheckouts
             LogStepCheckpoint(logger, stepId, projectId, commit);
             return commit;
         });
+    }
 
     public async Task<IReadOnlyList<WorkingFileContent>> ReadAsync(StepCheckout checkout, IEnumerable<string> paths, CancellationToken cancellationToken)
     {
@@ -93,7 +97,6 @@ internal sealed partial class WorkingCopies : IStepCheckouts
         var (path, listed) = await WithLockAsync(projectId, async () =>
         {
             var checkout = await RequireCheckoutAsync(projectId, stepId, cancellationToken);
-            await StageAsync(checkout, cancellationToken);
             var diff = await RunAsync(checkout, ["diff-index", "--cached", "--no-renames", "--name-status", "-z", baseCommit, "--"], cancellationToken);
             return (checkout, diff.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries));
         });
@@ -287,13 +290,22 @@ internal sealed partial class WorkingCopies : IStepCheckouts
     }
 
     /// <summary>
-    /// Everything in the checkout as a tree. Ignored files count too: nothing runs in a checkout, so each was written by the
-    /// step. A file the repository tracks as a symbolic link is an ordinary file here (<c>core.symlinks=false</c>); once the
+    /// The checkout's index with <paramref name="edited"/> brought up to date, as a tree. Ignored files count too: the step
+    /// wrote them. A file the repository tracks as a symbolic link is an ordinary file here (<c>core.symlinks=false</c>); once the
     /// step changes it, it is recorded as one, so a step can't make a link point elsewhere.
     /// </summary>
-    private async Task<string> StageAsync(string path, CancellationToken cancellationToken)
+    private async Task<string> StageAsync(string path, IReadOnlyList<string> edited, CancellationToken cancellationToken)
     {
-        await RunAsync(path, ["add", "--all", "--force", "--", "."], cancellationToken);
+        var present = edited.ToLookup(file => File.Exists(Path.Combine(path, file)));
+        if (present[false].Any())
+        {
+            await RunAsync(path, ["--literal-pathspecs", "rm", "--cached", "--force", "--quiet", "--ignore-unmatch", "--", .. present[false]], cancellationToken);
+        }
+
+        if (present[true].Any())
+        {
+            await RunAsync(path, ["--literal-pathspecs", "add", "--force", "--", .. present[true]], cancellationToken);
+        }
 
         // ":<old mode> <new mode> <old id> <new id> <status>\0<path>\0"
         var changed = (await RunAsync(path, ["diff-index", "--cached", "--no-renames", "--no-abbrev", "--raw", "-z", "HEAD", "--"], cancellationToken))

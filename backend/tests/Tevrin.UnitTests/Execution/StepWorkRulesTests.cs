@@ -1,0 +1,30 @@
+using Tevrin.Domain.Execution;
+
+namespace Tevrin.UnitTests.Execution;
+
+/// <summary>FR-630, FR-632: a stored run isn't evidence that a step without changes did its work.</summary>
+public class StepWorkRulesTests
+{
+    [Theory]
+    [InlineData(true, false, false, true)]
+    [InlineData(true, false, true, false)] // its edits are in the checkpoint
+    [InlineData(true, true, false, false)] // whole files are written again
+    [InlineData(false, false, false, false)] // it ran now
+    public void FR632_Only_a_stored_run_whose_edits_are_gone_is_done_again(bool reused, bool wholeFiles, bool hasChanges, bool expected) =>
+        Assert.Equal(expected, StepWorkRules.MustRedo(reused, wholeFiles, hasChanges));
+
+    [Theory]
+    [InlineData(true, false, 1, true)]
+    [InlineData(true, false, 0, false)]
+    [InlineData(false, false, 1, false)]
+    [InlineData(true, true, 1, false)]
+    public void FR630_Nothing_was_left_to_do_only_after_an_edit_made_in_this_delivery(bool finished, bool hasChanges, int liveEdits, bool expected) =>
+        Assert.Equal(expected, StepWorkRules.NothingLeftToDo(finished, hasChanges, liveEdits));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void FR632_The_current_redo_is_the_highest_with_a_run(int stored) =>
+        Assert.Equal(stored, StepWorkRules.CurrentRedo(redo => redo <= stored));
+}

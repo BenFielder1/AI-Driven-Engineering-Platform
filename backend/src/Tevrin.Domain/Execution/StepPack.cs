@@ -126,7 +126,7 @@ public sealed partial record StepPack(StepPackProjectPart Project, StepPackStepP
             covered,
             sections,
             EarlierWork(step, input.Steps),
-            CodeGeneration.ExistingCode(input.FilesToChange.Select(CapFile)),
+            FilesToChangeText(input),
             ReadFilesText(input),
             StepPackText.NullIfBlank(input.Feedback),
             ContinuationRules.CapHandOff(input.HandOff)));
@@ -192,6 +192,22 @@ public sealed partial record StepPack(StepPackProjectPart Project, StepPackStepP
     private static string? EarlierWork(StepPackStep step, IReadOnlyList<StepPackStep> steps) =>
         Join(steps.Where(s => step.Dependencies.Contains(s.Number)).OrderBy(s => s.Number)
             .Select(s => $"Step {StepPackText.Number(s.Number)}: {CodeGeneration.OneLine(s.Title)}\n{StepPackText.Work(s)}"));
+
+    /// <summary>
+    /// The files to change with secrets redacted, as <c>read_file</c> does: a rejected attempt's edits may hold one. When
+    /// something is redacted, a note says how to take it out.
+    /// </summary>
+    private static string? FilesToChangeText(StepPackInput input)
+    {
+        List<WorkingFileContent> files = [.. input.FilesToChange.Select(CapFile)];
+        List<WorkingFileContent> shown = [.. files.Select(f => f.Content is { } content ? f with { Content = SecretScanner.Redact(content) } : f)];
+        var text = CodeGeneration.ExistingCode(shown);
+        return shown.SequenceEqual(files) ? text : $"{RedactedNote}\n\n{text}";
+    }
+
+    private const string RedactedNote =
+        "[REDACTED:...] stands for a secret in the file; it is not in the file's text, so never write it. To remove a secret, "
+        + "replace the file with write_file, or use edit_file with an oldText of the whole lines that show it. To change something else, use passages without it.";
 
     private static WorkingFileContent CapFile(WorkingFileContent file) =>
         file.State == WorkingFileState.Present && Bytes(file) is var bytes and > MaxFileToChangeBytes

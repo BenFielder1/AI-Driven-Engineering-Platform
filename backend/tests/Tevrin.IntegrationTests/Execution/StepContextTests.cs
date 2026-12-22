@@ -240,7 +240,157 @@ public sealed class StepContextTests(TevrinApiFactory factory)
         Assert.Equal("// after\n", await ReadAsync(run, "src/b.js"));
     }
 
+    [Fact]
+    public async Task FR632_A_budget_stop_inside_a_continuation_still_counts_one_continuation()
+    {
+        var toTheLimit = Enumerable.Range(0, 50).Select(_ => new[] { List() });
+        var conversation = new ScriptedConversation(
+            SdlcAgents.CodeGenerator,
+            new StepScript([[Write("src/a.js", "// kept\n")], .. toTheLimit]) { AtLimit = "HAND-OFF\nb is left." },
+            new StepScript([[List()]]) { LastTurnText = new string('x', 8_000_000) },
+            new StepScript([[Write("src/b.js", "// after\n")]]));
+        var run = await StartAsync(conversation, [TwoFileStep()]);
+        using var _ = run.Fixture;
+        await ProjectApi.WithDbAsync(run.App, db => db.Projects.Where(p => p.Id == run.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.MaxStepToolCalls, 40), Ct));
+        await SetBudgetAsync(run, 1_000_000);
+        var job = Assert.Single(await LifecycleSeed.JobsAsync(run.App, run.Id));
+        await AgentJobs.RunAsync(run.App, job);
+        await EndAsync(run, job);
+        await SetBudgetAsync(run, null);
+        await PostStartAsync(run);
+        await RunOneAsync(run);
+
+        Assert.Contains("b is left.", conversation.Prompts[2], StringComparison.Ordinal);
+        var step = await StepAsync(run);
+        Assert.Equal((StepStatus.Completed, 1, 1), (step.Status, step.Attempt, step.Continuations));
+        var accepted = Assert.Single(await AttemptsAsync(run), a => a.Outcome == StepAttemptOutcome.Accepted);
+        Assert.Equal((1, 41), (accepted.Continuations, accepted.ToolCallCount));
+        Assert.Equal([null, accepted.Conversations[0].Id], accepted.Conversations.Select(c => c.ContinuationOf));
+    }
+
+    [Fact]
+    public async Task FR632_A_step_invalidated_after_its_last_checkpoint_is_not_committed()
+    {
+        Started? started = null;
+        var conversation = new ScriptedConversation(
+            SdlcAgents.CodeGenerator, new StepScript([[Write("src/a.js", "// late\n")]]) { Before = (1, () => Invalidate(started!)) });
+        var run = started = await StartAsync(conversation, [TwoFileStep()]);
+        using var _ = run.Fixture;
+
+        await RunOneAsync(run);
+
+        await AssertDroppedAsync(run);
+    }
+
+    [Fact]
+    public async Task FR632_A_conversation_ends_at_the_turn_that_finds_its_step_changed()
+    {
+        Started? started = null;
+        var conversation = new ScriptedConversation(
+            SdlcAgents.CodeGenerator,
+            new StepScript([[List()], [Write("src/a.js", "// late\n")], [List()], [List()]]) { Before = (1, () => Invalidate(started!)) });
+        var run = started = await StartAsync(conversation, [TwoFileStep()]);
+        using var _ = run.Fixture;
+
+        await RunOneAsync(run);
+
+        Assert.Equal(2, conversation.Turns.Count);
+        Assert.Equal(AgentRunStatus.Failed, Assert.Single(await AgentJobs.RunsAsync(run.App, run.Id)).Status);
+        await AssertDroppedAsync(run);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FR632_A_succeeded_run_whose_edits_were_lost_is_done_again_in_the_same_attempt(bool continued)
+    {
+        Started? started = null;
+        var touched = (1, (Action)(() => Touch(started!)));
+        var all = new StepScript([[Write("src/a.js", "// a\n"), Write("src/b.js", "// b\n")]]);
+        StepScript[] scripts = continued
+            ? [new([[Write("src/a.js", "// a\n")], .. Enumerable.Repeat(new[] { List() }, 50)]) { AtLimit = "HAND-OFF\nb is left." }, new([[Write("src/b.js", "// b\n")]]) { Before = touched }, all]
+            : [all with { Before = touched }, all];
+        var conversation = new ScriptedConversation(SdlcAgents.CodeGenerator, scripts);
+        var run = started = await StartAsync(conversation, [TwoFileStep()]);
+        using var _ = run.Fixture;
+        await ProjectApi.WithDbAsync(run.App, db => db.Projects.Where(p => p.Id == run.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.MaxStepToolCalls, 40), Ct));
+        await RunOneAsync(run);
+        var lost = await StepAsync(run);
+        Assert.Equal((StepStatus.InProgress, (string?)null), (lost.Status, lost.CommitSha));
+        Assert.Null(await run.App.Services.GetRequiredService<IStepCheckouts>().RestoreAsync(run.Id, lost.Id, Ct));
+
+        await AgentJobs.RunAsync(run.App, Assert.Single(await LifecycleSeed.JobsAsync(run.App, run.Id)));
+
+        Assert.Equal(scripts.Length, conversation.Requests.Count);
+        Assert.DoesNotContain("b is left.", conversation.Prompts[^1], StringComparison.Ordinal);
+        var step = await StepAsync(run);
+        Assert.Equal((StepStatus.Completed, 1, 0), (step.Status, step.Attempt, step.Continuations));
+        Assert.Equal(["src/a.js", "src/b.js"], step.FileManifest!.Select(f => f.Path));
+        Assert.Equal("// a\n", await ReadAsync(run, "src/a.js"));
+        Assert.Single(Assert.Single(await AttemptsAsync(run)).Conversations);
+    }
+
+    // ---------- FR-630: nothing left to do ----------
+
+    [Fact]
+    public async Task FR630_A_step_whose_work_is_already_on_the_branch_completes_with_an_empty_commit_and_a_warning()
+    {
+        var conversation = new ScriptedConversation(SdlcAgents.CodeGenerator, new StepScript([[Write("src/a.js", "// done\n")]]));
+        var run = await StartAsync(conversation, [TwoFileStep()]);
+        using var _ = run.Fixture;
+        await CommitAsync(run, new ProducedFile("src/a.js", "// done\n"));
+
+        await RunOneAsync(run);
+
+        var step = await StepAsync(run);
+        Assert.Equal((StepStatus.Completed, 1), (step.Status, step.Attempt));
+        Assert.Matches("^[0-9a-f]{40}$", step.CommitSha!);
+        Assert.Empty(step.FileManifest!);
+        Assert.Equal(ViolationSeverity.Warning, Assert.Single(step.Violations!).Severity);
+        Assert.Equal("// done\n", await ReadAsync(run, "src/a.js"));
+    }
+
+    [Fact]
+    public async Task FR630_A_conversation_that_edits_nothing_is_rejected()
+    {
+        var run = await StartAsync(new ScriptedConversation(SdlcAgents.CodeGenerator, new StepScript([[List()]])), [TwoFileStep()]);
+        using var _ = run.Fixture;
+
+        await RunOneAsync(run);
+
+        var step = await StepAsync(run);
+        Assert.Equal((StepStatus.Rejected, (string?)null), (step.Status, step.CommitSha));
+        Assert.Contains(step.Violations!, v => v.Message == "The output contains no files.");
+    }
+
     // ---------- FR-633 ----------
+
+    [Fact]
+    public async Task FR633_A_resumed_last_attempt_is_told_its_edits_are_still_there()
+    {
+        var rejected = new StepScript([[Write("src/a.js", Secret)]]);
+        var conversation = new ScriptedConversation(
+            SdlcAgents.CodeGenerator,
+            rejected,
+            rejected,
+            rejected,
+            new StepScript([[Write("src/a.js", "// fourth\n")]]) { Crash = true },
+            new StepScript([[Write("src/b.js", "// after\n")]]));
+        var run = await StartAsync(conversation, [TwoFileStep()]);
+        using var _ = run.Fixture;
+        for (var attempt = 1; attempt <= 4; attempt++)
+        {
+            await RunOneAsync(run);
+        }
+
+        await AgentJobs.RunAsync(run.App, Assert.Single(await LifecycleSeed.JobsAsync(run.App, run.Id), j => j.Status == JobStatus.Dead));
+
+        Assert.Contains("Its edits were removed", conversation.Prompts[3], StringComparison.Ordinal);
+        Assert.Contains("Its edits are still in the files.", conversation.Prompts[4], StringComparison.Ordinal);
+        Assert.Contains("// fourth", conversation.Prompts[4], StringComparison.Ordinal);
+        var step = await StepAsync(run);
+        Assert.Equal((StepStatus.Completed, 4), (step.Status, step.Attempt));
+    }
 
     [Fact]
     public async Task FR633_After_a_rejection_the_next_attempt_starts_with_all_four_files_as_left()
@@ -319,6 +469,34 @@ public sealed class StepContextTests(TevrinApiFactory factory)
     private sealed record Started(WebApplicationFactory<Program> App, ProjectFixture Fixture)
     {
         public Guid Id => Fixture.Project.Id;
+    }
+
+    private static PlanStep TwoFileStep() => new(1, "Two", "Two.", [new("src/a.js", FileAction.Create), new("src/b.js", FileAction.Create)], []);
+
+    /// <summary>What a cascade does to a step while its agent works, from another connection.</summary>
+    private static void Invalidate(Started run)
+    {
+        using var scope = run.App.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<TevrinDbContext>().ExecutionSteps.Where(s => s.ProjectId == run.Id)
+            .ExecuteUpdate(s => s.SetProperty(x => x.Status, StepStatus.Invalidated).SetProperty(x => x.CheckpointRef, (string?)null).SetProperty(x => x.BaseCommit, (string?)null));
+    }
+
+    /// <summary>Another change of the step's row while it stays in progress.</summary>
+    private static void Touch(Started run)
+    {
+        using var scope = run.App.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<TevrinDbContext>().ExecutionSteps.Where(s => s.ProjectId == run.Id)
+            .ExecuteUpdate(s => s.SetProperty(x => x.Title, "Two, renamed"));
+    }
+
+    /// <summary>The invalidated step stayed so: its job ended with <c>CONFLICT</c>, nothing is on the branch and its edits are gone.</summary>
+    private static async Task AssertDroppedAsync(Started run)
+    {
+        var step = await StepAsync(run);
+        Assert.Equal((StepStatus.Invalidated, (string?)null), (step.Status, step.CommitSha));
+        Assert.StartsWith(ErrorCodes.Conflict, Assert.Single(await LifecycleSeed.JobsAsync(run.App, run.Id)).LastError, StringComparison.Ordinal);
+        Assert.Null(await ReadAsync(run, "src/a.js"));
+        Assert.Null(await run.App.Services.GetRequiredService<IStepCheckouts>().RestoreAsync(run.Id, step.Id, Ct));
     }
 
     private static PlanStep FourFileStep() => new(1, "Four files", "Write four files.", [.. FourFiles.Select(p => new DeclaredFile(p, FileAction.Create))], []);

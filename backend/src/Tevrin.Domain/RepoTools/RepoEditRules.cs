@@ -105,6 +105,26 @@ public static partial class RepoEdits
     }
 
     /// <summary>
+    /// The new text of a whole file that held <paramref name="existing"/>, with that file's byte order mark and line endings
+    /// (the more common kind when they are mixed). Without a line break in the old text, <paramref name="content"/> keeps its own.
+    /// </summary>
+    public static string Rewrite(string content, string existing)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(existing);
+        const char Mark = '\uFEFF';
+        var breaks = existing.AsSpan().Count('\n');
+        var text = content;
+        if (breaks > 0)
+        {
+            text = ToLf(content);
+            text = existing.AsSpan().Count("\r\n") * 2 > breaks ? text.Replace("\n", "\r\n", StringComparison.Ordinal) : text;
+        }
+
+        return existing.StartsWith(Mark) && !text.StartsWith(Mark) ? Mark + text : text;
+    }
+
+    /// <summary>
     /// Why <paramref name="content"/> can't be the new text of a file that holds <paramref name="existing"/> (<c>null</c>: a
     /// new file), or <c>null</c>: it isn't text, is too large, or holds a redaction marker the file doesn't.
     /// </summary>

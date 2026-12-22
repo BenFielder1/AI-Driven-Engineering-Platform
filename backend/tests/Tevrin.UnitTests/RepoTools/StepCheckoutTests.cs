@@ -103,7 +103,7 @@ public sealed class StepCheckoutTests : IDisposable
         Write(checkout.Path, "a.txt", "changed\n");
         Write(checkout.Path, "dist/new.js", "ignored by git, written by the step\n");
         File.Delete(Path.Combine(checkout.Path, "gone.txt"));
-        var checkpoint = await _steps.CheckpointAsync(_project, _step, Ct);
+        var checkpoint = await _steps.CheckpointAsync(_project, _step, ["a.txt", "dist/new.js", "gone.txt"], Ct);
         var changes = await _steps.ListChangesAsync(_project, _step, head, Ct);
 
         Assert.Equal((head, false), (checkout.BaseCommit, checkout.Reused));
@@ -121,13 +121,53 @@ public sealed class StepCheckoutTests : IDisposable
     }
 
     [Fact]
+    public async Task FR630_a_file_git_would_normalise_is_no_change_unless_the_step_edits_it()
+    {
+        await RepositoryAsync();
+        await GitAsync(Root, "config", "core.autocrlf", "false");
+        Write(Root, "App.sln", "one\r\ntwo\r\n");
+        Write(Root, "Lib.sln", "one\r\ntwo\r\n");
+        await CommitOnBranchAsync("windows files");
+        Write(Root, ".gitattributes", "*.sln text eol=crlf\n");
+        await GitAsync(Root, "add", ".gitattributes");
+        await GitAsync(Root, "commit", "-q", "--no-verify", "-m", "attributes");
+        var head = await GitAsync(Root, "rev-parse", "HEAD");
+        var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
+        File.SetLastWriteTimeUtc(Path.Combine(checkout.Path, "App.sln"), new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc)); // git must read it again
+        Assert.Contains("App.sln", await GitAsync(checkout.Path, "status", "--porcelain"), StringComparison.Ordinal);
+
+        Write(checkout.Path, "a.txt", "mine\n");
+        await _steps.CheckpointAsync(_project, _step, ["a.txt"], Ct);
+
+        Assert.Equal(["a.txt"], (await _steps.ListChangesAsync(_project, _step, head, Ct)).Select(c => c.Path));
+        await _steps.RemoveLeftoversAsync(Ct);
+        var restored = (await _steps.RestoreAsync(_project, _step, Ct))!;
+        File.SetLastWriteTimeUtc(Path.Combine(restored.Path, "App.sln"), new DateTime(2032, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Write(restored.Path, "Lib.sln", "one\r\nthree\r\n");
+        await _steps.CheckpointAsync(_project, _step, ["Lib.sln"], Ct);
+        Assert.Equal(["Lib.sln", "a.txt"], (await _steps.ListChangesAsync(_project, _step, head, Ct)).Select(c => c.Path));
+    }
+
+    [Fact]
+    public async Task FR630_a_file_created_and_deleted_again_is_no_change()
+    {
+        var head = await RepositoryAsync();
+        var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
+        Write(checkout.Path, "tmp.txt", "x");
+        Assert.NotNull(await _steps.CheckpointAsync(_project, _step, ["tmp.txt"], Ct));
+        File.Delete(Path.Combine(checkout.Path, "tmp.txt"));
+
+        Assert.Null(await _steps.CheckpointAsync(_project, _step, ["tmp.txt", "never.txt"], Ct));
+    }
+
+    [Fact]
     public async Task FR632_an_open_checkout_is_reused_and_a_lost_one_restored_from_its_checkpoint()
     {
         var head = await RepositoryAsync();
         var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
         Write(checkout.Path, "a.txt", "saved\n");
         File.Delete(Path.Combine(checkout.Path, "gone.txt"));
-        var checkpoint = await _steps.CheckpointAsync(_project, _step, Ct);
+        var checkpoint = await _steps.CheckpointAsync(_project, _step, ["a.txt", "gone.txt"], Ct);
         Write(checkout.Path, "half.txt", "not saved");
 
         var reused = await _steps.OpenAsync(_project, _step, head, Ct);
@@ -148,7 +188,7 @@ public sealed class StepCheckoutTests : IDisposable
         Assert.Equal("saved\n", Read(restored.Path, "a.txt"));
         Assert.False(File.Exists(Path.Combine(restored.Path, "gone.txt")));
         Assert.False(File.Exists(Path.Combine(restored.Path, "half.txt")));
-        Assert.Equal(checkpoint, await _steps.CheckpointAsync(_project, _step, Ct)); // nothing new to save
+        Assert.Equal(checkpoint, await _steps.CheckpointAsync(_project, _step, [], Ct)); // nothing new to save
         Assert.Equal(["a.txt", "gone.txt"], (await _steps.ListChangesAsync(_project, _step, head, Ct)).Select(c => c.Path));
     }
 
@@ -157,11 +197,11 @@ public sealed class StepCheckoutTests : IDisposable
     {
         var head = await RepositoryAsync();
         var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
-        Assert.Null(await _steps.CheckpointAsync(_project, _step, Ct));
+        Assert.Null(await _steps.CheckpointAsync(_project, _step, [], Ct));
         Assert.Null(await _steps.RestoreAsync(_project, _step, Ct));
 
         Write(checkout.Path, "a.txt", "rejected\n");
-        Assert.NotNull(await _steps.CheckpointAsync(_project, _step, Ct));
+        Assert.NotNull(await _steps.CheckpointAsync(_project, _step, ["a.txt"], Ct));
         await _steps.DropAsync(_project, _step, Ct);
         await _steps.DropAsync(_project, _step, Ct); // dropping twice is fine
 
@@ -198,8 +238,8 @@ public sealed class StepCheckoutTests : IDisposable
         Write(first.Path, "a.txt", "one\n2\n3\n4\n5\n6\n7\n8\n9\n");
         File.Delete(Path.Combine(first.Path, "gone.txt"));
         Write(second.Path, "a.txt", "1\n2\n3\n4\n5\n6\n7\n8\nnine\n");
-        var firstCheckpoint = (await _steps.CheckpointAsync(_project, _step, Ct))!;
-        var secondCheckpoint = (await _steps.CheckpointAsync(_project, otherStep, Ct))!;
+        var firstCheckpoint = (await _steps.CheckpointAsync(_project, _step, ["a.txt", "gone.txt"], Ct))!;
+        var secondCheckpoint = (await _steps.CheckpointAsync(_project, otherStep, ["a.txt"], Ct))!;
 
         var a = await _steps.JoinAsync(_project, Branch, _step, firstCheckpoint, Message(_step), Ct);
         var b = await _steps.JoinAsync(_project, Branch, otherStep, secondCheckpoint, Message(otherStep), Ct);
@@ -223,7 +263,7 @@ public sealed class StepCheckoutTests : IDisposable
         var head = await RepositoryAsync();
         var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
         Write(checkout.Path, "a.txt", "mine\n");
-        var checkpoint = (await _steps.CheckpointAsync(_project, _step, Ct))!;
+        var checkpoint = (await _steps.CheckpointAsync(_project, _step, ["a.txt"], Ct))!;
         Write(Root, "a.txt", "theirs\n");
         var next = await CommitOnBranchAsync("another step");
 
@@ -264,7 +304,7 @@ public sealed class StepCheckoutTests : IDisposable
         await GitAsync(Root, "remote", "add", "origin", remotePath);
         var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
         Write(checkout.Path, "a.txt", "x\n");
-        var checkpoint = (await _steps.CheckpointAsync(_project, _step, Ct))!;
+        var checkpoint = (await _steps.CheckpointAsync(_project, _step, ["a.txt"], Ct))!;
 
         await _steps.JoinAsync(_project, Branch, _step, checkpoint, Message(_step), Ct);
         var pushed = await _workingCopies.PushBranchAsync(_project, Branch, new GitRemote(remotePath, new Dictionary<string, string>(), []), Ct);
@@ -287,7 +327,7 @@ public sealed class StepCheckoutTests : IDisposable
 
         var checkout = await _steps.OpenAsync(_project, _step, head, Ct);
         Write(checkout.Path, "link", "../../../../etc/passwd");
-        var checkpoint = (await _steps.CheckpointAsync(_project, _step, Ct))!;
+        var checkpoint = (await _steps.CheckpointAsync(_project, _step, ["link"], Ct))!;
 
         Assert.StartsWith("100644 ", await GitAsync(Root, "ls-tree", checkpoint, "link"), StringComparison.Ordinal);
     }

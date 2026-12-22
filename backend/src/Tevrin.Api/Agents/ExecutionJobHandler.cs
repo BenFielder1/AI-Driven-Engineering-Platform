@@ -158,9 +158,15 @@ public sealed partial class SdlcExecutionStageHandler(
         var version = (await stacks.CurrentAsync(project.Id, cancellationToken)).ThrowIfUnresolvable();
         var legacyWarning = MapLegacyAgent(step, version);
         var existing = await Git(() => workingCopies.FindStepCommitAsync(project.Id, working.Branch, step.Id, cancellationToken));
-        if (!resuming && !await BeginAttemptAsync(project, step, cancellationToken))
+        var newAttempt = false;
+        if (!resuming)
         {
-            return;
+            if (await BeginAttemptAsync(project, step, cancellationToken) is not { } begun)
+            {
+                return;
+            }
+
+            newAttempt = begun;
         }
 
         if (existing is not null)
@@ -169,11 +175,11 @@ public sealed partial class SdlcExecutionStageHandler(
             LogAlreadyCommitted(logger, existing.Sha);
             var check = ExecutionGuardian.Validate(new GuardianInput(step.StepNumber, step.StepNumber, [.. steps.Select(ExecutionQueries.ToState)], existing.ToProducedFiles(), project.MaxFilesPerStep, version.ExistsOnBase, version.Stack));
             var runId = await StepAttemptRecorder.AttemptRunIdAsync(db, job.Id, step, cancellationToken);
-            await CompleteAsync(project.Id, planId, step, steps, existing, [.. check.Warnings], working, runId, cancellationToken);
+            await CompleteAsync(project.Id, planId, step, steps, existing, existing.ToProducedFiles().Count == 0 ? [NothingChanged] : [.. check.Warnings], working, runId, cancellationToken);
             return;
         }
 
-        await RunAttemptAsync(new StepAttempt(job, project, planId, step, steps, working, version, legacyWarning), cancellationToken);
+        await RunAttemptAsync(new StepAttempt(job, project, planId, step, steps, working, version, legacyWarning, newAttempt), cancellationToken);
     }
 
     /// <summary>
@@ -269,15 +275,15 @@ public sealed partial class SdlcExecutionStageHandler(
     }
 
     /// <summary>
-    /// Starts a new attempt of <paramref name="step"/> (<c>STEP_STARTED</c>); <c>false</c> if it can't start. FR-632, FR-633:
+    /// Starts a new attempt of <paramref name="step"/> (<c>STEP_STARTED</c>): whether it is a new one, <c>false</c> when it goes on from an interrupted one's edits; <c>null</c> if it can't start. FR-632, FR-633:
     /// an attempt that starts clean forgets the earlier edits here; one stopped by the token budget goes on as the same attempt.
     /// </summary>
-    private async Task<bool> BeginAttemptAsync(Project project, ExecutionStep step, CancellationToken cancellationToken)
+    private async Task<bool?> BeginAttemptAsync(Project project, ExecutionStep step, CancellationToken cancellationToken)
     {
         var begun = StepRules.BeginAttempt(step.Status, step.Attempt);
         if (begun.IsFailure)
         {
-            return false;
+            return null;
         }
 
         var (interrupted, budgetStop) = await InterruptionAsync(step, cancellationToken);
@@ -305,7 +311,7 @@ public sealed partial class SdlcExecutionStageHandler(
             now);
         await SaveStepAsync(cancellationToken);
         LogStepStarted(logger, step.StepNumber, step.Attempt);
-        return true;
+        return !interrupted;
     }
 
     private async Task CompleteAsync(

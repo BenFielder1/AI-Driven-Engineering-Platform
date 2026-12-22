@@ -55,6 +55,20 @@ public sealed class RepoToolEditSessionTests : IDisposable
             ResultSuffix = suffix,
         });
 
+    [Theory]
+    [InlineData("\uFEFFone\r\ntwo\r\n", "a\nb\n", "\uFEFFa\r\nb\r\n")]
+    [InlineData("one\ntwo\n", "a\r\nb\r\n", "a\nb\n")]
+    [InlineData("one\r\ntwo\r\nthree\n", "a\nb\n", "a\r\nb\r\n")]
+    [InlineData("one", "a\r\nb\n", "a\r\nb\n")]
+    public async Task FR630_write_file_keeps_the_line_endings_and_byte_order_mark_of_the_file_it_replaces(string before, string content, string after)
+    {
+        await File.WriteAllBytesAsync(Full("src/app.ts"), new UTF8Encoding(false).GetBytes(before), Ct);
+
+        await Session(declared: ["src/app.ts"]).ExecuteAsync(Call("write_file", new { path = "src/app.ts", content }), Ct);
+
+        Assert.Equal(new UTF8Encoding(false).GetBytes(after), await File.ReadAllBytesAsync(Full("src/app.ts"), Ct));
+    }
+
     [Fact]
     public async Task FR630_a_declared_file_is_created_edited_and_deleted()
     {
@@ -84,6 +98,7 @@ public sealed class RepoToolEditSessionTests : IDisposable
         Assert.False(result.IsError);
         Assert.Contains("nothing changed", result.Content, StringComparison.Ordinal);
         Assert.Equal(0, session.ChangeCount);
+        Assert.Equal(1, session.SuccessfulEdits);
     }
 
     [Fact]
@@ -99,6 +114,7 @@ public sealed class RepoToolEditSessionTests : IDisposable
         Assert.Contains("occurs 2 times", result.Content, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(Full("src/app.ts")));
         Assert.Equal(0, session.ChangeCount);
+        Assert.Equal(0, session.SuccessfulEdits);
     }
 
     [Theory]

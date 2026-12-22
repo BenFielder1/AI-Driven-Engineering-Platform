@@ -16,9 +16,13 @@ public sealed partial class RepoToolSession
     private readonly Lock _editGate = new();
     private readonly SortedSet<string> _changedPaths = new(StringComparer.Ordinal);
     private int _changeCount;
+    private int _successfulEdits;
 
     /// <summary>FR-632: how many edits changed a file so far; a caller compares it between turns to know when to checkpoint.</summary>
     public int ChangeCount => Volatile.Read(ref _changeCount);
+
+    /// <summary>How many edit calls succeeded so far, with those that found the file already as asked.</summary>
+    public int SuccessfulEdits => Volatile.Read(ref _successfulEdits);
 
     /// <summary>The files this session wrote, edited or deleted, sorted.</summary>
     public IReadOnlyList<string> ChangedPaths
@@ -37,12 +41,18 @@ public sealed partial class RepoToolSession
     {
         lock (_editGate)
         {
-            return call.Name switch
+            var outcome = call.Name switch
             {
                 RepoToolNames.WriteFile => Run(RepoToolArguments.ParseWriteFile(call.ArgumentsJson), Write),
                 RepoToolNames.EditFile => Run(RepoToolArguments.ParseEditFile(call.ArgumentsJson), Replace),
                 _ => Run(RepoToolArguments.ParseDeleteFile(call.ArgumentsJson), Delete),
             };
+            if (outcome.ErrorCode is null)
+            {
+                Interlocked.Increment(ref _successfulEdits);
+            }
+
+            return outcome;
         }
     }
 
@@ -62,13 +72,14 @@ public sealed partial class RepoToolSession
             return TooLarge(args.Path);
         }
 
-        if (RepoEdits.CheckContent(args.Content, before?.Text) is { } error)
+        var content = before?.Text is { } existing ? RepoEdits.Rewrite(args.Content, existing) : args.Content;
+        if (RepoEdits.CheckContent(content, before?.Text) is { } error)
         {
             return Failed(error);
         }
 
-        var lines = RepoFileSlice.Take(args.Content, 1, null, 1).TotalLines;
-        return Save(args.Path, full, before?.Bytes, args.Content, $"{(before is null ? "Created" : "Replaced")} {args.Path} ({lines} line{(lines == 1 ? string.Empty : "s")}).\n");
+        var lines = RepoFileSlice.Take(content, 1, null, 1).TotalLines;
+        return Save(args.Path, full, before?.Bytes, content, $"{(before is null ? "Created" : "Replaced")} {args.Path} ({lines} line{(lines == 1 ? string.Empty : "s")}).\n");
     }
 
     private Outcome Replace(EditFileArguments args)

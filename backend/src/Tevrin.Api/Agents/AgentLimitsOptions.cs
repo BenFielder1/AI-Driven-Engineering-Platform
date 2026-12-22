@@ -6,40 +6,46 @@ namespace Tevrin.Api.Agents;
 
 /// <summary>
 /// FR-631, §4.136: the limits of the SDLC agents' conversations (section <c>AgentLimits</c>). The defaults are
-/// <see cref="AgentLimits.Execution"/> and <see cref="AgentLimits.Other"/>. A project's own number of tool calls
-/// (<c>projects.max_step_tool_calls</c>) replaces the execution one. Other pipelines' agents keep the loop's defaults.
+/// <see cref="AgentLimits.Execution"/> and <see cref="AgentLimits.Other"/>. An execution step's number of tool calls is the
+/// project's own setting (<c>projects.max_step_tool_calls</c>, 80 by default), so it isn't an option here. Other pipelines' agents keep the loop's defaults.
 /// </summary>
 public sealed class AgentLimitsOptions
 {
     public const string Section = "AgentLimits";
 
     /// <summary>An execution step's conversation.</summary>
-    public ConversationLimits Execution { get; set; } = ConversationLimits.Of(AgentLimits.Execution);
+    public ExecutionLimits Execution { get; set; } = new();
 
     /// <summary>Every other SDLC agent's conversation; it can't be continued, so its continuations stay 0.</summary>
-    public ConversationLimits Other { get; set; } = ConversationLimits.Of(AgentLimits.Other);
+    public ConversationLimits Other { get; set; } = new();
 }
 
-/// <summary>One kind of conversation's limits, as configured.</summary>
+/// <summary>An execution conversation's limits, as configured.</summary>
+public sealed class ExecutionLimits
+{
+    public int MaxTurns { get; set; } = AgentLimits.Execution.MaxTurns;
+
+    public int MaxToolOutputKilobytes { get; set; } = AgentLimits.Execution.MaxToolOutputBytes / 1024;
+
+    public int MaxContinuations { get; set; } = AgentLimits.Execution.MaxContinuations;
+
+    /// <summary>These limits with the project's number of tool calls.</summary>
+    public AgentLimits ToLimits(int maxToolCalls) =>
+        new AgentLimits(maxToolCalls, MaxTurns, MaxToolOutputKilobytes * 1024, MaxContinuations).WithOwnerToolCalls(maxToolCalls);
+}
+
+/// <summary>Another agent's limits, as configured.</summary>
 public sealed class ConversationLimits
 {
-    public int MaxToolCalls { get; set; }
+    public int MaxToolCalls { get; set; } = AgentLimits.Other.MaxToolCalls;
 
-    public int MaxTurns { get; set; }
+    public int MaxTurns { get; set; } = AgentLimits.Other.MaxTurns;
 
-    public int MaxToolOutputKilobytes { get; set; }
+    public int MaxToolOutputKilobytes { get; set; } = AgentLimits.Other.MaxToolOutputBytes / 1024;
 
-    public int MaxContinuations { get; set; }
+    public int MaxContinuations { get; set; } = AgentLimits.Other.MaxContinuations;
 
     public AgentLimits ToLimits() => new(MaxToolCalls, MaxTurns, MaxToolOutputKilobytes * 1024, MaxContinuations);
-
-    internal static ConversationLimits Of(AgentLimits limits) => new()
-    {
-        MaxToolCalls = limits.MaxToolCalls,
-        MaxTurns = limits.MaxTurns,
-        MaxToolOutputKilobytes = limits.MaxToolOutputBytes / 1024,
-        MaxContinuations = limits.MaxContinuations,
-    };
 }
 
 /// <summary>FR-631: refuses to start the host with limits an agent couldn't work with.</summary>
@@ -52,12 +58,12 @@ public sealed class AgentLimitsOptionsValidator : IValidateOptions<AgentLimitsOp
     public ValidateOptionsResult Validate(string? name, AgentLimitsOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        List<string> failures = [.. Failures(nameof(options.Execution), options.Execution), .. Failures(nameof(options.Other), options.Other)];
-        if (!AgentLimits.IsOwnerToolCalls(options.Execution.MaxToolCalls))
-        {
-            failures.Add($"{AgentLimitsOptions.Section}:Execution:MaxToolCalls must be {AgentLimits.MinOwnerToolCalls} to {AgentLimits.MaxOwnerToolCalls}.");
-        }
-
+        var (execution, other) = (options.Execution, options.Other);
+        List<string> failures =
+        [
+            .. Failures(nameof(options.Execution), null, execution.MaxTurns, execution.MaxToolOutputKilobytes, execution.MaxContinuations),
+            .. Failures(nameof(options.Other), other.MaxToolCalls, other.MaxTurns, other.MaxToolOutputKilobytes, other.MaxContinuations),
+        ];
         if (options.Other.MaxContinuations != 0)
         {
             failures.Add($"{AgentLimitsOptions.Section}:Other:MaxContinuations must be 0: only an execution step can be continued.");
@@ -66,14 +72,14 @@ public sealed class AgentLimitsOptionsValidator : IValidateOptions<AgentLimitsOp
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 
-    private static IEnumerable<string> Failures(string kind, ConversationLimits limits)
+    private static IEnumerable<string> Failures(string kind, int? toolCalls, int turns, int kilobytes, int continuations)
     {
         foreach (var (field, value, min, max) in new[]
         {
-            (nameof(limits.MaxToolCalls), limits.MaxToolCalls, 1, AgentLimits.MaxOwnerToolCalls),
-            (nameof(limits.MaxTurns), limits.MaxTurns, 2, MaxTurnsAllowed),
-            (nameof(limits.MaxToolOutputKilobytes), limits.MaxToolOutputKilobytes, 1, MaxKilobytesAllowed),
-            (nameof(limits.MaxContinuations), limits.MaxContinuations, 0, MaxContinuationsAllowed),
+            (nameof(ConversationLimits.MaxToolCalls), toolCalls ?? 1, 1, AgentLimits.MaxOwnerToolCalls),
+            (nameof(ConversationLimits.MaxTurns), turns, 2, MaxTurnsAllowed),
+            (nameof(ConversationLimits.MaxToolOutputKilobytes), kilobytes, 1, MaxKilobytesAllowed),
+            (nameof(ConversationLimits.MaxContinuations), continuations, 0, MaxContinuationsAllowed),
         })
         {
             if (value < min || value > max)

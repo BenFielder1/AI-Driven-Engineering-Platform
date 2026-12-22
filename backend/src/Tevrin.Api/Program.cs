@@ -216,6 +216,7 @@ builder.Services.AddSingleton<Tevrin.Api.Health.BuildRunsReport>();
 builder.Services.AddHostedService<Tevrin.Api.Health.BuildRunsStartupCheck>(); // FR-615
 builder.Services.AddHealthChecks()
     .AddCheck<Tevrin.Infrastructure.Persistence.DatabaseReadyHealthCheck>("database", tags: [HealthEndpoints.ReadyTag])
+    .AddCheck<Tevrin.Api.Health.GitHealthCheck>("git", tags: [HealthEndpoints.ReadyTag]) // FR-637
     .AddCheck<StackCatalogHealthCheck>("stack-catalog", tags: [HealthEndpoints.ReadyTag])
     .AddCheck<PipelineDefinitionsHealthCheck>("pipeline-definitions", tags: [HealthEndpoints.ReadyTag])
     .AddCheck<Tevrin.Api.Health.BuildRunsHealthCheck>("build-runs", tags: [HealthEndpoints.ReadyTag]); // FR-615

@@ -16,12 +16,27 @@ public static class StepAttemptRecorder
 {
     /// <summary>
     /// The run key of a step attempt's Code Generator run (the run id derives from the job id and this key). FR-632: its
-    /// continuations are <c>:c1</c>, <c>:c2</c>, ….
+    /// continuations are <c>:c1</c>, <c>:c2</c>, …. An attempt that starts again because the edits of its stored runs are gone
+    /// (<see cref="StepWorkRules.MustRedo"/>) has <c>:r1</c>, <c>:r2</c>, … before that.
     /// </summary>
-    public static string RunKey(Guid stepId, int attempt, int continuation = 0)
+    public static string RunKey(Guid stepId, int attempt, int continuation = 0, int redo = 0)
     {
         var key = $"step-{stepId:N}-attempt-{attempt.ToString(CultureInfo.InvariantCulture)}";
+        if (redo > 0)
+        {
+            key = $"{key}:r{redo.ToString(CultureInfo.InvariantCulture)}";
+        }
+
         return continuation == 0 ? key : $"{key}:c{continuation.ToString(CultureInfo.InvariantCulture)}";
+    }
+
+    /// <summary>The redo that <paramref name="step"/>'s current attempt is in within job <paramref name="jobId"/>, from its stored runs.</summary>
+    public static async Task<int> CurrentRedoAsync(TevrinDbContext db, Guid jobId, ExecutionStep step, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(step);
+        var runs = await db.AgentRuns.AsNoTracking().Where(r => r.StepId == step.Id).Select(r => r.Id).ToListAsync(cancellationToken);
+        return StepWorkRules.CurrentRedo(redo => runs.Contains(AgentRunRules.RunId(jobId, RunKey(step.Id, step.Attempt, redo: redo))));
     }
 
     /// <summary>
@@ -32,7 +47,8 @@ public static class StepAttemptRecorder
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(step);
-        List<Guid> newestFirst = [.. Enumerable.Range(0, step.Continuations + 1).Reverse().Select(c => AgentRunRules.RunId(jobId, RunKey(step.Id, step.Attempt, c)))];
+        var redo = await CurrentRedoAsync(db, jobId, step, cancellationToken);
+        List<Guid> newestFirst = [.. Enumerable.Range(0, step.Continuations + 1).Reverse().Select(c => AgentRunRules.RunId(jobId, RunKey(step.Id, step.Attempt, c, redo)))];
         var found = await db.AgentRuns.AsNoTracking().Where(r => newestFirst.Contains(r.Id)).Select(r => r.Id).ToListAsync(cancellationToken);
         return newestFirst.Where(found.Contains).Select(id => (Guid?)id).FirstOrDefault();
     }

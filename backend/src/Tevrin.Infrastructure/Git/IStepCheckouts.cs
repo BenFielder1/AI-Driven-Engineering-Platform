@@ -64,15 +64,20 @@ public interface IStepCheckouts
     Task<StepCheckout?> RestoreAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Saves the checkout's edits as the step's checkpoint (no hooks run, no branch moves) and returns its commit. Without
-    /// edits there is no checkpoint: the ref is removed and <c>null</c> returned.
+    /// Saves the step's edits as its checkpoint (no hooks run, no branch moves) and returns its commit. Without edits there
+    /// is no checkpoint: the ref is removed and <c>null</c> returned. <paramref name="editedPaths"/> are the files edited
+    /// since the checkout was opened or restored (naming one again is fine); what an earlier checkpoint saved stays in it. Only
+    /// these are looked at: git's line-ending rules can make a file nobody touched look changed.
     /// </summary>
-    Task<string?> CheckpointAsync(Guid projectId, Guid stepId, CancellationToken cancellationToken);
+    Task<string?> CheckpointAsync(Guid projectId, Guid stepId, IEnumerable<string> editedPaths, CancellationToken cancellationToken);
 
     /// <summary>The current content of <paramref name="paths"/> in <paramref name="checkout"/>, in that order (as <see cref="IWorkingCopies.ReadAsync"/>).</summary>
     Task<IReadOnlyList<WorkingFileContent>> ReadAsync(StepCheckout checkout, IEnumerable<string> paths, CancellationToken cancellationToken);
 
-    /// <summary>The files that differ between <paramref name="baseCommit"/> and the checkout, sorted, with their complete text.</summary>
+    /// <summary>
+    /// The files that differ between <paramref name="baseCommit"/> and what the last <see cref="CheckpointAsync"/> or
+    /// <see cref="RestoreAsync"/> left, sorted, with their complete text.
+    /// </summary>
     Task<IReadOnlyList<StepFileChange>> ListChangesAsync(Guid projectId, Guid stepId, string baseCommit, CancellationToken cancellationToken);
 
     /// <summary>

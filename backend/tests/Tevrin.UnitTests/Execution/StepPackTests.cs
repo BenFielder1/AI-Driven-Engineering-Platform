@@ -238,6 +238,24 @@ public class StepPackTests
     }
 
     [Fact]
+    public void FR628_FR633_Secrets_in_files_to_change_are_redacted_with_how_to_remove_them()
+    {
+        const string key = "AKIAIOSFODNN7EXAMPLE";
+        string Files(string content) => StepPack.Build(Input() with { FilesToChange = [Present("api.cs", content)] }).Step.FilesToChange!;
+
+        var secret = Files($"a\nvar k = \"{key}\";\nb\n");
+
+        Assert.DoesNotContain(key, secret, StringComparison.Ordinal);
+        Assert.Contains("write_file", secret, StringComparison.Ordinal);
+        Assert.Contains("----- BEGIN api.cs -----\na\nvar k = \"[REDACTED:", secret, StringComparison.Ordinal);
+        Assert.DoesNotContain("REDACTED", Files("a\nb\n"), StringComparison.Ordinal);
+
+        // The advice works: the whole line that shows it can be replaced.
+        var line = secret.Split('\n').Single(l => l.StartsWith("var k", StringComparison.Ordinal));
+        Assert.Equal("a\nvar k = Env();\nb\n", Tevrin.Domain.RepoTools.RepoEdits.Replace($"a\nvar k = \"{key}\";\nb\n", line, "var k = Env();").Value);
+    }
+
+    [Fact]
     public void FR628_Secrets_in_read_files_are_redacted()
     {
         var read = StepPack.Build(Input() with { ReadFiles = [Present("k.ts", "ghp_abcdefghijklmnopqrstuvwxyz0123456789")] }).Step.ReadFiles!;

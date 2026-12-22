@@ -19,6 +19,9 @@ public sealed record StepScript(IReadOnlyList<IReadOnlyList<FakeToolCall>> Turns
 
     public bool Crash { get; init; }
 
+    /// <summary>Runs before the turn with this number (0: the first), e.g. someone else changing the step meanwhile.</summary>
+    public (int Turn, Action Do)? Before { get; init; }
+
     /// <summary>The text of the last tool turn (long text uses up a token budget).</summary>
     public string LastTurnText { get; init; } = string.Empty;
 }
@@ -58,6 +61,11 @@ public sealed class ScriptedConversation(string agent, params StepScript[] scrip
 
         var script = scripts[Math.Min(_requests.Count, scripts.Length) - 1];
         var made = toolRequest.Exchanges.Count;
+        if (script.Before is { } before && before.Turn == made)
+        {
+            before.Do();
+        }
+
         if (toolRequest.ForceFinalAnswer)
         {
             return FakeToolTurn.Answer(script.AtLimit ?? script.Final);
